@@ -253,6 +253,33 @@ impl LibraryScanCoordinator {
         self.record_delta(delta).await;
     }
 
+    /// Close the outstanding progress of a root that stopped mid-scan.
+    /// Roots run in sequence, so earlier roots have already settled their work.
+    pub(crate) async fn mark_unavailable_root(&self) {
+        let Some(session) = self
+            .app
+            .runtime
+            .library
+            .library_scan_tracker
+            .get_session(self.session_id())
+            .await
+        else {
+            return;
+        };
+        let remaining = |phase: &crate::library_scan_progress::LibraryScanPhaseProgress| {
+            phase
+                .total
+                .saturating_sub(phase.completed)
+                .saturating_sub(phase.failed) as i64
+        };
+        let mut delta = empty_scan_delta(self.session_id.clone());
+        delta.title_match_failed_delta = remaining(&session.title_match_progress);
+        delta.file_failed_delta = remaining(&session.file_progress);
+        delta.metadata_total_delta = 1;
+        delta.metadata_failed_delta = 1 + remaining(&session.metadata_progress);
+        self.record_delta(delta).await;
+    }
+
     pub(crate) async fn mark_metadata_failed(&self, additional: usize) {
         if additional == 0 {
             return;

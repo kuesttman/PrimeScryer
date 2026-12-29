@@ -1452,6 +1452,7 @@ fn apply_library_scan_delta_fields(
             arr_files_direct: non_negative_usize(summary.arr_files_direct),
             arr_files_from_history: non_negative_usize(summary.arr_files_from_history),
             arr_files_conflicted: non_negative_usize(summary.arr_files_conflicted),
+            ..Default::default()
         };
         if data.summary_is_delta {
             session
@@ -1500,6 +1501,7 @@ fn apply_library_scan_completed(
         arr_files_direct: summary.arr_files_direct.max(0) as usize,
         arr_files_from_history: summary.arr_files_from_history.max(0) as usize,
         arr_files_conflicted: summary.arr_files_conflicted.max(0) as usize,
+        ..Default::default()
     });
     session.warning_message = data.warning_message.clone();
 
@@ -1554,6 +1556,7 @@ fn apply_library_scan_canceled(
             arr_files_direct: non_negative_usize(summary.arr_files_direct),
             arr_files_from_history: non_negative_usize(summary.arr_files_from_history),
             arr_files_conflicted: non_negative_usize(summary.arr_files_conflicted),
+            ..Default::default()
         });
     }
 
@@ -2194,6 +2197,7 @@ mod tests {
                     arr_files_direct: 0,
                     arr_files_from_history: 0,
                     arr_files_conflicted: 0,
+                    ..Default::default()
                 },
             )
             .await
@@ -2212,6 +2216,7 @@ mod tests {
                     arr_files_direct: 0,
                     arr_files_from_history: 0,
                     arr_files_conflicted: 0,
+                    ..Default::default()
                 },
             )
             .await
@@ -2229,6 +2234,7 @@ mod tests {
                 arr_files_direct: 0,
                 arr_files_from_history: 0,
                 arr_files_conflicted: 0,
+                ..Default::default()
             })
         );
     }
@@ -2262,6 +2268,7 @@ mod tests {
                     arr_files_direct: 0,
                     arr_files_from_history: 0,
                     arr_files_conflicted: 0,
+                    ..Default::default()
                 });
                 session.warning_message = Some(
                     "Imported Sonarr/Radarr monitored state could not be applied after this scan."
@@ -2349,6 +2356,7 @@ mod tests {
                 arr_files_direct: 0,
                 arr_files_from_history: 0,
                 arr_files_conflicted: 0,
+                ..Default::default()
             })
         );
     }

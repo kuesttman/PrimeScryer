@@ -1,6 +1,5 @@
 use super::*;
 use crate::library_discovery::count_series_loose_root_files;
-use crate::library_scan_helpers::require_directory_library_path;
 use crate::library_scan_metadata::{
     BatchMetadataSearchKey, MovieCandidateEvidence, execute_batch_metadata_searches,
     prepare_movie_candidate_evidence, prepare_series_library_scan_candidate,
@@ -308,7 +307,6 @@ async fn run_library_scan_pipeline_with_discovery(
 
     let started_at = Instant::now();
     let coordinator = LibraryScanCoordinator::new(app.clone(), session_id.to_string());
-    require_directory_library_path(library_path)?;
     let arr_files = scan_hints
         .as_ref()
         .and_then(|hints| hints.arr_files.clone());
@@ -1640,7 +1638,7 @@ async fn dispatch_media_work(
                     "library scan media work queued for hydration"
                 );
             }
-            Ok(())
+            Ok::<(), AppError>(())
         }
         ScanHydrationSubmission::Ready(reservation) => {
             pool.commit_reserved(*reservation);
@@ -1946,9 +1944,7 @@ fn spawn_candidate_jobs(
                 let _ = ctx
                     .candidate_events
                     .send(ScanCandidateJobEvent::DiscoveryFailed {
-                        error: AppError::Repository(format!(
-                            "library scan candidate producer failed: {error}"
-                        )),
+                        error: error.clone(),
                     });
             }
             result
@@ -2321,7 +2317,7 @@ impl<'a> CandidateJobRunner<'a> {
 }
 
 async fn run_movie_candidate_jobs(ctx: &CandidateJobContext) -> AppResult<()> {
-    let root = require_directory_library_path(&ctx.library_path)?.to_path_buf();
+    let root = PathBuf::from(&ctx.library_path);
     let policy = crate::library_discovery::TitleFolderBoundaryPolicy::load(
         &ctx.app,
         &ctx.facet,
@@ -2509,7 +2505,7 @@ async fn movie_evidence_job(
 }
 
 async fn run_series_candidate_jobs(ctx: &CandidateJobContext) -> AppResult<()> {
-    let root = require_directory_library_path(&ctx.library_path)?.to_path_buf();
+    let root = PathBuf::from(&ctx.library_path);
     let policy = crate::library_discovery::TitleFolderBoundaryPolicy::load(
         &ctx.app,
         &ctx.facet,

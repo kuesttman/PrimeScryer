@@ -26,6 +26,8 @@ pub struct LibraryDirectoryScanResult {
     pub files: Vec<LibraryFile>,
     /// Whether the scanner verified the entire inventory within its filters.
     pub inventory_complete: bool,
+    /// Listing evidence for the comparison with the first refresh walk.
+    pub refresh_listing: Option<crate::filesystem_walk::RefreshListing>,
     pub walk_ms: u64,
     pub stat_ms: u64,
     pub elapsed_ms: u64,
@@ -47,6 +49,42 @@ pub struct LibraryScanSummary {
     pub arr_files_direct: usize,
     pub arr_files_from_history: usize,
     pub arr_files_conflicted: usize,
+    /// Unavailable roots the run skipped. The jobs layer stores the paths as outcome facts.
+    pub(crate) unavailable_roots: Vec<String>,
+    /// Missing roots without catalogued media that a multi-root run skipped.
+    pub(crate) skipped_missing_roots: Vec<String>,
+    /// Incomplete title or folder inventories found during refresh.
+    pub(crate) incomplete_inventory: IncompleteInventory,
+    /// A scheduled job skipped its only unused missing root before opening a session.
+    pub(crate) sole_missing_root: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct IncompleteInventory {
+    pub(crate) count: usize,
+    pub(crate) paths: Vec<String>,
+}
+
+impl IncompleteInventory {
+    const MAX_PATHS: usize = 10;
+
+    pub(crate) fn record(&mut self, path: &str) {
+        self.count += 1;
+        if self.paths.len() < Self::MAX_PATHS {
+            self.paths.push(path.to_owned());
+        }
+    }
+
+    pub(crate) fn absorb(&mut self, other: &Self) {
+        self.count = self.count.saturating_add(other.count);
+        self.paths.extend(
+            other
+                .paths
+                .iter()
+                .take(Self::MAX_PATHS - self.paths.len())
+                .cloned(),
+        );
+    }
 }
 
 impl LibraryScanSummary {
@@ -64,6 +102,12 @@ impl LibraryScanSummary {
         self.arr_files_conflicted = self
             .arr_files_conflicted
             .saturating_add(delta.arr_files_conflicted);
+        self.unavailable_roots
+            .extend_from_slice(&delta.unavailable_roots);
+        self.skipped_missing_roots
+            .extend_from_slice(&delta.skipped_missing_roots);
+        self.incomplete_inventory
+            .absorb(&delta.incomplete_inventory);
     }
 }
 
@@ -1368,6 +1412,13 @@ pub trait LibraryScanner: Send + Sync {
         root: &str,
     ) -> AppResult<(LibraryDirectoryScanResult, bool)> {
         Ok((self.scan_library_with_metrics(root).await?, false))
+    }
+
+    async fn scan_directory_for_refresh(
+        &self,
+        root: &str,
+    ) -> AppResult<LibraryDirectoryScanResult> {
+        self.scan_directory_for_progress_with_metrics(root).await
     }
 
     async fn scan_directory_for_progress_with_metrics(

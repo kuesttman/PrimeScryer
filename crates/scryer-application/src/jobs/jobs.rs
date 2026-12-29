@@ -471,7 +471,7 @@ struct HealthCheckSummaryItem {
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<&'static str>,
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
-    facts: std::collections::BTreeMap<&'static str, u64>,
+    facts: std::collections::BTreeMap<&'static str, serde_json::Value>,
 }
 
 #[derive(Clone, Debug, serde::Serialize)]
@@ -619,6 +619,7 @@ struct JobExecutionOutcome {
     /// Reason code the run records for how it ended, when the outcome has
     /// one.
     outcome_reason: Option<&'static str>,
+    outcome_facts: Vec<crate::RefusalFact>,
     /// Wake the catalog source sync worker once this run finishes in the
     /// tracker, so the next comparison batch runs promptly.
     catalog_source_follow_up: bool,
@@ -633,6 +634,7 @@ impl JobExecutionOutcome {
             status_override: None,
             auto_backup_outcome: None,
             outcome_reason: None,
+            outcome_facts: Vec::new(),
             catalog_source_follow_up: false,
         }
     }
@@ -645,6 +647,7 @@ impl JobExecutionOutcome {
             status_override: Some(JobRunStatus::Warning),
             auto_backup_outcome: None,
             outcome_reason: None,
+            outcome_facts: Vec::new(),
             catalog_source_follow_up: false,
         }
     }
@@ -663,7 +666,12 @@ impl JobExecutionOutcome {
     }
 
     fn from_library_scan(summary: &LibraryScanSummary) -> Self {
-        Self::new(
+        use crate::RefusalFact;
+        use crate::error_reasons::library::{
+            SCAN_INVENTORY_INCOMPLETE, SCAN_ROOT_SKIPPED, SCAN_ROOT_UNAVAILABLE,
+        };
+
+        let mut outcome = Self::new(
             Some(summary_text_from_library_scan(summary)),
             serde_json::to_string(&LibraryScanRunSummary {
                 scanned: summary.scanned,
@@ -673,11 +681,134 @@ impl JobExecutionOutcome {
                 unmatched: summary.unmatched,
             })
             .ok(),
-        )
+        );
+        if let Some(path) = &summary.sole_missing_root {
+            outcome.summary_text = Some(format!("Skipped: library folder {path} does not exist"));
+        }
+        let incomplete = &summary.incomplete_inventory;
+        let reason = if !summary.unavailable_roots.is_empty() {
+            SCAN_ROOT_UNAVAILABLE
+        } else if incomplete.count > 0 {
+            SCAN_INVENTORY_INCOMPLETE
+        } else if !summary.skipped_missing_roots.is_empty() {
+            SCAN_ROOT_SKIPPED
+        } else {
+            return outcome;
+        };
+        outcome.status_override = Some(JobRunStatus::Warning);
+        outcome.outcome_reason = Some(reason);
+        let root_paths = match reason {
+            SCAN_ROOT_UNAVAILABLE => &summary.unavailable_roots,
+            _ => &summary.skipped_missing_roots,
+        };
+        if reason != SCAN_INVENTORY_INCOMPLETE {
+            outcome.outcome_facts.push(match root_paths.as_slice() {
+                [path] => RefusalFact::new("path", path.as_str()),
+                paths => RefusalFact::list("paths", paths.to_vec()),
+            });
+        }
+        if incomplete.count > 0 {
+            outcome
+                .outcome_facts
+                .push(RefusalFact::new("count", incomplete.count.to_string()));
+            let key = if reason == SCAN_INVENTORY_INCOMPLETE {
+                "paths"
+            } else {
+                "incompletePaths"
+            };
+            outcome
+                .outcome_facts
+                .push(RefusalFact::list(key, incomplete.paths.clone()));
+        }
+        if reason != SCAN_ROOT_SKIPPED && !summary.skipped_missing_roots.is_empty() {
+            outcome.outcome_facts.push(RefusalFact::list(
+                "skippedPaths",
+                summary.skipped_missing_roots.clone(),
+            ));
+        }
+        outcome
+    }
+
+    async fn finish(self, mut handle: JobRunHandle) -> AppResult<()> {
+        if let Some(reason) = self.outcome_reason {
+            handle
+                .update_activity(|activity| {
+                    activity.outcome_reason = Some(reason.to_string());
+                    activity.outcome_facts.clone_from(&self.outcome_facts);
+                })
+                .await;
+        }
+        handle
+            .finish(JobRunOutcome::Finished {
+                summary_text: self.summary_text,
+                summary_json: self.summary_json,
+                library_scan_progress: self.library_scan_progress,
+                status: self.status_override,
+            })
+            .await
+    }
+}
+
+async fn fail_registered_job(mut handle: JobRunHandle, error: &AppError) -> AppResult<()> {
+    let reason = crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE;
+    if error.validation_reason() == Some(reason) {
+        handle
+            .update_activity(|activity| {
+                activity.outcome_reason = Some(reason.to_string());
+                activity.outcome_facts = error.refusal_facts().to_vec();
+            })
+            .await;
+    }
+    handle
+        .finish(JobRunOutcome::Failed {
+            error_text: error.to_string(),
+        })
+        .await
+}
+
+pub(crate) async fn finish_manual_library_scan_job(
+    handle: JobRunHandle,
+    result: AppResult<(LibraryScanSummary, bool)>,
+) -> AppResult<()> {
+    match result {
+        Ok((summary, canceled)) => {
+            let mut outcome = JobExecutionOutcome::from_library_scan(&summary);
+            if canceled {
+                outcome.status_override = Some(JobRunStatus::Warning);
+            }
+            outcome.finish(handle).await
+        }
+        Err(error) => fail_registered_job(handle, &error).await,
     }
 }
 
 impl AppUseCase {
+    pub(crate) async fn register_manual_library_scan_job(
+        &self,
+        actor: &User,
+        session: &LibraryScanSession,
+        library_id: &str,
+        cancellation: tokio_util::sync::CancellationToken,
+    ) -> AppResult<JobRunHandle> {
+        let job_key = match &session.facet {
+            MediaFacet::Movie => JobKey::LibraryScanMovies,
+            MediaFacet::Series => JobKey::LibraryScanSeries,
+            MediaFacet::Anime => JobKey::LibraryScanAnime,
+        };
+        self.register_job_run(
+            generic_job_registration(
+                job_key,
+                JobTriggerSource::Manual,
+                Some(actor.id.clone()),
+                Some(library_job_operation_type(job_key, library_id)),
+                DomainEventActor::user(actor),
+            )
+            .run_id(session.session_id.clone())
+            .cancellation(cancellation),
+        )
+        .await
+    }
+
     /// Boot-time reconciliation of persisted job runs orphaned by a restart.
     ///
     /// Invariant: a persisted running run is only advanced by its in-memory
@@ -2168,18 +2299,9 @@ impl AppUseCase {
             }
             Ok(outcome) => {
                 let auto_backup_outcome = outcome.auto_backup_outcome.clone();
-                if let Some(reason) = outcome.outcome_reason {
-                    super::image_runs::record_outcome_reason(&mut handle, reason).await;
-                }
-                handle
-                    .finish(JobRunOutcome::Finished {
-                        summary_text: outcome.summary_text,
-                        summary_json: outcome.summary_json,
-                        library_scan_progress: outcome.library_scan_progress,
-                        status: outcome.status_override,
-                    })
-                    .await?;
-                if outcome.catalog_source_follow_up
+                let catalog_source_follow_up = outcome.catalog_source_follow_up;
+                outcome.finish(handle).await?;
+                if catalog_source_follow_up
                     && !self
                         .runtime
                         .jobs
@@ -2207,45 +2329,10 @@ impl AppUseCase {
                     )
                     .await;
                 }
-                handle
-                    .finish(JobRunOutcome::Failed {
-                        error_text: error.to_string(),
-                    })
-                    .await?;
+                fail_registered_job(handle, &error).await?;
                 Err(error)
             }
         }
-    }
-
-    /// Finishes a scheduled library job cleanly when its library's only root
-    /// was never created, so an unused facet does not show up as a failure on
-    /// every run. A manual run still fails, since someone asked for that scan.
-    async fn scheduled_library_job_skip(
-        &self,
-        run: &JobRunRecord,
-    ) -> AppResult<Option<JobExecutionOutcome>> {
-        if run.trigger_source == JobTriggerSource::Manual {
-            return Ok(None);
-        }
-        let Some(facet) = job_key_library_facet(run.job_key) else {
-            return Ok(None);
-        };
-        let Some(library_path) = self
-            .sole_missing_library_root(&facet, job_run_library_id(run))
-            .await?
-        else {
-            return Ok(None);
-        };
-        info!(
-            job_key = run.job_key.as_str(),
-            library_path = %library_path,
-            "skipping scheduled library job: the only root folder does not exist"
-        );
-        let mut outcome = JobExecutionOutcome::from_library_scan(&LibraryScanSummary::default());
-        outcome.summary_text = Some(format!(
-            "Skipped: library folder {library_path} does not exist"
-        ));
-        Ok(Some(outcome))
     }
 
     /// Picks the body for one run and boxes it here, in a frame that is gone
@@ -2288,9 +2375,6 @@ impl AppUseCase {
     ) -> AppResult<JobExecutionOutcome> {
         let job_key = run.job_key;
         let run_id = run.id.as_str();
-        if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
-            return Ok(outcome);
-        }
         let summary = if let Some(library_id) = job_run_library_id(run) {
             self.scan_library_by_id_with_tracking(
                 actor,
@@ -2324,9 +2408,6 @@ impl AppUseCase {
                 crate::error_reasons::jobs::BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED,
                 "background library refresh is temporarily disabled",
             ));
-        }
-        if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
-            return Ok(outcome);
         }
         let summary = if let Some(library_id) = job_run_library_id(run) {
             self.background_library_refresh_by_id_with_tracking(actor, library_id, run_id)
@@ -2483,7 +2564,7 @@ impl AppUseCase {
                                 status: result.status.as_str().to_string(),
                                 message: result.message.clone(),
                                 reason: result.reason,
-                                facts: result.facts.iter().copied().collect(),
+                                facts: result.facts.iter().cloned().collect(),
                             })
                             .collect(),
                     })
@@ -4875,6 +4956,54 @@ mod tests {
         PluginAutoUpdateFailure, PluginAutoUpdateReport, PluginAutoUpdateUpgrade,
     };
     use chrono::TimeZone;
+
+    #[test]
+    fn library_scan_outcome_keeps_secondary_warnings_and_caps_inventory_paths() {
+        let unavailable = "/library/offline".to_string();
+        let skipped = "/library/unused".to_string();
+        let folders: Vec<_> = (0..12).map(|i| format!("/library/title-{i}")).collect();
+        let mut summary = LibraryScanSummary {
+            unavailable_roots: vec![unavailable.clone()],
+            skipped_missing_roots: vec![skipped.clone()],
+            ..Default::default()
+        };
+        for path in &folders {
+            let mut delta = LibraryScanSummary::default();
+            delta.incomplete_inventory.record(path);
+            summary.absorb(&delta);
+        }
+
+        let outcome = JobExecutionOutcome::from_library_scan(&summary);
+        assert_eq!(outcome.status_override, Some(JobRunStatus::Warning));
+        assert_eq!(
+            outcome.outcome_reason,
+            Some("LIBRARY_SCAN_ROOT_UNAVAILABLE")
+        );
+        assert_eq!(
+            outcome.outcome_facts,
+            vec![
+                crate::RefusalFact::new("path", unavailable),
+                crate::RefusalFact::new("count", "12"),
+                crate::RefusalFact::list("incompletePaths", folders[..10].to_vec()),
+                crate::RefusalFact::list("skippedPaths", vec![skipped.clone()]),
+            ],
+        );
+
+        summary.unavailable_roots.clear();
+        let outcome = JobExecutionOutcome::from_library_scan(&summary);
+        assert_eq!(
+            outcome.outcome_reason,
+            Some("LIBRARY_SCAN_INVENTORY_INCOMPLETE")
+        );
+        assert_eq!(
+            outcome.outcome_facts,
+            vec![
+                crate::RefusalFact::new("count", "12"),
+                crate::RefusalFact::list("paths", folders[..10].to_vec()),
+                crate::RefusalFact::list("skippedPaths", vec![skipped]),
+            ],
+        );
+    }
 
     #[test]
     fn plugin_catalog_refresh_outcome_is_unchanged_when_automation_does_nothing() {

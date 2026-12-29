@@ -3783,6 +3783,23 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn list_media_file_paths_for_title(&self, title_id: &str) -> AppResult<Vec<String>> {
+        let dialect = dialect_for_datastore(&self.datastore);
+        let sql = format!(
+            "SELECT mf.file_path FROM media_files mf WHERE mf.title_id = {{}} AND {}",
+            live_media_file_predicate(dialect, "mf")
+        );
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("file_path"))
+        .collect()
+    }
+
     async fn list_film_files_for_title(
         &self,
         title_id: &str,

@@ -2199,6 +2199,12 @@ const en: LocaleDictionary = {
     "Library scan session is not cancelable.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "The folder is not a valid title boundary for scanning.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Some folders could not be read in full. Existing records were kept. Check the mount and its permissions, then rescan the title.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Missing library roots were skipped",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "The library root is unavailable",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Library scan session was not found.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

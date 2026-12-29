@@ -8252,10 +8252,11 @@ async fn movie_full_scan_streams_completed_final_hydration_chunks_into_analysis(
 }
 
 #[tokio::test]
-async fn movie_full_scan_of_empty_library_completes_with_deterministic_zero_totals() {
+async fn movie_full_scan_of_a_root_without_media_completes_with_zero_totals() {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let movie_root = tempdir.path().join("movies");
     std::fs::create_dir_all(&movie_root).expect("create empty movie root");
+    std::fs::write(movie_root.join("README.txt"), b"synthetic non-media file").unwrap();
 
     let settings = Arc::new(StoredSettingsRepo::default());
     let metadata_gateway = Arc::new(RecordingExactIdMetadataGateway::default());
@@ -9391,6 +9392,340 @@ async fn additive_scan_keeps_title_match_total_unknown_until_completion() {
 }
 
 #[tokio::test]
+async fn unused_library_root_is_empty_or_missing_on_scan_refresh_and_health() {
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path().join("unused");
+    let (mut app, user) = bootstrap_with_scan_unmatched_tracking(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+    );
+    let jobs = Arc::new(RecordingJobRunRepo::default());
+    app.services.events.job_runs = jobs.clone();
+    update_default_library_roots(
+        &app,
+        &user,
+        MediaFacet::Movie,
+        vec![build_root_folder_entry(&root, true)],
+    )
+    .await
+    .unwrap();
+
+    create_movie_title_with_folder(&app, &user, "Monitored only", &root.join("Monitored only"))
+        .await;
+    let other_path = fixture.path().join("other-library").join("retained.mkv");
+    let other_title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Other library".into(),
+                facet: MediaFacet::Series,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    app.services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: other_title.id.clone(),
+            file_path: other_path.to_string_lossy().into_owned(),
+            size_bytes: 1,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+
+    for missing in [true, false] {
+        if !missing {
+            std::fs::create_dir(&root).unwrap();
+        }
+        let root_health = app.run_health_checks().await.into_iter().find(|check| {
+            check.source == "RootFolder" && check.message.contains(root.to_str().unwrap())
+        });
+        if missing {
+            let alert = root_health.expect("missing roots are still reported by health");
+            assert_eq!(alert.status, crate::HealthCheckStatus::Error);
+            assert_eq!(alert.reason, None);
+        } else {
+            assert!(root_health.is_none(), "unused empty roots are healthy");
+        }
+
+        for job in [
+            crate::JobKey::LibraryScanMovies,
+            crate::JobKey::BackgroundLibraryRefreshMovies,
+        ] {
+            for trigger in [
+                crate::JobTriggerSource::Manual,
+                crate::JobTriggerSource::ScheduledInterval,
+            ] {
+                let handle = app
+                    .register_job_run(crate::JobRunRegistration::new(
+                        job,
+                        trigger,
+                        crate::domain_events::DomainEventActor::system(),
+                    ))
+                    .await
+                    .unwrap();
+                let run_id = handle.id().to_owned();
+                let result = app
+                    .run_job_run_with_auto_backup_outcome(handle, Some(user.clone()))
+                    .await;
+                let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
+                if missing && trigger == crate::JobTriggerSource::Manual {
+                    assert_eq!(
+                        result.unwrap_err().validation_reason(),
+                        Some(crate::error_reasons::library::PATH_NOT_DIRECTORY)
+                    );
+                    assert_eq!(run.status, crate::JobRunStatus::Failed);
+                } else {
+                    result.expect("empty or unused missing scheduled root");
+                    assert_eq!(run.status, crate::JobRunStatus::Completed);
+                    let summary: serde_json::Value =
+                        serde_json::from_str(run.summary_json.as_deref().unwrap()).unwrap();
+                    assert_eq!(summary["scanned"], 0);
+                    assert_eq!(summary["skipped"], 0);
+                    if missing {
+                        let expected =
+                            format!("Skipped: library folder {} does not exist", root.display());
+                        assert_eq!(run.summary_text.as_deref(), Some(expected.as_str()));
+                        assert!(
+                            crate::library_scan_coordinator::load_projected_library_scan_session(
+                                &app, &run_id,
+                            )
+                            .await
+                            .unwrap()
+                            .is_none()
+                        );
+                    }
+                }
+                assert!(run.activity.outcome_reason.is_none());
+                assert!(run.activity.outcome_facts.is_empty());
+            }
+        }
+    }
+    let files = app
+        .services
+        .library
+        .media_files
+        .list_media_files_for_title(&other_title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].file_path, other_path.to_string_lossy());
+}
+
+#[tokio::test]
+async fn library_scan_and_refresh_by_id_keep_the_unconfigured_roots_reason() {
+    let (app, user) = bootstrap_with_scan_unmatched_tracking(
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MutableLibraryScanner::default()),
+        Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+    );
+    let libraries = &app.services.catalog.libraries;
+    let library = libraries
+        .default_for_facet(MediaFacet::Movie)
+        .await
+        .unwrap()
+        .unwrap();
+    libraries
+        .update(&library.id, library.name, library.slug, Vec::new())
+        .await
+        .unwrap();
+
+    let scan = app
+        .trigger_library_scan_by_id(&user, &library.id)
+        .await
+        .unwrap_err();
+    let refresh = app
+        .background_library_refresh_by_id_with_tracking(&user, &library.id, "unconfigured-root")
+        .await
+        .unwrap_err();
+    for error in [scan, refresh] {
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::library::ROOTS_NOT_CONFIGURED)
+        );
+        assert!(error.refusal_facts().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn unavailable_library_roots_are_recorded_on_scan_refresh_and_health() {
+    let fixture = tempfile::tempdir().unwrap();
+    let empty = fixture.path().join("empty-directory");
+    let file = fixture.path().join("regular-file");
+    std::fs::create_dir(&empty).unwrap();
+    std::fs::write(&file, b"synthetic").unwrap();
+    let cases = [
+        (fixture.path().join("missing"), true),
+        (empty, true),
+        (file.clone(), true),
+        (file, false),
+    ];
+    #[cfg(unix)]
+    let cases = {
+        let unreadable = fixture.path().join("symlink-loop");
+        std::os::unix::fs::symlink(&unreadable, &unreadable).unwrap();
+        cases
+            .into_iter()
+            .chain([(unreadable.clone(), true), (unreadable, false)])
+    };
+
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    for (root, catalogued) in cases {
+        let (mut app, user) = bootstrap_with_scan_unmatched_tracking(
+            Arc::new(StoredSettingsRepo::default()),
+            Arc::new(MutableLibraryScanner::default()),
+            Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+        );
+        let jobs = Arc::new(RecordingJobRunRepo::default());
+        app.services.events.job_runs = jobs.clone();
+        update_default_library_roots(
+            &app,
+            &user,
+            MediaFacet::Movie,
+            vec![build_root_folder_entry(&root, true)],
+        )
+        .await
+        .unwrap();
+
+        let mut title_id = None;
+        if catalogued {
+            let title = app
+                .add_title(
+                    &user,
+                    NewTitle {
+                        name: "Synthetic retained title".into(),
+                        facet: MediaFacet::Movie,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            app.services
+                .library
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id.clone(),
+                    file_path: root.join("retained.mkv").to_string_lossy().into_owned(),
+                    size_bytes: 1,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+            title_id = Some(title.id);
+        }
+
+        let reason = crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE;
+        let facts = vec![crate::RefusalFact::new("path", root.to_string_lossy())];
+        let health = app
+            .run_health_checks()
+            .await
+            .into_iter()
+            .find(|check| {
+                check.source == "RootFolder" && check.message.contains(root.to_str().unwrap())
+            })
+            .expect("health identifies the unavailable root");
+        assert_eq!(health.status, crate::HealthCheckStatus::Error);
+        assert_eq!(health.reason, Some(reason));
+        assert_eq!(health.facts, vec![("path", serde_json::json!(root))]);
+
+        for job in [
+            crate::JobKey::LibraryScanMovies,
+            crate::JobKey::BackgroundLibraryRefreshMovies,
+        ] {
+            for trigger in [
+                crate::JobTriggerSource::Manual,
+                crate::JobTriggerSource::ScheduledInterval,
+            ] {
+                let handle = app
+                    .register_job_run(crate::JobRunRegistration::new(
+                        job,
+                        trigger,
+                        crate::domain_events::DomainEventActor::system(),
+                    ))
+                    .await
+                    .unwrap();
+                let run_id = handle.id().to_owned();
+                let result = app
+                    .run_job_run_with_auto_backup_outcome(handle, Some(user.clone()))
+                    .await;
+                if root.is_file()
+                    && !catalogued
+                    && trigger == crate::JobTriggerSource::ScheduledInterval
+                {
+                    result.expect("a scheduled job skips a file in place of an unused root");
+                    let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
+                    assert_eq!(run.status, crate::JobRunStatus::Completed);
+                    assert!(run.activity.outcome_reason.is_none());
+                    assert!(
+                        run.summary_text
+                            .is_some_and(|text| text.contains(root.to_str().unwrap()))
+                    );
+                    continue;
+                }
+                let error = result.expect_err("an unavailable root should fail the run");
+                assert_eq!(error.validation_reason(), Some(reason));
+                let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
+                assert_eq!(run.status, crate::JobRunStatus::Failed);
+                assert_eq!(run.activity.outcome_reason.as_deref(), Some(reason));
+                assert_eq!(run.activity.outcome_facts, facts);
+            }
+        }
+
+        // The library screen starts its own manual scan session.
+        if root.is_dir() {
+            let mut events = app.runtime.jobs.job_run_tracker.subscribe();
+            let session = app
+                .trigger_library_scan_by_id(&user, &library_id)
+                .await
+                .unwrap();
+            let run = timeout(TEST_WAIT_DEADLINE, async {
+                loop {
+                    let run = events.recv().await.unwrap();
+                    if run.id == session.session_id
+                        && run.status.is_terminal()
+                        && let Some(stored) = jobs.get_job_run(&run.id).await.unwrap()
+                        && stored.status.is_terminal()
+                    {
+                        break stored;
+                    }
+                }
+            })
+            .await
+            .expect("the scan from the library screen records a terminal job run");
+            assert_eq!(run.status, crate::JobRunStatus::Failed);
+            assert_eq!(run.activity.outcome_reason.as_deref(), Some(reason));
+        }
+        if let Some(id) = title_id {
+            assert!(
+                app.services
+                    .catalog
+                    .titles
+                    .get_by_id(&id)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+            let files = app
+                .services
+                .library
+                .media_files
+                .list_media_files_for_title(&id)
+                .await
+                .unwrap();
+            assert_eq!(files.len(), 1, "unavailable roots preserve media records");
+            assert_eq!(
+                files[0].file_path,
+                root.join("retained.mkv").to_string_lossy()
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn movie_full_scan_skips_invalid_roots_and_finishes_warning() {
     let tempdir = tempfile::tempdir().expect("tempdir");
     let valid_root = tempdir.path().join("movies-valid");
@@ -9441,6 +9776,107 @@ async fn movie_full_scan_skips_invalid_roots_and_finishes_warning() {
             .expect("session snapshot");
     assert_eq!(projected.found_titles, 1);
     assert_eq!(projected.status, LibraryScanStatus::Warning);
+    assert_eq!(
+        summary.skipped_missing_roots,
+        [invalid_root.to_string_lossy().into_owned()]
+    );
+    assert!(summary.unavailable_roots.is_empty());
+}
+
+#[tokio::test]
+async fn refresh_reports_paths_when_other_roots_can_still_be_scanned() {
+    let fixture = tempfile::tempdir().unwrap();
+    let good = fixture.path().join("good");
+    let folder = good.join("Unknown One (2020)");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("Unknown.One.2020.mkv"), b"synthetic").unwrap();
+
+    for unavailable_count in [0, 1, 2] {
+        let (mut app, user) = bootstrap_with_scan_unmatched_tracking(
+            Arc::new(StoredSettingsRepo::default()),
+            Arc::new(MutableLibraryScanner::default()),
+            Arc::new(TrackingLibraryScanUnmatchedItemRepo::default()),
+        );
+        let jobs = Arc::new(RecordingJobRunRepo::default());
+        app.services.events.job_runs = jobs.clone();
+        let skipped: Vec<_> = (0..unavailable_count.max(1))
+            .map(|index| fixture.path().join(format!("skipped-{index}")))
+            .collect();
+        let mut roots = vec![build_root_folder_entry(&good, true)];
+        roots.extend(
+            skipped
+                .iter()
+                .map(|path| build_root_folder_entry(path, false)),
+        );
+        update_default_library_roots(&app, &user, MediaFacet::Movie, roots)
+            .await
+            .unwrap();
+        for path in skipped.iter().take(unavailable_count) {
+            let root_folder_id = library_root_id_for_path(&app, &MediaFacet::Movie, path).await;
+            let title = app
+                .add_title(
+                    &user,
+                    NewTitle {
+                        name: format!("Retained {root_folder_id}"),
+                        facet: MediaFacet::Movie,
+                        root_folder_id: Some(root_folder_id),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            app.services
+                .library
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: title.id,
+                    file_path: path.join("retained.mkv").to_string_lossy().into_owned(),
+                    size_bytes: 1,
+                    ..Default::default()
+                })
+                .await
+                .unwrap();
+        }
+
+        let handle = app
+            .register_job_run(crate::JobRunRegistration::new(
+                crate::JobKey::BackgroundLibraryRefreshMovies,
+                crate::JobTriggerSource::ScheduledInterval,
+                crate::domain_events::DomainEventActor::system(),
+            ))
+            .await
+            .unwrap();
+        let run_id = handle.id().to_owned();
+        timeout(
+            TEST_WAIT_DEADLINE,
+            app.run_job_run_with_auto_backup_outcome(handle, Some(user)),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
+        assert_eq!(run.status, crate::JobRunStatus::Warning);
+        assert_eq!(
+            run.activity.outcome_reason.as_deref(),
+            Some(if unavailable_count == 0 {
+                "LIBRARY_SCAN_ROOT_SKIPPED"
+            } else {
+                "LIBRARY_SCAN_ROOT_UNAVAILABLE"
+            }),
+        );
+        let paths = skipped
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        let fact = match paths.as_slice() {
+            [path] => crate::RefusalFact::new("path", path.as_str()),
+            _ => crate::RefusalFact::list("paths", paths),
+        };
+        assert_eq!(run.activity.outcome_facts, vec![fact]);
+        let summary: serde_json::Value =
+            serde_json::from_str(run.summary_json.as_deref().unwrap()).unwrap();
+        assert_eq!(summary["scanned"], 1);
+    }
 }
 
 #[tokio::test]
@@ -14437,6 +14873,7 @@ async fn unchanged_title_deltas_coalesce_into_few_events_without_moving_projecti
         arr_files_direct: 0,
         arr_files_from_history: 0,
         arr_files_conflicted: 0,
+        ..Default::default()
     };
     coordinator.set_summary(summary.clone()).await;
     coordinator.publish_progress().await;
@@ -15240,6 +15677,44 @@ async fn background_refresh_imports_a_new_episode() {
     assert_eq!(analyzer.analyze_calls(), 1);
 }
 
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_imports_a_new_episode_with_an_unchanged_season_mtime() {
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E01.mkv", None).await;
+    let probes = Arc::new(RecordingProbeRepo::default());
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_media_analyzer(Arc::new(CountingValidMediaAnalyzer::default()))
+            .with_library_probe_signatures(probes.clone())
+    });
+    let season = fixture.episode_path.parent().unwrap();
+    let mtime = std::time::UNIX_EPOCH + Duration::from_secs(3_600);
+    let set_season_mtime = || {
+        std::fs::File::open(season)
+            .unwrap()
+            .set_modified(mtime)
+            .unwrap();
+    };
+    // Keep the directory's entry count as well as its mtime stable, even on tmpfs.
+    let placeholder = season.join("Relink Harbor - S01E02.txt");
+    std::fs::write(&placeholder, [0_u8; 256]).unwrap();
+    set_season_mtime();
+    fixture.background_refresh().await;
+    assert_eq!(fixture.files().await.len(), 1);
+    assert_eq!(probes.writes.load(Ordering::SeqCst), 1);
+
+    let added = placeholder.with_extension("mkv");
+    std::fs::rename(&placeholder, &added).unwrap();
+    set_season_mtime();
+    fixture.background_refresh().await;
+
+    fixture.assert_import_kept_original(&added).await;
+    assert_eq!(probes.writes.load(Ordering::SeqCst), 2);
+    fixture.background_refresh().await;
+    assert_eq!(probes.writes.load(Ordering::SeqCst), 2);
+}
+
 /// The union renumbers a title and drops its folder signature only while it
 /// holds the title alone. A walk that recorded its signature after letting go
 /// could write it back over that.
@@ -15327,12 +15802,125 @@ async fn background_refresh_retries_a_failed_title_walk_before_recording_its_pro
 
 #[cfg(unix)]
 #[tokio::test]
+async fn series_refresh_repoints_a_file_moved_out_of_an_empty_season() {
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+    let probes = Arc::new(RecordingProbeRepo::default());
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_library_probe_signatures(probes.clone())
+    });
+    fixture.background_refresh().await;
+    let before = probes
+        .get_probe_signature(&fixture.title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    let retained = fixture.tracked_row().await;
+    let season = fixture.episode_path.parent().unwrap();
+    let title_folder = season.parent().unwrap();
+    let (_, volume) = crate::disk::Disk::process()
+        .follow_with_volume(&fixture.episode_path)
+        .await;
+    let volume = volume.unwrap().as_str().to_owned();
+    fixture
+        .media_files
+        .record_media_file_link_volumes(&[(retained.id.clone(), volume)])
+        .await
+        .unwrap();
+    let destination = title_folder.join("Relink Harbor - S01E01.mkv");
+    std::fs::rename(&fixture.episode_path, &destination).unwrap();
+
+    fixture.background_refresh().await;
+
+    let files = fixture.files().await;
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, retained.id);
+    assert_eq!(files[0].file_path, destination.to_string_lossy());
+    assert_eq!(files[0].role, retained.role);
+    assert_eq!(fixture.linked_episode_ids().await, fixture.episodes(&[1]));
+    let after = probes
+        .get_probe_signature(&fixture.title_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after.probe_signature_value, before.probe_signature_value);
+    assert_eq!(after.last_probed_at, before.last_probed_at);
+}
+
+/// A partial inventory repoints only on a recorded volume that still matches.
+#[cfg(unix)]
+#[tokio::test]
+async fn series_refresh_keeps_the_record_of_a_moved_file_without_a_matching_volume() {
+    for volume in [None, Some("offline-volume")] {
+        let mut fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+        fixture.app = fixture.app.with_test_overrides(|builder| {
+            builder
+                .with_library_scanner(Arc::new(WalkingLibraryScanner))
+                .with_library_probe_signatures(Arc::new(RecordingProbeRepo::default()))
+        });
+        fixture.background_refresh().await;
+        let retained = fixture.tracked_row().await;
+        if let Some(volume) = volume {
+            fixture
+                .media_files
+                .record_media_file_link_volumes(&[(retained.id.clone(), volume.into())])
+                .await
+                .unwrap();
+        }
+        let season = fixture.episode_path.parent().unwrap();
+        let destination = season.parent().unwrap().join("Relink Harbor - S01E01.mkv");
+        std::fs::rename(&fixture.episode_path, &destination).unwrap();
+
+        fixture.background_refresh().await;
+
+        let files = fixture.files().await;
+        let kept = files
+            .iter()
+            .find(|file| file.id == retained.id)
+            .expect("the record of the moved file is kept");
+        assert_eq!(kept.file_path, retained.file_path, "{volume:?}");
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn background_refresh_does_not_reuse_a_rename_with_an_unavailable_subfolder() {
     let fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
     let season = fixture.episode_path.parent().unwrap();
     std::os::unix::fs::symlink(season.join("missing-target"), season.join("linked-folder"))
         .unwrap();
     assert_background_refresh_imports_without_reuse(fixture).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn background_refresh_fails_if_the_catalog_cannot_check_an_empty_season() {
+    let mut fixture = episode_relink_fixture("Relink Harbor - S01E01.mkv", None).await;
+    fixture.app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_library_probe_signatures(Arc::new(RecordingProbeRepo::default()))
+    });
+    fixture.background_refresh().await;
+    std::fs::remove_file(&fixture.episode_path).unwrap();
+    fixture
+        .media_files
+        .fail_list_media_files_for_title("injected catalogue read failure")
+        .await;
+
+    let result = timeout(
+        TEST_WAIT_DEADLINE,
+        fixture.app.background_library_refresh_with_tracking(
+            &fixture.user,
+            MediaFacet::Series,
+            "catalog-read-failure",
+        ),
+    )
+    .await
+    .unwrap();
+
+    assert!(matches!(result, Err(AppError::Repository(_))));
 }
 
 #[cfg(unix)]
@@ -17389,6 +17977,7 @@ impl LibraryProbeRepository for RecordingProbeRepo {
 /// its signature, even once the episode exists. When the numbering write drops
 /// the signature, one refresh reads the whole folder and places the file; the
 /// next refresh finds the new signature and reads nothing.
+#[cfg(unix)]
 #[tokio::test]
 async fn a_folder_that_lost_its_signature_gives_a_parked_episode_one_scan() {
     fn numbered_episode(title_id: &str, number: u32) -> Episode {
@@ -17437,17 +18026,11 @@ async fn a_folder_that_lost_its_signature_gives_a_parked_episode_one_scan() {
             root.to_string_lossy().as_ref(),
         )
         .await;
-    let scanner = Arc::new(MutableLibraryScanner::default());
-    scanner
-        .set_library_files(build_test_library_files(
-            &paths.iter().map(PathBuf::as_path).collect::<Vec<_>>(),
-        ))
-        .await;
     let unmatched_items = Arc::new(TrackingLibraryScanUnmatchedItemRepo::default());
     let (app, user, titles, _, media_files) =
         bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
             settings,
-            scanner,
+            Arc::new(WalkingLibraryScanner),
             unmatched_items.clone(),
             Arc::new(EmptySearchMetadataGateway),
         );
@@ -17565,41 +18148,74 @@ async fn a_folder_that_lost_its_signature_gives_a_parked_episode_one_scan() {
     assert_eq!(signature_writes(), 2, "a parked file alone reads no folder");
 }
 
-/// A new signature with no path delta is recorded without scheduling a walk.
+fn refresh_listing_at(path: &Path) -> crate::filesystem_walk::RefreshListing {
+    use crate::filesystem_walk::{FilesystemWalker, RefreshListing};
+
+    let mut evidence = RefreshListing::default();
+    FilesystemWalker::for_library_probe()
+        .walk_with(path, |listing| {
+            evidence.note(&listing);
+            Ok(true)
+        })
+        .unwrap();
+    evidence
+}
+
+/// A legacy signature is upgraded with one path comparison and no title walk.
 #[tokio::test]
-async fn an_unchanged_refresh_probe_writes_nothing() {
+async fn a_legacy_refresh_probe_with_no_path_delta_is_upgraded_once() {
     use crate::library::discovery::{
-        BackgroundRefreshProbeOutcome, run_background_refresh_probe_with_delta,
+        BackgroundRefreshProbeOutcome, RefreshInventory, run_background_refresh_probe_with_delta,
     };
 
     let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("Lantern Cove (2031).mkv"), b"synthetic").expect("seed file");
+    let video = dir.path().join("Lantern Cove (2031).mkv");
+    std::fs::write(&video, b"synthetic").expect("seed file");
     let probes = Arc::new(RecordingProbeRepo::default());
     let (app, _actor) = bootstrap();
     let app =
         app.with_test_overrides(|services| services.with_library_probe_signatures(probes.clone()));
 
-    let first = run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), async {
-        Ok((
-            (),
-            HashSet::from(["a".to_string()]),
-            HashSet::from(["a".to_string()]),
-        ))
-    })
-    .await
-    .expect("first probe");
+    probes.rows.lock().await.insert(
+        "title-lantern".to_string(),
+        LibraryProbeSignature {
+            title_id: "title-lantern".to_string(),
+            path: dir.path().to_string_lossy().into_owned(),
+            probe_signature_scheme: Some("immediate_children_v2".to_string()),
+            probe_signature_value: Some("old hash".to_string()),
+            last_probed_at: Some(Utc::now()),
+            last_changed_at: None,
+        },
+    );
+    let first =
+        run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), |_| async {
+            let paths = HashSet::from([video.to_string_lossy().into_owned()]);
+            Ok(Some(RefreshInventory {
+                payload: (),
+                discovered_paths: paths.clone(),
+                existing_paths: paths,
+                complete: true,
+                listing: Some(refresh_listing_at(dir.path())),
+            }))
+        })
+        .await
+        .expect("first probe");
     assert!(matches!(first, BackgroundRefreshProbeOutcome::Unchanged));
     assert_eq!(probes.writes.load(std::sync::atomic::Ordering::SeqCst), 1);
     let recorded = probes.rows.lock().await.get("title-lantern").map(|probe| {
+        assert_ne!(
+            probe.probe_signature_scheme.as_deref(),
+            Some("immediate_children_v2")
+        );
         assert_eq!(probe.last_changed_at, None);
         (probe.probe_signature_value.clone(), probe.last_probed_at)
     });
 
     let walked = std::sync::atomic::AtomicBool::new(false);
     let second =
-        run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), async {
+        run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), |_| async {
             walked.store(true, std::sync::atomic::Ordering::SeqCst);
-            Ok(((), HashSet::<String>::new(), HashSet::<String>::new()))
+            Ok::<Option<RefreshInventory<()>>, _>(None)
         })
         .await
         .expect("second probe");
@@ -17622,44 +18238,134 @@ async fn an_unchanged_refresh_probe_writes_nothing() {
 }
 
 #[tokio::test]
-async fn a_changed_refresh_probe_keeps_the_signature_from_before_listing() {
+async fn a_partial_refresh_inventory_preserves_the_signature_and_only_reports_additions() {
     use crate::library::discovery::{
-        BackgroundRefreshProbeOutcome, run_background_refresh_probe_with_delta,
+        BackgroundRefreshProbeOutcome, RefreshInventory, run_background_refresh_probe_with_delta,
     };
 
-    let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("Lantern Cove (2031).mkv"), b"synthetic").expect("seed file");
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("existing.mkv"), b"synthetic").unwrap();
     let probes = Arc::new(RecordingProbeRepo::default());
     let (app, _) = bootstrap();
     let app =
         app.with_test_overrides(|services| services.with_library_probe_signatures(probes.clone()));
-    let delta = || ((), HashSet::from(["a".to_string()]), HashSet::new());
+    let existing = HashSet::from([dir
+        .path()
+        .join("existing.mkv")
+        .to_string_lossy()
+        .into_owned()]);
+    run_background_refresh_probe_with_delta(&app, "title", dir.path(), |_| async {
+        Ok(Some(RefreshInventory {
+            payload: (),
+            discovered_paths: existing.clone(),
+            existing_paths: existing.clone(),
+            complete: true,
+            listing: Some(refresh_listing_at(dir.path())),
+        }))
+    })
+    .await
+    .unwrap();
+    let before = probes.get_probe_signature("title").await.unwrap().unwrap();
 
-    let before =
-        run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), async {
-            Ok(delta())
-        })
-        .await
-        .expect("probe the initial folder");
-    let during =
-        run_background_refresh_probe_with_delta(&app, "title-lantern", dir.path(), async {
-            std::fs::write(dir.path().join("Lantern Cove (2031) - 2160p.mkv"), b"new")
-                .expect("change folder during listing");
-            Ok(delta())
-        })
-        .await
-        .expect("probe the folder that changes during listing");
-    let BackgroundRefreshProbeOutcome::Changed((), before) = before else {
-        panic!("expected an initial signature");
+    std::fs::write(dir.path().join("added.mkv"), b"synthetic").unwrap();
+    let partial = run_background_refresh_probe_with_delta(&app, "title", dir.path(), |_| async {
+        Ok(Some(RefreshInventory {
+            payload: (),
+            discovered_paths: HashSet::new(),
+            existing_paths: existing.clone(),
+            complete: false,
+            listing: Some(refresh_listing_at(dir.path())),
+        }))
+    })
+    .await
+    .unwrap();
+    assert!(matches!(
+        partial,
+        BackgroundRefreshProbeOutcome::Incomplete {
+            payload: None,
+            can_repoint: false,
+        }
+    ));
+
+    let partial = run_background_refresh_probe_with_delta(&app, "title", dir.path(), |_| async {
+        Ok(Some(RefreshInventory {
+            payload: (),
+            discovered_paths: HashSet::from([dir
+                .path()
+                .join("added.mkv")
+                .to_string_lossy()
+                .into_owned()]),
+            existing_paths: existing,
+            complete: false,
+            listing: Some(refresh_listing_at(dir.path())),
+        }))
+    })
+    .await
+    .unwrap();
+    assert!(matches!(
+        partial,
+        BackgroundRefreshProbeOutcome::Incomplete {
+            payload: Some(()),
+            can_repoint: false,
+        }
+    ));
+    let after = probes.get_probe_signature("title").await.unwrap().unwrap();
+    assert_eq!(before.probe_signature_value, after.probe_signature_value);
+    assert_eq!(before.last_probed_at, after.last_probed_at);
+    assert_eq!(probes.writes.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn a_refresh_with_different_video_paths_keeps_the_previous_signature() {
+    use crate::library::discovery::{
+        BackgroundRefreshProbeOutcome, RefreshInventory, run_background_refresh_probe_with_delta,
     };
-    let BackgroundRefreshProbeOutcome::Changed((), during) = during else {
-        panic!("expected the signature from before the folder changed");
-    };
-    assert_eq!(
-        during.next.probe_signature_value,
-        before.next.probe_signature_value
-    );
-    assert_eq!(probes.writes.load(Ordering::SeqCst), 0);
+
+    let dir = tempfile::tempdir().unwrap();
+    let original = dir.path().join("old.mkv");
+    let added = dir.path().join("added.mkv");
+    std::fs::write(&original, b"synthetic").unwrap();
+    let probes = Arc::new(RecordingProbeRepo::default());
+    let (app, _) = bootstrap();
+    let app =
+        app.with_test_overrides(|services| services.with_library_probe_signatures(probes.clone()));
+    let old_paths = HashSet::from([original.to_string_lossy().into_owned()]);
+    run_background_refresh_probe_with_delta(&app, "title", dir.path(), |_| async {
+        Ok(Some(RefreshInventory {
+            payload: (),
+            discovered_paths: old_paths.clone(),
+            existing_paths: old_paths.clone(),
+            complete: true,
+            listing: Some(refresh_listing_at(dir.path())),
+        }))
+    })
+    .await
+    .unwrap();
+    let before = probes.get_probe_signature("title").await.unwrap().unwrap();
+    std::fs::write(dir.path().join("poster.jpg"), b"change the first inventory").unwrap();
+
+    let outcome = run_background_refresh_probe_with_delta(&app, "title", dir.path(), |_| async {
+        std::fs::rename(&original, &added).unwrap();
+        Ok(Some(RefreshInventory {
+            payload: (),
+            discovered_paths: HashSet::from([added.to_string_lossy().into_owned()]),
+            existing_paths: old_paths,
+            complete: true,
+            listing: Some(refresh_listing_at(dir.path())),
+        }))
+    })
+    .await
+    .unwrap();
+    assert!(matches!(
+        outcome,
+        BackgroundRefreshProbeOutcome::Incomplete {
+            payload: Some(()),
+            can_repoint: false,
+        }
+    ));
+    let after = probes.get_probe_signature("title").await.unwrap().unwrap();
+    assert_eq!(after.probe_signature_value, before.probe_signature_value);
+    assert_eq!(after.last_probed_at, before.last_probed_at);
 }
 
 /// A background refresh that finds the same refused title boundary as the
@@ -18927,21 +19633,36 @@ struct WalkingLibraryScanner;
 #[cfg(unix)]
 impl WalkingLibraryScanner {
     fn walk(root: &str) -> AppResult<LibraryDirectoryScanResult> {
-        Self::walk_as(root, false)
+        Self::walk_as(root, false, false)
     }
 
-    fn walk_as(root: &str, by_name: bool) -> AppResult<LibraryDirectoryScanResult> {
+    fn walk_as(root: &str, by_name: bool, refresh: bool) -> AppResult<LibraryDirectoryScanResult> {
+        use crate::filesystem_walk::{FilesystemWalker, RefreshListing};
         let mut linked = crate::filesystem_walk::LinkedSubdirs::default();
         let mut paths = Vec::new();
-        let walker = crate::filesystem_walk::FilesystemWalker::new().supported_video_files_only();
-        let walker = if by_name {
-            walker.decide_files_by_name()
+        let mut refresh_listing = refresh.then(RefreshListing::default);
+        let walker = if refresh {
+            FilesystemWalker::for_library_probe()
         } else {
-            walker
+            let walker = FilesystemWalker::new().supported_video_files_only();
+            if by_name {
+                walker.decide_files_by_name()
+            } else {
+                walker
+            }
         };
         let inventory_complete = walker.walk_with_completeness(Path::new(root), |walked| {
             linked.note(&walked);
-            paths.extend(walked.files.iter().cloned());
+            if let Some(listing) = &mut refresh_listing {
+                listing.note(&walked);
+            }
+            paths.extend(
+                walked
+                    .files
+                    .iter()
+                    .filter(|path| scryer_domain::is_standalone_video_file(path))
+                    .cloned(),
+            );
             Ok(true)
         })?;
         paths.sort();
@@ -18949,6 +19670,7 @@ impl WalkingLibraryScanner {
         Ok(LibraryDirectoryScanResult {
             files: build_test_library_files(&paths),
             inventory_complete,
+            refresh_listing,
             linked_folders: linked.into_outermost(),
             ..Default::default()
         })
@@ -18963,14 +19685,21 @@ impl LibraryScanner for WalkingLibraryScanner {
     }
 
     async fn scan_library_with_metrics(&self, root: &str) -> AppResult<LibraryDirectoryScanResult> {
-        Self::walk_as(root, true)
+        Self::walk_as(root, true, false)
     }
 
     async fn scan_directory_with_metrics(
         &self,
         root: &str,
     ) -> AppResult<LibraryDirectoryScanResult> {
-        Self::walk_as(root, true)
+        Self::walk_as(root, true, false)
+    }
+
+    async fn scan_directory_for_refresh(
+        &self,
+        root: &str,
+    ) -> AppResult<LibraryDirectoryScanResult> {
+        Self::walk_as(root, true, true)
     }
 
     async fn scan_library_batched(
@@ -19005,6 +19734,14 @@ fn walking(app: AppUseCase) -> AppUseCase {
             .with_media_files(Arc::new(MockMediaFileRepo::default()))
             .with_media_analyzer(Arc::new(CountingValidMediaAnalyzer::default()))
     })
+}
+
+/// A movie library at `root` whose scans walk the real folder.
+#[cfg(unix)]
+pub(crate) async fn bootstrap_walking_movie_app(root: &Path) -> (AppUseCase, User) {
+    let (app, user, _) =
+        bootstrap_movie_scan_app(root, Vec::new(), Arc::new(EmptySearchMetadataGateway)).await;
+    (walking(app), user)
 }
 
 /// A series library root and a folder outside it.
@@ -20443,6 +21180,212 @@ async fn movie_title_scan_keeps_one_collection_for_a_file_spelled_two_ways() {
 mod episode_link_repair;
 
 /// A scan that could not read a folder of the title retires nothing for it.
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_movie_refresh_keeps_inventory_and_warns_when_a_subfolder_cannot_be_read() {
+    for unreadable in [false, true] {
+        let fixture = RegisteredMovieFixture::new("Example Film (2026)/2160p", false).await;
+        let probes = Arc::new(RecordingProbeRepo::default());
+        let jobs = Arc::new(RecordingJobRunRepo::default());
+        let app = fixture.app.with_test_overrides(|builder| {
+            builder
+                .with_library_scanner(Arc::new(WalkingLibraryScanner))
+                .with_library_probe_signatures(probes.clone())
+                .with_job_runs(jobs.clone())
+        });
+        let title = &fixture.title;
+        let language = app.resolve_metadata_language_for_title(title).await;
+        app.services
+            .catalog
+            .titles
+            .update_title_hydrated_metadata(
+                &title.id,
+                crate::TitleMetadataUpdate {
+                    metadata_language: Some(language),
+                    year: title.year,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        timeout(
+            TEST_WAIT_DEADLINE,
+            app.background_library_refresh_with_tracking(
+                &fixture.user,
+                MediaFacet::Movie,
+                "before-partial-inventory",
+            ),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        let before = probes
+            .get_probe_signature(&title.id)
+            .await
+            .unwrap()
+            .unwrap();
+        let mut expected = tracked_paths(&app, &title.id).await;
+        assert_eq!(expected.len(), 2);
+
+        let branch = fixture.registered.parent().unwrap();
+        std::fs::rename(
+            &fixture.registered,
+            fixture._tempdir.path().join("offline.mkv"),
+        )
+        .unwrap();
+        let permissions = std::fs::metadata(branch).unwrap().permissions();
+        let added = fixture.added.with_file_name("Example.Film.2026.720p.mkv");
+        std::fs::write(&added, b"synthetic").unwrap();
+        let handle = app
+            .register_job_run(crate::JobRunRegistration::new(
+                crate::JobKey::BackgroundLibraryRefreshMovies,
+                crate::JobTriggerSource::ScheduledInterval,
+                crate::domain_events::DomainEventActor::system(),
+            ))
+            .await
+            .unwrap();
+        let run_id = handle.id().to_owned();
+        if unreadable {
+            use std::os::unix::fs::PermissionsExt;
+
+            std::fs::set_permissions(branch, std::fs::Permissions::from_mode(0o000)).unwrap();
+            if std::fs::read_dir(branch).is_ok() {
+                // A privileged runner can read mode 000. A link loop still
+                // fails through the real filesystem on such a runner.
+                let loop_path = branch.join("unreadable");
+                std::os::unix::fs::symlink(&loop_path, &loop_path).unwrap();
+                assert!(std::fs::read_dir(loop_path).is_err());
+            }
+        }
+        let result = timeout(
+            TEST_WAIT_DEADLINE,
+            app.run_job_run_with_auto_backup_outcome(handle, Some(fixture.user.clone())),
+        )
+        .await;
+        std::fs::set_permissions(branch, permissions).unwrap();
+        result.unwrap().unwrap();
+
+        expected.push(added.to_string_lossy().into_owned());
+        expected.sort();
+        assert_eq!(tracked_paths(&app, &title.id).await, expected);
+        let after = probes
+            .get_probe_signature(&title.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(after.probe_signature_value, before.probe_signature_value);
+        assert_eq!(after.last_probed_at, before.last_probed_at);
+        let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
+        assert_eq!(run.status, crate::JobRunStatus::Warning);
+        assert_eq!(
+            run.activity.outcome_reason.as_deref(),
+            Some("LIBRARY_SCAN_INVENTORY_INCOMPLETE")
+        );
+        assert_eq!(
+            run.activity.outcome_facts,
+            vec![
+                crate::RefusalFact::new("count", "1"),
+                crate::RefusalFact::list(
+                    "paths",
+                    vec![RegisteredMovieFixture::path(
+                        fixture.added.parent().unwrap()
+                    )],
+                ),
+            ],
+        );
+        let session =
+            crate::library_scan_coordinator::load_projected_library_scan_session(&app, &run_id)
+                .await
+                .unwrap()
+                .unwrap();
+        assert_eq!(session.status, LibraryScanStatus::Warning);
+        if !unreadable {
+            std::fs::remove_dir(branch).unwrap();
+            let handle = app
+                .register_job_run(crate::JobRunRegistration::new(
+                    crate::JobKey::BackgroundLibraryRefreshMovies,
+                    crate::JobTriggerSource::ScheduledInterval,
+                    crate::domain_events::DomainEventActor::system(),
+                ))
+                .await
+                .unwrap();
+            let run_id = handle.id().to_owned();
+            timeout(
+                TEST_WAIT_DEADLINE,
+                app.run_job_run_with_auto_backup_outcome(handle, Some(fixture.user)),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
+            assert_eq!(run.status, crate::JobRunStatus::Completed);
+            assert!(run.activity.outcome_reason.is_none());
+            assert!(run.activity.outcome_facts.is_empty());
+        }
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn automatic_movie_refresh_with_a_dead_link_keeps_a_missing_file_record() {
+    let fixture = RegisteredMovieFixture::new("Example Film (2026)", false).await;
+    let probes = Arc::new(RecordingProbeRepo::default());
+    let app = fixture.app.with_test_overrides(|builder| {
+        builder
+            .with_library_scanner(Arc::new(WalkingLibraryScanner))
+            .with_library_probe_signatures(probes.clone())
+    });
+    let title = &fixture.title;
+    let folder = fixture.added.parent().unwrap();
+    let language = app.resolve_metadata_language_for_title(title).await;
+    app.services
+        .catalog
+        .titles
+        .update_title_hydrated_metadata(
+            &title.id,
+            crate::TitleMetadataUpdate {
+                metadata_language: Some(language),
+                year: title.year,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    std::fs::remove_file(&fixture.registered).unwrap();
+    std::os::unix::fs::symlink(folder.join("missing-target"), folder.join("Dead link")).unwrap();
+
+    let summary = timeout(
+        TEST_WAIT_DEADLINE,
+        app.background_library_refresh_with_tracking(
+            &fixture.user,
+            MediaFacet::Movie,
+            "limited-movie-inventory",
+        ),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+
+    assert_eq!(summary.imported, 1);
+    assert_eq!(summary.incomplete_inventory.count, 0);
+    assert!(
+        probes
+            .get_probe_signature(&title.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .probe_signature_value
+            .is_some()
+    );
+    assert_eq!(
+        tracked_paths(&app, &title.id).await,
+        vec![
+            RegisteredMovieFixture::path(&fixture.registered),
+            RegisteredMovieFixture::path(&fixture.added),
+        ],
+    );
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn movie_title_scan_retires_nothing_when_a_subfolder_cannot_be_read() {

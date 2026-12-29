@@ -2725,6 +2725,14 @@ ${JOB_RUN_FIELDS}
   }
 }`;
 
+export const jobRunHistoryQuery = `query JobRunHistory($jobKey: JobKeyValue!, $customJobId: ID, $limit: Int) {
+  jobRuns(jobKey: $jobKey, customJobId: $customJobId, limit: $limit) {
+${JOB_RUN_FIELDS}
+    outcomeReason
+    outcomeFacts { key value values }
+  }
+}`;
+
 export const recentJobRunsQuery = `query RecentJobRuns($limit: Int) {
   recentJobRuns(limit: $limit) {
 ${JOB_RUN_FIELDS}
@@ -2740,6 +2748,8 @@ ${JOB_RUN_FIELDS}
 export const jobRunEventsSubscription = `subscription JobRunEvents {
   jobRunEvents {
 ${JOB_RUN_FIELDS}
+    outcomeReason
+    outcomeFacts { key value values }
   }
 }`;
 

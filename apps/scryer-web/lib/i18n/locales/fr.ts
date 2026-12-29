@@ -1703,6 +1703,12 @@ const fr: LocaleDictionary = {
     "La session d'analyse de la bibliothèque ne peut pas être annulée.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Le dossier n'est pas une limite de titre valide pour l'analyse.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Certains dossiers n’ont pas pu être lus intégralement. Les entrées existantes ont été conservées. Vérifiez le montage et les autorisations, puis relancez l’analyse du titre.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Les dossiers racine manquants de la bibliothèque ont été ignorés",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Le dossier racine de la bibliothèque est indisponible",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "La session d'analyse de la bibliothèque est introuvable.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

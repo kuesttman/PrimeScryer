@@ -2190,6 +2190,12 @@ const tr: LocaleDictionary = {
     "Kitaplık tarama oturumu iptal edilemez.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Klasör tarama için geçerli bir yapım sınırı değil.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Bazı klasörler tamamen okunamadı. Mevcut kayıtlar korundu. Bağlama noktasını ve izinleri denetleyin, ardından başlığı yeniden tarayın.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Kitaplığın eksik kök klasörleri atlandı",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Kitaplığın kök klasörü kullanılamıyor",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Kitaplık tarama oturumu bulunamadı.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

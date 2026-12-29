@@ -2222,6 +2222,12 @@ const uk: LocaleDictionary = {
     "Сеанс сканування бібліотеки не можна скасувати.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Папка не є дійсною межею тайтлу для сканування.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Деякі папки не вдалося прочитати повністю. Наявні записи збережено. Перевірте підключення та права доступу, а потім проскануйте назву повторно.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Відсутні кореневі папки бібліотеки пропущено",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Коренева папка бібліотеки недоступна",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Сеанс сканування бібліотеки не знайдено.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

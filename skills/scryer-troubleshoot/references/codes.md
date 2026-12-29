@@ -356,8 +356,35 @@ delay to the next slot:
 ## Health checks
 
 From `HealthChecks.graphql`: `summaryJson.checks[] = {source, status, message, reason?, facts?}`.
-Only `ArchiveWorkspaces` sends a `reason` code, with its counts in `facts`;
-branch on `source` and `status` for the others.
+For `ArchiveWorkspaces`, read `reason` and the counts in `facts`. For
+`RootFolder`, `LIBRARY_SCAN_ROOT_UNAVAILABLE` means the root cannot be read as
+a directory, or it is missing or empty and a title assigned to it has at least
+one catalogued media file. Read the path from `facts.path`. A missing unused
+root still has a `RootFolder` error without a reason.
+An empty, readable, unused root is healthy.
+Branch on `source` and `status` for checks without a reason.
+
+For a library scan or background refresh, `JobRuns.graphql` reports the same
+code in `outcomeReason`. Read the affected root from the `path` fact's `value`
+or multiple roots from the `paths` fact's `values`. A run with usable roots can
+finish with a warning after skipping the unavailable ones. A run that can
+proceed after skipping missing roots without catalogued media reports
+`LIBRARY_SCAN_ROOT_SKIPPED`, with the same `path` or `paths` facts.
+An empty, readable, unused root contributes zero items. If the only root
+is missing and unused, scheduled runs skip it and manual runs refuse it.
+`LIBRARY_SCAN_INVENTORY_INCOMPLETE` means the refresh could only read part of
+the inventory. The `count` fact gives the number of affected titles or folders.
+The `paths` fact lists up to ten affected paths. The refresh keeps existing file
+records and reads the inventory again on the next run. A path can be the title's
+folder, not the subfolder that could not be read, so never advise deleting it.
+Check the mount and its permissions, then rescan the title. An empty season
+folder also causes this warning; confirm on the storage itself that it is empty.
+
+When several warnings occur, `outcomeReason` reports the first applicable
+reason in this order: unavailable root, incomplete inventory, skipped root.
+Read `path` or `paths` for the main reason, `incompletePaths` for secondary
+incomplete inventories, and `skippedPaths` for secondary skipped roots.
+`LIBRARY_ROOTS_NOT_CONFIGURED` is reserved for a library with no configured root.
 
 | source | status | condition |
 |---|---|---|
@@ -365,7 +392,7 @@ branch on `source` and `status` for the others.
 | DownloadClient | warning | all clients disabled; clients reporting errors; output path unresolvable after remote path mapping; output roots overlap library roots; invalid remote path mappings |
 | Indexer | warning | no indexer configured, or all disabled |
 | Indexer | error | all indexers failing |
-| RootFolder | error / warning | root folder missing / read-only |
+| RootFolder | error / warning | root folder unavailable / read-only |
 | RecycleBin | error | recycle bin cleanup disabled |
 | DiskSpace | error / warning | under 100 MB / under 500 MB free |
 | ReleaseAgeUnknown | warning | an indexer returns releases with no publish time |

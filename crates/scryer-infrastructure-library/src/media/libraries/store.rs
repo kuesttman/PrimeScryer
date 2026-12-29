@@ -426,6 +426,44 @@ impl LibraryRepository for LibraryStore {
             .collect()
     }
 
+    async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
+        // The normalized path index selects only the roots the caller could
+        // not read. The root and media title/path indexes serve the EXISTS.
+        let paths: Vec<_> = roots
+            .iter()
+            .map(|(_, path)| normalize_library_root_path(path))
+            .collect();
+        let rows = fetch_rows_for_user_ids(
+            &self.datastore,
+            &paths,
+            "SELECT r.library_id, r.normalized_path
+               FROM library_roots r
+              WHERE r.normalized_path IN ({user_ids})
+                AND EXISTS (
+                    SELECT 1 FROM titles t
+                     WHERE t.root_folder_id = r.id
+                       AND (t.library_id IS NULL OR t.library_id = r.library_id)
+                       AND EXISTS (SELECT 1 FROM media_files f WHERE f.title_id = t.id)
+              )",
+        )
+        .await?;
+        let occupied = rows
+            .iter()
+            .map(|row| Ok((row.text("normalized_path")?, row.text("library_id")?)))
+            .collect::<AppResult<HashMap<_, _>>>()?;
+        Ok(roots
+            .iter()
+            .zip(paths)
+            .enumerate()
+            .filter(|(_, ((library_id, _), path))| {
+                occupied
+                    .get(path)
+                    .is_some_and(|id| id.as_str() == *library_id)
+            })
+            .map(|(index, _)| index)
+            .collect())
+    }
+
     async fn full_hash_backfill_enabled(
         &self,
         library_ids: &[String],
@@ -1448,6 +1486,68 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec![(root_id.as_str(), "/mnt/duplicate-id-library")]
         );
+    }
+
+    #[tokio::test]
+    async fn catalogued_scan_roots_require_a_file_on_a_title_of_their_own_library() {
+        let store = test_store().await;
+        let pool = store_pool(&store);
+        for id in ["scan-roots", "other-scan-roots", "unused-scan-roots"] {
+            create_movie_library(&store, id).await;
+        }
+        let root_id = |library: Library| library.roots[0].id.clone();
+        let used = root_id(store.get_by_id("scan-roots").await.unwrap().unwrap());
+        let foreign = root_id(store.get_by_id("other-scan-roots").await.unwrap().unwrap());
+        let now = Utc::now().to_rfc3339();
+        for (id, library_id, root_folder_id) in [
+            ("own", "scan-roots", &used),
+            ("mismatched", "scan-roots", &foreign),
+        ] {
+            sqlx::query(
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 VALUES (?1, ?2, ?3, ?1, 'movie', ?4)",
+            )
+            .bind(id)
+            .bind(library_id)
+            .bind(root_folder_id)
+            .bind(&now)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let roots = [("scan-roots", "/mnt/scan-roots")];
+        assert!(
+            store
+                .catalogued_scan_roots(&roots)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        for title in ["own", "mismatched"] {
+            sqlx::query(
+                "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                 VALUES (?1, ?1, ?2, 1, ?3)",
+            )
+            .bind(title)
+            .bind(format!("/old-path/{title}.mkv"))
+            .bind(&now)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+        let found = store
+            .catalogued_scan_roots(&[
+                ("unused-scan-roots", "/mnt/unused-scan-roots"),
+                ("scan-roots", "/mnt/scan-roots/"),
+                ("other-scan-roots", "/mnt/other-scan-roots"),
+                ("other-scan-roots", "/mnt/scan-roots"),
+                ("scan-roots", "/mnt/scan"),
+                ("scan-roots", "/mnt/scan-roots"),
+            ])
+            .await
+            .unwrap();
+        assert_eq!(found, [1, 5]);
     }
 
     #[tokio::test]

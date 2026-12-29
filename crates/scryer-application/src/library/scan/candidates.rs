@@ -2080,6 +2080,7 @@ async fn refresh_existing_series_title_match(
         app,
         title,
         &folder_path,
+        Path::new(library_path),
         session_id,
         executor,
         summary,
@@ -2645,6 +2646,7 @@ mod tests {
             Ok(LibraryDirectoryScanResult {
                 files,
                 inventory_complete: false,
+                refresh_listing: None,
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,
@@ -2699,6 +2701,7 @@ mod tests {
             Ok(LibraryDirectoryScanResult {
                 files: vec![build_library_file(&format!("{root}/Episode.mkv"))],
                 inventory_complete: false,
+                refresh_listing: None,
                 walk_ms: 1,
                 stat_ms: 1,
                 elapsed_ms: 2,
@@ -2714,6 +2717,7 @@ mod tests {
             Ok(LibraryDirectoryScanResult {
                 files: vec![build_library_file(&format!("{root}/Episode.mkv"))],
                 inventory_complete: false,
+                refresh_listing: None,
                 walk_ms: 1,
                 stat_ms: 0,
                 elapsed_ms: 1,

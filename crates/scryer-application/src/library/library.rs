@@ -13,8 +13,9 @@ use crate::library_discovery::{
 use crate::library_scan::LibraryDirectoryScanResult;
 use crate::library_scan_coordinator::LibraryScanCoordinator;
 use crate::library_scan_helpers::{
-    LibraryScanSessionDropGuard, spawn_library_discovery_queue,
-    wait_for_projected_library_scan_session,
+    LibraryScanRootState, LibraryScanSessionDropGuard, classify_library_scan_root,
+    library_scan_root_unavailable, library_scan_roots_with_catalog, read_library_scan_root,
+    spawn_library_discovery_queue, wait_for_projected_library_scan_session,
 };
 use crate::library_scan_metadata::{
     LIBRARY_SCAN_METADATA_SEARCH_BATCH_SIZE, MetadataLookupBatchStats, MetadataSearchResults,
@@ -156,7 +157,6 @@ impl LibraryScanTitleWalkMode {
 struct LibraryScanMovieCleanupContext {
     canonical_folder_path: Option<String>,
     scan_folder_path: Option<String>,
-    stale_collection_paths: HashMap<String, String>,
     /// A folder of the title could not be read: nothing is retired for it.
     folder_partly_unread: bool,
 }
@@ -210,10 +210,11 @@ enum LibraryScanTitleWorkScope {
     FullFolder,
     PreEnumeratedFullFolder(Vec<LibraryFile>),
     ScopedFiles(Vec<LibraryFile>),
-    /// A single refresh inventory can reconcile paths without retiring files.
-    CompleteEpisodicInventory {
+    /// A refresh can reconcile paths without retiring files.
+    ReconcileEpisodicInventory {
         folder: PathBuf,
         files: Vec<LibraryFile>,
+        partial: bool,
     },
 }
 
@@ -227,7 +228,7 @@ impl LibraryScanTitleWorkScope {
             Self::FullFolder => None,
             Self::PreEnumeratedFullFolder(files)
             | Self::ScopedFiles(files)
-            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
+            | Self::ReconcileEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -236,7 +237,7 @@ impl LibraryScanTitleWorkScope {
             Self::FullFolder => None,
             Self::PreEnumeratedFullFolder(files)
             | Self::ScopedFiles(files)
-            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
+            | Self::ReconcileEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -249,7 +250,7 @@ impl LibraryScanTitleWorkScope {
             Self::FullFolder => None,
             Self::PreEnumeratedFullFolder(files)
             | Self::ScopedFiles(files)
-            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
+            | Self::ReconcileEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -317,6 +318,7 @@ fn merge_library_scan_title_work(
                 LibraryScanTitleFacetPlan::Movie(new_cleanup),
             ) = (&mut existing.facet_plan, &work.facet_plan)
             {
+                existing_cleanup.folder_partly_unread |= new_cleanup.folder_partly_unread;
                 let existing_folder_path = existing_cleanup
                     .canonical_folder_path
                     .as_deref()
@@ -325,9 +327,6 @@ fn merge_library_scan_title_work(
                     existing_folder_path,
                     new_cleanup.scan_folder_path.as_deref(),
                 ) {
-                    existing_cleanup
-                        .stale_collection_paths
-                        .extend(new_cleanup.stale_collection_paths.clone());
                     return false;
                 }
 
@@ -342,16 +341,6 @@ fn merge_library_scan_title_work(
                 if !existing.linked_folders.contains(&linked) {
                     existing.linked_folders.push(linked);
                 }
-            }
-
-            if let (
-                LibraryScanTitleFacetPlan::Movie(existing_cleanup),
-                LibraryScanTitleFacetPlan::Movie(new_cleanup),
-            ) = (&mut existing.facet_plan, work.facet_plan)
-            {
-                existing_cleanup
-                    .stale_collection_paths
-                    .extend(new_cleanup.stale_collection_paths);
             }
 
             existing.title = work.title;
@@ -434,12 +423,6 @@ struct StartedLibraryScanRequest {
     session_id: String,
     mode: LibraryScanMode,
     scan_hints: Option<LibraryScanHintSet>,
-}
-
-#[derive(Clone, Debug)]
-struct InvalidLibraryRoot {
-    path: String,
-    reason: String,
 }
 
 pub(crate) fn library_scan_cancel_requested(token: Option<&CancellationToken>) -> bool {
@@ -1734,48 +1717,8 @@ impl AppUseCase {
             .await?
             .map(|library| library.id)
             .unwrap_or_else(|| scryer_domain::default_library_id_for_facet(&facet));
-        let (_coordinator, session) = LibraryScanCoordinator::start_for_library(
-            self.clone(),
-            facet.clone(),
-            Some(library_id.clone()),
-            LibraryScanMode::Full,
-            None,
-        )
-        .await?;
-        self.ensure_library_scan_cancellation_token(&session.session_id, LibraryScanMode::Full)
-            .await;
-        let mut session_guard =
-            LibraryScanSessionDropGuard::new(self.clone(), session.session_id.clone());
-
-        let app = self.clone();
-        let actor = actor.clone();
-        let session_id = session.session_id.clone();
-        self.restore_coordinator().spawn_task(async move {
-            let request = StartedLibraryScanRequest {
-                actor,
-                facet: facet.clone(),
-                library_id: library_id.clone(),
-                library_paths: library_paths.clone(),
-                session_id: session_id.clone(),
-                mode: LibraryScanMode::Full,
-                scan_hints: None,
-            };
-            let result = app.run_started_library_scan_session(&request).await;
-            if let Err(error) = result {
-                warn!(
-                    error = %error,
-                    session_id = %session_id,
-                    facet = facet.as_str(),
-                    "library scan task failed"
-                );
-                LibraryScanCoordinator::new(app.clone(), session_id.clone())
-                    .fail()
-                    .await;
-            }
-        });
-
-        session_guard.disarm();
-        Ok(session)
+        self.start_manual_library_scan(actor, facet, library_id, library_paths, None)
+            .await
     }
 
     pub async fn trigger_library_scan_by_id(
@@ -1810,44 +1753,60 @@ impl AppUseCase {
         self.ensure_facet_enabled(&library.facet, "Library scan")
             .await?;
         let library_paths = configured_library_scan_paths(&library)?;
+        self.start_manual_library_scan(actor, library.facet, library.id, library_paths, scan_hints)
+            .await
+    }
 
-        let (_coordinator, session) = LibraryScanCoordinator::start_for_library(
+    async fn start_manual_library_scan(
+        &self,
+        actor: &User,
+        facet: MediaFacet,
+        library_id: String,
+        library_paths: Vec<String>,
+        scan_hints: Option<LibraryScanHintSet>,
+    ) -> AppResult<LibraryScanSession> {
+        let (coordinator, session) = LibraryScanCoordinator::start_for_library(
             self.clone(),
-            library.facet.clone(),
-            Some(library.id.clone()),
+            facet.clone(),
+            Some(library_id.clone()),
             LibraryScanMode::Full,
             None,
         )
         .await?;
-        self.ensure_library_scan_cancellation_token(&session.session_id, LibraryScanMode::Full)
-            .await;
         let mut session_guard =
             LibraryScanSessionDropGuard::new(self.clone(), session.session_id.clone());
+        let cancellation = self
+            .ensure_library_scan_cancellation_token(&session.session_id, LibraryScanMode::Full)
+            .await
+            .expect("full scans have a cancellation token");
+        let handle = self
+            .register_manual_library_scan_job(actor, &session, &library_id, cancellation)
+            .await?;
 
         let app = self.clone();
-        let actor = actor.clone();
-        let session_id = session.session_id.clone();
-        let facet = library.facet.clone();
-        let library_id = library.id.clone();
+        let request = StartedLibraryScanRequest {
+            actor: actor.clone(),
+            facet,
+            library_id,
+            library_paths,
+            session_id: session.session_id.clone(),
+            mode: LibraryScanMode::Full,
+            scan_hints,
+        };
         self.restore_coordinator().spawn_task(async move {
-            let request = StartedLibraryScanRequest {
-                actor,
-                facet: facet.clone(),
-                library_id: library_id.clone(),
-                library_paths: library_paths.clone(),
-                session_id: session_id.clone(),
-                mode: LibraryScanMode::Full,
-                scan_hints,
-            };
-            let result = app.run_started_library_scan_session(&request).await;
-            match result {
-                Ok(_) => {}
+            let result = match app.run_started_library_scan_session(&request, None).await {
+                Ok(StartedLibraryScanOutcome::Completed(summary)) => Ok((summary, false)),
+                Ok(StartedLibraryScanOutcome::Canceled(summary)) => Ok((summary, true)),
                 Err(error) => {
-                    warn!(error = %error, session_id = %session_id, "library scan task failed");
-                    LibraryScanCoordinator::new(app.clone(), session_id.clone())
-                        .fail()
-                        .await;
+                    warn!(%error, session_id = %request.session_id, "library scan task failed");
+                    coordinator.fail().await;
+                    Err(error)
                 }
+            };
+            if let Err(error) =
+                crate::jobs::jobs::finish_manual_library_scan_job(handle, result).await
+            {
+                warn!(%error, session_id = %request.session_id, "could not finish library scan job");
             }
         });
 
@@ -1928,6 +1887,16 @@ impl AppUseCase {
         session_id_override: Option<String>,
         mode: LibraryScanMode,
     ) -> AppResult<LibraryScanSummary> {
+        let checked_root = self
+            .read_sole_scheduled_scan_root(
+                &session_library_id,
+                &library_paths,
+                session_id_override.as_deref(),
+            )
+            .await?;
+        if let Some(summary) = scheduled_library_job_skip(&checked_root, &library_paths) {
+            return Ok(summary);
+        }
         let (_coordinator, session) = LibraryScanCoordinator::start_for_library(
             self.clone(),
             facet.clone(),
@@ -1950,7 +1919,9 @@ impl AppUseCase {
             mode,
             scan_hints: None,
         };
-        let result = self.run_started_library_scan_session(&request).await;
+        let result = self
+            .run_started_library_scan_session(&request, checked_root)
+            .await;
 
         if result.is_err() {
             LibraryScanCoordinator::new(self.clone(), session.session_id.clone())
@@ -1970,7 +1941,15 @@ impl AppUseCase {
                     return Err(AppError::Repository("library scan failed".into()));
                 }
 
-                Ok(projected_session.summary.unwrap_or(summary))
+                Ok(match projected_session.summary {
+                    Some(projected) => LibraryScanSummary {
+                        unavailable_roots: summary.unavailable_roots,
+                        skipped_missing_roots: summary.skipped_missing_roots,
+                        incomplete_inventory: summary.incomplete_inventory,
+                        ..projected
+                    },
+                    None => summary,
+                })
             }
             Err(error) => Err(error),
         }
@@ -1979,6 +1958,7 @@ impl AppUseCase {
     async fn run_started_library_scan_session(
         &self,
         request: &StartedLibraryScanRequest,
+        checked_root: Option<LibraryScanRootState>,
     ) -> AppResult<StartedLibraryScanOutcome> {
         // Every scan trigger funnels here, so one check covers them all: a scan
         // must not walk a root a location operation is moving files under
@@ -1991,7 +1971,13 @@ impl AppUseCase {
         let cancel_token = self
             .library_scan_cancellation_token(&request.session_id)
             .await;
-        let mut should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full;
+        let roots = self
+            .read_scan_roots(&request.library_id, &request.library_paths, checked_root)
+            .await?;
+        let mut should_apply_import_monitor_snapshot = request.mode == LibraryScanMode::Full
+            && roots
+                .iter()
+                .any(|(_, state)| matches!(state, LibraryScanRootState::Ready));
         let mut scan_hints = request.scan_hints.clone();
         let arr_files = if should_apply_import_monitor_snapshot {
             match self
@@ -2025,7 +2011,7 @@ impl AppUseCase {
             &request.actor,
             &request.facet,
             &request.library_id,
-            &request.library_paths,
+            roots,
             &request.session_id,
             request.mode.clone(),
             cancel_token.clone(),
@@ -2091,125 +2077,89 @@ impl AppUseCase {
         Ok(roots)
     }
 
-    /// The path of a library's only root when that root is not a real folder,
-    /// which is how a facet nobody uses looks: its default path was never
-    /// created. Any other unreadable root, or a library with several roots, is
-    /// `None`, so the job runs and reports the problem.
-    // disk-guard: a root under a regular file (NotADirectory) counts as
-    // missing here, and owner readings report that case only as unreachable.
-    #[allow(clippy::disallowed_methods)]
-    pub(crate) async fn sole_missing_library_root(
-        &self,
-        facet: &MediaFacet,
-        library_id: Option<&str>,
-    ) -> AppResult<Option<String>> {
-        let library_paths = match library_id {
-            Some(library_id) => {
-                let Some(library) = self
-                    .services
-                    .catalog
-                    .libraries
-                    .get_by_id(library_id)
-                    .await?
-                else {
-                    return Ok(None);
-                };
-                library
-                    .roots
-                    .iter()
-                    .map(|root| root.path.trim().to_string())
-                    .filter(|path| !path.is_empty())
-                    .collect()
-            }
-            None => self.read_library_paths_for_scan_facet(facet).await?,
-        };
-        let [library_path] = library_paths.as_slice() else {
-            return Ok(None);
-        };
-        let missing = match tokio::fs::metadata(library_path).await {
-            Ok(metadata) => !metadata.is_dir(),
-            Err(error) => matches!(
-                error.kind(),
-                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
-            ),
-        };
-        Ok(missing.then(|| library_path.clone()))
-    }
-
     #[expect(
         clippy::too_many_arguments,
         reason = "library scan sessions carry explicit runtime, permission, and cancellation context"
     )]
-    // disk-guard: an unreadable root is reported with the system's own error
-    // text, which owner readings do not carry.
-    #[allow(clippy::disallowed_methods)]
     async fn execute_started_library_scan_session(
         &self,
         actor: &User,
         facet: &MediaFacet,
         library_id: &str,
-        library_paths: &[String],
+        roots: Vec<(&str, LibraryScanRootState)>,
         session_id: &str,
         mode: LibraryScanMode,
         cancel_token: Option<CancellationToken>,
         scan_hints: Option<LibraryScanHintSet>,
     ) -> AppResult<LibraryScanSummary> {
         let coordinator = LibraryScanCoordinator::new(self.clone(), session_id.to_string());
-        let mut valid_roots = Vec::new();
-        let mut invalid_roots = Vec::new();
-
-        for library_path in library_paths {
-            match tokio::fs::metadata(library_path).await {
-                Ok(metadata) if metadata.is_dir() => valid_roots.push(library_path.as_str()),
-                Ok(_) => invalid_roots.push(InvalidLibraryRoot {
-                    path: library_path.clone(),
-                    reason: "path exists but is not a directory".to_string(),
-                }),
-                Err(error) => invalid_roots.push(InvalidLibraryRoot {
-                    path: library_path.clone(),
-                    reason: error.to_string(),
-                }),
-            }
-        }
-
-        if valid_roots.is_empty() {
-            if let Some(invalid_root) = invalid_roots.first() {
-                return Err(AppError::validation_refused(
-                    crate::error_reasons::library::PATH_NOT_DIRECTORY,
-                    format!("library path is not a directory: {}", invalid_root.path),
-                ));
-            }
-
+        if roots.is_empty() {
             return Err(AppError::validation_refused(
                 crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
                 format!("{} library roots are not configured", facet.as_str()),
             ));
         }
+        let mut valid_roots = Vec::new();
+        let mut invalid_roots = Vec::new();
+        let mut missing_roots = Vec::new();
+        let mut empty_root = false;
+        for (path, root) in roots {
+            match root {
+                LibraryScanRootState::Ready => valid_roots.push(path),
+                LibraryScanRootState::Empty => empty_root = true,
+                LibraryScanRootState::Missing => missing_roots.push(path),
+                LibraryScanRootState::Unavailable(error) => {
+                    invalid_roots
+                        .push((path, library_scan_root_unavailable(Path::new(path), error)));
+                }
+            }
+        }
 
         let mut summary = LibraryScanSummary::default();
+        if valid_roots.is_empty() && !empty_root {
+            if let Some((_, error)) = invalid_roots.into_iter().next() {
+                return Err(error);
+            }
+            return Err(AppError::validation_refused(
+                crate::error_reasons::library::PATH_NOT_DIRECTORY,
+                format!("library path is not a directory: {}", missing_roots[0]),
+            ));
+        }
 
-        if !invalid_roots.is_empty() {
+        let skipped_roots = invalid_roots.len() + missing_roots.len();
+        if skipped_roots != 0 {
             warn!(
                 session_id = %session_id,
                 facet = facet.as_str(),
-                invalid_root_count = invalid_roots.len(),
-                valid_root_count = valid_roots.len(),
+                skipped_roots,
                 "skipping invalid library roots during scan"
             );
-            for invalid_root in &invalid_roots {
+            for (path, error) in &invalid_roots {
                 warn!(
                     session_id = %session_id,
                     facet = facet.as_str(),
-                    library_path = %invalid_root.path,
-                    reason = %invalid_root.reason,
+                    library_path = %path,
+                    %error,
                     "skipping invalid library root"
                 );
             }
 
-            summary.skipped = summary.skipped.saturating_add(invalid_roots.len());
-            coordinator.add_metadata_total(invalid_roots.len()).await;
-            coordinator.mark_metadata_failed(invalid_roots.len()).await;
+            summary.skipped = skipped_roots;
+            summary.skipped_missing_roots = missing_roots.into_iter().map(str::to_string).collect();
+            coordinator.add_metadata_total(skipped_roots).await;
+            coordinator.mark_metadata_failed(skipped_roots).await;
             coordinator.publish_progress().await;
+            summary.unavailable_roots = invalid_roots
+                .into_iter()
+                .map(|(path, _)| path.to_string())
+                .collect();
+        }
+
+        // An empty root must never reach the scanner's catalog reconciliation,
+        // even if an import adds a catalog entry after the existence check.
+        if valid_roots.is_empty() {
+            coordinator.mark_discovery_complete(true).await;
+            return Ok(summary);
         }
 
         let concurrency = if mode == LibraryScanMode::Full {
@@ -2219,6 +2169,8 @@ impl AppUseCase {
         };
         let valid_root_count = valid_roots.len();
         let ownership_context = crate::folder_ownership::ScanOwnershipContext::new();
+        let mut first_unavailable = None;
+        let mut found_usable_root = empty_root;
 
         for (root_index, library_path) in valid_roots.into_iter().enumerate() {
             if library_scan_cancel_requested(cancel_token.as_ref()) {
@@ -2291,17 +2243,116 @@ impl AppUseCase {
                     })
                 },
             )
-            .await?;
-            summary.absorb(&root_summary);
+            .await;
+            match root_summary {
+                Ok(root_summary) => {
+                    found_usable_root = true;
+                    summary.absorb(&root_summary);
+                }
+                Err(error)
+                    if error.validation_reason()
+                        == Some(crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE) =>
+                {
+                    warn!(session_id, library_path, %error, "library root became unavailable");
+                    summary.unavailable_roots.push(library_path.to_string());
+                    summary.skipped += 1;
+                    coordinator.mark_unavailable_root().await;
+                    first_unavailable.get_or_insert(error);
+                }
+                Err(error) => return Err(error),
+            }
         }
 
-        if mode == LibraryScanMode::Additive || library_scan_cancel_requested(cancel_token.as_ref())
+        let canceled = library_scan_cancel_requested(cancel_token.as_ref());
+        if !found_usable_root
+            && !canceled
+            && let Some(error) = first_unavailable
         {
-            coordinator.mark_discovery_complete(false).await;
+            return Err(error);
+        }
+        if summary.incomplete_inventory.count > 0 {
+            coordinator.add_metadata_total(1).await;
+            coordinator.mark_metadata_failed(1).await;
+        }
+        if mode == LibraryScanMode::Additive || canceled || !summary.unavailable_roots.is_empty() {
+            coordinator
+                .mark_discovery_complete(mode == LibraryScanMode::Full && !canceled)
+                .await;
             coordinator.publish_progress().await;
         }
 
         Ok(summary)
+    }
+
+    async fn read_scan_roots<'a>(
+        &self,
+        library_id: &str,
+        library_paths: &'a [String],
+        checked_root: Option<LibraryScanRootState>,
+    ) -> AppResult<Vec<(&'a str, LibraryScanRootState)>> {
+        if let (Some(state), [path]) = (checked_root, library_paths) {
+            return Ok(vec![(path.as_str(), state)]);
+        }
+        let mut readings = Vec::with_capacity(library_paths.len());
+        for path in library_paths {
+            readings.push((path.as_str(), read_library_scan_root(Path::new(path)).await));
+        }
+        let candidates = readings
+            .iter()
+            .map(|(path, reading)| (library_id, *path, reading));
+        let occupied = library_scan_roots_with_catalog(self, candidates).await?;
+        Ok(readings
+            .into_iter()
+            .enumerate()
+            .map(|(index, (path, reading))| {
+                (
+                    path,
+                    classify_library_scan_root(reading, occupied.contains(&index)),
+                )
+            })
+            .collect())
+    }
+
+    /// A scheduled run can skip a sole, unused missing root before starting a scan session.
+    async fn read_sole_scheduled_scan_root(
+        &self,
+        library_id: &str,
+        library_paths: &[String],
+        session_id: Option<&str>,
+    ) -> AppResult<Option<LibraryScanRootState>> {
+        let ([path], Some(session_id)) = (library_paths, session_id) else {
+            return Ok(None);
+        };
+        let scheduled = self
+            .runtime
+            .jobs
+            .job_run_tracker
+            .active_run(session_id)
+            .await
+            .is_some_and(|run| run.trigger_source != crate::JobTriggerSource::Manual);
+        if !scheduled {
+            return Ok(None);
+        }
+        let state = self
+            .read_scan_roots(library_id, library_paths, None)
+            .await?
+            .pop()
+            .map(|(_, state)| state);
+        // A file in place of an unused root is skipped like a missing one. With
+        // cataloged media under the path, the run has to report it.
+        if let Some(LibraryScanRootState::Unavailable(Some(error))) = &state
+            && error.kind() == std::io::ErrorKind::NotADirectory
+            && self
+                .services
+                .catalog
+                .libraries
+                .catalogued_scan_roots(&[(library_id, path.as_str())])
+                .await?
+                .is_empty()
+        {
+            return Ok(Some(LibraryScanRootState::Missing));
+        }
+        Ok(state)
     }
 
     async fn finalize_started_library_scan_session(
@@ -2377,17 +2428,12 @@ impl AppUseCase {
     ) -> AppResult<LibraryScanSummary> {
         self.require_library_management_permission(actor, &library.id)
             .await?;
-        let library_paths = library
-            .roots
-            .iter()
-            .map(|root| root.path.trim().to_string())
-            .filter(|path| !path.is_empty())
-            .collect::<Vec<_>>();
-        if library_paths.is_empty() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::library::ROOTS_NOT_CONFIGURED,
-                format!("{} library roots are not configured", library.name),
-            ));
+        let library_paths = configured_library_scan_paths(library)?;
+        let checked_root = self
+            .read_sole_scheduled_scan_root(&library.id, &library_paths, Some(session_id))
+            .await?;
+        if let Some(summary) = scheduled_library_job_skip(&checked_root, &library_paths) {
+            return Ok(summary);
         }
 
         let (_coordinator, session) = LibraryScanCoordinator::start_for_library(
@@ -2399,18 +2445,23 @@ impl AppUseCase {
         )
         .await?;
 
-        let result = self
-            .in_catalog_numbering_pass(self.execute_started_library_scan_session(
+        let result = async {
+            let roots = self
+                .read_scan_roots(&library.id, &library_paths, checked_root)
+                .await?;
+            self.in_catalog_numbering_pass(self.execute_started_library_scan_session(
                 actor,
                 &library.facet,
                 &library.id,
-                &library_paths,
+                roots,
                 &session.session_id,
                 LibraryScanMode::Additive,
                 None,
                 None,
             ))
-            .await;
+            .await
+        }
+        .await;
 
         match result {
             Ok(summary) => {
@@ -2428,6 +2479,23 @@ impl AppUseCase {
     }
 }
 
+fn scheduled_library_job_skip(
+    checked_root: &Option<LibraryScanRootState>,
+    library_paths: &[String],
+) -> Option<LibraryScanSummary> {
+    let (Some(LibraryScanRootState::Missing), [path]) = (checked_root, library_paths) else {
+        return None;
+    };
+    tracing::info!(
+        library_path = %path,
+        "skipping scheduled library job: the only root is not an existing folder"
+    );
+    Some(LibraryScanSummary {
+        sole_missing_root: Some(path.clone()),
+        ..Default::default()
+    })
+}
+
 /// The trimmed, non-empty root paths a scan of `library` walks.
 fn configured_library_scan_paths(library: &scryer_domain::Library) -> AppResult<Vec<String>> {
     let library_paths = library
@@ -2443,4 +2511,74 @@ fn configured_library_scan_paths(library: &scryer_domain::Library) -> AppResult<
         ));
     }
     Ok(library_paths)
+}
+
+#[cfg(test)]
+mod scan_root_tests {
+    use super::*;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_root_that_empties_after_preflight_does_not_stop_the_next_root() {
+        let fixture = tempfile::tempdir().unwrap();
+        let interrupted = fixture.path().join("interrupted");
+        let healthy = fixture.path().join("healthy");
+        std::fs::create_dir(&interrupted).unwrap();
+        std::fs::create_dir(&healthy).unwrap();
+        let initial_entry = interrupted.join("initial-entry");
+        std::fs::create_dir(&initial_entry).unwrap();
+        let healthy_title = healthy.join("Healthy Film (2020)");
+        std::fs::create_dir(&healthy_title).unwrap();
+        std::fs::write(healthy_title.join("Healthy.Film.2020.mkv"), b"synthetic").unwrap();
+
+        let (app, user) = crate::lib_tests::bootstrap_walking_movie_app(&healthy).await;
+        let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+        let paths = [interrupted, healthy].map(|path| path.to_string_lossy().into_owned());
+        let roots = app
+            .read_scan_roots(&library_id, &paths, None)
+            .await
+            .unwrap();
+        assert!(
+            roots
+                .iter()
+                .all(|(_, state)| matches!(state, LibraryScanRootState::Ready))
+        );
+        std::fs::remove_dir(initial_entry).unwrap();
+
+        let work = async {
+            let (_, session) = LibraryScanCoordinator::start_for_library(
+                app.clone(),
+                MediaFacet::Movie,
+                Some(library_id.clone()),
+                LibraryScanMode::Additive,
+                None,
+            )
+            .await
+            .unwrap();
+            let summary = app
+                .execute_started_library_scan_session(
+                    &user,
+                    &MediaFacet::Movie,
+                    &library_id,
+                    roots,
+                    &session.session_id,
+                    LibraryScanMode::Additive,
+                    None,
+                    None,
+                )
+                .await
+                .unwrap();
+            app.finalize_started_library_scan_session(&session.session_id, &summary)
+                .await;
+            let projected = wait_for_projected_library_scan_session(&app, &session.session_id)
+                .await
+                .unwrap();
+            assert_eq!(projected.status, LibraryScanStatus::Warning);
+            assert_eq!(summary.scanned, 1);
+            assert_eq!(summary.unavailable_roots, [paths[0].clone()]);
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(30), work)
+            .await
+            .expect("the second root is walked and the run completes");
+    }
 }

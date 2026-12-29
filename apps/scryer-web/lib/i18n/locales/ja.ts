@@ -1708,6 +1708,12 @@ const ja: LocaleDictionary = {
     "このライブラリスキャンのセッションはキャンセルできません。",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "このフォルダーはスキャン対象として有効なタイトル境界ではありません。",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "一部のフォルダーを完全に読み取れませんでした。既存のレコードは保持されました。マウントと権限を確認してから、タイトルを再スキャンしてください。",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "存在しないライブラリのルートフォルダーをスキップしました",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "ライブラリのルートフォルダーを利用できません",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "ライブラリスキャンのセッションが見つかりませんでした。",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

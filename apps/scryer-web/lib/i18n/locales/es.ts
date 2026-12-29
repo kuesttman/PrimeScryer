@@ -1708,6 +1708,12 @@ const es: LocaleDictionary = {
     "La sesión de escaneo de la biblioteca no se puede cancelar.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "La carpeta no es un límite de título válido para escanear.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "No se pudieron leer por completo algunas carpetas. Se conservaron los registros existentes. Comprueba el montaje y los permisos y vuelve a escanear el título.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Se omitieron las carpetas raíz de la biblioteca que no existen",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "La carpeta raíz de la biblioteca no está disponible",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "No se encontró la sesión de escaneo de la biblioteca.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

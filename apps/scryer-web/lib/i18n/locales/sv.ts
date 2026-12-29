@@ -2225,6 +2225,12 @@ const sv: LocaleDictionary = {
     "Bibliotekets genomsökningssession kan inte avbrytas.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Mappen är inte en giltig titelgräns för genomsökning.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Vissa mappar kunde inte läsas i sin helhet. Befintliga poster behölls. Kontrollera monteringen och behörigheterna och skanna titeln igen.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Saknade rotmappar i biblioteket hoppades över",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Bibliotekets rotmapp är inte tillgänglig",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Bibliotekets genomsökningssession hittades inte.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

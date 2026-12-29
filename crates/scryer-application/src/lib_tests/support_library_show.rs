@@ -2,6 +2,8 @@ use super::*;
 
 pub(super) struct MockLibraryRepo {
     pub(super) libraries: Arc<Mutex<Vec<Library>>>,
+    pub(super) scan_root_titles: Option<Arc<Mutex<Vec<Title>>>>,
+    pub(super) scan_root_files: Option<Arc<Mutex<Vec<TitleMediaFile>>>>,
     pub(super) app_permissions: Arc<Mutex<HashMap<String, AppPermissionMask>>>,
     pub(super) grants: Arc<Mutex<HashMap<String, Vec<LibraryGrant>>>>,
     /// How many `get_by_id` reads reached the store.
@@ -17,6 +19,8 @@ impl MockLibraryRepo {
     pub(super) fn with_libraries(libraries: Vec<Library>) -> Self {
         Self {
             libraries: Arc::new(Mutex::new(libraries)),
+            scan_root_titles: None,
+            scan_root_files: None,
             app_permissions: Arc::new(Mutex::new(HashMap::new())),
             grants: Arc::new(Mutex::new(HashMap::new())),
             get_by_id_reads: AtomicUsize::new(0),
@@ -303,6 +307,47 @@ impl LibraryRepository for MockLibraryRepo {
 
     async fn root_title_counts(&self) -> AppResult<std::collections::HashMap<String, i64>> {
         Ok(std::collections::HashMap::new())
+    }
+
+    async fn catalogued_scan_roots(&self, roots: &[(&str, &str)]) -> AppResult<Vec<usize>> {
+        let (Some(titles), Some(files)) = (&self.scan_root_titles, &self.scan_root_files) else {
+            return Ok(Vec::new());
+        };
+        let filed_titles: HashSet<_> = files
+            .lock()
+            .await
+            .iter()
+            .map(|file| file.title_id.clone())
+            .collect();
+        let titles = titles.lock().await;
+        let occupied: HashSet<_> = titles
+            .iter()
+            .filter(|title| filed_titles.contains(&title.id))
+            .map(|title| (title.library_id.as_str(), title.root_folder_id.as_str()))
+            .collect();
+        let libraries = self.libraries.lock().await;
+        let paths: HashSet<_> = libraries
+            .iter()
+            .flat_map(|library| library.roots.iter())
+            .filter(|root| occupied.contains(&(root.library_id.as_str(), root.id.as_str())))
+            .map(|root| {
+                (
+                    root.library_id.as_str(),
+                    scryer_domain::normalize_library_root_path(&root.path),
+                )
+            })
+            .collect();
+        Ok(roots
+            .iter()
+            .enumerate()
+            .filter(|(_, (library_id, path))| {
+                paths.contains(&(
+                    *library_id,
+                    scryer_domain::normalize_library_root_path(path),
+                ))
+            })
+            .map(|(index, _)| index)
+            .collect())
     }
 }
 

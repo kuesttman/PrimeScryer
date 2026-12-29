@@ -9597,6 +9597,12 @@ const ru: LocaleDictionary = {
     "Сеанс сканирования библиотеки нельзя отменить.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Эта папка не является допустимой границей тайтла для сканирования.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Некоторые папки не удалось прочитать полностью. Существующие записи сохранены. Проверьте подключение и права доступа, затем отсканируйте произведение повторно.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Отсутствующие корневые папки библиотеки пропущены",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Корневая папка библиотеки недоступна",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Сеанс сканирования библиотеки не найден.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

@@ -34,6 +34,7 @@ import {
   waitingTranscodeJobRowId,
   type ActivityJobRun,
 } from "./activity-jobs.ts";
+import { normalizeJobRun } from "./job-runs.ts";
 
 const dictionary = en as Record<string, string>;
 const t = (key: string) => dictionary[key] ?? key;
@@ -668,6 +669,79 @@ test("a failure is filled from the facts kept with its reason", () => {
   assert.equal(
     jobRunOutcomeText({ outcomeReason: "SOMETHING_NEW", outcomeFacts: [] }, tp),
     null,
+  );
+});
+
+test("an unavailable library root shows the localized outcome and its path", () => {
+  const recorded = normalizeJobRun({
+    id: "scan-1",
+    jobKey: "LIBRARY_SCAN_SERIES",
+    outcomeReason: "LIBRARY_SCAN_ROOT_UNAVAILABLE",
+    outcomeFacts: [{ key: "path", value: "/mnt/drive/series" }],
+  });
+  assert.ok(recorded);
+  assert.equal(
+    jobRunOutcomeText(recorded, tp),
+    "The library root is unavailable (/mnt/drive/series)",
+  );
+});
+
+test("skipped library roots show a localized warning and their paths", () => {
+  assert.equal(
+    jobRunOutcomeText(
+      {
+        outcomeReason: "LIBRARY_SCAN_ROOT_SKIPPED",
+        outcomeFacts: [
+          { key: "paths", values: ["/mnt/movies-a", "/mnt/movies-b"] },
+        ],
+      },
+      tp,
+    ),
+    "Missing library roots were skipped (/mnt/movies-a, /mnt/movies-b)",
+  );
+});
+
+test("an incomplete inventory shows its folders and any skipped roots", () => {
+  const text = jobRunOutcomeText(
+    {
+      outcomeReason: "LIBRARY_SCAN_INVENTORY_INCOMPLETE",
+      outcomeFacts: [
+        { key: "count", value: "12" },
+        { key: "paths", values: ["/mnt/movies/Film", "/mnt/shows/Series"] },
+        { key: "skippedPaths", values: ["/mnt/unused"] },
+      ],
+    },
+    tp,
+  );
+  assert.match(text ?? "", /records were kept/i);
+  assert.match(text ?? "", /\/mnt\/movies\/Film, \/mnt\/shows\/Series/);
+  assert.match(
+    text ?? "",
+    /Missing library roots were skipped \(\/mnt\/unused\)/,
+  );
+});
+
+test("an unavailable root warning also shows incomplete folders and skipped roots", () => {
+  const text = jobRunOutcomeText(
+    {
+      outcomeReason: "LIBRARY_SCAN_ROOT_UNAVAILABLE",
+      outcomeFacts: [
+        { key: "path", value: "/mnt/offline" },
+        { key: "count", value: "1" },
+        { key: "incompletePaths", values: ["/mnt/movies/Film"] },
+        { key: "skippedPaths", values: ["/mnt/unused"] },
+      ],
+    },
+    tp,
+  );
+  assert.match(
+    text ?? "",
+    /^The library root is unavailable \(\/mnt\/offline\)/,
+  );
+  assert.match(text ?? "", /records were kept.*\/mnt\/movies\/Film/i);
+  assert.match(
+    text ?? "",
+    /Missing library roots were skipped \(\/mnt\/unused\)/,
   );
 });
 

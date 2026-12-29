@@ -12776,6 +12776,12 @@ const cs: LocaleDictionary = {
     "Relaci skenování knihovny nelze zrušit.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Složka není platnou hranicí titulu pro skenování.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Některé složky se nepodařilo přečíst celé. Existující záznamy byly zachovány. Zkontrolujte připojení a oprávnění a titul znovu prohledejte.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Chybějící kořenové složky knihovny byly přeskočeny",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Kořenová složka knihovny není dostupná",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Relace skenování knihovny nebyla nalezena.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

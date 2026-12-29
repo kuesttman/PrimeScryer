@@ -2219,6 +2219,12 @@ const fi: LocaleDictionary = {
     "Kirjaston tarkistusistuntoa ei voi peruuttaa.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Kansio ei ole kelvollinen nimikkeen raja tarkistusta varten.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Joitakin kansioita ei voitu lukea kokonaan. Olemassa olevat merkinnät säilytettiin. Tarkista liitos ja käyttöoikeudet ja skannaa nimike uudelleen.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Kirjaston puuttuvat juurikansiot ohitettiin",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Kirjaston juurikansio ei ole käytettävissä",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Kirjaston tarkistusistuntoa ei löytynyt.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

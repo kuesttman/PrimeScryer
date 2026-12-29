@@ -2216,6 +2216,12 @@ const sr: LocaleDictionary = {
     "Сесија скенирања библиотеке не може да се откаже.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Фасцикла није важећа граница наслова за скенирање.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Неке фасцикле нису могле да се прочитају у целости. Постојећи записи су сачувани. Проверите монтирање и дозволе, па поново скенирајте наслов.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Прескочене су коренске фасцикле библиотеке које недостају",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "Коренска фасцикла библиотеке није доступна",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "Сесија скенирања библиотеке није пронађена.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":

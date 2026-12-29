@@ -414,8 +414,12 @@ impl MockTitleRepo {
     }
 
     /// Check this repository's folder writes against `libraries`' roots.
-    pub(super) fn share_library_roots(&self, libraries: MockLibraryRepo) -> Arc<MockLibraryRepo> {
+    pub(super) fn share_library_roots(
+        &self,
+        mut libraries: MockLibraryRepo,
+    ) -> Arc<MockLibraryRepo> {
         let _ = self.library_store.set(libraries.libraries.clone());
+        libraries.scan_root_titles = Some(self.store.clone());
         Arc::new(libraries)
     }
 

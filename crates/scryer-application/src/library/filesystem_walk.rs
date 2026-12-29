@@ -1,25 +1,20 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 
-use crate::disk::{Disk, EntryKind};
+use crate::disk::{Disk, EntryKind, PathReading};
 use crate::{AppError, AppResult};
 use scryer_domain::is_standalone_video_file as is_video_file;
 
 /// How many times a directory that reads back with zero entries is re-read
 /// before the empty listing is accepted as the truth.
-const EMPTY_DIRECTORY_READ_ATTEMPTS: usize = 3;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum WalkEntryKind {
-    Directory { via_symlink: bool },
-    File,
-}
+pub(crate) const EMPTY_DIRECTORY_READ_ATTEMPTS: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum WalkFilterPolicy {
     None,
     LibraryScanJunkOnly,
+    LibraryProbe,
     EpisodicTitleScan,
     MovieTitleScan,
 }
@@ -44,7 +39,73 @@ pub struct WalkedDirectory {
     pub files: Vec<PathBuf>,
     pub filenames_lower: HashSet<String>,
     symlinked_subdirs: HashSet<PathBuf>,
+    followed_links: HashMap<PathBuf, PathReading>,
     unresolved_entries: bool,
+    listed_empty: bool,
+    depth_limited: bool,
+    dead_links: Vec<PathBuf>,
+}
+
+impl WalkedDirectory {
+    pub(crate) fn is_linked_subdir(&self, path: &Path) -> bool {
+        self.symlinked_subdirs.contains(path)
+    }
+
+    pub(crate) fn dead_links(&self) -> &[PathBuf] {
+        &self.dead_links
+    }
+
+    pub(crate) fn followed_link(&self, path: &Path) -> Option<PathReading> {
+        self.followed_links.get(path).copied()
+    }
+}
+
+/// Names and kinds seen by a refresh walk, before catalog or file analysis.
+#[derive(Clone, Debug, Default)]
+pub struct RefreshListing {
+    names: blake3::Hasher,
+    pub(crate) empty_directories: HashSet<PathBuf>,
+    pub(crate) reconciliation_limited: bool,
+}
+
+impl PartialEq for RefreshListing {
+    fn eq(&self, other: &Self) -> bool {
+        self.names.finalize() == other.names.finalize()
+    }
+}
+
+impl Eq for RefreshListing {}
+
+impl RefreshListing {
+    pub fn note(&mut self, listing: &WalkedDirectory) {
+        let dirs = listing.subdirs.iter().map(|path| {
+            let kind = if listing.is_linked_subdir(path) {
+                b'L'
+            } else {
+                b'D'
+            };
+            (kind, path)
+        });
+        let files = listing.files.iter().map(|path| (b'F', path));
+        let dead_links = listing.dead_links.iter().map(|path| (b'M', path));
+        let directory = (
+            if listing.listed_empty { b'E' } else { b'R' },
+            &listing.path,
+        );
+        for (kind, path) in std::iter::once(directory)
+            .chain(dirs)
+            .chain(files)
+            .chain(dead_links)
+        {
+            self.names.update(&[kind]);
+            self.names.update(path.as_os_str().as_encoded_bytes());
+            self.names.update(&[0]);
+        }
+        if listing.listed_empty {
+            self.empty_directories.insert(listing.path.clone());
+        }
+        self.reconciliation_limited |= listing.depth_limited || !listing.dead_links.is_empty();
+    }
 }
 
 /// The linked folders a walk listed, outermost only: a link inside a linked
@@ -113,6 +174,16 @@ impl FilesystemWalker {
         self
     }
 
+    pub fn for_library_probe() -> Self {
+        Self {
+            read_behavior: WalkReadBehavior::SkipUnreadableSubdirectories,
+            filter_policy: WalkFilterPolicy::LibraryProbe,
+            files_by_name: true,
+            max_depth: Some(crate::library_discovery::LIBRARY_SCAN_MAX_RECURSIVE_DEPTH),
+            ..Self::new()
+        }
+    }
+
     pub fn skip_episodic_scan_junk_and_trailers(mut self) -> Self {
         self.filter_policy = WalkFilterPolicy::EpisodicTitleScan;
         self
@@ -175,7 +246,7 @@ impl FilesystemWalker {
     where
         F: FnMut(PathBuf) -> AppResult<()>,
     {
-        let (listing, _) = self.read_directory(root)?;
+        let (listing, _) = self.read_directory(root, false)?;
         let symlinked_subdirs = listing.symlinked_subdirs.clone();
         let subdirs = listing.subdirs;
         let root_visit_key = canonical(root)?;
@@ -234,7 +305,9 @@ impl FilesystemWalker {
                 continue;
             }
 
-            let (mut listing, entry_count) = match self.read_directory(&dir) {
+            let keep_link_readings =
+                depth == 0 && self.filter_policy == WalkFilterPolicy::LibraryProbe;
+            let (mut listing, _) = match self.read_directory(&dir, keep_link_readings) {
                 Ok(listing) => listing,
                 Err(error)
                     if has_visited_root
@@ -252,10 +325,10 @@ impl FilesystemWalker {
             };
 
             has_visited_root = true;
-            // A subdirectory still empty after retries counts as complete.
-            // Rename reuse checks the old path directly, so a false empty read
-            // cannot move a live file's record.
-            complete &= !listing.unresolved_entries && (depth != 0 || entry_count != 0);
+            let refresh = self.filter_policy == WalkFilterPolicy::LibraryProbe;
+            complete &= !listing.unresolved_entries
+                && (refresh
+                    || (listing.dead_links.is_empty() && (depth != 0 || !listing.listed_empty)));
             self.apply_walk_filter(root, &mut listing);
             if self.max_depth.is_none_or(|max_depth| depth < max_depth) {
                 stack.extend(
@@ -287,7 +360,8 @@ impl FilesystemWalker {
                         }),
                 );
             } else if !listing.subdirs.is_empty() {
-                complete = false;
+                listing.depth_limited = true;
+                complete &= refresh;
             }
             if !visitor(listing)? {
                 return Ok((skipped, false));
@@ -315,10 +389,14 @@ impl FilesystemWalker {
     /// An empty listing is therefore re-read a bounded number of times before
     /// it is accepted; a genuinely empty directory only costs the extra
     /// readdirs.
-    fn read_directory(&self, dir: &Path) -> AppResult<(WalkedDirectory, usize)> {
+    fn read_directory(
+        &self,
+        dir: &Path,
+        keep_link_readings: bool,
+    ) -> AppResult<(WalkedDirectory, usize)> {
         let mut attempt = 1usize;
         loop {
-            let (listing, entry_count) = self.read_directory_once(dir)?;
+            let (listing, entry_count) = self.read_directory_once(dir, keep_link_readings)?;
             if entry_count > 0 {
                 if attempt > 1 {
                     tracing::warn!(
@@ -339,7 +417,11 @@ impl FilesystemWalker {
 
     /// One `read_dir` pass, returning the listing and the number of raw
     /// directory entries it saw before any policy filtering.
-    fn read_directory_once(&self, dir: &Path) -> AppResult<(WalkedDirectory, usize)> {
+    fn read_directory_once(
+        &self,
+        dir: &Path,
+        keep_link_readings: bool,
+    ) -> AppResult<(WalkedDirectory, usize)> {
         let disk = Disk::process();
         let mut entries = Vec::new();
         let mut failure = None;
@@ -387,27 +469,25 @@ impl FilesystemWalker {
         let mut files = Vec::new();
         let mut filenames_lower = HashSet::new();
         let mut symlinked_subdirs = HashSet::new();
+        let mut followed_links = HashMap::new();
         let entry_count = entries.len();
         let mut unresolved_entries = false;
+        let mut dead_links = Vec::new();
 
         for (path, kind) in entries {
-            let kind = match classify_entry_kind(&disk, &path, kind) {
-                Ok(Some(kind)) => kind,
-                Ok(None) => continue,
-                Err(()) => {
-                    unresolved_entries = true;
-                    continue;
-                }
-            };
-
-            match kind {
-                WalkEntryKind::Directory { via_symlink } => {
+            let via_symlink = kind == EntryKind::Symlink;
+            let followed = via_symlink.then(|| disk.follow_blocking(&path));
+            if keep_link_readings && let Some(reading) = followed {
+                followed_links.insert(path.clone(), reading);
+            }
+            match followed.map_or(Some(kind), PathReading::kind) {
+                Some(EntryKind::Directory) => {
                     if via_symlink {
                         symlinked_subdirs.insert(path.clone());
                     }
                     subdirs.push(path);
                 }
-                WalkEntryKind::File => {
+                Some(EntryKind::File) => {
                     if !self.should_include_file(&path) {
                         continue;
                     }
@@ -416,11 +496,17 @@ impl FilesystemWalker {
                     }
                     files.push(path);
                 }
+                Some(_) => {}
+                None if followed.is_some_and(|reading| reading.exists() == Some(false)) => {
+                    dead_links.push(path);
+                }
+                None => unresolved_entries = true,
             }
         }
 
         subdirs.sort();
         files.sort();
+        dead_links.sort();
 
         Ok((
             WalkedDirectory {
@@ -429,7 +515,11 @@ impl FilesystemWalker {
                 files,
                 filenames_lower,
                 symlinked_subdirs,
+                followed_links,
                 unresolved_entries,
+                listed_empty: entry_count == 0,
+                depth_limited: false,
+                dead_links,
             },
             entry_count,
         ))
@@ -439,13 +529,20 @@ impl FilesystemWalker {
         // A scan notes folders holding a per-pass archive workspace for
         // housekeeping, from the names already listed, before hidden ones
         // are dropped.
-        if self.filter_policy != WalkFilterPolicy::None {
+        if self.filter_policy != WalkFilterPolicy::None
+            && (self.filter_policy != WalkFilterPolicy::LibraryProbe || listing.path == root)
+        {
             for subdir in &listing.subdirs {
                 crate::import::archive_extraction::note_pass_workspace_parent(
                     &listing.path,
                     subdir,
                 );
             }
+        }
+        if self.filter_policy == WalkFilterPolicy::LibraryProbe {
+            listing.dead_links.retain(|path| {
+                !crate::library_discovery::should_skip_episodic_library_subpath(root, path, false)
+            });
         }
         match self.filter_policy {
             WalkFilterPolicy::None => {}
@@ -457,7 +554,7 @@ impl FilesystemWalker {
                     !crate::library_discovery::should_skip_library_subpath(root, path, false)
                 });
             }
-            WalkFilterPolicy::EpisodicTitleScan => {
+            WalkFilterPolicy::EpisodicTitleScan | WalkFilterPolicy::LibraryProbe => {
                 listing.subdirs.retain(|path| {
                     !crate::library_discovery::should_skip_episodic_library_subpath(
                         root, path, true,
@@ -481,7 +578,7 @@ impl FilesystemWalker {
 
         listing
             .symlinked_subdirs
-            .retain(|path| listing.subdirs.contains(path));
+            .retain(|path| listing.subdirs.binary_search(path).is_ok());
     }
 
     fn should_include_file(&self, path: &Path) -> bool {
@@ -503,24 +600,6 @@ fn path_has_extension(path: &Path, expected: &str) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
         .is_some_and(|ext| ext.eq_ignore_ascii_case(expected))
-}
-
-/// A link is classified by what it points at, with one probe.
-fn classify_entry_kind(
-    disk: &Disk,
-    path: &Path,
-    kind: EntryKind,
-) -> Result<Option<WalkEntryKind>, ()> {
-    Ok(match kind {
-        EntryKind::Directory => Some(WalkEntryKind::Directory { via_symlink: false }),
-        EntryKind::File => Some(WalkEntryKind::File),
-        EntryKind::Other => None,
-        EntryKind::Symlink => match disk.follow_blocking(path).kind().ok_or(())? {
-            EntryKind::Directory => Some(WalkEntryKind::Directory { via_symlink: true }),
-            EntryKind::File => Some(WalkEntryKind::File),
-            _ => None,
-        },
-    })
 }
 
 fn canonical(path: &Path) -> AppResult<PathBuf> {
@@ -777,14 +856,14 @@ mod tests {
 
         let (listing, entry_count) = FilesystemWalker::new()
             .supported_video_files_only()
-            .read_directory_once(dir.path())
+            .read_directory_once(dir.path(), false)
             .expect("read directory");
 
         assert_eq!(entry_count, 1);
         assert!(listing.files.is_empty());
 
         let (empty_listing, empty_count) = FilesystemWalker::new()
-            .read_directory_once(tempfile::tempdir().expect("tempdir").path())
+            .read_directory_once(tempfile::tempdir().expect("tempdir").path(), false)
             .expect("read directory");
 
         assert_eq!(empty_count, 0);

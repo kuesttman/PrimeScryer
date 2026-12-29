@@ -11631,6 +11631,10 @@ const zh_HK: LocaleDictionary = {
     "無法取消此媒體庫掃描工作階段。",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "此資料夾不是可供掃描的有效作品邊界。",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "部分資料夾未能完整讀取，現有記錄已保留。請檢查掛載和權限，然後重新掃描該作品。",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED": "已略過不存在的媒體庫根資料夾",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE": "媒體庫的根資料夾無法使用",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND": "找不到媒體庫掃描工作階段。",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED": "此媒體類型不支援媒體庫掃描。",
   "error.reason.LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES":

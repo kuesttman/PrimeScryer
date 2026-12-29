@@ -1692,6 +1692,12 @@ const nl: LocaleDictionary = {
     "De sessie van de bibliotheekscan kan niet worden geannuleerd.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "De map is geen geldige titelgrens om te scannen.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Sommige mappen konden niet volledig worden gelezen. Bestaande vermeldingen zijn behouden. Controleer de koppeling en de machtigingen en scan de titel opnieuw.",
+  "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
+    "Ontbrekende hoofdmappen van de bibliotheek zijn overgeslagen",
+  "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
+    "De hoofdmap van de bibliotheek is niet beschikbaar",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
     "De sessie van de bibliotheekscan is niet gevonden.",
   "error.reason.LIBRARY_SCAN_UNSUPPORTED":
