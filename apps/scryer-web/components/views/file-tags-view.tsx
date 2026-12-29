@@ -1,9 +1,10 @@
-import { useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Copy, Tag } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { useClient, useQuery } from "urql";
 
 import { FacetSelect, LibrarySelect } from "@/components/common/facet-select";
+import { FileTagBadges } from "@/components/common/file-tag-badge";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
 import { SingleSelectField } from "@/components/ui/select";
@@ -28,7 +29,7 @@ import {
   taggedMediaFilesQuery,
 } from "@/lib/graphql/file-tags";
 import { missingInventoryLibrariesQuery } from "@/lib/graphql/missing-inventory";
-import { fileTagLabel } from "@/lib/types/file-tags";
+import { fileTagLabel, type FileTagAssignment } from "@/lib/types/file-tags";
 import type { Facet, LibraryRecord } from "@/lib/types/titles";
 import { copyText } from "@/lib/utils/clipboard";
 import { episodeTargetLabel } from "@/lib/utils/episode-target";
@@ -61,6 +62,7 @@ type TaggedFile = {
   resolution: string | null;
   videoBitrateKbps: number | null;
   videoCodec: string | null;
+  tags: FileTagAssignment[];
   episodePreview: { episodes: Episode[]; hasMore: boolean };
 };
 type Page = {
@@ -83,10 +85,13 @@ function TagSelect({
   const [result, retry] = useQuery<TagOptions>({
     query: fileTagDefinitionsQuery,
     variables: { limit: OPTION_LIMIT },
+    requestPolicy: "network-only",
   });
   const [more, setMore] = useState<TagOption[]>([]);
   const [next, setNext] = useState<string | null | undefined>(undefined);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [failedAfter, setFailedAfter] = useState<string | null>(null);
+  const loadingPage = useRef(false);
   const first = result.data?.fileTagDefinitions ?? [];
   const nextCode =
     next === undefined
@@ -102,38 +107,66 @@ function TagSelect({
       label: fileTagLabel(tag, t),
     })),
   ];
-  if (value && !tags.has(value)) options.push({ value, label: value });
-
-  async function loadMore(after: string) {
-    setLoadingMore(true);
-    try {
-      const page = await client
-        .query<TagOptions>(fileTagDefinitionsQuery, {
-          after,
-          limit: OPTION_LIMIT,
-        })
-        .toPromise();
-      if (page.error || !page.data) {
-        toast.error(
-          userFacingGraphQlErrorMessage(
-            page.error,
-            t("status.failedToLoad"),
-            t,
-          ),
-        );
-        return;
-      }
-      const definitions = page.data.fileTagDefinitions;
-      setMore((previous) => [...previous, ...definitions]);
-      setNext(
-        definitions.length === OPTION_LIMIT
-          ? (definitions.at(-1)?.code ?? null)
-          : null,
-      );
-    } finally {
-      setLoadingMore(false);
-    }
+  const missingSelection = value !== null && !tags.has(value);
+  const lookupAfter =
+    missingSelection && nextCode !== failedAfter ? nextCode : null;
+  if (value && missingSelection) {
+    options.push({
+      value,
+      label: t(
+        result.fetching || lookupAfter || loadingMore
+          ? "label.loading"
+          : "fileTags.tagUnavailable",
+      ),
+    });
   }
+
+  const loadMore = useCallback(
+    async (after: string) => {
+      if (loadingPage.current) return;
+      loadingPage.current = true;
+      setLoadingMore(true);
+      setFailedAfter(null);
+      try {
+        const page = await client
+          .query<TagOptions>(
+            fileTagDefinitionsQuery,
+            { after, limit: OPTION_LIMIT },
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (page.error || !page.data) {
+          setFailedAfter(after);
+          toast.error(
+            userFacingGraphQlErrorMessage(
+              page.error,
+              t("status.failedToLoad"),
+              t,
+            ),
+          );
+          return;
+        }
+        const definitions = page.data.fileTagDefinitions;
+        setMore((previous) => [...previous, ...definitions]);
+        setNext(
+          definitions.length === OPTION_LIMIT
+            ? (definitions.at(-1)?.code ?? null)
+            : null,
+        );
+      } finally {
+        loadingPage.current = false;
+        setLoadingMore(false);
+      }
+    },
+    [client, t],
+  );
+
+  // The URL can select a definition beyond the currently loaded options.
+  useEffect(() => {
+    if (lookupAfter && !result.fetching && !loadingMore) {
+      void loadMore(lookupAfter);
+    }
+  }, [loadMore, loadingMore, lookupAfter, result.fetching]);
 
   return (
     <div className="flex min-w-0 flex-wrap items-end gap-2">
@@ -144,7 +177,7 @@ function TagSelect({
         value={value ?? ALL_TAGS}
         onValueChange={(id) => onChange(id === ALL_TAGS ? null : id)}
         options={options}
-        disabled={result.fetching}
+        disabled={result.fetching && !value}
       />
       {result.error && (
         <div className="flex flex-wrap items-center gap-2">
@@ -229,6 +262,11 @@ function FileRow({ file }: { file: TaggedFile }) {
           >
             {file.title.name}
           </Link>
+          {file.tags.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              <FileTagBadges tags={file.tags} />
+            </div>
+          )}
           {file.episodePreview.episodes.length > 0 && (
             <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
               {file.episodePreview.episodes.map((episode) => (
@@ -308,9 +346,11 @@ function FileRow({ file }: { file: TaggedFile }) {
 
 function FilePage({
   filters,
+  facets,
   clearFilters,
 }: {
   filters: Filters;
+  facets: readonly Facet[];
   clearFilters: () => void;
 }) {
   const t = useTranslate();
@@ -318,7 +358,10 @@ function FilePage({
   const after = cursors.at(-1) ?? null;
   const [result, retry] = useQuery<{ taggedMediaFiles: Page }>({
     query: taggedMediaFilesQuery,
-    variables: { filter: filters, after },
+    variables: {
+      filter: { tagId: filters.tagId, libraryId: filters.libraryId, facets },
+      after,
+    },
     requestPolicy: "network-only",
   });
   // urql can keep the previous operation's data while changing variables.
@@ -449,7 +492,7 @@ function FilePage({
 
 export function FileTagsView() {
   const t = useTranslate();
-  const { ids: visibleFacets } = useFacets();
+  const { ids: visibleFacets, isVisible } = useFacets();
   const [params, setParams] = useSearchParams();
   const filters: Filters = {
     tagId: params.get("tag")?.trim() || null,
@@ -463,11 +506,30 @@ export function FileTagsView() {
     // The existing projection returns libraries with privileged access and
     // does not read inventory rows when only libraries is selected.
     query: missingInventoryLibrariesQuery,
+    requestPolicy: "network-only",
   });
   const libraries = libraryResult.data?.missingLibraryTitles.libraries ?? [];
+  const libraryOptions =
+    filters.libraryId &&
+    !libraries.some((library) => library.id === filters.libraryId)
+      ? [
+          ...libraries,
+          {
+            id: filters.libraryId,
+            facet: "",
+            name: t(
+              libraryResult.fetching
+                ? "label.loading"
+                : "fileTags.libraryUnavailable",
+            ),
+          },
+        ]
+      : libraries;
   const selectedLibrary = filters.libraryId ? [filters.libraryId] : [];
   const selectedFacet = filters.facet ? [filters.facet] : [];
   const facetOptions = [...new Set([...visibleFacets, ...selectedFacet])];
+  const pageFacets =
+    filters.facet && isVisible(filters.facet) ? selectedFacet : visibleFacets;
   function changeFilter(
     key: "tag" | "library" | "facet",
     value: string | null,
@@ -499,7 +561,7 @@ export function FileTagsView() {
           />
           <div role="group" aria-label={t("title.table.library")}>
             <LibrarySelect
-              libraries={libraries}
+              libraries={libraryOptions}
               selected={selectedLibrary}
               onChange={(next) => changeFilter("library", next.at(-1) ?? null)}
               emptyLabel={t(
@@ -549,8 +611,9 @@ export function FileTagsView() {
           )}
         </div>
         <FilePage
-          key={JSON.stringify(filters)}
+          key={JSON.stringify([filters, pageFacets])}
           filters={filters}
+          facets={pageFacets}
           clearFilters={clearFilters}
         />
       </div>

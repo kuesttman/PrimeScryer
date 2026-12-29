@@ -9542,6 +9542,8 @@ const sr: LocaleDictionary = {
   "mediaFile.additional": "Додатна",
   "fileTags.title": "Oznake datoteka",
   "fileTags.allTags": "Sve oznake",
+  "fileTags.tagUnavailable": "Oznaka nije dostupna",
+  "fileTags.libraryUnavailable": "Biblioteka nije dostupna",
   "fileTags.noTaggedFiles": "Nema označenih datoteka",
   "fileTags.noMatchingFiles": "Nijedna datoteka ne odgovara ovim filterima",
   "fileTags.moreEpisodes": "Više epizoda na stranici naslova",

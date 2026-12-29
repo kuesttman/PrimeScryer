@@ -9586,6 +9586,8 @@ const hu: LocaleDictionary = {
   "mediaFile.additional": "További",
   "fileTags.title": "Fájlcímkék",
   "fileTags.allTags": "Minden címke",
+  "fileTags.tagUnavailable": "A címke nem érhető el",
+  "fileTags.libraryUnavailable": "A könyvtár nem érhető el",
   "fileTags.noTaggedFiles": "Nincsenek címkézett fájlok",
   "fileTags.noMatchingFiles": "Egyetlen fájl sem felel meg ezeknek a szűrőknek",
   "fileTags.moreEpisodes": "További epizódok a cím oldalán",

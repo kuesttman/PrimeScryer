@@ -9514,6 +9514,8 @@ const ja: LocaleDictionary = {
   "mediaFile.additional": "追加",
   "fileTags.title": "ファイルタグ",
   "fileTags.allTags": "すべてのタグ",
+  "fileTags.tagUnavailable": "タグを利用できません",
+  "fileTags.libraryUnavailable": "ライブラリを利用できません",
   "fileTags.noTaggedFiles": "タグ付きファイルはありません",
   "fileTags.noMatchingFiles":
     "このフィルター条件に一致するファイルはありません",

@@ -9552,6 +9552,8 @@ const uk: LocaleDictionary = {
   "mediaFile.additional": "Додатковий",
   "fileTags.title": "Мітки файлів",
   "fileTags.allTags": "Усі мітки",
+  "fileTags.tagUnavailable": "Мітка недоступна",
+  "fileTags.libraryUnavailable": "Бібліотека недоступна",
   "fileTags.noTaggedFiles": "Немає файлів із мітками",
   "fileTags.noMatchingFiles": "Жоден файл не відповідає цим фільтрам",
   "fileTags.moreEpisodes": "Більше епізодів на сторінці назви",

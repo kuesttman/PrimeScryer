@@ -9525,6 +9525,8 @@ const fi: LocaleDictionary = {
   "mediaFile.additional": "Lisätiedosto",
   "fileTags.title": "Tiedostotunnisteet",
   "fileTags.allTags": "Kaikki tunnisteet",
+  "fileTags.tagUnavailable": "Tunniste ei ole käytettävissä",
+  "fileTags.libraryUnavailable": "Kirjasto ei ole käytettävissä",
   "fileTags.noTaggedFiles": "Ei merkittyjä tiedostoja",
   "fileTags.noMatchingFiles": "Mikään tiedosto ei vastaa näitä suodattimia",
   "fileTags.moreEpisodes": "Lisää jaksoja nimikkeen sivulla",

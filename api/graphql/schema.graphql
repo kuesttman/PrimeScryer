@@ -42246,7 +42246,7 @@ A short preview of the episodes covered by a tagged file.
 """
 type TaggedMediaFileEpisodePreviewPayload {
 	"""
-	Up to three episodes, in ascending episode ID order.
+	Up to three episodes, ordered numerically by season and episode number.
 	"""
 	episodes: [TaggedMediaFileEpisodePayload!]!
 	"""
@@ -42268,9 +42268,9 @@ input TaggedMediaFileFilterInput {
 	"""
 	libraryId: ID
 	"""
-	Only files belonging to titles in this media facet.
+	Only files in these media facets. Null includes all permitted facets. An empty list matches no files.
 	"""
-	facet: MediaFacetValue
+	facets: [MediaFacetValue!]
 }
 
 """
@@ -42351,6 +42351,10 @@ type TaggedMediaFilePayload {
 	Display video codec from the catalog, or null when unknown.
 	"""
 	videoCodec: String
+	"""
+	Active tag assignments for the file, including computed tags.
+	"""
+	tags: [FileTagAssignmentPayload!]!
 	"""
 	A bounded preview of the episodes mapped to this file. Empty for movies.
 	"""

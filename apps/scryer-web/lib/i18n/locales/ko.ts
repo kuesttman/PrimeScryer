@@ -9287,6 +9287,8 @@ const ko: LocaleDictionary = {
   "mediaFile.additional": "추가",
   "fileTags.title": "파일 태그",
   "fileTags.allTags": "모든 태그",
+  "fileTags.tagUnavailable": "사용할 수 없는 태그",
+  "fileTags.libraryUnavailable": "사용할 수 없는 라이브러리",
   "fileTags.noTaggedFiles": "태그가 지정된 파일이 없습니다",
   "fileTags.noMatchingFiles": "이 필터에 맞는 파일이 없습니다",
   "fileTags.moreEpisodes": "작품 페이지에서 더 많은 에피소드 보기",

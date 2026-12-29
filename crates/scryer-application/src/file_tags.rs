@@ -97,12 +97,13 @@ pub struct FileTagChange {
 pub struct TaggedMediaFileFilter {
     pub tag_id: Option<String>,
     pub library_id: Option<String>,
-    pub facet: Option<MediaFacet>,
+    pub facets: Option<Vec<MediaFacet>>,
 }
 
 #[derive(Clone, Copy, Default)]
 pub struct TaggedMediaFileSelection {
     pub episode_preview: bool,
+    pub tags: bool,
     pub library_slug: bool,
     pub video: bool,
 }
@@ -119,6 +120,7 @@ pub struct TaggedMediaFile {
     pub resolution: Option<String>,
     pub video_bitrate_kbps: Option<i32>,
     pub video_codec: Option<String>,
+    pub tags: Vec<FileTagAssignment>,
     pub episode_preview: TaggedFileEpisodePreview,
 }
 
@@ -444,6 +446,10 @@ impl AppUseCase {
         // A missing filter and an input with all fields null share the same cursor scope.
         filter.tag_id = filter.tag_id.map(|id| id.trim().to_owned());
         filter.library_id = filter.library_id.map(|id| id.trim().to_owned());
+        if let Some(facets) = &mut filter.facets {
+            facets.sort_unstable_by_key(MediaFacet::as_str);
+            facets.dedup();
+        }
         let mut libraries = self.require_privileged_library_ids(actor, None).await?;
         if let Some(library_id) = &filter.library_id {
             libraries.retain(|id| id == library_id);
@@ -478,6 +484,23 @@ impl AppUseCase {
             .last()
             .map(|file| TaggedFileCursor::encode(&file.file_id, scope))
             .transpose()?;
+
+        if selection.tags && !nodes.is_empty() {
+            let ids: Vec<_> = nodes.iter().map(|file| file.file_id.clone()).collect();
+            let indexes: HashMap<_, _> = ids
+                .iter()
+                .enumerate()
+                .map(|(index, id)| (id.as_str(), index))
+                .collect();
+            for row in repo.list_assignments(&ids).await? {
+                if let Some(&index) = indexes.get(row.file_id.as_str()) {
+                    let file = &mut nodes[index];
+                    if row.library_id == file.library_id {
+                        file.tags.push(row.assignment);
+                    }
+                }
+            }
+        }
 
         if selection.episode_preview {
             let files: Vec<_> = nodes

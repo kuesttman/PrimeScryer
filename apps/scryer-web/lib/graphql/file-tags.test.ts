@@ -33,6 +33,20 @@ test("the tagged file page has a described GraphQL contract", () => {
     ["filter", "first", "after"],
   );
   assert.ok(query.args.every((arg) => arg.description));
+  const filter = schema.getType("TaggedMediaFileFilterInput");
+  assert.ok(filter && "getFields" in filter);
+  assert.deepEqual(Object.keys(filter.getFields()), [
+    "tagId",
+    "libraryId",
+    "facets",
+  ]);
+  assert.equal(String(filter.getFields().facets.type), "[MediaFacetValue!]");
+  const node = schema.getType("TaggedMediaFilePayload");
+  assert.ok(node && "getFields" in node);
+  assert.equal(
+    String(node.getFields().tags.type),
+    "[FileTagAssignmentPayload!]!",
+  );
   for (const querySource of Object.values(queries)) {
     assert.deepEqual(validate(schema, parse(querySource)), []);
   }

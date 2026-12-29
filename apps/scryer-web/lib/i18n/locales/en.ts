@@ -9376,6 +9376,8 @@ const en: LocaleDictionary = {
   "mediaFile.additional": "Additional",
   "fileTags.title": "File tags",
   "fileTags.allTags": "All tags",
+  "fileTags.tagUnavailable": "Tag unavailable",
+  "fileTags.libraryUnavailable": "Library unavailable",
   "fileTags.noTaggedFiles": "No tagged files",
   "fileTags.noMatchingFiles": "No files match these filters",
   "fileTags.moreEpisodes": "More episodes on the title page",

@@ -9514,6 +9514,8 @@ const nl: LocaleDictionary = {
   "mediaFile.additional": "Extra",
   "fileTags.title": "Bestandstags",
   "fileTags.allTags": "Alle tags",
+  "fileTags.tagUnavailable": "Tag niet beschikbaar",
+  "fileTags.libraryUnavailable": "Bibliotheek niet beschikbaar",
   "fileTags.noTaggedFiles": "Geen bestanden met tags",
   "fileTags.noMatchingFiles": "Geen bestanden komen overeen met deze filters",
   "fileTags.moreEpisodes": "Meer afleveringen op de titelpagina",

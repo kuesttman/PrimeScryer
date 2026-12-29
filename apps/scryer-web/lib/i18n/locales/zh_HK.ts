@@ -5924,6 +5924,8 @@ const zh_HK: LocaleDictionary = {
   "mediaFile.additional": "附加",
   "fileTags.title": "檔案標籤",
   "fileTags.allTags": "所有標籤",
+  "fileTags.tagUnavailable": "標籤無法使用",
+  "fileTags.libraryUnavailable": "媒體庫無法使用",
   "fileTags.noTaggedFiles": "沒有已加標籤的檔案",
   "fileTags.noMatchingFiles": "沒有檔案符合這些篩選條件",
   "fileTags.moreEpisodes": "在作品頁面查看更多集數",

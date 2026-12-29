@@ -9567,6 +9567,8 @@ const nb: LocaleDictionary = {
   "mediaFile.additional": "Tillegg",
   "fileTags.title": "Filmerker",
   "fileTags.allTags": "Alle merker",
+  "fileTags.tagUnavailable": "Merket er utilgjengelig",
+  "fileTags.libraryUnavailable": "Biblioteket er utilgjengelig",
   "fileTags.noTaggedFiles": "Ingen merkede filer",
   "fileTags.noMatchingFiles": "Ingen filer samsvarer med disse filtrene",
   "fileTags.moreEpisodes": "Flere episoder på tittelsiden",

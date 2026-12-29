@@ -112,8 +112,8 @@ pub struct TaggedMediaFileFilterInput {
     pub tag_id: Option<ID>,
     /// Only files in this library. The caller must have privileged access to it.
     pub library_id: Option<ID>,
-    /// Only files belonging to titles in this media facet.
-    pub facet: Option<crate::types::MediaFacetValue>,
+    /// Only files in these media facets. Null includes all permitted facets. An empty list matches no files.
+    pub facets: Option<Vec<crate::types::MediaFacetValue>>,
 }
 
 impl From<TaggedMediaFileFilterInput> for scryer_application::file_tags::TaggedMediaFileFilter {
@@ -121,7 +121,12 @@ impl From<TaggedMediaFileFilterInput> for scryer_application::file_tags::TaggedM
         Self {
             tag_id: input.tag_id.map(|id| id.to_string()),
             library_id: input.library_id.map(|id| id.to_string()),
-            facet: input.facet.map(crate::types::MediaFacetValue::into_domain),
+            facets: input.facets.map(|facets| {
+                facets
+                    .into_iter()
+                    .map(crate::types::MediaFacetValue::into_domain)
+                    .collect()
+            }),
         }
     }
 }
@@ -163,6 +168,8 @@ pub struct TaggedMediaFilePayload {
     pub video_bitrate_kbps: Option<i32>,
     /// Display video codec from the catalog, or null when unknown.
     pub video_codec: Option<String>,
+    /// Active tag assignments for the file, including computed tags.
+    pub tags: Vec<FileTagAssignmentPayload>,
     /// A bounded preview of the episodes mapped to this file. Empty for movies.
     pub episode_preview: TaggedMediaFileEpisodePreviewPayload,
 }
@@ -190,7 +197,7 @@ pub struct TaggedMediaFileLibraryPayload {
 /// A short preview of the episodes covered by a tagged file.
 #[derive(SimpleObject)]
 pub struct TaggedMediaFileEpisodePreviewPayload {
-    /// Up to three episodes, in ascending episode ID order.
+    /// Up to three episodes, ordered numerically by season and episode number.
     pub episodes: Vec<TaggedMediaFileEpisodePayload>,
     /// Whether the file covers more episodes than are shown here.
     pub has_more: bool,
@@ -231,6 +238,7 @@ impl From<scryer_application::file_tags::TaggedMediaFilePage> for TaggedMediaFil
                     resolution: file.resolution,
                     video_bitrate_kbps: file.video_bitrate_kbps,
                     video_codec: file.video_codec,
+                    tags: file.tags.into_iter().map(Into::into).collect(),
                     episode_preview: TaggedMediaFileEpisodePreviewPayload {
                         episodes: file
                             .episode_preview

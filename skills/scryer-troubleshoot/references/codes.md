@@ -142,8 +142,8 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   `COMPUTED` and `definition.readOnly: true`. To change it, confirm segments,
   undo the decision or end protection through the segment operations.
 - `FILE_TAG_INVALID_CURSOR`: `taggedMediaFiles` received an invalid cursor or
-  one from a different tag, library or facet filter. Request the first page
-  for the current filters without `after`.
+  one from a different tag, library or set of `facets`. Request the first
+  page for the current filters without `after`.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path

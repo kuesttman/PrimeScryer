@@ -1670,6 +1670,7 @@ impl SettingsQueries {
         let nodes = look_ahead.field("nodes");
         let selection = scryer_application::file_tags::TaggedMediaFileSelection {
             episode_preview: nodes.field("episodePreview").exists(),
+            tags: nodes.field("tags").exists(),
             library_slug: nodes.field("library").field("slug").exists(),
             video: ["resolution", "videoBitrateKbps", "videoCodec"]
                 .into_iter()

@@ -310,7 +310,7 @@ impl FileTagRepository for MediaFileStore {
         limit: i64,
         selection: TaggedMediaFileSelection,
     ) -> AppResult<Vec<TaggedMediaFile>> {
-        if libraries.is_empty() {
+        if libraries.is_empty() || filter.facets.as_ref().is_some_and(Vec::is_empty) {
             return Ok(Vec::new());
         }
         let (sql, args) =
@@ -381,16 +381,16 @@ fn tagged_file_scope(
 fn tagged_file_visibility(
     datastore: &StoreDatastore,
     libraries: &[String],
-    facet: Option<&MediaFacet>,
+    facets: Option<&[MediaFacet]>,
     args: &mut Vec<SqlArg>,
 ) -> String {
-    let library_ids = json_values(matches!(datastore, StoreDatastore::Postgres { .. }));
+    let values = json_values(matches!(datastore, StoreDatastore::Postgres { .. }));
     let live = live_media_file_predicate_for(datastore, "mf");
     args.push(SqlArg::Json(serde_json::json!(libraries)));
-    let mut visibility = format!("{LIBRARY_ID} IN ({library_ids}) AND {live}");
-    if let Some(facet) = facet {
-        visibility.push_str(" AND t.facet = {}");
-        args.push(SqlArg::Text(facet.as_str().to_owned()));
+    let mut visibility = format!("{LIBRARY_ID} IN ({values}) AND {live}");
+    if let Some(facets) = facets {
+        visibility.push_str(&format!(" AND t.facet IN ({values})"));
+        args.push(SqlArg::Json(serde_json::json!(facets)));
     }
     visibility
 }
@@ -421,7 +421,7 @@ pub(super) fn tagged_media_files_sql(
             ""
         };
         let visibility =
-            tagged_file_visibility(datastore, libraries, filter.facet.as_ref(), &mut args);
+            tagged_file_visibility(datastore, libraries, filter.facets.as_deref(), &mut args);
         let segment_title = if segments {
             " AND a.title_id = mf.title_id"
         } else {
@@ -429,6 +429,7 @@ pub(super) fn tagged_media_files_sql(
         };
         // SQLite keeps the PK probes in this order with CROSS JOIN. On
         // Postgres OFFSET 0 keeps EXISTS correlated to the indexed candidate.
+        // A library filter may probe many tagged files outside that library.
         let (join, fence) = if postgres {
             ("JOIN", "OFFSET 0")
         } else {
@@ -583,6 +584,7 @@ fn tagged_media_file(
         resolution,
         video_bitrate_kbps,
         video_codec,
+        tags: Vec::new(),
         episode_preview: TaggedFileEpisodePreview::default(),
     })
 }
@@ -595,25 +597,59 @@ pub(super) fn tagged_file_episodes_sql(datastore: &StoreDatastore) -> String {
         "SELECT json_extract(value, '$[0]') AS file_id,
                 json_extract(value, '$[1]') AS title_id FROM json_each({})"
     };
-    let links = "SELECT m.episode_id FROM file_episode_map m WHERE m.file_id = f.file_id
-                 ORDER BY m.episode_id LIMIT 4";
-    // A stale link can still reference a live episode of a different title.
-    // Only return episodes of the title already admitted to the page.
-    let episodes = if postgres {
+    let episode_order = |alias: &str| {
+        // Number columns are text and older records can lack a numeric value.
+        let number = |column| {
+            let column = format!("{alias}.{column}");
+            let numeric = if postgres {
+                format!("trim({column}) ~ '^[0-9]+$'")
+            } else {
+                format!("trim({column}) NOT GLOB '*[^0-9]*'")
+            };
+            format!(
+                "CASE WHEN length(trim({column})) BETWEEN 1 AND 18 AND {numeric}
+                      THEN CAST(trim({column}) AS BIGINT) END NULLS LAST"
+            )
+        };
         format!(
-            "CROSS JOIN LATERAL ({links}) link
-             CROSS JOIN LATERAL (
-                 SELECT e.id, e.season_number, e.episode_number, e.episode_label
-                 FROM episodes e WHERE e.id = link.episode_id AND e.title_id = f.title_id OFFSET 0
-             ) e"
+            "{}, {}, {alias}.id",
+            number("season_number"),
+            number("episode_number")
+        )
+    };
+    let (columns, episode_join) = if postgres {
+        (
+            "linked.id, linked.season_number, linked.episode_number, linked.episode_label",
+            "CROSS JOIN LATERAL (
+                SELECT e.id, e.title_id, e.season_number, e.episode_number, e.episode_label
+                FROM episodes e WHERE e.id = m.episode_id OFFSET 0
+             ) linked",
         )
     } else {
-        format!("CROSS JOIN episodes e ON e.id IN ({links}) AND e.title_id = f.title_id")
+        (
+            "linked.id",
+            "CROSS JOIN episodes linked ON linked.id = m.episode_id",
+        )
     };
+    let link_order = episode_order("linked");
+    // Probe by file ID and episode ID. Stale links to other titles must be
+    // excluded before the per-file top four.
+    let candidates = format!(
+        "SELECT {columns}
+         FROM file_episode_map m {episode_join}
+         WHERE m.file_id = f.file_id AND linked.title_id = f.title_id
+         ORDER BY {link_order} LIMIT 4"
+    );
+    let episodes = if postgres {
+        format!("CROSS JOIN LATERAL ({candidates}) e")
+    } else {
+        format!("CROSS JOIN episodes e ON e.id IN ({candidates})")
+    };
+    let preview_order = episode_order("e");
     format!(
         "SELECT f.file_id, e.id, e.season_number, e.episode_number, e.episode_label
          FROM ({files}) f {episodes}
-         ORDER BY f.file_id, e.id"
+         ORDER BY f.file_id, {preview_order}"
     )
 }
 

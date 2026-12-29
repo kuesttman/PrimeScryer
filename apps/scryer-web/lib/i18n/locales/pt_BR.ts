@@ -9599,6 +9599,8 @@ const pt_BR: LocaleDictionary = {
   "mediaFile.additional": "Adicional",
   "fileTags.title": "Etiquetas de arquivo",
   "fileTags.allTags": "Todas as etiquetas",
+  "fileTags.tagUnavailable": "Etiqueta indisponível",
+  "fileTags.libraryUnavailable": "Biblioteca indisponível",
   "fileTags.noTaggedFiles": "Nenhum arquivo etiquetado",
   "fileTags.noMatchingFiles": "Nenhum arquivo corresponde aos filtros",
   "fileTags.moreEpisodes": "Mais episódios no título",

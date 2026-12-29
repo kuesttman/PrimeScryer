@@ -9390,6 +9390,8 @@ const tr: LocaleDictionary = {
   "mediaFile.additional": "Ek",
   "fileTags.title": "Dosya etiketleri",
   "fileTags.allTags": "Tüm etiketler",
+  "fileTags.tagUnavailable": "Etiket kullanılamıyor",
+  "fileTags.libraryUnavailable": "Kitaplık kullanılamıyor",
   "fileTags.noTaggedFiles": "Etiketli dosya yok",
   "fileTags.noMatchingFiles": "Bu filtrelerle eşleşen dosya yok",
   "fileTags.moreEpisodes": "Daha fazla bölüm yapım sayfasında",

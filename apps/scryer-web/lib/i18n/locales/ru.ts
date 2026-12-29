@@ -3595,6 +3595,8 @@ const ru: LocaleDictionary = {
   "mediaFile.additional": "Дополнительный",
   "fileTags.title": "Метки файлов",
   "fileTags.allTags": "Все метки",
+  "fileTags.tagUnavailable": "Метка недоступна",
+  "fileTags.libraryUnavailable": "Библиотека недоступна",
   "fileTags.noTaggedFiles": "Нет файлов с метками",
   "fileTags.noMatchingFiles": "Нет файлов, соответствующих этим фильтрам",
   "fileTags.moreEpisodes": "Другие эпизоды на странице произведения",

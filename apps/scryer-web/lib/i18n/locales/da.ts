@@ -9554,6 +9554,8 @@ const da: LocaleDictionary = {
   "mediaFile.additional": "Ekstra",
   "fileTags.title": "Filmærker",
   "fileTags.allTags": "Alle mærker",
+  "fileTags.tagUnavailable": "Mærke ikke tilgængeligt",
+  "fileTags.libraryUnavailable": "Bibliotek ikke tilgængeligt",
   "fileTags.noTaggedFiles": "Ingen mærkede filer",
   "fileTags.noMatchingFiles": "Ingen filer matcher disse filtre",
   "fileTags.moreEpisodes": "Flere episoder på titelsiden",

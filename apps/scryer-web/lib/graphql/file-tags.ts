@@ -9,6 +9,7 @@ export const taggedMediaFilesQuery = `query TaggedMediaFiles($filter: TaggedMedi
       resolution
       videoBitrateKbps
       videoCodec
+      tags { definition { id code name color symbol readOnly } }
       episodePreview { episodes { id seasonNumber episodeNumber label } hasMore }
     }
     pageInfo { endCursor hasNextPage }

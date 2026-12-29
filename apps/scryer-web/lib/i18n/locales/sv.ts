@@ -9567,6 +9567,8 @@ const sv: LocaleDictionary = {
   "mediaFile.additional": "Ytterligare",
   "fileTags.title": "Filtaggar",
   "fileTags.allTags": "Alla taggar",
+  "fileTags.tagUnavailable": "Taggen är inte tillgänglig",
+  "fileTags.libraryUnavailable": "Biblioteket är inte tillgängligt",
   "fileTags.noTaggedFiles": "Inga taggade filer",
   "fileTags.noMatchingFiles": "Inga filer matchar dessa filter",
   "fileTags.moreEpisodes": "Fler avsnitt på titelsidan",

@@ -8468,6 +8468,8 @@ const zh_CN: LocaleDictionary = {
   "mediaFile.additional": "附加",
   "fileTags.title": "文件标签",
   "fileTags.allTags": "所有标签",
+  "fileTags.tagUnavailable": "标签不可用",
+  "fileTags.libraryUnavailable": "媒体库不可用",
   "fileTags.noTaggedFiles": "没有带标签的文件",
   "fileTags.noMatchingFiles": "没有文件符合这些筛选条件",
   "fileTags.moreEpisodes": "在条目页面查看更多剧集",

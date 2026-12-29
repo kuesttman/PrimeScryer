@@ -9670,6 +9670,8 @@ const fr: LocaleDictionary = {
   "mediaFile.additional": "Supplémentaire",
   "fileTags.title": "Étiquettes de fichiers",
   "fileTags.allTags": "Toutes les étiquettes",
+  "fileTags.tagUnavailable": "Étiquette indisponible",
+  "fileTags.libraryUnavailable": "Bibliothèque indisponible",
   "fileTags.noTaggedFiles": "Aucun fichier étiqueté",
   "fileTags.noMatchingFiles": "Aucun fichier ne correspond à ces filtres",
   "fileTags.moreEpisodes": "Plus d’épisodes sur la page du titre",

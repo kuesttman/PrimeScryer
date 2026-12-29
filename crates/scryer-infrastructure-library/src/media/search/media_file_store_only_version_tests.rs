@@ -967,6 +967,7 @@ async fn file_tag_query_plan(datastore: &StoreDatastore, sql: &str, args: &[SqlA
 
 async fn assert_file_tag_page_plans(datastore: &StoreDatastore, library: &str) {
     use scryer_application::file_tags::{EPISODE_SEGMENTS_TAG_ID, TaggedMediaFileFilter};
+    use scryer_domain::MediaFacet;
 
     // Give the planner a growing catalog even when every tagged file is in
     // one small library, plus a large reverted segment history.
@@ -1010,6 +1011,7 @@ async fn assert_file_tag_page_plans(datastore: &StoreDatastore, library: &str) {
         for after in ["", "file-tag-bulk-4998"] {
             let filter = TaggedMediaFileFilter {
                 tag_id: tag.map(str::to_owned),
+                facets: Some(vec![MediaFacet::Series]),
                 ..Default::default()
             };
             let (sql, args) = super::file_tags::tagged_media_files_sql(
@@ -1080,6 +1082,37 @@ async fn exercise_file_tag_episode_previews(
         vec![],
     )
     .await;
+    run(
+        datastore,
+        "UPDATE episodes
+         SET season_number = CASE WHEN id = 'ep-file-tag-bulk-4' THEN '2' ELSE '1' END,
+             episode_number = CASE id
+                 WHEN 'ep-file-tag-bulk-0' THEN '10'
+                 WHEN 'ep-file-tag-bulk-1' THEN '2'
+                 WHEN 'ep-file-tag-bulk-2' THEN '3'
+                 WHEN 'ep-file-tag-bulk-3' THEN '11'
+                 ELSE '1'
+             END
+         WHERE id IN ('ep-file-tag-bulk-0', 'ep-file-tag-bulk-1', 'ep-file-tag-bulk-2',
+                      'ep-file-tag-bulk-3', 'ep-file-tag-bulk-4')",
+        vec![],
+    )
+    .await;
+    run(
+        datastore,
+        "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+         SELECT 'ep-foreign-' || n, 'tag-plan-title-1', 'standard', '1', '1', '2026-01-01'
+         FROM (SELECT 1 AS n UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4) stale",
+        vec![],
+    )
+    .await;
+    run(
+        datastore,
+        "INSERT INTO file_episode_map (file_id, episode_id)
+         SELECT 'file-tag-bulk-0', id FROM episodes WHERE id LIKE 'ep-foreign-%'",
+        vec![],
+    )
+    .await;
     for table in ["file_episode_map", "episodes"] {
         run(datastore, &format!("ANALYZE {table}"), vec![]).await;
     }
@@ -1100,7 +1133,9 @@ async fn exercise_file_tag_episode_previews(
         assert!(!plan.contains("Seq Scan on episodes"), "{plan}");
     } else {
         assert!(
-            plan.contains("SEARCH m USING") && plan.contains("SEARCH e USING"),
+            plan.contains("SEARCH m USING")
+                && plan.contains("SEARCH linked USING")
+                && plan.contains("SEARCH e USING"),
             "{plan}"
         );
         assert!(
@@ -1118,9 +1153,9 @@ async fn exercise_file_tag_episode_previews(
             .map(|episode| episode.id.as_str())
             .collect::<Vec<_>>(),
         [
-            "ep-file-tag-bulk-0",
             "ep-file-tag-bulk-1",
-            "ep-file-tag-bulk-2"
+            "ep-file-tag-bulk-2",
+            "ep-file-tag-bulk-0"
         ]
     );
     assert!(first.has_more);

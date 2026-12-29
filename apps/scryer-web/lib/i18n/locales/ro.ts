@@ -9729,6 +9729,8 @@ const ro: LocaleDictionary = {
   "mediaFile.additional": "Suplimentar",
   "fileTags.title": "Etichete de fișier",
   "fileTags.allTags": "Toate etichetele",
+  "fileTags.tagUnavailable": "Etichetă indisponibilă",
+  "fileTags.libraryUnavailable": "Bibliotecă indisponibilă",
   "fileTags.noTaggedFiles": "Nu există fișiere etichetate",
   "fileTags.noMatchingFiles": "Niciun fișier nu corespunde acestor filtre",
   "fileTags.moreEpisodes": "Mai multe episoade pe pagina titlului",

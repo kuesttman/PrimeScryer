@@ -470,6 +470,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
           fileTagDefinition: __type(name: "FileTagDefinitionPayload") {
             fields { name type { kind ofType { name } } }
           }
+          taggedFileFilter: __type(name: "TaggedMediaFileFilterInput") {
+            inputFields { name type { kind ofType { kind ofType { name } } } }
+          }
+          taggedFile: __type(name: "TaggedMediaFilePayload") {
+            fields { name type { kind ofType { kind ofType { kind ofType { name } } } } }
+          }
         }
         "#,
         json!({}),
@@ -484,6 +490,26 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         field["name"] == "readOnly"
             && field["type"]["kind"] == "NON_NULL"
             && field["type"]["ofType"]["name"] == "Boolean"
+    }));
+    let filter_fields = body["data"]["taggedFileFilter"]["inputFields"]
+        .as_array()
+        .expect("tagged file filter fields");
+    assert!(!filter_fields.iter().any(|field| field["name"] == "facet"));
+    assert!(filter_fields.iter().any(|field| {
+        field["name"] == "facets"
+            && field["type"]["kind"] == "LIST"
+            && field["type"]["ofType"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["ofType"]["name"] == "MediaFacetValue"
+    }));
+    let tagged_file_fields = body["data"]["taggedFile"]["fields"]
+        .as_array()
+        .expect("tagged file fields");
+    assert!(tagged_file_fields.iter().any(|field| {
+        field["name"] == "tags"
+            && field["type"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["kind"] == "LIST"
+            && field["type"]["ofType"]["ofType"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["ofType"]["ofType"]["name"] == "FileTagAssignmentPayload"
     }));
 
     let query_field_count = body["data"]["__schema"]["queryType"]["fields"]

@@ -9756,6 +9756,8 @@ const el: LocaleDictionary = {
   "mediaFile.additional": "Πρόσθετο",
   "fileTags.title": "Ετικέτες αρχείων",
   "fileTags.allTags": "Όλες οι ετικέτες",
+  "fileTags.tagUnavailable": "Μη διαθέσιμη ετικέτα",
+  "fileTags.libraryUnavailable": "Μη διαθέσιμη βιβλιοθήκη",
   "fileTags.noTaggedFiles": "Δεν υπάρχουν αρχεία με ετικέτες",
   "fileTags.noMatchingFiles": "Κανένα αρχείο δεν ταιριάζει με αυτά τα φίλτρα",
   "fileTags.moreEpisodes": "Περισσότερα επεισόδια στη σελίδα του τίτλου",
