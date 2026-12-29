@@ -543,8 +543,10 @@ const EXPORT_CURSOR_CATALOG: &str = "
     INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number,
                           air_date, monitored, created_at)
     SELECT 'export-episode-' || CAST(i AS TEXT), 'show', 'export-season-' || CAST(i AS TEXT),
-           'standard', '1', '2020-01-01', FALSE, '2020-01-01' FROM n
-    UNION ALL
+           'standard', '1', '2020-01-01', FALSE, '2020-01-01' FROM n;
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 105)
+    INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number,
+                          air_date, monitored, created_at)
     SELECT 'export-big-' || CAST(i AS TEXT), 'show', 'export-season-big', 'standard',
            CAST(i AS TEXT), '2020-01-02', FALSE, '2020-01-01' FROM n;";
 

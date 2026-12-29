@@ -477,13 +477,12 @@ fn csv_metadata(row: &SqlRow, entry: &mut ExportEntry) -> AppResult<()> {
     entry.library = row.text("library_name")?;
     entry.date = row.opt_text("air_date")?;
     let mut title_ids = external_ids(row, "external_ids")?;
-    if let Some(value) = row.opt_text("imdb_id")? {
-        if !title_ids
+    if let Some(value) = row.opt_text("imdb_id")?
+        && !title_ids
             .iter()
             .any(|id| id.source == "imdb" && id.value == value)
-        {
-            title_ids.push(ExternalId::new("imdb", value));
-        }
+    {
+        title_ids.push(ExternalId::new("imdb", value));
     }
     let mut episode_ids = Vec::new();
     if entry.episode.is_some() {
