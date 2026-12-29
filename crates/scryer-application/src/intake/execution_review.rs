@@ -22,6 +22,7 @@ use crate::{AppError, AppResult, AppUseCase};
 
 pub const DOWNLOADS: &str = "Downloads";
 pub const DISCARDS: &str = "Descartados";
+const MAX_ITEM_ATTEMPTS: i64 = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -93,7 +94,9 @@ pub struct Work {
     pub review: Review,
     pub cursor: i64,
     pub context: Option<ReviewContext>,
+    /// Transient read failures for the first candidate after `cursor`.
     pub attempts: i64,
+    pub available_at: DateTime<Utc>,
 }
 
 #[derive(Clone, Debug)]
@@ -209,10 +212,30 @@ pub type ReviewPage = Vec<(PlanGroup, Item, Option<String>)>;
 
 #[derive(Clone)]
 pub enum Checkpoint {
-    Page(ReviewPage),
+    Progress {
+        items: ReviewPage,
+        retry: Option<ReviewRetry>,
+    },
     Stale,
-    Failed,
-    Retry(&'static str),
+    Failed(&'static str),
+}
+
+#[derive(Clone, Copy)]
+pub struct ReviewRetry {
+    pub reason: &'static str,
+    pub item_attempt: bool,
+}
+
+impl Checkpoint {
+    fn defer(reason: &'static str) -> Self {
+        Self::Progress {
+            items: Vec::new(),
+            retry: Some(ReviewRetry {
+                reason,
+                item_attempt: false,
+            }),
+        }
+    }
 }
 
 #[async_trait]
@@ -400,14 +423,17 @@ impl ExecutionReview {
         let checkpoint = match self.prepare(drive, &work).await {
             Ok(checkpoint) => checkpoint,
             Err(error) => {
-                tracing::warn!(review_id = %work.review.id, "intake execution review page deferred");
+                tracing::warn!(review_id = %work.review.id, "intake execution review page preparation failed");
                 match error.validation_reason() {
                     Some(code) if binding_changed(code) => Checkpoint::Stale,
-                    Some(code) if retryable(code) => Checkpoint::Retry(code),
-                    Some(_) => Checkpoint::Failed,
+                    Some(code) if retryable(code) => Checkpoint::defer(code),
+                    Some(drive_refusal::AUTH_FAILED) => {
+                        Checkpoint::Failed(drive_refusal::AUTH_FAILED)
+                    }
+                    Some(_) => Checkpoint::Failed(refusal::EXEC_REVIEW_FAILED),
                     // Storage errors can be transient. Decode errors in a
                     // stored candidate carry a permanent, review-specific code.
-                    None => Checkpoint::Retry(refusal::EXEC_REVIEW_RETRY),
+                    None => Checkpoint::defer(refusal::EXEC_REVIEW_RETRY),
                 }
             }
         };
@@ -415,7 +441,7 @@ impl ExecutionReview {
         if let Err(error) = self.store.save(work.clone(), checkpoint, now).await {
             tracing::warn!(review_id = %work.review.id, "intake execution review checkpoint deferred");
             self.store
-                .save(work, Checkpoint::Retry(refusal::EXEC_REVIEW_RETRY), now)
+                .save(work, Checkpoint::defer(refusal::EXEC_REVIEW_RETRY), now)
                 .await
                 .map_err(|_| error)?;
         }
@@ -427,7 +453,7 @@ impl ExecutionReview {
             return Ok(Checkpoint::Stale);
         }
         let Some(context) = &work.context else {
-            return Ok(Checkpoint::Failed);
+            return Ok(Checkpoint::Failed(refusal::EXEC_REVIEW_FAILED));
         };
         if !self.store.binding_current(context).await? {
             return Ok(Checkpoint::Stale);
@@ -445,9 +471,27 @@ impl ExecutionReview {
             if !items.is_empty() && page_started.elapsed() >= super::PAGE_BUDGET / 2 {
                 break;
             }
-            items.push(materialize(context, reads.as_mut(), candidate).await?);
+            // Once the first item is resolved, later items start with a fresh budget.
+            let attempts = if items.is_empty() { work.attempts } else { 0 };
+            let retry_unavailable = attempts < MAX_ITEM_ATTEMPTS - 1;
+            match materialize(context, reads.as_mut(), candidate, retry_unavailable).await {
+                Ok(item) => items.push(item),
+                Err(Block(code)) if binding_changed(code) => return Ok(Checkpoint::Stale),
+                Err(Block(drive_refusal::AUTH_FAILED)) => {
+                    return Ok(Checkpoint::Failed(drive_refusal::AUTH_FAILED));
+                }
+                Err(Block(reason)) => {
+                    return Ok(Checkpoint::Progress {
+                        items,
+                        retry: Some(ReviewRetry {
+                            reason,
+                            item_attempt: reason == drive_refusal::UNAVAILABLE,
+                        }),
+                    });
+                }
+            }
         }
-        Ok(Checkpoint::Page(items))
+        Ok(Checkpoint::Progress { items, retry: None })
     }
 
     pub async fn prune(&self, stopped: impl Fn() -> bool) -> AppResult<()> {
@@ -527,8 +571,12 @@ fn retryable(code: &str) -> bool {
 struct Block(&'static str);
 
 impl Block {
+    fn interrupts_page(code: &str) -> bool {
+        retryable(code) || binding_changed(code) || code == drive_refusal::AUTH_FAILED
+    }
+
     fn drive(code: &'static str) -> Self {
-        if retryable(code) || binding_changed(code) {
+        if Self::interrupts_page(code) {
             Self(code)
         } else {
             Self(refusal::EXEC_DRIVE_READ)
@@ -536,7 +584,7 @@ impl Block {
     }
 
     fn for_survivor(self) -> Self {
-        if retryable(self.0) || binding_changed(self.0) {
+        if Self::interrupts_page(self.0) {
             self
         } else {
             Self(refusal::EXEC_SURVIVOR_UNSAFE)
@@ -730,7 +778,7 @@ impl<'a> Reads<'a> {
             match self.list(parent).await {
                 Ok(names) => self.listings.insert(parent.id.clone(), names),
                 Err(block) => {
-                    if !retryable(block.0) && !binding_changed(block.0) {
+                    if !Block::interrupts_page(block.0) {
                         self.listing_failures.insert(parent.id.clone(), block);
                     }
                     return Err(block);
@@ -985,7 +1033,8 @@ async fn materialize(
     context: &ReviewContext,
     reads: Option<&mut Reads<'_>>,
     candidate: Candidate,
-) -> AppResult<(PlanGroup, Item, Option<String>)> {
+    retry_unavailable: bool,
+) -> Result<(PlanGroup, Item, Option<String>), Block> {
     let mut snapshot = Snapshot::new(&candidate);
     let mut destination_key = None;
     let (action, reason) = match candidate.decision {
@@ -1023,10 +1072,10 @@ async fn materialize(
                         .map(|path| path.nfc().collect());
                     None
                 }
-                Err(Block(code)) if binding_changed(code) => {
-                    return Err(drive_refusal::refused(code));
+                Err(Block(drive_refusal::UNAVAILABLE)) if !retry_unavailable => {
+                    Some(refusal::EXEC_DRIVE_READ.into())
                 }
-                Err(Block(code)) if retryable(code) => return Err(drive_refusal::refused(code)),
+                Err(block) if Block::interrupts_page(block.0) => return Err(block),
                 Err(Block(code)) => Some(code.into()),
             };
             (Action::ArchiveIdentical, reason)

@@ -9,6 +9,7 @@ use super::*;
 
 const REVIEW: &str = "r.id, r.batch_id, r.inventory_revision, r.plan_version,
     r.selection_version, r.state, r.reason_code, r.expires_at, r.cursor, r.context, r.attempts,
+    r.available_at,
     CASE WHEN b.revision = r.inventory_revision AND b.state = 'READY' AND b.expires_at > {}
         AND p.version = r.plan_version AND p.state = 'READY' THEN CAST(1 AS BIGINT) ELSE CAST(0 AS BIGINT) END AS is_current";
 const SOURCES: &str = "FROM ps_intake_exec_reviews r
@@ -48,6 +49,7 @@ fn work(row: &SqlRow) -> AppResult<Work> {
         cursor: row.i64("cursor")?,
         context,
         attempts: row.i64("attempts")?,
+        available_at: row.timestamp("available_at")?,
     })
 }
 
@@ -315,23 +317,29 @@ impl ReviewRepository for IntakeStore {
                     )
                     .await? else { return Ok(()); };
                     let mut current = work(&row)?;
-                    if current.cursor != pending.cursor || current.attempts != pending.attempts {
+                    if current.cursor != pending.cursor
+                        || current.attempts != pending.attempts
+                        || current.available_at != pending.available_at
+                    {
                         return Ok(());
                     }
-                    if matches!(&checkpoint, Checkpoint::Page(_)) {
+                    if matches!(
+                        &checkpoint,
+                        Checkpoint::Progress { .. } | Checkpoint::Failed(drive_refusal::AUTH_FAILED)
+                    ) {
                         check_binding(SqlExec::Tx(tx), &mut current).await?;
                     }
                     let checkpoint = match current.review.state {
                         State::Stale => Checkpoint::Stale,
-                        State::Failed => Checkpoint::Failed,
+                        State::Failed => Checkpoint::Failed(refusal::EXEC_REVIEW_FAILED),
                         _ => checkpoint,
                     };
                     match checkpoint {
-                        Checkpoint::Stale | Checkpoint::Failed => {
-                            let (state, reason) = if matches!(checkpoint, Checkpoint::Stale) {
-                                ("STALE", refusal::EXEC_REVIEW_STALE)
+                        Checkpoint::Stale | Checkpoint::Failed(_) => {
+                            let (state, reason) = if let Checkpoint::Failed(reason) = checkpoint {
+                                ("FAILED", reason)
                             } else {
-                                ("FAILED", refusal::EXEC_REVIEW_FAILED)
+                                ("STALE", refusal::EXEC_REVIEW_STALE)
                             };
                             SqlRuntime::execute(
                                 SqlExec::Tx(tx),
@@ -339,42 +347,63 @@ impl ReviewRepository for IntakeStore {
                                 &[text(state), text(reason), text(id)],
                             ).await?;
                         }
-                        Checkpoint::Retry(reason) => {
-                            let attempts = current.attempts.saturating_add(1);
-                            let wait = chrono::Duration::seconds((5_i64 << (attempts.min(7) - 1)).min(300));
-                            let due = tx_time(tx, now + wait);
-                            SqlRuntime::execute(
-                                SqlExec::Tx(tx),
-                                "UPDATE ps_intake_exec_reviews
-                                 SET attempts = {}, available_at = {}, reason_code = {} WHERE id = {}",
-                                &[SqlArg::I64(attempts), due, text(reason), text(id)],
-                            ).await?;
-                        }
-                        Checkpoint::Page(items) => {
-                            if let Some((_, last, _)) = items.last() {
-                                let cursor = last.sequence;
-                                save_items(tx, id, items).await?;
-                                SqlRuntime::execute(
-                                    SqlExec::Tx(tx),
-                                    "UPDATE ps_intake_exec_reviews
-                                     SET cursor = {}, attempts = 0, available_at = {}, reason_code = NULL WHERE id = {}",
-                                    &[SqlArg::I64(cursor), at, text(id)],
-                                ).await?;
-                            } else {
-                                let expiry = tx_time(tx, now + PREVIEW_TTL);
-                                // Keep the inventory evidence available for the
-                                // entire READY window as well.
+                        Checkpoint::Progress { items, retry } => {
+                            let last = items.last().map(|(_, item, _)| item.sequence);
+                            let ready = last.is_none() && retry.is_none();
+                            let mut expires_at = current.review.expires_at;
+                            if ready || last.is_some() {
+                                let deadline = now + PREVIEW_TTL;
+                                expires_at = if ready {
+                                    deadline
+                                } else {
+                                    expires_at.max(deadline)
+                                };
+                                let expiry = tx_time(tx, expires_at);
                                 SqlRuntime::execute(
                                     SqlExec::Tx(tx),
                                     "UPDATE ps_intake_batches SET expires_at = {}
                                      WHERE id = {} AND expires_at < {}",
-                                    &[expiry.clone(), text(&current.review.batch), expiry.clone()],
+                                    &[expiry.clone(), text(&current.review.batch), expiry],
                                 ).await?;
+                            }
+                            if last.is_some() {
+                                save_items(tx, id, items).await?;
+                            }
+                            if ready {
                                 SqlRuntime::execute(
                                     SqlExec::Tx(tx),
                                     "UPDATE ps_intake_exec_reviews
                                      SET state = 'READY', expires_at = {}, attempts = 0, reason_code = NULL WHERE id = {}",
-                                    &[expiry, text(id)],
+                                    &[tx_time(tx, expires_at), text(id)],
+                                ).await?;
+                            } else {
+                                // Attempts belong to the first item after the cursor.
+                                let (attempts, available_at) = if let Some(retry) = retry {
+                                    let attempts = if last.is_some() { 0 } else { current.attempts };
+                                    let attempts =
+                                        attempts.saturating_add(i64::from(retry.item_attempt));
+                                    let delay = if retry.reason == drive_refusal::DAILY_LIMIT_EXCEEDED {
+                                        300
+                                    } else {
+                                        (5_i64 << (attempts.clamp(1, 7) - 1)).min(300)
+                                    };
+                                    (attempts, now + chrono::Duration::seconds(delay))
+                                } else {
+                                    (0, now)
+                                };
+                                SqlRuntime::execute(
+                                    SqlExec::Tx(tx),
+                                    "UPDATE ps_intake_exec_reviews
+                                     SET cursor = {}, attempts = {}, available_at = {}, reason_code = {}, expires_at = {}
+                                     WHERE id = {}",
+                                    &[
+                                        SqlArg::I64(last.unwrap_or(current.cursor)),
+                                        SqlArg::I64(attempts),
+                                        tx_time(tx, available_at),
+                                        SqlArg::OptText(retry.map(|retry| retry.reason.into())),
+                                        tx_time(tx, expires_at),
+                                        text(id),
+                                    ],
                                 ).await?;
                             }
                         }
@@ -519,7 +548,10 @@ async fn save_items(
     for (group, item, key) in items {
         let required = item.action != Action::Keep
             && !(item.action == Action::Publish
-                && item.reason.as_deref() == Some(refusal::EXEC_ROOT_BINDING_REQUIRED));
+                && matches!(
+                    item.reason.as_deref(),
+                    Some(refusal::EXEC_ROOT_BINDING_REQUIRED | refusal::EXEC_CROSS_DRIVE)
+                ));
         let entry = groups
             .entry(group.id.clone())
             .or_insert((group, false, false));
