@@ -348,6 +348,14 @@ impl AcquisitionSourceRepository for IndexerConfigStore {
                     return Err(refusal::stale());
                 }
                 if let Some((native_ref, previous, updated)) = old_indexer_version {
+                    if connection_changed {
+                        // The backoff belongs to the replaced connection.
+                        tx.execute(
+                            "DELETE FROM indexer_system_backoffs WHERE indexer_id = {}",
+                            &[SqlArg::Text(native_ref.clone())],
+                        )
+                        .await?;
+                    }
                     reconcile_indexer_tests(
                         tx,
                         &native_ref,

@@ -796,6 +796,7 @@ mod tests {
             "CREATE TABLE download_clients (id TEXT PRIMARY KEY)",
             "CREATE TABLE indexers (
                  id TEXT PRIMARY KEY,
+                 provider_type TEXT NOT NULL,
                  managed_parent_config_id TEXT,
                  download_client_id TEXT,
                  updated_at TIMESTAMP WITH TIME ZONE NOT NULL
@@ -829,6 +830,27 @@ mod tests {
                 .await
                 .expect("schema and fixtures should be created");
         }
+        for sql in [
+            include_str!(
+                "../../../scryer/src/db/primescryer/postgres/0018_acquisition_sources.sql"
+            ),
+            include_str!(
+                "../../../scryer/src/db/primescryer/postgres/0021_acquisition_source_tests.sql"
+            ),
+            "INSERT INTO indexers VALUES
+                 ('parent', 'prowlarr', NULL, 'client-1', '2026-01-01T00:00:00Z'),
+                 ('child', 'newznab', 'parent', 'client-1', '2026-01-01T00:00:00Z');
+             INSERT INTO ps_acquisition_sources (id, kind, native_ref, position)
+             VALUES ('source', 'newznab', 'child', 0);
+             INSERT INTO ps_acquisition_source_tests
+             VALUES ('source', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z',
+                     'REACHABLE', '2026-01-01T00:00:00Z', 0, '{}');",
+        ] {
+            sqlx::raw_sql(sql)
+                .execute(&pool)
+                .await
+                .expect("source diagnostics should be created");
+        }
 
         let store = DownloadClientConfigStore::new(
             StoreDatastore::Postgres { pool: pool.clone() },
@@ -838,6 +860,22 @@ mod tests {
             .delete_with_cleared_indexer_mapping_count("client-1")
             .await
             .expect("client deletion should succeed");
+
+        let current: Vec<bool> = sqlx::query_scalar(
+            "SELECT i.updated_at > '2026-01-01T00:00:00Z' AND i.download_client_id IS NULL
+                 AND t.indexer_updated_at = i.updated_at AND t.parent_updated_at = p.updated_at
+             FROM ps_acquisition_source_tests t
+             JOIN indexers i ON i.id = 'child'
+             JOIN indexers p ON p.id = 'parent'",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("source diagnostics should load");
+        assert_eq!(
+            current,
+            [true],
+            "the diagnostic must follow the cleared mapping"
+        );
 
         let terminal: Vec<(String, Option<chrono::DateTime<Utc>>)> =
             sqlx::query_as("SELECT id, terminal_at FROM downloads ORDER BY id")

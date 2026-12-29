@@ -317,9 +317,21 @@ impl AppUseCase {
             } else {
                 None
             };
+        let reconnected = indexer
+            .as_ref()
+            .filter(|edit| edit.connection_changed)
+            .map(|edit| edit.indexer.id.clone());
         let updated = store
             .change(id, SourceChange::Edit { limits, indexer })
             .await?;
+        if let Some(indexer_id) = reconnected {
+            // The saved backoff ended with the old connection; drop its mirror too.
+            self.services
+                .integrations
+                .indexer_client
+                .reset_indexer_backoff(&indexer_id)
+                .await;
+        }
         self.publish_indexers_changed();
         Ok(updated)
     }
