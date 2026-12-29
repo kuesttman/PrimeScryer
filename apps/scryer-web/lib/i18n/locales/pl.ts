@@ -9738,6 +9738,26 @@ const pl: LocaleDictionary = {
   "fileTags.episodeSegments": "Nieciągłe odcinki",
   "fileTags.episodeSegmentsDetail":
     "Potwierdzono, że ten plik zawiera odcinki, które nie następują bezpośrednio po sobie.",
+  "fileTags.minimumResolution": "Minimalna rozdzielczość",
+  "fileTags.maximumResolution": "Maksymalna rozdzielczość",
+  "fileTags.minimumVideoBitrate": "Minimalna przepływność wideo (Mbps)",
+  "fileTags.maximumVideoBitrate": "Maksymalna przepływność wideo (Mbps)",
+  "fileTags.allowedCodecs": "Dozwolone kodeki",
+  "fileTags.lowQualityTemplateHelp":
+    "Ustaw minimalną rozdzielczość, minimalną przepływność lub obie wartości.",
+  "fileTags.mediumTemplateHelp":
+    "Pozostaw oba limity przepływności puste, aby sprawdzać tylko rozdzielczość.",
+  "fileTags.lowQualityRuleDescription":
+    "Oznacza pliki o rozdzielczości lub przepływności wideo poniżej ustawionego progu.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Oznacza pliki z kodekiem wideo spoza listy dozwolonych kodeków.",
+  "fileTags.missingMediumRuleDescription":
+    "Oznacza istniejące wersje, gdy żaden wariant filmu lub odcinka nie mieści się w określonym zakresie.",
+  "fileTags.invalidTemplateParameters": "Sprawdź parametry szablonu.",
+  "fileTags.saveDraft": "Zapisz jako szkic",
+  "fileTags.previewMarked": "Otrzymałby etykietę",
+  "fileTags.previewClear": "Bez etykiety",
+  "fileTags.insufficientData": "Za mało danych",
   "fileTags.readOnly": "Tylko do odczytu",
   "mediaFile.makePrimary": "Ustaw jako główny",
   "mediaFile.audioCount": "Audio: {{count}}",

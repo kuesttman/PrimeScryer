@@ -2993,6 +2993,12 @@ export const previewLifecycleRuleMutation = `mutation PreviewLifecycleRule($inpu
     ruleSetId
     sourceContentHash
     evaluatedAt
+    fileTags {
+      fileId
+      titleId
+      fileName
+      tags { definition { code name } status }
+    }
     titles {
       excluded
       dueAt

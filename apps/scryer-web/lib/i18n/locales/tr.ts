@@ -9480,6 +9480,26 @@ const tr: LocaleDictionary = {
   "fileTags.episodeSegments": "Ardışık olmayan bölümler",
   "fileTags.episodeSegmentsDetail":
     "Bu dosyanın ardışık olmayan bölümler içerdiği doğrulandı.",
+  "fileTags.minimumResolution": "En düşük çözünürlük",
+  "fileTags.maximumResolution": "En yüksek çözünürlük",
+  "fileTags.minimumVideoBitrate": "En düşük video bit hızı (Mbps)",
+  "fileTags.maximumVideoBitrate": "En yüksek video bit hızı (Mbps)",
+  "fileTags.allowedCodecs": "İzin verilen kodekler",
+  "fileTags.lowQualityTemplateHelp":
+    "En düşük çözünürlüğü, en düşük bit hızını veya her ikisini ayarlayın.",
+  "fileTags.mediumTemplateHelp":
+    "Yalnızca çözünürlüğü denetlemek için iki bit hızı sınırını da boş bırakın.",
+  "fileTags.lowQualityRuleDescription":
+    "Çözünürlüğü veya video bit hızı ayarlanan sınırın altında olan dosyaları etiketler.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "İzin verilenler listesinde bulunmayan bir video kodeği kullanan dosyaları etiketler.",
+  "fileTags.missingMediumRuleDescription":
+    "Bir filmin veya bölümün ayarlanan aralıkta sürümü yoksa mevcut sürümleri etiketler.",
+  "fileTags.invalidTemplateParameters": "Şablon parametrelerini kontrol edin.",
+  "fileTags.saveDraft": "Taslak olarak kaydet",
+  "fileTags.previewMarked": "Etiketlenecek",
+  "fileTags.previewClear": "Etiketsiz",
+  "fileTags.insufficientData": "Yetersiz veri",
   "fileTags.readOnly": "Salt okunur",
   "mediaFile.makePrimary": "Birincil yap",
   "mediaFile.audioCount": "{{count}} ses",

@@ -1,4 +1,9 @@
 import { graphQlErrorNumberExtension } from "../graphql/error-message.ts";
+import {
+  fileTagTemplateFromSource,
+  fileTagTemplateSource,
+  type FileTagTemplateParameters,
+} from "./lifecycle-file-tag-templates.ts";
 import type { RuleBuilderSchema } from "./rule-builder.ts";
 import {
   attachedRuleBuilderModel,
@@ -209,6 +214,18 @@ export function newLifecycleRuleBuilderDraft(
   return withNewRuleBuilderModel(binding, initialLifecycleRuleDraft());
 }
 
+export function applyLifecycleFileTagTemplate(
+  draft: LifecycleRuleSetDraft,
+  parameters: FileTagTemplateParameters,
+): LifecycleRuleSetDraft {
+  return {
+    ...draft,
+    builderModel: null,
+    fileTagTemplate: parameters,
+    regoSource: fileTagTemplateSource(parameters),
+  };
+}
+
 /// A stored model opens in the builder only while it still regenerates the
 /// stored source.
 export function lifecycleRuleDraftFromDetail(
@@ -225,6 +242,7 @@ export function lifecycleRuleDraftFromDetail(
       normalizeScriptSchedule(detail.ruleSet.schedule) ??
       defaultLifecycleRuleSchedule(),
     maxTitlesPerRun: detail.ruleSet.maxTitlesPerRun ?? null,
+    fileTagTemplate: fileTagTemplateFromSource(detail.revision.regoSource),
     builderModel: attachedRuleBuilderModel(
       binding.schema,
       detail.builderModel,
@@ -345,17 +363,18 @@ export function clampLifecyclePreviewLimit(limit: number): number {
 
 type LifecyclePreviewInputOptions = {
   ruleSetId?: string | null;
-  draft?: LifecycleRuleSetDraft;
+  draft?: Pick<
+    LifecycleRuleSetDraft,
+    "libraryIds" | "regoSource" | "graceDays"
+  >;
   libraryId?: string | null;
   limit?: number;
   titleIds?: string[];
   subjectIds?: string[];
 };
 
-/// Build the preview input. The API accepts either a stored rule set or an
-/// inline draft as the matcher, and either explicit title ids or a library plus
-/// a limit as the subject set; sending both halves of either pair is ambiguous,
-/// so a stored rule set wins over a draft and explicit ids win over a library.
+/// A saved rule's ID carries its exclusions into an inline preview. Explicit
+/// title IDs take precedence over a library sample.
 export function lifecyclePreviewInput({
   ruleSetId,
   draft,
@@ -364,15 +383,16 @@ export function lifecyclePreviewInput({
   titleIds,
   subjectIds,
 }: LifecyclePreviewInputOptions) {
-  const source = ruleSetId
-    ? { ruleSetId }
-    : draft
+  const source = {
+    ...(ruleSetId ? { ruleSetId } : {}),
+    ...(draft
       ? {
           libraryIds: [...draft.libraryIds],
           regoSource: draft.regoSource,
           graceDays: draft.graceDays,
         }
-      : {};
+      : {}),
+  };
   const subjects =
     titleIds && titleIds.length > 0
       ? {
