@@ -327,7 +327,7 @@ impl DriveGateway for Gateway {
     async fn intake_page(
         &self,
         _credential: &DriveCredential,
-        root: &DriveRoot,
+        scope: crate::intake::IntakeScope<'_>,
         folder_id: &str,
         first: u32,
         page_token: Option<&str>,
@@ -335,7 +335,7 @@ impl DriveGateway for Gateway {
     ) -> DriveResult<crate::intake::IntakeChildren> {
         use crate::intake::{FilterTarget, IntakeChildren, IntakeItem};
         assert_eq!(
-            (root.folder_id.as_str(), folder_id, first),
+            (scope.root.folder_id.as_str(), folder_id, first),
             ("root", "entry", 4)
         );
         let mut calls = self.intake_calls.lock().unwrap();
@@ -343,6 +343,7 @@ impl DriveGateway for Gateway {
             None => {
                 calls.push(format!("list {folder_id}"));
                 Ok(IntakeChildren {
+                    observed: 0,
                     items: vec![],
                     next_page_token: Some("more".into()),
                 })
@@ -350,6 +351,7 @@ impl DriveGateway for Gateway {
             Some("more") => {
                 calls.push(format!("list {folder_id} more"));
                 Ok(IntakeChildren {
+                    observed: 4,
                     items: vec![
                         IntakeItem {
                             id: "slash".into(),

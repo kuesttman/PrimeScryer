@@ -10,7 +10,7 @@
 //!
 //! - It creates and changes only `ps_*` objects. It never alters, drops,
 //!   indexes or references an upstream table; no foreign key leaves `ps_*`.
-//! - Versions are contiguous from 1. A released migration is immutable: its
+//! - Versions are ordered from 1, with two reserved slots before 0016. A released migration is immutable: its
 //!   version, description and both SQL files feed the checksum stored in the
 //!   ledger.
 //! - Each version ships one SQL file per engine with the same meaning.
@@ -205,6 +205,12 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0013_episode_file_segments.sql"
         ),
     },
+    PsMigration {
+        version: 16,
+        description: "intake_inventory",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0016_intake_inventory.sql"),
+        postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0016_intake_inventory.sql"),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.
@@ -220,18 +226,29 @@ fn ledger_key(version: i64, description: &str) -> String {
     format!("{OBJECT_PREFIX}{version:04}_{description}")
 }
 
-/// Checks the shape of a registry: versions contiguous from 1 and a
+/// Slots allocated to independent branches before intake. Remove the
+/// exceptions once those migrations and 0016 always ship together, after
+/// upgrading any databases that applied 0016 first.
+fn intake_reserved(version: i64) -> bool {
+    matches!(version, 14 | 15)
+}
+
+/// Checks the shape of a registry: ordered versions from 1 and a
 /// description made of lowercase letters, digits and underscores. A failure is
 /// a defect of this build, not of the database.
 pub(crate) fn validate_registry(registry: &[PsMigration]) -> AppResult<()> {
-    for (index, migration) in registry.iter().enumerate() {
-        let expected = index as i64 + 1;
+    let mut expected = 1;
+    for migration in registry {
+        while expected < migration.version && intake_reserved(expected) {
+            expected += 1;
+        }
         if migration.version != expected {
             return Err(AppError::Repository(format!(
-                "PrimeScryer migration registry must be contiguous from 1: expected version {expected}, found {}",
+                "PrimeScryer migration registry has a gap or is out of order: expected version {expected}, found {}",
                 migration.version
             )));
         }
+        expected += 1;
         if migration.description.is_empty()
             || !migration
                 .description
@@ -249,7 +266,7 @@ pub(crate) fn validate_registry(registry: &[PsMigration]) -> AppResult<()> {
 
 /// Compares the ledger with the registry. Any row that the registry does not
 /// explain stops the run, and so does a gap: the applied versions must be a
-/// contiguous prefix of the registry. Nothing is changed.
+/// contiguous prefix of the registry, except slots reserved before 0016.
 pub(crate) fn validate_ledger(applied: &[LedgerRow], registry: &[PsMigration]) -> AppResult<()> {
     let max_version = registry.last().map_or(0, |migration| migration.version);
     let mut mismatched = Vec::new();
@@ -258,13 +275,10 @@ pub(crate) fn validate_ledger(applied: &[LedgerRow], registry: &[PsMigration]) -
 
     for row in applied {
         let key = ledger_key(row.version, &row.description);
-        // The registry is contiguous from 1, so a version maps to its index.
-        let registered = row
-            .version
-            .checked_sub(1)
-            .and_then(|index| usize::try_from(index).ok())
-            .and_then(|index| registry.get(index))
-            .filter(|migration| migration.version == row.version);
+        let registered = registry
+            .binary_search_by_key(&row.version, |migration| migration.version)
+            .ok()
+            .map(|index| &registry[index]);
         match registered {
             None if row.version > max_version => too_new.push(key),
             None => unknown.push(key),
@@ -329,7 +343,7 @@ pub(crate) fn validate_ledger(applied: &[LedgerRow], registry: &[PsMigration]) -
 
 /// Every row is a registered version here. A registered version below the
 /// newest applied one that the ledger lacks would run after its successors,
-/// so the run stops instead.
+/// so the run stops except for the independent slots reserved before 0016.
 fn validate_contiguous(applied: &[LedgerRow], registry: &[PsMigration]) -> AppResult<()> {
     let applied_versions = applied
         .iter()
@@ -338,10 +352,13 @@ fn validate_contiguous(applied: &[LedgerRow], registry: &[PsMigration]) -> AppRe
     let Some(newest) = applied_versions.last().copied() else {
         return Ok(());
     };
+    let intake_applied = applied_versions.contains(&16);
     let missing = registry
         .iter()
         .filter(|migration| {
-            migration.version < newest && !applied_versions.contains(&migration.version)
+            migration.version < newest
+                && !applied_versions.contains(&migration.version)
+                && !(intake_applied && intake_reserved(migration.version))
         })
         .map(PsMigration::key)
         .collect::<Vec<_>>();

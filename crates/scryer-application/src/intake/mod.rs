@@ -1,4 +1,4 @@
-//! A read-only, single-page preview of ordered intake filters.
+//! Read-only Drive intake filters and inventory.
 
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -13,6 +13,8 @@ use crate::{AppError, AppResult};
 use refusal::refused;
 
 mod filter;
+mod inventory;
+pub use inventory::*;
 pub mod refusal;
 pub use filter::{FilterAction, FilterResult, FilterRule, FilterSyntax, FilterTarget};
 
@@ -36,8 +38,22 @@ pub struct IntakeItem {
     pub size_bytes: Option<i64>,
 }
 
+/// Where the gateway must prove a page belongs before listing it.
+pub struct IntakeScope<'a> {
+    pub root: &'a drive_connections::DriveRoot,
+    pub entry: Option<IntakePath<'a>>,
+}
+
+/// The previously observed relative path from the selected entry to the folder.
+pub struct IntakePath<'a> {
+    pub folder_id: &'a str,
+    pub relative_path: &'a str,
+}
+
 #[derive(Debug)]
 pub struct IntakeChildren {
+    /// Includes skipped shortcuts.
+    pub observed: usize,
     pub items: Vec<IntakeItem>,
     pub next_page_token: Option<String>,
 }
@@ -194,7 +210,7 @@ impl Preview {
 }
 
 fn preview_path(name: &str, directory: bool) -> Result<String, &'static str> {
-    if name.is_empty() || name.contains('/') {
+    if name.is_empty() || name.contains(['/', '\0']) {
         return Err(refusal::PATH_INVALID);
     }
     let max_name_bytes = MAX_PATH_BYTES - usize::from(directory);
@@ -273,6 +289,7 @@ mod tests {
                 .expect("compile released the slot");
             let cursor = || Cursor(blake3::hash(b"fixture scope"));
             let children = || IntakeChildren {
+                observed: 0,
                 items: vec![],
                 next_page_token: None,
             };

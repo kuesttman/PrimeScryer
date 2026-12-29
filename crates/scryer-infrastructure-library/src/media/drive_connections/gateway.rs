@@ -15,13 +15,14 @@ use scryer_application::drive_connections::{
     SecretText, SharedDriveSummary, SharedDrives, refusal,
 };
 use scryer_application::intake::{
-    FilterTarget, IntakeChildren, IntakeItem, MAX_DEPTH, refusal as intake,
+    FilterTarget, IntakeChildren, IntakeItem, IntakeScope, MAX_DEPTH, refusal as intake,
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
     DriveScope, ItemCapabilities, OAuthAuthorization, OAuthClient, ServiceAccountCredential,
 };
 use tokio::time::Instant;
+use unicode_normalization::UnicodeNormalization;
 
 /// Shared drives per page: the most `drives.list` gives.
 const DRIVE_PAGE_SIZE: u32 = 100;
@@ -419,12 +420,15 @@ impl DriveGateway for GoogleDriveGateway {
     async fn intake_page(
         &self,
         credential: &DriveCredential,
-        root: &DriveRoot,
+        scope: IntakeScope<'_>,
         folder_id: &str,
         first: u32,
         page_token: Option<&str>,
         deadline: Instant,
     ) -> DriveResult<IntakeChildren> {
+        let root = scope.root;
+        let mut entry = scope.entry;
+        let mut path = entry.as_ref().map_or("", |anchor| anchor.relative_path).trim_end_matches('/');
         let client = self.client(credential)?;
         let folder = client
             .get_item_within(
@@ -445,7 +449,24 @@ impl DriveGateway for GoogleDriveGateway {
             {
                 return Err(intake::FOLDER_OUTSIDE_ROOT);
             }
+            if let Some(anchor) = &entry {
+                if expected == anchor.folder_id {
+                    if !path.is_empty() {
+                        return Err(refusal::LISTING_INCOMPLETE);
+                    }
+                    entry = None;
+                } else {
+                    let (parent_path, name) = path.rsplit_once('/').unwrap_or(("", path));
+                    if name.is_empty() || !ancestor.name.nfc().eq(name.chars()) {
+                        return Err(refusal::LISTING_INCOMPLETE);
+                    }
+                    path = parent_path;
+                }
+            }
             if expected == root.folder_id {
+                if entry.is_some() {
+                    return Err(intake::FOLDER_OUTSIDE_ROOT);
+                }
                 break;
             }
             let [parent] = ancestor.parents.as_slice() else {
@@ -473,9 +494,13 @@ impl DriveGateway for GoogleDriveGateway {
         if page.items.len() > first as usize {
             return Err(refusal::LISTING_INCOMPLETE);
         }
+        let observed = page.items.len();
         let mut items = Vec::new();
         for item in page.items {
             if item.trashed
+                || item.id.is_empty()
+                || item.id.len() > 128
+                || !item.id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
                 || item.drive_id != folder.drive_id
                 || item.parents.len() != 1
                 || item.parents[0] != folder_id
@@ -500,6 +525,7 @@ impl DriveGateway for GoogleDriveGateway {
             });
         }
         Ok(IntakeChildren {
+            observed,
             items,
             next_page_token: page.next_page_token,
         })

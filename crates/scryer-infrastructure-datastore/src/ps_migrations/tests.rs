@@ -126,6 +126,10 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
         13,
         "209e98e840566c72da161830651de8a6a9e5061e8ed49868e6efda411588974b",
     ),
+    (
+        16,
+        "74d376f5a32d93c5a99feb6c71003a60fea75e4d5ce406390d923494f654d572",
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -822,9 +826,41 @@ fn assert_track_sql_is_confined(registry: &[PsMigration]) {
 }
 
 #[test]
-fn production_registry_is_contiguous_and_confined_to_ps_objects() {
+fn production_registry_is_ordered_and_confined_to_ps_objects() {
     validate_registry(PS_MIGRATIONS).expect("production registry shape");
     assert_track_sql_is_confined(PS_MIGRATIONS);
+}
+
+#[test]
+fn intake_registry_allows_filling_only_the_two_reserved_slots_after_0016() {
+    use super::{pending_migrations, validate_ledger};
+
+    let mut integrated = PS_MIGRATIONS.to_vec();
+    let position = integrated.iter().position(|migration| migration.version == 16).unwrap();
+    integrated.splice(position..position, [
+        PsMigration { version: 14, ..TEST_WIDGETS },
+        PsMigration { version: 15, ..TEST_GADGETS },
+    ]);
+    validate_registry(&integrated).unwrap();
+
+    let mut installed = PS_MIGRATIONS.iter().map(|migration| super::LedgerRow {
+        version: migration.version,
+        description: migration.description.into(),
+        checksum: migration.checksum(),
+        checksum_algo: CHECKSUM_ALGO.into(),
+    }).collect::<Vec<_>>();
+    validate_ledger(&installed, &integrated).unwrap();
+    assert_eq!(
+        pending_migrations(&installed, &integrated).iter()
+            .map(|migration| migration.version).collect::<Vec<_>>(),
+        [14, 15],
+    );
+
+    installed.retain(|row| row.version != 13);
+    assert_eq!(
+        validate_ledger(&installed, &integrated).unwrap_err().reason(),
+        Some(DATASTORE_MIGRATION_LEDGER_GAP),
+    );
 }
 
 #[test]

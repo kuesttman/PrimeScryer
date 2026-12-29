@@ -15,7 +15,7 @@ use scryer_application::drive_connections::ports::SystemDriveClock;
 use scryer_application::testing::AppUseCaseTestExt;
 use scryer_domain::{AppPermissionMask, User};
 use scryer_infrastructure_library::drive_connections::{
-    DriveConnectionStore, GoogleDriveGateway, KeyedDriveSecretCipher,
+    DriveConnectionStore, GoogleDriveGateway, IntakeStore, KeyedDriveSecretCipher,
 };
 use scryer_interface::context::{InteractiveSession, MfaVerification};
 use serde_json::{Value, json};
@@ -64,6 +64,31 @@ async fn intake_filter_page_checks_permission_and_exposes_rule_facts() {
     .expect("intake preview test completes");
 }
 
+#[tokio::test]
+async fn intake_inventory_uses_the_preview_permission_and_stable_refusals() {
+    let harness = Harness::new().await;
+    let mut viewer = User::new_admin("intake-reader");
+    viewer.authorization.app = AppPermissionMask::default();
+    viewer.authorization.loaded = true;
+    harness.ctx.users.create(viewer.clone()).await.unwrap();
+
+    let start = r#"mutation {
+        startIntakePreview(input: {rootId: "root", folderId: "entry", requestId: "test",
+            rules: [{action: INCLUDE, target: FILE, syntax: REGEX, pattern: "["}]})
+        { id }
+    }"#;
+    let read = r#"{ intakeBatch(id: "01234567-0000-0000-0000-000000000001") { id } }"#;
+    for operation in [start, read] {
+        let denied = harness.execute_as(viewer.clone(), operation, json!({})).await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+    }
+
+    let invalid = harness.execute(start, json!({})).await;
+    assert_eq!(invalid["errors"][0]["extensions"]["reason"], "INTAKE_REGEX_INVALID");
+    let missing = harness.execute(read, json!({})).await;
+    assert_eq!(missing["errors"][0]["extensions"]["reason"], "INTAKE_BATCH_NOT_FOUND");
+}
+
 /// The PEM of a fresh key and its base64 body, which must appear nowhere.
 fn fresh_key() -> (String, String) {
     let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");
@@ -87,12 +112,17 @@ struct Harness {
 impl Harness {
     async fn new() -> Self {
         let ctx = TestContext::new().await;
-        let connections = Arc::new(DriveConnections::new(
-            Arc::new(DriveConnectionStore::new(ctx.db.datastore())),
-            Arc::new(KeyedDriveSecretCipher::new(ctx.db.encryption_key_state())),
-            Arc::new(GoogleDriveGateway::new()),
-            Arc::new(SystemDriveClock),
-        ));
+        let connections = Arc::new(
+            DriveConnections::new(
+                Arc::new(DriveConnectionStore::new(ctx.db.datastore())),
+                Arc::new(KeyedDriveSecretCipher::new(ctx.db.encryption_key_state())),
+                Arc::new(GoogleDriveGateway::new()),
+                Arc::new(SystemDriveClock),
+            )
+            .with_inventory(scryer_application::intake::Inventory::new(Arc::new(
+                IntakeStore::new(ctx.db.datastore()),
+            ))),
+        );
         let app = ctx
             .app
             .with_test_overrides(|builder| builder.with_drive_connections(connections.clone()));

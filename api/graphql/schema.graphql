@@ -13086,6 +13086,37 @@ type IntConfigValuePayload {
 	value: Int!
 }
 
+type IntakeBatchPayload {
+	id: ID!
+	state: IntakeInventoryState!
+	revision: Long!
+	"""
+	Entries received from Drive, including repeated entries and shortcuts.
+	"""
+	observed: Long!
+	"""
+	Matches per rule in input order, indexed from zero.
+	"""
+	ruleMatches: [Int!]!
+	"""
+	Files admitted by default because no rule matched.
+	"""
+	defaultMatches: Int!
+	"""
+	Directories pruned by rules. Their descendants are not counted.
+	"""
+	prunedDirectories: Int!
+	"""
+	Total known bytes of admitted files.
+	"""
+	admittedBytes: Long!
+	"""
+	Stable reason for a failed or interrupted scan.
+	"""
+	reason: String
+	expiresAt: String!
+}
+
 enum IntakeFilterAction {
 	"""
 	Admit the file or directory.
@@ -13193,6 +13224,40 @@ enum IntakeFilterTarget {
 	DIRECTORY
 }
 
+enum IntakeInventoryDecision {
+	INCLUDED
+	EXCLUDED
+	UNUSABLE
+}
+
+type IntakeInventoryItemPayload {
+	sequence: Long!
+	decision: IntakeInventoryDecision!
+	"""
+	Index of the first matching rule, starting at zero.
+	"""
+	ruleIndex: Long
+	"""
+	Path relative to the intake folder, only for admitted entries.
+	"""
+	path: String
+	target: IntakeFilterTarget
+	sizeBytes: Long
+}
+
+type IntakeInventoryItemsPayload {
+	items: [IntakeInventoryItemPayload!]!
+	nextCursor: String
+}
+
+enum IntakeInventoryState {
+	SCANNING
+	PAUSED
+	READY
+	FAILED
+	CANCELLED
+}
+
 type IntakeItemPayload {
 	"""
 	Drive ID of the admitted item.
@@ -13210,6 +13275,27 @@ type IntakeItemPayload {
 	Size when Drive reports it.
 	"""
 	sizeBytes: Long
+}
+
+type IntakeProfilePayload {
+	id: ID!
+	name: String!
+	driveId: ID!
+	rootId: ID!
+	folderId: ID!
+	rules: [IntakeProfileRulePayload!]!
+}
+
+type IntakeProfileRulePayload {
+	action: IntakeFilterAction!
+	target: IntakeFilterTarget!
+	syntax: IntakeFilterSyntax!
+	pattern: String!
+}
+
+type IntakeProfilesPayload {
+	items: [IntakeProfilePayload!]!
+	nextCursor: String
 }
 
 type IntakeUnusableItemPayload {
@@ -28793,6 +28879,30 @@ type MutationRoot {
 		driveId: ID!
 	): Boolean!
 	"""
+	Starts a read-only recursive inventory of the selected Drive folder.
+	"""
+	startIntakePreview(input: StartIntakePreviewInput!): IntakeBatchPayload!
+	"""
+	Pauses the caller's intake scan at its last accepted page.
+	"""
+	pauseIntakeBatch(batchId: ID!): IntakeBatchPayload!
+	"""
+	Resumes the caller's paused intake scan from its saved cursor.
+	"""
+	resumeIntakeBatch(batchId: ID!): IntakeBatchPayload!
+	"""
+	Cancels the caller's intake scan.
+	"""
+	cancelIntakeBatch(batchId: ID!): IntakeBatchPayload!
+	"""
+	Saves the source and rules of the caller's completed scan as a named profile.
+	"""
+	saveIntakeProfile(batchId: ID!, expectedRevision: Long!, name: String!): IntakeProfilePayload!
+	"""
+	Deletes a saved profile belonging to the caller.
+	"""
+	deleteIntakeProfile(id: ID!): Boolean!
+	"""
 	Turn poster and episode overlays on or off for a library and choose
 	its template. Enabling starts a render pass; disabling serves
 	originals at once.
@@ -35339,6 +35449,18 @@ type QueryRoot {
 	"""
 	previewIntakeFilterPage(input: IntakeFilterPageInput!): IntakeFilterPagePayload!
 	"""
+	The caller's intake scan and its current counts.
+	"""
+	intakeBatch(id: ID!): IntakeBatchPayload!
+	"""
+	Entries from the caller's scan, ordered by observation. Defaults to 50 and allows at most 100.
+	"""
+	intakeItems(batchId: ID!, after: String, first: Int, decision: IntakeInventoryDecision): IntakeInventoryItemsPayload!
+	"""
+	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
+	"""
+	intakeProfiles(after: String, first: Int): IntakeProfilesPayload!
+	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.
 	"""
@@ -40455,6 +40577,25 @@ type StartGrabPayload {
 	read its outcome with `grabJobResult`.
 	"""
 	jobRun: JobRunPayload!
+}
+
+input StartIntakePreviewInput {
+	"""
+	The folder ID of a configured Drive root.
+	"""
+	rootId: ID!
+	"""
+	The intake folder ID, at or under the configured root.
+	"""
+	folderId: ID!
+	"""
+	Rules in evaluation order, up to 32.
+	"""
+	rules: [IntakeFilterRuleInput!]!
+	"""
+	A caller-generated key for retrying this request.
+	"""
+	requestId: String!
 }
 
 """

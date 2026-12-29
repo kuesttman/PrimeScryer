@@ -541,6 +541,22 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "ps_drive_roots",
         classification: BackupTableClassification::Export,
     },
+    BackupTableCatalogEntry {
+        table: "ps_intake_profiles",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_batches",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_folders",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_items",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     // PrimeScryer: end.
     // Legacy: no current migration creates this table, but installs that
     // upgraded through the pre-0122 schema may still carry it. The entry is
@@ -2332,6 +2348,26 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_drive_roots",
         references: &[],
         instants: &["created_at", "updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_profiles",
+        references: &[],
+        instants: &["updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_batches",
+        references: &[],
+        instants: &["expires_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_folders",
+        references: &["ps_intake_batches"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_items",
+        references: &["ps_intake_batches"],
+        instants: &[],
     },
 ];
 // PrimeScryer: end.

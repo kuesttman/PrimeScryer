@@ -17,6 +17,7 @@ import {
   MUTED_TEXT_CLASS,
   PANEL_CLASS,
 } from "@/components/views/settings/google-drive/panel-classes";
+import { IntakeInventoryPanel } from "@/components/views/settings/google-drive/intake-inventory-panel";
 import { DriveRootsPanel } from "@/components/views/settings/google-drive/drive-roots-panel";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -417,6 +418,9 @@ export function SettingsGoogleDriveContainer() {
           onGoogleConnect={(account) => setOAuth({ account })}
           onRemove={(account) => askRemoval({ kind: "account", account })}
         />
+      ) : null}
+      {data.roots.length > 0 ? (
+        <IntakeInventoryPanel roots={data.roots} />
       ) : null}
       {connected || data.roots.length > 0 ? (
         <DriveRootsPanel

@@ -31,6 +31,8 @@ pub struct DriveConnections {
     pub(super) pending_oauth: PendingOAuthFlows,
     /// Writes that end the use of a key, kept apart from the request.
     writes: TaskTracker,
+    inventory: Option<crate::intake::Inventory>,
+    intake_calls: tokio::sync::Semaphore,
 }
 
 impl DriveConnections {
@@ -46,6 +48,8 @@ impl DriveConnections {
             gateway,
             clock,
             writes: TaskTracker::new(),
+            inventory: None,
+            intake_calls: tokio::sync::Semaphore::new(2),
             pending_oauth: PendingOAuthFlows::default(),
         }
     }
@@ -292,48 +296,125 @@ impl DriveConnections {
         first: u32,
         after: Option<String>,
     ) -> AppResult<crate::intake::IntakeFilterPage> {
-        use crate::intake::{MAX_DEPTH, PAGE_BUDGET, Preview, refusal as intake};
+        use crate::intake::{IntakeScope, PAGE_BUDGET, Preview};
         checked_id(root_id)?;
         checked_id(folder_id)?;
         let preview = Preview::prepare(rules, first).await?;
-        let root = self
-            .roots()
+        let root = self.intake_root(root_id).await?;
+        let credential = self.primary_credential().await?;
+        let cursor = preview.cursor(&root, folder_id, &credential, first)?;
+        let token = after.as_deref().map(|after| cursor.decode(after)).transpose()?;
+        let deadline = tokio::time::Instant::now() + PAGE_BUDGET;
+        let children = self
+            .read_intake_page(
+                &credential, IntakeScope { root: &root, entry: None },
+                folder_id, first, token.as_deref(), deadline,
+            )
+            .await?;
+        preview.finish(children, cursor, deadline).await
+    }
+
+    pub fn with_inventory(mut self, inventory: crate::intake::Inventory) -> Self {
+        self.inventory = Some(inventory);
+        self
+    }
+
+    pub fn inventory(&self) -> AppResult<&crate::intake::Inventory> {
+        self.inventory.as_ref().ok_or_else(|| {
+            crate::intake::refusal::refused(crate::intake::refusal::SCAN_FAILED, None, None)
+        })
+    }
+
+    pub(crate) fn intake_now(&self) -> chrono::DateTime<chrono::Utc> {
+        self.clock.now()
+    }
+
+    async fn intake_root(&self, root_id: &str) -> AppResult<DriveRoot> {
+        use crate::intake::refusal as intake;
+        checked_id(root_id)?;
+        self.roots()
             .await?
             .into_iter()
             .find(|root| root.folder_id == root_id)
-            .ok_or_else(|| intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None))?;
+            .ok_or_else(|| intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None))
+    }
+
+    pub(crate) async fn inventory_snapshot(
+        &self,
+        root_id: &str,
+        folder_id: &str,
+        rules: Vec<crate::intake::FilterRule>,
+    ) -> AppResult<crate::intake::InventorySnapshot> {
+        checked_id(folder_id)?;
+        let root = self.intake_root(root_id).await?;
         let credential = self.primary_credential().await?;
-        let cursor = preview.cursor(&root, folder_id, &credential, first)?;
-        let token = after
-            .as_deref()
-            .map(|after| cursor.decode(after))
-            .transpose()?;
-        let deadline = tokio::time::Instant::now() + PAGE_BUDGET;
+        Ok(crate::intake::InventorySnapshot {
+            source: crate::intake::InventorySource {
+                drive_id: root.drive_id,
+                root_id: root.folder_id,
+                folder_id: folder_id.into(),
+            },
+            account_id: credential.account_id,
+            credential_revision: credential.revision,
+            rules,
+        })
+    }
+
+    pub(crate) async fn inventory_page(
+        &self,
+        snapshot: &crate::intake::InventorySnapshot,
+        folder: &crate::intake::InventoryFolder,
+    ) -> AppResult<crate::intake::IntakeChildren> {
+        use crate::intake::{IntakePath, IntakeScope, PAGE_BUDGET, refusal as intake};
+        let root = self.intake_root(&snapshot.source.root_id).await?;
+        if root.drive_id != snapshot.source.drive_id {
+            return Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None));
+        }
+        let credential = self.primary_credential().await?;
+        if credential.account_id != snapshot.account_id
+            || credential.revision != snapshot.credential_revision
+        {
+            return Err(refused(refusal::CREDENTIAL_CHANGED));
+        }
+        self.read_intake_page(
+            &credential,
+            IntakeScope {
+                root: &root,
+                entry: Some(IntakePath {
+                    folder_id: &snapshot.source.folder_id,
+                    relative_path: &folder.path,
+                }),
+            },
+            &folder.id, folder.page_size, folder.token.as_deref(),
+            tokio::time::Instant::now() + PAGE_BUDGET,
+        ).await
+    }
+
+    async fn read_intake_page(
+        &self,
+        credential: &DriveCredential,
+        scope: crate::intake::IntakeScope<'_>,
+        folder: &str,
+        first: u32,
+        token: Option<&str>,
+        deadline: tokio::time::Instant,
+    ) -> AppResult<crate::intake::IntakeChildren> {
+        use crate::intake::{MAX_DEPTH, refusal as intake};
+        let _permit = tokio::time::timeout_at(deadline, self.intake_calls.acquire())
+            .await
+            .map_err(|_| refused(refusal::UNAVAILABLE))?
+            .map_err(|_| refused(refusal::UNAVAILABLE))?;
         let result = self
             .gateway
-            .intake_page(
-                &credential,
-                &root,
-                folder_id,
-                first,
-                token.as_deref(),
-                deadline,
-            )
+            .intake_page(credential, scope, folder, first, token, deadline)
             .await;
-        let children = match result {
-            Err(intake::FILTER_LIMIT) => {
-                return Err(intake::refused(
-                    intake::FILTER_LIMIT,
-                    None,
-                    Some(("depth", MAX_DEPTH)),
-                ));
-            }
-            Err(intake::FOLDER_OUTSIDE_ROOT) => {
-                return Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None));
-            }
-            result => self.used(&credential, result).await?,
-        };
-        preview.finish(children, cursor, deadline).await
+        match result {
+            Err(intake::FILTER_LIMIT) => Err(intake::refused(
+                intake::FILTER_LIMIT, None, Some(("depth", MAX_DEPTH)),
+            )),
+            Err(intake::FOLDER_OUTSIDE_ROOT) => Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None)),
+            result => self.used(credential, result).await,
+        }
     }
 
     /// Chooses the folder to work in for one shared drive, after checking
@@ -382,6 +463,9 @@ impl DriveConnections {
     pub async fn finish_writes(&self) {
         self.writes.close();
         self.writes.wait().await;
+        if let Some(inventory) = &self.inventory {
+            inventory.finish_writes().await;
+        }
     }
 
     /// Runs a write and what must follow it in a task of its own: a request

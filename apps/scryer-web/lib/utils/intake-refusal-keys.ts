@@ -7,4 +7,13 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_CURSOR_INVALID: "intake.refusal.cursorInvalid",
   INTAKE_FOLDER_OUTSIDE_ROOT: "intake.refusal.outsideRoot",
   INTAKE_PATH_INVALID: "intake.refusal.pathInvalid",
+  INTAKE_INVENTORY_BUSY: "intake.refusal.inventoryBusy",
+  INTAKE_ENTRY_LIMIT: "intake.refusal.entryLimit",
+  INTAKE_BATCH_NOT_FOUND: "intake.refusal.batchNotFound",
+  INTAKE_BATCH_STATE: "intake.refusal.batchState",
+  INTAKE_BATCH_REVISION: "intake.refusal.batchRevision",
+  INTAKE_REQUEST_REUSED: "intake.refusal.requestReused",
+  INTAKE_PROFILE_NAME: "intake.refusal.profileName",
+  INTAKE_PROFILE_NOT_FOUND: "intake.refusal.profileNotFound",
+  INTAKE_SCAN_FAILED: "intake.refusal.scanFailed",
 };

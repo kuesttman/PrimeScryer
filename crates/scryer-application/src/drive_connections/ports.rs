@@ -161,7 +161,7 @@ pub trait DriveGateway: Send + Sync {
     async fn intake_page(
         &self,
         credential: &DriveCredential,
-        root: &DriveRoot,
+        scope: crate::intake::IntakeScope<'_>,
         folder_id: &str,
         first: u32,
         page_token: Option<&str>,

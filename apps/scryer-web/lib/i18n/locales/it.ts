@@ -17434,6 +17434,50 @@ const it: LocaleDictionary = {
   "drive.picker.loadMore": "Carica altri",
   "drive.picker.choose": "Usa “{{folder}}”",
   "drive.picker.chooseNone": "Apri prima un Drive",
+  "intake.title": "Organizza cartella in arrivo",
+  "intake.chooseDrive": "Scegli un Drive condiviso",
+  "intake.chooseFolder": "Scegli cartella in arrivo",
+  "intake.folderHelp": "Apri una cartella nella radice configurata.",
+  "intake.filters": "Filtri",
+  "intake.firstRule": "Si applica la prima regola corrispondente.",
+  "intake.action": "Azione",
+  "intake.include": "Includi",
+  "intake.folder": "Cartella",
+  "intake.syntax": "Sintassi",
+  "intake.pattern": "Schema",
+  "intake.addRule": "Aggiungi regola",
+  "intake.example": "Escludi Anitsu-Moe/",
+  "intake.testPage": "Prova pagina",
+  "intake.start": "Scansiona",
+  "intake.pageTest": "Prova della pagina",
+  "intake.pageMatches": "Pagina: {{count}} corrispondenze",
+  "intake.scanMatches": "Scansione: {{count}} corrispondenze",
+  "intake.defaultFiles": "File inclusi per impostazione predefinita",
+  "intake.prunedFolders": "Cartelle escluse",
+  "intake.admittedSize": "Dimensione inclusa",
+  "intake.scanning": "Scansione in corso",
+  "intake.observed": "{{count}} elementi osservati",
+  "intake.profileName": "Nome del profilo",
+  "intake.saveFilters": "Salva filtri",
+  "intake.profileSaved": "Filtri salvati.",
+  "intake.profiles": "Profili salvati",
+  "intake.refusal.inventoryBusy":
+    "È già in corso una scansione della cartella in arrivo.",
+  "intake.refusal.entryLimit":
+    "La scansione ha raggiunto il limite di elementi.",
+  "intake.refusal.batchNotFound":
+    "La scansione non è stata trovata o è scaduta.",
+  "intake.refusal.batchState":
+    "Lo stato della scansione non consente questa azione.",
+  "intake.refusal.batchRevision":
+    "La scansione è cambiata. Aggiorna prima di salvare.",
+  "intake.refusal.requestReused":
+    "Questa richiesta appartiene a un’altra scansione.",
+  "intake.refusal.profileName":
+    "Inserisci un nome profilo di massimo 128 byte.",
+  "intake.refusal.profileNotFound": "Profilo non trovato.",
+  "intake.refusal.scanFailed":
+    "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":
     "Il pattern glob non è valido o usa una sintassi non supportata.",
   "intake.refusal.regexInvalid": "L’espressione regolare non è valida.",

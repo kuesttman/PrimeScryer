@@ -15,6 +15,7 @@ export type DriveAccount = {
 export type DriveRoot = {
   driveId: string;
   driveName: string;
+  folderId: string;
   folderName: string;
 };
 

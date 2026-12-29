@@ -1447,6 +1447,11 @@ impl AppUseCase {
                 )
                 .await?;
         }
+        if let Ok(drive) = self.drive_connections()
+            && let Ok(inventory) = drive.inventory()
+        {
+            inventory.prune(&stopped).await?;
+        }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;
         self.purge_ended_transcode_jobs(

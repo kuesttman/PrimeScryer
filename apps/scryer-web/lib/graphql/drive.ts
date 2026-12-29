@@ -11,6 +11,7 @@ export const driveConnectionsQuery = `query DriveConnections {
   driveRoots {
     driveId
     driveName
+    folderId
     folderName
   }
 }`;
