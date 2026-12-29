@@ -493,6 +493,14 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
                     intakeExecutionGroups(previewId: $id) { items { selected } }
                 }", json!({"id": id})).await;
                 assert_eq!(groups["intakeExecutionGroups"]["items"][0]["selected"], false);
+                let approval = harness.execute("mutation($id: ID!, $plan: Long!) {
+                    approveIntakeExecution(previewId: $id, expectedPlanVersion: $plan,
+                        expectedSelectionVersion: 2, mode: ALL_ELIGIBLE, requestId: \"approval\") { id }
+                }", json!({"id": id, "plan": current})).await;
+                assert_eq!(approval["errors"][0]["extensions"]["reason"], "INTAKE_EXEC_EMPTY_SELECTION");
+                let history = harness.data("{ intakeExecutionHistory { items { id } nextCursor } }",
+                    json!({})).await;
+                assert_eq!(history["intakeExecutionHistory"]["items"], json!([]));
                 let partial = harness.data("mutation($batch: ID!, $inventory: Long!, $plan: Long!) {
                     startIntakeExecutionPreview(batchId: $batch, expectedInventoryRevision: $inventory,
                         expectedPlanVersion: $plan, requestId: \"partial-review\") { id }
@@ -545,7 +553,10 @@ impl Harness {
                 Arc::new(scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(ctx.db.datastore())),
             ))
             .with_intake_execution_review(
-                scryer_application::intake::execution_review::ExecutionReview::new(intake_store),
+                scryer_application::intake::execution_review::ExecutionReview::new(intake_store.clone()),
+            )
+            .with_intake_execution(
+                scryer_application::intake::execution::Execution::new(intake_store),
             ),
         );
         let app = ctx

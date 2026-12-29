@@ -1071,3 +1071,100 @@ async fn retiring_after_dispatch_keeps_read_only_confirmation_available() {
         assert_eq!(script.writes.load(Ordering::SeqCst), 1);
     }
 }
+
+#[tokio::test]
+async fn inspecting_a_move_reads_only_the_file_even_after_writer_retirement() {
+    use crate::DriveMoveInspection;
+
+    tokio::time::timeout(Duration::from_secs(15), async {
+        let fake = Fake::start().await;
+        fake.tokens(1).await;
+        let script = mount_script(&fake, Op::Move, Case::Applied(200)).await;
+        let reader = fake.client();
+        let writer = writer(fake.environment());
+        writer.retire();
+        let source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
+        let destination = DriveWriteDestination {
+            parent: destination_parent("root", "destination"),
+            name: "Café".into(),
+        };
+        assert!(
+            matches!(reader.inspect_move(&source, &destination).await.unwrap(),
+            DriveMoveInspection::Before(item) if item.version == Some(7))
+        );
+        script.applied.store(true, Ordering::SeqCst);
+        assert!(
+            matches!(reader.inspect_move(&source, &destination).await.unwrap(),
+            DriveMoveInspection::After(item) if item.version == Some(8))
+        );
+        script.source_version.store(8, Ordering::SeqCst);
+        assert!(
+            matches!(reader.inspect_move(&source, &destination).await.unwrap(),
+            DriveMoveInspection::Diverged(item) if item.version == Some(9))
+        );
+        let calls = fake.requests_to("/drive/v3/files/source").await;
+        assert_eq!(calls.len(), 3);
+        assert!(calls.iter().all(|call| call.method.as_str() == "GET"));
+        assert_eq!(script.writes.load(Ordering::SeqCst), 0);
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn dispatch_makes_one_attempt_and_leaves_proof_to_the_reader() {
+    use crate::{DriveMoveDispatch, DriveMoveInspection};
+
+    tokio::time::timeout(Duration::from_secs(30), async {
+        for (case, status) in [
+            (Case::Applied(200), 200),
+            (Case::Applied(503), 503),
+            (Case::Rejected(429, "rateLimitExceeded"), 429),
+            (Case::Rejected(400, "badRequest"), 400),
+        ] {
+            let fake = Fake::start().await;
+            fake.tokens(3).await;
+            let script = mount_script(&fake, Op::Move, case).await;
+            let writer = writer(fake.environment());
+            let source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
+            let destination = DriveWriteDestination {
+                parent: destination_parent("root", "destination"),
+                name: "Café".into(),
+            };
+            let prepared = writer.prepare_move(&source, &destination).await.unwrap();
+            assert_eq!(script.writes.load(Ordering::SeqCst), 0);
+            let outcome = prepared.dispatch().await;
+            match status {
+                200 => {
+                    assert!(matches!(outcome, DriveMoveDispatch::Accepted));
+                    // The first read can lag behind an accepted mutation.
+                    script.applied.store(false, Ordering::SeqCst);
+                }
+                503 => assert!(matches!(outcome, DriveMoveDispatch::Uncertain)),
+                429 => assert!(matches!(outcome, DriveMoveDispatch::Rejected(
+                    DriveWriteOutcome::Refused { retry_after: Some(delay), .. }
+                ) if delay == Duration::from_secs(17))),
+                _ => assert!(matches!(outcome, DriveMoveDispatch::Rejected(_))),
+            }
+            let inspection = fake
+                .client()
+                .inspect_move(&source, &destination)
+                .await
+                .unwrap();
+            if status == 503 {
+                assert!(matches!(inspection, DriveMoveInspection::After(_)));
+            } else {
+                assert!(matches!(inspection, DriveMoveInspection::Before(_)));
+            }
+            assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+            let calls = fake.requests_to("/drive/v3/files/source").await;
+            let patch = calls
+                .iter()
+                .find(|call| call.method.as_str() == "PATCH")
+                .unwrap();
+            assert!(!patch.headers.contains_key("if-match"));
+        }
+    })
+    .await
+    .unwrap();
+}

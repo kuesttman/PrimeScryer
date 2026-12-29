@@ -439,6 +439,7 @@ pub(super) struct ReviewDriveFixture {
     /// Every read fails while set, as when the network is down.
     pub outage: std::sync::atomic::AtomicBool,
     pub reads: AtomicUsize,
+    pub writer_builds: AtomicUsize,
 }
 
 pub(super) async fn review_drive(
@@ -526,6 +527,10 @@ impl DriveGateway for PausedGateway {
         &self,
         approval: AuthorizedDriveWrite,
     ) -> DriveResult<scryer_google_drive::DriveWriter> {
+        if let Some(fixture) = &self.review {
+            fixture.writer_builds.fetch_add(1, Ordering::SeqCst);
+            panic!("execution review and approval must not build a writer");
+        }
         self.inner.build_writer(approval)
     }
 

@@ -168,6 +168,7 @@ impl<'a> Change<'a> {
     fn desired(self, item: &DriveItem, destination: &DriveWriteDestination) -> bool {
         self.desired_state(item, destination)
             && item.version.is_some_and(|version| match self {
+                // A combined move and rename on a shared drive adds one version.
                 Self::Move(source) => source.version.checked_add(1) == Some(version),
                 // Drive can advance a new copy's version from 1 to 2 or 3.
                 // Its generated ID and metadata prove it across those revisions.
@@ -256,6 +257,75 @@ enum Prepared {
     Complete(Outcome),
 }
 
+/// A preflighted move. Keep it only while recording the dispatch checkpoint.
+pub struct PreparedDriveMove<'a> {
+    writer: &'a DriveWriter,
+    pace: tokio::sync::MutexGuard<'a, Pace>,
+    request: reqwest::RequestBuilder,
+}
+
+/// The transport's disposition of a single attempt, before a proof read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriveMoveDispatch {
+    NotSent,
+    Accepted,
+    Rejected(DriveWriteOutcome),
+    Uncertain,
+}
+
+/// A successful metadata read against the two states of a move intent.
+#[derive(Debug)]
+pub enum DriveMoveInspection {
+    Before(DriveItem),
+    After(DriveItem),
+    Diverged(DriveItem),
+}
+
+impl PreparedDriveMove<'_> {
+    /// Sends once after the caller commits its checkpoint. The receipt is
+    /// single-use. A successful response still requires independent proof.
+    pub async fn dispatch(self) -> DriveMoveDispatch {
+        let Self {
+            writer,
+            mut pace,
+            request,
+        } = self;
+        let attempt = writer.send_prepared(request, &mut pace).await;
+        if matches!(attempt, Err(Attempt::Retired)) {
+            return DriveMoveDispatch::NotSent;
+        }
+        match writer.interpret(attempt, &mut pace) {
+            Ok(Reply::Confirm) => DriveMoveDispatch::Accepted,
+            Ok(Reply::Uncertain | Reply::ExistingId) => DriveMoveDispatch::Uncertain,
+            Err(outcome) => DriveMoveDispatch::Rejected(outcome),
+        }
+    }
+}
+
+impl DriveClient {
+    /// Reads only the moved file by ID. An error leaves the outcome unproved.
+    /// An exact after state is attributable only after a possible dispatch.
+    pub async fn inspect_move(
+        &self,
+        source: &DriveWriteSnapshot,
+        to: &DriveWriteDestination,
+    ) -> Result<DriveMoveInspection, DriveError> {
+        if source.drive_id != to.parent.drive_id || source.parent_id.is_none() {
+            return Err(DriveError::RequestInvalid);
+        }
+        let item = self
+            .item_with_fields(&source.id, PROOF_FIELDS, None)
+            .await?;
+        Ok(if source.matches(&item) {
+            DriveMoveInspection::Before(item)
+        } else if Change::Move(source).desired(&item, to) {
+            DriveMoveInspection::After(item)
+        } else {
+            DriveMoveInspection::Diverged(item)
+        })
+    }
+}
+
 impl DriveWriter {
     /// Builds a writer only from a stored OAuth credential that granted full Drive access.
     pub fn for_oauth(
@@ -339,7 +409,30 @@ impl DriveWriter {
         self.writer.authenticate().await
     }
 
-    async fn apply(&self, change: Change<'_>, to: &DriveWriteDestination) -> Proof<Outcome> {
+    /// Checks one move and obtains a dispatch receipt. Every error here is a
+    /// pre-dispatch observation or refusal, even if the destination matched.
+    pub async fn prepare_move(
+        &self,
+        source: &DriveWriteSnapshot,
+        to: &DriveWriteDestination,
+    ) -> Proof<PreparedDriveMove<'_>> {
+        let change = Change::Move(source);
+        let pace = self.write_turn(change, to).await?;
+        match self.prepare_with_budget(change, to).await? {
+            Prepared::Request(request) => Ok(PreparedDriveMove {
+                writer: self,
+                pace,
+                request,
+            }),
+            Prepared::Complete(outcome) => Err(outcome),
+        }
+    }
+
+    async fn write_turn(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+    ) -> Proof<tokio::sync::MutexGuard<'_, Pace>> {
         self.writer.refuse_if_retired()?;
         checked_id(change.id())?;
         if to.name.trim().is_empty()
@@ -353,7 +446,7 @@ impl DriveWriter {
         let deadline = tokio::time::Instant::now() + REQUEST_TIMEOUT;
         let queue_expired = limited(MIN_WRITE_INTERVAL);
         let waiting = self.writer.while_in_use(self.pace.lock());
-        let mut pace = tokio::time::timeout_at(deadline, waiting)
+        let pace = tokio::time::timeout_at(deadline, waiting)
             .await
             .map_err(|_| queue_expired)?
             .ok_or(DriveError::CredentialInvalid)?;
@@ -371,13 +464,24 @@ impl DriveWriter {
             }
         }
 
-        let request = match tokio::time::timeout(PROOF_BUDGET, self.prepare(change, to)).await {
-            Ok(result) => match result? {
-                Prepared::Request(request) => request,
-                Prepared::Complete(outcome) => return Ok(outcome),
-            },
-            Err(_) => return Err(DriveError::Unavailable { attempts: 0 }.into()),
-        };
+        Ok(pace)
+    }
+
+    async fn prepare_with_budget(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+    ) -> Proof<Prepared> {
+        tokio::time::timeout(PROOF_BUDGET, self.prepare(change, to))
+            .await
+            .map_err(|_| DriveError::Unavailable { attempts: 0 })?
+    }
+
+    async fn send_prepared(
+        &self,
+        request: reqwest::RequestBuilder,
+        pace: &mut Pace,
+    ) -> Result<serde::de::IgnoredAny, Attempt> {
         let attempt = self
             .writer
             .send::<serde::de::IgnoredAny>(request, REQUEST_TIMEOUT, Source::Mutation)
@@ -385,7 +489,17 @@ impl DriveWriter {
         if matches!(attempt, Err(Attempt::Answered { status: 401, .. })) {
             self.writer.token.lock().await.current = None;
         }
-        pace.last = Some(clock.now());
+        pace.last = Some(self.writer.environment.clock.now());
+        attempt
+    }
+
+    async fn apply(&self, change: Change<'_>, to: &DriveWriteDestination) -> Proof<Outcome> {
+        let mut pace = self.write_turn(change, to).await?;
+        let request = match self.prepare_with_budget(change, to).await? {
+            Prepared::Request(request) => request,
+            Prepared::Complete(outcome) => return Ok(outcome),
+        };
+        let attempt = self.send_prepared(request, &mut pace).await;
         let reply = self.interpret(attempt, &mut pace)?;
         match tokio::time::timeout(PROOF_BUDGET, self.confirm(change, to, reply)).await {
             Ok(result) => Ok(result),

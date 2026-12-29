@@ -6,6 +6,7 @@ use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::drive_connections::{DriveConnections, SecretText};
 use scryer_application::intake::{
     InventoryState,
+    execution::Approval,
     execution_review::{Request, Selection},
     identification::GroupResolution,
     refusal,
@@ -16,9 +17,9 @@ use scryer_interface_core::require_app_permission;
 use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::types::{
     DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveOAuthSecret,
-    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeExecutionPreviewPayload,
-    IntakeProfilePayload, Long, ResolveIntakeGroupInput, StartIntakeIdentificationInput,
-    StartIntakePreviewInput,
+    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeExecutionApprovalMode,
+    IntakeExecutionPayload, IntakeExecutionPreviewPayload, IntakeProfilePayload, Long,
+    ResolveIntakeGroupInput, StartIntakeIdentificationInput, StartIntakePreviewInput,
 };
 
 /// Google Drive connection changes.
@@ -454,6 +455,36 @@ impl DriveConnectionMutations {
                 expected_selection_version.0,
                 selection,
                 selected,
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Seals the exact review and records its approved effects in the journal.
+    async fn approve_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution review ID.")] preview_id: ID,
+        #[graphql(desc = "The plan version shown in the review.")] expected_plan_version: Long,
+        #[graphql(desc = "The selection version to seal.")] expected_selection_version: Long,
+        #[graphql(desc = "Which eligible groups to approve.")] mode: IntakeExecutionApprovalMode,
+        #[graphql(desc = "The caller's idempotency key for this approval.")] request_id: String,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        let (drive, actor) = intake(ctx).await?;
+        drive
+            .intake_execution()
+            .map_err(to_gql_error)?
+            .approve(
+                &app_from_ctx(ctx)?,
+                &actor,
+                Approval {
+                    preview_id: preview_id.0,
+                    expected_plan_version: expected_plan_version.0,
+                    expected_selection_version: expected_selection_version.0,
+                    mode: mode.into(),
+                    request_id,
+                },
             )
             .await
             .map(Into::into)

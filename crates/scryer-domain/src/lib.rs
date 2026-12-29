@@ -5405,6 +5405,7 @@ pub enum DomainEventType {
     TitleMoved,
     TitleDeleted,
     ConfigurationChanged,
+    IntakeExecutionApproved,
     DiscoverySearchCompleted,
     MetadataHydrationUpdated,
     ReleaseGrabbed,
@@ -5489,6 +5490,7 @@ impl DomainEventType {
             Self::TitleMoved => "title_moved",
             Self::TitleDeleted => "title_deleted",
             Self::ConfigurationChanged => "configuration_changed",
+            Self::IntakeExecutionApproved => "intake_execution_approved",
             Self::DiscoverySearchCompleted => "discovery_search_completed",
             Self::MetadataHydrationUpdated => "metadata_hydration_updated",
             Self::ReleaseGrabbed => "release_grabbed",
@@ -5573,6 +5575,7 @@ impl DomainEventType {
             "title_moved" => Some(Self::TitleMoved),
             "title_deleted" => Some(Self::TitleDeleted),
             "configuration_changed" => Some(Self::ConfigurationChanged),
+            "intake_execution_approved" => Some(Self::IntakeExecutionApproved),
             "discovery_search_completed" => Some(Self::DiscoverySearchCompleted),
             "metadata_hydration_updated" => Some(Self::MetadataHydrationUpdated),
             "release_grabbed" => Some(Self::ReleaseGrabbed),
@@ -5891,6 +5894,14 @@ pub struct ConfigurationChangedEventData {
     pub resource_type: String,
     pub resource_id: Option<String>,
     pub action: ConfigurationChangeAction,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct IntakeExecutionApprovedEventData {
+    pub execution_id: String,
+    pub batch_id: String,
+    pub review_id: String,
+    pub effect_count: i64,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6737,6 +6748,7 @@ pub enum DomainEventPayload {
     TitleMoved(TitleMovedEventData),
     TitleDeleted(TitleDeletedEventData),
     ConfigurationChanged(ConfigurationChangedEventData),
+    IntakeExecutionApproved(IntakeExecutionApprovedEventData),
     DiscoverySearchCompleted(DiscoverySearchCompletedEventData),
     MetadataHydrationUpdated(MetadataHydrationUpdatedEventData),
     ReleaseGrabbed(ReleaseGrabbedEventData),
@@ -6823,6 +6835,7 @@ impl DomainEventPayload {
             Self::TitleMoved(_) => DomainEventType::TitleMoved,
             Self::TitleDeleted(_) => DomainEventType::TitleDeleted,
             Self::ConfigurationChanged(_) => DomainEventType::ConfigurationChanged,
+            Self::IntakeExecutionApproved(_) => DomainEventType::IntakeExecutionApproved,
             Self::DiscoverySearchCompleted(_) => DomainEventType::DiscoverySearchCompleted,
             Self::MetadataHydrationUpdated(_) => DomainEventType::MetadataHydrationUpdated,
             Self::ReleaseGrabbed(_) => DomainEventType::ReleaseGrabbed,

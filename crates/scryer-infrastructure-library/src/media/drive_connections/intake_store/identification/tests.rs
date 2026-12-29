@@ -2406,6 +2406,7 @@ impl ExecutionReviewFixture {
             next_error: Mutex::new(None),
             outage: Default::default(),
             reads: Default::default(),
+            writer_builds: Default::default(),
         });
         let clock = Arc::new(ReviewClock(Mutex::new(Utc::now())));
         let (drive, accounts) =
@@ -2826,6 +2827,61 @@ async fn execution_review_archives_with_a_cross_drive_publication(harness: &Harn
         )
         .await
         .unwrap();
+
+        use scryer_application::intake::execution::{Approval, Mode, Repository, RunState};
+        let approval = Approval {
+            preview_id: review.id.clone(),
+            expected_plan_version: 1,
+            expected_selection_version: 2,
+            mode: Mode::Selected,
+            request_id: "approval-racing-correction".into(),
+        };
+        let libraries = ["library".to_owned()];
+        let barrier = tokio::sync::Barrier::new(2);
+        let reads = fixture.gateway.reads.load(Ordering::SeqCst);
+        let approve = async {
+            barrier.wait().await;
+            store.seal("owner", &approval, &libraries, now).await
+        };
+        let correct = async {
+            barrier.wait().await;
+            IdentificationRepository::resolve(
+                store,
+                "owner",
+                &batch,
+                &groups[0].id,
+                1,
+                GroupResolution {
+                    keep: true,
+                    ..GroupResolution::default()
+                },
+            )
+            .await
+        };
+        let (result, correction) = tokio::join!(approve, correct);
+        correction.unwrap();
+        match result {
+            Ok(run) => {
+                assert_eq!(
+                    review_port::ReviewRepository::get(store, "owner", &review.id, now)
+                        .await
+                        .unwrap()
+                        .review
+                        .state,
+                    State::Sealed,
+                );
+                let approved = store.copy_page("owner", &run.id, now).await.unwrap();
+                assert_eq!(
+                    (approved.state, approved.effect_count),
+                    (RunState::Approved, 1)
+                );
+                let effects = store.effects(&run.id, None, 0, 2).await.unwrap();
+                assert_eq!(effects[0].intent.snapshot.before.id, "file-2");
+            }
+            Err(error) => assert_eq!(error.validation_reason(), Some(refusal::EXEC_REVIEW_STALE)),
+        }
+        assert_eq!(fixture.gateway.reads.load(Ordering::SeqCst), reads);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
     })
     .await
     .expect("execution_review_archives_with_a_cross_drive_publication finishes");
@@ -3001,4 +3057,189 @@ async fn execution_review_fails_on_drive_authentication(harness: &Harness) {
     })
     .await
     .expect("execution_review_fails_on_drive_authentication finishes");
+}
+
+async fn execution_approval_is_exact_and_resumable(harness: &Harness) {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        use scryer_application::intake::execution::{
+            Approval, Mode, Repository, RunState,
+        };
+        use scryer_application::intake::execution_review::{Checkpoint, Item, Proof, Segment, Snapshot};
+
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let batch = execution_review_plan(store, "approval", &[], true, "drive").await;
+        let now = Utc::now();
+        let review = fixture.start(&batch, "review", now).await;
+        let proof = Proof {
+            id: "retained".into(),
+            name: "Retained.mkv".into(),
+            path: "Retained.mkv".into(),
+            parent_id: Some("entry".into()),
+            version: Some("7".into()),
+            mime_type: Some("video/x-matroska".into()),
+            md5: Some(MD5_A.into()),
+            size: Some(10),
+        };
+        for sequences in [1..201, 201..203] {
+            let work = review_port::ReviewRepository::get(store, "owner", &review.id, now)
+                .await
+                .unwrap();
+            let items = sequences
+                .map(|sequence| {
+                    let action = if sequence == 202 { Action::Publish } else { Action::ArchiveIdentical };
+                    let mut before = proof.clone();
+                    before.id = format!("file-{sequence}");
+                    before.name = format!("File {sequence}.mkv");
+                    before.path = before.name.clone();
+                    let group = PlanGroup {
+                        id: "group".into(),
+                        sequence: 1,
+                        label: "Fixture".into(),
+                        title_id: None,
+                        version: 1,
+                    };
+                    let snapshot = Snapshot {
+                        format: 1,
+                        before,
+                        destination_path: Some(format!("Downloads/Descartados/File {sequence}.mkv")),
+                        proposed: None,
+                        destination_anchor_id: Some("drive".into()),
+                        folders: vec![Segment { name: "Descartados".into(), id: Some("archive".into()) }],
+                        survivor: Some(proof.clone()),
+                        proposed_survivor: None,
+                    };
+                    (group, Item { sequence, action, snapshot, reason: None }, None)
+                })
+                .collect();
+            review_port::ReviewRepository::save(store, work, Checkpoint::Progress { items, retry: None }, now).await.unwrap();
+        }
+        let work = review_port::ReviewRepository::get(store, "owner", &review.id, now).await.unwrap();
+        review_port::ReviewRepository::save(store, work, Checkpoint::Progress { items: vec![], retry: None }, now).await.unwrap();
+        let mut request = Approval {
+            preview_id: review.id.clone(),
+            request_id: "first".into(),
+            expected_plan_version: 1,
+            expected_selection_version: 1,
+            mode: Mode::Selected,
+        };
+        let library_ids = vec!["library".to_owned()];
+        assert_eq!(
+            store.seal("owner", &request, &library_ids, now).await.unwrap_err().validation_reason(),
+            Some(refusal::EXEC_EMPTY_SELECTION)
+        );
+        request.mode = Mode::AllEligible;
+
+        // Both requests start together. Either may win, but only one may seal.
+        let barrier = tokio::sync::Barrier::new(2);
+        let other = Approval { request_id: "second".into(), ..request.clone() };
+        let approve = |approval| {
+            let barrier = &barrier;
+            let library_ids = &library_ids;
+            async move {
+                barrier.wait().await;
+                store.seal("owner", approval, library_ids, now).await
+            }
+        };
+        let (left, right) = tokio::join!(approve(&request), approve(&other));
+        let (winner, run, loser) = match (left, right) {
+            (Ok(run), Err(error)) => (&request, run, error),
+            (Err(error), Ok(run)) => (&other, run, error),
+            results => panic!("expected exactly one approval, got {results:?}"),
+        };
+        assert_eq!(loser.validation_reason(), Some(refusal::EXEC_ALREADY_APPROVED));
+        assert_eq!((run.state, run.effect_count), (RunState::Copying, 200));
+        assert_eq!(
+            store.seal("owner", winner, &library_ids, now).await.unwrap().id,
+            run.id
+        );
+        let changed = Approval { mode: Mode::Selected, ..winner.clone() };
+        assert_eq!(
+            store.seal("owner", &changed, &library_ids, now).await.unwrap_err().validation_reason(),
+            Some(refusal::REQUEST_REUSED)
+        );
+        assert_eq!(
+            review_port::ReviewRepository::get(store, "owner", &review.id, now).await.unwrap().review.state,
+            State::Sealed
+        );
+        assert!(review_port::ReviewRepository::select(
+            store, "owner", &review.id, 1, Selection::AllEligible, true, now
+        ).await.is_err());
+        // A different store resumes the committed cursor after the review expires.
+        let later = now + PREVIEW_TTL + chrono::Duration::seconds(1);
+        assert!(!review_port::ReviewRepository::prune_chunk(store, later).await.unwrap());
+        let reopened = IntakeStore::new(harness.datastore.clone());
+        assert_eq!(
+            reopened.seal("owner", winner, &library_ids, later).await.unwrap().effect_count,
+            200
+        );
+        let approved = reopened.copy_page("owner", &run.id, later).await.unwrap();
+        assert_eq!((approved.state, approved.effect_count), (RunState::Approved, 201));
+        let replay = reopened.seal("owner", winner, &library_ids, later).await.unwrap();
+        assert_eq!((replay.id, replay.state, replay.effect_count), (run.id.clone(), RunState::Approved, 201));
+        assert_eq!(replay.created_at, run.created_at);
+        let effects = reopened.effects(&run.id, Some("group"), 200, 100).await.unwrap();
+        assert_eq!(effects.len(), 1);
+        assert_eq!(effects[0].intent.snapshot.before.id, "file-201");
+        assert_eq!(effects[0].intent.snapshot.survivor.as_ref().unwrap().id, "retained");
+        assert!(Repository::get(&reopened, "other", &run.id).await.is_err());
+        assert!(reopened.history("owner", &[], None, 50).await.unwrap().is_empty());
+        assert_eq!(reopened.history("owner", &library_ids, None, 50).await.unwrap()[0].id, run.id);
+        assert_eq!(fixture.gateway.reads.load(Ordering::SeqCst), 0);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+        let event = SqlRuntime::fetch_optional(
+            harness.datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM domain_events WHERE event_type = 'intake_execution_approved'",
+            &[],
+        ).await.unwrap().unwrap();
+        assert_eq!(event.i64("total").unwrap(), 1);
+        explain_execution_journal(&harness.datastore).await;
+    }).await.expect("execution approval fixture finishes");
+}
+
+on_both_engines_with_catalog!(execution_approval_is_exact_and_resumable,);
+
+async fn explain_execution_journal(datastore: &StoreDatastore) {
+    let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
+        let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
+        for setting in [
+            "SET LOCAL enable_seqscan = off",
+            "SET LOCAL enable_bitmapscan = off",
+        ] {
+            SqlRuntime::execute(SqlExec::Tx(&mut tx), setting, &[])
+                .await
+                .unwrap();
+        }
+        Some(tx)
+    } else {
+        None
+    };
+    for (index, statement) in [
+        ("runs_owner", "SELECT id FROM ps_intake_exec_runs WHERE owner_id = 'owner'
+            AND (created_at, id) < ('2027-01-01', 'last') ORDER BY created_at DESC, id DESC LIMIT 50"),
+        ("runs_work", "SELECT id FROM ps_intake_exec_runs WHERE state = 'COPYING' AND next_run_at < '2027-01-01'
+            ORDER BY next_run_at, id LIMIT 50"),
+        ("runs_retention", "SELECT id FROM ps_intake_exec_runs WHERE closed_at < '2027-01-01'
+            ORDER BY closed_at, id LIMIT 50"),
+        ("runs_inverse", "SELECT id FROM ps_intake_exec_runs WHERE parent_run_id = 'run' AND state = 'APPROVED' ORDER BY id"),
+        ("runs_batch", "SELECT id FROM ps_intake_exec_runs WHERE batch_id = 'batch' AND state = 'APPROVED' ORDER BY id"),
+        ("effects_work", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND state = 'PENDING' ORDER BY sequence"),
+        ("effects_group", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND group_id = 'group'
+            AND sequence > 0 ORDER BY sequence LIMIT 50"),
+        ("effects_file", "SELECT run_id, sequence FROM ps_intake_exec_effects WHERE drive_id = 'drive' AND drive_file_id = 'file'
+            ORDER BY run_id, sequence LIMIT 50"),
+        ("effects_inverse", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND original_sequence = 1"),
+        ("claims_effect", "SELECT run_id, sequence FROM ps_intake_exec_claims WHERE run_id = 'run' AND sequence = 1"),
+        ("items_archive_page", "SELECT sequence FROM ps_intake_exec_items WHERE review_id = 'review'
+            AND action = 'ARCHIVE_IDENTICAL' AND reason_code IS NULL AND sequence > 0 ORDER BY sequence LIMIT 200"),
+    ] {
+        let (exec, prefix, column) = if let Some(tx) = tx.as_mut() {
+            (SqlExec::Tx(tx), "EXPLAIN", "QUERY PLAN")
+        } else {
+            (datastore.read_exec(), "EXPLAIN QUERY PLAN", "detail")
+        };
+        let plan = SqlRuntime::fetch_all(exec, &format!("{prefix} {statement}"), &[])
+            .await.unwrap().iter().map(|row| row.text(column).unwrap()).collect::<Vec<_>>().join("\n");
+        assert!(plan.contains(&format!("ps_intake_exec_{index}")), "{index}\n{plan}");
+    }
 }

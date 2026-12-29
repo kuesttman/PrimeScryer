@@ -1406,3 +1406,72 @@ async fn postgres_restore_keeps_drive_credentials_but_resets_write_access() {
     .await
     .expect("PostgreSQL Drive backup and restore complete");
 }
+
+#[tokio::test]
+async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
+    let Some(scratch) = Scratch::create("intake_drive_journal_round_trip").await else {
+        return;
+    };
+    let temp = tempfile::tempdir().unwrap();
+    let source = sqlite_side::migrated_pool(&temp).await;
+    sqlx::raw_sql(
+        r#"INSERT INTO ps_intake_exec_runs
+             (id, owner_id, batch_id, review_id, request_id, request_body, library_ids,
+              binding, state, cursor, effect_count, created_at, next_run_at, closed_at)
+         VALUES ('run-z', 'owner', 'batch', 'review', 'request', '{}', '[]', '{}',
+                 'APPROVED', 2, 1, '2026-01-01T00:01:00.000Z', NULL, NULL),
+                ('run-a', 'owner', 'batch', NULL, 'inverse', '{}', '[]', '{}',
+                 'COPYING', 0, 0, '2026-01-01T00:02:00.000Z', '2026-01-01T00:03:00.000Z', NULL);
+         UPDATE ps_intake_exec_runs SET parent_run_id = 'run-z' WHERE id = 'run-a';
+         INSERT INTO ps_intake_exec_effects
+             (run_id, sequence, group_id, drive_id, drive_file_id, state, intent, proof)
+         VALUES ('run-z', 2, 'group', 'drive', 'file', 'PENDING', '{"format":1}', '{}');
+         INSERT INTO ps_intake_exec_claims (kind, scope_key, resource_key, run_id, sequence)
+         VALUES ('FILE', 'drive', 'file', 'run-z', 2);"#,
+    )
+    .execute(&source)
+    .await
+    .unwrap();
+
+    let staging = BackupBundleStaging::new().unwrap();
+    let counts = sqlite_side::export_parts(&source, BACKUP_TABLE_CATALOG, &[], &staging).await;
+    for (table, rows) in [
+        ("ps_intake_exec_runs", 2),
+        ("ps_intake_exec_effects", 1),
+        ("ps_intake_exec_claims", 1),
+    ] {
+        assert_eq!(counts[table], rows);
+    }
+    let postgres = scratch.pool();
+    restore_parts(postgres, &counts, &staging).await.unwrap();
+    let reverse = BackupBundleStaging::new().unwrap();
+    let counts = export_parts(postgres, BACKUP_TABLE_CATALOG, &[], &reverse).await;
+    let temp = tempfile::tempdir().unwrap();
+    let target = sqlite_side::migrated_pool(&temp).await;
+    sqlite_side::restore_parts(&target, &counts, &reverse)
+        .await
+        .unwrap();
+    let restored: (String, String, String, i64, String, String) = sqlx::query_as(
+        "SELECT p.id, p.created_at, r.next_run_at, e.sequence, e.intent, c.resource_key
+         FROM ps_intake_exec_runs r JOIN ps_intake_exec_runs p ON p.id = r.parent_run_id
+         JOIN ps_intake_exec_effects e ON e.run_id = p.id
+         JOIN ps_intake_exec_claims c ON c.run_id = e.run_id AND c.sequence = e.sequence",
+    )
+    .fetch_one(&target)
+    .await
+    .unwrap();
+    assert_eq!(
+        restored,
+        (
+            "run-z".into(),
+            "2026-01-01T00:01:00.000Z".into(),
+            "2026-01-01T00:03:00.000Z".into(),
+            2,
+            r#"{"format":1}"#.into(),
+            "file".into()
+        )
+    );
+    source.close().await;
+    target.close().await;
+    scratch.finish().await;
+}

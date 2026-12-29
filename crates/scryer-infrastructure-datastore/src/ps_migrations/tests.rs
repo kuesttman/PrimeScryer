@@ -167,6 +167,10 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
         23,
         "c49d91bf5f1df33783ae6bb62f708d6ffc52ecd5031d9110c331e0876b03576f",
     ),
+    (
+        24,
+        "8198ec37425511fde593305a259287aad024aa16876c4893b9e1bc95fbd55624",
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -2078,6 +2082,41 @@ async fn postgres_failed_commit_rolls_back_the_written_ledger_row_and_table() {
         !pg_table_exists(&pool, "ps_test_deferred").await,
         "the table and the ledger row go together"
     );
+    pool.close().await;
+    scratch.finish().await;
+}
+
+#[tokio::test]
+async fn sqlite_intake_journal_upgrades_the_execution_review_track() {
+    let pool = memory_pool().await;
+    super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..23])
+        .await
+        .unwrap();
+    assert!(sqlite_table_exists(&pool, "ps_intake_exec_reviews").await);
+    assert!(!sqlite_table_exists(&pool, "ps_intake_exec_runs").await);
+    super::sqlite::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    assert!(sqlite_table_exists(&pool, "ps_intake_exec_runs").await);
+    assert_eq!(sqlite_ledger(&pool).await, registry_rows(PS_MIGRATIONS));
+}
+
+#[tokio::test]
+async fn postgres_intake_journal_upgrades_the_execution_review_track() {
+    let Some(scratch) = PgScratch::create("postgres_intake_journal_migration").await else {
+        return;
+    };
+    let pool = scratch.pool().await;
+    super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..23])
+        .await
+        .unwrap();
+    assert!(pg_table_exists(&pool, "ps_intake_exec_reviews").await);
+    assert!(!pg_table_exists(&pool, "ps_intake_exec_runs").await);
+    super::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    assert!(pg_table_exists(&pool, "ps_intake_exec_runs").await);
+    assert_eq!(pg_ledger(&pool).await, registry_rows(PS_MIGRATIONS));
     pool.close().await;
     scratch.finish().await;
 }

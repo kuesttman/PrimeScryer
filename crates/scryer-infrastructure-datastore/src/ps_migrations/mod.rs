@@ -304,6 +304,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0023_intake_execution_review.sql"
         ),
     },
+    PsMigration {
+        version: 24,
+        description: "intake_drive_journal",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0024_intake_drive_journal.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0024_intake_drive_journal.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

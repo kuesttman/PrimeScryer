@@ -90,6 +90,14 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
                 data.title.title_name, data.other_title_name
             ),
         ),
+        DomainEventPayload::IntakeExecutionApproved(data) => (
+            ActivityKind::SettingSaved,
+            ActivitySeverity::Success,
+            format!(
+                "Approved intake execution with {} archival effects.",
+                data.effect_count
+            ),
+        ),
         DomainEventPayload::ConfigurationChanged(data) => (
             ActivityKind::SettingSaved,
             ActivitySeverity::Success,

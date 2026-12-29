@@ -57,6 +57,7 @@ impl Action {
 pub enum State {
     Building,
     Ready,
+    Sealed,
     Stale,
     Failed,
 }
@@ -330,7 +331,7 @@ impl ExecutionReview {
 
     async fn ready(&self, app: &AppUseCase, actor: &User, id: &str) -> AppResult<()> {
         match self.get(app, actor, id).await?.state {
-            State::Ready => Ok(()),
+            State::Ready | State::Sealed => Ok(()),
             State::Stale => Err(refused(refusal::EXEC_REVIEW_STALE)),
             _ => Err(refused(refusal::EXEC_REVIEW_STATE)),
         }
