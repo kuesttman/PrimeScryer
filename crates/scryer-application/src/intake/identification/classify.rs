@@ -338,9 +338,7 @@ pub(super) async fn classify_page(
             if name.season == Some(0) && item.details.episode_id.is_none() {
                 return item.keep(refusal::IDENTITY_UNCERTAIN);
             }
-            if !item.file.size.is_some_and(|size| size > 0)
-                || !item.file.md5.as_deref().is_some_and(valid_md5)
-            {
+            if item.file.fingerprint().is_none() {
                 return item.keep(refusal::EVIDENCE_MISSING);
             }
             let (decision, reason) = if title.is_none() {

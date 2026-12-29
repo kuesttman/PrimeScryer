@@ -164,6 +164,14 @@ pub struct ObservedFile {
     pub md5: Option<String>,
 }
 
+impl ObservedFile {
+    pub fn fingerprint(&self) -> Option<(&str, i64)> {
+        let md5 = self.md5.as_deref().filter(|md5| valid_md5(md5))?;
+        let size = self.size.filter(|size| *size > 0)?;
+        Some((md5, size))
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct PlanDestination {
     pub library_id: String,

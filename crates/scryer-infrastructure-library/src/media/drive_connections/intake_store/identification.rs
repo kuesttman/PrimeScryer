@@ -1191,10 +1191,10 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
     let mut taken = occupied_destinations(tx, work, first_position, &destinations).await?;
     let observations =
         catalog_observations(tx, work, items.iter().map(|entry| &entry.item)).await?;
-    // DISCOVER schedules the whole episode. Its earlier items have already
+    // DISCOVER schedules the whole coverage group. Its earlier items have already
     // been replayed, and this page adds matches in position order.
     let mut earlier = earlier_coverage(tx, &work.batch_id, first_position, &items, false).await?;
-    let mut identical_hash =
+    let mut earlier_fingerprints =
         earlier_coverage(tx, &work.batch_id, first_position, &items, true).await?;
 
     let mut groups = Vec::new();
@@ -1206,6 +1206,7 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
     } in items
     {
         let base = candidate_columns(at, &item)?;
+        let fingerprint = coverage_fingerprint(&item);
         if item.details.destination.is_some() {
             if let Some(pair) = &item.catalog_pair {
                 let proof =
@@ -1222,12 +1223,29 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
                 };
                 let size = pair.size;
                 item = item.compare_existing(existing, md5, size, same_source);
+                if item.decision == PlanDecision::AdditionalVersion
+                    && let Some(coverage) = &item.coverage_key
+                    && let Some(fingerprint) = &fingerprint
+                    && let Some(retained) =
+                        earlier_fingerprints.get(&(coverage.clone(), Some(fingerprint.clone())))
+                {
+                    item = item.compare_existing(
+                        ExistingPair {
+                            media_file_id: None,
+                            drive_file_id: Some(retained.drive_file_id.clone()),
+                            path: retained.path.clone(),
+                        },
+                        retained.md5.as_deref(),
+                        retained.size,
+                        false,
+                    );
+                }
             } else if let Some(coverage) = &item.coverage_key
                 && let Some(principal) = earlier.get(&(coverage.clone(), None))
             {
                 // A retained version can prove byte equality. The episode pair
                 // still points directly to the principal.
-                let proof = identical_hash
+                let proof = earlier_fingerprints
                     .get(&(coverage.clone(), item.file.md5.clone()))
                     .unwrap_or(principal);
                 item = item.compare_existing(
@@ -1259,14 +1277,14 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
         if key.is_none() && item.details.destination.is_some() {
             item = item.keep(refusal::PLAN_DESTINATION_CONFLICT);
         }
-        let md5 = item.coverage_key.as_ref().and(item.file.md5.clone());
+        let fingerprint = item.coverage_key.as_ref().and(fingerprint);
         if let Some(coverage) = &item.coverage_key {
             earlier
                 .entry((coverage.clone(), None))
                 .or_insert_with(|| item.file.clone());
-            if md5.is_some() {
-                identical_hash
-                    .entry((coverage.clone(), md5.clone()))
+            if fingerprint.is_some() {
+                earlier_fingerprints
+                    .entry((coverage.clone(), fingerprint.clone()))
                     .or_insert_with(|| item.file.clone());
             }
         }
@@ -1288,7 +1306,7 @@ async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PageItem>) ->
             text(item.reason),
             serialize(&item.details)?,
             SqlArg::OptText(item.coverage_key),
-            SqlArg::OptText(md5),
+            SqlArg::OptText(fingerprint),
             SqlArg::OptText(key),
         ];
         row.extend(base);
@@ -1407,43 +1425,55 @@ async fn occupied_destinations(
 type Coverage = (String, Option<String>);
 type CoverageMatches = HashMap<Coverage, ObservedFile>;
 
+fn coverage_fingerprint(item: &PlannedItem) -> Option<String> {
+    if item.catalog_pair.is_some() {
+        // The existing fingerprint index can seek to the exact size without
+        // walking every retained version with this MD5. Keep raw MD5 keys for
+        // coverage without a catalog pair, where a size mismatch is a conflict.
+        let (md5, size) = item.file.fingerprint()?;
+        Some(format!("{}:{size}", md5.to_ascii_lowercase()))
+    } else {
+        item.file.md5.clone()
+    }
+}
+
 async fn earlier_coverage(
     tx: &mut SqlTx<'_>,
     batch: &str,
     first_position: i64,
     items: &[PageItem],
-    same_md5: bool,
+    by_fingerprint: bool,
 ) -> AppResult<CoverageMatches> {
     let mut keys = BTreeSet::new();
     for entry in items {
         let Some(key) = &entry.item.coverage_key else {
             continue;
         };
-        if entry.item.catalog_pair.is_some() {
-            continue;
-        }
-        let md5 = if same_md5 {
-            let Some(md5) = &entry.item.file.md5 else {
+        let fingerprint = if by_fingerprint {
+            let Some(fingerprint) = coverage_fingerprint(&entry.item) else {
                 continue;
             };
-            Some(md5.clone())
+            Some(fingerprint)
         } else {
+            if entry.item.catalog_pair.is_some() {
+                continue;
+            }
             None
         };
-        keys.insert((key.clone(), md5));
+        keys.insert((key.clone(), fingerprint));
     }
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
     let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; keys.len()].join(", ");
-    let fingerprint = if same_md5 {
-        "AND d.content_md5 = w.md5"
+    let fingerprint = if by_fingerprint {
+        "AND d.content_md5 = w.fingerprint"
     } else {
         ""
     };
     let sql = format!(
-        "WITH wanted(key, md5) AS (VALUES {values})
-         SELECT {FILE}, w.key AS coverage_key, w.md5 AS wanted_md5 FROM wanted w
+        "WITH wanted(key, fingerprint) AS (VALUES {values})
+         SELECT {FILE}, w.key AS coverage_key, w.fingerprint AS wanted_fingerprint FROM wanted w
          JOIN ps_intake_plan_items prior ON prior.batch_id = {{}} AND prior.position = (
                SELECT d.position FROM ps_intake_plan_items d
                WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint}
@@ -1454,14 +1484,17 @@ async fn earlier_coverage(
     );
     let mut args: Vec<_> = keys
         .into_iter()
-        .flat_map(|(key, md5)| [text(key), SqlArg::OptText(md5)])
+        .flat_map(|(key, fingerprint)| [text(key), SqlArg::OptText(fingerprint)])
         .collect();
     args.extend([text(batch), text(batch), SqlArg::I64(first_position)]);
     SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
         .await?
         .iter()
         .map(|row| {
-            let key = (row.text("coverage_key")?, row.opt_text("wanted_md5")?);
+            let key = (
+                row.text("coverage_key")?,
+                row.opt_text("wanted_fingerprint")?,
+            );
             Ok((key, observed_file(row)?))
         })
         .collect()
