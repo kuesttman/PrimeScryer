@@ -1210,3 +1210,42 @@ async fn dispatch_makes_one_attempt_and_leaves_proof_to_the_reader() {
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn retired_or_expired_move_receipt_never_dispatches() {
+    use crate::DriveMoveDispatch;
+
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fake = Fake::start().await;
+        fake.tokens(3).await;
+        let script = mount_script(&fake, Op::Move, Case::Applied(200)).await;
+        let source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
+        let destination = DriveWriteDestination {
+            parent: destination_parent("root", "destination"),
+            name: "Café".into(),
+        };
+        let retired_writer = writer(fake.environment());
+        let pending = retired_writer
+            .prepare_move(&source, &destination)
+            .await
+            .unwrap();
+        retired_writer.retire();
+        assert_eq!(pending.dispatch().await, DriveMoveDispatch::NotSent);
+
+        let expired_writer = writer(fake.environment());
+        let pending = expired_writer
+            .prepare_move(&source, &destination)
+            .await
+            .unwrap();
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(15)).await;
+        assert_eq!(pending.dispatch().await, DriveMoveDispatch::Expired);
+        tokio::time::resume();
+        assert_eq!(script.writes.load(Ordering::SeqCst), 0);
+        assert!(!script.applied.load(Ordering::SeqCst));
+        let calls = fake.requests_to("/drive/v3/files/source").await;
+        assert!(calls.iter().all(|call| call.method.as_str() == "GET"));
+    })
+    .await
+    .unwrap();
+}

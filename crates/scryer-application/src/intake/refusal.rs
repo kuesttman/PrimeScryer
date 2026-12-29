@@ -128,7 +128,83 @@ pub const EXEC_EFFECT_UNCERTAIN: &str = "INTAKE_EXEC_EFFECT_UNCERTAIN";
 /// The Drive file matches neither the expected before nor after state.
 pub const EXEC_EFFECT_DIVERGED: &str = "INTAKE_EXEC_EFFECT_DIVERGED";
 
+/// The execution version has changed.
+pub const EXEC_VERSION_CHANGED: &str = "INTAKE_EXEC_VERSION_CHANGED";
+/// The requested action is unavailable in this execution state.
+pub const EXEC_STATE: &str = "INTAKE_EXEC_STATE";
+/// The Drive receipt expired before dispatch.
+pub const EXEC_RECEIPT_EXPIRED: &str = "INTAKE_EXEC_RECEIPT_EXPIRED";
+/// The approved Drive write grant is no longer current.
+pub const EXEC_WRITE_GRANT_CHANGED: &str = "INTAKE_EXEC_WRITE_GRANT_CHANGED";
+/// The executor no longer holds the required access.
+pub const EXEC_PERMISSION_CHANGED: &str = "INTAKE_EXEC_PERMISSION_CHANGED";
+/// A journaled effect already reserves the file, surviving copy or destination.
+pub const EXEC_ITEM_BUSY: &str = "INTAKE_EXEC_ITEM_BUSY";
+/// The source no longer matches the approved proof.
+pub const EXEC_SOURCE_CHANGED: &str = "INTAKE_EXEC_SOURCE_CHANGED";
+/// The approved surviving copy could not be proved safe.
+pub const EXEC_SURVIVOR_UNPROVED: &str = "INTAKE_EXEC_SURVIVOR_UNPROVED";
+/// The source is inside a published library.
+pub const EXEC_SOURCE_PUBLISHED: &str = "INTAKE_EXEC_SOURCE_PUBLISHED";
+/// The source still matches the proof. Confirm explicitly to try the effect again.
+pub const EXEC_RETRY_READY: &str = "INTAKE_EXEC_RETRY_READY";
+/// This execution was restored and needs a fresh review.
+pub const EXEC_RESTORED: &str = "INTAKE_EXEC_RESTORED";
+/// Pause awaits proof of a possible Drive effect.
+pub const EXEC_PAUSE_REQUESTED: &str = "INTAKE_EXEC_PAUSE_REQUESTED";
+/// Cancellation awaits proof of a possible Drive effect.
+pub const EXEC_CANCEL_REQUESTED: &str = "INTAKE_EXEC_CANCEL_REQUESTED";
+
 pub const ALL: &[(&str, &str)] = &[
+    (EXEC_VERSION_CHANGED, "The execution version has changed."),
+    (
+        EXEC_STATE,
+        "The requested action is unavailable in this execution state.",
+    ),
+    (
+        EXEC_RECEIPT_EXPIRED,
+        "The Drive receipt expired before dispatch.",
+    ),
+    (
+        EXEC_WRITE_GRANT_CHANGED,
+        "The approved Drive write grant is no longer current.",
+    ),
+    (
+        EXEC_PERMISSION_CHANGED,
+        "The executor no longer holds the required access.",
+    ),
+    (
+        EXEC_ITEM_BUSY,
+        "A journaled effect already reserves the file, surviving copy or destination.",
+    ),
+    (
+        EXEC_SOURCE_CHANGED,
+        "The source no longer matches the approved proof.",
+    ),
+    (
+        EXEC_SURVIVOR_UNPROVED,
+        "The approved surviving copy could not be proved safe.",
+    ),
+    (
+        EXEC_SOURCE_PUBLISHED,
+        "The source is inside a published library.",
+    ),
+    (
+        EXEC_RETRY_READY,
+        "The source still matches the proof. Confirm explicitly to try the effect again.",
+    ),
+    (
+        EXEC_RESTORED,
+        "This execution was restored and needs a fresh review.",
+    ),
+    (
+        EXEC_PAUSE_REQUESTED,
+        "Pause awaits proof of a possible Drive effect.",
+    ),
+    (
+        EXEC_CANCEL_REQUESTED,
+        "Cancellation awaits proof of a possible Drive effect.",
+    ),
     (
         EXEC_ALREADY_APPROVED,
         "This review already has an approval.",

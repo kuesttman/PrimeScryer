@@ -1,12 +1,12 @@
 //! Google Drive connection changes, for users who manage system settings,
 //! with a recent second-factor check where form login is on. Key files are
-//! accepted on input and never returned. Nothing here writes to Drive.
+//! accepted on input and never returned. Intake controls queue journaled work.
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::drive_connections::{DriveConnections, SecretText};
 use scryer_application::intake::{
     InventoryState,
-    execution::Approval,
+    execution::{Approval, Command, Control},
     execution_review::{Request, Selection},
     identification::GroupResolution,
     refusal,
@@ -44,6 +44,30 @@ async fn intake(
         .map_err(to_gql_error)?
         .clone();
     Ok((drive, actor))
+}
+
+async fn control_execution(
+    ctx: &Context<'_>,
+    execution_id: ID,
+    expected_version: Long,
+    command: Command,
+) -> GqlResult<IntakeExecutionPayload> {
+    let (drive, actor) = intake(ctx).await?;
+    drive
+        .intake_execution()
+        .map_err(to_gql_error)?
+        .control(
+            &app_from_ctx(ctx)?,
+            &actor,
+            Control {
+                id: execution_id.0,
+                expected_version: expected_version.0,
+                command,
+            },
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
 }
 
 async fn change_intake(
@@ -495,6 +519,53 @@ impl DriveConnectionMutations {
             .await
             .map(Into::into)
             .map_err(to_gql_error)
+    }
+
+    /// Queues the exact approved archival execution.
+    async fn start_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+        #[graphql(desc = "The idempotency key for starting this execution.")] request_id: String,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(
+            ctx,
+            execution_id,
+            expected_version,
+            Command::Start { request_id },
+        )
+        .await
+    }
+
+    /// Stops a queued or running execution before its next dispatch.
+    async fn pause_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::Pause).await
+    }
+
+    /// Resumes a paused execution from its durable checkpoint.
+    async fn resume_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::Resume).await
+    }
+
+    /// Stops further dispatches and reconciles any possible Drive effect.
+    async fn cancel_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::Cancel).await
     }
 
     /// Saves the source and rules of the caller's completed scan as a named profile.

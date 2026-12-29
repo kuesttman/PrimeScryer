@@ -21,6 +21,7 @@ const MIN_WRITE_INTERVAL: Duration = Duration::from_millis(250);
 const PROOF_BUDGET: Duration = Duration::from_secs(60);
 const PROOF_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,version,\
 capabilities(canCopy,canRename,canMoveItemWithinDrive)";
+const MOVE_RECEIPT_LIFETIME: Duration = Duration::from_secs(15);
 const DESTINATION_FIELDS: &str = "id,name,mimeType,parents,trashed,driveId,\
 capabilities(canAddChildren,canListChildren)";
 const ANCESTOR_FIELDS: &str = "id,name,mimeType,parents,trashed,driveId";
@@ -264,12 +265,14 @@ pub struct PreparedDriveMove<'a> {
     writer: &'a DriveWriter,
     pace: tokio::sync::MutexGuard<'a, Pace>,
     request: reqwest::RequestBuilder,
+    expires_at: tokio::time::Instant,
 }
 
 /// The transport's disposition of a single attempt, before a proof read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriveMoveDispatch {
     NotSent,
+    Expired,
     Accepted,
     Rejected(DriveWriteOutcome),
     Uncertain,
@@ -291,7 +294,11 @@ impl PreparedDriveMove<'_> {
             writer,
             mut pace,
             request,
+            expires_at,
         } = self;
+        if tokio::time::Instant::now() >= expires_at {
+            return DriveMoveDispatch::Expired;
+        }
         let attempt = writer.send_prepared(request, &mut pace).await;
         if matches!(attempt, Err(Attempt::Retired)) {
             return DriveMoveDispatch::NotSent;
@@ -425,6 +432,7 @@ impl DriveWriter {
                 writer: self,
                 pace,
                 request,
+                expires_at: tokio::time::Instant::now() + MOVE_RECEIPT_LIFETIME,
             }),
             Prepared::Complete(outcome) => Err(outcome),
         }

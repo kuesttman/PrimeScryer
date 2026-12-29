@@ -240,16 +240,19 @@ impl DriveConnections {
                 .await;
             self.used(&credential, result).await?;
         }
-        written(
-            self.store
-                .set_primary(
-                    account_id,
-                    account.credential_revision,
-                    checked_roots,
-                    self.clock.now(),
-                )
-                .await?,
-        )
+        let write_clients = self.write_clients.clone();
+        let store = self.store.clone();
+        let id = account_id.to_owned();
+        let now = self.clock.now();
+        self.to_the_end(async move {
+            let mut clients = write_clients.lock().await;
+            let result = store
+                .set_primary(&id, account.credential_revision, checked_roots, now)
+                .await;
+            clients.retire_all();
+            written(result?)
+        })
+        .await
     }
 
     /// Removes the stored credential. Nothing in Drive changes.

@@ -1517,9 +1517,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Missing inventory decisions add two and acquisition sources seven: 416->425.
     // Drive write access adds one: 425->426.
     // The execution review adds two: 426->428. Approval adds one: 428->429.
+    // Explicit execution control adds four: 429->433.
+    assert!(mutation_field_names.contains(&"startIntakeExecution"));
+    assert!(mutation_field_names.contains(&"pauseIntakeExecution"));
+    assert!(mutation_field_names.contains(&"resumeIntakeExecution"));
+    assert!(mutation_field_names.contains(&"cancelIntakeExecution"));
     assert!(mutation_field_names.contains(&"approveIntakeExecution"));
     assert_eq!(
-        mutation_field_count, 429,
+        mutation_field_count, 433,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

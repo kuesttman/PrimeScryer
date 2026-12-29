@@ -3085,7 +3085,7 @@ async fn ready_approval_review(
 
     let store = &*fixture.store;
     let batch = execution_review_plan(store, name, &[], true, "drive").await;
-    let review = fixture.start(&batch, "review", now).await;
+    let review = fixture.start(&batch, &format!("{name}-review"), now).await;
     let proof = Proof {
         id: "retained".into(),
         name: "Retained.mkv".into(),
@@ -3561,4 +3561,180 @@ async fn explain_execution_journal(datastore: &StoreDatastore) {
             .await.unwrap().iter().map(|row| row.text(column).unwrap()).collect::<Vec<_>>().join("\n");
         assert!(plan.contains(&format!("ps_intake_exec_{index}")), "{index}\n{plan}");
     }
+}
+
+on_both_engines_with_catalog!(execution_start_is_explicit_and_idempotent);
+
+async fn execution_start_is_explicit_and_idempotent(harness: &Harness) {
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, Mode, Repository, RunState,
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let review = ready_approval_review(&fixture, "explicit-start", now).await;
+        let libraries = vec!["library".to_owned()];
+        let mut run = store
+            .seal(
+                "owner",
+                &Approval {
+                    preview_id: review.id,
+                    expected_plan_version: review.plan_version,
+                    expected_selection_version: review.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "seal-explicit-start".into(),
+                },
+                &libraries,
+                now,
+            )
+            .await
+            .unwrap();
+        while run.state == RunState::Copying {
+            run = store.copy_page("owner", &run.id, now).await.unwrap();
+        }
+        assert_eq!(run.state, RunState::Approved);
+        assert!(store.next_dispatch(now).await.unwrap().is_none());
+
+        let start = Control {
+            id: run.id.clone(),
+            expected_version: run.version,
+            command: Command::Start {
+                request_id: "start-once".into(),
+            },
+        };
+        let (left, right) = tokio::join!(
+            store.control("owner", &libraries, &start, now),
+            store.control("owner", &libraries, &start, now),
+        );
+        let left = left.unwrap();
+        let right = right.unwrap();
+        assert_eq!(left.id, right.id);
+        assert_eq!(left.state, RunState::Queued);
+        assert_eq!(left.version, right.version);
+        assert_eq!(left.version, run.version + 1);
+        assert_eq!(left.effect_count, run.effect_count);
+        let work = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(work.cursor, 0);
+        assert_eq!(work.effects[0].sequence, 1);
+        assert_eq!(
+            work.effects[0].state,
+            scryer_application::intake::execution::EffectState::Pending
+        );
+
+        let pause = Control {
+            id: run.id.clone(),
+            expected_version: left.version,
+            command: Command::Pause,
+        };
+        let paused = store
+            .control("owner", &libraries, &pause, now)
+            .await
+            .unwrap();
+        assert_eq!(paused.state, RunState::Paused);
+        assert!(store.next_dispatch(now).await.unwrap().is_none());
+        assert_eq!(
+            store
+                .control("owner", &libraries, &start, now)
+                .await
+                .unwrap()
+                .state,
+            RunState::Paused,
+        );
+        assert_eq!(
+            store
+                .control("owner", &libraries, &pause, now)
+                .await
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::EXEC_VERSION_CHANGED),
+        );
+    })
+    .await
+    .expect("execution control fixture finishes");
+}
+
+on_both_engines_with_catalog!(execution_arm_survives_restart_and_keeps_file_claims);
+
+async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness) {
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, EffectState, Mode, Repository, RunState,
+        worker::{Change, Next, Receipt},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(45), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let libraries = vec!["library".to_owned()];
+        let mut runs = Vec::new();
+        for name in ["first", "same-file", "same-survivor"] {
+            let review = ready_approval_review(&fixture, name, now).await;
+            let mut run = store.seal("owner", &Approval {
+                preview_id: review.id,
+                expected_plan_version: review.plan_version,
+                expected_selection_version: review.selection_version,
+                mode: Mode::AllEligible,
+                request_id: name.into(),
+            }, &libraries, now).await.unwrap();
+            while run.state == RunState::Copying {
+                run = store.copy_page("owner", &run.id, now).await.unwrap();
+            }
+            runs.push(run);
+        }
+        let start = |run: &scryer_application::intake::execution::Run| Control {
+            id: run.id.clone(),
+            expected_version: run.version,
+            command: Command::Start { request_id: "start".into() },
+        };
+        store.control("owner", &libraries, &start(&runs[0]), now).await.unwrap();
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(pending.effects[0].state, EffectState::Pending);
+        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        let restarted = IntakeStore::new(harness.datastore.clone());
+        let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(prepared.effects[0].state, EffectState::Prepared);
+        let receipt = Receipt {
+            armed_at: now,
+            parent_id: "archive".into(),
+            parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()),
+            earlier_uncertain: false,
+            after: None,
+        };
+        assert!(restarted.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        assert!(!store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(armed.state, RunState::Reconciling);
+        assert_eq!(armed.effects[0].state, EffectState::Armed);
+        assert!(store.checkpoint(&armed, Change::Record {
+            state: EffectState::SentUnproved,
+            reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
+            receipt: Some(receipt),
+            next: Next::Reconcile(now + chrono::TimeDelta::seconds(5)),
+        }).await.unwrap());
+
+        let mut distinct = store.effects(&runs[2].id, None, 0, 1).await.unwrap().remove(0).intent;
+        distinct.snapshot.before.id = "different-source".into();
+        distinct.snapshot.before.name = "Different source.mkv".into();
+        SqlRuntime::execute_write(&harness.datastore, "fixture_intake_distinct_source",
+            "UPDATE ps_intake_exec_effects SET intent = {}, drive_file_id = {} WHERE run_id = {} AND sequence = 1",
+            vec![serialize(&distinct).unwrap(), text("different-source"), text(&runs[2].id)],
+        ).await.unwrap();
+        for run in &runs[1..] {
+            store.control("owner", &libraries, &start(run), now).await.unwrap();
+            let contending = store.next_dispatch(now).await.unwrap().unwrap();
+            assert_eq!(contending.id, run.id);
+            assert!(!store.checkpoint(&contending, Change::Prepare).await.unwrap());
+            let held = store.get("owner", &run.id).await.unwrap();
+            assert_eq!(held.state, RunState::Paused);
+            assert_eq!(held.reason.as_deref(), Some(refusal::EXEC_ITEM_BUSY));
+        }
+        let unproved = restarted.next_dispatch(now + chrono::TimeDelta::seconds(5)).await.unwrap().unwrap();
+        assert_eq!(unproved.id, runs[0].id);
+        assert_eq!(unproved.effects[0].state, EffectState::SentUnproved);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+        assert_eq!(fixture.gateway.files[3].parents, ["entry"]);
+        assert_eq!(fixture.gateway.files[4].version, Some(7));
+    }).await.expect("intake dispatch journal fixture finishes");
 }

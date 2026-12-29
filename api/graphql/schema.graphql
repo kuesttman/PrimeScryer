@@ -13655,6 +13655,10 @@ type IntakeExecutionEffectPayload {
 	"""
 	before: IntakeExecutionEvidence!
 	"""
+	Drive metadata recorded after proving the exact effect.
+	"""
+	after: IntakeExecutionEvidence
+	"""
 	The retained equal file's evidence.
 	"""
 	survivor: IntakeExecutionEvidence
@@ -13676,6 +13680,30 @@ enum IntakeExecutionEffectState {
 	Intent is recorded and has not been dispatched.
 	"""
 	PENDING
+	"""
+	The requested resources are reserved and the effect has never been sent.
+	"""
+	PREPARED
+	"""
+	A dispatch checkpoint committed and Drive may have received the request.
+	"""
+	ARMED
+	"""
+	A potential Drive effect still lacks proof.
+	"""
+	SENT_UNPROVED
+	"""
+	Drive metadata proved the approved change.
+	"""
+	DRIVE_CONFIRMED
+	"""
+	The journal has no open dispatch for this effect.
+	"""
+	NOT_APPLIED
+	"""
+	The Drive file matches neither journaled state.
+	"""
+	DIVERGED
 }
 
 """
@@ -13861,9 +13889,13 @@ type IntakeExecutionPayload {
 	"""
 	reviewId: ID
 	"""
-	Current approval state.
+	Current execution state.
 	"""
 	state: IntakeExecutionRunState!
+	"""
+	Version required to change the execution.
+	"""
+	version: Long!
 	"""
 	Number of effects durably recorded so far.
 	"""
@@ -13932,6 +13964,38 @@ enum IntakeExecutionRunState {
 	The source review is unavailable and copying cannot resume.
 	"""
 	INTERRUPTED
+	"""
+	Explicitly started and waiting for the dispatcher.
+	"""
+	QUEUED
+	"""
+	Dispatching approved archival effects.
+	"""
+	RUNNING
+	"""
+	Waiting for operator action.
+	"""
+	PAUSED
+	"""
+	Checking a possible Drive effect using reads.
+	"""
+	RECONCILING
+	"""
+	All effects finished with proof.
+	"""
+	DONE
+	"""
+	Closed after confirming some effects.
+	"""
+	PARTIAL
+	"""
+	Closed without a confirmed effect after a permanent failure.
+	"""
+	FAILED
+	"""
+	Closed without a confirmed effect or unresolved dispatch.
+	"""
+	CANCELLED
 }
 
 """
@@ -30778,6 +30842,62 @@ type MutationRoot {
 		The caller's idempotency key for this approval.
 		"""
 		requestId: String!
+	): IntakeExecutionPayload!
+	"""
+	Queues the exact approved archival execution.
+	"""
+	startIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!,
+		"""
+		The idempotency key for starting this execution.
+		"""
+		requestId: String!
+	): IntakeExecutionPayload!
+	"""
+	Stops a queued or running execution before its next dispatch.
+	"""
+	pauseIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
+	): IntakeExecutionPayload!
+	"""
+	Resumes a paused execution from its durable checkpoint.
+	"""
+	resumeIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
+	): IntakeExecutionPayload!
+	"""
+	Stops further dispatches and reconciles any possible Drive effect.
+	"""
+	cancelIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
 	): IntakeExecutionPayload!
 	"""
 	Saves the source and rules of the caller's completed scan as a named profile.

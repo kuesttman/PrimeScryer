@@ -25,6 +25,22 @@ pub enum IntakeExecutionRunState {
     Approved,
     /// The source review is unavailable and copying cannot resume.
     Interrupted,
+    /// Explicitly started and waiting for the dispatcher.
+    Queued,
+    /// Dispatching approved archival effects.
+    Running,
+    /// Waiting for operator action.
+    Paused,
+    /// Checking a possible Drive effect using reads.
+    Reconciling,
+    /// All effects finished with proof.
+    Done,
+    /// Closed after confirming some effects.
+    Partial,
+    /// Closed without a confirmed effect after a permanent failure.
+    Failed,
+    /// Closed without a confirmed effect or unresolved dispatch.
+    Cancelled,
 }
 
 /// Durable protocol for an intake execution approval.
@@ -36,8 +52,10 @@ pub struct IntakeExecutionPayload {
     batch_id: ID,
     /// The sealed review, when this execution was based on a review.
     review_id: Option<ID>,
-    /// Current approval state.
+    /// Current execution state.
     state: IntakeExecutionRunState,
+    /// Version required to change the execution.
+    version: Long,
     /// Number of effects durably recorded so far.
     effect_count: Long,
     /// Stable reason code, if any.
@@ -53,6 +71,7 @@ impl From<Run> for IntakeExecutionPayload {
             batch_id: ID(run.batch_id),
             review_id: run.review_id.map(ID),
             state: run.state.into(),
+            version: Long(run.version),
             effect_count: Long(run.effect_count),
             reason: run.reason,
             created_at: run.created_at.to_rfc3339(),
@@ -66,6 +85,18 @@ impl From<Run> for IntakeExecutionPayload {
 pub enum IntakeExecutionEffectState {
     /// Intent is recorded and has not been dispatched.
     Pending,
+    /// The requested resources are reserved and the effect has never been sent.
+    Prepared,
+    /// A dispatch checkpoint committed and Drive may have received the request.
+    Armed,
+    /// A potential Drive effect still lacks proof.
+    SentUnproved,
+    /// Drive metadata proved the approved change.
+    DriveConfirmed,
+    /// The journal has no open dispatch for this effect.
+    NotApplied,
+    /// The Drive file matches neither journaled state.
+    Diverged,
 }
 
 /// Abbreviated file evidence recorded in the review.
@@ -106,6 +137,8 @@ pub struct IntakeExecutionEffectPayload {
     state: IntakeExecutionEffectState,
     /// The archived file's evidence before execution.
     before: IntakeExecutionEvidence,
+    /// Drive metadata recorded after proving the exact effect.
+    after: Option<IntakeExecutionEvidence>,
     /// The retained equal file's evidence.
     survivor: Option<IntakeExecutionEvidence>,
     /// The exact archive path shown at approval.
@@ -122,6 +155,10 @@ impl From<Effect> for IntakeExecutionEffectPayload {
             group_id: ID(effect.group_id),
             state: effect.state.into(),
             before: snapshot.before.into(),
+            after: effect
+                .receipt
+                .and_then(|receipt| receipt.after)
+                .map(Into::into),
             survivor: snapshot.survivor.map(Into::into),
             destination_path: snapshot.destination_path,
             reason: effect.reason,

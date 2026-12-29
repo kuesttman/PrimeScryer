@@ -58,6 +58,129 @@ impl ReviewDrive for FakeDrive {
 }
 
 #[tokio::test]
+async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let mut drive = FakeDrive {
+            files: vec![
+                item("drive", "", "Shared", true),
+                item("downloads", "drive", "Downloads", true),
+                item("entry", "downloads", "Incoming", true),
+                item("archive", "downloads", "Descartados", true),
+                item("show", "archive", "Show", true),
+                item("season", "show", "Temporada 1", true),
+                item("source", "entry", "A.mkv", false),
+                item("survivor", "entry", "B.mkv", false),
+                item("neighbor", "entry", "C.mkv", false),
+                item("outside", "drive", "outside.mkv", false),
+            ],
+            calls: Default::default(),
+            item_error: None,
+            list_error: None,
+            long_listing: false,
+        };
+        let context = ReviewContext {
+            format: 1,
+            inventory: InventorySnapshot {
+                source: super::super::InventorySource {
+                    drive_id: "drive".into(),
+                    root_id: "downloads".into(),
+                    folder_id: "entry".into(),
+                    folder_name: None,
+                },
+                account_id: "account".into(),
+                credential_revision: 1,
+                rules: vec![],
+            },
+            routes: vec![],
+        };
+        let snapshot = Snapshot {
+            format: 1,
+            before: Proof::from_item(&drive.files[6], "A.mkv".into()),
+            destination_path: Some("Downloads/Descartados/Show/Temporada 1/A.mkv".into()),
+            proposed: None,
+            destination_anchor_id: Some("drive".into()),
+            folders: drive
+                .files
+                .iter()
+                .filter(|row| {
+                    matches!(row.id.as_str(), "downloads" | "archive" | "show" | "season")
+                })
+                .map(|row| Segment {
+                    name: row.name.clone(),
+                    id: Some(row.id.clone()),
+                })
+                .collect(),
+            survivor: Some(Proof::from_item(
+                &drive.files[7],
+                "Downloads/Incoming/B.mkv".into(),
+            )),
+            proposed_survivor: None,
+        };
+        let intact = drive.files[7..].to_vec();
+        let (_, destination) = archive_preflight(&drive, &context, &snapshot, &[])
+            .await
+            .ok()
+            .unwrap();
+        assert_eq!(destination.parent.id, "season");
+
+        drive.files[7].version = Some(8);
+        assert_eq!(
+            archive_preflight(&drive, &context, &snapshot, &[])
+                .await
+                .err(),
+            Some(refusal::EXEC_SURVIVOR_UNPROVED)
+        );
+        drive.files[7].version = Some(7);
+        drive.files[6].version = Some(8);
+        assert_eq!(
+            archive_preflight(&drive, &context, &snapshot, &[])
+                .await
+                .err(),
+            Some(refusal::EXEC_SOURCE_CHANGED)
+        );
+        drive.files[6].version = Some(7);
+        assert_eq!(
+            archive_preflight(&drive, &context, &snapshot, &["entry".into()])
+                .await
+                .err(),
+            Some(refusal::EXEC_SOURCE_PUBLISHED)
+        );
+
+        let mut missing = snapshot.clone();
+        missing.folders[3].id = None;
+        assert_eq!(
+            archive_preflight(&drive, &context, &missing, &[])
+                .await
+                .err(),
+            Some(refusal::EXEC_DESTINATION_MISSING)
+        );
+
+        let mut proof = snapshot.before.clone();
+        proof.parent_id = Some("season".into());
+        proof.version = Some("8".into());
+        drive
+            .files
+            .push(item("collision", "season", "A.mkv", false));
+        assert_eq!(
+            archive_collision(&drive, &context, &proof, "Temporada 1", Some("show")).await,
+            Err(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE)
+        );
+        assert_eq!(drive.files[7..10], intact);
+        assert_eq!(drive.files[6].parents, ["entry"]);
+        assert!(
+            drive
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|(method, _)| matches!(*method, "GET" | "LIST"))
+        );
+    })
+    .await
+    .expect("archival preflight fixture finishes");
+}
+
+#[tokio::test]
 async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal_survivor() {
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
         let mut drive = FakeDrive {

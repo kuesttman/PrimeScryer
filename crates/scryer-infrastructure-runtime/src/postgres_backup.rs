@@ -272,6 +272,23 @@ async fn restore_bundle_parts_into_postgres_pool(
             }
         }
 
+        if row_counts.contains_key("ps_intake_exec_runs") {
+            // Imported journals can attest what was recorded in the backup.
+            // They cannot authorize a new write after restoration.
+            sqlx::query(
+                "UPDATE ps_intake_exec_runs SET binding = jsonb_set(CAST(binding AS jsonb), '{restored}', 'true'::jsonb)::text,
+                    version = version + 1, attempts = 0, reason_code = 'INTAKE_EXEC_RESTORED',
+                    state = CASE WHEN EXISTS (
+                        SELECT 1 FROM ps_intake_exec_effects e WHERE e.run_id = ps_intake_exec_runs.id
+                            AND e.state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED')
+                    ) THEN 'RECONCILING' ELSE 'PAUSED' END,
+                    next_run_at = created_at
+                 WHERE state IN ('APPROVED', 'QUEUED', 'RUNNING', 'PAUSED', 'RECONCILING')",
+            ).execute(&mut *tx).await.map_err(|error| {
+                AppError::Repository(format!("failed to suspend restored intake executions: {error}"))
+            })?;
+        }
+
         for &(table, cleanup) in MISSING_INVENTORY_ORPHAN_CLEANUP {
             sqlx::query(cleanup)
                 .execute(&mut *tx)

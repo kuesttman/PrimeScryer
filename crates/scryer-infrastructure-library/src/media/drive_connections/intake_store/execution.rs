@@ -1,17 +1,19 @@
+mod dispatch;
+
 use chrono::{SubsecRound, TimeDelta};
+use scryer_application::intake::execution::worker::{Binding, Change, Work};
 use scryer_application::intake::execution::{
-    Approval, Effect, EffectState, Intent, Mode, Repository, Run, RunState, approval_event,
-    check_access,
+    Approval, Control, Effect, EffectState, Intent, Mode, Repository, Run, RunState,
+    approval_event, check_access,
 };
 use scryer_application::intake::execution_review::State;
-use serde::{Deserialize, Serialize};
 
 use super::execution_review::{check_binding, get_row, retry_delay_seconds};
 use super::*;
 use crate::workflow::stores::append_domain_event_tx;
 
 const RUN: &str = "r.id, r.batch_id, r.review_id, r.library_ids, r.effect_count, r.reason_code,
-    r.created_at, CASE WHEN r.state = 'COPYING' AND NOT EXISTS (
+    r.created_at, r.version, CASE WHEN r.state = 'COPYING' AND NOT EXISTS (
         SELECT 1 FROM ps_intake_exec_reviews v WHERE v.id = r.review_id AND v.state = 'SEALED'
     ) THEN 'INTERRUPTED' ELSE r.state END AS status";
 const FROM_RUN: &str = "FROM ps_intake_exec_runs r";
@@ -45,13 +47,6 @@ impl CopySchedule {
     }
 }
 
-#[derive(Serialize, Deserialize)]
-struct Binding {
-    account_id: String,
-    credential_revision: i64,
-    source: scryer_application::intake::InventorySource,
-}
-
 fn decode_copy<T: serde::de::DeserializeOwned>(row: &SqlRow, column: &str) -> AppResult<T> {
     deserialize(row, column).map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))
 }
@@ -62,6 +57,14 @@ fn run(row: &SqlRow) -> AppResult<Run> {
         "APPROVED" => RunState::Approved,
         // Restores keep the journal, while the temporary review is reset.
         "INTERRUPTED" => RunState::Interrupted,
+        "QUEUED" => RunState::Queued,
+        "RUNNING" => RunState::Running,
+        "PAUSED" => RunState::Paused,
+        "RECONCILING" => RunState::Reconciling,
+        "DONE" => RunState::Done,
+        "PARTIAL" => RunState::Partial,
+        "FAILED" => RunState::Failed,
+        "CANCELLED" => RunState::Cancelled,
         _ => {
             return Err(AppError::Repository(
                 "invalid intake execution state".into(),
@@ -73,6 +76,7 @@ fn run(row: &SqlRow) -> AppResult<Run> {
         batch_id: row.text("batch_id")?,
         review_id: row.opt_text("review_id")?,
         state,
+        version: row.i64("version")?,
         effect_count: row.i64("effect_count")?,
         reason: row.opt_text("reason_code")?.or_else(|| {
             (state == RunState::Interrupted).then(|| refusal::EXEC_REVIEW_NOT_FOUND.into())
@@ -153,6 +157,7 @@ async fn materialize_page(
         ]);
     }
     run.effect_count += values.len() as i64;
+    run.version += 1;
     SqlRuntime::execute_batch_insert(
         tx,
         "INSERT INTO ps_intake_exec_effects (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)",
@@ -336,6 +341,28 @@ impl IntakeStore {
 
 #[async_trait]
 impl Repository for IntakeStore {
+    async fn control(
+        &self,
+        owner: &str,
+        libraries: &[String],
+        request: &Control,
+        now: DateTime<Utc>,
+    ) -> AppResult<Run> {
+        dispatch::control(self, owner, libraries, request, now).await
+    }
+
+    async fn next_dispatch(&self, now: DateTime<Utc>) -> AppResult<Option<Work>> {
+        dispatch::next(self, now).await
+    }
+
+    async fn checkpoint(&self, work: &Work, change: Change) -> AppResult<bool> {
+        dispatch::checkpoint(self, work, change).await
+    }
+
+    async fn prune_journal_chunk(&self, older_than: DateTime<Utc>) -> AppResult<bool> {
+        dispatch::prune(self, older_than).await
+    }
+
     async fn seal(
         &self,
         owner: &str,
@@ -408,17 +435,27 @@ impl Repository for IntakeStore {
                     return Err(refusal(refusal::EXEC_SELECTION_STALE));
                 }
                 let context = context.ok_or_else(|| refusal(refusal::EXEC_REVIEW_FAILED))?;
-                let mut library_ids: Vec<_> = context.routes.into_iter()
-                    .map(|route| route.selection.library_id).collect();
+                let mut library_ids: Vec<_> = context.routes.iter()
+                    .map(|route| route.selection.library_id.clone()).collect();
                 library_ids.sort_unstable();
                 library_ids.dedup();
                 check_access(&libraries, &library_ids)?;
                 check_nonempty(tx, &approval).await?;
 
+                let write_revision = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT revision FROM ps_drive_write_access
+                     WHERE account_id = {} AND credential_revision = {}",
+                    &[text(&context.inventory.account_id), SqlArg::I64(context.inventory.credential_revision)],
+                ).await?.map(|row| row.i64("revision")).transpose()?;
                 let binding = Binding {
-                    account_id: context.inventory.account_id,
+                    account_id: context.inventory.account_id.clone(),
                     credential_revision: context.inventory.credential_revision,
-                    source: context.inventory.source,
+                    source: context.inventory.source.clone(),
+                    context: Some(context),
+                    write_revision,
+                    start: None,
+                    restored: false,
                 };
                 let id = uuid::Uuid::new_v4().to_string();
                 let created_at = now.trunc_subsecs(3);
@@ -442,6 +479,7 @@ impl Repository for IntakeStore {
                     batch_id: review.batch,
                     review_id: Some(review.id),
                     state: RunState::Copying,
+                    version: 1,
                     effect_count: 0,
                     reason: None,
                     created_at,
@@ -538,7 +576,7 @@ impl Repository for IntakeStore {
         limit: u32,
     ) -> AppResult<Vec<Effect>> {
         let mut sql = String::from(
-            "SELECT sequence, group_id, state, intent, reason_code FROM ps_intake_exec_effects
+            "SELECT sequence, group_id, state, intent, proof, reason_code FROM ps_intake_exec_effects
                                     WHERE run_id = {} AND sequence > {}",
         );
         let mut args = vec![text(id), SqlArg::I64(after)];
@@ -551,20 +589,23 @@ impl Repository for IntakeStore {
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
             .iter()
-            .map(|row| {
-                Ok(Effect {
-                    sequence: row.i64("sequence")?,
-                    group_id: row.text("group_id")?,
-                    state: match row.text("state")?.as_str() {
-                        "PENDING" => EffectState::Pending,
-                        _ => {
-                            return Err(AppError::Repository("invalid intake effect state".into()));
-                        }
-                    },
-                    intent: deserialize(row, "intent")?,
-                    reason: row.opt_text("reason_code")?,
-                })
-            })
+            .map(effect)
             .collect()
     }
+}
+
+fn effect(row: &SqlRow) -> AppResult<Effect> {
+    let receipt = row
+        .opt_text("proof")?
+        .map(|value| serde_json::from_str(&value))
+        .transpose()
+        .map_err(|_| AppError::Repository("invalid intake effect receipt".into()))?;
+    Ok(Effect {
+        sequence: row.i64("sequence")?,
+        group_id: row.text("group_id")?,
+        state: EffectState::parse(&row.text("state")?)?,
+        intent: deserialize(row, "intent")?,
+        reason: row.opt_text("reason_code")?,
+        receipt,
+    })
 }

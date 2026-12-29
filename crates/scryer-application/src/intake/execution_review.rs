@@ -164,7 +164,7 @@ impl Proof {
             && self.fingerprint().is_some()
     }
 
-    fn matches(&self, item: &DriveItem) -> bool {
+    pub(super) fn matches(&self, item: &DriveItem) -> bool {
         let actual = Self::from_item(item, String::new());
         self.id == actual.id
             && self.name == actual.name
@@ -1042,6 +1042,202 @@ async fn inspect(
             .is_some()
     {
         return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
+    }
+    Ok(())
+}
+
+/// Re-read the approved identities and ancestry without reusing evidence from
+/// another effect. The writer independently verifies the final file and name.
+pub(super) async fn archive_preflight(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+    protected: &[String],
+) -> Result<
+    (
+        scryer_google_drive::DriveWriteSnapshot,
+        scryer_google_drive::DriveWriteDestination,
+    ),
+    &'static str,
+> {
+    use scryer_google_drive::{DriveWriteDestination, DriveWriteParent, DriveWriteSnapshot};
+
+    let source = &context.inventory.source;
+    let before = &snapshot.before;
+    let survivor = snapshot
+        .survivor
+        .as_ref()
+        .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
+    if snapshot.format != 1
+        || survivor.id == before.id
+        || before.fingerprint() != survivor.fingerprint()
+        || !before.is_complete()
+    {
+        return Err(refusal::EXEC_SURVIVOR_UNPROVED);
+    }
+    let mut reads = Reads::new(drive, context);
+    let item = reads
+        .file(&before.id)
+        .await
+        .map_err(|_| refusal::EXEC_SOURCE_CHANGED)?;
+    if !before.matches(&item) {
+        return Err(refusal::EXEC_SOURCE_CHANGED);
+    }
+    let parent = before
+        .parent_id
+        .as_deref()
+        .ok_or(refusal::EXEC_SOURCE_CHANGED)?;
+    let chain = reads.chain(parent).await.map_err(|block| block.0)?;
+    let entry = chain
+        .iter()
+        .position(|folder| folder.id == source.folder_id)
+        .ok_or(refusal::EXEC_SOURCE_CHANGED)?;
+    if chain.iter().any(|folder| protected.contains(&folder.id)) {
+        return Err(refusal::EXEC_SOURCE_PUBLISHED);
+    }
+    if !chain.iter().any(|folder| folder.id == source.root_id)
+        || discarded(&chain, &source.drive_id)
+    {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    let filter = super::filter::Filter::compile(&context.inventory.rules)
+        .map_err(|_| refusal::EXEC_REVIEW_STALE)?;
+    let mut components = Vec::with_capacity(entry + 1);
+    for folder in chain[..entry].iter().rev() {
+        components.push(folder.name.nfc().collect::<String>());
+        let path = format!("{}/", components.join("/"));
+        if filter
+            .evaluate(super::FilterTarget::Directory, &path)
+            .action
+            == super::FilterAction::Exclude
+        {
+            return Err(refusal::EXEC_SOURCE_CHANGED);
+        }
+    }
+    components.push(item.name.nfc().collect());
+    let path = components.join("/");
+    if path != before.path
+        || filter.evaluate(super::FilterTarget::File, &path).action == super::FilterAction::Exclude
+    {
+        return Err(refusal::EXEC_SOURCE_CHANGED);
+    }
+
+    let retained = reads
+        .file(&survivor.id)
+        .await
+        .map_err(|_| refusal::EXEC_SURVIVOR_UNPROVED)?;
+    if !survivor.matches(&retained) {
+        return Err(refusal::EXEC_SURVIVOR_UNPROVED);
+    }
+    let retained_parent = survivor
+        .parent_id
+        .as_deref()
+        .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
+    // Read the surviving copy's ancestry afresh even when it shares the source parent.
+    let mut survivor_reads = Reads::new(drive, context);
+    let retained_chain = survivor_reads
+        .chain(retained_parent)
+        .await
+        .map_err(|_| refusal::EXEC_SURVIVOR_UNPROVED)?;
+    if discarded(&retained_chain, &source.drive_id)
+        || !(retained_chain
+            .iter()
+            .any(|folder| folder.id == source.folder_id)
+            && retained_chain
+                .iter()
+                .any(|folder| folder.id == source.root_id)
+            || retained_chain
+                .iter()
+                .any(|folder| protected.contains(&folder.id)))
+    {
+        return Err(refusal::EXEC_SURVIVOR_UNPROVED);
+    }
+
+    if snapshot.destination_anchor_id.as_ref() != Some(&source.drive_id)
+        || snapshot.folders.len() != 4
+        || snapshot.folders[0].name != DOWNLOADS
+        || snapshot.folders[1].name != DISCARDS
+    {
+        return Err(refusal::EXEC_DESTINATION_MISSING);
+    }
+    let mut destination = reads
+        .folder(&source.drive_id)
+        .await
+        .map_err(|block| block.0)?;
+    let mut inside_root = destination.id == source.root_id;
+    for segment in &snapshot.folders {
+        let id = segment
+            .id
+            .as_deref()
+            .ok_or(refusal::EXEC_DESTINATION_MISSING)?;
+        let folder = reads
+            .folder(id)
+            .await
+            .map_err(|_| refusal::EXEC_DESTINATION_MISSING)?;
+        if folder.name != segment.name || single_parent(&folder) != Some(destination.id.as_str()) {
+            return Err(refusal::EXEC_DESTINATION_MISSING);
+        }
+        if folder.id == source.folder_id || protected.contains(&folder.id) {
+            return Err(refusal::EXEC_AREA_OVERLAP);
+        }
+        inside_root |= folder.id == source.root_id;
+        destination = folder;
+    }
+    if !inside_root || chain.iter().any(|folder| folder.id == destination.id) {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    let parent_id = single_parent(&destination).map(str::to_owned);
+    Ok((
+        DriveWriteSnapshot {
+            id: before.id.clone(),
+            parent_id: before.parent_id.clone(),
+            name: before.name.clone(),
+            drive_id: source.drive_id.clone(),
+            mime_type: item.mime_type,
+            size: item.size,
+            md5: item.md5,
+            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
+        },
+        DriveWriteDestination {
+            name: before.name.clone(),
+            parent: DriveWriteParent {
+                id: destination.id,
+                parent_id,
+                name: destination.name,
+                drive_id: source.drive_id.clone(),
+            },
+        },
+    ))
+}
+
+/// A failure to list names after proving the file does not discard the proof.
+pub(super) async fn archive_collision(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    after: &Proof,
+    parent_name: &str,
+    parent_parent_id: Option<&str>,
+) -> Result<(), &'static str> {
+    let mut reads = Reads::new(drive, context);
+    let parent = reads
+        .folder(
+            after
+                .parent_id
+                .as_deref()
+                .ok_or(refusal::EXEC_DESTINATION_MISSING)?,
+        )
+        .await
+        .map_err(|block| block.0)?;
+    if parent.name != parent_name || single_parent(&parent) != parent_parent_id {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    let names = reads.list(&parent).await.map_err(|block| block.0)?;
+    let normal: String = after.name.nfc().collect();
+    if names
+        .get(&normal)
+        .is_some_and(|items| items.iter().any(|item| item.id != after.id))
+    {
+        return Err(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE);
     }
     Ok(())
 }
