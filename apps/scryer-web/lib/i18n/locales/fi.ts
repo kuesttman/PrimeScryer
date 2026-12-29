@@ -17432,6 +17432,14 @@ const fi: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Lähde tai kohde on päällekkäin suojatun alueen kanssa.",
   "intake.refusal.execDriveRead": "Driven tietoja ei voitu vahvistaa.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Saapuvien kansio sisältää kansion Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Luettelossa olevan kopion Drive-tiedostotunnusta ei ole vahvistettu.",
+  "intake.refusal.execReviewFailed":
+    "Suorituksen tarkistuksen valmistelu epäonnistui.",
+  "intake.refusal.execReviewRetry":
+    "Valmistelua yritetään uudelleen tilapäisen virheen jälkeen.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":

@@ -17154,6 +17154,13 @@ const en: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Source or destination overlaps a protected area.",
   "intake.refusal.execDriveRead": "Drive evidence could not be verified.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "The entry folder includes Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "The catalog copy has no verified Drive file ID.",
+  "intake.refusal.execReviewFailed": "Execution review preparation failed.",
+  "intake.refusal.execReviewRetry":
+    "Preparation will retry after a temporary failure.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",

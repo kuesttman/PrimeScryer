@@ -17783,6 +17783,14 @@ const es: LocaleDictionary = {
     "El origen o el destino se solapa con una zona protegida.",
   "intake.refusal.execDriveRead":
     "No se pudieron verificar los datos de Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "La carpeta de entrada incluye Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "La copia del catálogo no tiene un ID de archivo verificado en Drive.",
+  "intake.refusal.execReviewFailed":
+    "No se pudo preparar la revisión de ejecución.",
+  "intake.refusal.execReviewRetry":
+    "Se volverá a intentar la preparación tras un fallo temporal.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",
   "intake.refusal.globInvalid":
     "El patrón glob no es válido o usa una sintaxis incompatible.",

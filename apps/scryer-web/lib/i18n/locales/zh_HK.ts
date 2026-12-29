@@ -15740,6 +15740,12 @@ const zh_HK: LocaleDictionary = {
   "intake.refusal.execSurvivorUnsafe": "保留的副本尚未驗證。",
   "intake.refusal.execAreaOverlap": "來源或目的地與受保護的區域重疊。",
   "intake.refusal.execDriveRead": "未能驗證雲端硬碟的資料。",
+  "intake.refusal.execEntryArchiveAncestor":
+    "入口資料夾包含 Downloads/Descartados。",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "目錄內的副本沒有經驗證的 Google Drive 檔案 ID。",
+  "intake.refusal.execReviewFailed": "未能準備執行審核。",
+  "intake.refusal.execReviewRetry": "發生暫時故障，系統將重新嘗試準備。",
   "intake.refusal.scanFailed": "無法繼續掃描待入庫檔案。",
   "intake.refusal.globInvalid": "Glob 模式無效或使用了不支援的語法。",
   "intake.refusal.regexInvalid": "正則表達式無效。",

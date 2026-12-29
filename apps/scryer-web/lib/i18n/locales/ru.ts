@@ -17642,6 +17642,14 @@ const ru: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Источник или назначение пересекается с защищённой областью.",
   "intake.refusal.execDriveRead": "Не удалось проверить данные Диска.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Входная папка включает Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "У копии в каталоге нет подтверждённого идентификатора файла на Диске.",
+  "intake.refusal.execReviewFailed":
+    "Не удалось подготовить проверку перед выполнением.",
+  "intake.refusal.execReviewRetry":
+    "После временного сбоя подготовка будет повторена.",
   "intake.refusal.scanFailed":
     "Не удалось продолжить сканирование входящей папки.",
   "intake.refusal.globInvalid":

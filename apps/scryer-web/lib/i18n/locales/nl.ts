@@ -17573,6 +17573,14 @@ const nl: LocaleDictionary = {
     "De bron of bestemming overlapt met een beschermd gebied.",
   "intake.refusal.execDriveRead":
     "De gegevens van Drive konden niet worden geverifieerd.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "De invoermap omvat Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "De cataloguskopie heeft geen geverifieerde Drive-bestands-ID.",
+  "intake.refusal.execReviewFailed":
+    "Het voorbereiden van de uitvoeringscontrole is mislukt.",
+  "intake.refusal.execReviewRetry":
+    "Na een tijdelijke fout wordt de voorbereiding opnieuw geprobeerd.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",
   "intake.refusal.globInvalid":
     "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",

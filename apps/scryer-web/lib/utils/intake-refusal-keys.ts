@@ -50,6 +50,14 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_EXEC_SURVIVOR_UNSAFE: "intake.refusal.execSurvivorUnsafe",
   INTAKE_EXEC_AREA_OVERLAP: "intake.refusal.execAreaOverlap",
   INTAKE_EXEC_DRIVE_READ: "intake.refusal.execDriveRead",
+  INTAKE_EXEC_ENTRY_ARCHIVE_ANCESTOR: "intake.refusal.execEntryArchiveAncestor",
+  INTAKE_EXEC_CATALOG_SURVIVOR_UNPROVED:
+    "intake.refusal.execCatalogSurvivorUnproved",
+  INTAKE_EXEC_REVIEW_FAILED: "intake.refusal.execReviewFailed",
+  INTAKE_EXEC_REVIEW_RETRY: "intake.refusal.execReviewRetry",
+  DRIVE_RATE_LIMITED: "error.reason.DRIVE_RATE_LIMITED",
+  DRIVE_DAILY_LIMIT_EXCEEDED: "error.reason.DRIVE_DAILY_LIMIT_EXCEEDED",
+  DRIVE_UNAVAILABLE: "error.reason.DRIVE_UNAVAILABLE",
   INTAKE_SCAN_FAILED: "intake.refusal.scanFailed",
 };
 

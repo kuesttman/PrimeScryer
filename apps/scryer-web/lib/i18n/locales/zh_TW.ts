@@ -15757,6 +15757,12 @@ const zh_TW: LocaleDictionary = {
   "intake.refusal.execSurvivorUnsafe": "尚未驗證要保留的副本。",
   "intake.refusal.execAreaOverlap": "來源或目的地與受保護區域重疊。",
   "intake.refusal.execDriveRead": "無法驗證雲端硬碟資料。",
+  "intake.refusal.execEntryArchiveAncestor":
+    "入口資料夾包含 Downloads/Descartados。",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "目錄中的副本沒有經過驗證的雲端硬碟檔案 ID。",
+  "intake.refusal.execReviewFailed": "無法準備執行審查。",
+  "intake.refusal.execReviewRetry": "發生暫時性錯誤，系統將重試準備作業。",
   "intake.refusal.scanFailed": "無法繼續掃描待入庫檔案。",
   "intake.refusal.globInvalid": "Glob 模式無效，或使用了不支援的語法。",
   "intake.refusal.regexInvalid": "正規表示式無效。",
