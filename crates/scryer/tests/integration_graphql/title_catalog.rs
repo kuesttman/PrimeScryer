@@ -6665,7 +6665,10 @@ async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
     let created = gql(&ctx, create, json!({})).await;
     assert_no_errors(&created);
     assert_eq!(created["data"]["createFileTagDefinition"]["system"], false);
-    assert_eq!(created["data"]["createFileTagDefinition"]["readOnly"], false);
+    assert_eq!(
+        created["data"]["createFileTagDefinition"]["readOnly"],
+        false
+    );
     let tag = created["data"]["createFileTagDefinition"]["id"]
         .as_str()
         .unwrap();
