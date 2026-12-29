@@ -17508,7 +17508,8 @@ const da: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Destinationen ligger på et andet Drive.",
   "intake.refusal.execRootBindingRequired":
     "Bekræft bibliotekernes rodmapper, før du fortsætter.",
-  "intake.refusal.execBindingRootNotFound": "Bibliotekets rodmappe blev ikke fundet.",
+  "intake.refusal.execBindingRootNotFound":
+    "Bibliotekets rodmappe blev ikke fundet.",
   "intake.refusal.execBindingTarget":
     "Vælg en mappe, eller angiv, at bibliotekets rodmappe ligger uden for dette drev.",
   "intake.refusal.execBindingSampleInsufficient":

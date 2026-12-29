@@ -17520,12 +17520,18 @@ const ja: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "現在の選択を更新してください。",
   "intake.refusal.execSelectionIneligible": "選択できないグループがあります。",
   "intake.refusal.execCrossDrive": "保存先は別のドライブにあります。",
-  "intake.refusal.execRootBindingRequired": "続行する前にライブラリのルートフォルダを確認してください。",
-  "intake.refusal.execBindingRootNotFound": "ライブラリのルートフォルダが見つかりませんでした。",
-  "intake.refusal.execBindingTarget": "フォルダを選ぶか、ライブラリのルートがこのドライブの外にあることを指定してください。",
-  "intake.refusal.execBindingSampleInsufficient": "ライブラリのルートを検証するためのカタログ登録済みファイルが不足しています。",
-  "intake.refusal.execBindingSampleMismatch": "カタログ登録済みファイルが選択した Drive フォルダ内のファイルと一致しませんでした。",
-  "intake.refusal.execBindingPresentOnDrive": "このライブラリのルートにあるカタログ登録済みファイルがドライブ内に見つかりました。",
+  "intake.refusal.execRootBindingRequired":
+    "続行する前にライブラリのルートフォルダを確認してください。",
+  "intake.refusal.execBindingRootNotFound":
+    "ライブラリのルートフォルダが見つかりませんでした。",
+  "intake.refusal.execBindingTarget":
+    "フォルダを選ぶか、ライブラリのルートがこのドライブの外にあることを指定してください。",
+  "intake.refusal.execBindingSampleInsufficient":
+    "ライブラリのルートを検証するためのカタログ登録済みファイルが不足しています。",
+  "intake.refusal.execBindingSampleMismatch":
+    "カタログ登録済みファイルが選択した Drive フォルダ内のファイルと一致しませんでした。",
+  "intake.refusal.execBindingPresentOnDrive":
+    "このライブラリのルートにあるカタログ登録済みファイルがドライブ内に見つかりました。",
   "intake.refusal.execDiscardPathInvalid":
     "ゴミ箱の外にある Drive の相対パスを入力してください。",
   "intake.refusal.execDiscardRecycleUnproved":

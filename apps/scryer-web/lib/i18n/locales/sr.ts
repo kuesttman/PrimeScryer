@@ -17521,7 +17521,8 @@ const sr: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Odredište je na drugom disku.",
   "intake.refusal.execRootBindingRequired":
     "Проверите коренске фасцикле библиотека пре него што наставите.",
-  "intake.refusal.execBindingRootNotFound": "Коренска фасцикла библиотеке није пронађена.",
+  "intake.refusal.execBindingRootNotFound":
+    "Коренска фасцикла библиотеке није пронађена.",
   "intake.refusal.execBindingTarget":
     "Изаберите фасциклу или наведите да коренска фасцикла библиотеке није на овом диску.",
   "intake.refusal.execBindingSampleInsufficient":

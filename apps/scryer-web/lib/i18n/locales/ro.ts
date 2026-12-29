@@ -17854,7 +17854,8 @@ const ro: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Destinația este pe alt Drive.",
   "intake.refusal.execRootBindingRequired":
     "Verifică rădăcinile bibliotecilor înainte de a continua.",
-  "intake.refusal.execBindingRootNotFound": "Folderul rădăcină al bibliotecii nu a fost găsit.",
+  "intake.refusal.execBindingRootNotFound":
+    "Folderul rădăcină al bibliotecii nu a fost găsit.",
   "intake.refusal.execBindingTarget":
     "Alege un folder sau declară că rădăcina bibliotecii se află în afara acestei unități.",
   "intake.refusal.execBindingSampleInsufficient":

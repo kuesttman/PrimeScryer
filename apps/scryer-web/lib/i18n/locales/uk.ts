@@ -17549,7 +17549,8 @@ const uk: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Місце призначення на іншому Диску.",
   "intake.refusal.execRootBindingRequired":
     "Перш ніж продовжити, перевірте кореневі папки бібліотек.",
-  "intake.refusal.execBindingRootNotFound": "Кореневу папку бібліотеки не знайдено.",
+  "intake.refusal.execBindingRootNotFound":
+    "Кореневу папку бібліотеки не знайдено.",
   "intake.refusal.execBindingTarget":
     "Виберіть папку або вкажіть, що коренева папка бібліотеки розташована поза цим диском.",
   "intake.refusal.execBindingSampleInsufficient":

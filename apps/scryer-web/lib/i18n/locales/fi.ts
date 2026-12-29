@@ -17473,7 +17473,8 @@ const fi: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Kohde on toisessa Drivessa.",
   "intake.refusal.execRootBindingRequired":
     "Vahvista kirjastojen juurikansiot ennen jatkamista.",
-  "intake.refusal.execBindingRootNotFound": "Kirjaston juurikansiota ei löytynyt.",
+  "intake.refusal.execBindingRootNotFound":
+    "Kirjaston juurikansiota ei löytynyt.",
   "intake.refusal.execBindingTarget":
     "Valitse kansio tai ilmoita, ettei kirjaston juurikansio ole tässä asemassa.",
   "intake.refusal.execBindingSampleInsufficient":

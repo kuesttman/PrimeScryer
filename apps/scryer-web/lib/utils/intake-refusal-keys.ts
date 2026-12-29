@@ -48,11 +48,15 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_EXEC_ROOT_BINDING_REQUIRED: "intake.refusal.execRootBindingRequired",
   INTAKE_EXEC_BINDING_ROOT_NOT_FOUND: "intake.refusal.execBindingRootNotFound",
   INTAKE_EXEC_BINDING_TARGET: "intake.refusal.execBindingTarget",
-  INTAKE_EXEC_BINDING_SAMPLE_INSUFFICIENT: "intake.refusal.execBindingSampleInsufficient",
-  INTAKE_EXEC_BINDING_SAMPLE_MISMATCH: "intake.refusal.execBindingSampleMismatch",
-  INTAKE_EXEC_BINDING_PRESENT_ON_DRIVE: "intake.refusal.execBindingPresentOnDrive",
+  INTAKE_EXEC_BINDING_SAMPLE_INSUFFICIENT:
+    "intake.refusal.execBindingSampleInsufficient",
+  INTAKE_EXEC_BINDING_SAMPLE_MISMATCH:
+    "intake.refusal.execBindingSampleMismatch",
+  INTAKE_EXEC_BINDING_PRESENT_ON_DRIVE:
+    "intake.refusal.execBindingPresentOnDrive",
   INTAKE_EXEC_DISCARD_PATH_INVALID: "intake.refusal.execDiscardPathInvalid",
-  INTAKE_EXEC_DISCARD_RECYCLE_UNPROVED: "intake.refusal.execDiscardRecycleUnproved",
+  INTAKE_EXEC_DISCARD_RECYCLE_UNPROVED:
+    "intake.refusal.execDiscardRecycleUnproved",
   INTAKE_EXEC_DESTINATION_MISSING: "intake.refusal.execDestinationMissing",
   INTAKE_EXEC_SURVIVOR_UNSAFE: "intake.refusal.execSurvivorUnsafe",
   INTAKE_EXEC_AREA_OVERLAP: "intake.refusal.execAreaOverlap",

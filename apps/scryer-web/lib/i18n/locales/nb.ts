@@ -17546,7 +17546,8 @@ const nb: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Målet ligger på en annen Drive.",
   "intake.refusal.execRootBindingRequired":
     "Bekreft rotmappene til bibliotekene før du fortsetter.",
-  "intake.refusal.execBindingRootNotFound": "Fant ikke rotmappen til biblioteket.",
+  "intake.refusal.execBindingRootNotFound":
+    "Fant ikke rotmappen til biblioteket.",
   "intake.refusal.execBindingTarget":
     "Velg en mappe, eller oppgi at rotmappen til biblioteket ligger utenfor denne stasjonen.",
   "intake.refusal.execBindingSampleInsufficient":

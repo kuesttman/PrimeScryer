@@ -17702,7 +17702,8 @@ const pt_BR: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Destino em outro Drive.",
   "intake.refusal.execRootBindingRequired":
     "Verifique as raízes das bibliotecas antes de continuar.",
-  "intake.refusal.execBindingRootNotFound": "A raiz da biblioteca não foi encontrada.",
+  "intake.refusal.execBindingRootNotFound":
+    "A raiz da biblioteca não foi encontrada.",
   "intake.refusal.execBindingTarget":
     "Escolha uma pasta ou declare que a raiz da biblioteca fica fora deste drive.",
   "intake.refusal.execBindingSampleInsufficient":

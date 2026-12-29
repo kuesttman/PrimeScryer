@@ -15793,12 +15793,17 @@ const zh_TW: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "請重新整理目前的選取項目。",
   "intake.refusal.execSelectionIneligible": "部分群組無法選取。",
   "intake.refusal.execCrossDrive": "目的地位於其他雲端硬碟。",
-  "intake.refusal.execRootBindingRequired": "請先驗證媒體庫的根資料夾，再繼續。",
+  "intake.refusal.execRootBindingRequired":
+    "請先驗證媒體庫的根資料夾，再繼續。",
   "intake.refusal.execBindingRootNotFound": "找不到媒體庫的根資料夾。",
-  "intake.refusal.execBindingTarget": "請選擇一個資料夾，或聲明媒體庫的根資料夾不在這個雲端硬碟中。",
-  "intake.refusal.execBindingSampleInsufficient": "已編目的檔案太少，無法驗證媒體庫的根資料夾。",
-  "intake.refusal.execBindingSampleMismatch": "已編目的檔案與選取的 Google 雲端硬碟資料夾中的檔案不符。",
-  "intake.refusal.execBindingPresentOnDrive": "在雲端硬碟中找到這個媒體庫根資料夾中已編目的檔案。",
+  "intake.refusal.execBindingTarget":
+    "請選擇一個資料夾，或聲明媒體庫的根資料夾不在這個雲端硬碟中。",
+  "intake.refusal.execBindingSampleInsufficient":
+    "已編目的檔案太少，無法驗證媒體庫的根資料夾。",
+  "intake.refusal.execBindingSampleMismatch":
+    "已編目的檔案與選取的 Google 雲端硬碟資料夾中的檔案不符。",
+  "intake.refusal.execBindingPresentOnDrive":
+    "在雲端硬碟中找到這個媒體庫根資料夾中已編目的檔案。",
   "intake.refusal.execDiscardPathInvalid":
     "請輸入雲端硬碟中位於垃圾桶以外的相對路徑。",
   "intake.refusal.execDiscardRecycleUnproved":
@@ -15807,8 +15812,7 @@ const zh_TW: LocaleDictionary = {
   "intake.refusal.execSurvivorUnsafe": "尚未驗證要保留的副本。",
   "intake.refusal.execAreaOverlap": "來源或目的地與受保護區域重疊。",
   "intake.refusal.execDriveRead": "無法驗證雲端硬碟資料。",
-  "intake.refusal.execEntryArchiveAncestor":
-    "入口資料夾包含封存區域。",
+  "intake.refusal.execEntryArchiveAncestor": "入口資料夾包含封存區域。",
   "intake.refusal.execCatalogSurvivorUnproved":
     "目錄中的副本沒有經過驗證的雲端硬碟檔案 ID。",
   "intake.refusal.execReviewFailed": "無法準備執行審查。",

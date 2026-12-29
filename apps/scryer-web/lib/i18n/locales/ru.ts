@@ -17682,7 +17682,8 @@ const ru: LocaleDictionary = {
     "Папка назначения находится на другом Диске.",
   "intake.refusal.execRootBindingRequired":
     "Перед продолжением проверьте корневые папки библиотек.",
-  "intake.refusal.execBindingRootNotFound": "Корневая папка библиотеки не найдена.",
+  "intake.refusal.execBindingRootNotFound":
+    "Корневая папка библиотеки не найдена.",
   "intake.refusal.execBindingTarget":
     "Выберите папку или укажите, что корневая папка библиотеки находится вне этого диска.",
   "intake.refusal.execBindingSampleInsufficient":

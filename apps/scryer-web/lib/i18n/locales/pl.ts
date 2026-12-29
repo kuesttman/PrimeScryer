@@ -17658,7 +17658,8 @@ const pl: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Miejsce docelowe jest na innym Dysku.",
   "intake.refusal.execRootBindingRequired":
     "Sprawdź katalogi główne bibliotek, zanim przejdziesz dalej.",
-  "intake.refusal.execBindingRootNotFound": "Nie znaleziono katalogu głównego biblioteki.",
+  "intake.refusal.execBindingRootNotFound":
+    "Nie znaleziono katalogu głównego biblioteki.",
   "intake.refusal.execBindingTarget":
     "Wybierz folder lub zadeklaruj, że katalog główny biblioteki znajduje się poza tym dyskiem.",
   "intake.refusal.execBindingSampleInsufficient":

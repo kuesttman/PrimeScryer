@@ -17920,7 +17920,8 @@ const el: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Ο προορισμός βρίσκεται σε άλλο Drive.",
   "intake.refusal.execRootBindingRequired":
     "Επαληθεύστε τους ριζικούς φακέλους των βιβλιοθηκών πριν συνεχίσετε.",
-  "intake.refusal.execBindingRootNotFound": "Ο ριζικός φάκελος της βιβλιοθήκης δεν βρέθηκε.",
+  "intake.refusal.execBindingRootNotFound":
+    "Ο ριζικός φάκελος της βιβλιοθήκης δεν βρέθηκε.",
   "intake.refusal.execBindingTarget":
     "Επιλέξτε έναν φάκελο ή δηλώστε ότι ο ριζικός φάκελος της βιβλιοθήκης βρίσκεται εκτός αυτής της μονάδας.",
   "intake.refusal.execBindingSampleInsufficient":

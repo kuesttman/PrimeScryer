@@ -17566,7 +17566,8 @@ const sv: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Målet finns på en annan Drive.",
   "intake.refusal.execRootBindingRequired":
     "Verifiera bibliotekens rotmappar innan du fortsätter.",
-  "intake.refusal.execBindingRootNotFound": "Bibliotekets rotmapp hittades inte.",
+  "intake.refusal.execBindingRootNotFound":
+    "Bibliotekets rotmapp hittades inte.",
   "intake.refusal.execBindingTarget":
     "Välj en mapp eller ange att bibliotekets rotmapp ligger utanför den här enheten.",
   "intake.refusal.execBindingSampleInsufficient":

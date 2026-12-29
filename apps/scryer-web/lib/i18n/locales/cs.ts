@@ -17298,7 +17298,8 @@ const cs: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Cíl je na jiném disku Drive.",
   "intake.refusal.execRootBindingRequired":
     "Než budete pokračovat, ověřte kořenové složky knihoven.",
-  "intake.refusal.execBindingRootNotFound": "Kořenová složka knihovny nebyla nalezena.",
+  "intake.refusal.execBindingRootNotFound":
+    "Kořenová složka knihovny nebyla nalezena.",
   "intake.refusal.execBindingTarget":
     "Vyberte složku nebo potvrďte, že kořenová složka knihovny není na tomto disku.",
   "intake.refusal.execBindingSampleInsufficient":

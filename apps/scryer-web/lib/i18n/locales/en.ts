@@ -17189,7 +17189,8 @@ const en: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "Refresh the current selection.",
   "intake.refusal.execSelectionIneligible": "Some groups cannot be selected.",
   "intake.refusal.execCrossDrive": "Destination on another Drive.",
-  "intake.refusal.execRootBindingRequired": "Verify the library roots before continuing.",
+  "intake.refusal.execRootBindingRequired":
+    "Verify the library roots before continuing.",
   "intake.refusal.execBindingRootNotFound": "The library root was not found.",
   "intake.refusal.execBindingTarget":
     "Choose a folder or declare the library root outside this drive.",

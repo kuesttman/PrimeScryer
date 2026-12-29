@@ -17562,7 +17562,8 @@ const hu: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "A cél egy másik Drive-on található.",
   "intake.refusal.execRootBindingRequired":
     "A folytatás előtt ellenőrizd a könyvtárak gyökérmappáit.",
-  "intake.refusal.execBindingRootNotFound": "A könyvtár gyökérmappája nem található.",
+  "intake.refusal.execBindingRootNotFound":
+    "A könyvtár gyökérmappája nem található.",
   "intake.refusal.execBindingTarget":
     "Válassz egy mappát, vagy jelöld meg, hogy a könyvtár gyökérmappája nincs ezen a meghajtón.",
   "intake.refusal.execBindingSampleInsufficient":

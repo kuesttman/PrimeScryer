@@ -17241,7 +17241,8 @@ const tr: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "Hedef başka bir Drive’da.",
   "intake.refusal.execRootBindingRequired":
     "Devam etmeden önce kitaplıkların kök klasörlerini doğrulayın.",
-  "intake.refusal.execBindingRootNotFound": "Kitaplığın kök klasörü bulunamadı.",
+  "intake.refusal.execBindingRootNotFound":
+    "Kitaplığın kök klasörü bulunamadı.",
   "intake.refusal.execBindingTarget":
     "Bir klasör seçin veya kitaplığın kök klasörünün bu sürücünün dışında olduğunu belirtin.",
   "intake.refusal.execBindingSampleInsufficient":

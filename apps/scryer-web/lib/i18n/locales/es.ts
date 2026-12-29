@@ -17822,7 +17822,8 @@ const es: LocaleDictionary = {
   "intake.refusal.execCrossDrive": "El destino está en otra unidad de Drive.",
   "intake.refusal.execRootBindingRequired":
     "Verifica las carpetas raíz de las bibliotecas antes de continuar.",
-  "intake.refusal.execBindingRootNotFound": "No se encontró la carpeta raíz de la biblioteca.",
+  "intake.refusal.execBindingRootNotFound":
+    "No se encontró la carpeta raíz de la biblioteca.",
   "intake.refusal.execBindingTarget":
     "Elige una carpeta o declara que la raíz de la biblioteca está fuera de esta unidad.",
   "intake.refusal.execBindingSampleInsufficient":
