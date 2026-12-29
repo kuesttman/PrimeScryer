@@ -533,9 +533,13 @@ async fn missing_inventory_postgres_query_plans() {
         if index == EDITORIAL_INDEXES[1] {
             let nodes = postgres_nodes(&plan);
             assert!(
-                nodes
-                    .iter()
-                    .any(|node| node["Index Name"] == "media_files_pkey"),
+                // Two indexes lead with the file ID; either one is a point probe.
+                nodes.iter().any(|node| {
+                    node["Relation Name"] == "media_files"
+                        && node["Index Cond"]
+                            .as_str()
+                            .is_some_and(|condition| condition.starts_with("(id = "))
+                }),
                 "expected live file probe by ID in {plan}"
             );
             assert!(
