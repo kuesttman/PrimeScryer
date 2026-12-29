@@ -1709,7 +1709,7 @@ const es: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "La carpeta no es un límite de título válido para escanear.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "No se pudieron leer por completo algunas carpetas. Se conservaron los registros existentes. Elimina la carpeta vacía o vuelve a escanear el título.",
+    "No se pudieron leer por completo algunas carpetas. Se conservaron los registros existentes. Comprueba el montaje y los permisos y vuelve a escanear el título.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Se omitieron las carpetas raíz de la biblioteca que no existen",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

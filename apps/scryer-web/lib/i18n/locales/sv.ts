@@ -2224,7 +2224,7 @@ const sv: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Mappen är inte en giltig titelgräns för genomsökning.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "Vissa mappar kunde inte läsas i sin helhet. Befintliga poster behölls. Ta bort den tomma mappen eller skanna titeln igen.",
+    "Vissa mappar kunde inte läsas i sin helhet. Befintliga poster behölls. Kontrollera monteringen och behörigheterna och skanna titeln igen.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Saknade rotmappar i biblioteket hoppades över",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

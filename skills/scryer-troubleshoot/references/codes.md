@@ -371,8 +371,10 @@ is missing and unused, scheduled runs skip it and manual runs refuse it.
 `LIBRARY_SCAN_INVENTORY_INCOMPLETE` means the refresh could only read part of
 the inventory. The `count` fact gives the number of affected titles or folders.
 The `paths` fact lists up to ten affected paths. The refresh keeps existing file
-records and reads the inventory again on the next run. If a folder is empty,
-remove it or rescan the title.
+records and reads the inventory again on the next run. A path can be the title's
+folder, not the subfolder that could not be read, so never advise deleting it.
+Check the mount and its permissions, then rescan the title. An empty season
+folder also causes this warning; confirm on the storage itself that it is empty.
 
 When several warnings occur, `outcomeReason` reports the first applicable
 reason in this order: unavailable root, incomplete inventory, skipped root.

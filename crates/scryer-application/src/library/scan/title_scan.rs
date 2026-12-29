@@ -1862,7 +1862,7 @@ async fn reconcile_scan_path_changes(
                 }
                 volume = observed_volume;
             }
-            // One lstat of the origin, only after a unique identity and volume match.
+            // At most one lstat per matched pair, after identity and volume agree.
             volume.as_ref() == Some(expected_volume)
                 && Disk::process().uncached(&paths[0]).await.exists() == Some(false)
         } else {

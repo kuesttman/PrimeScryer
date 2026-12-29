@@ -1705,7 +1705,7 @@ const it: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "La cartella non è un confine di titolo valido per la scansione.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "Non è stato possibile leggere per intero alcune cartelle. Le voci esistenti sono state conservate. Elimina la cartella vuota o esegui nuovamente la scansione del titolo.",
+    "Non è stato possibile leggere per intero alcune cartelle. Le voci esistenti sono state conservate. Controlla il montaggio e i permessi, poi esegui nuovamente la scansione del titolo.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Le cartelle radice mancanti della libreria sono state ignorate",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

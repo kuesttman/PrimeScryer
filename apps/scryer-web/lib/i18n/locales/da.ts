@@ -2222,7 +2222,7 @@ const da: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Mappen er ikke en gyldig titelgrænse for scanning.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "Nogle mapper kunne ikke læses fuldstændigt. Eksisterende poster blev bevaret. Slet den tomme mappe, eller scan titlen igen.",
+    "Nogle mapper kunne ikke læses fuldstændigt. Eksisterende poster blev bevaret. Kontrollér monteringen og rettighederne, og scan titlen igen.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Manglende rodmapper i biblioteket blev sprunget over",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

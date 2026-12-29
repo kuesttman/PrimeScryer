@@ -1693,7 +1693,7 @@ const nl: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "De map is geen geldige titelgrens om te scannen.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "Sommige mappen konden niet volledig worden gelezen. Bestaande vermeldingen zijn behouden. Verwijder de lege map of scan de titel opnieuw.",
+    "Sommige mappen konden niet volledig worden gelezen. Bestaande vermeldingen zijn behouden. Controleer de koppeling en de machtigingen en scan de titel opnieuw.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Ontbrekende hoofdmappen van de bibliotheek zijn overgeslagen",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

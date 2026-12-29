@@ -11622,7 +11622,7 @@ const zh_TW: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "此資料夾不是可供掃描的有效作品邊界。",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "部分資料夾無法完整讀取，現有紀錄已保留。請刪除空資料夾，或重新掃描該作品。",
+    "部分資料夾無法完整讀取，現有紀錄已保留。請檢查掛載與權限，然後重新掃描該作品。",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED": "已略過不存在的媒體庫根資料夾",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE": "媒體庫的根資料夾無法使用",
   "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND": "找不到媒體庫掃描工作階段。",

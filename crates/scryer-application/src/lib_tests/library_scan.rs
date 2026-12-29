@@ -15834,6 +15834,41 @@ async fn series_refresh_repoints_a_file_moved_out_of_an_empty_season() {
     assert_eq!(after.last_probed_at, before.last_probed_at);
 }
 
+/// A partial inventory repoints only on a recorded volume that still matches.
+#[cfg(unix)]
+#[tokio::test]
+async fn series_refresh_keeps_the_record_of_a_moved_file_without_a_matching_volume() {
+    for volume in [None, Some("offline-volume")] {
+        let mut fixture = episode_relink_fixture("Relink Harbor - S01E01 - Tide 1.mkv", None).await;
+        fixture.app = fixture.app.with_test_overrides(|builder| {
+            builder
+                .with_library_scanner(Arc::new(WalkingLibraryScanner))
+                .with_library_probe_signatures(Arc::new(RecordingProbeRepo::default()))
+        });
+        fixture.background_refresh().await;
+        let retained = fixture.tracked_row().await;
+        if let Some(volume) = volume {
+            fixture
+                .media_files
+                .record_media_file_link_volumes(&[(retained.id.clone(), volume.into())])
+                .await
+                .unwrap();
+        }
+        let season = fixture.episode_path.parent().unwrap();
+        let destination = season.parent().unwrap().join("Relink Harbor - S01E01.mkv");
+        std::fs::rename(&fixture.episode_path, &destination).unwrap();
+
+        fixture.background_refresh().await;
+
+        let files = fixture.files().await;
+        let kept = files
+            .iter()
+            .find(|file| file.id == retained.id)
+            .expect("the record of the moved file is kept");
+        assert_eq!(kept.file_path, retained.file_path, "{volume:?}");
+    }
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn background_refresh_does_not_reuse_a_rename_with_an_unavailable_subfolder() {

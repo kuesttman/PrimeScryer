@@ -2218,7 +2218,7 @@ const fi: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Kansio ei ole kelvollinen nimikkeen raja tarkistusta varten.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "Joitakin kansioita ei voitu lukea kokonaan. Olemassa olevat merkinnät säilytettiin. Poista tyhjä kansio tai skannaa nimike uudelleen.",
+    "Joitakin kansioita ei voitu lukea kokonaan. Olemassa olevat merkinnät säilytettiin. Tarkista liitos ja käyttöoikeudet ja skannaa nimike uudelleen.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Kirjaston puuttuvat juurikansiot ohitettiin",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

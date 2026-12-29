@@ -2221,7 +2221,7 @@ const uk: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Папка не є дійсною межею тайтлу для сканування.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "Деякі папки не вдалося прочитати повністю. Наявні записи збережено. Видаліть порожню папку або проскануйте назву повторно.",
+    "Деякі папки не вдалося прочитати повністю. Наявні записи збережено. Перевірте підключення та права доступу, а потім проскануйте назву повторно.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Відсутні кореневі папки бібліотеки пропущено",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

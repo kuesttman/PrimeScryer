@@ -2246,7 +2246,7 @@ const pl: LocaleDictionary = {
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Folder nie jest prawidłową granicą tytułu do skanowania.",
   "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
-    "Nie udało się odczytać w całości niektórych folderów. Istniejące wpisy zachowano. Usuń pusty folder lub przeskanuj tytuł ponownie.",
+    "Nie udało się odczytać w całości niektórych folderów. Istniejące wpisy zachowano. Sprawdź montowanie i uprawnienia, a następnie przeskanuj tytuł ponownie.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Pominięto brakujące foldery główne biblioteki",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":
