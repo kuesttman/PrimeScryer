@@ -88,7 +88,7 @@ impl DriveConnectionQueries {
     async fn preview_intake_filter_page(
         &self,
         ctx: &Context<'_>,
-        input: IntakeFilterPageInput,
+        #[graphql(desc = "The folder, rules and page to test.")] input: IntakeFilterPageInput,
     ) -> GqlResult<IntakeFilterPagePayload> {
         require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let page = app_from_ctx(ctx)?
@@ -141,6 +141,7 @@ impl DriveConnectionQueries {
     }
 }
 
+/// What an intake filter rule does with the items it matches.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "FilterAction")]
 enum IntakeFilterAction {
@@ -150,6 +151,7 @@ enum IntakeFilterAction {
     Exclude,
 }
 
+/// How an intake filter pattern is written.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "FilterSyntax")]
 enum IntakeFilterSyntax {
@@ -159,6 +161,7 @@ enum IntakeFilterSyntax {
     Regex,
 }
 
+/// Kind of Drive item an intake filter rule applies to.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 #[graphql(remote = "FilterTarget")]
 enum IntakeFilterTarget {
@@ -168,6 +171,7 @@ enum IntakeFilterTarget {
     Directory,
 }
 
+/// One ordered intake filter rule. The first applicable rule decides.
 #[derive(InputObject)]
 struct IntakeFilterRuleInput {
     /// Decision when this is the first applicable rule.
@@ -181,6 +185,7 @@ struct IntakeFilterRuleInput {
     pattern: String,
 }
 
+/// The folder, rules and page to test.
 #[derive(InputObject)]
 struct IntakeFilterPageInput {
     /// The folder ID of a configured Drive root.
@@ -195,6 +200,7 @@ struct IntakeFilterPageInput {
     after: Option<String>,
 }
 
+/// What the intake filters admit on one page of a Drive folder.
 #[derive(SimpleObject)]
 struct IntakeFilterPagePayload {
     /// Admitted direct children. A pruned directory is omitted.
@@ -213,6 +219,7 @@ struct IntakeFilterPagePayload {
     next_cursor: Option<String>,
 }
 
+/// A direct child of the tested folder that the filters admit.
 #[derive(SimpleObject)]
 struct IntakeItemPayload {
     /// Drive ID of the admitted item.
@@ -225,6 +232,7 @@ struct IntakeItemPayload {
     size_bytes: Option<Long>,
 }
 
+/// A direct child of the tested folder that cannot be used.
 #[derive(SimpleObject)]
 struct IntakeUnusableItemPayload {
     /// Drive ID of the skipped item.
