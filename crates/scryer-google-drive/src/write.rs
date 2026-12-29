@@ -329,7 +329,7 @@ impl DriveWriter {
         // Queueing and cooldown share the request timeout. The holder keeps
         // its turn through confirmation so the next intent reads settled proof.
         let deadline = tokio::time::Instant::now() + REQUEST_TIMEOUT;
-        let queue_expired = Outcome::refused(codes::DRIVE_RATE_LIMITED);
+        let queue_expired = limited(MIN_WRITE_INTERVAL);
         let waiting = self.writer.while_in_use(self.pace.lock());
         let mut pace = tokio::time::timeout_at(deadline, waiting)
             .await

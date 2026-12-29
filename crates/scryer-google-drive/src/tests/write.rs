@@ -681,8 +681,9 @@ async fn invalid_sources_never_dispatch_a_write() {
         ),
     ] {
         let fake = Fake::start().await;
-        fake.tokens(if case == "folder inside itself" { 1 } else { 2 })
-            .await;
+        // These two are refused before the write token is requested.
+        let refused_early = matches!(case, "configured root" | "folder inside itself");
+        fake.tokens(if refused_early { 1 } else { 2 }).await;
         let mut source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
         let mut destination = DriveWriteDestination {
             parent: destination_parent("root", "destination"),
