@@ -10,7 +10,7 @@ use scryer_application::drive_connections::{
 };
 use scryer_application::intake::InventorySource;
 use scryer_application::intake::execution_review::{
-    Action, ExecutionReview, Request, Review, ReviewRepository, Selection, State,
+    self as review_port, Action, ExecutionReview, Request, Review, Selection, State,
 };
 
 const MD5_A: &str = "0123456789abcdef0123456789abcdef";
@@ -2426,7 +2426,7 @@ impl ExecutionReviewFixture {
 
     async fn start(&self, batch: &str, name: &str, now: DateTime<Utc>) -> Review {
         let inventory = self.store.batch("owner", batch, now).await.unwrap();
-        ReviewRepository::start(
+        review_port::ReviewRepository::start(
             &*self.store,
             Request {
                 owner: "owner".into(),
@@ -2468,7 +2468,7 @@ async fn execution_review_repairs(harness: &Harness) {
         let now = Utc::now();
         review_at(now);
         let inventory = store.batch("owner", &batch, now).await.unwrap();
-        let review = ReviewRepository::start(
+        let review = review_port::ReviewRepository::start(
             &*store,
             request(batch.clone(), fixture_name, inventory.revision),
             now,
@@ -2496,7 +2496,7 @@ async fn execution_review_repairs(harness: &Harness) {
         if fixture_name == "same-group" {
             *fixture.next_error.lock().unwrap() = Some(("file-2", drive::RATE_LIMITED));
             assert!(worker.step(&drive).await.unwrap());
-            let pending = ReviewRepository::get(&*store, "owner", &review.id, now)
+            let pending = review_port::ReviewRepository::get(&*store, "owner", &review.id, now)
                 .await
                 .unwrap();
             assert_eq!(pending.cursor, 1);
@@ -2511,13 +2511,16 @@ async fn execution_review_repairs(harness: &Harness) {
                 .await
                 .unwrap()
                 .revision;
-            let other =
-                ReviewRepository::start(&*store, request(independent, "independent", version), now)
-                    .await
-                    .unwrap();
+            let other = review_port::ReviewRepository::start(
+                &*store,
+                request(independent, "independent", version),
+                now,
+            )
+            .await
+            .unwrap();
             assert!(worker.step(&drive).await.unwrap());
             assert_eq!(
-                ReviewRepository::get(&*store, "owner", &other.id, now)
+                review_port::ReviewRepository::get(&*store, "owner", &other.id, now)
                     .await
                     .unwrap()
                     .review
@@ -2532,7 +2535,7 @@ async fn execution_review_repairs(harness: &Harness) {
         let ready_at = now + chrono::Duration::minutes(1);
         review_at(ready_at);
         while worker.step(&drive).await.unwrap() {}
-        let ready = ReviewRepository::get(&*store, "owner", &review.id, ready_at)
+        let ready = review_port::ReviewRepository::get(&*store, "owner", &review.id, ready_at)
             .await
             .unwrap()
             .review;
@@ -2542,7 +2545,7 @@ async fn execution_review_repairs(harness: &Harness) {
             ready.expires_at.timestamp_millis(),
             (ready_at + PREVIEW_TTL).timestamp_millis()
         );
-        let groups = ReviewRepository::groups(&*store, &review.id, 0, 10)
+        let groups = review_port::ReviewRepository::groups(&*store, &review.id, 0, 10)
             .await
             .unwrap();
         assert_eq!(
@@ -2553,7 +2556,7 @@ async fn execution_review_repairs(harness: &Harness) {
                 .collect::<Vec<_>>(),
             [group]
         );
-        let archived = ReviewRepository::items(&*store, &review.id, group, 0, 10)
+        let archived = review_port::ReviewRepository::items(&*store, &review.id, group, 0, 10)
             .await
             .unwrap()
             .into_iter()
@@ -2564,7 +2567,7 @@ async fn execution_review_repairs(harness: &Harness) {
             archived.snapshot.survivor.unwrap().parent_id.as_deref(),
             Some("entry")
         );
-        let replacement = ReviewRepository::start(
+        let replacement = review_port::ReviewRepository::start(
             &*store,
             request(batch, &format!("{fixture_name}-new"), inventory.revision),
             ready_at,
@@ -2573,14 +2576,14 @@ async fn execution_review_repairs(harness: &Harness) {
         .unwrap();
         assert_ne!(replacement.id, review.id);
         assert_eq!(
-            ReviewRepository::get(&*store, "owner", &review.id, ready_at)
+            review_port::ReviewRepository::get(&*store, "owner", &review.id, ready_at)
                 .await
                 .unwrap_err()
                 .validation_reason(),
             Some(refusal::EXEC_REVIEW_NOT_FOUND)
         );
         assert!(
-            ReviewRepository::prune_chunk(&*store, ready_at)
+            review_port::ReviewRepository::prune_chunk(&*store, ready_at)
                 .await
                 .unwrap()
         );
@@ -2589,7 +2592,7 @@ async fn execution_review_repairs(harness: &Harness) {
                 .await
                 .unwrap()
         );
-        while ReviewRepository::prune_chunk(&*store, ready_at)
+        while review_port::ReviewRepository::prune_chunk(&*store, ready_at)
             .await
             .unwrap()
         {}
@@ -2608,7 +2611,7 @@ async fn execution_review_repairs(harness: &Harness) {
         .enumerate()
     {
         let inventory = store.batch("owner", &batch, now).await.unwrap();
-        let job = ReviewRepository::start(
+        let job = review_port::ReviewRepository::start(
             &*store,
             request(batch, name, inventory.revision),
             now + chrono::Duration::seconds(index as i64),
@@ -2628,7 +2631,7 @@ async fn execution_review_repairs(harness: &Harness) {
     let pre_reads = fixture.reads.load(Ordering::SeqCst);
     assert!(worker.step(&drive).await.unwrap());
     let ready_at = now + chrono::Duration::seconds(2);
-    let failed = ReviewRepository::get(&*store, "owner", &jobs[0].id, ready_at)
+    let failed = review_port::ReviewRepository::get(&*store, "owner", &jobs[0].id, ready_at)
         .await
         .unwrap()
         .review;
@@ -2643,13 +2646,13 @@ async fn execution_review_repairs(harness: &Harness) {
         .set_primary("other-account", 1, roots.clone(), ready_at)
         .await
         .unwrap();
-    let changed = ReviewRepository::get(&*store, "owner", &jobs[1].id, ready_at)
+    let changed = review_port::ReviewRepository::get(&*store, "owner", &jobs[1].id, ready_at)
         .await
         .unwrap()
         .review;
     assert_eq!(changed.state, State::Stale);
     assert_eq!(
-        ReviewRepository::select(
+        review_port::ReviewRepository::select(
             &*store,
             "owner",
             &jobs[1].id,
@@ -2668,14 +2671,14 @@ async fn execution_review_repairs(harness: &Harness) {
         .await
         .unwrap();
     assert_eq!(
-        ReviewRepository::get(&*store, "owner", &jobs[1].id, ready_at)
+        review_port::ReviewRepository::get(&*store, "owner", &jobs[1].id, ready_at)
             .await
             .unwrap()
             .review
             .state,
         State::Stale
     );
-    let job = ReviewRepository::start(
+    let job = review_port::ReviewRepository::start(
         &*store,
         request(
             jobs[1].batch.clone(),
@@ -2693,7 +2696,7 @@ async fn execution_review_repairs(harness: &Harness) {
         .unwrap();
     assert!(!worker.step(&drive).await.unwrap()); // the revocation already removed it from the queue
     assert_eq!(
-        ReviewRepository::get(&*store, "owner", &job.id, ready_at)
+        review_port::ReviewRepository::get(&*store, "owner", &job.id, ready_at)
             .await
             .unwrap()
             .review
@@ -2716,7 +2719,7 @@ async fn execution_review_repairs(harness: &Harness) {
             "DELETE FROM ps_drive_accounts WHERE id = 'catalogue-account'",
         ),
     ] {
-        let fresh = ReviewRepository::start(
+        let fresh = review_port::ReviewRepository::start(
             &*store,
             request(jobs[1].batch.clone(), name, jobs[1].inventory_revision),
             ready_at,
@@ -2733,7 +2736,7 @@ async fn execution_review_repairs(harness: &Harness) {
         .await
         .unwrap();
         assert!(worker.step(&drive).await.unwrap());
-        let stale = ReviewRepository::get(&*store, "owner", &fresh.id, ready_at)
+        let stale = review_port::ReviewRepository::get(&*store, "owner", &fresh.id, ready_at)
             .await
             .unwrap();
         assert_eq!(stale.review.state, State::Stale);
@@ -2794,7 +2797,7 @@ async fn execution_review_archives_with_a_cross_drive_publication(harness: &Harn
         let review = fixture.start(&batch, "cross-drive", now).await;
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-        let items = ReviewRepository::items(store, &review.id, "group-1", 0, 10)
+        let items = review_port::ReviewRepository::items(store, &review.id, "group-1", 0, 10)
             .await
             .unwrap();
         assert_eq!(items.len(), 2);
@@ -2808,11 +2811,11 @@ async fn execution_review_archives_with_a_cross_drive_publication(harness: &Harn
         let survivor = duplicate.snapshot.survivor.as_ref().unwrap();
         assert_eq!(survivor.id, retained.snapshot.before.id);
         assert_eq!(survivor.parent_id.as_deref(), Some("entry"));
-        let groups = ReviewRepository::groups(store, &review.id, 0, 10)
+        let groups = review_port::ReviewRepository::groups(store, &review.id, 0, 10)
             .await
             .unwrap();
         assert!(groups[0].eligible);
-        ReviewRepository::select(
+        review_port::ReviewRepository::select(
             store,
             "owner",
             &review.id,
@@ -2839,13 +2842,13 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
         fixture.set_time(now);
         *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::UNAVAILABLE));
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-        let pending = ReviewRepository::get(store, "owner", &review.id, now)
+        let pending = review_port::ReviewRepository::get(store, "owner", &review.id, now)
             .await
             .unwrap();
         assert_eq!(pending.review.reason.as_deref(), Some(drive::UNAVAILABLE));
         assert_eq!(pending.cursor, 2);
         assert_eq!(pending.attempts, 1);
-        let proved = ReviewRepository::items(store, &review.id, "group-1", 0, 10)
+        let proved = review_port::ReviewRepository::items(store, &review.id, "group-1", 0, 10)
             .await
             .unwrap();
         assert_eq!(proved.len(), 2);
@@ -2856,7 +2859,7 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
         fixture.set_time(now);
         *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::DAILY_LIMIT_EXCEEDED));
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-        let quota = ReviewRepository::get(store, "owner", &review.id, now)
+        let quota = review_port::ReviewRepository::get(store, "owner", &review.id, now)
             .await
             .unwrap();
         assert_eq!(
@@ -2883,7 +2886,7 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
             now = store.next_due(now).await.unwrap().unwrap();
             fixture.set_time(now);
             assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-            let down = ReviewRepository::get(store, "owner", &review.id, now)
+            let down = review_port::ReviewRepository::get(store, "owner", &review.id, now)
                 .await
                 .unwrap();
             assert_eq!(down.review.reason.as_deref(), Some(drive::UNAVAILABLE));
@@ -2899,25 +2902,25 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
             fixture.set_time(now);
             *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::UNAVAILABLE));
             assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-            let progress = ReviewRepository::get(store, "owner", &review.id, now)
+            let progress = review_port::ReviewRepository::get(store, "owner", &review.id, now)
                 .await
                 .unwrap();
             assert_eq!(progress.attempts, expected_attempts);
         }
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-        let ready = ReviewRepository::get(store, "owner", &review.id, now)
+        let ready = review_port::ReviewRepository::get(store, "owner", &review.id, now)
             .await
             .unwrap();
         assert_eq!(ready.review.state, State::Ready);
         assert_eq!(ready.cursor, 4);
-        let items = ReviewRepository::items(store, &review.id, "group-1", 0, 10)
+        let items = review_port::ReviewRepository::items(store, &review.id, "group-1", 0, 10)
             .await
             .unwrap();
         assert_eq!(items.len(), 4);
         assert_eq!(items[2].reason.as_deref(), Some(refusal::EXEC_DRIVE_READ));
         assert_eq!(items[3].action, Action::ArchiveIdentical);
         assert_eq!(items[3].reason, None);
-        let groups = ReviewRepository::groups(store, &review.id, 0, 10)
+        let groups = review_port::ReviewRepository::groups(store, &review.id, 0, 10)
             .await
             .unwrap();
         assert!(!groups[0].eligible);
@@ -2937,7 +2940,7 @@ async fn execution_review_renews_both_deadlines_until_ready(harness: &Harness) {
         let page_at = inventory.expires_at.min(long.expires_at) - chrono::Duration::minutes(1);
         fixture.set_time(page_at);
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-        let building = ReviewRepository::get(store, "owner", &long.id, page_at)
+        let building = review_port::ReviewRepository::get(store, "owner", &long.id, page_at)
             .await
             .unwrap();
         assert_eq!(building.cursor, 1);
@@ -2958,7 +2961,7 @@ async fn execution_review_renews_both_deadlines_until_ready(harness: &Harness) {
         );
         fixture.set_time(ready_at);
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-        let ready = ReviewRepository::get(store, "owner", &long.id, ready_at)
+        let ready = review_port::ReviewRepository::get(store, "owner", &long.id, ready_at)
             .await
             .unwrap();
         assert_eq!(ready.review.state, State::Ready);
@@ -2989,7 +2992,7 @@ async fn execution_review_fails_on_drive_authentication(harness: &Harness) {
         let auth = fixture.start(&batch, "auth", now).await;
         *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::AUTH_FAILED));
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
-        let failed = ReviewRepository::get(store, "owner", &auth.id, now)
+        let failed = review_port::ReviewRepository::get(store, "owner", &auth.id, now)
             .await
             .unwrap();
         assert_eq!(failed.review.state, State::Failed);
