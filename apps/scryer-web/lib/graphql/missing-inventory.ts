@@ -24,12 +24,13 @@ export const missingInventoryLibrariesQuery =
   "query MissingInventoryLibraries { missingLibraryTitles { libraries { id name facet } } }";
 
 export const missingLibraryImprovementsQuery = `query MissingLibraryImprovements(
-  $facets: [MediaFacetValue!], $libraryIds: [ID!], $reason: MissingLibraryImprovementReason, $after: String
+  $facets: [MediaFacetValue!], $libraryIds: [ID!], $reason: MissingLibraryImprovementReason,
+  $after: String, $includeTotal: Boolean!
 ) {
   page: missingLibraryImprovements(facets: $facets, libraryIds: $libraryIds, reason: $reason, after: $after) {
     items { id name year libraryId seasonNumber episodeNumber episodeName reasons mediumPresent }
     ${PAGE_INFO}
-    total
+    total @include(if: $includeTotal)
   }
 }`;
 

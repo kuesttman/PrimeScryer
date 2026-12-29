@@ -413,7 +413,12 @@ impl AppUseCase {
         let allowed = self.missing_inventory_libraries(actor).await?;
         filter.normalize(&self.disabled_facets().await?);
         let library_ids = permitted_library_ids(&allowed, &filter);
-        let medium_profiles = if (selection.page || selection.total) && !filter.facets.is_empty() {
+        let needs_medium = !library_ids.is_empty()
+            && !filter.facets.is_empty()
+            && (selection.page || selection.total)
+            && (matches!(reason, None | Some(ImprovementReason::MissingMedium))
+                || (selection.page && (selection.reasons || selection.medium_present)));
+        let medium_profiles = if needs_medium {
             self.services
                 .config
                 .settings

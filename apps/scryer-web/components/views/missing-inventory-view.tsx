@@ -113,19 +113,23 @@ function InventoryRows<T extends { id: string }>({
   variables,
   render,
   onPageLoaded,
+  firstPageTotal = false,
   emptyKey = "missingInventory.empty",
 }: {
   query: string;
   variables: Record<string, unknown>;
   render: (item: T) => ReactNode;
   onPageLoaded?: (loaded: true) => void;
+  firstPageTotal?: boolean;
   emptyKey?: string;
 }) {
   const t = useTranslate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
+  const [total, setTotal] = useState<number>();
+  const after = cursors.at(-1);
   const [result, reexecute] = useQuery<{ page: InventoryPage<T> }>({
     query,
-    variables: { ...variables, after: cursors.at(-1) },
+    variables: { ...variables, after, ...(firstPageTotal && { includeTotal: after === null }) },
     requestPolicy: "network-only",
   });
 
@@ -134,6 +138,10 @@ function InventoryRows<T extends { id: string }>({
   useEffect(() => {
     if (loaded) onPageLoaded?.(true);
   }, [loaded, onPageLoaded]);
+  const pageTotal = loaded ? page.total : undefined;
+  useEffect(() => {
+    if (firstPageTotal && pageTotal !== undefined) setTotal(pageTotal);
+  }, [firstPageTotal, pageTotal]);
 
   if (result.fetching) {
     return <p role="status">{t("label.loading")}</p>;
@@ -154,12 +162,13 @@ function InventoryRows<T extends { id: string }>({
     );
   }
   if (!page) return null;
+  const displayedTotal = page.total ?? total;
   const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   return (
     <>
-      {page.total !== undefined && (
+      {displayedTotal !== undefined && (
         <p className="text-sm text-muted-foreground">
-          {t("wanted.totalCount", { count: page.total })}
+          {t("wanted.totalCount", { count: displayedTotal })}
         </p>
       )}
       {page.items.length ? (
@@ -814,6 +823,7 @@ export function MissingInventoryView() {
             <InventoryRows<Improvement>
               key={JSON.stringify([scope, reason, revision, profileRevision])}
               query={missingLibraryImprovementsQuery}
+              firstPageTotal
               variables={{ ...scope, reason }}
               emptyKey="missingInventory.improvementsEmpty"
               render={(item) => (
