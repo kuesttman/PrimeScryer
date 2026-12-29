@@ -23,14 +23,30 @@ export const missingInventoryEpisodesQuery = `query MissingInventoryEpisodes($ti
 export const missingInventoryLibrariesQuery =
   "query MissingInventoryLibraries { missingLibraryTitles { libraries { id name facet } } }";
 
+const IMPROVEMENT_FILTER = `
+  $facets: [MediaFacetValue!], $libraryIds: [ID!], $reason: MissingLibraryImprovementReason
+`;
 export const missingLibraryImprovementsQuery = `query MissingLibraryImprovements(
-  $facets: [MediaFacetValue!], $libraryIds: [ID!], $reason: MissingLibraryImprovementReason,
-  $after: String, $includeTotal: Boolean!
+  ${IMPROVEMENT_FILTER}, $after: String
 ) {
   page: missingLibraryImprovements(facets: $facets, libraryIds: $libraryIds, reason: $reason, after: $after) {
-    items { id name year libraryId seasonNumber episodeNumber episodeName reasons mediumPresent }
+    items { id name year libraryId facet reasons { reason count } }
     ${PAGE_INFO}
-    total @include(if: $includeTotal)
+  }
+}`;
+
+export const missingLibraryImprovementTotalQuery = `query MissingLibraryImprovementTotal(${IMPROVEMENT_FILTER}) {
+  missingLibraryImprovementTotal(facets: $facets, libraryIds: $libraryIds, reason: $reason) {
+    count truncated
+  }
+}`;
+
+export const missingLibraryImprovementEpisodesQuery = `query MissingLibraryImprovementEpisodes(
+  $titleId: ID!, $facets: [MediaFacetValue!], $reason: MissingLibraryImprovementReason, $after: String
+) {
+  page: missingLibraryImprovementEpisodes(titleId: $titleId, facets: $facets, reason: $reason, after: $after) {
+    items { id seasonNumber episodeNumber episodeName reasons mediumPresent }
+    ${PAGE_INFO}
   }
 }`;
 

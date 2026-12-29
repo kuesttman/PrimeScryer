@@ -10316,6 +10316,7 @@ const tr: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "İyileştirilecek sürüm bulunamadı.",
   "missingInventory.mediumProfile": "Orta kalite profili",
   "missingInventory.cutConfirmed": "Kısaltılmış sürüm doğrulandı",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ başlık",
   "missingInventory.mediumPresent": "Orta kalitede kopya var",
   "missingInventory.firstPage": "İlk sayfa",
   "missingInventory.titles": "Başlıklar",

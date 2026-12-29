@@ -10573,6 +10573,7 @@ const fr: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Aucune version à améliorer.",
   "missingInventory.mediumProfile": "Profil de qualité moyenne",
   "missingInventory.cutConfirmed": "Version écourtée confirmée",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titres",
   "missingInventory.mediumPresent": "Copie de qualité moyenne disponible",
   "missingInventory.firstPage": "Première page",
   "missingInventory.titles": "Titres",

@@ -27,6 +27,8 @@ import {
   missingInventoryEpisodesQuery,
   missingInventoryLibrariesQuery,
   missingLibraryImprovementsQuery,
+  missingLibraryImprovementEpisodesQuery,
+  missingLibraryImprovementTotalQuery,
   missingLibraryMediumProfileQuery,
   setMissingLibraryMediumProfileMutation,
 } from "@/lib/graphql/missing-inventory";
@@ -38,6 +40,7 @@ import {
   qualityProfileDisplayName,
   type LibraryQualityProfile,
 } from "@/lib/types/title-quality-profiles";
+import { documentUiLanguage } from "@/lib/utils/cron-description";
 import { missingInventoryExportErrorMessage } from "@/lib/utils/missing-inventory-export-error";
 import {
   canManageCatalogSettingsPages,
@@ -94,7 +97,6 @@ type InventoryLibrary = Pick<LibraryRecord, "id" | "name" | "facet">;
 type InventoryPage<T> = {
   items: T[];
   pageInfo: { endCursor: string | null; hasNextPage: boolean };
-  total?: number;
 };
 
 function InventoryError({ error }: { error: CombinedError }) {
@@ -113,23 +115,20 @@ function InventoryRows<T extends { id: string }>({
   variables,
   render,
   onPageLoaded,
-  firstPageTotal = false,
   emptyKey = "missingInventory.empty",
 }: {
   query: string;
   variables: Record<string, unknown>;
   render: (item: T) => ReactNode;
   onPageLoaded?: (loaded: true) => void;
-  firstPageTotal?: boolean;
   emptyKey?: string;
 }) {
   const t = useTranslate();
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
-  const [total, setTotal] = useState<number>();
   const after = cursors.at(-1);
   const [result, reexecute] = useQuery<{ page: InventoryPage<T> }>({
     query,
-    variables: { ...variables, after, ...(firstPageTotal && { includeTotal: after === null }) },
+    variables: { ...variables, after },
     requestPolicy: "network-only",
   });
 
@@ -138,11 +137,6 @@ function InventoryRows<T extends { id: string }>({
   useEffect(() => {
     if (loaded) onPageLoaded?.(true);
   }, [loaded, onPageLoaded]);
-  const pageTotal = loaded ? page.total : undefined;
-  useEffect(() => {
-    if (firstPageTotal && pageTotal !== undefined) setTotal(pageTotal);
-  }, [firstPageTotal, pageTotal]);
-
   if (result.fetching) {
     return <p role="status">{t("label.loading")}</p>;
   }
@@ -162,15 +156,9 @@ function InventoryRows<T extends { id: string }>({
     );
   }
   if (!page) return null;
-  const displayedTotal = page.total ?? total;
   const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
   return (
     <>
-      {displayedTotal !== undefined && (
-        <p className="text-sm text-muted-foreground">
-          {t("wanted.totalCount", { count: displayedTotal })}
-        </p>
-      )}
       {page.items.length ? (
         <ul className="divide-y divide-border">
           {page.items.map((item) => (
@@ -206,10 +194,14 @@ function InventoryRows<T extends { id: string }>({
   );
 }
 
-type Improvement = Pick<
-  InventoryTitle,
-  "id" | "name" | "year" | "libraryId"
-> & {
+type ImprovementFilter = Pick<InventoryFilter, "facets" | "libraryIds"> & {
+  reason: ImprovementReason | null;
+};
+type ImprovementTitle = Omit<InventoryTitle, "counts"> & {
+  reasons: { reason: ImprovementReason; count: number | null }[];
+};
+type ImprovementEpisode = {
+  id: string;
   seasonNumber: string | null;
   episodeNumber: string | null;
   episodeName: string | null;
@@ -217,67 +209,165 @@ type Improvement = Pick<
   mediumPresent: boolean | null;
 };
 
-function ImprovementCard({
-  item,
-  libraryName,
-}: {
-  item: Improvement;
-  libraryName?: string;
-}) {
+function ImprovementBadge({ reason }: { reason: ImprovementReason }) {
   const t = useTranslate();
-  const episode = [
-    item.seasonNumber && t("title.seasonNumber", { number: item.seasonNumber }),
-    item.episodeNumber &&
-      t("pendingImports.episodeNumberLabel", { number: item.episodeNumber }),
-    item.episodeName,
+  return reason === "CUT_CONFIRMED" ? (
+    <IconBadge
+      icon={TriangleAlert}
+      tone="warning"
+      label={t(REASON_LABELS[reason])}
+    />
+  ) : (
+    <FileTagBadge
+      tag={{
+        definition: {
+          id: reason,
+          code: reason,
+          name: null,
+          color: reason === "LOW_QUALITY" ? "red" : "orange",
+          symbol: reason === "LOW_QUALITY" ? "quality" : "warning",
+          readOnly: false,
+        },
+      }}
+    />
+  );
+}
+
+function ImprovementEpisodeRow({ episode }: { episode: ImprovementEpisode }) {
+  const t = useTranslate();
+  const label = [
+    episode.seasonNumber &&
+      t("title.seasonNumber", { number: episode.seasonNumber }),
+    episode.episodeNumber &&
+      t("pendingImports.episodeNumberLabel", { number: episode.episodeNumber }),
+    episode.episodeName,
   ]
     .filter(Boolean)
     .join(" · ");
   return (
-    <article className="min-w-0 space-y-2 rounded-lg border border-border px-3 py-2">
-      <div className="wrap-anywhere">
-        <p className="font-medium">
-          {item.name}
-          {item.year && ` (${item.year})`}
-        </p>
-        {(episode || libraryName) && (
-          <p className="text-sm text-muted-foreground">
-            {[episode, libraryName].filter(Boolean).join(" · ")}
-          </p>
-        )}
-      </div>
+    <div className="space-y-1">
+      <span>{label || t("episode.numberLabel")}</span>
       <div className="flex flex-wrap items-center gap-2">
-        {item.reasons.map((code) =>
-          code === "CUT_CONFIRMED" ? (
-            <IconBadge
-              key={code}
-              icon={TriangleAlert}
-              tone="warning"
-              label={t(REASON_LABELS[code])}
-            />
-          ) : (
-            <FileTagBadge
-              key={code}
-              tag={{
-                definition: {
-                  id: code,
-                  code,
-                  name: null,
-                  color: code === "LOW_QUALITY" ? "red" : "orange",
-                  symbol: code === "LOW_QUALITY" ? "quality" : "warning",
-                  readOnly: false,
-                },
-              }}
-            />
-          ),
-        )}
-        {item.mediumPresent && (
+        {episode.reasons.map((reason) => (
+          <ImprovementBadge key={reason} reason={reason} />
+        ))}
+        {episode.mediumPresent && (
           <span className="text-sm text-muted-foreground">
             {t("missingInventory.mediumPresent")}
           </span>
         )}
       </div>
+    </div>
+  );
+}
+
+function ImprovementCard({
+  item,
+  libraryName,
+  filter,
+}: {
+  item: ImprovementTitle;
+  libraryName?: string;
+  filter: ImprovementFilter;
+}) {
+  const label = (
+    <>
+      <span className="font-medium">
+        {item.name}
+        {item.year && ` (${item.year})`}
+      </span>
+      {libraryName && (
+        <span className="ms-2 text-sm text-muted-foreground">
+          {libraryName}
+        </span>
+      )}
+    </>
+  );
+  return (
+    <article className="min-w-0 space-y-2 rounded-lg border border-border px-3 py-2">
+      {item.facet === "MOVIE" ? (
+        <div className="px-2 py-1">{label}</div>
+      ) : (
+        <InventoryDisclosure label={label}>
+          <InventoryRows<ImprovementEpisode>
+            query={missingLibraryImprovementEpisodesQuery}
+            variables={{
+              titleId: item.id,
+              facets: filter.facets,
+              reason: filter.reason,
+            }}
+            emptyKey="missingInventory.improvementsEmpty"
+            render={(episode) => <ImprovementEpisodeRow episode={episode} />}
+          />
+        </InventoryDisclosure>
+      )}
+      <div className="flex flex-wrap items-center gap-2 px-2">
+        {item.reasons.map(({ reason, count }) => (
+          <span className="inline-flex items-center gap-1" key={reason}>
+            <ImprovementBadge reason={reason} />
+            {count !== null && (
+              <span className="text-sm tabular-nums text-muted-foreground">
+                {count}
+              </span>
+            )}
+          </span>
+        ))}
+      </div>
     </article>
+  );
+}
+
+function ImprovementTotal({ filter }: { filter: ImprovementFilter }) {
+  const t = useTranslate();
+  const [result] = useQuery<{
+    missingLibraryImprovementTotal: { count: number; truncated: boolean };
+  }>({
+    query: missingLibraryImprovementTotalQuery,
+    variables: filter,
+    requestPolicy: "network-only",
+  });
+  if (result.error) return <InventoryError error={result.error} />;
+  const total = result.data?.missingLibraryImprovementTotal;
+  if (!total) return null;
+  return (
+    <p className="text-sm text-muted-foreground">
+      {total.truncated
+        ? t("missingInventory.improvementTotalTruncated", {
+            count: total.count.toLocaleString(
+              documentUiLanguage() ?? undefined,
+              { useGrouping: "always" },
+            ),
+          })
+        : `${t("missingInventory.titles")} ${total.count}`}
+    </p>
+  );
+}
+
+function ImprovementResults({
+  filter,
+  libraryNames,
+}: {
+  filter: ImprovementFilter;
+  libraryNames: Map<string, string>;
+}) {
+  const [pageLoaded, setPageLoaded] = useState(false);
+  return (
+    <>
+      {pageLoaded && <ImprovementTotal filter={filter} />}
+      <InventoryRows<ImprovementTitle>
+        query={missingLibraryImprovementsQuery}
+        variables={filter}
+        onPageLoaded={setPageLoaded}
+        emptyKey="missingInventory.improvementsEmpty"
+        render={(item) => (
+          <ImprovementCard
+            item={item}
+            libraryName={libraryNames.get(item.libraryId)}
+            filter={filter}
+          />
+        )}
+      />
+    </>
   );
 }
 
@@ -820,18 +910,10 @@ export function MissingInventoryView() {
                 />
               </fieldset>
             )}
-            <InventoryRows<Improvement>
+            <ImprovementResults
               key={JSON.stringify([scope, reason, revision, profileRevision])}
-              query={missingLibraryImprovementsQuery}
-              firstPageTotal
-              variables={{ ...scope, reason }}
-              emptyKey="missingInventory.improvementsEmpty"
-              render={(item) => (
-                <ImprovementCard
-                  item={item}
-                  libraryName={libraryNames.get(item.libraryId)}
-                />
-              )}
+              filter={{ ...scope, reason }}
+              libraryNames={libraryNames}
             />
           </TabsContent>
         </section>

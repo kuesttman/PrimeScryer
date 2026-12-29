@@ -9251,6 +9251,7 @@ const zh_CN: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "没有需要改进的版本。",
   "missingInventory.mediumProfile": "中等画质配置",
   "missingInventory.cutConfirmed": "已确认有删减",
+  "missingInventory.improvementTotalTruncated": "{{count}} 部以上作品",
   "missingInventory.mediumPresent": "已有中等画质版本",
   "missingInventory.firstPage": "第一页",
   "missingInventory.titles": "作品",

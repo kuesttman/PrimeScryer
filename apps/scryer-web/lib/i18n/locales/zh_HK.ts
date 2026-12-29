@@ -6939,6 +6939,7 @@ const zh_HK: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "沒有需要改善的版本。",
   "missingInventory.mediumProfile": "中等畫質設定檔",
   "missingInventory.cutConfirmed": "已確認有刪剪",
+  "missingInventory.improvementTotalTruncated": "{{count}} 部以上作品",
   "missingInventory.mediumPresent": "已有中等畫質版本",
   "missingInventory.firstPage": "第一頁",
   "missingInventory.titles": "作品",

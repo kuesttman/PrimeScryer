@@ -4332,6 +4332,7 @@ const ru: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Версий для улучшения не найдено.",
   "missingInventory.mediumProfile": "Профиль среднего качества",
   "missingInventory.cutConfirmed": "Сокращённая версия подтверждена",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ названий",
   "missingInventory.mediumPresent": "Есть копия среднего качества",
   "missingInventory.firstPage": "Первая страница",
   "missingInventory.titles": "Названия",

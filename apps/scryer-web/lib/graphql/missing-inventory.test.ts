@@ -18,25 +18,28 @@ for (const [name, query] of Object.entries(queries)) {
       document.definitions.every(
         (definition) =>
           definition.kind === "OperationDefinition" &&
-          definition.operation === (name.endsWith("Mutation") ? "mutation" : "query"),
+          definition.operation ===
+            (name.endsWith("Mutation") ? "mutation" : "query"),
       ),
     );
     assert.deepEqual(validate(schema, document), []);
   });
 }
 
-test("improvement pagination can omit the total field", () => {
-  const document = parse(queries.missingLibraryImprovementsQuery);
-  const operation = document.definitions[0];
-  assert.equal(operation.kind, "OperationDefinition");
-  const page = operation.selectionSet.selections[0];
-  assert.equal(page.kind, "Field");
-  const total = page.selectionSet?.selections.find(
-    (field) => field.kind === "Field" && field.name.value === "total",
+test("improvements list title counts and load totals and episodes separately", () => {
+  const operations = [
+    queries.missingLibraryImprovementsQuery,
+    Reflect.get(queries, "missingLibraryImprovementTotalQuery"),
+    Reflect.get(queries, "missingLibraryImprovementEpisodesQuery"),
+  ];
+  assert.deepEqual(
+    operations.map((query) => typeof query),
+    ["string", "string", "string"],
   );
-  assert.equal(total?.kind, "Field");
-  const include = total.directives?.find((directive) => directive.name.value === "include");
-  const condition = include?.arguments?.[0]?.value;
-  assert.equal(condition?.kind, "Variable");
-  assert.equal(condition.name.value, "includeTotal");
+  const [page, total, episodes] = operations;
+  assert.match(page, /reasons\s*\{\s*reason\s+count\s*\}/);
+  assert.doesNotMatch(page, /episodeNumber|\btotal\b/);
+  assert.match(total, /\{\s*count\s+truncated\s*\}/);
+  assert.match(episodes, /titleId:\s*\$titleId/);
+  assert.match(episodes, /episodeNumber/);
 });

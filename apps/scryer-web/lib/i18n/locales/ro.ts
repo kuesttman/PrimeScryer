@@ -10692,6 +10692,7 @@ const ro: LocaleDictionary = {
     "Nu s-au găsit versiuni de îmbunătățit.",
   "missingInventory.mediumProfile": "Profil de calitate medie",
   "missingInventory.cutConfirmed": "Versiune scurtată confirmată",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titluri",
   "missingInventory.mediumPresent": "Există o copie de calitate medie",
   "missingInventory.firstPage": "Prima pagină",
   "missingInventory.titles": "Titluri",

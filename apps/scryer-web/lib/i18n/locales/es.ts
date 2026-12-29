@@ -10539,6 +10539,7 @@ const es: LocaleDictionary = {
     "No se encontraron versiones para mejorar.",
   "missingInventory.mediumProfile": "Perfil de calidad media",
   "missingInventory.cutConfirmed": "Versión recortada confirmada",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ títulos",
   "missingInventory.mediumPresent": "Copia de calidad media disponible",
   "missingInventory.firstPage": "Primera página",
   "missingInventory.titles": "Títulos",

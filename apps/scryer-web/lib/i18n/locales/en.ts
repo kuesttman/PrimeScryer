@@ -10294,6 +10294,7 @@ const en: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "No versions to improve found.",
   "missingInventory.mediumProfile": "Medium version profile",
   "missingInventory.cutConfirmed": "Confirmed cut",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titles",
   "missingInventory.mediumPresent": "Medium copy present",
   "missingInventory.firstPage": "First page",
   "missingInventory.titles": "Titles",

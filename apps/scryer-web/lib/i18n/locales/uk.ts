@@ -10494,6 +10494,7 @@ const uk: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Версій для поліпшення не знайдено.",
   "missingInventory.mediumProfile": "Профіль середньої якості",
   "missingInventory.cutConfirmed": "Скорочену версію підтверджено",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ назв",
   "missingInventory.mediumPresent": "Є копія середньої якості",
   "missingInventory.firstPage": "Перша сторінка",
   "missingInventory.titles": "Назви",

@@ -10470,6 +10470,7 @@ const sr: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Nema verzija za poboljšanje.",
   "missingInventory.mediumProfile": "Profil srednjeg kvaliteta",
   "missingInventory.cutConfirmed": "Potvrđena skraćena verzija",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ наслова",
   "missingInventory.mediumPresent": "Postoji kopija srednjeg kvaliteta",
   "missingInventory.firstPage": "Prva stranica",
   "missingInventory.titles": "Naslovi",

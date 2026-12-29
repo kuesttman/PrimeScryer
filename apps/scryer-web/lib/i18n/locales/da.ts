@@ -10509,6 +10509,7 @@ const da: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Ingen versioner at forbedre.",
   "missingInventory.mediumProfile": "Profil for mellemversion",
   "missingInventory.cutConfirmed": "Bekræftet forkortet udgave",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titler",
   "missingInventory.mediumPresent": "Kopi i mellemkvalitet findes",
   "missingInventory.firstPage": "Første side",
   "missingInventory.titles": "Titler",

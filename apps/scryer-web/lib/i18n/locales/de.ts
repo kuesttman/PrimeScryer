@@ -10490,6 +10490,7 @@ const de: LocaleDictionary = {
     "Keine verbesserungsfähigen Versionen gefunden.",
   "missingInventory.mediumProfile": "Profil für mittlere Qualität",
   "missingInventory.cutConfirmed": "Gekürzte Fassung bestätigt",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ Titel",
   "missingInventory.mediumPresent": "Kopie in mittlerer Qualität vorhanden",
   "missingInventory.firstPage": "Erste Seite",
   "missingInventory.titles": "Titel",

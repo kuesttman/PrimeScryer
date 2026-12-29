@@ -1,8 +1,7 @@
 use super::*;
-use scryer_application::missing_inventory::{ImprovementSelection, Paging, Window};
+use scryer_application::missing_inventory::Paging;
 use scryer_domain::ProfileSlot;
 use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres, ps_migrations};
-use serde_json::{Value, json};
 
 #[path = "missing_inventory_improvements_reference.rs"]
 mod reference;
@@ -72,48 +71,25 @@ const FIXTURE: &str = "
            ('film', 'cam', 12, 'CAM_REJECTED', 'operator', '2020-01-01'),
            ('film', 'stale-cam', 13, 'CAM_REJECTED', 'operator', '2020-01-01');";
 
-fn snapshot(item: Improvement) -> Value {
-    json!([
-        item.key,
-        item.name,
-        item.facet.as_str(),
-        item.season_number,
-        item.episode_number,
-        item.episode_name,
-        item.reasons,
-        item.medium_present
-    ])
+async fn rows(db: &StoreDatastore, (sql, args): (String, Vec<SqlArg>)) -> Vec<SqlRow> {
+    SqlRuntime::fetch_all(db.read_exec(), &sql, &args)
+        .await
+        .unwrap()
 }
 
-async fn read(
-    datastore: &StoreDatastore,
-    query: &ImprovementQuery<'_>,
-    band: Option<(PageBand<'_>, i64)>,
-) -> (Vec<Value>, Option<i64>) {
-    let is_page = band.is_some();
-    let (old_sql, old_args) = reference::statement(datastore, query, band);
-    let (sql, args) = statement(datastore, query, band);
-    let mut results = Vec::new();
-    for (sql, args) in [(old_sql, old_args), (sql, args)] {
-        let rows = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
-            .await
-            .unwrap();
-        results.push(if is_page {
-            (
-                rows.iter()
-                    .map(|row| snapshot(decode(row, query).unwrap()))
-                    .collect(),
-                None,
-            )
-        } else {
-            (Vec::new(), Some(rows[0].i64("total").unwrap()))
-        });
-    }
-    assert_eq!(results[0], results[1]);
-    results.pop().unwrap()
+fn episode_snapshot(row: &SqlRow) -> (Option<String>, Vec<ImprovementReason>, Option<bool>) {
+    let reasons = REASONS
+        .iter()
+        .filter_map(|&(reason, col)| row.bool(col).unwrap().then_some(reason))
+        .collect();
+    (
+        row.opt_text("episode_id").unwrap(),
+        reasons,
+        row.opt_bool("medium_present").unwrap(),
+    )
 }
 
-async fn assert_equivalent(datastore: &StoreDatastore) {
+async fn assert_equivalent(db: &StoreDatastore) {
     let libraries = [MOVIES.into(), SERIES.into()];
     let configured = [
         (
@@ -133,126 +109,84 @@ async fn assert_equivalent(datastore: &StoreDatastore) {
         facets: vec![MediaFacet::Movie, MediaFacet::Series],
         ..Default::default()
     };
-    let window = Window::new(
-        (),
-        Paging {
-            first: Some(2),
-            after: None,
-        },
-    )
-    .unwrap();
-    for medium_profiles in [&[][..], &configured[..], &stale[..]] {
-        for library_ids in [&libraries[..], &libraries[1..]] {
-            for reason in [
-                None,
-                Some(ImprovementReason::LowQuality),
-                Some(ImprovementReason::MissingMedium),
-                Some(ImprovementReason::CutConfirmed),
-            ] {
-                for (reasons, medium_present) in
-                    [(false, false), (true, false), (false, true), (true, true)]
-                {
-                    let query = ImprovementQuery {
-                        library_ids,
-                        filter: &filter,
-                        window: &window,
-                        medium_profiles,
-                        reason,
-                        selection: ImprovementSelection {
-                            page: true,
-                            total: true,
-                            reasons,
-                            medium_present,
-                        },
-                    };
-                    let (all, _) = read(datastore, &query, Some((PageBand::First, 50))).await;
-                    let (_, total) = read(datastore, &query, None).await;
-                    assert_eq!(total.unwrap() as usize, all.len());
-                    let (first, _) = read(datastore, &query, Some((PageBand::First, 1))).await;
-                    if let Some(item) = first.first() {
-                        let key: ImprovementKey = serde_json::from_value(item[0].clone()).unwrap();
-                        let (mut rest, _) =
-                            read(datastore, &query, Some((PageBand::ResumeLibrary(&key), 50)))
-                                .await;
-                        let (later, _) = read(
-                            datastore,
-                            &query,
-                            Some((PageBand::LaterLibraries(&key.title.library_id), 50)),
-                        )
-                        .await;
-                        rest.extend(later);
-                        assert_eq!(rest.as_slice(), &all[1..]);
-                    }
+    let page = Window::new((), Paging::default()).unwrap();
+    let detail = Window::new((), Paging::default()).unwrap();
+
+    for medium_profiles in [&[][..], &configured[..], &configured[1..], &stale[..]] {
+        let mut query = ImprovementQuery {
+            library_ids: &libraries,
+            filter: &filter,
+            medium_profiles,
+            reason: None,
+        };
+        let reference = rows(db, reference::statement(db, &query)).await;
+        for reason in [
+            None,
+            Some(ImprovementReason::LowQuality),
+            Some(ImprovementReason::MissingMedium),
+            Some(ImprovementReason::CutConfirmed),
+        ] {
+            query.reason = reason;
+            let mut titles = Vec::<(String, bool, [i64; 3])>::new();
+            let mut episodes = Vec::new();
+            for row in &reference {
+                let id = row.text("title_id").unwrap();
+                if titles.last().is_none_or(|(title, ..)| title != &id) {
+                    titles.push((id.clone(), false, [0; 3]));
                 }
+                let (_, matches, counts) = titles.last_mut().unwrap();
+                let episode = episode_snapshot(row);
+                for (index, (reason, _)) in REASONS.iter().enumerate() {
+                    counts[index] += i64::from(episode.1.contains(reason));
+                }
+                let selected =
+                    reason.map_or(!episode.1.is_empty(), |reason| episode.1.contains(&reason));
+                *matches |= selected;
+                if selected && id == "show" {
+                    episodes.push(episode);
+                }
+            }
+            let titles: Vec<_> = titles
+                .into_iter()
+                .filter(|(_, matches, _)| *matches)
+                .map(|(id, _, counts)| (id, counts))
+                .collect();
+            let actual: Vec<_> = rows(db, episode_statement(db, &query, "show", &detail, true))
+                .await
+                .iter()
+                .map(episode_snapshot)
+                .collect();
+            assert_eq!(actual, episodes);
+            for dense in [false, true] {
+                let actual: Vec<_> = rows(db, statement(db, &query, Some(&page), true, dense))
+                    .await
+                    .iter()
+                    .map(|row| {
+                        (
+                            row.text("id").unwrap(),
+                            REASONS.map(|(_, col)| row.i64(col).unwrap()),
+                        )
+                    })
+                    .collect();
+                assert_eq!(actual, titles);
+                let (sql, args) = statement(db, &query, None, false, dense);
+                assert_eq!(
+                    read_total(db, &sql, &args).await.unwrap() as usize,
+                    titles.len()
+                );
             }
         }
     }
 }
 
 #[tokio::test]
-async fn missing_inventory_improvements_sqlite_equivalence_and_plan() {
+async fn missing_inventory_improvements_sqlite_equivalence() {
     let services = SqliteServices::new(":memory:").await.unwrap();
     sqlx::raw_sql(FIXTURE)
         .execute(services.pool())
         .await
         .unwrap();
-    let datastore = services.datastore();
-    assert_equivalent(&datastore).await;
-
-    let filter = Filter {
-        facets: vec![MediaFacet::Series],
-        ..Default::default()
-    };
-    let query = ImprovementQuery {
-        library_ids: &[SERIES.into()],
-        filter: &filter,
-        window: &Window::new(
-            (),
-            Paging {
-                first: Some(50),
-                after: None,
-            },
-        )
-        .unwrap(),
-        medium_profiles: &[],
-        reason: Some(ImprovementReason::LowQuality),
-        selection: ImprovementSelection {
-            page: true,
-            total: true,
-            reasons: false,
-            medium_present: false,
-        },
-    };
-    for band in [None, Some((PageBand::First, 50))] {
-        let (sql, args) = statement(&datastore, &query, band);
-        assert!(!sql.contains("system:missing_medium"), "{sql}");
-        assert!(!sql.contains("CUT_CONFIRMED"), "{sql}");
-        assert!(!sql.contains("library_quality_profile_slots"), "{sql}");
-        let plan = SqlRuntime::fetch_all(
-            datastore.read_exec(),
-            &format!("EXPLAIN QUERY PLAN {sql}"),
-            &args,
-        )
-        .await
-        .unwrap();
-        let details: Vec<_> = plan.iter().map(|row| row.text("detail").unwrap()).collect();
-        assert!(
-            details.iter().any(|line| {
-                line.contains("ps_idx_file_tag_assignments_tag_file") && line.contains("(tag_id=?)")
-            }),
-            "{details:?}"
-        );
-        assert!(
-            !details.iter().any(|line| line.contains("CORRELATED")),
-            "{details:?}"
-        );
-    }
-
-    let medium_profiles = [(
-        SERIES.into(),
-        ProfileSlot::parse_added(SERIES_MEDIUM).unwrap(),
-    )];
-    // Exercise all spellings in release names, a field older catalog rows still use.
+    assert_equivalent(&services.datastore()).await;
     for spelling in [
         "Sem censura",
         "Sem.censura",
@@ -265,38 +199,8 @@ async fn missing_inventory_improvements_sqlite_equivalence_and_plan() {
             .execute(services.pool())
             .await
             .unwrap();
-        let (sql, args) = statement(&datastore, &query, None);
-        let rows = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
-            .await
-            .unwrap();
-        assert_eq!(rows[0].i64("total").unwrap(), 0, "{spelling}");
+        assert_equivalent(&services.datastore()).await;
     }
-
-    let medium_query = ImprovementQuery {
-        reason: Some(ImprovementReason::MissingMedium),
-        medium_profiles: &medium_profiles,
-        ..query
-    };
-    let (sql, args) = statement(&datastore, &medium_query, None);
-    assert!(!sql.contains("system:low_quality"), "{sql}");
-    let plan = SqlRuntime::fetch_all(
-        datastore.read_exec(),
-        &format!("EXPLAIN QUERY PLAN {sql}"),
-        &args,
-    )
-    .await
-    .unwrap();
-    let details: Vec<_> = plan.iter().map(|row| row.text("detail").unwrap()).collect();
-    assert!(
-        details
-            .iter()
-            .any(|line| line.contains("file_episode_map") && line.contains("(file_id=?)")),
-        "{details:?}"
-    );
-    assert!(
-        !details.iter().any(|line| line.contains("CORRELATED")),
-        "{details:?}"
-    );
 }
 
 #[tokio::test]

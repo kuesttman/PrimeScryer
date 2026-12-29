@@ -7493,6 +7493,7 @@ const cs: LocaleDictionary = {
     "Nebyly nalezeny žádné verze ke zlepšení.",
   "missingInventory.mediumProfile": "Profil střední kvality",
   "missingInventory.cutConfirmed": "Potvrzená zkrácená verze",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titulů",
   "missingInventory.mediumPresent": "Kopie ve střední kvalitě je k dispozici",
   "missingInventory.firstPage": "První stránka",
   "missingInventory.titles": "Tituly",

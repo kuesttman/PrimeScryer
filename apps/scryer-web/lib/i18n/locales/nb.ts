@@ -10515,6 +10515,7 @@ const nb: LocaleDictionary = {
     "Fant ingen versjoner som kan forbedres.",
   "missingInventory.mediumProfile": "Profil for middels kvalitet",
   "missingInventory.cutConfirmed": "Forkortet utgave bekreftet",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titler",
   "missingInventory.mediumPresent": "Kopi i middels kvalitet finnes",
   "missingInventory.firstPage": "Første side",
   "missingInventory.titles": "Titler",

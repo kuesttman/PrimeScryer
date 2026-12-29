@@ -16,8 +16,6 @@ const ORDINARY_EDITION: &str = "LOWER(COALESCE(mf.edition, '')) NOT LIKE '%uncut
         NOT LIKE '%directorscut%'
     AND LOWER(COALESCE(mf.edition, '')) NOT LIKE '%remaster%'";
 
-const EPISODE_KEY: &str = "COALESCE(e.id, '')";
-
 fn file_exists(inventory: &InventorySql, condition: &str) -> String {
     let live = &inventory.live_media_file;
     let per_row = inventory.per_row;
@@ -56,134 +54,44 @@ fn confirmed_cut(per_row: &str) -> String {
 pub(super) fn statement(
     datastore: &StoreDatastore,
     query: &ImprovementQuery<'_>,
-    page: Option<(PageBand<'_>, i64)>,
 ) -> (String, Vec<SqlArg>) {
     let inventory = InventorySql::new(datastore);
-    let collation = inventory.collation;
+    let mut args = Vec::new();
+    let medium = medium_cte(datastore, query, &mut args);
+    let scope = scope_sql(datastore, query, &mut args);
     let per_row = inventory.per_row;
-    let (prefs, titles) = match datastore {
-        StoreDatastore::Sqlite { .. } => (
-            "SELECT key AS library_id, value AS profile_slot FROM json_each({})",
-            "titles t INDEXED BY idx_titles_library_catalog_order_asc",
-        ),
-        StoreDatastore::Postgres { .. } => (
-            "SELECT key AS library_id, value AS profile_slot FROM jsonb_each_text({})",
-            "titles t",
-        ),
-    };
-    let preferences: serde_json::Map<String, serde_json::Value> = query
-        .medium_profiles
-        .iter()
-        .map(|(library, slot)| (library.clone(), serde_json::json!(slot.as_str())))
-        .collect();
-    let mut args = vec![SqlArg::Json(preferences.into())];
-    let (library_scope, library_arg) = match &page {
-        Some((PageBand::ResumeLibrary(after), _)) => (
-            "t.library_id = {}".to_string(),
-            SqlArg::Text(after.title.library_id.clone()),
-        ),
-        _ => id_scope(datastore, "t.library_id", query.library_ids),
-    };
-    args.push(library_arg);
-    let mut scope =
-        format!("{ACTIVE} AND {library_scope} AND (t.facet = 'movie' OR e.id IS NOT NULL)");
-    add_facet(&mut scope, &mut args, query.filter, datastore);
-
+    let collation = inventory.collation;
+    let order = title_order(&inventory, true);
     let cut = confirmed_cut(per_row);
+    let normalized_names = "REPLACE(REPLACE(REPLACE(REPLACE(LOWER(
+        COALESCE(mf.edition, '') || '|' || COALESCE(mf.grabbed_release_title, '') || '|' ||
+        COALESCE(mf.scene_name, '') || '|' || COALESCE(mf.original_file_path, '') || '|' || mf.file_path
+    ), ' ', ''), '.', ''), '-', ''), '_', '')";
     let low = file_exists(
         &inventory,
         &format!(
-            "{} AND {ORDINARY_EDITION}",
-            tagged("system:low_quality", per_row)
+            "{} AND {ORDINARY_EDITION} AND {normalized_names} NOT LIKE '%semcensura%'",
+            tagged(LOW_TAG, per_row)
         ),
     );
-    let cut_confirmed = format!("t.facet = 'movie' AND {}", file_exists(&inventory, &cut));
+    let cut_confirmed = file_exists(&inventory, &format!("t.facet = 'movie' AND {cut}"));
     let medium_present = file_exists(
         &inventory,
-        &format!("mf.profile_slot = medium.profile_slot AND (e.id IS NOT NULL OR NOT {cut})"),
+        &format!("mf.profile_slot = m.profile_slot AND (e.id IS NOT NULL OR NOT {cut})"),
     );
-    let medium_configured = "medium.profile_slot IS NOT NULL AND choice.enabled IS NOT FALSE";
-    let missing_tag = file_exists(&inventory, &tagged("system:missing_medium", per_row));
+    let missing_tag = file_exists(&inventory, &tagged(MEDIUM_TAG, per_row));
     let holds_file = file_exists(&inventory, "TRUE");
-    let missing_medium = format!(
-        "CASE WHEN {medium_configured} THEN NOT {medium_present} AND {holds_file}
-              WHEN medium.profile_slot IS NULL THEN {missing_tag}
-              ELSE FALSE END"
-    );
-
-    let matches = match query.reason {
-        Some(ImprovementReason::LowQuality) => low.clone(),
-        Some(ImprovementReason::MissingMedium) => missing_medium.clone(),
-        Some(ImprovementReason::CutConfirmed) => cut_confirmed.clone(),
-        None => format!("({low}) OR ({missing_medium}) OR ({cut_confirmed})"),
-    };
-    let mut tail = String::new();
-    if let Some((band, limit)) = &page {
-        match band {
-            PageBand::First => {}
-            PageBand::ResumeLibrary(after) => {
-                let title = &after.title;
-                // Keep equality on library and a range on the first sort
-                // key, even when the full tuple includes a nullable year.
-                scope.push_str(&format!(
-                    " AND t.catalog_sort_key COLLATE {collation} >= {{}}
-                      AND (t.catalog_sort_key COLLATE {collation},
-                           t.catalog_name_tie_key COLLATE {collation}, {YEAR_NULL},
-                           COALESCE(t.year, 0), t.id COLLATE {collation},
-                           {EPISODE_KEY} COLLATE {collation}) > ({{}}, {{}}, {{}}, {{}}, {{}}, {{}})"
-                ));
-                args.extend([
-                    SqlArg::Text(title.sort_key.clone()),
-                    SqlArg::Text(title.sort_key.clone()),
-                    SqlArg::Text(title.tie_key.clone()),
-                    SqlArg::I32(i32::from(title.year.is_none())),
-                    SqlArg::I32(title.year.unwrap_or_default()),
-                    SqlArg::Text(title.id.clone()),
-                    SqlArg::Text(after.episode_id.clone()),
-                ]);
-            }
-            PageBand::LaterLibraries(library_id) => {
-                scope.push_str(" AND t.library_id > {}");
-                args.push(SqlArg::Text((*library_id).to_string()));
-            }
-        }
-        let order = title_order(&inventory, true);
-        tail = format!("ORDER BY {order}, {EPISODE_KEY} COLLATE {collation} LIMIT {{}}");
-        args.push(SqlArg::I64(*limit));
-    }
-    let select = if page.is_none() {
-        "COUNT(*) AS total".to_string()
-    } else {
-        let mut select = format!(
-            "t.id, t.name, t.year, t.facet, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key,
-             FALSE AS high_priority, {EPISODE_KEY} AS episode_id,
-             e.season_number, e.episode_number, COALESCE(e.title, e.episode_label) AS episode_name"
-        );
-        if query.selection.reasons {
-            select.push_str(&format!(
-                ", ({low}) AS low_quality, ({missing_medium}) AS missing_medium,
-                   ({cut_confirmed}) AS cut_confirmed"
-            ));
-        }
-        if query.selection.medium_present {
-            select.push_str(&format!(
-                ", CASE WHEN {medium_configured} THEN {medium_present} END AS medium_present"
-            ));
-        }
-        select
-    };
-    let sql = format!(
-        "WITH preferences AS ({prefs})
-         SELECT {select}
-         FROM {titles}
-         LEFT JOIN episodes e ON t.facet <> 'movie' AND e.title_id = t.id
-         LEFT JOIN preferences pref ON pref.library_id = t.library_id
-         LEFT JOIN library_quality_profile_slots medium
-                ON medium.library_id = t.library_id AND medium.profile_slot = pref.profile_slot
-         LEFT JOIN title_quality_profile_slots choice
-                ON choice.title_id = t.id AND choice.profile_slot = medium.profile_slot
-         WHERE {scope} AND ({matches})
-         {tail}"
-    );
-    (sql, args)
+    let configured = "m.profile_slot IS NOT NULL AND choice.enabled IS NOT FALSE";
+    (format!(
+        "WITH {medium}
+         SELECT t.id AS title_id, e.id AS episode_id, {low} AS low_quality,
+                {cut_confirmed} AS cut_confirmed,
+                CASE WHEN {configured} THEN NOT {medium_present} AND {holds_file}
+                     WHEN m.profile_slot IS NULL THEN {missing_tag} ELSE FALSE END AS missing_medium,
+                CASE WHEN {configured} THEN {medium_present} END AS medium_present
+         FROM titles t LEFT JOIN episodes e ON t.facet <> 'movie' AND e.title_id = t.id
+         LEFT JOIN medium m ON m.library_id = t.library_id {CHOICE}
+         WHERE {scope} AND (t.facet = 'movie' OR e.id IS NOT NULL)
+         ORDER BY {order}, e.id COLLATE {collation}"
+    ), args)
 }

@@ -10445,6 +10445,7 @@ const nl: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Geen te verbeteren versies gevonden.",
   "missingInventory.mediumProfile": "Profiel voor gemiddelde kwaliteit",
   "missingInventory.cutConfirmed": "Ingekorte versie bevestigd",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titels",
   "missingInventory.mediumPresent": "Kopie van gemiddelde kwaliteit aanwezig",
   "missingInventory.firstPage": "Eerste pagina",
   "missingInventory.titles": "Titels",

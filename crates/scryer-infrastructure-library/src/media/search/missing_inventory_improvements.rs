@@ -1,7 +1,8 @@
 //! Bounded editorial inventory of copies already in the catalog.
 
 use scryer_application::missing_inventory::{
-    Improvement, ImprovementKey, ImprovementQuery, ImprovementReason,
+    ImprovementEpisode, ImprovementQuery, ImprovementReason, ImprovementTitle, ImprovementTotal,
+    Window,
 };
 
 use super::*;
@@ -34,509 +35,558 @@ fn ordinary_edition() -> String {
     )
 }
 
-#[derive(Clone, Copy)]
-enum PageBand<'a> {
-    First,
-    ResumeLibrary(&'a ImprovementKey),
-    LaterLibraries(&'a str),
+const TOTAL_LIMIT: i64 = 1_000;
+const TAG_PROBE_LIMIT: i64 = 1_024;
+const REASONS: [(ImprovementReason, &str); 3] = [
+    (ImprovementReason::LowQuality, "low_quality"),
+    (ImprovementReason::MissingMedium, "missing_medium"),
+    (ImprovementReason::CutConfirmed, "cut_confirmed"),
+];
+
+fn enabled(filter: Option<ImprovementReason>, reason: ImprovementReason) -> bool {
+    filter.is_none_or(|filter| filter == reason)
 }
 
-fn reason_column(reason: ImprovementReason) -> &'static str {
+fn reason_matches(reason: Option<ImprovementReason>) -> &'static str {
     match reason {
-        ImprovementReason::LowQuality => "low_quality",
-        ImprovementReason::MissingMedium => "missing_medium",
-        ImprovementReason::CutConfirmed => "cut_confirmed",
+        None => "low_quality OR missing_medium OR cut_confirmed",
+        Some(ImprovementReason::LowQuality) => "low_quality",
+        Some(ImprovementReason::MissingMedium) => "missing_medium",
+        Some(ImprovementReason::CutConfirmed) => "cut_confirmed",
     }
 }
 
-const LINK_FILES: &str =
-    "LEFT JOIN file_episode_map link ON t.facet <> 'movie' AND link.file_id = mf.id";
-const HAS_ITEM: &str = "(t.facet = 'movie' OR link.episode_id IS NOT NULL)";
-const MATCH_REVIEW: &str = "r.title_id = mf.title_id
-    AND r.file_id = CASE WHEN t.facet = 'movie' THEN mf.id END
-    AND r.size_bytes = mf.size_bytes";
-const NOT_CAM: &str = "r.reason IS DISTINCT FROM 'CAM_REJECTED'";
-
-/// The leading tag index supplies the file IDs for the selected tags. Deduplicate
-/// assignments by different rules before looking up the file and its coverage.
-fn tagged_candidates(tags: &[&str], medium: bool, live: &str) -> String {
-    let (filter, tag_reason) = match tags {
-        [LOW_TAG] => (format!("tag_id = '{LOW_TAG}'"), "1".to_string()),
-        [MEDIUM_TAG] => (format!("tag_id = '{MEDIUM_TAG}'"), "2".to_string()),
-        _ => (
-            format!("tag_id IN ('{LOW_TAG}', '{MEDIUM_TAG}')"),
-            format!("CASE WHEN tag.tag_id = '{LOW_TAG}' THEN 1 ELSE 2 END"),
-        ),
-    };
-    let ordinary = ordinary_edition();
-    let eligible = match (tags, medium) {
-        ([LOW_TAG], _) => ordinary,
-        ([MEDIUM_TAG], true) => "medium.library_id IS NULL".to_string(),
-        ([MEDIUM_TAG], false) => "TRUE".to_string(),
-        (_, true) => format!(
-            "CASE WHEN tag.tag_id = '{LOW_TAG}' THEN {ordinary}
-                                   ELSE medium.library_id IS NULL END"
-        ),
-        (_, false) => format!("CASE WHEN tag.tag_id = '{LOW_TAG}' THEN {ordinary} ELSE TRUE END"),
-    };
-    let medium_join = if medium && tags.contains(&MEDIUM_TAG) {
-        "LEFT JOIN medium ON medium.library_id = t.library_id"
-    } else {
-        ""
-    };
-    format!(
-        "SELECT mf.title_id, link.episode_id, {tag_reason} AS reason
-         FROM (SELECT DISTINCT tag_id, file_id FROM ps_file_tag_assignments WHERE {filter}) tag
-         CROSS JOIN media_files mf CROSS JOIN scoped_titles t
-         {LINK_FILES}
-         LEFT JOIN ps_missing_movie_file_reviews r ON {MATCH_REVIEW} AND r.reason = 'CAM_REJECTED'
-         {medium_join}
-         WHERE mf.id = tag.file_id AND t.id = mf.title_id AND {HAS_ITEM}
-           AND r.file_id IS NULL AND {live} AND ({eligible})"
-    )
-}
-
-fn cut_candidates(live: &str) -> String {
-    format!(
-        "SELECT mf.title_id, CAST(NULL AS TEXT) AS episode_id, 3 AS reason
-         FROM ps_missing_movie_file_reviews r
-         CROSS JOIN media_files mf CROSS JOIN scoped_titles t
-         WHERE r.reason = 'CUT_CONFIRMED' AND mf.id = r.file_id AND mf.title_id = r.title_id
-           AND t.id = r.title_id AND t.facet = 'movie' AND {MOVIE_REVIEW_SIZE_MATCHES} AND {live}"
-    )
-}
-
-fn medium_candidates(live: &str) -> String {
-    format!(
-        "SELECT mf.title_id, link.episode_id,
-                CASE WHEN mf.profile_slot = medium.profile_slot AND r.reason IS NULL
-                     THEN 4 ELSE 2 END AS reason
-         FROM medium CROSS JOIN scoped_titles t
-         LEFT JOIN title_quality_profile_slots choice
-           ON choice.title_id = t.id AND choice.profile_slot = medium.profile_slot
-         CROSS JOIN media_files mf
-         {LINK_FILES}
-         LEFT JOIN ps_missing_movie_file_reviews r ON {MATCH_REVIEW}
-         WHERE t.library_id = medium.library_id AND choice.enabled IS NOT FALSE
-           AND mf.title_id = t.id AND {HAS_ITEM} AND {live} AND {NOT_CAM}"
-    )
-}
-
-/// Only the returned page needs secondary reasons and medium presence.
-/// Expand movies by title and episodes by their file map, then aggregate once.
-fn page_details(
-    matched: Option<ImprovementReason>,
-    reasons: bool,
-    medium: bool,
-    live: &str,
-) -> String {
-    let low = reasons && !matches!(matched, Some(ImprovementReason::LowQuality));
-    let missing = reasons && !matches!(matched, Some(ImprovementReason::MissingMedium));
-    let cut = reasons && !matches!(matched, Some(ImprovementReason::CutConfirmed));
-    let tags = match (low, missing) {
-        (true, true) => format!("tag.tag_id IN ('{LOW_TAG}', '{MEDIUM_TAG}')"),
-        (true, false) => format!("tag.tag_id = '{LOW_TAG}'"),
-        (false, true) => format!("tag.tag_id = '{MEDIUM_TAG}'"),
-        (false, false) => String::new(),
-    };
-    let tag_join = if tags.is_empty() {
-        String::new()
-    } else {
-        format!("LEFT JOIN ps_file_tag_assignments tag ON tag.file_id = mf.id AND {tags}")
-    };
-    let cut_join = if medium || cut {
-        ""
-    } else {
-        "AND r.reason = 'CAM_REJECTED'"
-    };
-    let mut aggregates = Vec::new();
-    if low {
-        let ordinary = ordinary_edition();
-        aggregates.push(format!(
-            "MAX(CASE WHEN tag.tag_id = '{LOW_TAG}' AND {ordinary} THEN 1 ELSE 0 END) AS low_quality"
-        ));
+fn tags(reason: Option<ImprovementReason>) -> &'static str {
+    match reason {
+        None => "tag_id IN ('system:low_quality', 'system:missing_medium')",
+        Some(ImprovementReason::LowQuality) => "tag_id = 'system:low_quality'",
+        Some(ImprovementReason::MissingMedium) => "tag_id = 'system:missing_medium'",
+        Some(ImprovementReason::CutConfirmed) => "FALSE",
     }
-    if missing {
-        aggregates.push(format!(
-            "MAX(CASE WHEN tag.tag_id = '{MEDIUM_TAG}' THEN 1 ELSE 0 END) AS missing_tag"
-        ));
-    }
-    if cut {
-        aggregates.push(
-            "MAX(CASE WHEN r.reason = 'CUT_CONFIRMED' THEN 1 ELSE 0 END) AS cut_confirmed"
-                .to_string(),
-        );
-    }
-    let (medium_join, medium_only) = if medium {
-        aggregates.push(
-            "MAX(CASE WHEN mf.profile_slot = medium.profile_slot AND r.reason IS NULL
-                     THEN 1 ELSE 0 END) AS valid_medium"
-                .to_string(),
-        );
-        (
-            "LEFT JOIN medium ON medium.library_id = p.library_id",
-            if reasons {
-                ""
-            } else {
-                "AND medium.profile_slot IS NOT NULL"
-            },
-        )
-    } else {
-        ("", "")
-    };
-    let aggregates = aggregates.join(", ");
+}
+
+fn has_tag(tag: &str, inventory: &InventorySql) -> String {
+    let per_row = inventory.per_row;
     format!(
-        "page_files AS (
-            SELECT p.id AS title_id, p.episode_id, p.library_id, p.facet, mf.id AS file_id
-            FROM page p CROSS JOIN media_files mf
-            WHERE p.facet = 'movie' AND mf.title_id = p.id
-            UNION ALL
-            SELECT p.id, p.episode_id, p.library_id, p.facet, link.file_id
-            FROM page p CROSS JOIN file_episode_map link
-            WHERE p.facet <> 'movie' AND link.episode_id = p.episode_id
-         ),
-         details AS (
-            SELECT p.title_id AS id, p.episode_id, {aggregates}
-            FROM page_files p CROSS JOIN media_files mf
-            LEFT JOIN ps_missing_movie_file_reviews r
-              ON p.facet = 'movie' AND r.title_id = mf.title_id AND r.file_id = mf.id
-                 AND r.size_bytes = mf.size_bytes {cut_join}
-            {tag_join}
-            {medium_join}
-            WHERE mf.id = p.file_id AND mf.title_id = p.title_id
-              AND {live} AND {NOT_CAM} {medium_only}
-            GROUP BY p.title_id, p.episode_id
-         )"
+        "EXISTS (SELECT 1 FROM ps_file_tag_assignments tag
+                 WHERE tag.file_id = mf.id AND tag.tag_id = '{tag}' {per_row})"
     )
 }
 
-fn statement(
+fn medium_cte(
     datastore: &StoreDatastore,
     query: &ImprovementQuery<'_>,
-    page: Option<(PageBand<'_>, i64)>,
-) -> (String, Vec<SqlArg>) {
-    let inventory = InventorySql::new(datastore);
-    let collation = inventory.collation;
-    let live = &inventory.live_media_file;
-    let reason = query.reason;
-    let page_reasons = page.is_some() && query.selection.reasons;
-    let secondary_reasons = page_reasons && reason.is_some();
-    let medium_present = page.is_some() && query.selection.medium_present;
-    let select_low = matches!(reason, None | Some(ImprovementReason::LowQuality));
-    let select_missing = matches!(reason, None | Some(ImprovementReason::MissingMedium));
-    let select_cut = matches!(reason, None | Some(ImprovementReason::CutConfirmed))
-        && query.filter.facets.contains(&MediaFacet::Movie);
-
-    let mut ctes = Vec::new();
-    let mut args = Vec::new();
+    args: &mut Vec<SqlArg>,
+) -> String {
     let preferences: serde_json::Map<String, serde_json::Value> = query
         .medium_profiles
         .iter()
-        .filter(|(library, _)| match page {
-            Some((PageBand::ResumeLibrary(after), _)) => library == &after.title.library_id,
-            _ => true,
-        })
-        .filter(|(library, _)| query.library_ids.binary_search(library).is_ok())
-        .map(|(library, slot)| (library.clone(), serde_json::json!(slot.as_str())))
+        .map(|(id, slot)| (id.clone(), serde_json::json!(slot.as_str())))
         .collect();
-    let wants_medium = select_missing || secondary_reasons || medium_present;
-    let has_medium = wants_medium && !preferences.is_empty();
-    if has_medium {
-        let prefs = match datastore {
-            StoreDatastore::Sqlite { .. } => {
-                "SELECT key AS library_id, value AS profile_slot FROM json_each({})"
-            }
-            StoreDatastore::Postgres { .. } => {
-                "SELECT key AS library_id, value AS profile_slot FROM jsonb_each_text({})"
-            }
-        };
-        ctes.push(format!(
-            "preferences AS ({prefs}),
-             medium AS MATERIALIZED (
-                SELECT slot.library_id, slot.profile_slot
-                FROM preferences pref JOIN library_quality_profile_slots slot
-                  ON slot.library_id = pref.library_id AND slot.profile_slot = pref.profile_slot
-             )"
-        ));
-        args.push(SqlArg::Json(preferences.into()));
-    }
-
-    let (library_scope, library_arg) = match page {
-        Some((PageBand::ResumeLibrary(after), _)) => (
-            "t.library_id = {}".to_string(),
-            SqlArg::Text(after.title.library_id.clone()),
-        ),
-        _ => id_scope(datastore, "t.library_id", query.library_ids),
+    let prefs = match datastore {
+        StoreDatastore::Sqlite { .. } => "json_each({})",
+        StoreDatastore::Postgres { .. } => "jsonb_each_text({})",
     };
-    args.push(library_arg);
-    let mut scope = format!("{ACTIVE} AND {library_scope}");
-    add_facet(&mut scope, &mut args, query.filter, datastore);
-    match page {
-        Some((PageBand::ResumeLibrary(after), _)) => {
-            scope.push_str(&format!(
-                " AND t.catalog_sort_key COLLATE {collation} >= {{}}"
-            ));
-            args.push(SqlArg::Text(after.title.sort_key.clone()));
-        }
-        Some((PageBand::LaterLibraries(library_id), _)) => {
-            scope.push_str(" AND t.library_id > {}");
-            args.push(SqlArg::Text(library_id.to_string()));
-        }
-        _ => {}
-    }
-    ctes.push(format!(
-        "scoped_titles AS NOT MATERIALIZED (
-            SELECT t.id, t.library_id, t.facet FROM titles t WHERE {scope}
+    args.push(SqlArg::Json(preferences.into()));
+    format!(
+        "medium AS MATERIALIZED (
+             SELECT slot.library_id, slot.profile_slot
+             FROM {prefs} pref CROSS JOIN library_quality_profile_slots slot
+             WHERE slot.library_id = pref.key AND slot.profile_slot = pref.value
          )"
-    ));
+    )
+}
 
-    let mut branches = Vec::new();
-    let mut tags = Vec::new();
-    if select_low {
-        tags.push(LOW_TAG);
+const COVERAGE: &str =
+    "LEFT JOIN file_episode_map link ON t.facet <> 'movie' AND link.file_id = mf.id";
+const ITEM: &str = "(t.facet = 'movie' OR EXISTS (
+    SELECT 1 FROM episodes e WHERE e.id = link.episode_id AND e.title_id = t.id))";
+const REVIEW: &str = "LEFT JOIN ps_missing_movie_file_reviews r
+    ON t.facet = 'movie' AND r.title_id = mf.title_id AND r.file_id = mf.id
+       AND r.size_bytes = mf.size_bytes";
+const NOT_CAM: &str = "r.reason IS DISTINCT FROM 'CAM_REJECTED'";
+const CHOICE: &str = "LEFT JOIN title_quality_profile_slots choice
+    ON choice.title_id = t.id AND choice.profile_slot = m.profile_slot";
+const VALID_MEDIUM: &str = "mf.profile_slot = m.profile_slot AND r.reason IS NULL";
+const TITLE_COLUMNS: &str = "t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key,
+    t.year, t.facet, t.name, FALSE AS high_priority";
+
+fn medium_match(inventory: &InventorySql) -> String {
+    let live = &inventory.live_media_file;
+    let per_row = inventory.per_row;
+    // Group only files owned by this title. OFFSET keeps the ordered title
+    // walk from becoming a join over the whole file catalog on PostgreSQL.
+    format!(
+        "EXISTS (SELECT 1 FROM medium m {CHOICE}
+         WHERE m.library_id = t.library_id AND choice.enabled IS NOT FALSE
+           AND EXISTS (
+             SELECT 1 FROM media_files mf {COVERAGE} {REVIEW}
+             WHERE mf.title_id = t.id AND {live} AND {NOT_CAM}
+             GROUP BY link.episode_id
+             HAVING MAX(CASE WHEN {VALID_MEDIUM} THEN 1 ELSE 0 END) = 0 AND {ITEM}
+         ) {per_row})"
+    )
+}
+
+/// Titles reached from the tagged files themselves. Reading only those files
+/// keeps a few tags from costing a walk over every file of their titles. The
+/// OFFSET stops PostgreSQL from starting at the titles after a page cursor.
+fn tagged_titles(inventory: &InventorySql, query: &ImprovementQuery<'_>, medium: bool) -> String {
+    let mut tagged = Vec::new();
+    if enabled(query.reason, ImprovementReason::LowQuality) {
+        tagged.push(format!(
+            "(mf.tag_id = '{LOW_TAG}' AND {})",
+            ordinary_edition()
+        ));
     }
-    if select_missing {
-        tags.push(MEDIUM_TAG);
+    if enabled(query.reason, ImprovementReason::MissingMedium) {
+        let fallback = medium_fallback(medium);
+        tagged.push(format!("({fallback}mf.tag_id = '{MEDIUM_TAG}')"));
     }
-    if !tags.is_empty() {
-        branches.push(tagged_candidates(&tags, has_medium, live));
+    let tagged = tagged.join(" OR ");
+    let filter = tags(query.reason);
+    let live = &inventory.live_media_file;
+    let per_row = inventory.per_row;
+    let covers = covers_item(inventory);
+    format!(
+        "SELECT t.id AS title_id FROM (
+             SELECT tag.tag_id, mf.id, mf.title_id, mf.size_bytes, mf.edition,
+                    mf.grabbed_release_title, mf.scene_name, mf.original_file_path, mf.file_path
+             FROM ps_file_tag_assignments tag CROSS JOIN media_files mf
+             WHERE tag.{filter} AND mf.id = tag.file_id {per_row}
+         ) mf CROSS JOIN scoped t {REVIEW}
+         WHERE t.id = mf.title_id AND {live} AND {NOT_CAM} AND ({tagged}) AND {covers}"
+    )
+}
+
+/// The tag answers for the medium copy only where no medium profile does.
+fn medium_fallback(medium: bool) -> &'static str {
+    if medium {
+        "NOT EXISTS (SELECT 1 FROM medium m WHERE m.library_id = t.library_id) AND "
+    } else {
+        ""
     }
-    if select_cut {
-        branches.push(cut_candidates(live));
+}
+
+fn covers_item(inventory: &InventorySql) -> String {
+    let per_row = inventory.per_row;
+    format!(
+        "(t.facet = 'movie' OR EXISTS (
+             SELECT 1 FROM file_episode_map link CROSS JOIN episodes e
+             WHERE link.file_id = mf.id AND e.id = link.episode_id AND e.title_id = t.id {per_row}
+         ))"
+    )
+}
+
+fn title_matches(inventory: &InventorySql, query: &ImprovementQuery<'_>, medium: bool) -> String {
+    let mut conditions = Vec::new();
+    let mut tagged = Vec::new();
+    if enabled(query.reason, ImprovementReason::LowQuality) {
+        tagged.push(format!(
+            "({} AND {})",
+            has_tag(LOW_TAG, inventory),
+            ordinary_edition()
+        ));
     }
-    if select_missing && has_medium {
-        branches.push(medium_candidates(live));
+    if enabled(query.reason, ImprovementReason::MissingMedium) {
+        let fallback = medium_fallback(medium);
+        tagged.push(format!("({fallback}{})", has_tag(MEDIUM_TAG, inventory)));
     }
-    if branches.is_empty() {
-        branches.push(
-            "SELECT id AS title_id, CAST(NULL AS TEXT) AS episode_id, 3 AS reason
-             FROM scoped_titles WHERE FALSE"
-                .into(),
-        );
+    if !tagged.is_empty() {
+        let tagged = tagged.join(" OR ");
+        let live = &inventory.live_media_file;
+        let per_row = inventory.per_row;
+        let covers = covers_item(inventory);
+        conditions.push(format!(
+            "EXISTS (SELECT 1 FROM media_files mf {REVIEW}
+             WHERE mf.title_id = t.id AND {live} AND {NOT_CAM} AND ({tagged})
+               AND {covers} {per_row})"
+        ));
     }
-    let branches = branches.join(" UNION ALL ");
-    // A valid medium copy (4) overrides a missing-medium candidate (2)
-    // for the same item. Tags only supply reason 2 in unconfigured libraries.
-    let missing_medium = "MAX(CASE WHEN reason IN (2, 4) THEN reason ELSE 0 END) = 2";
-    let flags = if page_reasons && reason.is_none() {
-        format!(
-            ", MAX(CASE WHEN reason = 1 THEN 1 ELSE 0 END) > 0 AS low_quality,
-                  {missing_medium} AS missing_medium,
-                  MAX(CASE WHEN reason = 3 THEN 1 ELSE 0 END) > 0 AS cut_confirmed"
+    if cut_enabled(query) {
+        conditions.push("t.facet = 'movie' AND t.id IN (SELECT title_id FROM cuts)".into());
+    }
+    if conditions.is_empty() {
+        conditions.push("FALSE".into());
+    }
+    conditions.join(" OR ")
+}
+
+fn cut_enabled(query: &ImprovementQuery<'_>) -> bool {
+    enabled(query.reason, ImprovementReason::CutConfirmed)
+        && query.filter.facets.contains(&MediaFacet::Movie)
+}
+
+/// Per-item reasons for a scope that has already been bounded to a page or one title.
+fn item_details(
+    inventory: &InventorySql,
+    scope: &str,
+    reason: Option<ImprovementReason>,
+    medium: bool,
+) -> String {
+    let live = &inventory.live_media_file;
+    let details = |reason_to_check, sql: String| {
+        if enabled(reason, reason_to_check) {
+            sql
+        } else {
+            "FALSE".into()
+        }
+    };
+    let low = details(
+        ImprovementReason::LowQuality,
+        format!("{} AND {}", has_tag(LOW_TAG, inventory), ordinary_edition()),
+    );
+    let cut = details(
+        ImprovementReason::CutConfirmed,
+        "r.reason = 'CUT_CONFIRMED'".into(),
+    );
+    let tag_medium = details(
+        ImprovementReason::MissingMedium,
+        has_tag(MEDIUM_TAG, inventory),
+    );
+    let (joins, present) = if medium {
+        (
+            format!("LEFT JOIN medium m ON m.library_id = t.library_id {CHOICE}"),
+            format!("CASE WHEN MAX(CASE WHEN m.profile_slot IS NOT NULL AND choice.enabled IS NOT FALSE
+                    THEN 1 ELSE 0 END) > 0 THEN MAX(CASE WHEN {VALID_MEDIUM} THEN 1 ELSE 0 END) > 0 END"),
         )
     } else {
-        String::new()
+        (String::new(), "CAST(NULL AS BOOLEAN)".into())
     };
-    let having = if select_missing && has_medium {
-        format!("HAVING {missing_medium} OR MAX(CASE WHEN reason IN (1, 3) THEN 1 ELSE 0 END) = 1")
+    let missing = if medium && enabled(reason, ImprovementReason::MissingMedium) {
+        format!(
+            "CASE WHEN MAX(CASE WHEN m.profile_slot IS NOT NULL THEN 1 ELSE 0 END) = 0
+                 THEN MAX(CASE WHEN {tag_medium} THEN 1 ELSE 0 END) > 0
+                 ELSE ({present}) IS FALSE END"
+        )
+    } else {
+        format!("MAX(CASE WHEN {tag_medium} THEN 1 ELSE 0 END) > 0")
+    };
+    format!(
+        "details AS (
+             SELECT t.id AS title_id, link.episode_id AS episode_id,
+                    MAX(CASE WHEN {low} THEN 1 ELSE 0 END) > 0 AS low_quality,
+                    {missing} AS missing_medium,
+                    MAX(CASE WHEN {cut} THEN 1 ELSE 0 END) > 0 AS cut_confirmed,
+                    {present} AS medium_present
+             FROM {scope} t CROSS JOIN media_files mf {COVERAGE} {REVIEW} {joins}
+             WHERE mf.title_id = t.id AND {live} AND {NOT_CAM}
+             GROUP BY t.id, t.facet, link.episode_id HAVING {ITEM}
+         )"
+    )
+}
+
+fn scope_sql(
+    datastore: &StoreDatastore,
+    query: &ImprovementQuery<'_>,
+    args: &mut Vec<SqlArg>,
+) -> String {
+    let (libraries, arg) = id_scope(datastore, "t.library_id", query.library_ids);
+    args.push(arg);
+    let mut scope = format!("{ACTIVE} AND {libraries}");
+    add_facet(&mut scope, args, query.filter, datastore);
+    scope
+}
+
+fn add_cursor(scope: &mut String, args: &mut Vec<SqlArg>, after: &TitleKey, collation: &str) {
+    scope.push_str(&format!(
+        " AND (t.library_id, t.catalog_sort_key COLLATE {collation}) >= ({{}}, {{}})
+          AND (t.library_id, t.catalog_sort_key COLLATE {collation}, t.catalog_name_tie_key COLLATE {collation},
+               {YEAR_NULL}, COALESCE(t.year, 0), t.id COLLATE {collation}) > ({{}}, {{}}, {{}}, {{}}, {{}}, {{}})"
+    ));
+    args.extend([
+        SqlArg::Text(after.library_id.clone()),
+        SqlArg::Text(after.sort_key.clone()),
+        SqlArg::Text(after.library_id.clone()),
+        SqlArg::Text(after.sort_key.clone()),
+        SqlArg::Text(after.tie_key.clone()),
+        SqlArg::I32(i32::from(after.year.is_none())),
+        SqlArg::I32(after.year.unwrap_or_default()),
+        SqlArg::Text(after.id.clone()),
+    ]);
+}
+
+/// The sparse path starts at the tag index. The dense path walks titles in
+/// catalog order and stops after enough indexed, title-local matches.
+fn statement(
+    datastore: &StoreDatastore,
+    query: &ImprovementQuery<'_>,
+    page: Option<&Window<TitleKey>>,
+    reasons: bool,
+    dense: bool,
+) -> (String, Vec<SqlArg>) {
+    let inventory = InventorySql::new(datastore);
+    let mut args = Vec::new();
+    let mut ctes = Vec::new();
+    let medium = !query.medium_profiles.is_empty();
+    let match_medium = medium && enabled(query.reason, ImprovementReason::MissingMedium);
+    if medium && (match_medium || reasons) {
+        ctes.push(medium_cte(datastore, query, &mut args));
+    }
+    let mut scope = scope_sql(datastore, query, &mut args);
+    if let Some(after) = page.and_then(|window| window.after.as_ref()) {
+        add_cursor(&mut scope, &mut args, after, inventory.collation);
+    }
+    let limit = page.map_or(TOTAL_LIMIT + 1, |window| window.limit);
+    let order = title_order(&inventory, true);
+    let ordered = if page.is_some() {
+        format!("ORDER BY {order}")
     } else {
         String::new()
     };
     ctes.push(format!(
-        "evidence AS ({branches}),
-         candidates AS (
-            SELECT title_id, episode_id{flags}
-            FROM evidence
-            GROUP BY title_id, episode_id
-            {having}
-         )"
+        "scoped AS NOT MATERIALIZED (SELECT {TITLE_COLUMNS} FROM titles t WHERE {scope})"
     ));
-
-    let episodes = "LEFT JOIN episodes e ON e.id = c.episode_id AND e.title_id = c.title_id";
-    let valid_item = "(c.episode_id IS NULL OR e.id IS NOT NULL)";
-    let Some((band, limit)) = page else {
-        let ctes = ctes.join(", ");
-        return (
-            format!(
-                "WITH {ctes} SELECT COUNT(*) AS total FROM candidates c {episodes} WHERE {valid_item}"
-            ),
-            args,
-        );
-    };
-    let from = format!(
-        "FROM candidates c CROSS JOIN titles t {episodes}
-         WHERE t.id = c.title_id AND {valid_item}"
-    );
-
-    let mut cursor = String::new();
-    match band {
-        PageBand::First | PageBand::LaterLibraries(_) => {}
-        PageBand::ResumeLibrary(after) => {
-            let title = &after.title;
-            cursor = format!(
-                "AND (t.catalog_sort_key COLLATE {collation},
-                      t.catalog_name_tie_key COLLATE {collation}, {YEAR_NULL},
-                      COALESCE(t.year, 0), t.id COLLATE {collation},
-                      COALESCE(c.episode_id, '') COLLATE {collation}) > ({{}}, {{}}, {{}}, {{}}, {{}}, {{}})"
+    if cut_enabled(query) {
+        let live = &inventory.live_media_file;
+        ctes.push(format!(
+            "cuts AS MATERIALIZED (
+                SELECT DISTINCT mf.title_id FROM ps_missing_movie_file_reviews r
+                CROSS JOIN media_files mf WHERE r.reason = 'CUT_CONFIRMED'
+                  AND mf.id = r.file_id AND mf.title_id = r.title_id
+                  AND {MOVIE_REVIEW_SIZE_MATCHES} AND {live}
+             )"
+        ));
+    }
+    let from = if dense {
+        let mut matches = title_matches(&inventory, query, match_medium);
+        if match_medium {
+            matches.push_str(&format!(" OR {}", medium_match(&inventory)));
+        }
+        format!("scoped t WHERE {matches}")
+    } else {
+        let mut seeds = Vec::new();
+        if tags(query.reason) != "FALSE" {
+            seeds.push(tagged_titles(&inventory, query, match_medium));
+        }
+        if cut_enabled(query) {
+            seeds.push(
+                "SELECT t.id AS title_id FROM cuts CROSS JOIN scoped t
+                 WHERE t.id = cuts.title_id AND t.facet = 'movie'"
+                    .into(),
             );
-            args.extend([
-                SqlArg::Text(title.sort_key.clone()),
-                SqlArg::Text(title.tie_key.clone()),
-                SqlArg::I32(i32::from(title.year.is_none())),
-                SqlArg::I32(title.year.unwrap_or_default()),
-                SqlArg::Text(title.id.clone()),
-                SqlArg::Text(after.episode_id.clone()),
-            ]);
         }
-    }
-    args.push(SqlArg::I64(limit));
-    let order = title_order(&inventory, true);
-    let mut page_select = "t.id, t.name, t.year, t.facet, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key,
-        FALSE AS high_priority, COALESCE(c.episode_id, '') AS episode_id, e.season_number, e.episode_number,
-        COALESCE(e.title, e.episode_label) AS episode_name".to_string();
-    if page_reasons && !secondary_reasons {
-        page_select.push_str(", c.low_quality, c.missing_medium, c.cut_confirmed");
-    }
+        if seeds.is_empty() {
+            seeds.push("SELECT id AS title_id FROM scoped WHERE FALSE".into());
+        }
+        let seeds = seeds.join(" UNION ALL ");
+        ctes.push(format!(
+            "seeds AS MATERIALIZED (SELECT DISTINCT title_id FROM ({seeds}) seed)"
+        ));
+        "seeds s CROSS JOIN scoped t WHERE t.id = s.title_id".into()
+    };
     ctes.push(format!(
-        "page AS MATERIALIZED (
-            SELECT {page_select} {from} {cursor}
-            ORDER BY {order}, c.episode_id COLLATE {collation} LIMIT {{}}
+        "matched AS (SELECT t.* FROM {from} {ordered} LIMIT {limit})"
+    ));
+    let source = if !dense && match_medium {
+        let medium_match = medium_match(&inventory);
+        let libraries: Vec<_> = query
+            .medium_profiles
+            .iter()
+            .map(|(id, _)| id.clone())
+            .collect();
+        let (medium_scope, arg) = id_scope(datastore, "t.library_id", &libraries);
+        args.push(arg);
+        ctes.push(format!(
+            "medium_matches AS (
+                 SELECT t.* FROM scoped t WHERE {medium_scope}
+                   AND {medium_match} {ordered} LIMIT {limit}
+             ),
+             combined AS (SELECT * FROM matched UNION SELECT * FROM medium_matches)"
+        ));
+        "combined"
+    } else {
+        "matched"
+    };
+    ctes.push(format!(
+        "page AS MATERIALIZED (SELECT t.* FROM {source} t {ordered} LIMIT {limit})"
+    ));
+    let select = if page.is_none() {
+        "SELECT COUNT(*) AS total FROM page".into()
+    } else if reasons {
+        ctes.push(item_details(&inventory, "page", None, medium));
+        // PostgreSQL expects a single title per page and would otherwise recount the
+        // whole page once for each of its titles.
+        ctes.push(
+            "counts AS MATERIALIZED (
+                 SELECT title_id, COUNT(CASE WHEN low_quality THEN 1 END) AS low_quality,
+                        COUNT(CASE WHEN missing_medium THEN 1 END) AS missing_medium,
+                        COUNT(CASE WHEN cut_confirmed THEN 1 END) AS cut_confirmed
+                 FROM details GROUP BY title_id
+             )"
+            .into(),
+        );
+        format!(
+            "SELECT t.*, COALESCE(c.low_quality, 0) AS low_quality,
+                    COALESCE(c.missing_medium, 0) AS missing_medium,
+                    COALESCE(c.cut_confirmed, 0) AS cut_confirmed
+             FROM page t LEFT JOIN counts c ON c.title_id = t.id ORDER BY {order}"
+        )
+    } else {
+        format!("SELECT t.* FROM page t ORDER BY {order}")
+    };
+    (format!("WITH {} {select}", ctes.join(", ")), args)
+}
+
+fn episode_statement(
+    datastore: &StoreDatastore,
+    query: &ImprovementQuery<'_>,
+    title_id: &str,
+    window: &Window<String>,
+    reasons: bool,
+) -> (String, Vec<SqlArg>) {
+    let inventory = InventorySql::new(datastore);
+    let mut ctes = Vec::new();
+    let mut args = Vec::new();
+    let medium = !query.medium_profiles.is_empty();
+    if medium {
+        ctes.push(medium_cte(datastore, query, &mut args));
+    }
+    let scope = scope_sql(datastore, query, &mut args);
+    args.push(SqlArg::Text(title_id.into()));
+    ctes.push(format!(
+        "scoped AS MATERIALIZED (
+             SELECT t.id, t.facet, t.library_id FROM titles t
+             WHERE {scope} AND t.id = {{}} AND t.facet <> 'movie'
          )"
     ));
-
-    let mut projection = "t.*".to_string();
-    let mut joins = String::new();
-    if secondary_reasons || (medium_present && has_medium) {
-        ctes.push(page_details(reason, secondary_reasons, has_medium, live));
-        joins.push_str(" LEFT JOIN details d ON d.id = t.id AND d.episode_id = t.episode_id");
-    }
-    if has_medium && (secondary_reasons || medium_present) {
-        joins.push_str(
-            " LEFT JOIN medium ON medium.library_id = t.library_id
-              LEFT JOIN title_quality_profile_slots choice
-                ON choice.title_id = t.id AND choice.profile_slot = medium.profile_slot",
-        );
-    }
-    let configured = "medium.profile_slot IS NOT NULL AND choice.enabled IS NOT FALSE";
-    let present = "COALESCE(d.valid_medium, 0) > 0";
-    if secondary_reasons {
-        let matched = reason_column(reason.expect("secondary reasons require a reason filter"));
-        for column in ["low_quality", "missing_medium", "cut_confirmed"] {
-            let value = if column == matched {
-                "TRUE".to_string()
-            } else if column == "missing_medium" {
-                if has_medium {
-                    format!(
-                        "CASE WHEN medium.profile_slot IS NULL THEN d.missing_tag > 0
-                                  WHEN {configured} THEN NOT ({present}) ELSE FALSE END"
-                    )
-                } else {
-                    "d.missing_tag > 0".to_string()
-                }
-            } else {
-                format!("d.{column} > 0")
-            };
-            projection.push_str(&format!(", COALESCE(({value}), FALSE) AS {column}"));
-        }
-    }
-    if medium_present {
-        let value = if has_medium {
-            format!("CASE WHEN {configured} THEN {present} END")
-        } else {
-            "CAST(NULL AS BOOLEAN)".to_string()
-        };
-        projection.push_str(&format!(", {value} AS medium_present"));
-    }
+    let reason = if reasons { None } else { query.reason };
+    ctes.push(item_details(&inventory, "scoped", reason, medium));
+    let matches = reason_matches(query.reason);
+    let collation = inventory.collation;
+    let cursor = window.after.as_ref().map_or(String::new(), |after| {
+        args.push(SqlArg::Text(after.clone()));
+        format!("AND d.episode_id COLLATE {collation} > {{}}")
+    });
+    args.push(SqlArg::I64(window.limit));
     let ctes = ctes.join(", ");
+    (
+        format!(
+            "WITH {ctes} SELECT d.*, e.season_number, e.episode_number,
+                COALESCE(e.title, e.episode_label) AS episode_name
+         FROM details d CROSS JOIN episodes e
+         WHERE e.id = d.episode_id AND ({matches}) {cursor}
+         ORDER BY d.episode_id COLLATE {collation} LIMIT {{}}"
+        ),
+        args,
+    )
+}
+
+async fn dense_tags(
+    datastore: &StoreDatastore,
+    reason: Option<ImprovementReason>,
+) -> AppResult<bool> {
+    let filter = tags(reason);
+    if filter == "FALSE" {
+        return Ok(false);
+    }
     let sql = format!(
-        "WITH {ctes} SELECT {projection}
-         FROM page t {joins}
-         ORDER BY {order}, t.episode_id COLLATE {collation}"
+        "SELECT COUNT(*) AS total FROM (
+             SELECT 1 FROM ps_file_tag_assignments WHERE {filter} LIMIT {TAG_PROBE_LIMIT}
+         ) probe"
     );
-    (sql, args)
+    Ok(read_total(datastore, &sql, &[]).await? == TAG_PROBE_LIMIT)
+}
+
+async fn read_total(datastore: &StoreDatastore, sql: &str, args: &[SqlArg]) -> AppResult<i64> {
+    SqlRuntime::fetch_optional(datastore.read_exec(), sql, args)
+        .await?
+        .ok_or_else(|| AppError::Repository("library improvement count is missing".into()))?
+        .i64("total")
 }
 
 pub(crate) async fn list(
     datastore: &StoreDatastore,
     query: &ImprovementQuery<'_>,
-) -> AppResult<(Vec<Improvement>, Option<i64>)> {
+    window: &Window<TitleKey>,
+    reasons: bool,
+) -> AppResult<Vec<ImprovementTitle>> {
     if query.library_ids.is_empty() || query.filter.facets.is_empty() {
-        return Ok((Vec::new(), query.selection.total.then_some(0)));
+        return Ok(Vec::new());
     }
-    let items = if !query.selection.page {
-        Vec::new()
-    } else if let Some(after) = &query.window.after {
-        // Cursor keys are client input. Only resume a library in the
-        // authorized scope, then fill the page from later libraries.
-        let library = &after.title.library_id;
-        let mut items = Vec::new();
-        if query.library_ids.binary_search(library).is_ok() {
-            items = read_page(
-                datastore,
-                query,
-                PageBand::ResumeLibrary(after),
-                query.window.limit,
-            )
-            .await?;
-        }
-        let remaining = query.window.limit - items.len() as i64;
-        if remaining > 0 && query.library_ids != std::slice::from_ref(library) {
-            items.extend(
-                read_page(
-                    datastore,
-                    query,
-                    PageBand::LaterLibraries(library),
-                    remaining,
-                )
-                .await?,
-            );
-        }
-        items
-    } else {
-        read_page(datastore, query, PageBand::First, query.window.limit).await?
-    };
-    let total = if query.selection.total {
-        let (sql, args) = statement(datastore, query, None);
-        let row = SqlRuntime::fetch_optional(datastore.read_exec(), &sql, &args)
-            .await?
-            .ok_or_else(|| AppError::Repository("library improvement count is missing".into()))?;
-        Some(row.i64("total")?)
-    } else {
-        None
-    };
-    Ok((items, total))
-}
-
-async fn read_page(
-    datastore: &StoreDatastore,
-    query: &ImprovementQuery<'_>,
-    band: PageBand<'_>,
-    limit: i64,
-) -> AppResult<Vec<Improvement>> {
-    let (sql, args) = statement(datastore, query, Some((band, limit)));
+    let dense = dense_tags(datastore, query.reason).await?;
+    let (sql, args) = statement(datastore, query, Some(window), reasons, dense);
     SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
         .await?
         .iter()
-        .map(|row| decode(row, query))
+        .map(|row| decode_title(row, reasons))
         .collect()
 }
 
-fn decode(row: &SqlRow, query: &ImprovementQuery<'_>) -> AppResult<Improvement> {
-    let mut reasons = Vec::new();
-    if query.selection.reasons {
-        for (column, reason) in [
-            ("low_quality", ImprovementReason::LowQuality),
-            ("missing_medium", ImprovementReason::MissingMedium),
-            ("cut_confirmed", ImprovementReason::CutConfirmed),
-        ] {
-            if row.bool(column)? {
-                reasons.push(reason);
+fn decode_title(row: &SqlRow, reasons: bool) -> AppResult<ImprovementTitle> {
+    let mut counts = Vec::new();
+    if reasons {
+        for (reason, column) in REASONS {
+            let count = row.i64(column)?;
+            if count > 0 {
+                counts.push((reason, count));
             }
         }
     }
-    Ok(Improvement {
-        key: ImprovementKey {
-            title: title_key(row)?,
-            episode_id: row.text("episode_id")?,
-        },
+    Ok(ImprovementTitle {
+        key: title_key(row)?,
         name: row.text("name")?,
         facet: MediaFacet::parse(&row.text("facet")?)
             .ok_or_else(|| AppError::Repository("invalid inventory facet".into()))?,
+        reasons: counts,
+    })
+}
+
+pub(crate) async fn total(
+    datastore: &StoreDatastore,
+    query: &ImprovementQuery<'_>,
+) -> AppResult<ImprovementTotal> {
+    if query.library_ids.is_empty() || query.filter.facets.is_empty() {
+        return Ok(ImprovementTotal::default());
+    }
+    let dense = dense_tags(datastore, query.reason).await?;
+    let (sql, args) = statement(datastore, query, None, false, dense);
+    let count = read_total(datastore, &sql, &args).await?;
+    Ok(ImprovementTotal {
+        count: count.min(TOTAL_LIMIT),
+        truncated: count > TOTAL_LIMIT,
+    })
+}
+
+pub(crate) async fn episodes(
+    datastore: &StoreDatastore,
+    query: &ImprovementQuery<'_>,
+    title_id: &str,
+    window: &Window<String>,
+    reasons: bool,
+    medium_present: bool,
+) -> AppResult<Vec<ImprovementEpisode>> {
+    if query.filter.facets.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (sql, args) = episode_statement(datastore, query, title_id, window, reasons);
+    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| decode_episode(row, reasons, medium_present))
+        .collect()
+}
+
+fn decode_episode(
+    row: &SqlRow,
+    reasons: bool,
+    medium_present: bool,
+) -> AppResult<ImprovementEpisode> {
+    let mut flags = Vec::new();
+    if reasons {
+        for (reason, column) in REASONS {
+            if row.bool(column)? {
+                flags.push(reason);
+            }
+        }
+    }
+    Ok(ImprovementEpisode {
+        id: row.text("episode_id")?,
         season_number: row.opt_text("season_number")?,
         episode_number: row.opt_text("episode_number")?,
         episode_name: row.opt_text("episode_name")?,
-        reasons,
-        medium_present: if query.selection.medium_present {
+        reasons: flags,
+        medium_present: if medium_present {
             row.opt_bool("medium_present")?
         } else {
             None

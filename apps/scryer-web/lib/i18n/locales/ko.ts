@@ -10141,6 +10141,7 @@ const ko: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "개선할 버전이 없습니다.",
   "missingInventory.mediumProfile": "중간 화질 프로필",
   "missingInventory.cutConfirmed": "편집으로 인한 누락 확인",
+  "missingInventory.improvementTotalTruncated": "타이틀 {{count}}개 이상",
   "missingInventory.mediumPresent": "중간 화질 사본 있음",
   "missingInventory.firstPage": "첫 페이지",
   "missingInventory.titles": "작품",

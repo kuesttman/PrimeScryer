@@ -10499,6 +10499,7 @@ const it: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Nessuna versione da migliorare.",
   "missingInventory.mediumProfile": "Profilo di qualità media",
   "missingInventory.cutConfirmed": "Versione tagliata confermata",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titoli",
   "missingInventory.mediumPresent": "Copia di qualità media presente",
   "missingInventory.firstPage": "Prima pagina",
   "missingInventory.titles": "Titoli",

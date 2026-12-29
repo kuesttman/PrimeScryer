@@ -1,9 +1,10 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::missing_inventory::{
-    DetailQuery, EpisodeKey, ExportFormat, ExportReader, Filter, Improvement, ImprovementQuery,
-    MissingEpisode, MissingSeason, MissingTitle, MovieFileReview, MovieFileReviewKey,
-    MovieFileReviewReason, PriorityTarget, SeasonKey, TitleQuery, Totals, Window,
+    DetailQuery, EpisodeKey, ExportFormat, ExportReader, Filter, ImprovementEpisode,
+    ImprovementQuery, ImprovementTitle, ImprovementTotal, MissingEpisode, MissingSeason,
+    MissingTitle, MovieFileReview, MovieFileReviewKey, MovieFileReviewReason, PriorityTarget,
+    SeasonKey, TitleKey, TitleQuery, Totals, Window,
 };
 use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
 use scryer_domain::{
@@ -190,8 +191,42 @@ impl LibraryRepository for LibraryStore {
     async fn missing_inventory_improvements(
         &self,
         query: &ImprovementQuery<'_>,
-    ) -> AppResult<(Vec<Improvement>, Option<i64>)> {
-        crate::media::search::missing_inventory::improvements::list(&self.datastore, query).await
+        window: &Window<TitleKey>,
+        reasons: bool,
+    ) -> AppResult<Vec<ImprovementTitle>> {
+        crate::media::search::missing_inventory::improvements::list(
+            &self.datastore,
+            query,
+            window,
+            reasons,
+        )
+        .await
+    }
+
+    async fn missing_inventory_improvement_total(
+        &self,
+        query: &ImprovementQuery<'_>,
+    ) -> AppResult<ImprovementTotal> {
+        crate::media::search::missing_inventory::improvements::total(&self.datastore, query).await
+    }
+
+    async fn missing_inventory_improvement_episodes(
+        &self,
+        query: &ImprovementQuery<'_>,
+        title_id: &str,
+        window: &Window<String>,
+        reasons: bool,
+        medium_present: bool,
+    ) -> AppResult<Vec<ImprovementEpisode>> {
+        crate::media::search::missing_inventory::improvements::episodes(
+            &self.datastore,
+            query,
+            title_id,
+            window,
+            reasons,
+            medium_present,
+        )
+        .await
     }
 
     async fn missing_inventory_titles(

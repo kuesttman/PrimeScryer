@@ -1081,6 +1081,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "missingLibraryEpisodes",
         "missingLibraryMovieFileReviews",
         "missingLibraryImprovements",
+        "missingLibraryImprovementEpisodes",
+        "missingLibraryImprovementTotal",
         "missingLibraryMediumProfile",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
@@ -1096,11 +1098,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The missing library lists add three queries (277->280) and the intake
     // inventory adds four: 280->284. Tagged media files add one: 284->285.
     // Identification adds four: 285->289. Movie file reviews add one: 289->290.
-    // Acquisition sources add one: 290->291. Improvements add two: 291->293.
+    // Acquisition sources add one: 290->291. Improvements add four: 291->295.
     assert!(query_field_names.contains(&"taggedMediaFiles"));
     assert!(query_field_names.contains(&"acquisitionSources"));
     assert_eq!(
-        query_field_count, 293,
+        query_field_count, 295,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2502,8 +2504,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Editorial decisions add two objects, one input and two enums: 1492->1497.
         // Acquisition sources add two objects, four inputs, an enum and a scalar: 1497->1505.
         // Connection tests add a payload and two enums: 1505->1508.
-        // Improvements add two objects and one enum: 1508->1511.
-        1511,
+        // Improvements add six objects and one enum: 1508->1515.
+        1515,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and

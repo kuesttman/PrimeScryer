@@ -10527,6 +10527,7 @@ const sv: LocaleDictionary = {
     "Inga versioner att förbättra hittades.",
   "missingInventory.mediumProfile": "Profil för medelkvalitet",
   "missingInventory.cutConfirmed": "Förkortad version bekräftad",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titlar",
   "missingInventory.mediumPresent": "Kopia i medelkvalitet finns",
   "missingInventory.firstPage": "Första sidan",
   "missingInventory.titles": "Titlar",

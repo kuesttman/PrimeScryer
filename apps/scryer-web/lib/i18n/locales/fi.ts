@@ -10460,6 +10460,7 @@ const fi: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Parannettavia versioita ei löytynyt.",
   "missingInventory.mediumProfile": "Keskitason laatuprofiili",
   "missingInventory.cutConfirmed": "Lyhennetty versio vahvistettu",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ nimikettä",
   "missingInventory.mediumPresent": "Keskitason kopio saatavilla",
   "missingInventory.firstPage": "Ensimmäinen sivu",
   "missingInventory.titles": "Nimikkeet",

@@ -10720,6 +10720,7 @@ const el: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Δεν βρέθηκαν εκδόσεις προς βελτίωση.",
   "missingInventory.mediumProfile": "Προφίλ μεσαίας ποιότητας",
   "missingInventory.cutConfirmed": "Επιβεβαιωμένη περικοπή",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ τίτλοι",
   "missingInventory.mediumPresent": "Υπάρχει αντίγραφο μεσαίας ποιότητας",
   "missingInventory.firstPage": "Πρώτη σελίδα",
   "missingInventory.titles": "Τίτλοι",

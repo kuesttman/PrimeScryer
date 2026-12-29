@@ -10393,6 +10393,7 @@ const ja: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "改善対象のバージョンはありません。",
   "missingInventory.mediumProfile": "中画質版のプロファイル",
   "missingInventory.cutConfirmed": "カットありを確認済み",
+  "missingInventory.improvementTotalTruncated": "{{count}}件以上のタイトル",
   "missingInventory.mediumPresent": "中画質版あり",
   "missingInventory.firstPage": "最初のページ",
   "missingInventory.titles": "タイトル",

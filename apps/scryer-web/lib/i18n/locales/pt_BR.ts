@@ -10472,6 +10472,7 @@ const pt_BR: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Nenhuma versão a melhorar.",
   "missingInventory.mediumProfile": "Perfil da versão média",
   "missingInventory.cutConfirmed": "Corte confirmado",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ títulos",
   "missingInventory.mediumPresent": "Versão média presente",
   "missingInventory.firstPage": "Primeira página",
   "missingInventory.titles": "Títulos",

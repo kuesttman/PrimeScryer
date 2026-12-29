@@ -10524,6 +10524,7 @@ const hu: LocaleDictionary = {
   "missingInventory.improvementsEmpty": "Nincs javítandó verzió.",
   "missingInventory.mediumProfile": "Közepes minőségű profil",
   "missingInventory.cutConfirmed": "Megerősített rövidített változat",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ cím",
   "missingInventory.mediumPresent": "Van közepes minőségű példány",
   "missingInventory.firstPage": "Első oldal",
   "missingInventory.titles": "Címek",

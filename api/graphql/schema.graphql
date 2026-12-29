@@ -25577,17 +25577,13 @@ enum MissingLibraryGap {
 }
 
 """
-An existing movie or episode with one or more reasons to improve.
+A catalog title with versions to improve.
 """
 type MissingLibraryImprovement {
 	"""
-	Movie or episode ID.
+	Title ID.
 	"""
 	id: ID!
-	"""
-	Title that owns the copies.
-	"""
-	titleId: ID!
 	"""
 	Library that holds the title.
 	"""
@@ -25604,6 +25600,34 @@ type MissingLibraryImprovement {
 	Media facet of the title.
 	"""
 	facet: MediaFacetValue!
+	"""
+	Every reason present in the title, including reasons outside the active filter.
+	"""
+	reasons: [MissingLibraryImprovementCount!]!
+}
+
+"""
+A reason to improve a title and its affected episode count.
+"""
+type MissingLibraryImprovementCount {
+	"""
+	Reason present in the title.
+	"""
+	reason: MissingLibraryImprovementReason!
+	"""
+	Number of affected episodes. Null for movies.
+	"""
+	count: Int
+}
+
+"""
+An episode with versions to improve.
+"""
+type MissingLibraryImprovementEpisode {
+	"""
+	Episode ID.
+	"""
+	id: ID!
 	"""
 	Season number, when known.
 	"""
@@ -25627,21 +25651,31 @@ type MissingLibraryImprovement {
 }
 
 """
-A page of movies and episodes with versions to improve.
+A page of episodes with versions to improve.
+"""
+type MissingLibraryImprovementEpisodePage {
+	"""
+	Episodes in the title, ordered by ID.
+	"""
+	items: [MissingLibraryImprovementEpisode!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+}
+
+"""
+A page of titles with versions to improve.
 """
 type MissingLibraryImprovementPage {
 	"""
-	Movies and episodes in library and catalog order.
+	Titles in library and catalog order.
 	"""
 	items: [MissingLibraryImprovement!]!
 	"""
 	Where this page ends.
 	"""
 	pageInfo: MissingLibraryPageInfo!
-	"""
-	Number of matching movies and episodes, independent of this page.
-	"""
-	total: Int
 }
 
 """
@@ -25660,6 +25694,20 @@ enum MissingLibraryImprovementReason {
 	The operator confirmed a live movie copy is cut.
 	"""
 	CUT_CONFIRMED
+}
+
+"""
+Bounded count of titles with versions to improve.
+"""
+type MissingLibraryImprovementTotal {
+	"""
+	Number of matching titles, up to 1000.
+	"""
+	count: Int!
+	"""
+	Whether more titles match than the count reports.
+	"""
+	truncated: Boolean!
 }
 
 """
@@ -37354,7 +37402,7 @@ type QueryRoot {
 		after: String
 	): MissingMovieFileReviewPage!
 	"""
-	List existing versions to improve in permitted libraries. This is a catalog read.
+	List titles with versions to improve in permitted libraries.
 	"""
 	missingLibraryImprovements(
 		"""
@@ -37366,7 +37414,7 @@ type QueryRoot {
 		"""
 		libraryIds: [ID!],
 		"""
-		Return subjects with this reason. Omit to include every reason.
+		Return titles with this reason. Omit to include every reason.
 		"""
 		reason: MissingLibraryImprovementReason,
 		"""
@@ -37378,6 +37426,48 @@ type QueryRoot {
 		"""
 		after: String
 	): MissingLibraryImprovementPage!
+	"""
+	List episodes with versions to improve in a permitted title.
+	"""
+	missingLibraryImprovementEpisodes(
+		"""
+		Title whose episodes to list.
+		"""
+		titleId: ID!,
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Return episodes with this reason. Omit to include every reason.
+		"""
+		reason: MissingLibraryImprovementReason,
+		"""
+		Page size, clamped to 1 through 100.
+		"""
+		first: Int! = 50,
+		"""
+		Cursor of the previous page.
+		"""
+		after: String
+	): MissingLibraryImprovementEpisodePage!
+	"""
+	Count titles with versions to improve independently of the page.
+	"""
+	missingLibraryImprovementTotal(
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Library IDs to intersect with permitted libraries.
+		"""
+		libraryIds: [ID!],
+		"""
+		Count titles with this reason. Omit to include every reason.
+		"""
+		reason: MissingLibraryImprovementReason
+	): MissingLibraryImprovementTotal!
 	"""
 	Opaque key of the library's chosen medium profile, if it still exists.
 	"""

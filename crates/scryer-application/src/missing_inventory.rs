@@ -252,23 +252,22 @@ pub struct TitleQuery<'a> {
     pub selection: TitleSelection,
 }
 
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub enum ImprovementReason {
     LowQuality,
     MissingMedium,
     CutConfirmed,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-pub struct ImprovementKey {
-    pub title: TitleKey,
-    pub episode_id: String,
-}
-
-pub struct Improvement {
-    pub key: ImprovementKey,
+pub struct ImprovementTitle {
+    pub key: TitleKey,
     pub name: String,
     pub facet: MediaFacet,
+    pub reasons: Vec<(ImprovementReason, i64)>,
+}
+
+pub struct ImprovementEpisode {
+    pub id: String,
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub episode_name: Option<String>,
@@ -276,20 +275,17 @@ pub struct Improvement {
     pub medium_present: Option<bool>,
 }
 
-pub struct ImprovementSelection {
-    pub page: bool,
-    pub total: bool,
-    pub reasons: bool,
-    pub medium_present: bool,
+#[derive(Default, Debug, Eq, PartialEq)]
+pub struct ImprovementTotal {
+    pub count: i64,
+    pub truncated: bool,
 }
 
 pub struct ImprovementQuery<'a> {
     pub library_ids: &'a [String],
     pub filter: &'a Filter,
-    pub window: &'a Window<ImprovementKey>,
     pub medium_profiles: &'a [(String, ProfileSlot)],
     pub reason: Option<ImprovementReason>,
-    pub selection: ImprovementSelection,
 }
 
 pub struct DetailQuery<'a, K> {
@@ -402,63 +398,149 @@ impl Filter {
 }
 
 impl AppUseCase {
+    async fn improvement_profiles(
+        &self,
+        library_ids: &[String],
+        needed: bool,
+    ) -> AppResult<Vec<(String, ProfileSlot)>> {
+        if !needed || library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.services
+            .config
+            .settings
+            .list_setting_json_explicit_for_scope_ids(
+                SETTINGS_SCOPE_SYSTEM,
+                MEDIUM_PROFILE_KEY,
+                library_ids,
+            )
+            .await?
+            .into_iter()
+            .map(|(id, value)| {
+                serde_json::from_str(&value)
+                    .map(|slot| (id, slot))
+                    .map_err(serialization_error)
+            })
+            .collect()
+    }
+
     pub async fn missing_library_improvements(
         &self,
         actor: &User,
         mut filter: Filter,
         reason: Option<ImprovementReason>,
         paging: Paging,
-        selection: ImprovementSelection,
-    ) -> AppResult<(Page<Improvement>, Option<i64>)> {
+        reasons: bool,
+    ) -> AppResult<Page<ImprovementTitle>> {
         let allowed = self.missing_inventory_libraries(actor).await?;
         filter.normalize(&self.disabled_facets().await?);
         let library_ids = permitted_library_ids(&allowed, &filter);
-        let needs_medium = !library_ids.is_empty()
-            && !filter.facets.is_empty()
-            && (selection.page || selection.total)
-            && (matches!(reason, None | Some(ImprovementReason::MissingMedium))
-                || (selection.page && (selection.reasons || selection.medium_present)));
-        let medium_profiles = if needs_medium {
-            self.services
-                .config
-                .settings
-                .list_setting_json_explicit_for_scope_ids(
-                    SETTINGS_SCOPE_SYSTEM,
-                    MEDIUM_PROFILE_KEY,
-                    &library_ids,
-                )
-                .await?
-                .into_iter()
-                .map(|(id, value)| {
-                    serde_json::from_str::<ProfileSlot>(&value)
-                        .map(|slot| (id, slot))
-                        .map_err(serialization_error)
-                })
-                .collect::<AppResult<Vec<_>>>()?
-        } else {
-            Vec::new()
-        };
         let window = Window::new(
-            ("library-improvements", &filter, &library_ids, reason),
+            ("library-improvement-titles", &filter, &library_ids, reason),
             paging,
         )?;
-        let (items, total) = if selection.page || selection.total {
-            self.services
-                .catalog
-                .libraries
-                .missing_inventory_improvements(&ImprovementQuery {
+        let medium_profiles = self
+            .improvement_profiles(
+                &library_ids,
+                !filter.facets.is_empty()
+                    && (reasons || matches!(reason, None | Some(ImprovementReason::MissingMedium))),
+            )
+            .await?;
+        let items = self
+            .services
+            .catalog
+            .libraries
+            .missing_inventory_improvements(
+                &ImprovementQuery {
                     library_ids: &library_ids,
                     filter: &filter,
-                    window: &window,
                     medium_profiles: &medium_profiles,
                     reason,
-                    selection,
-                })
-                .await?
-        } else {
-            (Vec::new(), None)
-        };
-        Ok((window.page(items, |item| item.key.clone())?, total))
+                },
+                &window,
+                reasons,
+            )
+            .await?;
+        window.page(items, |item| item.key.clone())
+    }
+
+    pub async fn missing_library_improvement_total(
+        &self,
+        actor: &User,
+        mut filter: Filter,
+        reason: Option<ImprovementReason>,
+    ) -> AppResult<ImprovementTotal> {
+        let allowed = self.missing_inventory_libraries(actor).await?;
+        filter.normalize(&self.disabled_facets().await?);
+        let library_ids = permitted_library_ids(&allowed, &filter);
+        let medium_profiles = self
+            .improvement_profiles(
+                &library_ids,
+                !filter.facets.is_empty()
+                    && matches!(reason, None | Some(ImprovementReason::MissingMedium)),
+            )
+            .await?;
+        self.services
+            .catalog
+            .libraries
+            .missing_inventory_improvement_total(&ImprovementQuery {
+                library_ids: &library_ids,
+                filter: &filter,
+                medium_profiles: &medium_profiles,
+                reason,
+            })
+            .await
+    }
+
+    pub async fn missing_library_improvement_episodes(
+        &self,
+        actor: &User,
+        title_id: &str,
+        mut filter: Filter,
+        reason: Option<ImprovementReason>,
+        paging: Paging,
+        (reasons, medium_present): (bool, bool),
+    ) -> AppResult<Page<ImprovementEpisode>> {
+        let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let library_ids = [library_id];
+        filter.normalize(&self.disabled_facets().await?);
+        let window = Window::new(
+            (
+                "library-improvement-episodes",
+                title_id,
+                &library_ids,
+                &filter,
+                reason,
+            ),
+            paging,
+        )?;
+        let medium_profiles = self
+            .improvement_profiles(
+                &library_ids,
+                !filter.facets.is_empty()
+                    && (reasons
+                        || medium_present
+                        || matches!(reason, None | Some(ImprovementReason::MissingMedium))),
+            )
+            .await?;
+        let items = self
+            .services
+            .catalog
+            .libraries
+            .missing_inventory_improvement_episodes(
+                &ImprovementQuery {
+                    library_ids: &library_ids,
+                    filter: &filter,
+                    medium_profiles: &medium_profiles,
+                    reason,
+                },
+                title_id,
+                &window,
+                reasons,
+                medium_present,
+            )
+            .await?;
+        window.page(items, |item| item.id.clone())
     }
 
     pub async fn missing_library_medium_profile(
