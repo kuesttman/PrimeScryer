@@ -17536,6 +17536,13 @@ const da: LocaleDictionary = {
     "Forberedelsen af gennemgangen til udførelse mislykkedes.",
   "intake.refusal.execReviewRetry":
     "Forberedelsen prøver igen efter en midlertidig fejl.",
+  "intake.refusal.execAlreadyApproved": "Gennemgangen er allerede godkendt.",
+  "intake.refusal.execEmptySelection": "Intet i det valgte kan arkiveres.",
+  "intake.refusal.execNotFound": "Kørslen blev ikke fundet.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive har endnu ikke bekræftet ændringen.",
+  "intake.refusal.execEffectDiverged":
+    "Filen på Google Drive blev ændret uden for denne kørsel.",
   "intake.refusal.scanFailed": "Skanningen af indgangen kunne ikke fortsætte.",
   "intake.refusal.globInvalid":
     "Globmønstret er ugyldigt eller bruger syntaks, der ikke understøttes.",

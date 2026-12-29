@@ -17920,6 +17920,14 @@ const fr: LocaleDictionary = {
     "La préparation de la vérification avant exécution a échoué.",
   "intake.refusal.execReviewRetry":
     "La préparation reprendra après un échec temporaire.",
+  "intake.refusal.execAlreadyApproved": "Cette révision a déjà été approuvée.",
+  "intake.refusal.execEmptySelection":
+    "Aucun élément sélectionné ne peut être archivé.",
+  "intake.refusal.execNotFound": "Exécution introuvable.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive n’a pas encore confirmé cette modification.",
+  "intake.refusal.execEffectDiverged":
+    "Le fichier sur Google Drive a changé en dehors de cette exécution.",
   "intake.refusal.scanFailed":
     "L’analyse des fichiers entrants a été interrompue.",
   "intake.refusal.globInvalid":

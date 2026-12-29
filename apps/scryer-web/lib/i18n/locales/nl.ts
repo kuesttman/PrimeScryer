@@ -17642,6 +17642,14 @@ const nl: LocaleDictionary = {
     "Het voorbereiden van de uitvoeringscontrole is mislukt.",
   "intake.refusal.execReviewRetry":
     "Na een tijdelijke fout wordt de voorbereiding opnieuw geprobeerd.",
+  "intake.refusal.execAlreadyApproved": "Deze beoordeling is al goedgekeurd.",
+  "intake.refusal.execEmptySelection":
+    "Niets in de selectie kan worden gearchiveerd.",
+  "intake.refusal.execNotFound": "Uitvoering niet gevonden.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive heeft deze wijziging nog niet bevestigd.",
+  "intake.refusal.execEffectDiverged":
+    "Het bestand op Google Drive is buiten deze uitvoering gewijzigd.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",
   "intake.refusal.globInvalid":
     "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",

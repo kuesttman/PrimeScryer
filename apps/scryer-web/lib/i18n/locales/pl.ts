@@ -17685,6 +17685,14 @@ const pl: LocaleDictionary = {
     "Nie udało się przygotować przeglądu wykonania.",
   "intake.refusal.execReviewRetry":
     "Po tymczasowym błędzie przygotowanie zostanie ponowione.",
+  "intake.refusal.execAlreadyApproved": "Ten przegląd został już zatwierdzony.",
+  "intake.refusal.execEmptySelection":
+    "Nic z zaznaczenia nie można zarchiwizować.",
+  "intake.refusal.execNotFound": "Nie znaleziono wykonania.",
+  "intake.refusal.execEffectUncertain":
+    "Dysk Google jeszcze nie potwierdził tej zmiany.",
+  "intake.refusal.execEffectDiverged":
+    "Plik na Dysku Google zmienił się poza tym wykonaniem.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

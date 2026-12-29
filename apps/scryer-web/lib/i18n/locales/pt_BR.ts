@@ -17729,6 +17729,13 @@ const pt_BR: LocaleDictionary = {
   "intake.refusal.execReviewFailed": "Falha ao preparar a revisão executável.",
   "intake.refusal.execReviewRetry":
     "O preparo será retomado após uma falha temporária.",
+  "intake.refusal.execAlreadyApproved": "Esta revisão já foi aprovada.",
+  "intake.refusal.execEmptySelection": "Nada na seleção pode ser arquivado.",
+  "intake.refusal.execNotFound": "Execução não encontrada.",
+  "intake.refusal.execEffectUncertain":
+    "O Google Drive ainda não confirmou esta mudança.",
+  "intake.refusal.execEffectDiverged":
+    "O arquivo no Google Drive mudou fora desta execução.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":
     "O padrão glob é inválido ou usa sintaxe incompatível.",

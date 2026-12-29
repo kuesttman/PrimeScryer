@@ -15813,6 +15813,12 @@ const zh_TW: LocaleDictionary = {
     "目錄中的副本沒有經過驗證的雲端硬碟檔案 ID。",
   "intake.refusal.execReviewFailed": "無法準備執行審查。",
   "intake.refusal.execReviewRetry": "發生暫時性錯誤，系統將重試準備作業。",
+  "intake.refusal.execAlreadyApproved": "此審查已核准。",
+  "intake.refusal.execEmptySelection": "所選內容中沒有可封存的項目。",
+  "intake.refusal.execNotFound": "找不到該執行。",
+  "intake.refusal.execEffectUncertain": "Google 雲端硬碟尚未確認這項變更。",
+  "intake.refusal.execEffectDiverged":
+    "Google 雲端硬碟中的檔案在這次執行以外遭到變更。",
   "intake.refusal.scanFailed": "無法繼續掃描待入庫檔案。",
   "intake.refusal.globInvalid": "Glob 模式無效，或使用了不支援的語法。",
   "intake.refusal.regexInvalid": "正規表示式無效。",

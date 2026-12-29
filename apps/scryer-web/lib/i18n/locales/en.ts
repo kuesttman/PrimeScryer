@@ -17216,6 +17216,14 @@ const en: LocaleDictionary = {
   "intake.refusal.execReviewFailed": "Execution review preparation failed.",
   "intake.refusal.execReviewRetry":
     "Preparation will retry after a temporary failure.",
+  "intake.refusal.execAlreadyApproved": "This review was already approved.",
+  "intake.refusal.execEmptySelection":
+    "Nothing in the selection can be archived.",
+  "intake.refusal.execNotFound": "Execution not found.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive has not confirmed this change yet.",
+  "intake.refusal.execEffectDiverged":
+    "The file on Google Drive changed outside this execution.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",

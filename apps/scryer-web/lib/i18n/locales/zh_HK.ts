@@ -15796,6 +15796,12 @@ const zh_HK: LocaleDictionary = {
     "目錄內的副本沒有經驗證的 Google Drive 檔案 ID。",
   "intake.refusal.execReviewFailed": "未能準備執行審核。",
   "intake.refusal.execReviewRetry": "發生暫時故障，系統將重新嘗試準備。",
+  "intake.refusal.execAlreadyApproved": "此審查已獲批准。",
+  "intake.refusal.execEmptySelection": "所選內容中沒有可封存的項目。",
+  "intake.refusal.execNotFound": "找不到該執行。",
+  "intake.refusal.execEffectUncertain": "Google 雲端硬碟尚未確認此變更。",
+  "intake.refusal.execEffectDiverged":
+    "Google 雲端硬碟中的檔案在此執行以外被更改。",
   "intake.refusal.scanFailed": "無法繼續掃描待入庫檔案。",
   "intake.refusal.globInvalid": "Glob 模式無效或使用了不支援的語法。",
   "intake.refusal.regexInvalid": "正則表達式無效。",

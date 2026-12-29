@@ -17798,6 +17798,15 @@ const it: LocaleDictionary = {
     "Preparazione della revisione di esecuzione non riuscita.",
   "intake.refusal.execReviewRetry":
     "La preparazione verrà ritentata dopo un errore temporaneo.",
+  "intake.refusal.execAlreadyApproved":
+    "Questa revisione è già stata approvata.",
+  "intake.refusal.execEmptySelection":
+    "Nessun elemento selezionato può essere archiviato.",
+  "intake.refusal.execNotFound": "Esecuzione non trovata.",
+  "intake.refusal.execEffectUncertain":
+    "Google Drive non ha ancora confermato questa modifica.",
+  "intake.refusal.execEffectDiverged":
+    "Il file su Google Drive è cambiato al di fuori di questa esecuzione.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":
