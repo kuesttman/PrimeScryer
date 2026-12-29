@@ -39,6 +39,162 @@ const CATALOG: &str = "
     ANALYZE media_files;
     ANALYZE file_episode_map;";
 
+const EDITORIAL: &str = "
+    INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
+    SELECT 'episode:' || id, title_id, id, 'operator', '2020-01-01T00:00:00.000Z'
+    FROM episodes WHERE episode_number = '8';
+    INSERT INTO titles (id, name, catalog_sort_key, catalog_name_tie_key, facet, library_id,
+                        root_folder_id, monitored, status, created_at)
+    VALUES ('review-plan', 'Test Movie', 'test movie', 'Test Movie', 'movie',
+            'movie_default_library', 'canonical_root_for_movie_default_library',
+            FALSE, 'active', '2020-01-01');
+    INSERT INTO ps_missing_movie_file_reviews
+        (title_id, file_id, size_bytes, reason, recorded_by, recorded_at)
+    SELECT 'review-plan', id, 1, 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'
+    FROM titles WHERE facet <> 'movie';
+    ANALYZE ps_missing_priorities;
+    ANALYZE ps_missing_movie_file_reviews;";
+
+const ONE_PRIORITY: &str = "
+    UPDATE titles SET catalog_sort_key = 'zzzz last title' WHERE id = 'series-8000';
+    INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
+    VALUES ('episode:season-series-8000-8', 'series-8000', 'season-series-8000-8',
+            'operator', '2020-01-01T00:00:00.000Z');
+    ANALYZE titles;
+    ANALYZE ps_missing_priorities;";
+
+async fn sparse_high_band_plans(datastore: &StoreDatastore, explain: &str) -> Vec<Vec<SqlRow>> {
+    let predicates = InventorySql::new(datastore);
+    let filter = Filter {
+        facets: vec![MediaFacet::Series],
+        ..Filter::default()
+    };
+    let mut plans = Vec::new();
+    for after in [
+        None,
+        Some(TitleKey {
+            high_priority: true,
+            id: "series-10".into(),
+            library_id: "series_default_library".into(),
+            sort_key: "series 10".into(),
+            tie_key: "Series 10".into(),
+            year: None,
+        }),
+    ] {
+        let mut window = Window::new(
+            (),
+            Paging {
+                first: Some(1),
+                after: None,
+            },
+        )
+        .unwrap();
+        window.after = after;
+        let query = TitleQuery {
+            library_ids: &["series_default_library".into()],
+            filter: &filter,
+            window: &window,
+            selection: TitleSelection::default(),
+        };
+        let (sql, args) =
+            ordered_title_page_sql(datastore, &query, &predicates, true, "", Some(true));
+        let page = SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+            .await
+            .unwrap();
+        assert_eq!(page.len(), 1);
+        assert_eq!(page[0].text("id").unwrap(), "series-8000");
+        plans.push(
+            SqlRuntime::fetch_all(datastore.read_exec(), &format!("{explain} {sql}"), &args)
+                .await
+                .unwrap(),
+        );
+    }
+    plans
+}
+
+async fn editorial_plans(datastore: &StoreDatastore, explain: &str) -> [Vec<SqlRow>; 2] {
+    use scryer_application::missing_inventory::MovieFileReviewKey;
+
+    let mut episode_window = Window::new(
+        (),
+        Paging {
+            first: Some(1),
+            after: None,
+        },
+    )
+    .unwrap();
+    episode_window.after = Some(EpisodeKey {
+        high_priority: false,
+        number: Some(5.0),
+        id: "season-series-4000-5".into(),
+    });
+    let query = DetailQuery {
+        library_id: "series_default_library",
+        title_id: "series-4000",
+        filter: &Filter {
+            facets: vec![MediaFacet::Series],
+            ..Default::default()
+        },
+        window: &episode_window,
+    };
+    let (episode_sql, episode_args) = episodes_sql(datastore, &query, "season-series-4000");
+    let mut review_window = Window::new(
+        (),
+        Paging {
+            first: Some(1),
+            after: None,
+        },
+    )
+    .unwrap();
+    review_window.after = Some(MovieFileReviewKey {
+        recorded_at: "2020-01-01T00:00:00.000Z".parse().unwrap(),
+        file_id: "series-4000".into(),
+    });
+    let (review_sql, review_args) = editorial::review_page_sql(
+        datastore,
+        "movie_default_library",
+        "review-plan",
+        &review_window,
+    )
+    .unwrap();
+    let episodes = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!("{explain} {episode_sql}"),
+        &episode_args,
+    )
+    .await
+    .unwrap();
+    let reviews = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!("{explain} {review_sql}"),
+        &review_args,
+    )
+    .await
+    .unwrap();
+    [episodes, reviews]
+}
+
+const EDITORIAL_INDEXES: [&str; 2] = [
+    "idx_episodes_collection",
+    "ps_idx_missing_movie_file_reviews_recent",
+];
+
+const REVIEW_FILE_INDEX: &str = "ps_idx_missing_movie_file_reviews_file";
+
+async fn review_move_plan(datastore: &StoreDatastore, explain: &str) -> Vec<SqlRow> {
+    let sql = editorial::DELETE_REASSIGNED_REVIEWS_SQL;
+    SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!("{explain} {sql}"),
+        &[
+            SqlArg::Text("series-4000".into()),
+            SqlArg::Text("destination".into()),
+        ],
+    )
+    .await
+    .unwrap()
+}
+
 async fn plans(datastore: &StoreDatastore, explain: &str) -> (Vec<SqlRow>, Vec<SqlRow>) {
     let filter = Filter {
         facets: vec![MediaFacet::Series],
@@ -113,12 +269,78 @@ async fn missing_inventory_sqlite_query_plans() {
         .execute(services.pool())
         .await
         .unwrap();
+    sqlx::raw_sql(ONE_PRIORITY)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    for plan in sparse_high_band_plans(&services.datastore(), "EXPLAIN QUERY PLAN").await {
+        let details: Vec<_> = plan.iter().map(|row| row.text("detail").unwrap()).collect();
+        assert!(
+            details
+                .iter()
+                .any(|line| line.starts_with("SEARCH t ") && line.contains("(id=?)")),
+            "{details:?}"
+        );
+        assert!(
+            !details.iter().any(|line| line.starts_with("SCAN t ")
+                || line.contains("idx_titles_library_catalog_order_asc")),
+            "{details:?}"
+        );
+    }
+    sqlx::query("DELETE FROM ps_missing_priorities")
+        .execute(services.pool())
+        .await
+        .unwrap();
+    sqlx::raw_sql(EDITORIAL)
+        .execute(services.pool())
+        .await
+        .unwrap();
     let (page, totals) = plans(&services.datastore(), "EXPLAIN QUERY PLAN").await;
     let details = |rows: &[SqlRow]| {
         rows.iter()
             .map(|row| row.text("detail").unwrap())
             .collect::<Vec<_>>()
     };
+    let review_move = details(&review_move_plan(&services.datastore(), "EXPLAIN QUERY PLAN").await);
+    assert!(
+        review_move.iter().any(|line| {
+            line.starts_with("SEARCH ")
+                && line.contains(REVIEW_FILE_INDEX)
+                && line.contains("(file_id=?)")
+        }),
+        "expected file_id probe on {REVIEW_FILE_INDEX} in {review_move:?}"
+    );
+    assert!(
+        !review_move
+            .iter()
+            .any(|line| line.starts_with("SCAN ps_missing_movie_file_reviews")),
+        "{review_move:?}"
+    );
+    for (plan, index) in editorial_plans(&services.datastore(), "EXPLAIN QUERY PLAN")
+        .await
+        .iter()
+        .zip(EDITORIAL_INDEXES)
+    {
+        let plan = details(plan);
+        assert!(
+            plan.iter()
+                .any(|line| line.starts_with("SEARCH ") && line.contains(index)),
+            "expected cursor probe on {index} in {plan:?}"
+        );
+        if index == EDITORIAL_INDEXES[1] {
+            assert!(
+                plan.iter()
+                    .any(|line| { line.starts_with("SEARCH mf ") && line.contains("(id=?)") }),
+                "expected live file probe by ID in {plan:?}"
+            );
+            assert!(
+                plan.iter().any(|line| {
+                    line.starts_with("SEARCH r ") && line.contains("(title_id=? AND file_id=?)")
+                }),
+                "expected movie review probe by title and file ID in {plan:?}"
+            );
+        }
+    }
     let page = details(&page);
     let totals = details(&totals);
     assert!(
@@ -236,9 +458,19 @@ async fn missing_inventory_postgres_query_plans() {
         .await
         .unwrap();
     sqlx::raw_sql(CATALOG).execute(&pool).await.unwrap();
+    sqlx::raw_sql(ONE_PRIORITY).execute(&pool).await.unwrap();
     let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+    let sparse =
+        sparse_high_band_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
+    sqlx::query("DELETE FROM ps_missing_priorities")
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::raw_sql(EDITORIAL).execute(&pool).await.unwrap();
     let (page, totals) = plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     let exports = export_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
+    let editorial = editorial_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
+    let review_move = review_move_plan(&datastore, "EXPLAIN (FORMAT JSON)").await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"
@@ -247,6 +479,78 @@ async fn missing_inventory_postgres_query_plans() {
     .await
     .unwrap();
 
+    let review_move = postgres_plan(&review_move);
+    let review_nodes = postgres_nodes(&review_move);
+    assert!(
+        review_nodes.iter().any(|node| {
+            node["Index Name"] == REVIEW_FILE_INDEX
+                && node["Index Cond"]
+                    .as_str()
+                    .is_some_and(|condition| condition.contains("file_id"))
+        }),
+        "expected file_id probe on {REVIEW_FILE_INDEX} in {review_move}"
+    );
+    assert!(
+        !review_nodes.iter().any(|node| {
+            node["Node Type"] == "Seq Scan"
+                && node["Relation Name"] == "ps_missing_movie_file_reviews"
+        }),
+        "{review_move}"
+    );
+    for rows in sparse {
+        let plan = postgres_plan(&rows);
+        let nodes = postgres_nodes(&plan);
+        assert!(
+            nodes
+                .iter()
+                .any(|node| node["Relation Name"] == "ps_missing_priorities")
+        );
+        let title_nodes: Vec<_> = nodes
+            .iter()
+            .filter(|node| node["Relation Name"] == "titles")
+            .collect();
+        assert_eq!(title_nodes.len(), 1, "{plan}");
+        let title = title_nodes[0];
+        assert_eq!(title["Index Name"], "titles_pkey", "{plan}");
+        assert_eq!(title["Actual Loops"], 1, "{plan}");
+        assert_eq!(title["Actual Rows"].as_f64(), Some(1.0), "{plan}");
+        assert_eq!(
+            title["Rows Removed by Filter"].as_f64().unwrap_or(0.0),
+            0.0,
+            "{plan}"
+        );
+    }
+
+    for (lines, index) in editorial.iter().zip(EDITORIAL_INDEXES) {
+        let plan = postgres_plan(lines);
+        assert!(
+            postgres_nodes(&plan)
+                .iter()
+                .any(|node| node["Index Name"] == index),
+            "expected cursor probe on {index} in {plan}"
+        );
+        assert_no_catalog_scan(&plan);
+        if index == EDITORIAL_INDEXES[1] {
+            let nodes = postgres_nodes(&plan);
+            assert!(
+                nodes
+                    .iter()
+                    .any(|node| node["Index Name"] == "media_files_pkey"),
+                "expected live file probe by ID in {plan}"
+            );
+            assert!(
+                nodes.iter().any(|node| {
+                    matches!(
+                        node["Index Name"].as_str(),
+                        Some("ps_missing_movie_file_reviews_pkey" | REVIEW_FILE_INDEX)
+                    ) && node["Index Cond"]
+                        .as_str()
+                        .is_some_and(|condition| condition.contains("file_id"))
+                }),
+                "expected movie review probe by file ID in {plan}"
+            );
+        }
+    }
     let page = postgres_plan(&page);
     assert!(
         postgres_nodes(&page)

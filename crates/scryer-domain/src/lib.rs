@@ -5401,6 +5401,7 @@ pub enum DomainEventType {
     TitleAdded,
     TitleUpdated,
     TitleRematched,
+    MovieFileReviewChanged,
     TitleMoved,
     TitleDeleted,
     ConfigurationChanged,
@@ -5484,6 +5485,7 @@ impl DomainEventType {
             Self::TitleAdded => "title_added",
             Self::TitleUpdated => "title_updated",
             Self::TitleRematched => "title_rematched",
+            Self::MovieFileReviewChanged => "movie_file_review_changed",
             Self::TitleMoved => "title_moved",
             Self::TitleDeleted => "title_deleted",
             Self::ConfigurationChanged => "configuration_changed",
@@ -5567,6 +5569,7 @@ impl DomainEventType {
             "title_added" => Some(Self::TitleAdded),
             "title_updated" => Some(Self::TitleUpdated),
             "title_rematched" => Some(Self::TitleRematched),
+            "movie_file_review_changed" => Some(Self::MovieFileReviewChanged),
             "title_moved" => Some(Self::TitleMoved),
             "title_deleted" => Some(Self::TitleDeleted),
             "configuration_changed" => Some(Self::ConfigurationChanged),
@@ -5779,6 +5782,15 @@ pub struct TitleAddedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TitleUpdatedEventData {
     pub title: TitleContextSnapshot,
+}
+
+/// The operator changed or cleared the editorial decision on a movie copy.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MovieFileReviewChangedEventData {
+    pub title_name: String,
+    pub file_id: String,
+    pub previous_reason: Option<String>,
+    pub reason: Option<String>,
 }
 
 /// A lifecycle rule applied its actions to a subject and its `notify`
@@ -6721,6 +6733,7 @@ pub enum DomainEventPayload {
     TitleAdded(TitleAddedEventData),
     TitleUpdated(TitleUpdatedEventData),
     TitleRematched(TitleRematchedEventData),
+    MovieFileReviewChanged(MovieFileReviewChangedEventData),
     TitleMoved(TitleMovedEventData),
     TitleDeleted(TitleDeletedEventData),
     ConfigurationChanged(ConfigurationChangedEventData),
@@ -6806,6 +6819,7 @@ impl DomainEventPayload {
             Self::TitleAdded(_) => DomainEventType::TitleAdded,
             Self::TitleUpdated(_) => DomainEventType::TitleUpdated,
             Self::TitleRematched(_) => DomainEventType::TitleRematched,
+            Self::MovieFileReviewChanged(_) => DomainEventType::MovieFileReviewChanged,
             Self::TitleMoved(_) => DomainEventType::TitleMoved,
             Self::TitleDeleted(_) => DomainEventType::TitleDeleted,
             Self::ConfigurationChanged(_) => DomainEventType::ConfigurationChanged,

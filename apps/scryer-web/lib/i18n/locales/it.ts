@@ -19,6 +19,15 @@ const it: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Richieste simultanee",
   "acquisitionSources.budget": "{{count}} ogni {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} alla volta",
+  "acquisitionSources.test": "Verifica",
+  "acquisitionSources.testReachable": "Connesso",
+  "acquisitionSources.testCredentialRejected": "Credenziale rifiutata",
+  "acquisitionSources.testUnreachable": "Nessuna risposta",
+  "acquisitionSources.testInvalidResponse": "Risposta non valida",
+  "acquisitionSources.testRateLimited": "Limite raggiunto",
+  "acquisitionSources.testAnnouncement":
+    "Verifica della connessione per {{name}}. {{result}}",
+  "acquisitionSources.testError": "Impossibile verificare la connessione.",
   "acquisitionSources.lastTest": "Ultimo test",
   "acquisitionSources.untested": "Nessun test registrato",
   "acquisitionSources.problem": "Problema",
@@ -54,6 +63,10 @@ const it: LocaleDictionary = {
     "Usa limiti positivi e imposta insieme il limite di richieste e la finestra temporale.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Indica da 2 a 100 fonti distinte.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "È già in corso una verifica della connessione per questa fonte.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "La verifica della connessione non è terminata in tempo.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Controlla il nome, l’indirizzo, le credenziali e il client di download dell’indicizzatore.",
   "settings.defaultMonitorType": "Monitoraggio predefinito per i nuovi titoli",
@@ -10475,6 +10488,9 @@ const it: LocaleDictionary = {
     "Il formato di esportazione o il filtro non è valido.",
   "missingInventory.cursorInvalid":
     "La pagina non è più valida. Torna alla prima pagina.",
+  "missingInventory.priorityBatchSize": "Seleziona da 1 a 100 film o episodi.",
+  "missingInventory.reviewFileInvalid":
+    "Questo file non è una copia disponibile del film.",
   "missingInventory.scopeNotFound":
     "Il titolo o la raccolta non è stato trovato.",
   "wanted.tabWanted": "Elementi ricercati",
@@ -14453,8 +14469,6 @@ const it: LocaleDictionary = {
     "La libreria indicata da questo spostamento non esiste.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "La cartella radice indicata da questo spostamento non è una radice di libreria configurata.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Le azioni sulle etichette dei file sono disponibili solo in anteprima.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Il file non appartiene ai file attivi dell’elemento valutato.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

@@ -19,6 +19,11 @@ pub const INVALID_ORDER: &str = "ACQUISITION_SOURCE_INVALID_ORDER";
 /// The configuration failed local validation.
 pub const INVALID_CONFIGURATION: &str = "ACQUISITION_SOURCE_INVALID_CONFIGURATION";
 
+/// Another explicit test is running for this source.
+pub const TEST_IN_PROGRESS: &str = "ACQUISITION_SOURCE_TEST_IN_PROGRESS";
+/// The total time allowed to finish recording the diagnosis elapsed.
+pub const TEST_DEADLINE: &str = "ACQUISITION_SOURCE_TEST_DEADLINE";
+
 pub const ALL: &[&str] = &[
     NOT_FOUND,
     INDEXER_MISSING,
@@ -29,6 +34,8 @@ pub const ALL: &[&str] = &[
     INVALID_LIMITS,
     INVALID_ORDER,
     INVALID_CONFIGURATION,
+    TEST_IN_PROGRESS,
+    TEST_DEADLINE,
 ];
 
 pub fn not_found() -> AppError {
@@ -49,6 +56,20 @@ pub fn stale() -> AppError {
 
 pub fn invalid_configuration() -> AppError {
     AppError::validation_refused(INVALID_CONFIGURATION, "Check the indexer configuration")
+}
+
+pub fn test_in_progress() -> AppError {
+    AppError::validation_refused(
+        TEST_IN_PROGRESS,
+        "A connection test is already running for this source",
+    )
+}
+
+pub fn test_deadline() -> AppError {
+    AppError::validation_refused(
+        TEST_DEADLINE,
+        "The connection test could not finish in time",
+    )
 }
 
 #[cfg(test)]

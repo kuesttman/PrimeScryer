@@ -18,6 +18,16 @@ const da: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Samtidige forespørgsler",
   "acquisitionSources.budget": "{{count}} pr. {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} ad gangen",
+  "acquisitionSources.test": "Test",
+  "acquisitionSources.testReachable": "Forbundet",
+  "acquisitionSources.testCredentialRejected":
+    "Legitimationsoplysninger afvist",
+  "acquisitionSources.testUnreachable": "Intet svar",
+  "acquisitionSources.testInvalidResponse": "Ugyldigt svar",
+  "acquisitionSources.testRateLimited": "Grænsen er nået",
+  "acquisitionSources.testAnnouncement":
+    "Forbindelsestest for {{name}}. {{result}}",
+  "acquisitionSources.testError": "Forbindelsen kunne ikke testes.",
   "acquisitionSources.lastTest": "Seneste test",
   "acquisitionSources.untested": "Ingen test registreret",
   "acquisitionSources.problem": "Problem",
@@ -52,6 +62,10 @@ const da: LocaleDictionary = {
     "Brug positive grænser, og angiv anmodningsgrænsen og tidsvinduet sammen.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Angiv 2 til 100 forskellige kilder.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "En forbindelsestest er allerede i gang for denne kilde.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Forbindelsestesten blev ikke færdig i tide.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Kontrollér indekseringstjenestens navn, adresse, legitimationsoplysninger og downloadklient.",
   "settings.defaultMonitorType": "Standardovervågning for nye titler",
@@ -10484,6 +10498,10 @@ const da: LocaleDictionary = {
     "Eksportformatet eller filteret er ugyldigt.",
   "missingInventory.cursorInvalid":
     "Siden er ikke længere gyldig. Gå tilbage til første side.",
+  "missingInventory.priorityBatchSize":
+    "Vælg mellem 1 og 100 film eller afsnit.",
+  "missingInventory.reviewFileInvalid":
+    "Denne fil er ikke en tilgængelig kopi af filmen.",
   "missingInventory.scopeNotFound": "Titlen eller samlingen blev ikke fundet.",
   "wanted.tabWanted": "Ønskede elementer",
   "wanted.tabCutoff": "Kvalitetsgrænse ikke nået",
@@ -14622,8 +14640,6 @@ const da: LocaleDictionary = {
     "Det bibliotek, denne flytning angiver, findes ikke.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Den rodmappe, denne flytning angiver, er ikke en konfigureret biblioteksrod.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Handlinger med filtags er kun tilgængelige i forhåndsvisningen.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Filen er ikke blandt de aktuelle filer for det element, der evalueres.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

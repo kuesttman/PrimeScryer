@@ -3,6 +3,18 @@ import type {
   SourceRevision,
 } from "../utils/acquisition-sources.ts";
 
+export type AcquisitionSourceTestStatus =
+  | "REACHABLE"
+  | "CREDENTIAL_REJECTED"
+  | "UNREACHABLE"
+  | "INVALID_RESPONSE"
+  | "RATE_LIMITED";
+
+export type AcquisitionSourceTest = {
+  status: AcquisitionSourceTestStatus;
+  testedAt: string;
+};
+
 export type AcquisitionSourceRow = SourceRevision & {
   kind: SourceKind;
   nativeRef: string;
@@ -12,8 +24,7 @@ export type AcquisitionSourceRow = SourceRevision & {
   windowSeconds: number | null;
   maxInFlight: number | null;
   downloadClientId: string | null;
-  testedAt: string | null;
-  testReason: string | null;
+  lastTest: AcquisitionSourceTest | null;
   reason: string | null;
 };
 
@@ -23,7 +34,8 @@ export const acquisitionSourcesQuery = `query SettingsAcquisitionSources($first:
   acquisitionSources(first: $first, offset: $offset) {
     nodes {
       id revision kind nativeRef name enabled requestLimit windowSeconds
-      maxInFlight downloadClientId testedAt testReason reason
+      maxInFlight downloadClientId reason
+      lastTest { status testedAt }
     }
   }
 }`;
@@ -62,6 +74,10 @@ export const updateAcquisitionSourceMutation = `mutation UpdateSource($id: ID!, 
 
 export const setAcquisitionSourceEnabledMutation = `mutation SetSourceEnabled($id: ID!, $enabled: Boolean!) {
   setAcquisitionSourceEnabled(id: $id, enabled: $enabled) { id }
+}`;
+
+export const testAcquisitionSourceMutation = `mutation TestSource($id: ID!) {
+  testAcquisitionSource(id: $id) { status }
 }`;
 
 export const reorderAcquisitionSourcesMutation = `mutation ReorderSources($order: [AcquisitionSourceRevisionInput!]!) {

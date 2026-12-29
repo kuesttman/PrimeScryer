@@ -17,6 +17,14 @@ const zh_CN: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "并发请求数",
   "acquisitionSources.budget": "每 {{seconds}} 秒 {{count}} 次",
   "acquisitionSources.concurrent": "同时 {{count}} 次",
+  "acquisitionSources.test": "测试",
+  "acquisitionSources.testReachable": "连接成功",
+  "acquisitionSources.testCredentialRejected": "凭据被拒绝",
+  "acquisitionSources.testUnreachable": "无响应",
+  "acquisitionSources.testInvalidResponse": "响应无效",
+  "acquisitionSources.testRateLimited": "已达上限",
+  "acquisitionSources.testAnnouncement": "{{name}} 的连接测试。{{result}}",
+  "acquisitionSources.testError": "无法测试连接。",
   "acquisitionSources.lastTest": "上次测试",
   "acquisitionSources.untested": "无测试记录",
   "acquisitionSources.problem": "问题",
@@ -47,6 +55,10 @@ const zh_CN: LocaleDictionary = {
     "请使用正数，并同时设置请求上限和时间窗口。",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "请指定 2 到 100 个不同的来源。",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "此来源的连接测试正在进行。",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "连接测试未能在规定时间内完成。",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "请检查索引器的名称、地址、凭据和下载客户端。",
   "settings.defaultMonitorType": "新作品的默认监控方式",
@@ -9226,6 +9238,8 @@ const zh_CN: LocaleDictionary = {
   "missingInventory.exportFailed": "无法完成导出。",
   "missingInventory.exportInvalid": "导出格式或筛选条件无效。",
   "missingInventory.cursorInvalid": "此页已失效，请返回第一页。",
+  "missingInventory.priorityBatchSize": "请选择 1 至 100 部电影或集。",
+  "missingInventory.reviewFileInvalid": "此文件不是该电影的可用副本。",
   "missingInventory.scopeNotFound": "未找到该作品或合集。",
   "wanted.tabWanted": "想要的项目",
   "wanted.tabCutoff": "未达阈值",
@@ -12787,8 +12801,6 @@ const zh_CN: LocaleDictionary = {
   "error.reason.LIFECYCLE_MOVE_LIBRARY_NOT_FOUND": "此移动指定的媒体库不存在。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "此移动指定的根文件夹不是已设置的媒体库根目录。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "文件标签操作仅可在预览中使用。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "此文件不在被评估项目的有效文件中。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

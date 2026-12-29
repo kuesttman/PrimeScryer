@@ -1209,6 +1209,14 @@ mod tests {
                 tmdb_id: None,
                 source: "manual".to_string(),
             }),
+            DomainEventPayload::MovieFileReviewChanged(
+                scryer_domain::MovieFileReviewChangedEventData {
+                    title_name: "Example".into(),
+                    file_id: "file-1".into(),
+                    previous_reason: None,
+                    reason: Some("CUT_CONFIRMED".into()),
+                },
+            ),
             DomainEventPayload::TitleDeleted(TitleDeletedEventData {
                 title: title.clone(),
                 deleted_paths: Vec::new(),

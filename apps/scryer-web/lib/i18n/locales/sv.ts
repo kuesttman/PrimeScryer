@@ -18,6 +18,15 @@ const sv: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Samtidiga förfrågningar",
   "acquisitionSources.budget": "{{count}} per {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} åt gången",
+  "acquisitionSources.test": "Testa",
+  "acquisitionSources.testReachable": "Ansluten",
+  "acquisitionSources.testCredentialRejected": "Inloggningsuppgifter avvisade",
+  "acquisitionSources.testUnreachable": "Inget svar",
+  "acquisitionSources.testInvalidResponse": "Ogiltigt svar",
+  "acquisitionSources.testRateLimited": "Gränsen har nåtts",
+  "acquisitionSources.testAnnouncement":
+    "Anslutningstest för {{name}}. {{result}}",
+  "acquisitionSources.testError": "Det gick inte att testa anslutningen.",
   "acquisitionSources.lastTest": "Senaste test",
   "acquisitionSources.untested": "Inget test registrerat",
   "acquisitionSources.problem": "Problem",
@@ -52,6 +61,10 @@ const sv: LocaleDictionary = {
     "Använd positiva gränsvärden och ange gränsen för förfrågningar och tidsfönstret tillsammans.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Ange 2 till 100 olika källor.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Ett anslutningstest pågår redan för den här källan.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Anslutningstestet blev inte klart i tid.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Kontrollera indexerarens namn, adress, inloggningsuppgifter och nedladdningsklient.",
   "settings.defaultMonitorType": "Standardbevakning för nya titlar",
@@ -10501,6 +10514,10 @@ const sv: LocaleDictionary = {
   "missingInventory.exportInvalid": "Exportformatet eller filtret är ogiltigt.",
   "missingInventory.cursorInvalid":
     "Sidan är inte längre giltig. Gå tillbaka till första sidan.",
+  "missingInventory.priorityBatchSize":
+    "Välj mellan 1 och 100 filmer eller avsnitt.",
+  "missingInventory.reviewFileInvalid":
+    "Den här filen är inte en tillgänglig kopia av filmen.",
   "missingInventory.scopeNotFound": "Titeln eller samlingen hittades inte.",
   "wanted.tabWanted": "Önskade objekt",
   "wanted.tabCutoff": "Gräns ej uppnådd",
@@ -14678,8 +14695,6 @@ const sv: LocaleDictionary = {
     "Biblioteket som flytten anger finns inte.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Rotmappen som flytten anger är ingen konfigurerad biblioteksrot.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Åtgärder för filtaggar är bara tillgängliga i förhandsvisningen.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Filen ingår inte bland de aktuella filerna för objektet som utvärderas.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

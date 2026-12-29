@@ -18,6 +18,15 @@ const fi: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Samanaikaiset pyynnöt",
   "acquisitionSources.budget": "{{count}} / {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} kerralla",
+  "acquisitionSources.test": "Testaa",
+  "acquisitionSources.testReachable": "Yhdistetty",
+  "acquisitionSources.testCredentialRejected": "Tunniste hylätty",
+  "acquisitionSources.testUnreachable": "Ei vastausta",
+  "acquisitionSources.testInvalidResponse": "Virheellinen vastaus",
+  "acquisitionSources.testRateLimited": "Raja saavutettu",
+  "acquisitionSources.testAnnouncement":
+    "Lähteen {{name}} yhteystesti. {{result}}",
+  "acquisitionSources.testError": "Yhteyttä ei voitu testata.",
   "acquisitionSources.lastTest": "Viimeisin testi",
   "acquisitionSources.untested": "Testiä ei ole kirjattu",
   "acquisitionSources.problem": "Ongelma",
@@ -50,6 +59,10 @@ const fi: LocaleDictionary = {
   "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
     "Käytä positiivisia rajoja ja määritä pyyntökatto sekä aikaikkuna yhdessä.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER": "Anna 2–100 eri lähdettä.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Tämän lähteen yhteystesti on jo käynnissä.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Yhteystesti ei valmistunut määräajassa.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Tarkista indeksoijan nimi, osoite, tunnistetiedot ja latausohjelma.",
   "settings.defaultMonitorType": "Uusien nimikkeiden oletusvalvonta",
@@ -10435,6 +10448,9 @@ const fi: LocaleDictionary = {
   "missingInventory.exportInvalid": "Vientimuoto tai suodatin ei kelpaa.",
   "missingInventory.cursorInvalid":
     "Sivu ei ole enää kelvollinen. Palaa ensimmäiselle sivulle.",
+  "missingInventory.priorityBatchSize": "Valitse 1–100 elokuvaa tai jaksoa.",
+  "missingInventory.reviewFileInvalid":
+    "Tämä tiedosto ei ole elokuvan käytettävissä oleva kopio.",
   "missingInventory.scopeNotFound": "Nimikettä tai kokoelmaa ei löytynyt.",
   "wanted.tabWanted": "Halutut kohteet",
   "wanted.tabCutoff": "Raja-arvo saavuttamatta",
@@ -14574,8 +14590,6 @@ const fi: LocaleDictionary = {
     "Tämän siirron nimeämää kirjastoa ei ole olemassa.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Tämän siirron nimeämä juurikansio ei ole määritetty kirjaston juuri.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Tiedostotunnisteiden toiminnot ovat käytettävissä vain esikatselussa.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Tiedosto ei kuulu arvioitavan kohteen nykyisiin tiedostoihin.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

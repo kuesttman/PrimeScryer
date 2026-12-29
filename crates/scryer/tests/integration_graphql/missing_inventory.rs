@@ -13,6 +13,7 @@ use scryer_application::{AppUseCase, LibraryFile, LibraryFileBatchReceiver, Libr
 use scryer_infrastructure_library::drive_connections::{
     DriveConnectionStore, KeyedDriveSecretCipher,
 };
+use scryer_infrastructure_sql::runtime::{SqlRuntime, StoreDatastore};
 use std::{
     future::{Future, poll_fn},
     sync::{
@@ -454,6 +455,56 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
         updated["data"]["missingLibraryTitles"]["totals"]["episodes"],
         4
     );
+    let media_dir = tempfile::tempdir().unwrap();
+    let movie_copy = media_dir.path().join("copy.mkv");
+    let neighbor = media_dir.path().join("another-title.mkv");
+    std::fs::write(&movie_copy, b"synthetic movie copy").unwrap();
+    std::fs::write(&neighbor, b"synthetic neighbor").unwrap();
+    sqlx::query("UPDATE media_files SET file_path = ? WHERE id = 'additional'")
+        .bind(movie_copy.to_str().unwrap())
+        .execute(db)
+        .await
+        .unwrap();
+    sqlx::raw_sql(
+        "CREATE TRIGGER reject_media_updates BEFORE UPDATE ON media_files
+         BEGIN SELECT RAISE(ABORT, 'editorial decisions must not update media'); END;
+         CREATE TRIGGER reject_media_deletes BEFORE DELETE ON media_files
+         BEGIN SELECT RAISE(ABORT, 'editorial decisions must not delete media'); END;",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+    // Restore the episode gap for the editorial fixture.
+    sqlx::query("DELETE FROM file_episode_map WHERE file_id = 'segment' AND episode_id = 'e2'")
+        .execute(db)
+        .await
+        .unwrap();
+    assert_missing_inventory_editorial_decisions(&ctx.schema, &ctx.app, &admin, async {
+        sqlx::raw_sql("DROP TRIGGER reject_media_deletes")
+            .execute(db)
+            .await
+            .unwrap();
+        assert_eq!(
+            sqlx::query("DELETE FROM media_files WHERE id = 'additional'")
+                .execute(db)
+                .await
+                .unwrap()
+                .rows_affected(),
+            1
+        );
+    })
+    .await;
+    assert_eq!(std::fs::read(&movie_copy).unwrap(), b"synthetic movie copy");
+    assert_eq!(std::fs::read(&neighbor).unwrap(), b"synthetic neighbor");
+    assert_eq!(std::fs::read_dir(media_dir.path()).unwrap().count(), 2);
+    let review_audit: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM domain_events
+         WHERE title_id = 'present' AND event_type = 'movie_file_review_changed'",
+    )
+    .fetch_one(db)
+    .await
+    .unwrap();
+    assert_eq!(review_audit, 5);
     let created: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM wanted_items")
         .fetch_one(db)
         .await
@@ -469,6 +520,396 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     for (server, before) in watched.into_iter().zip(requests_before) {
         assert_eq!(server.received_requests().await.unwrap().len(), before);
     }
+}
+
+#[tokio::test]
+async fn missing_inventory_editorial_validates_batch_access_and_keeps_another_copy_present() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let db = ctx.db.pool();
+    sqlx::raw_sql(CATALOG).execute(db).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, role, scan_status, created_at)
+         VALUES ('second', 'present', '/synthetic/second.mkv', 1, 'primary', 'imported', '2020-01-01')",
+    ).execute(db).await.unwrap();
+    let mark = r#"mutation($id: ID!) {
+        setMissingMovieFileReview(titleId: "present", fileId: $id, reason: CAM_REJECTED)
+    }"#;
+    let mut librarian = admin.clone();
+    librarian.authorization = UserAuthorization {
+        app: AppPermissionMask::NONE,
+        libraries: HashMap::from([(
+            "movie_default_library".into(),
+            LibraryPermissionMask::from_permission(LibraryPermission::ManageLibrary),
+        )]),
+        loaded: true,
+        ..Default::default()
+    };
+    let forbidden =
+        inventory_query(&ctx.schema, &librarian, mark, json!({"id": "additional"})).await;
+    assert_eq!(
+        forbidden["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_LIBRARY_ACCESS_DENIED"
+    );
+    let invalid = inventory_query(&ctx.schema, &admin, mark, json!({"id": "trash"})).await;
+    assert_eq!(
+        invalid["errors"][0]["extensions"]["reason"],
+        "MISSING_INVENTORY_REVIEW_FILE_INVALID"
+    );
+
+    let batch = r#"mutation($targets: [MissingInventoryPriorityTargetInput!]!) {
+        setMissingInventoryPriority(targets: $targets, priority: HIGH)
+    }"#;
+    let denied = inventory_query(
+        &ctx.schema,
+        &librarian,
+        batch,
+        json!({"targets": [{"titleId": "film"}]}),
+    )
+    .await;
+    assert_eq!(
+        denied["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_LIBRARY_ACCESS_DENIED"
+    );
+    let oversized = vec![json!({"titleId": "film"}); 101];
+    let body = inventory_query(&ctx.schema, &admin, batch, json!({"targets": oversized})).await;
+    assert_eq!(
+        body["errors"][0]["extensions"]["reason"],
+        "MISSING_INVENTORY_PRIORITY_BATCH_SIZE"
+    );
+    let body = inventory_query(
+        &ctx.schema,
+        &admin,
+        batch,
+        json!({"targets": [
+            {"titleId": "film"}, {"titleId": "show", "episodeId": "ae1"}
+        ]}),
+    )
+    .await;
+    assert_eq!(
+        body["errors"][0]["extensions"]["reason"],
+        "MISSING_INVENTORY_SCOPE_NOT_FOUND"
+    );
+    let marks: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_missing_priorities")
+        .fetch_one(db)
+        .await
+        .unwrap();
+    assert_eq!(marks, 0);
+
+    let query = r#"{
+        missingLibraryTitles(filter: {facets: [MOVIE]}) { items { id } totals { movies } }
+        missingLibraryMovieFileReviews(titleId: "present") { items { fileId } }
+    }"#;
+    for (file, count) in [("additional", 1), ("second", 2)] {
+        let body = inventory_query(&ctx.schema, &admin, mark, json!({"id": file})).await;
+        assert_no_errors(&body);
+        let body = inventory_query(&ctx.schema, &librarian, query, json!({})).await;
+        assert_no_errors(&body);
+        assert_eq!(
+            body["data"]["missingLibraryTitles"]["totals"]["movies"],
+            count
+        );
+    }
+    sqlx::raw_sql(
+        "DELETE FROM media_files WHERE id = 'additional';
+         INSERT INTO media_files (id, title_id, file_path, size_bytes, role, scan_status, created_at)
+         VALUES ('replacement', 'present', '/synthetic/replacement.mkv', 1, 'additional', 'imported', '2020-01-01')",
+    ).execute(db).await.unwrap();
+    let resolved = inventory_query(&ctx.schema, &librarian, query, json!({})).await;
+    assert_no_errors(&resolved);
+    assert_eq!(
+        resolved["data"]["missingLibraryTitles"]["totals"]["movies"],
+        1
+    );
+    assert_eq!(
+        resolved["data"]["missingLibraryMovieFileReviews"]["items"],
+        json!([
+            {"fileId": "second"}
+        ])
+    );
+}
+
+#[tokio::test]
+async fn missing_inventory_review_expires_when_a_scan_changes_the_size_at_the_same_path() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    sqlx::raw_sql(CATALOG).execute(ctx.db.pool()).await.unwrap();
+    assert_review_expires_on_size_change(&ctx.schema, &ctx.app, &admin, ctx.db.datastore()).await;
+}
+
+async fn assert_review_expires_on_size_change(
+    schema: &scryer_interface::ApiSchema,
+    app: &AppUseCase,
+    actor: &User,
+    datastore: StoreDatastore,
+) {
+    let media_files = MediaFileStore::new(datastore.clone());
+    let mut scan = InsertMediaFileInput {
+        title_id: "present".into(),
+        file_path: "/synthetic/present.mkv".into(),
+        size_bytes: 4_000_000_000,
+        role: MediaFileRole::Additional,
+        ..Default::default()
+    };
+    let mark = r#"mutation($reason: MissingMovieFileReviewReason) {
+        setMissingMovieFileReview(titleId: "present", fileId: "additional", reason: $reason)
+    }"#;
+    let inventory = r#"{
+        missingLibraryTitles(filter: {facets: [MOVIE]}) { items { id } totals { movies } }
+        missingLibraryMovieFileReviews(titleId: "present") { items { fileId reason } }
+    }"#;
+
+    for (reason, rejected) in [("CAM_REJECTED", true), ("CUT_CONFIRMED", false)] {
+        for review_visible in [true, false, true] {
+            if review_visible {
+                let body = inventory_query(schema, actor, mark, json!({"reason": reason})).await;
+                assert_no_errors(&body);
+                assert_eq!(body["data"]["setMissingMovieFileReview"], true);
+            } else {
+                assert_eq!(
+                    media_files
+                        .insert_scanned_media_file(&scan)
+                        .await
+                        .unwrap()
+                        .unwrap()
+                        .id,
+                    "additional"
+                );
+                scan.size_bytes += 1;
+                let retained = SqlRuntime::fetch_optional(
+                    datastore.read_exec(),
+                    "SELECT 1 AS present FROM ps_missing_movie_file_reviews
+                     WHERE title_id = 'present' AND file_id = 'additional'",
+                    &[],
+                )
+                .await
+                .unwrap();
+                assert!(retained.is_some());
+            }
+
+            let body = inventory_query(schema, actor, inventory, json!({})).await;
+            assert_no_errors(&body);
+            let page = &body["data"]["missingLibraryTitles"];
+            let missing = rejected && review_visible;
+            assert_eq!(page["totals"]["movies"], 1 + i64::from(missing));
+            assert_eq!(
+                page["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|row| row["id"] == "present"),
+                missing
+            );
+            let reviews = if review_visible {
+                json!([{"fileId": "additional", "reason": reason}])
+            } else {
+                json!([])
+            };
+            assert_eq!(
+                body["data"]["missingLibraryMovieFileReviews"]["items"],
+                reviews
+            );
+            let mut export = app
+                .missing_inventory_export(
+                    actor,
+                    Filter {
+                        facets: vec![MediaFacet::Movie],
+                        ..Default::default()
+                    },
+                    ExportFormat::Csv,
+                )
+                .await
+                .unwrap();
+            let exported = export.next_page().await.unwrap();
+            assert_eq!(exported.iter().any(|row| row.id == "present"), missing);
+        }
+
+        let unchanged = inventory_query(schema, actor, mark, json!({"reason": reason})).await;
+        assert_no_errors(&unchanged);
+        assert_eq!(unchanged["data"]["setMissingMovieFileReview"], false);
+    }
+    let cleared = inventory_query(schema, actor, mark, json!({"reason": null})).await;
+    assert_no_errors(&cleared);
+    assert_eq!(cleared["data"]["setMissingMovieFileReview"], true);
+}
+
+async fn assert_missing_inventory_editorial_decisions(
+    schema: &scryer_interface::ApiSchema,
+    app: &AppUseCase,
+    actor: &User,
+    remove_copy: impl Future<Output = ()>,
+) {
+    let mark = r#"mutation($reason: MissingMovieFileReviewReason) {
+        setMissingMovieFileReview(titleId: "present", fileId: "additional", reason: $reason)
+    }"#;
+    let inventory = r#"{
+        missingLibraryTitles(filter: {facets: [MOVIE]}) {
+            items { id priority }
+            totals { titles movies }
+        }
+    }"#;
+    let prioritize = r#"mutation($priority: MissingInventoryPriority!) {
+        setMissingInventoryPriority(targets: [
+            {titleId: "present"}, {titleId: "show", episodeId: "e2"},
+            {titleId: "anime", episodeId: "ae2"}
+        ], priority: $priority)
+    }"#;
+    for (reason, missing) in [("CUT_CONFIRMED", false), ("CAM_REJECTED", true)] {
+        let body = inventory_query(schema, actor, mark, json!({"reason": reason})).await;
+        assert_no_errors(&body);
+        let reviews = inventory_query(
+            schema,
+            actor,
+            r#"{ missingLibraryMovieFileReviews(titleId: "present") {
+                items { fileId reason replacementPriority }
+            } }"#,
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&reviews);
+        assert_eq!(
+            reviews["data"]["missingLibraryMovieFileReviews"]["items"],
+            json!([
+                {"fileId": "additional", "reason": reason, "replacementPriority": !missing}
+            ])
+        );
+        let page = inventory_query(schema, actor, inventory, json!({})).await;
+        assert_no_errors(&page);
+        assert_eq!(
+            page["data"]["missingLibraryTitles"]["totals"]["movies"],
+            1 + i64::from(missing)
+        );
+        for format in [ExportFormat::M3u, ExportFormat::Csv] {
+            let mut reader = app
+                .missing_inventory_export(
+                    actor,
+                    Filter {
+                        facets: vec![MediaFacet::Movie],
+                        ..Default::default()
+                    },
+                    format,
+                )
+                .await
+                .unwrap();
+            let exported = reader.next_page().await.unwrap();
+            assert_eq!(exported.iter().any(|row| row.id == "present"), missing);
+        }
+    }
+
+    let body = inventory_query(schema, actor, prioritize, json!({"priority": "HIGH"})).await;
+    assert_no_errors(&body);
+    assert_eq!(body["data"]["setMissingInventoryPriority"], 3);
+    let page_query = r#"query($cursor: String) {
+        missingLibraryTitles(filter: {facets: [MOVIE]}, first: 1, after: $cursor) {
+            items { id priority }
+            pageInfo { endCursor hasNextPage }
+        }
+    }"#;
+    let first = inventory_query(schema, actor, page_query, json!({})).await;
+    assert_no_errors(&first);
+    let first = &first["data"]["missingLibraryTitles"];
+    assert_eq!(
+        first["items"],
+        json!([{"id": "present", "priority": "HIGH"}])
+    );
+    assert_eq!(first["pageInfo"]["hasNextPage"], true);
+    let second = inventory_query(
+        schema,
+        actor,
+        page_query,
+        json!({
+            "cursor": first["pageInfo"]["endCursor"]
+        }),
+    )
+    .await;
+    assert_no_errors(&second);
+    assert_eq!(
+        second["data"]["missingLibraryTitles"]["items"],
+        json!([
+            {"id": "film", "priority": "NORMAL"}
+        ])
+    );
+
+    let episode = inventory_query(
+        schema,
+        actor,
+        r#"{ missingLibraryEpisodes(titleId: "show", collectionId: "s1") {
+            items { id priority }
+        } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&episode);
+    assert_eq!(
+        episode["data"]["missingLibraryEpisodes"]["items"],
+        json!([
+            {"id": "e2", "priority": "HIGH"}
+        ])
+    );
+    let anime_page = r#"query($after: String) {
+        missingLibraryEpisodes(titleId: "anime", collectionId: "a1", first: 1, after: $after) {
+            items { id priority }
+            pageInfo { endCursor hasNextPage }
+        }
+    }"#;
+    let high = inventory_query(schema, actor, anime_page, json!({})).await;
+    assert_no_errors(&high);
+    let high = &high["data"]["missingLibraryEpisodes"];
+    assert_eq!(high["items"], json!([{"id": "ae2", "priority": "HIGH"}]));
+    assert_eq!(high["pageInfo"]["hasNextPage"], true);
+    let next = inventory_query(
+        schema,
+        actor,
+        anime_page,
+        json!({
+            "after": high["pageInfo"]["endCursor"]
+        }),
+    )
+    .await;
+    assert_no_errors(&next);
+    assert_eq!(
+        next["data"]["missingLibraryEpisodes"]["items"],
+        json!([
+            {"id": "ae1", "priority": "NORMAL"}
+        ])
+    );
+
+    let body = inventory_query(schema, actor, prioritize, json!({"priority": "NORMAL"})).await;
+    assert_no_errors(&body);
+    assert_eq!(body["data"]["setMissingInventoryPriority"], 3);
+    let body = inventory_query(schema, actor, mark, json!({})).await;
+    assert_no_errors(&body);
+    assert_eq!(
+        inventory_query(schema, actor, inventory, json!({})).await["data"]["missingLibraryTitles"]
+            ["totals"]["movies"],
+        1
+    );
+    let body = inventory_query(schema, actor, mark, json!({"reason": "CAM_REJECTED"})).await;
+    assert_no_errors(&body);
+
+    remove_copy.await;
+    assert_eq!(
+        inventory_query(schema, actor, inventory, json!({})).await["data"]["missingLibraryTitles"]
+            ["totals"]["movies"],
+        2
+    );
+    let outstanding = inventory_query(
+        schema,
+        actor,
+        r#"{ missingLibraryMovieFileReviews(titleId: "present") {
+            items { fileId reason }
+        } }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&outstanding);
+    assert_eq!(
+        outstanding["data"]["missingLibraryMovieFileReviews"]["items"],
+        json!([{"fileId": "additional", "reason": "CAM_REJECTED"}])
+    );
+    let body = inventory_query(schema, actor, mark, json!({})).await;
+    assert_no_errors(&body);
+    assert_eq!(body["data"]["setMissingMovieFileReview"], true);
 }
 
 async fn assert_export_pagination(app: &AppUseCase, actor: &scryer_domain::User) {
@@ -950,6 +1391,103 @@ async fn assert_inventory_pagination(schema: &scryer_interface::ApiSchema, actor
     assert_eq!(body["data"]["missingLibraryEpisodes"]["items"], json!([]));
 }
 
+const PRIORITY_CURSOR_CATALOG: &str = "
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, status, created_at,
+                        catalog_sort_key, catalog_name_tie_key)
+    SELECT 'cursor-' || l.facet || n.i, 'Cursor ' || n.i, l.facet, l.id,
+           'canonical_root_for_' || l.id, 'active', '2020-01-01', 'cursor ' || n.i, 'Cursor ' || n.i
+      FROM libraries l CROSS JOIN (SELECT 1 AS i UNION ALL SELECT 2 UNION ALL SELECT 3) n
+     WHERE l.is_default AND l.facet IN ('anime', 'series');
+    INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+    SELECT 'season-' || id, id, 'season', '1', '2020-01-01' FROM titles WHERE id LIKE 'cursor-%';
+    INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number, air_date, created_at)
+    SELECT 'ep-' || c.title_id, c.title_id, c.id, 'standard', '1', '2020-01-01', '2020-01-01'
+      FROM collections c WHERE c.title_id LIKE 'cursor-%';";
+
+async fn assert_priority_cursor_crosses_bands(schema: &scryer_interface::ApiSchema, actor: &User) {
+    let mark = inventory_query(
+        schema,
+        actor,
+        r#"mutation {
+        setMissingInventoryPriority(targets: [
+            {titleId: "cursor-anime2", episodeId: "ep-cursor-anime2"},
+            {titleId: "cursor-series2", episodeId: "ep-cursor-series2"},
+            {titleId: "cursor-series3", episodeId: "ep-cursor-series3"},
+            {titleId: "show", episodeId: "e1"}
+        ], priority: HIGH)
+    }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&mark);
+    assert_eq!(mark["data"]["setMissingInventoryPriority"], 4);
+    let query = r#"query($filter: MissingLibraryFilter!, $first: Int!, $after: String) {
+        missingLibraryTitles(filter: $filter, first: $first, after: $after) {
+            items { id priority libraryId counts { episodes wholeSeasons } }
+            pageInfo { endCursor hasNextPage }
+        }
+    }"#;
+    for gap in ["WHOLE_SEASON_MISSING", "EXACTLY_ONE_EPISODE_MISSING"] {
+        let filter =
+            json!({"gap": gap, "libraryIds": ["series_default_library", "anime_default_library"]});
+        let full = inventory_query(
+            schema,
+            actor,
+            query,
+            json!({"filter": filter, "first": 100}),
+        )
+        .await;
+        assert_no_errors(&full);
+        let expected = full["data"]["missingLibraryTitles"]["items"]
+            .as_array()
+            .unwrap();
+        let high: Vec<_> = expected
+            .iter()
+            .filter(|item| item["priority"] == "HIGH")
+            .map(|item| item["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(high, ["cursor-anime2", "cursor-series2", "cursor-series3"]);
+
+        let mut actual = Vec::new();
+        let mut after = Value::Null;
+        for _ in 0..expected.len().div_ceil(2) {
+            let page = inventory_query(
+                schema,
+                actor,
+                query,
+                json!({"filter": filter, "first": 2, "after": after}),
+            )
+            .await;
+            assert_no_errors(&page);
+            let page = &page["data"]["missingLibraryTitles"];
+            let items = page["items"].as_array().unwrap();
+            if actual.len() == 2 {
+                assert_eq!(items[0]["priority"], "HIGH");
+                assert_eq!(items[1]["priority"], "NORMAL");
+            }
+            actual.extend(items.iter().cloned());
+            assert_eq!(
+                page["pageInfo"]["hasNextPage"],
+                actual.len() < expected.len()
+            );
+            after = page["pageInfo"]["endCursor"].clone();
+        }
+        assert_eq!(&actual, expected);
+    }
+}
+
+#[tokio::test]
+async fn missing_inventory_sqlite_priority_cursor_crosses_bands() {
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    sqlx::raw_sql(CATALOG).execute(ctx.db.pool()).await.unwrap();
+    sqlx::raw_sql(PRIORITY_CURSOR_CATALOG)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    assert_priority_cursor_crosses_bands(&ctx.schema, &actor).await;
+}
+
 #[tokio::test]
 async fn missing_inventory_sqlite_paginates_catalog() {
     let ctx = TestContext::new().await;
@@ -1010,7 +1548,6 @@ async fn missing_inventory_sqlite_paginates_catalog() {
 async fn missing_inventory_postgres_matches_catalog_semantics() {
     use scryer_infrastructure_datastore::{MigrationMode, postgres, ps_migrations};
     use scryer_infrastructure_library::media::libraries::store::LibraryStore;
-    use scryer_infrastructure_sql::runtime::StoreDatastore;
 
     let Ok(url) = std::env::var("SCRYER_TEST_POSTGRES_URL") else {
         eprintln!("skipped: SCRYER_TEST_POSTGRES_URL must name an isolated test database");
@@ -1039,9 +1576,8 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
     let actor = ctx.app.find_or_create_default_user().await.unwrap();
     // The account lives in the context's own database, so load its permissions there.
     let actor = ctx.app.attach_user_authorization(actor).await.unwrap();
-    let libraries = Arc::new(LibraryStore::new(StoreDatastore::Postgres {
-        pool: pool.clone(),
-    }));
+    let datastore = StoreDatastore::Postgres { pool: pool.clone() };
+    let libraries = Arc::new(LibraryStore::new(datastore.clone()));
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_libraries(libraries));
@@ -1057,6 +1593,27 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
     let response = schema
         .execute(async_graphql::Request::new(query).data(actor.clone()))
         .await;
+    assert_missing_inventory_editorial_decisions(&schema, &app, &actor, async {
+        assert_eq!(
+            sqlx::query("DELETE FROM media_files WHERE id = 'additional'")
+                .execute(&pool)
+                .await
+                .unwrap()
+                .rows_affected(),
+            1
+        );
+    })
+    .await;
+    sqlx::query(
+        "INSERT INTO media_files
+        (id, title_id, file_path, size_bytes, role, scan_status, created_at)
+        VALUES ('additional', 'present', '/synthetic/present.mkv', 1, 'additional',
+                'review_required', '2020-01-01')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_review_expires_on_size_change(&schema, &app, &actor, datastore).await;
     sqlx::raw_sql(PAGINATION_CATALOG)
         .execute(&pool)
         .await
@@ -1079,6 +1636,11 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
         .await
         .unwrap();
     assert_export_order(&app, &actor).await;
+    sqlx::raw_sql(PRIORITY_CURSOR_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_priority_cursor_crosses_bands(&schema, &actor).await;
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(

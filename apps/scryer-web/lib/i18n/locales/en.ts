@@ -18,6 +18,15 @@ const en: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Concurrent requests",
   "acquisitionSources.budget": "{{count}} per {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} at once",
+  "acquisitionSources.test": "Test",
+  "acquisitionSources.testReachable": "Connected",
+  "acquisitionSources.testCredentialRejected": "Credential rejected",
+  "acquisitionSources.testUnreachable": "No response",
+  "acquisitionSources.testInvalidResponse": "Invalid response",
+  "acquisitionSources.testRateLimited": "Limit reached",
+  "acquisitionSources.testAnnouncement":
+    "Connection test for {{name}}. {{result}}",
+  "acquisitionSources.testError": "Could not test the connection.",
   "acquisitionSources.lastTest": "Last test",
   "acquisitionSources.untested": "No test recorded",
   "acquisitionSources.problem": "Problem",
@@ -52,6 +61,10 @@ const en: LocaleDictionary = {
     "Use positive limits and set the request limit and window together.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Supply 2 to 100 distinct sources.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "A connection test is already running for this source.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "The connection test could not finish in time.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Check the indexer name, endpoint, credentials and download client.",
   "settings.defaultMonitorType": "Default monitoring for new titles",
@@ -10269,6 +10282,10 @@ const en: LocaleDictionary = {
   "missingInventory.exportInvalid": "The export format or filter is invalid.",
   "missingInventory.cursorInvalid":
     "The page is no longer valid. Return to the first page.",
+  "missingInventory.priorityBatchSize":
+    "Select between 1 and 100 movies or episodes.",
+  "missingInventory.reviewFileInvalid":
+    "This file is not a live copy of the movie.",
   "missingInventory.scopeNotFound":
     "The title or collection could not be found.",
   "wanted.tabWanted": "Wanted Items",
@@ -14336,8 +14353,6 @@ const en: LocaleDictionary = {
     "The library this move names does not exist.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "The root folder this move names is not a configured library root.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "File tag actions are only available in preview.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "The file is outside the live files of the evaluated subject.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

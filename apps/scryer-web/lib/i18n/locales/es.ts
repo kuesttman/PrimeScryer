@@ -20,6 +20,15 @@ const es: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Solicitudes simultáneas",
   "acquisitionSources.budget": "{{count}} cada {{seconds}} s",
   "acquisitionSources.concurrent": "{{count}} a la vez",
+  "acquisitionSources.test": "Probar",
+  "acquisitionSources.testReachable": "Conexión correcta",
+  "acquisitionSources.testCredentialRejected": "Credencial rechazada",
+  "acquisitionSources.testUnreachable": "Sin respuesta",
+  "acquisitionSources.testInvalidResponse": "Respuesta no válida",
+  "acquisitionSources.testRateLimited": "Límite alcanzado",
+  "acquisitionSources.testAnnouncement":
+    "Prueba de conexión de {{name}}. {{result}}",
+  "acquisitionSources.testError": "No se pudo probar la conexión.",
   "acquisitionSources.lastTest": "Última prueba",
   "acquisitionSources.untested": "No hay pruebas registradas",
   "acquisitionSources.problem": "Problema",
@@ -54,6 +63,10 @@ const es: LocaleDictionary = {
     "Usa límites positivos y define juntos el límite de solicitudes y el intervalo.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Indica entre 2 y 100 fuentes distintas.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Ya hay una prueba de conexión en curso para esta fuente.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "La prueba de conexión no terminó a tiempo.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Comprueba el nombre, la dirección, las credenciales y el cliente de descargas del indexador.",
   "settings.defaultMonitorType":
@@ -10513,6 +10526,10 @@ const es: LocaleDictionary = {
     "El formato de exportación o el filtro no es válido.",
   "missingInventory.cursorInvalid":
     "La página ya no es válida. Vuelve a la primera página.",
+  "missingInventory.priorityBatchSize":
+    "Selecciona entre 1 y 100 películas o episodios.",
+  "missingInventory.reviewFileInvalid":
+    "Este archivo no es una copia disponible de la película.",
   "missingInventory.scopeNotFound": "No se encontró el título o la colección.",
   "wanted.tabWanted": "Elementos buscados",
   "wanted.tabCutoff": "Límite no alcanzado",
@@ -14507,8 +14524,6 @@ const es: LocaleDictionary = {
     "La biblioteca que indica este movimiento no existe.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "La carpeta raíz que indica este movimiento no es una raíz de biblioteca configurada.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Las acciones de etiquetas de archivos solo están disponibles en la vista previa.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "El archivo no pertenece a los archivos vigentes del elemento evaluado.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

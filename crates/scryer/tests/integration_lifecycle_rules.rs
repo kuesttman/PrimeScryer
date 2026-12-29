@@ -922,6 +922,612 @@ const FILE_TAG_SOURCE: &str = r#"mark_file_tags contains {
     "measure": "video_height", "threshold": "720",
 } if { some file in input.facts.files }"#;
 
+async fn seed_low_file(ctx: &TestContext, title: &str, file: &str) {
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, scan_status, video_height)
+         VALUES (?, ?, ?, 1, '2026-01-01T00:00:00Z', 'scanned', 719)",
+    )
+    .bind(file)
+    .bind(title)
+    .bind(format!("/synthetic/{file}.mkv"))
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+}
+
+async fn seed_file_tag_walk_pages(ctx: &TestContext) {
+    seed_title(ctx, "aa-first", "Synthetic First", true).await;
+    seed_title(ctx, "zz-last", "Synthetic Last", true).await;
+    sqlx::query(
+        "WITH RECURSIVE fixtures(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM fixtures WHERE n < 200)
+         INSERT INTO titles (id, name, facet, library_id, root_folder_id, created_at)
+         SELECT printf('page-fixture-%03d', n), 'Synthetic Page', facet, library_id,
+                root_folder_id, created_at
+         FROM fixtures CROSS JOIN titles WHERE titles.id = 'aa-first'",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+}
+
+async fn link_file_tag_episode(ctx: &TestContext, title: &str, file: &str, episode: &str) {
+    sqlx::query("UPDATE titles SET facet = 'series', library_id = ? WHERE id = ?")
+        .bind(scryer_domain::default_library_id_for_facet(
+            &MediaFacet::Series,
+        ))
+        .bind(title)
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+         VALUES (?, ?, 'standard', 1, 1, '2026-01-01T00:00:00Z')",
+    )
+    .bind(episode)
+    .bind(title)
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO file_episode_map (file_id, episode_id) VALUES (?, ?)")
+        .bind(file)
+        .bind(episode)
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+}
+
+async fn file_tag_walk_cursor(ctx: &TestContext, rule: &str) -> Option<String> {
+    sqlx::query_scalar(
+        "SELECT cursor FROM ps_file_tag_rule_work WHERE rule_id = ? AND facet = 'evaluation'",
+    )
+    .bind(rule)
+    .fetch_optional(&ctx.db.pool)
+    .await
+    .unwrap()
+}
+
+async fn unreached_file_tag_ids(ctx: &TestContext, rule: &str) -> Vec<String> {
+    sqlx::query_scalar(
+        "SELECT file_id FROM ps_file_tag_rule_unreached WHERE rule_id = ? ORDER BY file_id",
+    )
+    .bind(rule)
+    .fetch_all(&ctx.db.pool)
+    .await
+    .unwrap()
+}
+
+async fn rule_file_tags(ctx: &TestContext, rule: &str) -> Vec<(String, String)> {
+    sqlx::query_as(
+        "SELECT file_id, tag_id FROM ps_file_tag_assignments WHERE rule_id = ? ORDER BY file_id, tag_id",
+    )
+    .bind(rule)
+    .fetch_all(&ctx.db.pool)
+    .await
+    .unwrap()
+}
+
+async fn run_file_tag_withdrawal(ctx: &TestContext) {
+    ctx.app
+        .run_scheduled_job_now(
+            scryer_application::JobKey::LifecycleRuleEvaluation,
+            scryer_application::JobTriggerSource::ScheduledInterval,
+        )
+        .await
+        .unwrap();
+}
+
+async fn fire_file_tag_rule(ctx: &TestContext, rule: &str) -> String {
+    tokio::time::timeout(common::WAIT_UNTIL_TIMEOUT, async {
+        let watermark: i64 = sqlx::query_scalar(
+            "SELECT COALESCE(MAX(rowid), 0) FROM lifecycle_evaluation_runs WHERE rule_set_id = ?",
+        )
+        .bind(rule)
+        .fetch_one(&ctx.db.pool)
+        .await
+        .unwrap();
+        let fire = gql(ctx, RUN_HANDLER_MUTATION, json!({"ruleSetId": rule})).await;
+        assert_no_errors(&fire);
+        assert_eq!(
+            fire["data"]["runLifecycleActionHandlerNow"]["started"], true,
+            "{fire}"
+        );
+        loop {
+            let status: Option<String> = sqlx::query_scalar(
+                "SELECT status FROM lifecycle_evaluation_runs
+                 WHERE rule_set_id = ? AND rowid > ? ORDER BY rowid LIMIT 1",
+            )
+            .bind(rule)
+            .bind(watermark)
+            .fetch_optional(&ctx.db.pool)
+            .await
+            .unwrap();
+            if let Some(status) = status.filter(|status| status != "running")
+                && ctx
+                    .lifecycle_scheduler
+                    .begin_lifecycle_rule_fire(rule)
+                    .is_some()
+            {
+                return status;
+            }
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the requested rule fire finished")
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_and_unmonitor_execute_in_the_same_fire() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "mixed-title", "Synthetic Movie", true).await;
+    seed_low_file(&ctx, "mixed-title", "mixed-file").await;
+    let source = format!("{FILE_TAG_SOURCE}\n{MONITORED_UNMONITOR}");
+    let created = create_rule(&ctx, "Tag and unmonitor", &source).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(rule_file_tags(&ctx, id).await.len(), 1);
+    let result = gql(
+        &ctx,
+        &candidates_query(),
+        json!({"ruleSetId": id, "states": ["SUCCEEDED"]}),
+    )
+    .await;
+    assert_no_errors(&result);
+    assert_eq!(
+        result["data"]["lifecycleCandidates"][0]["stateReason"],
+        "action_succeeded"
+    );
+    assert!(
+        !ctx.titles
+            .get_by_id("mixed-title")
+            .await
+            .unwrap()
+            .unwrap()
+            .monitored
+    );
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_without_published_analysis_holds_then_clears() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "analysis-title", "Synthetic Movie", true).await;
+    seed_low_file(&ctx, "analysis-title", "analysis-file").await;
+    let source = FILE_TAG_SOURCE.replace(
+        "some file in input.facts.files",
+        "some file in input.facts.files; file.video_height < 720",
+    );
+    let created = create_rule(&ctx, "Tag when low", &source).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let tags = rule_file_tags(&ctx, id).await;
+    assert_eq!(tags.len(), 1);
+
+    sqlx::query("UPDATE media_files SET scan_status = 'pending', video_height = NULL WHERE id = 'analysis-file'")
+        .execute(&ctx.db.pool).await.unwrap();
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(rule_file_tags(&ctx, id).await, tags);
+
+    sqlx::query("UPDATE media_files SET scan_status = 'scanned', video_height = 1080 WHERE id = 'analysis-file'")
+        .execute(&ctx.db.pool).await.unwrap();
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert!(rule_file_tags(&ctx, id).await.is_empty());
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_edit_scope_move_and_exclusion_withdraw_marks() {
+    let ctx = TestContext::new().await;
+    sqlx::query(
+        "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+         VALUES ('extra-movies', 'movie', 'Extra Movies', 'extra-movies', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    ).execute(&ctx.db.pool).await.unwrap();
+    for title in ["keep", "will-move", "outside"] {
+        seed_title(&ctx, title, "Synthetic Movie", true).await;
+        seed_low_file(&ctx, title, &format!("{title}-file")).await;
+    }
+    sqlx::raw_sql(
+        "UPDATE titles SET library_id = NULL WHERE id = 'keep';
+         UPDATE titles SET library_id = 'extra-movies' WHERE id = 'outside';",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+
+    let created = create_rule(&ctx, "Retag and scope", FILE_TAG_SOURCE).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    fire_file_tag_rule(&ctx, id).await;
+    assert_eq!(rule_file_tags(&ctx, id).await.len(), 3);
+
+    let edit = gql(&ctx, &update_source_mutation(), json!({
+        "input": {"id": id, "regoSource": FILE_TAG_SOURCE.replace("LOW_QUALITY", "NONSTANDARD_CODEC")},
+    })).await;
+    assert_no_errors(&edit);
+    run_file_tag_withdrawal(&ctx).await;
+    assert!(
+        rule_file_tags(&ctx, id).await.is_empty(),
+        "the edit retires the old code"
+    );
+    fire_file_tag_rule(&ctx, id).await;
+    let tagged = rule_file_tags(&ctx, id).await;
+    assert_eq!(tagged.len(), 3);
+    assert!(
+        tagged
+            .iter()
+            .all(|(_, tag)| tag == "system:nonstandard_codec")
+    );
+
+    let scope = gql(&ctx,
+        "mutation($input: UpdateLifecycleRuleMetadataInput!) { updateLifecycleRuleMetadata(input: $input) { id } }",
+        json!({"input": {"id": id, "name": "Scoped", "libraryIds": [movie_library_id()]}}),
+    ).await;
+    assert_no_errors(&scope);
+    run_file_tag_withdrawal(&ctx).await;
+    assert_eq!(
+        rule_file_tags(&ctx, id).await,
+        vec![tagged[0].clone(), tagged[2].clone()]
+    );
+
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    sqlx::query("UPDATE titles SET library_id = 'extra-movies' WHERE id = 'will-move'")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    fire_file_tag_rule(&ctx, id).await;
+    assert_eq!(rule_file_tags(&ctx, id).await, vec![tagged[0].clone()]);
+
+    let excluded = gql(
+        &ctx,
+        &exclude_mutation(),
+        json!({"input": {"ruleSetId": id, "titleId": "keep", "reason": "Fixture exclusion"}}),
+    )
+    .await;
+    assert_no_errors(&excluded);
+    fire_file_tag_rule(&ctx, id).await;
+    assert!(rule_file_tags(&ctx, id).await.is_empty());
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_walk_resumes_and_holds_unreached_marks_on_page_failure() {
+    let ctx = TestContext::new().await;
+    seed_file_tag_walk_pages(&ctx).await;
+    seed_title(&ctx, "ab-show", "Synthetic Show", true).await;
+    seed_low_file(&ctx, "aa-first", "first-file").await;
+    seed_low_file(&ctx, "ab-show", "show-file").await;
+    link_file_tag_episode(&ctx, "aa-first", "first-file", "first-episode").await;
+    link_file_tag_episode(&ctx, "ab-show", "show-file", "show-episode").await;
+    let source = FILE_TAG_SOURCE
+        .replace("mark_file_tags contains", "mark_file_tags_episode contains")
+        .replace("input.facts.files", "input.episode.facts.files");
+    let created = create_rule(&ctx, "Resumable tags", &source).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let first = rule_file_tags(&ctx, id).await;
+    assert_eq!(first.len(), 2);
+    let excluded = gql(
+        &ctx,
+        &exclude_mutation(),
+        json!({"input": {"ruleSetId": id, "titleId": "aa-first", "reason": "Fixture exclusion"}}),
+    )
+    .await;
+    assert_no_errors(&excluded);
+    seed_low_file(&ctx, "zz-last", "last-file").await;
+    link_file_tag_episode(&ctx, "zz-last", "last-file", "last-episode").await;
+    sqlx::query("DELETE FROM file_episode_map WHERE file_id = 'show-file'")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "CREATE TRIGGER fail_last_tag BEFORE INSERT ON ps_file_tag_assignments
+         WHEN NEW.file_id = 'last-file' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "failed");
+    assert_eq!(
+        rule_file_tags(&ctx, id).await,
+        first,
+        "a failed page cannot retire an absent mark"
+    );
+    let cursor = file_tag_walk_cursor(&ctx, id).await.unwrap();
+    assert!(cursor.ends_with("|page-fixture-198"), "{cursor}");
+    assert_eq!(
+        unreached_file_tag_ids(&ctx, id).await,
+        ["first-file", "show-file"]
+    );
+
+    sqlx::query("DROP TRIGGER fail_last_tag")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO file_episode_map (file_id, episode_id) VALUES ('show-file', 'show-episode')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    seed_title(&ctx, "aa-new", "Synthetic New", true).await;
+    seed_low_file(&ctx, "aa-new", "new-file").await;
+    link_file_tag_episode(&ctx, "aa-new", "new-file", "new-episode").await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let marked_files =
+        |tags: Vec<(String, String)>| tags.into_iter().map(|(file, _)| file).collect::<Vec<_>>();
+    assert_eq!(
+        marked_files(rule_file_tags(&ctx, id).await),
+        ["first-file", "last-file", "show-file"]
+    );
+    assert_eq!(file_tag_walk_cursor(&ctx, id).await, None);
+    assert!(unreached_file_tag_ids(&ctx, id).await.is_empty());
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(
+        marked_files(rule_file_tags(&ctx, id).await),
+        ["last-file", "new-file", "show-file"]
+    );
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_walk_restarts_after_a_permanent_subject_error() {
+    let ctx = TestContext::new().await;
+    seed_file_tag_walk_pages(&ctx).await;
+    let source = format!(
+        r#"{FILE_TAG_SOURCE}
+        mark_file_tags contains {{
+            "file_id": "outside-subject", "tag_code": "LOW_QUALITY",
+            "measure": "video_height", "threshold": "720",
+        }} if {{ input.subject.title_id == "zz-last" }}"#
+    );
+    let created = create_rule(&ctx, "Permanent subject error", &source).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    seed_low_file(&ctx, "aa-first", "corrected-file").await;
+
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let first_cursor = file_tag_walk_cursor(&ctx, id).await;
+    assert_eq!(rule_file_tags(&ctx, id).await.len(), 1);
+    seed_low_file(&ctx, "aa-first", "new-file").await;
+    sqlx::query("UPDATE media_files SET video_height = 1080 WHERE id = 'corrected-file'")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(
+        rule_file_tags(&ctx, id).await,
+        [("new-file".to_owned(), "system:low_quality".to_owned())]
+    );
+    let errors: Vec<i64> = sqlx::query_scalar(
+        "SELECT error_count FROM lifecycle_evaluation_runs WHERE rule_set_id = ? ORDER BY rowid",
+    )
+    .bind(id)
+    .fetch_all(&ctx.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(errors, [1, 1]);
+    assert_eq!(first_cursor, None);
+    assert_eq!(file_tag_walk_cursor(&ctx, id).await, None);
+    assert!(unreached_file_tag_ids(&ctx, id).await.is_empty());
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_walk_rejects_page_and_cursor_from_a_superseded_revision() {
+    let ctx = TestContext::new().await;
+    seed_file_tag_walk_pages(&ctx).await;
+    seed_low_file(&ctx, "zz-last", "last-kept").await;
+    let created = create_rule(&ctx, "Revision changes between pages", FILE_TAG_SOURCE).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+
+    seed_low_file(&ctx, "aa-first", "first-page-change").await;
+    seed_low_file(&ctx, "zz-last", "last-new").await;
+    sqlx::query("UPDATE media_files SET video_height = 1080 WHERE id = 'last-kept'")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO lifecycle_rule_revisions
+            (id, rule_set_id, revision_number, rego_source, declared_actions_json,
+             grace_days, source_content_hash)
+         SELECT 'next-tag-revision', rule_set_id, 2, rego_source, declared_actions_json,
+                grace_days, source_content_hash
+         FROM lifecycle_rule_revisions WHERE rule_set_id = ? AND revision_number = 1",
+    )
+    .bind(id)
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    // Commit the fixture edit with page one so page two sees the new revision.
+    // This bypasses the service's cursor reset to exercise its revision prefix.
+    sqlx::query(
+        "CREATE TRIGGER change_rule_after_first_page AFTER INSERT ON ps_file_tag_assignments
+         WHEN NEW.file_id = 'first-page-change' BEGIN
+             UPDATE lifecycle_rule_sets SET current_revision_number = 2 WHERE id = NEW.rule_id;
+         END",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+
+    let marked_file = |file: &str| (file.to_owned(), "system:low_quality".to_owned());
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(
+        rule_file_tags(&ctx, id).await,
+        [marked_file("first-page-change"), marked_file("last-kept")]
+    );
+    assert!(
+        file_tag_walk_cursor(&ctx, id)
+            .await
+            .unwrap()
+            .starts_with("1:")
+    );
+    seed_low_file(&ctx, "aa-first", "early-new").await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(
+        rule_file_tags(&ctx, id).await,
+        [
+            marked_file("early-new"),
+            marked_file("first-page-change"),
+            marked_file("last-new"),
+        ]
+    );
+    assert_eq!(file_tag_walk_cursor(&ctx, id).await, None);
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_walk_preserves_frozen_facet_marks_outside_scope() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "tag-movie", "Synthetic Movie", true).await;
+    seed_title(&ctx, "tag-show", "Synthetic Show", true).await;
+    seed_low_file(&ctx, "tag-movie", "movie-file").await;
+    seed_low_file(&ctx, "tag-show", "show-file").await;
+    link_file_tag_episode(&ctx, "tag-show", "show-file", "show-episode").await;
+    let created = create_rule(&ctx, "Scope with frozen facet", FILE_TAG_SOURCE).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let original = rule_file_tags(&ctx, id).await;
+    assert_eq!(original.len(), 2);
+
+    store_disabled_facets(&ctx, r#"["series"]"#).await;
+    let scope = gql(
+        &ctx,
+        "mutation($input: UpdateLifecycleRuleMetadataInput!) {
+            updateLifecycleRuleMetadata(input: $input) { id }
+        }",
+        json!({"input": {"id": id, "name": "Movies only", "libraryIds": [movie_library_id()]}}),
+    )
+    .await;
+    assert_no_errors(&scope);
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(rule_file_tags(&ctx, id).await, original);
+
+    store_disabled_facets(&ctx, "[]").await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    assert_eq!(rule_file_tags(&ctx, id).await, [original[0].clone()]);
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_retirement_wake_runs_the_queue_without_a_tick() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "wake-title", "Synthetic Movie", true).await;
+    seed_low_file(&ctx, "wake-title", "wake-file").await;
+    let startup = create_rule(&ctx, "Startup withdrawal", FILE_TAG_SOURCE).await;
+    let signaled = create_rule(&ctx, "Signaled withdrawal", FILE_TAG_SOURCE).await;
+    let startup_id = startup["ruleSet"]["id"].as_str().unwrap();
+    let signaled_id = signaled["ruleSet"]["id"].as_str().unwrap();
+    for id in [startup_id, signaled_id] {
+        observe_rule_with_gates(&ctx, id).await;
+        set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+        assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+        assert_eq!(rule_file_tags(&ctx, id).await.len(), 1);
+    }
+    set_rule_state(&ctx, startup_id, "DISABLED", Value::Null).await;
+
+    // This seed gives the lifecycle timer a 930-second startup offset.
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![
+            scryer_infrastructure_sql::types::SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: "scheduler.instance_id".into(),
+                data_type: "string".into(),
+                default_value_json: "\"\"".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
+        .await
+        .unwrap();
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            "scheduler.instance_id",
+            None,
+            json!("file-tag-wake-fixture").to_string(),
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+
+    let token = tokio_util::sync::CancellationToken::new();
+    let _cancel_poller = token.clone().drop_guard();
+    let poller = tokio::spawn(scryer_application::start_background_acquisition_poller(
+        ctx.app.clone(),
+        token.clone(),
+    ));
+    // The fixture seed puts the first scheduled tick 930 seconds out, far past
+    // the bound of these waits, so only the wake signal can satisfy them.
+    common::wait_until("the startup withdrawal", || async {
+        rule_file_tags(&ctx, startup_id).await.is_empty()
+    })
+    .await;
+    // Startup has consumed its permit and read its batch. This
+    // retirement can only enter the next batch via the new signal.
+    assert_eq!(rule_file_tags(&ctx, signaled_id).await.len(), 1);
+    set_rule_state(&ctx, signaled_id, "DISABLED", Value::Null).await;
+    common::wait_until("the signaled withdrawal", || async {
+        rule_file_tags(&ctx, signaled_id).await.is_empty()
+    })
+    .await;
+    token.cancel();
+    tokio::time::timeout(common::WAIT_UNTIL_TIMEOUT, poller)
+        .await
+        .expect("the poller stops after cancellation")
+        .unwrap();
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_withdrawal_continues_after_one_rule_fails() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "withdrawal-title", "Synthetic Movie", true).await;
+    seed_low_file(&ctx, "withdrawal-title", "withdrawal-file").await;
+    let first = create_rule(&ctx, "Fixture withdrawal A", FILE_TAG_SOURCE).await;
+    let second = create_rule(&ctx, "Fixture withdrawal B", FILE_TAG_SOURCE).await;
+    let mut rules = [
+        first["ruleSet"]["id"].as_str().unwrap(),
+        second["ruleSet"]["id"].as_str().unwrap(),
+    ];
+    rules.sort_unstable();
+    for id in rules {
+        observe_rule_with_gates(&ctx, id).await;
+        set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+        fire_file_tag_rule(&ctx, id).await;
+        assert_eq!(rule_file_tags(&ctx, id).await.len(), 1);
+        set_rule_state(&ctx, id, "DISABLED", Value::Null).await;
+    }
+    sqlx::query(
+        "CREATE TRIGGER fail_first_withdrawal BEFORE DELETE ON ps_file_tag_assignments
+         WHEN OLD.rule_id = (SELECT id FROM lifecycle_rule_sets WHERE name IN
+             ('Fixture withdrawal A', 'Fixture withdrawal B') ORDER BY id LIMIT 1)
+         BEGIN SELECT RAISE(ABORT, 'fixture withdrawal failure'); END",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    run_file_tag_withdrawal(&ctx).await;
+    assert_eq!(rule_file_tags(&ctx, rules[0]).await.len(), 1);
+    assert!(rule_file_tags(&ctx, rules[1]).await.is_empty());
+    sqlx::query("DROP TRIGGER fail_first_withdrawal")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    run_file_tag_withdrawal(&ctx).await;
+    assert!(rule_file_tags(&ctx, rules[0]).await.is_empty());
+}
+
 const FILE_TAG_PREVIEW: &str = r#"mutation($input: PreviewLifecycleRuleInput!) {
     previewLifecycleRule(input: $input) {
         titles { subjectId excluded outcome errorCode }
@@ -1035,49 +1641,34 @@ async fn lifecycle_file_tag_preview_keeps_all_evidence_and_refuses_non_live_or_f
 }
 
 #[tokio::test]
-async fn lifecycle_file_tag_rules_refuse_scheduling_and_edits_to_active_rules() {
+async fn lifecycle_file_tag_rules_allow_scheduling_but_refuse_computed_tags() {
     let ctx = TestContext::new().await;
     let tags_rule = create_rule(&ctx, "File tags", FILE_TAG_SOURCE).await;
     let tag_id = tags_rule["ruleSet"]["id"].as_str().unwrap();
     let other_rule = create_rule(&ctx, "Scheduled unmonitor", MONITORED_UNMONITOR).await;
     let other_id = other_rule["ruleSet"]["id"].as_str().unwrap();
     for state in ["DRY_RUN", "ENABLED"] {
-        let refused = gql(
-            &ctx,
-            SET_STATE_MUTATION,
-            json!({"ruleSetId": tag_id, "state": state}),
-        )
-        .await;
-        assert_eq!(
-            error_reason(&refused),
-            "LIFECYCLE_FILE_TAG_PREVIEW_ONLY",
-            "{state}"
-        );
+        set_rule_state(&ctx, tag_id, state, Value::Null).await;
         let tagged = gql(&ctx, &get_query(), json!({"id": tag_id})).await;
         assert_no_errors(&tagged);
         assert_eq!(
             tagged["data"]["lifecycleRuleSet"]["ruleSet"]["state"],
-            "DISABLED"
+            state
         );
-
-        set_rule_state(&ctx, other_id, state, Value::Null).await;
-        let refused = gql(
-            &ctx,
-            &update_source_mutation(),
-            json!({"input": {"id": other_id, "regoSource": FILE_TAG_SOURCE}}),
-        )
-        .await;
-        assert_eq!(
-            error_reason(&refused),
-            "LIFECYCLE_FILE_TAG_PREVIEW_ONLY",
-            "{state}"
-        );
-        let fetched = gql(&ctx, &get_query(), json!({"id": other_id})).await;
-        assert_no_errors(&fetched);
-        let unchanged = &fetched["data"]["lifecycleRuleSet"];
-        assert_eq!(unchanged["ruleSet"]["state"], state);
-        assert_eq!(unchanged["ruleSet"]["currentRevisionNumber"], 1);
     }
+    set_rule_state(&ctx, other_id, "ENABLED", Value::Null).await;
+    let updated = gql(
+        &ctx,
+        &update_source_mutation(),
+        json!({"input": {"id": other_id, "regoSource": FILE_TAG_SOURCE}}),
+    )
+    .await;
+    assert_no_errors(&updated);
+    let fetched = gql(&ctx, &get_query(), json!({"id": other_id})).await;
+    assert_no_errors(&fetched);
+    let changed = &fetched["data"]["lifecycleRuleSet"];
+    assert_eq!(changed["ruleSet"]["state"], "ENABLED");
+    assert_eq!(changed["ruleSet"]["currentRevisionNumber"], 2);
 
     let computed = FILE_TAG_SOURCE.replace("LOW_QUALITY", "EPISODE_SEGMENTS");
     let validation = gql(
@@ -1169,12 +1760,136 @@ async fn lifecycle_episode_tag_checks_group_a_shared_file_once() {
             "errorCode": "LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT"}])
     );
     assert_eq!(preview["fileTags"], json!([]));
+
+    let created = create_rule(&ctx, "Shared file tag", rego).await;
+    let rule_id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, rule_id).await;
+    set_rule_state(&ctx, rule_id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, rule_id).await, "succeeded");
+    let assigned: String = sqlx::query_scalar(
+        "SELECT measured_value FROM ps_file_tag_assignments
+         WHERE rule_id = ? AND file_id = 'tag-shared' AND tag_id = 'system:low_quality'",
+    )
+    .bind(rule_id)
+    .fetch_one(&ctx.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(assigned, "2499");
+
+    sqlx::query(
+        "DELETE FROM file_episode_map WHERE file_id = 'tag-shared' AND episode_id = 'tag-e1'",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    fire_file_tag_rule(&ctx, rule_id).await;
+    assert_eq!(
+        rule_file_tags(&ctx, rule_id).await.len(),
+        1,
+        "episode 2 still marks the file"
+    );
+    sqlx::query(
+        "DELETE FROM file_episode_map WHERE file_id = 'tag-shared' AND episode_id = 'tag-e2'",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    fire_file_tag_rule(&ctx, rule_id).await;
+    assert!(
+        rule_file_tags(&ctx, rule_id).await.is_empty(),
+        "episode 3 alone clears the file"
+    );
+    sqlx::query(
+        "INSERT INTO file_episode_map (file_id, episode_id) VALUES ('tag-shared', 'tag-e1')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    fire_file_tag_rule(&ctx, rule_id).await;
+    assert_eq!(rule_file_tags(&ctx, rule_id).await.len(), 1);
+    sqlx::query("DELETE FROM file_episode_map WHERE file_id = 'tag-shared'")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    fire_file_tag_rule(&ctx, rule_id).await;
+    assert!(
+        rule_file_tags(&ctx, rule_id).await.is_empty(),
+        "a complete walk retires the unlinked file"
+    );
+    let title_source = FILE_TAG_SOURCE
+        .replace(
+            "\"measure\": \"video_height\", \"threshold\": \"720\"",
+            "\"measure\": \"video_bitrate_kbps\", \"threshold\": \"2500\"",
+        )
+        .replace(
+            "some file in input.facts.files",
+            "some file in input.facts.files; file.id == \"tag-shared\"",
+        );
+    for (source, expected) in [(title_source.as_str(), 1), (rego, 0)] {
+        let edit = gql(
+            &ctx,
+            &update_source_mutation(),
+            json!({
+                "input": {"id": rule_id, "regoSource": source},
+            }),
+        )
+        .await;
+        assert_no_errors(&edit);
+        fire_file_tag_rule(&ctx, rule_id).await;
+        assert_eq!(
+            rule_file_tags(&ctx, rule_id).await.len(),
+            expected,
+            "switching to episode scope retires the title mark even with the same tag code"
+        );
+    }
+    sqlx::query(
+        "INSERT INTO file_episode_map (file_id, episode_id) VALUES ('tag-shared', 'tag-e1')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    fire_file_tag_rule(&ctx, rule_id).await;
+
+    store_disabled_facets(&ctx, r#"["series"]"#).await;
+    set_rule_state(&ctx, rule_id, "DISABLED", Value::Null).await;
+    let tick = || {
+        ctx.app.run_scheduled_job_now(
+            scryer_application::JobKey::LifecycleRuleEvaluation,
+            scryer_application::JobTriggerSource::ScheduledInterval,
+        )
+    };
+    tick().await.unwrap();
+    let rule_rows = || {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM ps_file_tag_assignments WHERE rule_id = ?",
+        )
+        .bind(rule_id)
+        .fetch_one(&ctx.db.pool)
+    };
+    assert_eq!(
+        rule_rows().await.unwrap(),
+        1,
+        "frozen withdrawals preserve the mark"
+    );
+
+    let deleted = gql(
+        &ctx,
+        "mutation($id: ID!) { deleteLifecycleRuleSet(id: $id) { id } }",
+        json!({"id": rule_id}),
+    )
+    .await;
+    assert_no_errors(&deleted);
+    store_disabled_facets(&ctx, "[]").await;
+    tick().await.unwrap();
+    assert_eq!(
+        rule_rows().await.unwrap(),
+        0,
+        "withdrawal survives deletion and resumes after thaw"
+    );
 }
 
 #[tokio::test]
 async fn lifecycle_file_tag_preview_respects_rule_exclusions_and_disabled_facets() {
-    use scryer_infrastructure_sql::types::SettingDefinitionSeed;
-
     let ctx = TestContext::new().await;
     seed_title(&ctx, "tag-title", "Synthetic Title", true).await;
     sqlx::query(
@@ -1205,16 +1920,25 @@ async fn lifecycle_file_tag_preview_respects_rule_exclusions_and_disabled_facets
     // The rule-scoped exclusion does not apply to this draft.
     let before = preview_file_tags(&ctx, draft.clone()).await;
     assert_eq!(before["fileTags"][0]["tags"][0]["status"], "MARKED");
+    store_disabled_facets(&ctx, r#"["movie"]"#).await;
+    let preview = preview_file_tags(&ctx, draft).await;
+    assert_eq!(preview["titles"], json!([]));
+    assert_eq!(preview["fileTags"], json!([]));
+}
+
+async fn store_disabled_facets(ctx: &TestContext, facets: &str) {
     ctx.settings_store
-        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
-            category: "general".into(),
-            scope: "system".into(),
-            key_name: "ui.disabled_facets".into(),
-            data_type: "json".into(),
-            default_value_json: "[]".into(),
-            is_sensitive: false,
-            validation_json: None,
-        }])
+        .batch_ensure_setting_definitions(vec![
+            scryer_infrastructure_sql::types::SettingDefinitionSeed {
+                category: "general".into(),
+                scope: "system".into(),
+                key_name: "ui.disabled_facets".into(),
+                data_type: "json".into(),
+                default_value_json: "[]".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
         .await
         .unwrap();
     ctx.settings_store
@@ -1222,15 +1946,12 @@ async fn lifecycle_file_tag_preview_respects_rule_exclusions_and_disabled_facets
             "system",
             "ui.disabled_facets",
             None,
-            r#"["movie"]"#.to_string(),
+            facets.to_owned(),
             "test",
             None,
         )
         .await
         .unwrap();
-    let preview = preview_file_tags(&ctx, draft).await;
-    assert_eq!(preview["titles"], json!([]));
-    assert_eq!(preview["fileTags"], json!([]));
 }
 
 #[tokio::test]

@@ -19,6 +19,15 @@ const hu: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Egyidejű kérések",
   "acquisitionSources.budget": "{{count}} kérés {{seconds}} másodpercenként",
   "acquisitionSources.concurrent": "Egyszerre {{count}}",
+  "acquisitionSources.test": "Tesztelés",
+  "acquisitionSources.testReachable": "Kapcsolódott",
+  "acquisitionSources.testCredentialRejected": "Hitelesítő adat elutasítva",
+  "acquisitionSources.testUnreachable": "Nincs válasz",
+  "acquisitionSources.testInvalidResponse": "Érvénytelen válasz",
+  "acquisitionSources.testRateLimited": "Elérte a korlátot",
+  "acquisitionSources.testAnnouncement":
+    "A(z) {{name}} kapcsolatának tesztje. {{result}}",
+  "acquisitionSources.testError": "A kapcsolatot nem sikerült tesztelni.",
   "acquisitionSources.lastTest": "Utolsó teszt",
   "acquisitionSources.untested": "Nincs rögzített teszt",
   "acquisitionSources.problem": "Probléma",
@@ -54,6 +63,10 @@ const hu: LocaleDictionary = {
     "Használjon pozitív korlátokat, és együtt adja meg a kéréskorlátot és az időablakot.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Adjon meg 2–100 különböző forrást.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Ehhez a forráshoz már fut kapcsolatteszt.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "A kapcsolatteszt nem fejeződött be időben.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Ellenőrizze az indexelő nevét, címét, hitelesítő adatait és letöltőkliensét.",
   "settings.defaultMonitorType": "Alapértelmezett figyelés új címeknél",
@@ -10500,6 +10513,10 @@ const hu: LocaleDictionary = {
     "Az exportálási formátum vagy a szűrő érvénytelen.",
   "missingInventory.cursorInvalid":
     "Az oldal már nem érvényes. Térj vissza az első oldalra.",
+  "missingInventory.priorityBatchSize":
+    "Válassz ki 1–100 filmet vagy epizódot.",
+  "missingInventory.reviewFileInvalid":
+    "Ez a fájl nem a film egyik elérhető példánya.",
   "missingInventory.scopeNotFound": "A cím vagy a gyűjtemény nem található.",
   "wanted.tabWanted": "Keresett elemek",
   "wanted.tabCutoff": "Küszöb alatt",
@@ -14634,8 +14651,6 @@ const hu: LocaleDictionary = {
     "Az áthelyezés által megnevezett könyvtár nem létezik.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Az áthelyezés által megnevezett gyökérmappa nem beállított könyvtárgyökér.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "A fájlcímkézési műveletek csak az előnézetben érhetők el.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "A fájl nem tartozik az értékelt elem aktuális fájljai közé.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

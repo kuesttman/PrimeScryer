@@ -18,6 +18,15 @@ const ru: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Одновременные запросы",
   "acquisitionSources.budget": "{{count}} за {{seconds}} с",
   "acquisitionSources.concurrent": "{{count}} одновременно",
+  "acquisitionSources.test": "Проверить",
+  "acquisitionSources.testReachable": "Подключение установлено",
+  "acquisitionSources.testCredentialRejected": "Данные для входа отклонены",
+  "acquisitionSources.testUnreachable": "Нет ответа",
+  "acquisitionSources.testInvalidResponse": "Недопустимый ответ",
+  "acquisitionSources.testRateLimited": "Достигнут лимит",
+  "acquisitionSources.testAnnouncement":
+    "Проверка подключения к источнику {{name}}. {{result}}",
+  "acquisitionSources.testError": "Не удалось проверить подключение.",
   "acquisitionSources.lastTest": "Последняя проверка",
   "acquisitionSources.untested": "Нет записи о проверке",
   "acquisitionSources.problem": "Проблема",
@@ -52,6 +61,10 @@ const ru: LocaleDictionary = {
     "Используйте положительные значения и задавайте лимит запросов вместе с интервалом.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Укажите от 2 до 100 разных источников.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Для этого источника уже выполняется проверка подключения.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Проверка подключения не завершилась вовремя.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Проверьте имя, адрес, учётные данные и клиент загрузки индексатора.",
   "settings.defaultMonitorType": "Отслеживание новых тайтлов по умолчанию",
@@ -4307,6 +4320,10 @@ const ru: LocaleDictionary = {
   "missingInventory.exportInvalid": "Недопустимый формат экспорта или фильтр.",
   "missingInventory.cursorInvalid":
     "Страница больше недействительна. Вернитесь на первую страницу.",
+  "missingInventory.priorityBatchSize":
+    "Выберите от 1 до 100 фильмов или эпизодов.",
+  "missingInventory.reviewFileInvalid":
+    "Этот файл не является доступной копией фильма.",
   "missingInventory.scopeNotFound": "Название или коллекция не найдены.",
   "wanted.tabWanted": "Разыскиваемые элементы",
   "wanted.tabCutoff": "Порог качества не достигнут",
@@ -7574,8 +7591,6 @@ const ru: LocaleDictionary = {
     "Библиотека, указанная для перемещения, не существует.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Корневая папка, указанная для перемещения, не является настроенным корнем библиотеки.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Действия с метками файлов доступны только в предварительном просмотре.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Файл не входит в список активных файлов проверяемого элемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

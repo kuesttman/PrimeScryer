@@ -19,6 +19,15 @@ const uk: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "Одночасні запити",
   "acquisitionSources.budget": "{{count}} за {{seconds}} с",
   "acquisitionSources.concurrent": "{{count}} одночасно",
+  "acquisitionSources.test": "Перевірити",
+  "acquisitionSources.testReachable": "З’єднання встановлено",
+  "acquisitionSources.testCredentialRejected": "Облікові дані відхилено",
+  "acquisitionSources.testUnreachable": "Немає відповіді",
+  "acquisitionSources.testInvalidResponse": "Неприпустима відповідь",
+  "acquisitionSources.testRateLimited": "Ліміт вичерпано",
+  "acquisitionSources.testAnnouncement":
+    "Перевірка з’єднання з джерелом {{name}}. {{result}}",
+  "acquisitionSources.testError": "Не вдалося перевірити з’єднання.",
   "acquisitionSources.lastTest": "Остання перевірка",
   "acquisitionSources.untested": "Немає запису про перевірку",
   "acquisitionSources.problem": "Проблема",
@@ -53,6 +62,10 @@ const uk: LocaleDictionary = {
     "Використовуйте додатні значення та вказуйте ліміт запитів разом із часовим вікном.",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "Укажіть від 2 до 100 різних джерел.",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "Для цього джерела вже триває перевірка з’єднання.",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "Перевірка з’єднання не завершилася вчасно.",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "Перевірте назву, адресу, облікові дані й клієнт завантаження індексатора.",
   "settings.defaultMonitorType": "Типове відстеження для нових тайтлів",
@@ -10469,6 +10482,10 @@ const uk: LocaleDictionary = {
   "missingInventory.exportInvalid": "Неприпустимий формат експорту або фільтр.",
   "missingInventory.cursorInvalid":
     "Сторінка більше не дійсна. Поверніться на першу сторінку.",
+  "missingInventory.priorityBatchSize":
+    "Виберіть від 1 до 100 фільмів або епізодів.",
+  "missingInventory.reviewFileInvalid":
+    "Цей файл не є доступною копією фільму.",
   "missingInventory.scopeNotFound": "Назву або колекцію не знайдено.",
   "wanted.tabWanted": "Бажані елементи",
   "wanted.tabCutoff": "Цільовий рівень не досягнуто",
@@ -14651,8 +14668,6 @@ const uk: LocaleDictionary = {
     "Бібліотеки, яку називає це переміщення, не існує.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "Коренева папка, яку називає це переміщення, не є налаштованою кореневою папкою бібліотеки.",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "Дії з мітками файлів доступні лише в попередньому перегляді.",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "Файл не належить до активних файлів оцінюваного елемента.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

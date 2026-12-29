@@ -2738,6 +2738,7 @@ pub struct AppRuntimeJobState {
     /// Bumped whenever a library's full-hash backfill setting changes, so a
     /// run in progress drops the page it holds and asks the queue again.
     pub(crate) full_hash_library_generation: Arc<std::sync::atomic::AtomicU64>,
+    pub lifecycle_evaluation_wake: Arc<tokio::sync::Notify>,
     pub discovery_sync_wake: Arc<tokio::sync::Notify>,
     /// Wakes the catalog source sync worker for a follow-up batch when a full
     /// comparison budget completed cleanly with more offers remaining.
@@ -3203,6 +3204,7 @@ impl AppRuntimeState {
                 background_disk_maintenance: Arc::new(tokio::sync::Mutex::new(())),
                 full_hash_shutdown: tokio_util::sync::CancellationToken::new(),
                 full_hash_library_generation: Arc::default(),
+                lifecycle_evaluation_wake: Arc::new(tokio::sync::Notify::new()),
                 discovery_sync_wake: Arc::new(tokio::sync::Notify::new()),
                 catalog_source_sync_wake: Arc::new(tokio::sync::Notify::new()),
                 catalog_source_sync_shutdown: tokio_util::sync::CancellationToken::new(),

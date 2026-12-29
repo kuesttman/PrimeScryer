@@ -33,9 +33,7 @@ use crate::{AppError, AppResult, AppUseCase};
 use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
 use scryer_rules::validation::ValidationDiagnostic;
 
-use super::file_tags::{
-    FileTagPreviewStatus, FileTagPreviews, merge_preview, preview_checks, preview_only,
-};
+use super::file_tags::{FileTagPreviewStatus, FileTagPreviews, merge_preview, preview_checks};
 
 /// Upper bound on how many titles one preview may evaluate. Preview is
 /// synchronous and builds a fact snapshot per title, so the cap is what keeps a
@@ -179,9 +177,6 @@ pub(crate) fn action_refusal_for(
     rule_set: &LifecycleRuleSet,
     declared: &LifecycleDeclaredActions,
 ) -> Option<&'static str> {
-    if declared.marks_file_tags() {
-        return Some(crate::error_reasons::lifecycle::FILE_TAG_PREVIEW_ONLY);
-    }
     (rule_set.state == LifecycleRuleState::Enabled
         && declared.destructive
         && rule_set.max_titles_per_run.is_none())
@@ -559,9 +554,6 @@ impl AppUseCase {
             &rule_set.library_ids,
         )
         .await?;
-        if rule_set.evaluates() && prepared.declared.marks_file_tags() {
-            return Err(preview_only());
-        }
         self.require_person_fact_authority(actor, &prepared.rego_source, &rule_set.id)
             .await?;
 
@@ -609,6 +601,7 @@ impl AppUseCase {
             }
         }
 
+        self.wake_file_tag_retirement();
         rule_set.current_revision_number = revision_number;
         if let Some(max) = max_titles_per_run {
             rule_set.max_titles_per_run = max;
@@ -736,6 +729,7 @@ impl AppUseCase {
                 )
                 .await?;
         }
+        self.wake_file_tag_retirement();
         if let Some(max) = max_titles_per_run {
             rule_set.max_titles_per_run = max;
         }
@@ -858,6 +852,7 @@ impl AppUseCase {
             .lifecycle_rule_sets
             .delete_rule_set_if_unused(rule_set_id)
             .await?;
+        self.wake_file_tag_retirement();
         if rule_set.evaluates() {
             self.reload_lifecycle_rule_schedule().await;
         }
@@ -2321,10 +2316,9 @@ fn lifecycle_rule_detail(
 /// chosen by its reason code.
 pub(crate) fn stored_actions_refused(reason: &'static str) -> AppError {
     use crate::error_reasons::lifecycle::{
-        FILE_TAG_PREVIEW_ONLY, RULE_ACTIONS_UNREADABLE, RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN,
+        RULE_ACTIONS_UNREADABLE, RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN,
     };
     let message = match reason {
-        FILE_TAG_PREVIEW_ONLY => "File tag actions are only available in preview.",
         RULE_ACTIONS_UNREADABLE => {
             "this rule was saved before rules declared their own actions; save its source again to use it"
         }

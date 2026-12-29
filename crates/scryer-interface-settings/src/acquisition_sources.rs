@@ -5,7 +5,7 @@ use async_graphql::{
 use chrono::{DateTime, Utc};
 use scryer_application::acquisition_sources::{
     AcquisitionSource, IndexerSourceConfig, IndexerSourceEdit, SourceKind, SourceLimits,
-    SourceRevision,
+    SourceRevision, SourceSearchType, SourceTestProjection, SourceTestResult, SourceTestStatus,
 };
 use scryer_domain::AppPermission::ManageSystemSettings;
 use scryer_interface_core::{
@@ -104,6 +104,85 @@ struct AcquisitionSourceRevisionInput {
     revision: Long,
 }
 
+#[derive(Clone, Copy, Enum, Eq, PartialEq)]
+/// Outcome of the last capabilities request.
+enum AcquisitionSourceTestStatus {
+    /// The provider returned a valid capabilities document.
+    Reachable,
+    /// The provider rejected the credential.
+    CredentialRejected,
+    /// The endpoint did not respond successfully within the probe budget.
+    Unreachable,
+    /// The response did not contain valid capabilities.
+    InvalidResponse,
+    /// A local indexer limit or the provider refused the request.
+    RateLimited,
+}
+
+#[derive(Clone, Copy, Enum, Eq, PartialEq)]
+/// Search mode advertised as available by the provider.
+enum AcquisitionSourceSearchType {
+    /// General search.
+    General,
+    /// TV search.
+    Tv,
+    /// Movie search.
+    Movie,
+    /// Music search.
+    Music,
+    /// Audio search.
+    Audio,
+    /// Book search.
+    Book,
+}
+
+#[derive(SimpleObject)]
+/// Redacted result of an explicit capabilities request.
+struct AcquisitionSourceTestPayload {
+    /// Outcome of the probe.
+    status: AcquisitionSourceTestStatus,
+    /// Elapsed probe time in milliseconds.
+    duration_ms: i32,
+    /// When the outcome was obtained.
+    tested_at: DateTime<Utc>,
+    /// Numeric category IDs when the provider advertises them.
+    category_ids: Option<Vec<i32>>,
+    /// Available search modes when the provider advertises them.
+    search_types: Option<Vec<AcquisitionSourceSearchType>>,
+}
+
+impl From<SourceTestResult> for AcquisitionSourceTestPayload {
+    fn from(value: SourceTestResult) -> Self {
+        Self {
+            status: match value.status {
+                SourceTestStatus::Reachable => AcquisitionSourceTestStatus::Reachable,
+                SourceTestStatus::CredentialRejected => {
+                    AcquisitionSourceTestStatus::CredentialRejected
+                }
+                SourceTestStatus::Unreachable => AcquisitionSourceTestStatus::Unreachable,
+                SourceTestStatus::InvalidResponse => AcquisitionSourceTestStatus::InvalidResponse,
+                SourceTestStatus::RateLimited => AcquisitionSourceTestStatus::RateLimited,
+            },
+            duration_ms: value.duration_ms,
+            tested_at: value.tested_at,
+            category_ids: value.capabilities.category_ids,
+            search_types: value.capabilities.search_types.map(|types| {
+                types
+                    .into_iter()
+                    .map(|kind| match kind {
+                        SourceSearchType::General => AcquisitionSourceSearchType::General,
+                        SourceSearchType::Tv => AcquisitionSourceSearchType::Tv,
+                        SourceSearchType::Movie => AcquisitionSourceSearchType::Movie,
+                        SourceSearchType::Music => AcquisitionSourceSearchType::Music,
+                        SourceSearchType::Audio => AcquisitionSourceSearchType::Audio,
+                        SourceSearchType::Book => AcquisitionSourceSearchType::Book,
+                    })
+                    .collect()
+            }),
+        }
+    }
+}
+
 #[derive(SimpleObject)]
 /// Acquisition source and its public native indexer settings.
 struct AcquisitionSourcePayload {
@@ -143,6 +222,8 @@ struct AcquisitionSourcePayload {
     tested_at: Option<DateTime<Utc>>,
     /// Stable result code of the last explicit connection test, if recorded.
     test_reason: Option<String>,
+    /// Last explicit connection test for the current native indexer settings.
+    last_test: Option<AcquisitionSourceTestPayload>,
     /// Stable code explaining why the native indexer is unavailable.
     reason: Option<String>,
 }
@@ -171,6 +252,7 @@ impl From<AcquisitionSource> for AcquisitionSourcePayload {
             revision: value.revision.into(),
             tested_at: value.tested_at,
             test_reason: value.test_reason,
+            last_test: value.last_test.map(Into::into),
             reason: value.reason.map(str::to_owned),
         }
     }
@@ -197,8 +279,21 @@ impl AcquisitionSourceQueries {
         #[graphql(default = 50, desc = "Page size, clamped to 1 through 100.")] first: i32,
         #[graphql(default = 0, desc = "Number of sources to skip.")] offset: i32,
     ) -> GqlResult<AcquisitionSourcePagePayload> {
+        let nodes = ctx.look_ahead().field("nodes");
+        let last_test = nodes.field("lastTest");
+        let tests =
+            if last_test.field("categoryIds").exists() || last_test.field("searchTypes").exists() {
+                SourceTestProjection::Capabilities
+            } else if last_test.exists()
+                || nodes.field("testedAt").exists()
+                || nodes.field("testReason").exists()
+            {
+                SourceTestProjection::Summary
+            } else {
+                SourceTestProjection::Omit
+            };
         let page = app_from_ctx(ctx)?
-            .acquisition_sources(&actor_from_ctx(ctx)?, first, offset)
+            .acquisition_sources(&actor_from_ctx(ctx)?, first, offset, tests)
             .await
             .map_err(to_gql_error)?;
         Ok(AcquisitionSourcePagePayload {
@@ -290,6 +385,20 @@ impl AcquisitionSourceMutations {
         let actor = require_config_app_permission(ctx, ManageSystemSettings).await?;
         app_from_ctx(ctx)?
             .set_acquisition_source_enabled(&actor, id.as_ref(), enabled)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Test the linked indexer with a capabilities request, even when acquisition is disabled.
+    async fn test_acquisition_source(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source to test.")] id: ID,
+    ) -> GqlResult<AcquisitionSourceTestPayload> {
+        let actor = require_config_app_permission(ctx, ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .test_acquisition_source(&actor, id.as_ref())
             .await
             .map(Into::into)
             .map_err(to_gql_error)

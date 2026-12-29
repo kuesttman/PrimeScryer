@@ -18,6 +18,14 @@ const ja: LocaleDictionary = {
   "acquisitionSources.maxInFlight": "同時リクエスト数",
   "acquisitionSources.budget": "{{seconds}} 秒あたり {{count}} 件",
   "acquisitionSources.concurrent": "同時に {{count}} 件",
+  "acquisitionSources.test": "テスト",
+  "acquisitionSources.testReachable": "接続成功",
+  "acquisitionSources.testCredentialRejected": "認証情報が拒否されました",
+  "acquisitionSources.testUnreachable": "応答なし",
+  "acquisitionSources.testInvalidResponse": "無効な応答",
+  "acquisitionSources.testRateLimited": "上限に達しました",
+  "acquisitionSources.testAnnouncement": "{{name}} の接続テスト。{{result}}",
+  "acquisitionSources.testError": "接続をテストできませんでした。",
   "acquisitionSources.lastTest": "前回のテスト",
   "acquisitionSources.untested": "テスト記録なし",
   "acquisitionSources.problem": "問題",
@@ -51,6 +59,10 @@ const ja: LocaleDictionary = {
     "正の値を使用し、リクエスト上限と対象期間を一緒に設定してください。",
   "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
     "重複しない取得元を 2 件から 100 件まで指定してください。",
+  "error.reason.ACQUISITION_SOURCE_TEST_IN_PROGRESS":
+    "このソースの接続テストはすでに実行中です。",
+  "error.reason.ACQUISITION_SOURCE_TEST_DEADLINE":
+    "接続テストが時間内に完了しませんでした。",
   "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
     "インデクサーの名前、アドレス、認証情報、ダウンロードクライアントを確認してください。",
   "settings.defaultMonitorType": "新しいタイトルのデフォルトのモニタリング",
@@ -10369,6 +10381,10 @@ const ja: LocaleDictionary = {
     "エクスポート形式またはフィルターが無効です。",
   "missingInventory.cursorInvalid":
     "このページは無効になりました。最初のページに戻ってください。",
+  "missingInventory.priorityBatchSize":
+    "映画またはエピソードを1〜100件選択してください。",
+  "missingInventory.reviewFileInvalid":
+    "このファイルは映画の利用可能なコピーではありません。",
   "missingInventory.scopeNotFound":
     "タイトルまたはコレクションが見つかりませんでした。",
   "wanted.tabWanted": "ウォンテッド項目",
@@ -14261,8 +14277,6 @@ const ja: LocaleDictionary = {
     "この移動が指定するライブラリは存在しません。",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "この移動が指定するルートフォルダーは、設定済みのライブラリのルートではありません。",
-  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
-    "ファイルタグのアクションはプレビューでのみ利用できます。",
   "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
     "このファイルは評価対象の有効なファイルに含まれていません。",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":

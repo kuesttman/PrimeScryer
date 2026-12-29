@@ -1859,6 +1859,7 @@ async fn bootstrap_application(
     .with_search_learning_repository(indexer_learning)
     .with_indexer_error_repository(indexer_errors.clone())
     .with_upstream_scheduler(upstream_scheduler.clone())
+    .with_native_caps_pacing(indexer_caps_refresher.as_ref())
     .with_caps_resolution(indexer_caps_cache.clone(), indexer_caps_refresher.clone());
 
     let indexer_client = Arc::new(indexer_client);
