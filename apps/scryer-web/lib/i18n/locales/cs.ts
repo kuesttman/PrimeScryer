@@ -17284,6 +17284,13 @@ const cs: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Zdroj nebo cíl zasahuje do chráněné oblasti.",
   "intake.refusal.execDriveRead": "Údaje z Disku Google se nepodařilo ověřit.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Vstupní složka zahrnuje Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopie v katalogu nemá ověřené ID souboru na Disku.",
+  "intake.refusal.execReviewFailed":
+    "Příprava kontroly provedení se nezdařila.",
+  "intake.refusal.execReviewRetry": "Po dočasné chybě se příprava zkusí znovu.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",

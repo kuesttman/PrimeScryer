@@ -17756,6 +17756,14 @@ const it: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "L’origine o la destinazione si sovrappone a un’area protetta.",
   "intake.refusal.execDriveRead": "Impossibile verificare i dati di Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "La cartella di ingresso comprende Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "La copia nel catalogo non ha un ID file verificato su Drive.",
+  "intake.refusal.execReviewFailed":
+    "Preparazione della revisione di esecuzione non riuscita.",
+  "intake.refusal.execReviewRetry":
+    "La preparazione verrà ritentata dopo un errore temporaneo.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":

@@ -17078,6 +17078,13 @@ const ko: LocaleDictionary = {
   "intake.refusal.execSurvivorUnsafe": "보존할 사본을 확인하지 못했습니다.",
   "intake.refusal.execAreaOverlap": "원본 또는 대상이 보호 영역과 겹칩니다.",
   "intake.refusal.execDriveRead": "드라이브 정보를 확인하지 못했습니다.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "입력 폴더에 Downloads/Descartados가 포함되어 있습니다.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "카탈로그의 사본에 확인된 Drive 파일 ID가 없습니다.",
+  "intake.refusal.execReviewFailed": "실행 검토를 준비하지 못했습니다.",
+  "intake.refusal.execReviewRetry":
+    "일시적인 오류가 발생하여 준비를 다시 시도합니다.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",

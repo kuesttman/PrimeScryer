@@ -1124,7 +1124,7 @@ fn parse_caps_newznab_error(element: &BytesStart<'_>, explicit_test: bool) -> Ap
                 "indexer caps returned an invalid Newznab error code: {error}"
             ))
         })?;
-    if explicit_test && matches!(code, 100 | 101 | 102) {
+    if explicit_test && matches!(code, 100..=102) {
         return Ok(caps_auth_rejected());
     }
     let message = if explicit_test {

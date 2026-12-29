@@ -17226,6 +17226,13 @@ const tr: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Kaynak veya hedef, korunan bir alanla çakışıyor.",
   "intake.refusal.execDriveRead": "Drive verileri doğrulanamadı.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Giriş klasörü Downloads/Descartados klasörünü kapsıyor.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogdaki kopyanın doğrulanmış bir Drive dosya kimliği yok.",
+  "intake.refusal.execReviewFailed": "Yürütme incelemesi hazırlanamadı.",
+  "intake.refusal.execReviewRetry":
+    "Geçici hatanın ardından hazırlık yeniden denenecek.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",

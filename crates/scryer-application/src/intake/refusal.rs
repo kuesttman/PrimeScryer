@@ -108,6 +108,14 @@ pub const EXEC_SURVIVOR_UNSAFE: &str = "INTAKE_EXEC_SURVIVOR_UNSAFE";
 pub const EXEC_AREA_OVERLAP: &str = "INTAKE_EXEC_AREA_OVERLAP";
 /// Drive evidence is incomplete or could not be read.
 pub const EXEC_DRIVE_READ: &str = "INTAKE_EXEC_DRIVE_READ";
+/// The entry includes the archive area.
+pub const EXEC_ENTRY_ARCHIVE_ANCESTOR: &str = "INTAKE_EXEC_ENTRY_ARCHIVE_ANCESTOR";
+/// The catalog pair has no verified Drive file ID.
+pub const EXEC_CATALOG_SURVIVOR_UNPROVED: &str = "INTAKE_EXEC_CATALOG_SURVIVOR_UNPROVED";
+/// Preparation stopped after a permanent review failure.
+pub const EXEC_REVIEW_FAILED: &str = "INTAKE_EXEC_REVIEW_FAILED";
+/// Preparation will retry after a temporary failure.
+pub const EXEC_REVIEW_RETRY: &str = "INTAKE_EXEC_REVIEW_RETRY";
 
 pub const ALL: &[(&str, &str)] = &[
     (
@@ -142,6 +150,19 @@ pub const ALL: &[(&str, &str)] = &[
         "The source or destination overlaps a protected area.",
     ),
     (EXEC_DRIVE_READ, "The Drive evidence could not be verified."),
+    (
+        EXEC_ENTRY_ARCHIVE_ANCESTOR,
+        "The entry folder includes Downloads/Descartados.",
+    ),
+    (
+        EXEC_CATALOG_SURVIVOR_UNPROVED,
+        "The catalog copy has no verified Drive file ID.",
+    ),
+    (EXEC_REVIEW_FAILED, "Execution review preparation failed."),
+    (
+        EXEC_REVIEW_RETRY,
+        "Preparation will retry after a temporary failure.",
+    ),
     (
         PLAN_EVIDENCE_CONFLICT,
         "The file evidence contradicts itself.",

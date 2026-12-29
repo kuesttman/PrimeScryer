@@ -17507,6 +17507,13 @@ const ja: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "移動元または移動先が保護領域と重なっています。",
   "intake.refusal.execDriveRead": "ドライブの情報を確認できませんでした。",
+  "intake.refusal.execEntryArchiveAncestor":
+    "取り込み元フォルダーに Downloads/Descartados が含まれています。",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "カタログ内のコピーには確認済みの Drive ファイル ID がありません。",
+  "intake.refusal.execReviewFailed": "実行前レビューの準備に失敗しました。",
+  "intake.refusal.execReviewRetry":
+    "一時的な障害が発生したため、準備を再試行します。",
   "intake.refusal.scanFailed":
     "受け入れフォルダのスキャンを続行できませんでした。",
   "intake.refusal.globInvalid":

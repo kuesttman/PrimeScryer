@@ -17840,6 +17840,14 @@ const ro: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Sursa sau destinația se suprapune cu o zonă protejată.",
   "intake.refusal.execDriveRead": "Datele din Drive nu au putut fi verificate.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Dosarul de intrare include Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Copia din catalog nu are un ID de fișier verificat în Drive.",
+  "intake.refusal.execReviewFailed":
+    "Pregătirea verificării înainte de executare a eșuat.",
+  "intake.refusal.execReviewRetry":
+    "Pregătirea va fi reîncercată după o eroare temporară.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":

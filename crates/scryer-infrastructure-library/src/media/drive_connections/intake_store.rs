@@ -630,9 +630,6 @@ impl InventoryRepository for IntakeStore {
     }
 
     async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool> {
-        if execution_review::prune(self, now).await? {
-            return Ok(true);
-        }
         let Some(row) = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT id FROM ps_intake_batches WHERE expires_at <= {} ORDER BY expires_at, id LIMIT 1",

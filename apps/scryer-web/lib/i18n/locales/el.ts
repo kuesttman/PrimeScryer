@@ -17908,6 +17908,14 @@ const el: LocaleDictionary = {
     "Η πηγή ή ο προορισμός επικαλύπτει προστατευμένη περιοχή.",
   "intake.refusal.execDriveRead":
     "Δεν ήταν δυνατή η επαλήθευση των δεδομένων του Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Ο φάκελος εισόδου περιλαμβάνει το Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Το αντίγραφο στον κατάλογο δεν έχει επαληθευμένο αναγνωριστικό αρχείου στο Drive.",
+  "intake.refusal.execReviewFailed":
+    "Η προετοιμασία της ανασκόπησης εκτέλεσης απέτυχε.",
+  "intake.refusal.execReviewRetry":
+    "Η προετοιμασία θα επαναληφθεί μετά από προσωρινή αποτυχία.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":

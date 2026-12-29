@@ -17644,6 +17644,14 @@ const pl: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Źródło lub cel pokrywa się z chronionym obszarem.",
   "intake.refusal.execDriveRead": "Nie udało się zweryfikować danych z Dysku.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Folder wejściowy obejmuje Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopia w katalogu nie ma zweryfikowanego identyfikatora pliku na Dysku.",
+  "intake.refusal.execReviewFailed":
+    "Nie udało się przygotować przeglądu wykonania.",
+  "intake.refusal.execReviewRetry":
+    "Po tymczasowym błędzie przygotowanie zostanie ponowione.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

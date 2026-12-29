@@ -17535,6 +17535,14 @@ const uk: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "Джерело або призначення перетинається із захищеною областю.",
   "intake.refusal.execDriveRead": "Не вдалося перевірити дані Диска.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Вхідна папка охоплює Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Копія в каталозі не має підтвердженого ідентифікатора файлу на Диску.",
+  "intake.refusal.execReviewFailed":
+    "Не вдалося підготувати перевірку перед виконанням.",
+  "intake.refusal.execReviewRetry":
+    "Після тимчасового збою підготовку буде повторено.",
   "intake.refusal.scanFailed":
     "Не вдалося продовжити сканування вхідної папки.",
   "intake.refusal.globInvalid":

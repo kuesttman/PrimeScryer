@@ -6,6 +6,7 @@ CREATE TABLE ps_intake_exec_reviews (
     id TEXT NOT NULL PRIMARY KEY,
     batch_id TEXT NOT NULL,
     owner_id TEXT NOT NULL,
+    account_id TEXT NOT NULL,
     request_id TEXT NOT NULL,
     inventory_revision BIGINT NOT NULL,
     plan_version BIGINT NOT NULL,
@@ -16,11 +17,18 @@ CREATE TABLE ps_intake_exec_reviews (
     reason_code TEXT,
     created_at TIMESTAMPTZ NOT NULL,
     expires_at TIMESTAMPTZ NOT NULL,
+    available_at TIMESTAMPTZ NOT NULL,
+    attempts BIGINT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
     UNIQUE (owner_id, request_id)
 );
 CREATE INDEX ps_intake_exec_reviews_expiry ON ps_intake_exec_reviews (expires_at, id);
-CREATE INDEX ps_intake_exec_reviews_work ON ps_intake_exec_reviews (expires_at, id)
+CREATE INDEX ps_intake_exec_reviews_work ON ps_intake_exec_reviews (available_at, id)
     WHERE state = 'BUILDING';
+CREATE UNIQUE INDEX ps_intake_exec_reviews_live ON ps_intake_exec_reviews (batch_id, owner_id)
+    WHERE state IN ('BUILDING', 'READY');
+CREATE INDEX ps_intake_exec_reviews_account ON ps_intake_exec_reviews (account_id)
+    WHERE state IN ('BUILDING', 'READY');
+CREATE INDEX ps_intake_exec_reviews_batch_expiry ON ps_intake_exec_reviews (batch_id, owner_id, expires_at);
 
 CREATE TABLE ps_intake_exec_groups (
     review_id TEXT NOT NULL REFERENCES ps_intake_exec_reviews (id) ON DELETE CASCADE,

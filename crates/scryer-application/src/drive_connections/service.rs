@@ -412,13 +412,13 @@ impl DriveConnections {
     ) -> AppResult<ReviewReader<'a>> {
         self.inventory_root(inventory).await?;
         let credential = self.inventory_credential(inventory).await?;
-        let deadline = tokio::time::Instant::now() + crate::intake::PAGE_BUDGET;
-        let permit = tokio::time::timeout_at(deadline, self.intake_calls.acquire())
-            .await
-            .map_err(|_| refused(refusal::UNAVAILABLE))?
+        let permit = self
+            .intake_calls
+            .try_acquire()
             .map_err(|_| refused(refusal::UNAVAILABLE))?;
+        let deadline = tokio::time::Instant::now() + crate::intake::PAGE_BUDGET;
         Ok(ReviewReader {
-            gateway: &*self.gateway,
+            drive: self,
             credential,
             deadline,
             _permit: permit,
@@ -806,7 +806,7 @@ impl crate::AppUseCase {
 }
 
 pub(crate) struct ReviewReader<'a> {
-    gateway: &'a dyn DriveGateway,
+    drive: &'a DriveConnections,
     credential: DriveCredential,
     deadline: tokio::time::Instant,
     _permit: tokio::sync::SemaphorePermit<'a>,
@@ -815,14 +815,32 @@ pub(crate) struct ReviewReader<'a> {
 #[async_trait::async_trait]
 impl ReviewDrive for ReviewReader<'_> {
     async fn item(&self, id: &str) -> DriveResult<DriveItem> {
-        self.gateway
+        let result = self
+            .drive
+            .gateway
             .review_item(&self.credential, id, self.deadline)
-            .await
+            .await;
+        self.record_revocation(result).await
     }
 
     async fn children(&self, parent: &DriveItem, after: Option<&str>) -> DriveResult<FolderPage> {
-        self.gateway
+        let result = self
+            .drive
+            .gateway
             .review_children(&self.credential, parent, after, self.deadline)
-            .await
+            .await;
+        self.record_revocation(result).await
+    }
+}
+
+impl ReviewReader<'_> {
+    async fn record_revocation<T>(&self, result: DriveResult<T>) -> DriveResult<T> {
+        if matches!(&result, Err(refusal::OAUTH_REVOKED)) {
+            self.drive
+                .record_revoked(&self.credential)
+                .await
+                .map_err(|error| error.validation_reason().unwrap_or(refusal::UNAVAILABLE))?;
+        }
+        result
     }
 }

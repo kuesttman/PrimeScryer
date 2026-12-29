@@ -110,7 +110,7 @@ fn account_from_row(row: &SqlRow) -> AppResult<DriveAccount> {
 }
 
 /// Held until the transaction ends.
-async fn lock(tx: &mut SqlTx<'_>) -> AppResult<()> {
+pub(super) async fn lock(tx: &mut SqlTx<'_>) -> AppResult<()> {
     if is_postgres_tx(tx) {
         SqlRuntime::execute(
             SqlExec::Tx(tx),
@@ -253,6 +253,19 @@ async fn insert_in_tx(
     Ok(outcomes)
 }
 
+async fn invalidate_execution_reviews(tx: &mut SqlTx<'_>, account: &str) -> AppResult<()> {
+    tx.execute(
+        "UPDATE ps_intake_exec_reviews SET state = 'STALE', reason_code = {}
+         WHERE account_id = {} AND state IN ('BUILDING', 'READY')",
+        &[
+            SqlArg::Text(scryer_application::intake::refusal::EXEC_REVIEW_STALE.into()),
+            SqlArg::Text(account.into()),
+        ],
+    )
+    .await?;
+    Ok(())
+}
+
 async fn replace_in_tx(
     tx: &mut SqlTx<'_>,
     new: &KeyReplacement,
@@ -308,6 +321,7 @@ async fn replace_in_tx(
         ],
     )
     .await?;
+    invalidate_execution_reviews(tx, &new.account_id).await?;
     let mut event =
         save_write_access(tx, &new.account_id, revision + 1, new.write_access.as_ref()).await?;
     if disables_write {
@@ -473,11 +487,15 @@ impl DriveRepository for DriveConnectionStore {
                 let Some(revision) = revision_of(tx, &id).await? else {
                     return Ok(AccountWrite::NotFound);
                 };
-                if primary_in_tx(tx).await?.is_some_and(|(held, _)| held == id) {
+                let previous = primary_in_tx(tx).await?;
+                if previous.as_ref().is_some_and(|(held, _)| held == &id) {
                     return Ok(AccountWrite::Done);
                 }
                 if revision != expected_revision || !all_checked(tx, &checked_roots).await? {
                     return Ok(AccountWrite::Changed);
+                }
+                if let Some((previous, _)) = previous {
+                    invalidate_execution_reviews(tx, &previous).await?;
                 }
                 // Cleared first: only one row may hold the mark.
                 tx.execute(
@@ -530,6 +548,7 @@ impl DriveRepository for DriveConnectionStore {
                 if removed == 0 {
                     return Ok((AccountWrite::NotFound, None));
                 }
+                invalidate_execution_reviews(tx, &id).await?;
                 tx.execute(
                     "UPDATE ps_drive_accounts SET is_primary = 1
                      WHERE id = (SELECT id FROM ps_drive_accounts ORDER BY sort_order, id LIMIT 1)
@@ -569,6 +588,9 @@ impl DriveRepository for DriveConnectionStore {
                 };
                 if held != revision {
                     return Ok(AccountWrite::Changed);
+                }
+                if reason.as_deref() == Some(refusal::OAUTH_REVOKED) {
+                    invalidate_execution_reviews(tx, &id).await?;
                 }
                 let at = time_arg(is_postgres_tx(tx), at);
                 tx.execute(

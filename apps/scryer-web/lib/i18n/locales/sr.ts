@@ -17507,6 +17507,14 @@ const sr: LocaleDictionary = {
     "Izvor ili odredište preklapa se sa zaštićenom oblašću.",
   "intake.refusal.execDriveRead":
     "Podatke sa Google diska nije bilo moguće proveriti.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Ulazna fascikla obuhvata Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopija iz kataloga nema potvrđen ID datoteke na Drive-u.",
+  "intake.refusal.execReviewFailed":
+    "Priprema pregleda za izvršavanje nije uspela.",
+  "intake.refusal.execReviewRetry":
+    "Priprema će se ponoviti posle privremene greške.",
   "intake.refusal.scanFailed":
     "Скенирање улазних датотека није могло да се настави.",
   "intake.refusal.globInvalid":

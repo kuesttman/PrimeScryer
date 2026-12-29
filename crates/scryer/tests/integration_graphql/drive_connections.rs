@@ -299,6 +299,34 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
         harness.ctx.libraries
             .set_app_permission_mask_for_user(&actor.id, AppPermissionMask::ALL)
             .await.unwrap();
+        use scryer_application::drive_connections::ports::{DriveRepository, NewDriveAccount};
+        use scryer_application::drive_connections::{DriveAccount, DriveAccountKind, DriveRoot, SealedSecret};
+        let connections = DriveConnectionStore::new(harness.ctx.db.datastore());
+        connections.insert_accounts(vec![NewDriveAccount {
+            account: DriveAccount {
+                id: "synthetic-account".into(),
+                kind: DriveAccountKind::ServiceAccount,
+                email: "review@example.invalid".into(),
+                project_id: None,
+                key_id: "fixture".into(),
+                credential_revision: 1,
+                write_access: Default::default(),
+                is_primary: false,
+                last_tested_at: None,
+                last_test_reason: None,
+                created_at: now,
+                updated_at: now,
+            },
+            secret: SealedSecret::new("fixture"),
+            created_by_user_id: None,
+        }]).await.unwrap();
+        connections.save_root(DriveRoot {
+            drive_id: "drive".into(),
+            drive_name: "Fixture drive".into(),
+            folder_id: "root".into(),
+            folder_name: "Fixture root".into(),
+        }, ("synthetic-account", 1), now).await.unwrap();
+
         let inventory = InventoryRepository::start(
             &*store, &actor.id, "classify-fixture",
             InventorySnapshot {

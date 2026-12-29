@@ -17689,6 +17689,13 @@ const pt_BR: LocaleDictionary = {
     "A origem ou o destino coincide com uma área protegida.",
   "intake.refusal.execDriveRead":
     "Não foi possível verificar os dados do Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "A pasta de entrada abrange Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "A cópia do catálogo não tem um ID de arquivo comprovado no Drive.",
+  "intake.refusal.execReviewFailed": "Falha ao preparar a revisão executável.",
+  "intake.refusal.execReviewRetry":
+    "O preparo será retomado após uma falha temporária.",
   "intake.refusal.scanFailed": "A varredura da entrada não pôde continuar.",
   "intake.refusal.globInvalid":
     "O padrão glob é inválido ou usa sintaxe incompatível.",

@@ -15739,6 +15739,12 @@ const zh_CN: LocaleDictionary = {
   "intake.refusal.execSurvivorUnsafe": "未验证保留的副本。",
   "intake.refusal.execAreaOverlap": "来源或目标与受保护区域重叠。",
   "intake.refusal.execDriveRead": "无法验证云端硬盘数据。",
+  "intake.refusal.execEntryArchiveAncestor":
+    "入口文件夹包含 Downloads/Descartados。",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "目录中的副本没有已验证的云端硬盘文件 ID。",
+  "intake.refusal.execReviewFailed": "无法准备执行审核。",
+  "intake.refusal.execReviewRetry": "发生临时故障，系统将重试准备工作。",
   "intake.refusal.scanFailed": "无法继续扫描待入库文件。",
   "intake.refusal.globInvalid": "Glob 模式无效或使用了不受支持的语法。",
   "intake.refusal.regexInvalid": "正则表达式无效。",

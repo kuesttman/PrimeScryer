@@ -17878,6 +17878,14 @@ const fr: LocaleDictionary = {
     "La source ou la destination chevauche une zone protégée.",
   "intake.refusal.execDriveRead":
     "Les données de Drive n’ont pas pu être vérifiées.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Le dossier d’entrée contient Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "La copie du catalogue n’a pas d’identifiant de fichier Drive vérifié.",
+  "intake.refusal.execReviewFailed":
+    "La préparation de la vérification avant exécution a échoué.",
+  "intake.refusal.execReviewRetry":
+    "La préparation reprendra après un échec temporaire.",
   "intake.refusal.scanFailed":
     "L’analyse des fichiers entrants a été interrompue.",
   "intake.refusal.globInvalid":

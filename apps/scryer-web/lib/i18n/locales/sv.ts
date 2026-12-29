@@ -17553,6 +17553,14 @@ const sv: LocaleDictionary = {
     "Källan eller målet överlappar ett skyddat område.",
   "intake.refusal.execDriveRead":
     "Uppgifterna från Drive kunde inte verifieras.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Inkommande mappen omfattar Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogkopian saknar ett verifierat fil-ID i Drive.",
+  "intake.refusal.execReviewFailed":
+    "Det gick inte att förbereda granskningen inför körningen.",
+  "intake.refusal.execReviewRetry":
+    "Förberedelsen görs om efter ett tillfälligt fel.",
   "intake.refusal.scanFailed":
     "Skanningen av inkommande filer kunde inte fortsätta.",
   "intake.refusal.globInvalid":

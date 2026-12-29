@@ -17532,6 +17532,14 @@ const nb: LocaleDictionary = {
     "Kilden eller målet overlapper et beskyttet område.",
   "intake.refusal.execDriveRead":
     "Opplysningene fra Drive kunne ikke bekreftes.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Inntaksmappen omfatter Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogkopien har ingen bekreftet Drive-fil-ID.",
+  "intake.refusal.execReviewFailed":
+    "Klargjøringen av gjennomgangen før kjøring mislyktes.",
+  "intake.refusal.execReviewRetry":
+    "Klargjøringen blir forsøkt på nytt etter en midlertidig feil.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",

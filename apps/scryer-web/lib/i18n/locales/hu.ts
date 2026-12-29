@@ -17547,6 +17547,14 @@ const hu: LocaleDictionary = {
   "intake.refusal.execAreaOverlap":
     "A forrás vagy a cél átfed egy védett területtel.",
   "intake.refusal.execDriveRead": "A Drive adatait nem sikerült ellenőrizni.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "A bemeneti mappa magában foglalja a Downloads/Descartados mappát.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "A katalógusbeli másolatnak nincs ellenőrzött Drive-fájlazonosítója.",
+  "intake.refusal.execReviewFailed":
+    "A végrehajtás ellenőrzésének előkészítése sikertelen.",
+  "intake.refusal.execReviewRetry":
+    "Átmeneti hiba után a rendszer újra megpróbálja az előkészítést.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":
     "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",

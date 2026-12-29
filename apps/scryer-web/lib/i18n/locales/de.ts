@@ -17769,6 +17769,14 @@ const de: LocaleDictionary = {
     "Quelle oder Ziel überschneidet sich mit einem geschützten Bereich.",
   "intake.refusal.execDriveRead":
     "Die Daten aus Drive konnten nicht bestätigt werden.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Der Eingangsordner umfasst Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Für die Katalogkopie gibt es keine verifizierte Drive-Datei-ID.",
+  "intake.refusal.execReviewFailed":
+    "Die Ausführungsprüfung konnte nicht vorbereitet werden.",
+  "intake.refusal.execReviewRetry":
+    "Nach einem vorübergehenden Fehler wird die Vorbereitung erneut versucht.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":
