@@ -492,7 +492,7 @@ function FilePage({
 
 export function FileTagsView() {
   const t = useTranslate();
-  const { ids: visibleFacets, isVisible } = useFacets();
+  const { ids: visibleFacets } = useFacets();
   const [params, setParams] = useSearchParams();
   const filters: Filters = {
     tagId: params.get("tag")?.trim() || null,
@@ -528,8 +528,8 @@ export function FileTagsView() {
   const selectedLibrary = filters.libraryId ? [filters.libraryId] : [];
   const selectedFacet = filters.facet ? [filters.facet] : [];
   const facetOptions = [...new Set([...visibleFacets, ...selectedFacet])];
-  const pageFacets =
-    filters.facet && isVisible(filters.facet) ? selectedFacet : visibleFacets;
+  // A facet in the URL is an explicit choice, so it applies even when hidden.
+  const pageFacets = filters.facet ? selectedFacet : visibleFacets;
   function changeFilter(
     key: "tag" | "library" | "facet",
     value: string | null,
