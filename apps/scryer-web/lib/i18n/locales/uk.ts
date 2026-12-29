@@ -10415,6 +10415,10 @@ const uk: LocaleDictionary = {
   "missingInventory.exportInvalid": "Неприпустимий формат експорту або фільтр.",
   "missingInventory.cursorInvalid":
     "Сторінка більше не дійсна. Поверніться на першу сторінку.",
+  "missingInventory.priorityBatchSize":
+    "Виберіть від 1 до 100 фільмів або епізодів.",
+  "missingInventory.reviewFileInvalid":
+    "Цей файл не є доступною копією фільму.",
   "missingInventory.scopeNotFound": "Назву або колекцію не знайдено.",
   "wanted.tabWanted": "Бажані елементи",
   "wanted.tabCutoff": "Цільовий рівень не досягнуто",

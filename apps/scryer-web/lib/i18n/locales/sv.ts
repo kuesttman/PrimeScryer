@@ -10448,6 +10448,10 @@ const sv: LocaleDictionary = {
   "missingInventory.exportInvalid": "Exportformatet eller filtret är ogiltigt.",
   "missingInventory.cursorInvalid":
     "Sidan är inte längre giltig. Gå tillbaka till första sidan.",
+  "missingInventory.priorityBatchSize":
+    "Välj mellan 1 och 100 filmer eller avsnitt.",
+  "missingInventory.reviewFileInvalid":
+    "Den här filen är inte en tillgänglig kopia av filmen.",
   "missingInventory.scopeNotFound": "Titeln eller samlingen hittades inte.",
   "wanted.tabWanted": "Önskade objekt",
   "wanted.tabCutoff": "Gräns ej uppnådd",

@@ -10613,6 +10613,10 @@ const ro: LocaleDictionary = {
     "Formatul de export sau filtrul nu este valid.",
   "missingInventory.cursorInvalid":
     "Pagina nu mai este validă. Revino la prima pagină.",
+  "missingInventory.priorityBatchSize":
+    "Selectează între 1 și 100 de filme sau episoade.",
+  "missingInventory.reviewFileInvalid":
+    "Acest fișier nu este o copie disponibilă a filmului.",
   "missingInventory.scopeNotFound": "Titlul sau colecția nu a fost găsită.",
   "wanted.tabWanted": "Elemente dorite",
   "wanted.tabCutoff": "Prag neatins",

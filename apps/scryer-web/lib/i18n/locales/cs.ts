@@ -7414,6 +7414,9 @@ const cs: LocaleDictionary = {
   "missingInventory.exportInvalid": "Formát exportu nebo filtr není platný.",
   "missingInventory.cursorInvalid":
     "Stránka již není platná. Vraťte se na první stránku.",
+  "missingInventory.priorityBatchSize": "Vyberte 1 až 100 filmů nebo epizod.",
+  "missingInventory.reviewFileInvalid":
+    "Tento soubor není dostupnou kopií filmu.",
   "missingInventory.scopeNotFound": "Titul nebo kolekce nebyly nalezeny.",
   "wanted.tabWanted": "Požadované položky",
   "wanted.tabCutoff": "Nesplněný cutoff",

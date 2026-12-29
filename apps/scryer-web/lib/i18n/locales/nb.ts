@@ -10436,6 +10436,10 @@ const nb: LocaleDictionary = {
     "Eksportformatet eller filteret er ugyldig.",
   "missingInventory.cursorInvalid":
     "Siden er ikke lenger gyldig. Gå tilbake til første side.",
+  "missingInventory.priorityBatchSize":
+    "Velg mellom 1 og 100 filmer eller episoder.",
+  "missingInventory.reviewFileInvalid":
+    "Denne filen er ikke en tilgjengelig kopi av filmen.",
   "missingInventory.scopeNotFound": "Fant ikke tittelen eller samlingen.",
   "wanted.tabWanted": "Ønskede elementer",
   "wanted.tabCutoff": "Kvalitetsgrense ikke nådd",

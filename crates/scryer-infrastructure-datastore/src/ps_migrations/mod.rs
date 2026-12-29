@@ -244,6 +244,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0017_intake_identification.sql"
         ),
     },
+    PsMigration {
+        version: 18,
+        description: "missing_inventory_editorial",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0018_missing_inventory_editorial.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0018_missing_inventory_editorial.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

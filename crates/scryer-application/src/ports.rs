@@ -4042,6 +4042,42 @@ fn normalize_catalog_status(value: &str) -> String {
 
 #[async_trait]
 pub trait LibraryRepository: Send + Sync {
+    async fn set_missing_inventory_priority(
+        &self,
+        _library_ids: &[String],
+        _targets: Vec<crate::missing_inventory::PriorityTarget>,
+        _high: bool,
+        _actor_id: &str,
+    ) -> AppResult<u64> {
+        Err(AppError::Repository(
+            "missing inventory priority is unavailable".into(),
+        ))
+    }
+
+    async fn set_missing_movie_file_review(
+        &self,
+        _library_id: &str,
+        _title_id: &str,
+        _file_id: &str,
+        _reason: Option<crate::missing_inventory::MovieFileReviewReason>,
+        _actor: &User,
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "missing inventory movie review is unavailable".into(),
+        ))
+    }
+
+    async fn missing_inventory_movie_file_reviews(
+        &self,
+        _library_id: &str,
+        _title_id: &str,
+        _window: &crate::missing_inventory::Window<crate::missing_inventory::MovieFileReviewKey>,
+    ) -> AppResult<Option<Vec<crate::missing_inventory::MovieFileReview>>> {
+        Err(AppError::Repository(
+            "missing inventory movie reviews are unavailable".into(),
+        ))
+    }
+
     async fn missing_inventory_export(
         &self,
         _library_ids: Vec<String>,

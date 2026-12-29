@@ -10640,6 +10640,10 @@ const el: LocaleDictionary = {
     "Η μορφή εξαγωγής ή το φίλτρο δεν είναι έγκυρο.",
   "missingInventory.cursorInvalid":
     "Η σελίδα δεν ισχύει πλέον. Επιστρέψτε στην πρώτη σελίδα.",
+  "missingInventory.priorityBatchSize":
+    "Επιλέξτε από 1 έως 100 ταινίες ή επεισόδια.",
+  "missingInventory.reviewFileInvalid":
+    "Αυτό το αρχείο δεν είναι διαθέσιμο αντίγραφο της ταινίας.",
   "missingInventory.scopeNotFound": "Δεν βρέθηκε ο τίτλος ή η συλλογή.",
   "wanted.tabWanted": "Ζητούμενα στοιχεία",
   "wanted.tabCutoff": "Κάτω από το όριο αναβάθμισης",

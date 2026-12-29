@@ -1,9 +1,12 @@
 use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_application::missing_inventory::{
-    Counts, Filter, Gap, MissingEpisode, MissingLibrary, MissingSeason, MissingTitle, Page, Paging,
-    TitleSelection, Totals,
+    Counts, Filter, Gap, MissingEpisode, MissingLibrary, MissingSeason, MissingTitle,
+    MovieFileReview, Page, Paging, TitleSelection, Totals,
 };
 use scryer_domain::CollectionType;
+use scryer_interface_core::missing_inventory::{
+    MissingInventoryPriority, MissingMovieFileReviewReason,
+};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{CollectionTypeValue, EpisodeTypeValue, MediaFacetValue};
 
@@ -67,7 +70,7 @@ struct MissingLibraryPageInfo {
 /// Gaps found in one title.
 #[derive(SimpleObject)]
 struct MissingLibraryCounts {
-    /// Movies without a live file.
+    /// Movies without a live copy that counts toward presence.
     movies: i64,
     /// Aired episodes without a live file.
     episodes: i64,
@@ -90,7 +93,7 @@ impl From<Counts> for MissingLibraryCounts {
 struct MissingLibraryTotals {
     /// Titles with at least one matching gap.
     titles: i64,
-    /// Movies without a live file.
+    /// Movies without a live copy that counts toward presence.
     movies: i64,
     /// Aired episodes without a live file.
     episodes: i64,
@@ -122,6 +125,8 @@ struct MissingLibraryTitle {
     year: Option<i32>,
     /// Media facet of the title.
     facet: MediaFacetValue,
+    /// High for a prioritized movie or when a matching missing episode is prioritized.
+    priority: MissingInventoryPriority,
     /// Gaps in this title that match the inventory filter.
     counts: MissingLibraryCounts,
 }
@@ -134,6 +139,7 @@ impl From<MissingTitle> for MissingLibraryTitle {
             name: item.name,
             year: item.key.year,
             facet: MediaFacetValue::from_domain(item.facet),
+            priority: MissingInventoryPriority::from_high(item.key.high_priority),
             counts: item.counts.into(),
         }
     }
@@ -188,12 +194,15 @@ struct MissingLibraryEpisode {
     name: Option<String>,
     /// Kind of episode.
     episode_type: EpisodeTypeValue,
+    /// Editorial priority of this episode.
+    priority: MissingInventoryPriority,
 }
 
 impl From<MissingEpisode> for MissingLibraryEpisode {
     fn from(item: MissingEpisode) -> Self {
         Self {
             id: item.key.id.into(),
+            priority: MissingInventoryPriority::from_high(item.key.high_priority),
             number: item.number,
             absolute_number: item.absolute_number,
             label: item.label,
@@ -227,7 +236,7 @@ impl From<MissingLibrary> for MissingLibraryOption {
 /// One page of titles with gaps.
 #[derive(SimpleObject)]
 struct MissingLibraryTitlePage {
-    /// Titles in catalog order.
+    /// High-priority titles first, in catalog order within each priority.
     items: Vec<MissingLibraryTitle>,
     /// Where this page ends.
     page_info: MissingLibraryPageInfo,
@@ -249,8 +258,38 @@ struct MissingLibrarySeasonPage {
 /// One page of missing episodes.
 #[derive(SimpleObject)]
 struct MissingLibraryEpisodePage {
-    /// Episodes in catalog order.
+    /// High-priority episodes first, in catalog order within each priority.
     items: Vec<MissingLibraryEpisode>,
+    /// Where this page ends.
+    page_info: MissingLibraryPageInfo,
+}
+
+/// An editorial decision recorded for a movie copy.
+#[derive(SimpleObject)]
+struct MissingMovieFileReview {
+    /// Canonical file ID, retained after the file leaves the catalog.
+    file_id: ID,
+    /// Decision recorded for this copy.
+    reason: MissingMovieFileReviewReason,
+    /// Whether this live copy is a priority for replacement.
+    replacement_priority: bool,
+}
+
+impl From<MovieFileReview> for MissingMovieFileReview {
+    fn from(review: MovieFileReview) -> Self {
+        Self {
+            file_id: review.key.file_id.into(),
+            reason: review.reason.into(),
+            replacement_priority: review.replacement_priority,
+        }
+    }
+}
+
+/// One page of current decisions recorded for a movie.
+#[derive(SimpleObject)]
+struct MissingMovieFileReviewPage {
+    /// Decisions from most recent to oldest.
+    items: Vec<MissingMovieFileReview>,
     /// Where this page ends.
     page_info: MissingLibraryPageInfo,
 }
@@ -270,7 +309,7 @@ pub(crate) struct MissingInventoryQueries;
 
 #[Object]
 impl MissingInventoryQueries {
-    /// List catalog titles with absent movies or aired episodes in catalog order.
+    /// List catalog titles with absent movies or aired episodes, high priority first.
     /// Episodes without a collection are excluded.
     async fn missing_library_titles(
         &self,
@@ -374,5 +413,30 @@ impl MissingInventoryQueries {
             .map_err(to_gql_error)?;
         let (items, page_info) = payload(page);
         Ok(MissingLibraryEpisodePage { items, page_info })
+    }
+
+    /// List current copy decisions, including removed CAM copies while the movie is missing.
+    async fn missing_library_movie_file_reviews(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Canonical ID of the movie.")] title_id: ID,
+        #[graphql(desc = "Page size, clamped to 1 through 100.", default = 50)] first: i32,
+        #[graphql(desc = "Cursor of the previous page.")] after: Option<String>,
+    ) -> GqlResult<MissingMovieFileReviewPage> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let page = app
+            .missing_library_movie_file_reviews(
+                &actor,
+                &title_id.0,
+                Paging {
+                    first: Some(first),
+                    after,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        let (items, page_info) = payload(page);
+        Ok(MissingMovieFileReviewPage { items, page_info })
     }
 }

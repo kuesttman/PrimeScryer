@@ -1,0 +1,67 @@
+use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult};
+use scryer_application::missing_inventory::PriorityTarget;
+use scryer_interface_core::missing_inventory::{
+    MissingInventoryPriority, MissingMovieFileReviewReason,
+};
+use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+
+/// Canonical movie or episode whose editorial priority should change.
+#[derive(InputObject)]
+struct MissingInventoryPriorityTargetInput {
+    /// Movie ID, or the ID of the title that owns the episode.
+    title_id: ID,
+    /// Episode ID. Omit this for a movie.
+    episode_id: Option<ID>,
+}
+
+#[derive(Default)]
+pub(super) struct MissingInventoryMutations;
+
+#[Object]
+impl MissingInventoryMutations {
+    /// Set editorial priority for up to 100 movies or episodes. Returns the number changed.
+    async fn set_missing_inventory_priority(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Between 1 and 100 movie or episode targets.")] targets: Vec<
+            MissingInventoryPriorityTargetInput,
+        >,
+        #[graphql(desc = "High to prioritize, or normal to clear the priority.")]
+        priority: MissingInventoryPriority,
+    ) -> GqlResult<i32> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let targets = targets
+            .into_iter()
+            .map(|target| PriorityTarget {
+                title_id: target.title_id.0,
+                episode_id: target.episode_id.map(|id| id.0),
+            })
+            .collect();
+        app.set_missing_inventory_priority(
+            &actor,
+            targets,
+            priority == MissingInventoryPriority::High,
+        )
+        .await
+        .map_err(to_gql_error)
+    }
+
+    /// Save or clear an editorial decision on one movie copy. Returns whether it changed.
+    async fn set_missing_movie_file_review(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Movie that owns or owned the copy.")] title_id: ID,
+        #[graphql(desc = "Canonical file ID of the copy.")] file_id: ID,
+        #[graphql(
+            desc = "Decision to save. Null clears the decision, even after catalog removal."
+        )]
+        reason: Option<MissingMovieFileReviewReason>,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_missing_movie_file_review(&actor, &title_id.0, &file_id.0, reason.map(Into::into))
+            .await
+            .map_err(to_gql_error)
+    }
+}

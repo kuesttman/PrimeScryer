@@ -10216,6 +10216,10 @@ const en: LocaleDictionary = {
   "missingInventory.exportInvalid": "The export format or filter is invalid.",
   "missingInventory.cursorInvalid":
     "The page is no longer valid. Return to the first page.",
+  "missingInventory.priorityBatchSize":
+    "Select between 1 and 100 movies or episodes.",
+  "missingInventory.reviewFileInvalid":
+    "This file is not a live copy of the movie.",
   "missingInventory.scopeNotFound":
     "The title or collection could not be found.",
   "wanted.tabWanted": "Wanted Items",

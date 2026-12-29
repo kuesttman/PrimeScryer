@@ -10067,6 +10067,10 @@ const ko: LocaleDictionary = {
     "내보내기 형식 또는 필터가 올바르지 않습니다.",
   "missingInventory.cursorInvalid":
     "페이지가 더 이상 유효하지 않습니다. 첫 페이지로 돌아가세요.",
+  "missingInventory.priorityBatchSize":
+    "영화 또는 에피소드를 1개 이상 100개 이하로 선택하세요.",
+  "missingInventory.reviewFileInvalid":
+    "이 파일은 영화의 사용 가능한 사본이 아닙니다.",
   "missingInventory.scopeNotFound": "작품 또는 컬렉션을 찾을 수 없습니다.",
   "wanted.tabWanted": "찾는 항목",
   "wanted.tabCutoff": "컷오프 미충족",

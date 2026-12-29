@@ -15,8 +15,9 @@ use scryer_application::{
 };
 
 use crate::backup_import_normalization::{
-    ImportColumnKind, ImportColumnRule, InsertStatements, RestoreRowReader,
-    validate_restore_manifest_table_set_in,
+    ImportColumnKind, ImportColumnRule, InsertStatements,
+    MISSING_INVENTORY_CATALOG_REFERENCE_CHECKS, RestoreRowReader,
+    invalid_missing_inventory_catalog_reference, validate_restore_manifest_table_set_in,
 };
 use crate::postgres::PostgresServices;
 use crate::queries::title_search::rebuild_title_search_projection_pg_on_connection;
@@ -269,6 +270,22 @@ async fn restore_bundle_parts_into_postgres_pool(
                         "restored table {table} row count mismatch: expected {expected_rows}, got {actual_rows}"
                     ),
                 ));
+            }
+        }
+
+        for &(table, check) in MISSING_INVENTORY_CATALOG_REFERENCE_CHECKS {
+            if row_counts.contains_key(table) {
+                let invalid: bool = sqlx::query_scalar(check)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to validate restored catalog references for {table}: {error}"
+                        ))
+                    })?;
+                if invalid {
+                    return Err(invalid_missing_inventory_catalog_reference(table));
+                }
             }
         }
 

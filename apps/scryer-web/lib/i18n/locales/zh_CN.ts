@@ -9178,6 +9178,8 @@ const zh_CN: LocaleDictionary = {
   "missingInventory.exportFailed": "无法完成导出。",
   "missingInventory.exportInvalid": "导出格式或筛选条件无效。",
   "missingInventory.cursorInvalid": "此页已失效，请返回第一页。",
+  "missingInventory.priorityBatchSize": "请选择 1 至 100 部电影或集。",
+  "missingInventory.reviewFileInvalid": "此文件不是该电影的可用副本。",
   "missingInventory.scopeNotFound": "未找到该作品或合集。",
   "wanted.tabWanted": "想要的项目",
   "wanted.tabCutoff": "未达阈值",

@@ -10420,6 +10420,9 @@ const it: LocaleDictionary = {
     "Il formato di esportazione o il filtro non è valido.",
   "missingInventory.cursorInvalid":
     "La pagina non è più valida. Torna alla prima pagina.",
+  "missingInventory.priorityBatchSize": "Seleziona da 1 a 100 film o episodi.",
+  "missingInventory.reviewFileInvalid":
+    "Questo file non è una copia disponibile del film.",
   "missingInventory.scopeNotFound":
     "Il titolo o la raccolta non è stato trovato.",
   "wanted.tabWanted": "Elementi ricercati",

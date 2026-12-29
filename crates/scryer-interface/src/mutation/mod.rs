@@ -9,6 +9,7 @@ mod library;
 mod lifecycle_rules;
 mod lists;
 mod location;
+mod missing_inventory;
 mod notifications;
 mod overlays;
 mod quality_profiles;
@@ -68,4 +69,5 @@ pub struct MutationRoot(
     overlays::OverlayMutations,
     quality_profiles::QualityProfileMutations,
     toast_history::ToastHistoryMutations,
+    missing_inventory::MissingInventoryMutations,
 );

@@ -10445,6 +10445,10 @@ const hu: LocaleDictionary = {
     "Az exportálási formátum vagy a szűrő érvénytelen.",
   "missingInventory.cursorInvalid":
     "Az oldal már nem érvényes. Térj vissza az első oldalra.",
+  "missingInventory.priorityBatchSize":
+    "Válassz ki 1–100 filmet vagy epizódot.",
+  "missingInventory.reviewFileInvalid":
+    "Ez a fájl nem a film egyik elérhető példánya.",
   "missingInventory.scopeNotFound": "A cím vagy a gyűjtemény nem található.",
   "wanted.tabWanted": "Keresett elemek",
   "wanted.tabCutoff": "Küszöb alatt",

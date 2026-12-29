@@ -354,6 +354,7 @@ pub(super) async fn merge_episodes_tx(
     // rows of the same episode go one after the other.
     for round in one_per_kept_row(merges) {
         for chunk in round.chunks(MERGE_CHUNK) {
+            move_missing_priorities(tx, title_id, chunk).await?;
             move_file_links(tx, chunk).await?;
             move_wanted_items(tx, chunk).await?;
             move_transcodes(tx, chunk).await?;
@@ -525,6 +526,30 @@ fn one_per_kept_row(merges: Vec<EpisodeMerge>) -> Vec<Vec<EpisodeMerge>> {
         *round += 1;
     }
     rounds
+}
+
+/// Keep the surviving episode's mark, or inherit the retired episode's mark.
+async fn move_missing_priorities(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    merges: &[EpisodeMerge],
+) -> AppResult<()> {
+    let cte = merged_cte(merges.len());
+    let mut args = merge_args(merges);
+    args.push(SqlArg::Text(title_id.into()));
+    tx.execute(
+        &format!(
+            "{cte} INSERT INTO ps_missing_priorities
+                 (scope_key, title_id, episode_id, updated_by, updated_at)
+             SELECT 'episode:' || m.into_id, p.title_id, m.into_id, p.updated_by, p.updated_at
+             FROM merged m JOIN ps_missing_priorities p ON p.episode_id = m.from_id
+             WHERE p.title_id = {{}} ORDER BY m.into_id
+             ON CONFLICT (scope_key) DO NOTHING"
+        ),
+        &args,
+    )
+    .await?;
+    Ok(())
 }
 
 /// Files follow the episode. A file linked to both rows keeps one link, and an
@@ -1724,6 +1749,13 @@ async fn remove_emptied_rows(tx: &mut SqlTx<'_>, title_id: &str, old: &[String])
         }
         let mut args = vec![SqlArg::Text(title_id.to_string())];
         args.extend(text_args(chunk));
+        tx.execute(
+            &format!(
+                "DELETE FROM ps_missing_priorities WHERE title_id = {{}} AND episode_id IN ({ids})"
+            ),
+            &args,
+        )
+        .await?;
         let removed = fetch(
             tx,
             &format!(

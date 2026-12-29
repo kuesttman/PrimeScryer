@@ -1,4 +1,4 @@
-//! Read-only, keyset-paged queries over the persisted library catalog.
+//! Keyset-paged inventory over the persisted library catalog.
 
 use scryer_application::missing_inventory::{
     Counts, DetailQuery, EpisodeKey, Filter, Gap, MissingEpisode, MissingSeason, MissingTitle,
@@ -14,6 +14,9 @@ use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
 #[path = "missing_inventory_export.rs"]
 mod export;
 pub(crate) use export::export;
+
+#[path = "missing_inventory_editorial.rs"]
+pub(crate) mod editorial;
 
 #[cfg(test)]
 #[path = "missing_inventory_tests.rs"]
@@ -42,7 +45,12 @@ impl InventorySql {
             StoreDatastore::Postgres { .. } => "OFFSET 0",
         };
         Self {
-            movie_file: format!("mf.title_id = t.id AND {live}"),
+            movie_file: format!(
+                "mf.title_id = t.id AND {live} AND NOT EXISTS (
+                    SELECT 1 FROM ps_missing_movie_file_reviews r
+                    WHERE r.title_id = mf.title_id AND r.file_id = mf.id
+                      AND r.reason = 'CAM_REJECTED' {per_row})"
+            ),
             episode_missing: format!(
                 "NOT EXISTS (SELECT 1 FROM file_episode_map m JOIN media_files mf ON mf.id = m.file_id
                     WHERE m.episode_id = e.id AND {live} {per_row})"
@@ -96,6 +104,40 @@ impl InventorySql {
             ),
             _ => series,
         }
+    }
+
+    fn title_high_priority(&self, gap: Gap) -> String {
+        let Self {
+            aired,
+            episode_missing,
+            per_row,
+            ..
+        } = self;
+        let movie = priority_exists("t.id", "'movie:' || t.id", per_row);
+        let matching_collection = match gap {
+            Gap::AnyGap => String::new(),
+            _ => {
+                let season = self.season_matches(gap);
+                format!(
+                    "AND EXISTS (SELECT c2.collection_type FROM collections c2
+                         CROSS JOIN episodes e2
+                         WHERE c2.id = c.id AND e2.collection_id = c2.id AND e2.title_id = c2.title_id
+                           AND {aired}
+                         GROUP BY c2.id, c2.collection_type HAVING {season} {per_row})",
+                    aired = aired.replace("e.", "e2."),
+                    season = season.replace("e.", "e2.").replace("c.", "c2."),
+                )
+            }
+        };
+        format!(
+            "((t.facet = 'movie' AND {movie}) OR
+              (t.facet IN ('series', 'anime') AND EXISTS (
+                  SELECT 1 FROM ps_missing_priorities p
+                  CROSS JOIN episodes e CROSS JOIN collections c
+                  WHERE p.title_id = t.id AND e.id = p.episode_id AND e.title_id = t.id
+                    AND c.id = e.collection_id AND c.title_id = t.id
+                    AND {aired} AND {episode_missing} {matching_collection} {per_row})))"
+        )
     }
 
     /// Counts for a bounded title page, using the same indexed probes
@@ -185,12 +227,57 @@ fn add_facet(
     }
 }
 
+fn priority_exists(title_id: &str, key: &str, per_row: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM ps_missing_priorities p
+             WHERE p.title_id = {title_id} AND p.scope_key = {key} {per_row})"
+    )
+}
+
 fn title_page_sql(
     datastore: &StoreDatastore,
     query: &TitleQuery<'_>,
     predicates: &InventorySql,
 ) -> (String, Vec<SqlArg>) {
-    ordered_title_page_sql(datastore, query, predicates, true, "")
+    let order = title_order(predicates, true);
+    let (normal, normal_args) =
+        ordered_title_page_sql(datastore, query, predicates, true, "", Some(false));
+    let (page, mut args) = if query
+        .window
+        .after
+        .as_ref()
+        .is_some_and(|key| !key.high_priority)
+    {
+        (normal, normal_args)
+    } else {
+        let (high, mut args) =
+            ordered_title_page_sql(datastore, query, predicates, true, "", Some(true));
+        args.extend(normal_args);
+        args.push(SqlArg::I64(query.window.limit));
+        (
+            format!(
+                "WITH high AS MATERIALIZED ({high}),
+                      normal AS ({normal}),
+                      bands AS (SELECT * FROM high UNION ALL SELECT * FROM normal)
+                 SELECT t.* FROM bands t ORDER BY t.high_priority DESC, {order} LIMIT {{}}"
+            ),
+            args,
+        )
+    };
+    if !query.selection.counts {
+        return (page, args);
+    }
+    let counts = predicates.episode_counts(query.filter.gap);
+    args.push(SqlArg::Text(query.window.day.to_string()));
+    let sql = format!(
+        "WITH scope AS MATERIALIZED ({page}), counts AS ({counts})
+         SELECT t.*, CASE WHEN t.facet = 'movie' THEN 1 ELSE 0 END AS movies,
+                CAST(COALESCE(counts.episodes, 0) AS BIGINT) AS episodes,
+                CAST(COALESCE(counts.whole_seasons, 0) AS BIGINT) AS whole_seasons
+         FROM scope t LEFT JOIN counts ON t.id = counts.title_id
+         ORDER BY t.high_priority DESC, {order}"
+    );
+    (sql, args)
 }
 
 fn ordered_title_page_sql(
@@ -199,6 +286,7 @@ fn ordered_title_page_sql(
     predicates: &InventorySql,
     group_by_library: bool,
     extra_columns: &str,
+    priority_band: Option<bool>,
 ) -> (String, Vec<SqlArg>) {
     let (mut scope, mut args) = titles_scope(datastore, query);
     let InventorySql { collation, .. } = predicates;
@@ -206,7 +294,9 @@ fn ordered_title_page_sql(
     let tie = format!("t.catalog_name_tie_key COLLATE {collation}");
     let id = format!("t.id COLLATE {collation}");
     let order = title_order(predicates, group_by_library);
-    if let Some(after) = &query.window.after {
+    if let Some(after) = &query.window.after
+        && priority_band.is_none_or(|high| high == after.high_priority)
+    {
         let seek = format!(
             "({sort}, {tie}, {YEAR_NULL}, COALESCE(t.year, 0), {id}) > ({{}}, {{}}, {{}}, {{}}, {{}})"
         );
@@ -237,30 +327,45 @@ fn ordered_title_page_sql(
     }
     let matches = predicates.title_matches(query.filter.gap);
     let day = SqlArg::Text(query.window.day.to_string());
-    args.extend([day.clone(), SqlArg::I64(query.window.limit)]);
+    args.push(day.clone());
+    let high_priority = match priority_band {
+        Some(high) => {
+            let priority = predicates.title_high_priority(query.filter.gap);
+            let comparison = if high { "AND" } else { "AND NOT" };
+            let probes = match query.filter.gap {
+                Gap::AnyGap => 1,
+                _ => 2,
+            };
+            args.extend(std::iter::repeat_n(day, probes));
+            if high {
+                format!("AND EXISTS (SELECT 1 FROM ps_missing_priorities) {comparison} {priority}")
+            } else {
+                format!("{comparison} {priority}")
+            }
+        }
+        None => String::new(),
+    };
+    let priority_column = if priority_band == Some(true) {
+        "TRUE"
+    } else {
+        "FALSE"
+    };
+    args.push(SqlArg::I64(query.window.limit));
     let titles = match datastore {
         StoreDatastore::Sqlite { .. } if !group_by_library => {
             "titles t INDEXED BY idx_titles_catalog_order_asc"
         }
+        StoreDatastore::Sqlite { .. } if priority_band.is_some() => {
+            "titles t INDEXED BY idx_titles_library_catalog_order_asc"
+        }
         _ => "titles t",
     };
     let page = format!(
-        "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name{extra_columns}
-         FROM {titles} WHERE {scope} AND ({matches}) ORDER BY {order} LIMIT {{}}"
+        "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name,
+                {priority_column} AS high_priority{extra_columns}
+         FROM {titles} WHERE {scope} AND ({matches}) {high_priority} ORDER BY {order} LIMIT {{}}"
     );
-    if !query.selection.counts {
-        return (page, args);
-    }
-    let counts = predicates.episode_counts(query.filter.gap);
-    args.push(day);
-    let sql = format!(
-        "WITH scope AS MATERIALIZED ({page}), counts AS ({counts})
-         SELECT t.*, CASE WHEN t.facet = 'movie' THEN 1 ELSE 0 END AS movies,
-                CAST(COALESCE(counts.episodes, 0) AS BIGINT) AS episodes,
-                CAST(COALESCE(counts.whole_seasons, 0) AS BIGINT) AS whole_seasons
-         FROM scope t LEFT JOIN counts ON t.id = counts.title_id ORDER BY {order}"
-    );
-    (sql, args)
+    (page, args)
 }
 
 fn title_order(predicates: &InventorySql, group_by_library: bool) -> String {
@@ -277,6 +382,7 @@ fn title_order(predicates: &InventorySql, group_by_library: bool) -> String {
 
 fn title_key(row: &SqlRow) -> AppResult<TitleKey> {
     Ok(TitleKey {
+        high_priority: row.bool("high_priority")?,
         id: row.text("id")?,
         library_id: row.text("library_id")?,
         sort_key: row.text("catalog_sort_key")?,
@@ -498,6 +604,7 @@ pub(crate) async fn episodes(
         if let Some(id) = row.opt_text("id")? {
             items.push(MissingEpisode {
                 key: EpisodeKey {
+                    high_priority: row.bool("high_priority")?,
                     id,
                     number: row.opt_f64("number_key")?,
                 },
@@ -518,49 +625,84 @@ fn episodes_sql(
     query: &DetailQuery<'_, EpisodeKey>,
     collection_id: &str,
 ) -> (String, Vec<SqlArg>) {
-    let InventorySql {
-        aired,
-        episode_missing,
-        collation,
-        episodes,
-        ..
-    } = InventorySql::new(datastore);
+    let predicates = InventorySql::new(datastore);
+    let collation = predicates.collation;
     let mut args = vec![
         SqlArg::Text(query.title_id.into()),
         SqlArg::Text(query.library_id.into()),
         SqlArg::Text(collection_id.into()),
-        SqlArg::Text(query.window.day.to_string()),
     ];
-    let mut predicate = format!("{aired} AND {episode_missing}");
-    add_facet(&mut predicate, &mut args, query.filter, datastore);
+    let mut facet = String::new();
+    add_facet(&mut facet, &mut args, query.filter, datastore);
+    let normal_only = query
+        .window
+        .after
+        .as_ref()
+        .is_some_and(|key| !key.high_priority);
     let number = numeric_order(datastore, "e.episode_number");
     let id = format!("e.id COLLATE {collation}");
-    if let Some(after) = &query.window.after {
-        predicate.push_str(&format!(
-            " AND ({number} IS NULL, COALESCE({number}, 0), {id}) > ({{}}, {{}}, {{}})"
-        ));
+    let episode_order = format!("{number} IS NULL, COALESCE({number}, 0), {id}");
+    let priority = priority_exists("e.title_id", "'episode:' || e.id", predicates.per_row);
+    let episode_source = predicates.episodes;
+
+    let mut bands = Vec::new();
+    for &high in if normal_only {
+        &[false][..]
+    } else {
+        &[true, false]
+    } {
+        let mut predicate = format!("{} AND {}", predicates.aired, predicates.episode_missing);
         args.extend([
-            SqlArg::Bool(after.number.is_none()),
-            SqlArg::F64(after.number.unwrap_or_default()),
-            SqlArg::Text(after.id.clone()),
+            SqlArg::Text(collection_id.into()),
+            SqlArg::Text(query.title_id.into()),
+            SqlArg::Text(query.window.day.to_string()),
         ]);
+        if let Some(after) = query
+            .window
+            .after
+            .as_ref()
+            .filter(|key| key.high_priority == high)
+        {
+            predicate.push_str(&format!(
+                " AND ({number} IS NULL, COALESCE({number}, 0), {id}) > ({{}}, {{}}, {{}})"
+            ));
+            args.extend([
+                SqlArg::Bool(after.number.is_none()),
+                SqlArg::F64(after.number.unwrap_or_default()),
+                SqlArg::Text(after.id.clone()),
+            ]);
+        }
+        args.push(SqlArg::I64(query.window.limit));
+        let comparison = if high { "" } else { "NOT" };
+        bands.push(format!(
+            "SELECT e.id, e.episode_number, e.absolute_number, e.episode_label, e.title, e.episode_type,
+                    {number} AS number_key, {high} AS high_priority
+             FROM {episode_source}
+             WHERE e.collection_id = {{}} AND e.title_id = {{}} AND {predicate}
+               AND EXISTS (SELECT 1 FROM permitted) AND {comparison} {priority}
+             ORDER BY {episode_order} LIMIT {{}}"
+        ));
     }
-    args.push(SqlArg::I64(query.window.limit));
-    // Select the collection by its PK and order only its own episodes.
+    let normal = bands.pop().expect("normal episode band");
+    let page = if let Some(high) = bands.pop() {
+        args.push(SqlArg::I64(query.window.limit));
+        format!(
+            "WITH high AS ({high}), normal AS ({normal})
+             SELECT * FROM (SELECT * FROM high UNION ALL SELECT * FROM normal) combined
+             ORDER BY high_priority DESC, number_key IS NULL, number_key, id COLLATE {collation}
+             LIMIT {{}}"
+        )
+    } else {
+        normal
+    };
     let sql = format!(
         "WITH scope AS MATERIALIZED (
              SELECT c.id, c.title_id, t.facet FROM titles t JOIN libraries l ON l.id = t.library_id
              JOIN collections c ON c.title_id = t.id
              WHERE {ACTIVE} AND t.facet IN ('series', 'anime') AND t.id = {{}} AND t.library_id = {{}} AND c.id = {{}}
-         ), page AS (
-             SELECT e.id, e.episode_number, e.absolute_number, e.episode_label, e.title, e.episode_type,
-                    {number} AS number_key
-             FROM scope t CROSS JOIN {episodes}
-             WHERE e.collection_id = t.id AND e.title_id = t.title_id AND {predicate}
-             ORDER BY {number} IS NULL, number_key, {id} LIMIT {{}}
-         )
+         ), permitted AS (SELECT 1 FROM scope t WHERE TRUE {facet}), page AS ({page})
          SELECT page.* FROM scope LEFT JOIN page ON TRUE
-         ORDER BY page.number_key IS NULL, page.number_key, page.id COLLATE {collation}"
+         ORDER BY page.high_priority DESC, page.number_key IS NULL, page.number_key, page.id COLLATE {collation}"
     );
     (sql, args)
 }

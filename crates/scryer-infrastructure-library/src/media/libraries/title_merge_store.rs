@@ -1491,6 +1491,11 @@ async fn retire_source_title(
         &[SqlArg::Text(map.source_title_id.clone())],
     )
     .await?;
+    crate::media::search::missing_inventory::editorial::remove_title_editorial(
+        tx,
+        std::slice::from_ref(&map.source_title_id),
+    )
+    .await?;
     let removed = tx
         .execute(
             "DELETE FROM titles WHERE id = {}",

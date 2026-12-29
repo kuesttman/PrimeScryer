@@ -10510,6 +10510,10 @@ const pl: LocaleDictionary = {
     "Format eksportu lub filtr jest nieprawidłowy.",
   "missingInventory.cursorInvalid":
     "Strona straciła ważność. Wróć do pierwszej strony.",
+  "missingInventory.priorityBatchSize":
+    "Wybierz od 1 do 100 filmów lub odcinków.",
+  "missingInventory.reviewFileInvalid":
+    "Ten plik nie jest dostępną kopią filmu.",
   "missingInventory.scopeNotFound": "Nie znaleziono tytułu lub kolekcji.",
   "wanted.tabWanted": "Poszukiwane elementy",
   "wanted.tabCutoff": "Poniżej poziomu docelowego",
