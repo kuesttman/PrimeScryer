@@ -1,8 +1,7 @@
 import type { LocaleDictionary } from "../types";
 
 const ru: LocaleDictionary = {
-  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
-    "Источник получения не найден.",
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Источник получения не найден.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Связанный индексатор недоступен.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

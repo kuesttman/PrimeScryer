@@ -1,8 +1,7 @@
 import type { LocaleDictionary } from "../types";
 
 const uk: LocaleDictionary = {
-  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
-    "Джерело отримання не знайдено.",
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Джерело отримання не знайдено.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Пов’язаний індексатор недоступний.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

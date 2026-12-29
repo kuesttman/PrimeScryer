@@ -941,7 +941,11 @@ fn indexer_connection_origin_from_config(
     } else {
         raw.value
     };
-    let url = validate_test_flight_url(&base_url).ok()?;
+    indexer_connection_origin(&base_url)
+}
+
+pub(super) fn indexer_connection_origin(base_url: &str) -> Option<String> {
+    let url = validate_test_flight_url(base_url).ok()?;
     Some(url.origin().ascii_serialization())
 }
 

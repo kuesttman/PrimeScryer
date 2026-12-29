@@ -50283,7 +50283,7 @@ input UpdateAcquisitionSourceInput {
 	"""
 	name: String
 	"""
-	New endpoint. Changing it clears an omitted API key.
+	New endpoint. Changing its origin clears omitted connection settings.
 	"""
 	baseUrl: AcquisitionSourceConnectionValue
 	"""

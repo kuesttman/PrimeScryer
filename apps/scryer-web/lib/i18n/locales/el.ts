@@ -1,8 +1,7 @@
 import type { LocaleDictionary } from "../types";
 
 const el: LocaleDictionary = {
-  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
-    "Η πηγή απόκτησης δεν βρέθηκε.",
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Η πηγή απόκτησης δεν βρέθηκε.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Ο συνδεδεμένος ευρετηριαστής δεν είναι διαθέσιμος.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

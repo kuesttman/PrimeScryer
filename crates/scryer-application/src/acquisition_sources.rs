@@ -148,15 +148,35 @@ pub(crate) fn endpoint(value: &str) -> AppResult<&str> {
     Ok(value)
 }
 
+pub(crate) fn redact_configuration_error(error: AppError) -> AppError {
+    match error {
+        unavailable @ AppError::ValidationRefused {
+            reason: crate::error_reasons::integration::INDEXER_PROVIDER_UNAVAILABLE,
+            ..
+        } => unavailable,
+        AppError::Validation(_)
+        | AppError::ValidationRefused { .. }
+        | AppError::ValidationRefusedWithCount { .. } => refusal::invalid_configuration(),
+        other => other,
+    }
+}
+
 impl AppUseCase {
-    async fn source_repository(&self, actor: &User) -> AppResult<&dyn AcquisitionSourceRepository> {
-        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
-            .await?;
+    fn source_repository(&self) -> AppResult<&dyn AcquisitionSourceRepository> {
         self.services
             .integrations
             .indexer_configs
             .acquisition_sources()
             .ok_or_else(|| AppError::Repository("acquisition source store is unavailable".into()))
+    }
+
+    async fn source_repository_for_write(
+        &self,
+        actor: &User,
+    ) -> AppResult<&dyn AcquisitionSourceRepository> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        self.source_repository()
     }
 
     pub async fn acquisition_sources(
@@ -165,10 +185,10 @@ impl AppUseCase {
         first: i32,
         offset: i32,
     ) -> AppResult<SourcePage> {
+        self.require_indexer_config_read_permission(actor).await?;
         let size = first.clamp(1, 100) as usize;
         let mut nodes = self
-            .source_repository(actor)
-            .await?
+            .source_repository()?
             .page(size as i64 + 1, i64::from(offset.max(0)))
             .await?;
         let has_more = nodes.len() > size;
@@ -183,7 +203,9 @@ impl AppUseCase {
         config: IndexerSourceConfig,
         limits: SourceLimits,
     ) -> AppResult<AcquisitionSource> {
-        let store = self.source_repository(actor).await?;
+        let store = self.source_repository_for_write(actor).await?;
+        self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
+            .await?;
         let limits = limits.validate()?;
         let base_url = endpoint(&config.base_url)?;
         let mut document = serde_json::json!({ "base_url": base_url });
@@ -210,10 +232,14 @@ impl AppUseCase {
                 },
             )
             .await
-            .map_err(|_| refusal::invalid_configuration())?;
-        store
+            .map_err(redact_configuration_error)?;
+        let source = store
             .attach(SourceAttachment::New(Box::new(indexer)), limits)
-            .await
+            .await?;
+        self.ensure_indexer_routing_entry_for_indexer(actor, &source.native_ref)
+            .await?;
+        self.publish_indexers_changed();
+        Ok(source)
     }
 
     pub async fn link_acquisition_source(
@@ -221,7 +247,7 @@ impl AppUseCase {
         actor: &User,
         native_ref: String,
     ) -> AppResult<AcquisitionSource> {
-        self.source_repository(actor)
+        self.source_repository_for_write(actor)
             .await?
             .attach(
                 SourceAttachment::Existing(native_ref),
@@ -237,7 +263,7 @@ impl AppUseCase {
         config: IndexerSourceEdit,
         limits: Option<SourceLimits>,
     ) -> AppResult<AcquisitionSource> {
-        let store = self.source_repository(actor).await?;
+        let store = self.source_repository_for_write(actor).await?;
         let limits = limits.map(SourceLimits::validate).transpose()?;
         let indexer =
             if config.name.is_some() || config.base_url.is_some() || config.api_key.is_some() {
@@ -258,9 +284,11 @@ impl AppUseCase {
             } else {
                 None
             };
-        store
+        let updated = store
             .change(id, SourceChange::Edit { limits, indexer })
-            .await
+            .await?;
+        self.publish_indexers_changed();
+        Ok(updated)
     }
 
     pub async fn set_acquisition_source_enabled(
@@ -269,7 +297,7 @@ impl AppUseCase {
         id: &str,
         enabled: bool,
     ) -> AppResult<AcquisitionSource> {
-        self.source_repository(actor)
+        self.source_repository_for_write(actor)
             .await?
             .change(id, SourceChange::SetEnabled(enabled))
             .await
@@ -280,7 +308,7 @@ impl AppUseCase {
         actor: &User,
         order: &[SourceRevision],
     ) -> AppResult<()> {
-        let store = self.source_repository(actor).await?;
+        let store = self.source_repository_for_write(actor).await?;
         let mut unique = HashSet::new();
         if !(2..=100).contains(&order.len()) || order.iter().any(|entry| !unique.insert(&entry.id))
         {
@@ -293,6 +321,9 @@ impl AppUseCase {
     }
 
     pub async fn unlink_acquisition_source(&self, actor: &User, id: &str) -> AppResult<()> {
-        self.source_repository(actor).await?.unlink(id).await
+        self.source_repository_for_write(actor)
+            .await?
+            .unlink(id)
+            .await
     }
 }

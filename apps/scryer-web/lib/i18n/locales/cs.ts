@@ -9,8 +9,7 @@ const cs: LocaleDictionary = {
     "Vyberte indexer Torznab nebo Newznab.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
     "Aktivní nebo spravovaný indexer upravte v jeho vlastním nastavení.",
-  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
-    "Indexer je již propojen.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "Indexer je již propojen.",
   "error.reason.ACQUISITION_SOURCE_STALE":
     "Nastavení zdrojů se změnilo. Načtěte stránku znovu a opakujte pokus.",
   "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":

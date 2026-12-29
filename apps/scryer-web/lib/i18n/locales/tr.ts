@@ -1,8 +1,7 @@
 import type { LocaleDictionary } from "../types";
 
 const tr: LocaleDictionary = {
-  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
-    "Edinme kaynağı bulunamadı.",
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Edinme kaynağı bulunamadı.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Bağlı dizin oluşturucu kullanılamıyor.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

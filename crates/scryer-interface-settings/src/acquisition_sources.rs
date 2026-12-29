@@ -85,7 +85,7 @@ struct CreateAcquisitionSourceInput {
 struct UpdateAcquisitionSourceInput {
     /// New native indexer name. Omit to keep the current name.
     name: Option<String>,
-    /// New endpoint. Changing it clears an omitted API key.
+    /// New endpoint. Changing its origin clears omitted connection settings.
     #[graphql(secret)]
     base_url: Option<AcquisitionSourceConnectionValue>,
     /// Replacement API key. An empty string clears an optional key.

@@ -588,6 +588,18 @@ impl AppUseCase {
         actor: &User,
         provider_filter: Option<String>,
     ) -> AppResult<Vec<IndexerConfig>> {
+        self.require_indexer_config_read_permission(actor).await?;
+        self.services
+            .integrations
+            .indexer_configs
+            .list(provider_filter.map(|provider| provider.trim().to_lowercase()))
+            .await
+    }
+
+    pub(crate) async fn require_indexer_config_read_permission(
+        &self,
+        actor: &User,
+    ) -> AppResult<()> {
         let settings_permissions = scryer_domain::AppPermissionMask::from_permissions([
             scryer_domain::AppPermission::ManageSystemSettings,
             scryer_domain::AppPermission::ManageCatalogSettings,
@@ -601,11 +613,7 @@ impl AppUseCase {
                 "You do not have permission to perform this action".to_string(),
             ));
         }
-        self.services
-            .integrations
-            .indexer_configs
-            .list(provider_filter.map(|provider| provider.trim().to_lowercase()))
-            .await
+        Ok(())
     }
 }
 impl AppUseCase {
@@ -2472,7 +2480,10 @@ impl AppUseCase {
         mut current: IndexerConfig,
         edit: crate::acquisition_sources::IndexerSourceEdit,
     ) -> AppResult<crate::acquisition_sources::PreparedIndexerEdit> {
-        use crate::acquisition_sources::{PreparedIndexerEdit, endpoint, refusal};
+        use crate::acquisition_sources::{
+            PreparedIndexerEdit, endpoint, redact_configuration_error, refusal,
+        };
+        use crate::integration::indexer_connection::indexer_connection_origin;
 
         if current.is_enabled || current.managed_parent_config_id.is_some() {
             return Err(AppError::validation_refused(
@@ -2492,33 +2503,50 @@ impl AppUseCase {
                 connection_changed: false,
             });
         }
+        let fields = self
+            .indexer_config_fields_for_provider_type(&current.provider_type)
+            .map_err(redact_configuration_error)?;
         let mut values = parse_indexer_config_json(current.config_json.as_deref())
-            .map_err(|_| refusal::invalid_configuration())?;
+            .map_err(redact_configuration_error)?;
+        if config_value_is_empty(values.get("base_url")) {
+            values.insert("base_url".into(), current.base_url.clone().into());
+        }
+        if config_value_is_empty(values.get("api_key"))
+            && let Some(key) = &current.api_key_encrypted
+        {
+            values.insert("api_key".into(), key.clone().into());
+        }
         if let Some(url) = edit.base_url {
             let url = endpoint(&url)?;
-            if url != current.base_url && edit.api_key.is_none() {
-                values.remove("api_key");
+            let requested_origin = indexer_connection_origin(url);
+            let persisted_origin = values
+                .get("base_url")
+                .and_then(serde_json::Value::as_str)
+                .and_then(indexer_connection_origin);
+            if requested_origin.is_none() || requested_origin != persisted_origin {
+                values.clear();
             }
             values.insert("base_url".into(), url.into());
         }
         if let Some(key) = edit.api_key {
-            values.insert("api_key".into(), key.into());
+            if key.trim().is_empty() {
+                values.remove("api_key");
+            } else {
+                values.insert("api_key".into(), key.into());
+            }
         }
         let raw = serde_json::Value::Object(values).to_string();
-        let fields = self
-            .indexer_config_fields_for_provider_type(&current.provider_type)
-            .map_err(|_| refusal::invalid_configuration())?;
         let config = normalize_indexer_config_json(&fields, Some(&raw), None)
-            .map_err(|_| refusal::invalid_configuration())?;
+            .map_err(redact_configuration_error)?;
         self.services
             .integrations
             .plugin_provider
             .available()
-            .ok_or_else(refusal::invalid_configuration)?
+            .ok_or_else(|| AppError::Repository("indexer provider not available".into()))?
             .validate_config_for_provider(&current.provider_type, &config)
-            .map_err(|_| refusal::invalid_configuration())?;
+            .map_err(redact_configuration_error)?;
         let base_url = derive_indexer_base_url_from_config_fields(&fields, Some(&config))
-            .map_err(|_| refusal::invalid_configuration())?;
+            .map_err(redact_configuration_error)?;
         let connection_changed = current.base_url != base_url
             || current.config_json.as_deref() != Some(config.as_str())
             || current.api_key_encrypted.is_some();

@@ -9,8 +9,7 @@ const sr: LocaleDictionary = {
     "Изаберите Torznab или Newznab индексер.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
     "Измените активни индексер или индексер којим се управља у његовим подешавањима.",
-  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
-    "Индексер је већ повезан.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "Индексер је већ повезан.",
   "error.reason.ACQUISITION_SOURCE_STALE":
     "Подешавања извора су промењена. Освежите страницу и покушајте поново.",
   "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":

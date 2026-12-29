@@ -1,16 +1,14 @@
 import type { LocaleDictionary } from "../types";
 
 const ko: LocaleDictionary = {
-  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
-    "획득 소스를 찾을 수 없습니다.",
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "획득 소스를 찾을 수 없습니다.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "연결된 인덱서를 사용할 수 없습니다.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
     "Torznab 또는 Newznab 인덱서를 선택하세요.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
     "활성 상태이거나 관리되는 인덱서는 해당 인덱서 설정에서 수정하세요.",
-  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
-    "이미 연결된 인덱서입니다.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "이미 연결된 인덱서입니다.",
   "error.reason.ACQUISITION_SOURCE_STALE":
     "소스 설정이 변경되었습니다. 새로고침한 후 다시 시도하세요.",
   "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":

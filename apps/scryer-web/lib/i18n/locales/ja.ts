@@ -1,8 +1,7 @@
 import type { LocaleDictionary } from "../types";
 
 const ja: LocaleDictionary = {
-  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
-    "取得元が見つかりません。",
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "取得元が見つかりません。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "リンクされたインデクサーは利用できません。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

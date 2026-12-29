@@ -1,16 +1,13 @@
 import type { LocaleDictionary } from "../types";
 
 const zh_TW: LocaleDictionary = {
-  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
-    "找不到取得來源。",
-  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
-    "已連結的索引器無法使用。",
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "找不到取得來源。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING": "已連結的索引器無法使用。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
     "請選取 Torznab 或 Newznab 索引器。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
     "請在索引器的原生設定中編輯已啟用或受管理的索引器。",
-  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
-    "這個索引器已經連結。",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "這個索引器已經連結。",
   "error.reason.ACQUISITION_SOURCE_STALE":
     "來源設定已變更。請重新整理頁面後再試一次。",
   "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
