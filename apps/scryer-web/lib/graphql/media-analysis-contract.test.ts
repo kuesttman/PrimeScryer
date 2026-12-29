@@ -113,7 +113,6 @@ test("only file panels request the fields needed to display file tags", () => {
         ? [
             [
               "tags",
-              "origin",
               "definition",
               "id",
               "code",

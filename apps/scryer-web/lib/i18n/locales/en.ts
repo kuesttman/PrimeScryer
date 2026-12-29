@@ -9378,13 +9378,13 @@ const en: LocaleDictionary = {
     "This file uses a codec outside the expected set.",
   "fileTags.subtitledOnly": "Subtitled only",
   "fileTags.subtitledOnlyDetail":
-    "This version is available only with subtitles.",
+    "This file has Portuguese subtitles but no Portuguese audio.",
   "fileTags.unknownLanguage": "Unknown language",
   "fileTags.unknownLanguageDetail":
     "The language of this file has not been identified.",
-  "fileTags.episodeSegments": "Segments",
+  "fileTags.episodeSegments": "Non-consecutive episodes",
   "fileTags.episodeSegmentsDetail":
-    "Episode segments are confirmed for this file.",
+    "This file was confirmed to contain non-consecutive episodes.",
   "fileTags.readOnly": "Read only",
   "mediaFile.makePrimary": "Make primary",
   "mediaFile.audioCount": "{{count}} Audio",

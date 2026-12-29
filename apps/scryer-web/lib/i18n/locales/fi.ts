@@ -9527,13 +9527,13 @@ const fi: LocaleDictionary = {
     "Tiedosto käyttää koodekkia, joka ei kuulu odotettuun joukkoon.",
   "fileTags.subtitledOnly": "Vain tekstitettynä",
   "fileTags.subtitledOnlyDetail":
-    "Tämä versio on saatavilla vain tekstitettynä.",
+    "Tiedostossa on portugalinkielinen tekstitys mutta ei portugalinkielistä ääniraitaa.",
   "fileTags.unknownLanguage": "Tuntematon kieli",
   "fileTags.unknownLanguageDetail":
     "Tämän tiedoston kieltä ei ole tunnistettu.",
-  "fileTags.episodeSegments": "Segmentit",
+  "fileTags.episodeSegments": "Ei-peräkkäiset jaksot",
   "fileTags.episodeSegmentsDetail":
-    "Tämän tiedoston jaksojen segmentit on vahvistettu.",
+    "On vahvistettu, että tiedosto sisältää jaksoja, jotka eivät seuraa toisiaan.",
   "fileTags.readOnly": "Vain luku",
   "mediaFile.makePrimary": "Tee ensisijaiseksi",
   "mediaFile.audioCount": "{{count}} ääniraitaa",

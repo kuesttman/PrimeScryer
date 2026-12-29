@@ -9391,11 +9391,13 @@ const tr: LocaleDictionary = {
   "fileTags.nonstandardCodecDetail":
     "Bu dosya, beklenen kümenin dışında bir kodek kullanıyor.",
   "fileTags.subtitledOnly": "Yalnızca altyazılı",
-  "fileTags.subtitledOnlyDetail": "Bu sürüm yalnızca altyazılı olarak mevcut.",
+  "fileTags.subtitledOnlyDetail":
+    "Bu dosyada Portekizce altyazı var ancak Portekizce ses yok.",
   "fileTags.unknownLanguage": "Bilinmeyen dil",
   "fileTags.unknownLanguageDetail": "Bu dosyanın dili belirlenemedi.",
-  "fileTags.episodeSegments": "Kesitler",
-  "fileTags.episodeSegmentsDetail": "Bu dosyanın bölüm kesitleri doğrulandı.",
+  "fileTags.episodeSegments": "Ardışık olmayan bölümler",
+  "fileTags.episodeSegmentsDetail":
+    "Bu dosyanın ardışık olmayan bölümler içerdiği doğrulandı.",
   "fileTags.readOnly": "Salt okunur",
   "mediaFile.makePrimary": "Birincil yap",
   "mediaFile.audioCount": "{{count}} ses",

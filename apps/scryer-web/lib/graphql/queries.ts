@@ -659,7 +659,6 @@ export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tm
 
 const FILE_PANEL_TAG_FIELDS = `
       tags {
-        origin
         definition { id code name color symbol readOnly }
       }`;
 

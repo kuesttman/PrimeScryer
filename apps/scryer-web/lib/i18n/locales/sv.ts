@@ -9569,13 +9569,13 @@ const sv: LocaleDictionary = {
     "Den här filen använder en kodek utanför det förväntade urvalet.",
   "fileTags.subtitledOnly": "Endast med undertexter",
   "fileTags.subtitledOnlyDetail":
-    "Den här versionen är bara tillgänglig med undertexter.",
+    "Filen har portugisisk textning men inget portugisiskt ljudspår.",
   "fileTags.unknownLanguage": "Okänt språk",
   "fileTags.unknownLanguageDetail":
     "Språket i den här filen har inte identifierats.",
-  "fileTags.episodeSegments": "Segment",
+  "fileTags.episodeSegments": "Icke sammanhängande avsnitt",
   "fileTags.episodeSegmentsDetail":
-    "Avsnittssegmenten har bekräftats för den här filen.",
+    "Det har bekräftats att filen innehåller avsnitt som inte följer på varandra.",
   "fileTags.readOnly": "Skrivskyddad",
   "mediaFile.makePrimary": "Gör till primär",
   "mediaFile.audioCount": "{{count}} ljudspår",

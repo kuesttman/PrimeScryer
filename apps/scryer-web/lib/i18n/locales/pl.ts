@@ -9648,12 +9648,12 @@ const pl: LocaleDictionary = {
     "Ten plik używa kodeka spoza oczekiwanego zestawu.",
   "fileTags.subtitledOnly": "Tylko z napisami",
   "fileTags.subtitledOnlyDetail":
-    "Ta wersja jest dostępna wyłącznie z napisami.",
+    "Ten plik zawiera portugalskie napisy, ale nie ma portugalskiej ścieżki dźwiękowej.",
   "fileTags.unknownLanguage": "Nieznany język",
   "fileTags.unknownLanguageDetail": "Nie rozpoznano języka tego pliku.",
-  "fileTags.episodeSegments": "Segmenty",
+  "fileTags.episodeSegments": "Nieciągłe odcinki",
   "fileTags.episodeSegmentsDetail":
-    "Potwierdzono segmenty odcinków w tym pliku.",
+    "Potwierdzono, że ten plik zawiera odcinki, które nie następują bezpośrednio po sobie.",
   "fileTags.readOnly": "Tylko do odczytu",
   "mediaFile.makePrimary": "Ustaw jako główny",
   "mediaFile.audioCount": "Audio: {{count}}",

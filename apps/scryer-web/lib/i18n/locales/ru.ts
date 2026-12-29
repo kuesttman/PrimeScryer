@@ -3602,12 +3602,13 @@ const ru: LocaleDictionary = {
   "fileTags.nonstandardCodecDetail":
     "Файл использует кодек, которого нет в ожидаемом наборе.",
   "fileTags.subtitledOnly": "Только с субтитрами",
-  "fileTags.subtitledOnlyDetail": "Эта версия доступна только с субтитрами.",
+  "fileTags.subtitledOnlyDetail":
+    "В этом файле есть субтитры на португальском, но нет звуковой дорожки на этом языке.",
   "fileTags.unknownLanguage": "Неизвестный язык",
   "fileTags.unknownLanguageDetail": "Язык этого файла не определён.",
-  "fileTags.episodeSegments": "Сегменты",
+  "fileTags.episodeSegments": "Несмежные эпизоды",
   "fileTags.episodeSegmentsDetail":
-    "Сегменты эпизодов для этого файла подтверждены.",
+    "Подтверждено, что этот файл содержит эпизоды, которые не идут подряд.",
   "fileTags.readOnly": "Только чтение",
   "mediaFile.makePrimary": "Сделать основным",
   "mediaFile.audioCount": "{{count}} аудиодорожек",

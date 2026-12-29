@@ -9517,13 +9517,13 @@ const nl: LocaleDictionary = {
     "Dit bestand gebruikt een codec die buiten de verwachte selectie valt.",
   "fileTags.subtitledOnly": "Alleen met ondertitels",
   "fileTags.subtitledOnlyDetail":
-    "Deze versie is alleen met ondertitels beschikbaar.",
+    "Dit bestand heeft Portugese ondertitels, maar geen Portugees geluidsspoor.",
   "fileTags.unknownLanguage": "Onbekende taal",
   "fileTags.unknownLanguageDetail":
     "De taal van dit bestand is niet vastgesteld.",
-  "fileTags.episodeSegments": "Segmenten",
+  "fileTags.episodeSegments": "Niet-opeenvolgende afleveringen",
   "fileTags.episodeSegmentsDetail":
-    "De afleveringssegmenten van dit bestand zijn bevestigd.",
+    "Er is bevestigd dat dit bestand afleveringen bevat die niet op elkaar volgen.",
   "fileTags.readOnly": "Alleen-lezen",
   "mediaFile.makePrimary": "Primair maken",
   "mediaFile.audioCount": "{{count}} audio",

@@ -9543,12 +9543,13 @@ const sr: LocaleDictionary = {
   "fileTags.nonstandardCodecDetail":
     "Ova datoteka koristi kodek izvan očekivanog skupa.",
   "fileTags.subtitledOnly": "Samo sa titlovima",
-  "fileTags.subtitledOnlyDetail": "Ova verzija je dostupna samo sa titlovima.",
+  "fileTags.subtitledOnlyDetail":
+    "Ova datoteka ima titlove na portugalskom, ali nema zvučni zapis na tom jeziku.",
   "fileTags.unknownLanguage": "Nepoznat jezik",
   "fileTags.unknownLanguageDetail": "Jezik ove datoteke nije identifikovan.",
-  "fileTags.episodeSegments": "Segmenti",
+  "fileTags.episodeSegments": "Epizode van niza",
   "fileTags.episodeSegmentsDetail":
-    "Segmenti epizoda su potvrđeni za ovu datoteku.",
+    "Potvrđeno je da ova datoteka sadrži epizode koje ne idu jedna za drugom.",
   "fileTags.readOnly": "Samo za čitanje",
   "mediaFile.makePrimary": "Постави као главну",
   "mediaFile.audioCount": "Аудио: {{count}}",

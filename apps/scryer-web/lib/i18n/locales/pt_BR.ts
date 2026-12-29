@@ -9602,13 +9602,13 @@ const pt_BR: LocaleDictionary = {
     "Este arquivo usa um codec fora do padrão esperado.",
   "fileTags.subtitledOnly": "Só legendado",
   "fileTags.subtitledOnlyDetail":
-    "Esta versão só tem o áudio original, com legendas.",
+    "Este arquivo tem apenas legendas em português, sem áudio em português.",
   "fileTags.unknownLanguage": "Idioma desconhecido",
   "fileTags.unknownLanguageDetail":
     "O idioma deste arquivo ainda não foi identificado.",
-  "fileTags.episodeSegments": "Segmentos",
+  "fileTags.episodeSegments": "Episódios não seguidos",
   "fileTags.episodeSegmentsDetail":
-    "Os segmentos de episódios deste arquivo foram confirmados.",
+    "Foi confirmado que este arquivo contém episódios que não são seguidos.",
   "fileTags.readOnly": "Somente leitura",
   "mediaFile.makePrimary": "Tornar principal",
   "mediaFile.audioCount": "{{count}} Áudio",

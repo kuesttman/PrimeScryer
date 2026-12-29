@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { IconBadge } from "@/components/common/icon-badge";
+import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { FileTagAssignment } from "@/lib/types/file-tags";
 
@@ -47,40 +48,38 @@ const SYSTEM_TAG_KEYS: Readonly<Record<string, string>> = {
 
 export function FileTagBadge({ tag }: { tag: FileTagAssignment }) {
   const t = useTranslate();
-  const { definition, origin } = tag;
+  const { definition } = tag;
   const { code, name, symbol } = definition;
   const key =
     name === null && Object.hasOwn(SYSTEM_TAG_KEYS, code)
       ? SYSTEM_TAG_KEYS[code]
       : null;
-  const fullName = name ?? code;
-  const words = fullName.split(/\s+/u, 4);
-  const label = key
-    ? t(key)
-    : words.length > 3
-      ? `${words.slice(0, 3).join(" ")}…`
-      : fullName;
-  const detail = key ? t(`${key}Detail`) : fullName;
-  const readOnly = definition.readOnly || origin === "COMPUTED";
-  const readOnlyLabel = readOnly ? t("fileTags.readOnly") : null;
+  const label = key ? t(key) : (name ?? code);
+  const detail = key ? t(`${key}Detail`) : undefined;
+  const readOnlyLabel = definition.readOnly ? t("fileTags.readOnly") : null;
   const { color } = definition;
 
   return (
-    <IconBadge
-      icon={Object.hasOwn(SYMBOLS, symbol) ? SYMBOLS[symbol] : Tag}
-      label={label}
-      tone="outline"
-      className={Object.hasOwn(COLORS, color) ? COLORS[color] : COLORS.gray}
-      title={readOnlyLabel ? `${detail} (${readOnlyLabel})` : detail}
-      trailing={
-        readOnlyLabel ? (
-          <>
-            <Lock className="shrink-0" aria-hidden />
-            <span className="sr-only"> ({readOnlyLabel})</span>
-          </>
-        ) : null
-      }
-    />
+    <ActionTooltip
+      content={detail}
+      wrapperClassName="max-w-full min-w-0 cursor-help"
+      wrapperTabIndex={0}
+    >
+      <IconBadge
+        icon={Object.hasOwn(SYMBOLS, symbol) ? SYMBOLS[symbol] : Tag}
+        label={label}
+        tone="outline"
+        className={Object.hasOwn(COLORS, color) ? COLORS[color] : COLORS.gray}
+        trailing={
+          readOnlyLabel ? (
+            <>
+              <Lock className="shrink-0" aria-hidden />
+              <span className="sr-only"> ({readOnlyLabel})</span>
+            </>
+          ) : null
+        }
+      />
+    </ActionTooltip>
   );
 }
 

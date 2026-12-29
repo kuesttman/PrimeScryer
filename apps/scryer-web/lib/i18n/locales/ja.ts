@@ -9516,12 +9516,12 @@ const ja: LocaleDictionary = {
     "このファイルは想定外のコーデックを使用しています。",
   "fileTags.subtitledOnly": "字幕版のみ",
   "fileTags.subtitledOnlyDetail":
-    "このバージョンは字幕付きでのみ利用できます。",
+    "このファイルにはポルトガル語の字幕はありますが、ポルトガル語の音声はありません。",
   "fileTags.unknownLanguage": "言語不明",
   "fileTags.unknownLanguageDetail": "このファイルの言語は特定されていません。",
-  "fileTags.episodeSegments": "区間",
+  "fileTags.episodeSegments": "連続しないエピソード",
   "fileTags.episodeSegmentsDetail":
-    "このファイルのエピソード区間は確定済みです。",
+    "このファイルに連続しないエピソードが含まれていることが確認されました。",
   "fileTags.readOnly": "読み取り専用",
   "mediaFile.makePrimary": "プライマリにする",
   "mediaFile.audioCount": "{{count}}音声",

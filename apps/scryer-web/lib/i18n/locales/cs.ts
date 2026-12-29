@@ -6385,12 +6385,13 @@ const cs: LocaleDictionary = {
   "fileTags.nonstandardCodecDetail":
     "Tento soubor používá kodek mimo očekávanou sadu.",
   "fileTags.subtitledOnly": "Pouze s titulky",
-  "fileTags.subtitledOnlyDetail": "Tato verze je dostupná pouze s titulky.",
+  "fileTags.subtitledOnlyDetail":
+    "Tento soubor má v portugalštině pouze titulky, žádnou zvukovou stopu.",
   "fileTags.unknownLanguage": "Neznámý jazyk",
   "fileTags.unknownLanguageDetail": "Jazyk tohoto souboru nebyl rozpoznán.",
-  "fileTags.episodeSegments": "Segmenty",
+  "fileTags.episodeSegments": "Nenavazující epizody",
   "fileTags.episodeSegmentsDetail":
-    "Segmenty epizod jsou pro tento soubor potvrzené.",
+    "Bylo potvrzeno, že tento soubor obsahuje epizody, které po sobě nenásledují.",
   "fileTags.readOnly": "Pouze ke čtení",
   "mediaFile.makePrimary": "Nastavit jako primární",
   "mediaFile.audioCount": "Zvuk: {{count}}",

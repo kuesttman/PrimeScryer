@@ -9759,13 +9759,13 @@ const el: LocaleDictionary = {
     "Το αρχείο χρησιμοποιεί κωδικοποιητή εκτός του αναμενόμενου συνόλου.",
   "fileTags.subtitledOnly": "Μόνο με υπότιτλους",
   "fileTags.subtitledOnlyDetail":
-    "Αυτή η έκδοση είναι διαθέσιμη μόνο με υπότιτλους.",
+    "Αυτό το αρχείο έχει πορτογαλικούς υπότιτλους, αλλά όχι πορτογαλικό ήχο.",
   "fileTags.unknownLanguage": "Άγνωστη γλώσσα",
   "fileTags.unknownLanguageDetail":
     "Η γλώσσα αυτού του αρχείου δεν έχει αναγνωριστεί.",
-  "fileTags.episodeSegments": "Τμήματα",
+  "fileTags.episodeSegments": "Μη διαδοχικά επεισόδια",
   "fileTags.episodeSegmentsDetail":
-    "Τα τμήματα επεισοδίων έχουν επιβεβαιωθεί για αυτό το αρχείο.",
+    "Έχει επιβεβαιωθεί ότι αυτό το αρχείο περιέχει επεισόδια που δεν είναι διαδοχικά.",
   "fileTags.readOnly": "Μόνο για ανάγνωση",
   "mediaFile.makePrimary": "Ορισμός ως κύριο",
   "mediaFile.audioCount": "Ήχος: {{count}}",

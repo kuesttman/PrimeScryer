@@ -9569,13 +9569,13 @@ const nb: LocaleDictionary = {
     "Denne filen bruker en kodek utenfor det forventede utvalget.",
   "fileTags.subtitledOnly": "Kun med undertekster",
   "fileTags.subtitledOnlyDetail":
-    "Denne versjonen er bare tilgjengelig med undertekster.",
+    "Filen har portugisiske undertekster, men ingen portugisisk lyd.",
   "fileTags.unknownLanguage": "Ukjent språk",
   "fileTags.unknownLanguageDetail":
     "Språket i denne filen er ikke identifisert.",
-  "fileTags.episodeSegments": "Segmenter",
+  "fileTags.episodeSegments": "Ikke-sammenhengende episoder",
   "fileTags.episodeSegmentsDetail":
-    "Episodesegmentene er bekreftet for denne filen.",
+    "Det er bekreftet at filen inneholder episoder som ikke følger etter hverandre.",
   "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gjør til primær",
   "mediaFile.audioCount": "{{count}} lydspor",

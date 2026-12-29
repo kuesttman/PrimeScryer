@@ -36,7 +36,6 @@ test("file tag chips group assignments, preserve custom names and announce read-
         ),
       );
     const quality: FileTagAssignment = {
-      origin: "MANUAL",
       definition: {
         id: "system:low_quality",
         code: "LOW_QUALITY",
@@ -47,7 +46,6 @@ test("file tag chips group assignments, preserve custom names and announce read-
       },
     };
     const segments: FileTagAssignment = {
-      origin: "COMPUTED",
       definition: {
         id: "system:episode_segments",
         code: "EPISODE_SEGMENTS",
@@ -58,7 +56,6 @@ test("file tag chips group assignments, preserve custom names and announce read-
       },
     };
     const custom: FileTagAssignment = {
-      origin: "MANUAL",
       definition: {
         id: "custom",
         code: "CHECK_ME",
@@ -70,7 +67,7 @@ test("file tag chips group assignments, preserve custom names and announce read-
     };
     const html = render([
       quality,
-      { ...quality, origin: "RULE" },
+      { definition: { ...quality.definition } },
       segments,
       custom,
     ]);
@@ -78,14 +75,13 @@ test("file tag chips group assignments, preserve custom names and announce read-
     assert.equal(render([]), "");
     assert.equal(html.match(/data-slot="badge"/g)?.length, 3);
     assert.equal(html.match(/>Low quality</g)?.length, 1);
-    assert.match(
-      html,
-      /title="Episode segments are confirmed for this file\. \(Read only\)"/,
-    );
-    assert.match(html, /lucide-lock/);
+    assert.match(html, />Non-consecutive episodes</);
+    assert.equal(html.match(/data-slot="tooltip-trigger"/g)?.length, 2);
+    assert.equal(html.match(/tabindex="0"/g)?.length, 2);
+    assert.doesNotMatch(html, /\stitle=/);
+    assert.equal(html.match(/lucide-lock/g)?.length, 1);
     assert.match(html, /class="sr-only"> \(Read only\)/);
-    assert.match(html, /title="Check this file later"/);
-    assert.match(html, />Check this file…</);
+    assert.match(html, />Check this file later</);
     assert.match(html, /lucide-tag/);
   } finally {
     await server.close();

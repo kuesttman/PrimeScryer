@@ -9614,13 +9614,13 @@ const it: LocaleDictionary = {
     "Questo file usa un codec che non rientra tra quelli previsti.",
   "fileTags.subtitledOnly": "Solo con sottotitoli",
   "fileTags.subtitledOnlyDetail":
-    "Questa versione è disponibile solo con sottotitoli.",
+    "Questo file contiene sottotitoli in portoghese, ma nessuna traccia audio in quella lingua.",
   "fileTags.unknownLanguage": "Lingua sconosciuta",
   "fileTags.unknownLanguageDetail":
     "La lingua di questo file non è stata identificata.",
-  "fileTags.episodeSegments": "Segmenti",
+  "fileTags.episodeSegments": "Episodi non consecutivi",
   "fileTags.episodeSegmentsDetail":
-    "I segmenti degli episodi sono stati confermati per questo file.",
+    "È stato confermato che questo file contiene episodi non consecutivi.",
   "fileTags.readOnly": "Sola lettura",
   "mediaFile.makePrimary": "Rendi principale",
   "mediaFile.audioCount": "{{count}} audio",

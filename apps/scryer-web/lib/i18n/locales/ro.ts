@@ -9732,13 +9732,13 @@ const ro: LocaleDictionary = {
     "Acest fișier folosește un codec din afara listei așteptate.",
   "fileTags.subtitledOnly": "Doar cu subtitrări",
   "fileTags.subtitledOnlyDetail":
-    "Această versiune este disponibilă doar cu subtitrări.",
+    "Fișierul are subtitrări în portugheză, dar nu are pistă audio în această limbă.",
   "fileTags.unknownLanguage": "Limbă necunoscută",
   "fileTags.unknownLanguageDetail":
     "Limba acestui fișier nu a fost identificată.",
-  "fileTags.episodeSegments": "Segmente",
+  "fileTags.episodeSegments": "Episoade neconsecutive",
   "fileTags.episodeSegmentsDetail":
-    "Segmentele de episod au fost confirmate pentru acest fișier.",
+    "S-a confirmat că acest fișier conține episoade neconsecutive.",
   "fileTags.readOnly": "Doar în citire",
   "mediaFile.makePrimary": "Fă principal",
   "mediaFile.audioCount": "Audio: {{count}}",

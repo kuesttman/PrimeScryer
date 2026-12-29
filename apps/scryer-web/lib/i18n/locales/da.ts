@@ -9556,13 +9556,13 @@ const da: LocaleDictionary = {
     "Denne fil bruger et codec uden for det forventede udvalg.",
   "fileTags.subtitledOnly": "Kun med undertekster",
   "fileTags.subtitledOnlyDetail":
-    "Denne version er kun tilgængelig med undertekster.",
+    "Filen har kun portugisiske undertekster, ingen portugisisk lyd.",
   "fileTags.unknownLanguage": "Ukendt sprog",
   "fileTags.unknownLanguageDetail":
     "Sproget i denne fil er ikke identificeret.",
-  "fileTags.episodeSegments": "Segmenter",
+  "fileTags.episodeSegments": "Ikke-fortløbende afsnit",
   "fileTags.episodeSegmentsDetail":
-    "Episodesegmenterne er bekræftet for denne fil.",
+    "Det er bekræftet, at filen indeholder afsnit, der ikke følger efter hinanden.",
   "fileTags.readOnly": "Skrivebeskyttet",
   "mediaFile.makePrimary": "Gør primær",
   "mediaFile.audioCount": "{{count}} lyd",

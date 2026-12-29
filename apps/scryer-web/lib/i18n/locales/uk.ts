@@ -9553,12 +9553,13 @@ const uk: LocaleDictionary = {
   "fileTags.nonstandardCodecDetail":
     "Цей файл використовує кодек поза очікуваним набором.",
   "fileTags.subtitledOnly": "Лише із субтитрами",
-  "fileTags.subtitledOnlyDetail": "Ця версія доступна лише із субтитрами.",
+  "fileTags.subtitledOnlyDetail":
+    "У цьому файлі є португальські субтитри, але немає звукової доріжки португальською.",
   "fileTags.unknownLanguage": "Невідома мова",
   "fileTags.unknownLanguageDetail": "Мову цього файлу не визначено.",
-  "fileTags.episodeSegments": "Сегменти",
+  "fileTags.episodeSegments": "Епізоди не підряд",
   "fileTags.episodeSegmentsDetail":
-    "Сегменти епізодів для цього файлу підтверджено.",
+    "Підтверджено, що цей файл містить епізоди, які не йдуть підряд.",
   "fileTags.readOnly": "Лише читання",
   "mediaFile.makePrimary": "Зробити основним",
   "mediaFile.audioCount": "Аудіо: {{count}}",

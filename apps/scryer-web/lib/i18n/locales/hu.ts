@@ -9587,12 +9587,13 @@ const hu: LocaleDictionary = {
   "fileTags.nonstandardCodecDetail":
     "A fájl a várt készleten kívüli kodeket használ.",
   "fileTags.subtitledOnly": "Csak felirattal",
-  "fileTags.subtitledOnlyDetail": "Ez a verzió csak felirattal érhető el.",
+  "fileTags.subtitledOnlyDetail":
+    "A fájlban van portugál felirat, de portugál hangsáv nincs.",
   "fileTags.unknownLanguage": "Ismeretlen nyelv",
   "fileTags.unknownLanguageDetail": "A fájl nyelve nincs azonosítva.",
-  "fileTags.episodeSegments": "Szakaszok",
+  "fileTags.episodeSegments": "Nem egymást követő epizódok",
   "fileTags.episodeSegmentsDetail":
-    "A fájl epizódszakaszai meg vannak erősítve.",
+    "Megerősítették, hogy ez a fájl nem egymást követő epizódokat tartalmaz.",
   "fileTags.readOnly": "Csak olvasható",
   "mediaFile.makePrimary": "Elsődlegessé tétel",
   "mediaFile.audioCount": "{{count}} hangsáv",

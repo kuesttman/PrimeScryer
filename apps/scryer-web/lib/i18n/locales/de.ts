@@ -9599,13 +9599,13 @@ const de: LocaleDictionary = {
     "Diese Datei verwendet einen Codec außerhalb der erwarteten Auswahl.",
   "fileTags.subtitledOnly": "Nur mit Untertiteln",
   "fileTags.subtitledOnlyDetail":
-    "Diese Version ist nur mit Untertiteln verfügbar.",
+    "Diese Datei enthält portugiesische Untertitel, aber keine portugiesische Tonspur.",
   "fileTags.unknownLanguage": "Unbekannte Sprache",
   "fileTags.unknownLanguageDetail":
     "Die Sprache dieser Datei wurde nicht erkannt.",
-  "fileTags.episodeSegments": "Segmente",
+  "fileTags.episodeSegments": "Nicht aufeinanderfolgende Folgen",
   "fileTags.episodeSegmentsDetail":
-    "Die Episodensegmente wurden für diese Datei bestätigt.",
+    "Es wurde bestätigt, dass diese Datei nicht aufeinanderfolgende Folgen enthält.",
   "fileTags.readOnly": "Schreibgeschützt",
   "mediaFile.makePrimary": "Als primär festlegen",
   "mediaFile.audioCount": "{{count}} Audio",

@@ -1,5 +1,4 @@
 export type FileTagAssignment = {
-  origin: "MANUAL" | "RULE" | "COMPUTED";
   definition: {
     id: string;
     code: string;

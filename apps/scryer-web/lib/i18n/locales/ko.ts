@@ -9288,11 +9288,13 @@ const ko: LocaleDictionary = {
   "fileTags.nonstandardCodecDetail":
     "이 파일은 예상 범위를 벗어난 코덱을 사용합니다.",
   "fileTags.subtitledOnly": "자막판만 있음",
-  "fileTags.subtitledOnlyDetail": "이 버전은 자막이 있는 형태로만 제공됩니다.",
+  "fileTags.subtitledOnlyDetail":
+    "이 파일에는 포르투갈어 자막만 있고 포르투갈어 음성은 없습니다.",
   "fileTags.unknownLanguage": "언어 미확인",
   "fileTags.unknownLanguageDetail": "이 파일의 언어가 확인되지 않았습니다.",
-  "fileTags.episodeSegments": "구간",
-  "fileTags.episodeSegmentsDetail": "이 파일의 에피소드 구간이 확인되었습니다.",
+  "fileTags.episodeSegments": "연속되지 않는 에피소드",
+  "fileTags.episodeSegmentsDetail":
+    "이 파일에 연속되지 않는 에피소드가 포함된 것으로 확인되었습니다.",
   "fileTags.readOnly": "읽기 전용",
   "mediaFile.makePrimary": "기본으로 설정",
   "mediaFile.audioCount": "{{count}}개 오디오",
