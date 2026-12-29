@@ -285,7 +285,7 @@ function GroupFiles({
                   file={file}
                   sourceFolder={sourceFolder}
                   destinationRoot={
-                    drive ? `${drive.driveName}/${drive.folderName}` : folderId
+                    drive ? `${drive.driveName}/${drive.folderName}` : undefined
                   }
                 />
               );
