@@ -17291,8 +17291,28 @@ const nb: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidater som ikke tilbys her (skjult medietype eller tittel ikke tilgjengelig): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Skrivebeskyttet",
+  "drive.write.enabled": "Kan organisere filer",
+  "drive.write.enable": "Tillat organisering av filer",
+  "drive.write.disable": "Slå av organisering av filer",
+  "drive.write.confirm":
+    "Gi {{email}} tillatelse til å opprette mapper og kopiere, flytte og gi nytt navn til elementer i de valgte rotmappene. Scryer sletter aldri elementer i Disk. En pågående skanning for denne kontoen kan bli avbrutt og starter deretter på nytt.",
+  "drive.write.confirmDisableOAuth":
+    "Tillatelsen du ga hos Google, gjelder fortsatt og kan trekkes tilbake i Google-kontoen din.",
+  "drive.diagnostics.title": "Diagnostikk for rotmapper",
+  "drive.diagnostics.account": "Sjekk rotmappene for {{email}}",
+  "drive.diagnostics.addChildren": "Legg til filer og mapper",
+  "drive.diagnostics.moveWithin": "Flytt innhold innenfor den delte disken",
+  "drive.diagnostics.moveOut": "Flytt innhold ut av den delte disken",
+  "drive.diagnostics.rename": "Gi denne mappen nytt navn",
+  "drive.diagnostics.copy": "Kopier denne mappen",
+  "drive.diagnostics.delete": "Slett permanent",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Skrivetilgangen til Disk er endret. Oppdater kontoen og prøv på nytt.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Skriving er slått av for denne Disk-legitimasjonen.",
   "drive.intro":
-    "Koble til Google-kontoer og velg mappene Scryer kan arbeide i. Scryer bare leser fra Drive.",
+    "Koble til Google-kontoer, velg rotmapper og administrer tilgangen for hver konto.",
   "drive.loadError": "Kunne ikke laste inn Google Drive-tilkoblingene.",
   "drive.actionFailed": "Handlingen kunne ikke fullføres.",
   "drive.denied":
@@ -17521,7 +17541,7 @@ const nb: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Denne autorisasjonen er ugyldig eller utløpt. Start på nytt.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google må gi nøyaktig lesetilgang til Disk.",
+    "Google ga ikke nøyaktig den tilgangen til Disk som ble bedt om.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google fullførte ikke autorisasjonen. Start på nytt og gi samtykke.",
   "error.reason.DRIVE_OAUTH_REVOKED":

@@ -17300,8 +17300,31 @@ const hu: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Itt nem választható jelöltek (rejtett médiatípus vagy nem elérhető cím): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Csak olvasás",
+  "drive.write.enabled": "Rendszerezhet fájlokat",
+  "drive.write.enable": "Fájlok rendszerezésének engedélyezése",
+  "drive.write.disable": "Fájlok rendszerezésének kikapcsolása",
+  "drive.write.confirm":
+    "A(z) {{email}} fiók mappákat hozhat létre, elemeket másolhat, áthelyezhet és átnevezhet a beállított gyökérmappákban. A Scryer soha nem töröl elemeket a Drive-ról. A fiók folyamatban lévő vizsgálata megszakadhat, és utána újraindul.",
+  "drive.write.confirmDisableOAuth":
+    "A Google-nál megadott engedély érvényben marad, és a Google-fiókjában vonhatja vissza.",
+  "drive.diagnostics.title": "Gyökérmappák diagnosztikája",
+  "drive.diagnostics.account":
+    "A(z) {{email}} fiók gyökérmappáinak ellenőrzése",
+  "drive.diagnostics.addChildren": "Fájlok és mappák hozzáadása",
+  "drive.diagnostics.moveWithin":
+    "Tartalom áthelyezése a megosztott meghajtón belül",
+  "drive.diagnostics.moveOut":
+    "Tartalom áthelyezése a megosztott meghajtón kívülre",
+  "drive.diagnostics.rename": "A mappa átnevezése",
+  "drive.diagnostics.copy": "A mappa másolása",
+  "drive.diagnostics.delete": "Végleges törlés",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "A Drive írási jogosultsága megváltozott. Frissítse a fiókot, majd próbálja újra.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Az írás ki van kapcsolva ezeknél a Drive-hitelesítő adatoknál.",
   "drive.intro":
-    "Csatlakoztasson Google-fiókokat, és válassza ki a mappákat, amelyekben a Scryer dolgozhat. A Scryer csak olvas a Drive-ból.",
+    "Csatlakoztasson Google-fiókokat, válasszon gyökérmappákat, és kezelje az egyes fiókok hozzáférését.",
   "drive.loadError": "Nem sikerült betölteni a Google Drive-kapcsolatokat.",
   "drive.actionFailed": "A műveletet nem sikerült végrehajtani.",
   "drive.denied": "Nincs jogosultsága a Google Drive-kapcsolatok kezeléséhez.",
@@ -17529,7 +17552,7 @@ const hu: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Az engedélyezés érvénytelen vagy lejárt. Kezdd újra.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "A Google-nak pontosan a Drive csak olvasási jogosultságát kell megadnia.",
+    "A Google nem pontosan a kért Drive-hozzáférést adta meg.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "A Google nem fejezte be az engedélyezést. Kezdd újra, és adj hozzájárulást.",
   "error.reason.DRIVE_OAUTH_REVOKED":

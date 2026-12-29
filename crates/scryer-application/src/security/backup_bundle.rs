@@ -561,6 +561,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_drive_write_access",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "ps_drive_roots",
         classification: BackupTableClassification::Export,
     },
@@ -2419,6 +2423,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_drive_accounts",
         references: &[],
         instants: &["last_tested_at", "created_at", "updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_drive_write_access",
+        references: &["ps_drive_accounts"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_drive_roots",

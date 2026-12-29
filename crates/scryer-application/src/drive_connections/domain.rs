@@ -16,7 +16,7 @@ pub const MAX_ROOTS: usize = 50;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriveAccountKind {
     ServiceAccount,
-    /// A Google sign-in with read-only access.
+    /// A Google sign-in.
     OauthUser,
 }
 
@@ -47,12 +47,55 @@ pub struct DriveAccount {
     pub key_id: String,
     /// Starts at 1 and grows with each replaced key.
     pub credential_revision: i64,
+    pub write_access: DriveWriteAccess,
     pub is_primary: bool,
     pub last_tested_at: Option<DateTime<Utc>>,
     /// The code the last test failed with; `None` when it passed.
     pub last_test_reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+}
+
+/// Local approval, versioned independently of the credential.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DriveWriteAccess {
+    pub revision: i64,
+    pub grant: Option<DriveWriteGrant>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DriveWriteGrant {
+    pub credential_revision: i64,
+    pub enabled_by: String,
+    pub enabled_at: DateTime<Utc>,
+}
+
+impl DriveAccount {
+    pub fn current_write_grant(&self) -> Option<&DriveWriteGrant> {
+        self.write_access
+            .grant
+            .as_ref()
+            .filter(|grant| grant.credential_revision == self.credential_revision)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DriveRootCapabilities {
+    pub can_add_children: bool,
+    pub can_move_children_within_drive: bool,
+    pub can_move_children_out_of_drive: bool,
+    pub can_rename: bool,
+    pub can_copy: bool,
+    pub can_delete: Option<bool>,
+    pub warnings: Vec<&'static str>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DriveRootDiagnostic {
+    pub drive_id: String,
+    pub drive_name: String,
+    pub folder_name: String,
+    pub access: Result<DriveRootCapabilities, &'static str>,
 }
 
 /// A credential in clear. No `Display`, and `Debug` shows nothing.

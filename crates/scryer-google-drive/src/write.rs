@@ -228,8 +228,8 @@ impl DriveWriteParent {
     }
 }
 
-/// Holds distinct read and write tokens for the same account. Only the
-/// mutating request uses the write token.
+/// Holds separate clients for proof reads and mutations. Service accounts
+/// use distinct scopes; OAuth clients use the scope of their consent.
 /// Pacing and serialization are per instance. Use one writer per account.
 pub struct DriveWriter {
     reader: DriveClient,
@@ -257,6 +257,23 @@ enum Prepared {
 }
 
 impl DriveWriter {
+    /// Builds a writer only from a stored OAuth credential that granted full Drive access.
+    pub fn for_oauth(
+        credential: crate::OAuthClient,
+        roots: Vec<DriveWriteRoot>,
+    ) -> Result<Self, DriveError> {
+        if credential.scope() != crate::OAuthScope::Write {
+            return Err(DriveError::OAuthScopeMismatch);
+        }
+        Self::check_roots(&roots)?;
+        Ok(Self {
+            reader: DriveClient::for_oauth(credential.clone()),
+            writer: DriveClient::for_oauth(credential),
+            roots,
+            pace: tokio::sync::Mutex::default(),
+        })
+    }
+
     /// Builds a writer for an explicitly authorized service account and roots.
     pub fn for_service_account(
         credential: ServiceAccountCredential,
@@ -270,17 +287,7 @@ impl DriveWriter {
         roots: Vec<DriveWriteRoot>,
         environment: Environment,
     ) -> Result<Self, DriveError> {
-        if roots.is_empty() {
-            return Err(DriveError::RequestInvalid);
-        }
-        let mut drives = HashSet::new();
-        for root in &roots {
-            checked_id(&root.folder_id)?;
-            checked_id(&root.drive_id)?;
-            if !drives.insert(&root.drive_id) {
-                return Err(DriveError::RequestInvalid);
-            }
-        }
+        Self::check_roots(&roots)?;
         let reader_environment = Environment {
             #[cfg(test)]
             before_dispatch: None,
@@ -304,6 +311,21 @@ impl DriveWriter {
             roots,
             pace: tokio::sync::Mutex::default(),
         })
+    }
+
+    fn check_roots(roots: &[DriveWriteRoot]) -> Result<(), DriveError> {
+        if roots.is_empty() {
+            return Err(DriveError::RequestInvalid);
+        }
+        let mut drives = HashSet::new();
+        for root in roots {
+            checked_id(&root.folder_id)?;
+            checked_id(&root.drive_id)?;
+            if !drives.insert(&root.drive_id) {
+                return Err(DriveError::RequestInvalid);
+            }
+        }
+        Ok(())
     }
 
     /// Stops further write dispatch. A request handed to the transport may

@@ -81,7 +81,7 @@ impl DriveConnectionMutations {
     }
 
     /// Replaces the stored key of an account with another key of the same
-    /// account.
+    /// account and disables its write access.
     async fn replace_drive_account_key(
         &self,
         ctx: &Context<'_>,
@@ -89,12 +89,40 @@ impl DriveConnectionMutations {
         #[graphql(secret, desc = "The text of the new JSON key file. Never returned.")]
         key_file: DriveKeyFile,
     ) -> GqlResult<bool> {
-        let (connections, _) = connections(ctx).await?;
-        connections
-            .replace_key(&account_id, SecretText::new(key_file.into_text()))
+        let (connections, actor) = connections(ctx).await?;
+        if let Some(event) = connections
+            .replace_key(
+                &actor.id,
+                &account_id,
+                SecretText::new(key_file.into_text()),
+            )
+            .await
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
+        Ok(true)
+    }
+
+    /// Changes restricted write access for one Drive account. Returns a Google
+    /// consent flow when enabling writes requires it, or null when applied.
+    async fn set_drive_account_write_access(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account.")] account_id: ID,
+        #[graphql(desc = "The write access revision last read by the caller.")]
+        expected_revision: Long,
+        #[graphql(desc = "Whether to allow restricted writes.")] enabled: bool,
+    ) -> GqlResult<Option<DriveOAuthStartPayload>> {
+        let (connections, actor) = connections(ctx).await?;
+        let (consent, event) = connections
+            .set_write_access(&actor.id, &account_id, expected_revision.0, enabled)
             .await
             .map_err(to_gql_error)?;
-        Ok(true)
+        if let Some(event) = event {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
+        Ok(consent.map(Into::into))
     }
 
     /// Starts a read-only Google sign-in. The pending authorization expires
@@ -126,7 +154,8 @@ impl DriveConnectionMutations {
             .map_err(to_gql_error)
     }
 
-    /// Exchanges the Google return and seals the credentials.
+    /// Exchanges the Google return and seals the credentials. Applies write
+    /// access only for a completed write consent.
     #[graphql(name = "finishDriveOAuth")]
     async fn finish_drive_oauth(
         &self,
@@ -139,10 +168,13 @@ impl DriveConnectionMutations {
         response: DriveOAuthSecret,
     ) -> GqlResult<bool> {
         let (connections, actor) = connections(ctx).await?;
-        connections
+        if let Some(event) = connections
             .finish_oauth(&actor.id, &flow_id, SecretText::new(response.into_text()))
             .await
-            .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
         Ok(true)
     }
 
@@ -166,11 +198,14 @@ impl DriveConnectionMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "The connected account.")] account_id: ID,
     ) -> GqlResult<bool> {
-        let (connections, _) = connections(ctx).await?;
-        connections
-            .remove_account(&account_id)
+        let (connections, actor) = connections(ctx).await?;
+        if let Some(event) = connections
+            .remove_account(&actor.id, &account_id)
             .await
-            .map_err(to_gql_error)?;
+            .map_err(to_gql_error)?
+        {
+            app_from_ctx(ctx)?.publish_stored_domain_event(&event).await;
+        }
         Ok(true)
     }
 

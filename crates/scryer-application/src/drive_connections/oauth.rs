@@ -4,6 +4,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
 use chrono::{DateTime, TimeDelta, Utc};
+use scryer_domain::DomainEvent;
+use scryer_google_drive::OAuthScope;
 
 use super::domain::{DriveAccount, DriveAccountKind, OAuthStart, SealedSecret, SecretText};
 use super::ports::{AccountWrite, NewDriveAccount};
@@ -22,6 +24,7 @@ struct Pending {
     continuation: SealedSecret,
     replacement: Option<(String, i64)>,
     allow_account_change: bool,
+    write_revision: Option<i64>,
 }
 
 #[derive(Default)]
@@ -38,12 +41,27 @@ impl DriveConnections {
         client: Option<SecretText>,
         allow_account_change: bool,
     ) -> AppResult<OAuthStart> {
+        self.begin_oauth_with_scope(actor_id, account_id, client, allow_account_change, None)
+            .await
+    }
+
+    pub(super) async fn begin_oauth_with_scope(
+        &self,
+        actor_id: &str,
+        account_id: Option<&str>,
+        client: Option<SecretText>,
+        allow_account_change: bool,
+        write_revision: Option<i64>,
+    ) -> AppResult<OAuthStart> {
         let mut stored_client = None;
         let mut login_hint = None;
         let replacement = if let Some(account_id) = account_id {
             let (account, stored) = self.stored(account_id).await?;
             if account.kind != DriveAccountKind::OauthUser {
                 return Err(refused(refusal::OAUTH_ACCOUNT_KIND));
+            }
+            if write_revision.is_some_and(|revision| revision != account.write_access.revision) {
+                return Err(refused(refusal::WRITE_REVISION_CONFLICT));
             }
             if client.is_none() {
                 stored_client = Some(
@@ -70,6 +88,11 @@ impl DriveConnections {
                 stored_client.as_ref(),
                 &state,
                 login_hint.as_deref(),
+                if write_revision.is_some() {
+                    OAuthScope::Write
+                } else {
+                    OAuthScope::Readonly
+                },
             )
             .map_err(refused)?;
         let continuation = self
@@ -96,6 +119,7 @@ impl DriveConnections {
                 continuation,
                 replacement,
                 allow_account_change,
+                write_revision,
             },
         );
         Ok(OAuthStart {
@@ -111,7 +135,7 @@ impl DriveConnections {
         actor_id: &str,
         flow_id: &str,
         response: SecretText,
-    ) -> AppResult<()> {
+    ) -> AppResult<Option<DomainEvent>> {
         let flow = {
             let mut flows = self
                 .pending_oauth
@@ -130,6 +154,12 @@ impl DriveConnections {
         };
         let replacement = if let Some((id, expected_revision)) = flow.replacement {
             let (account, _) = self.stored(&id).await?;
+            if flow
+                .write_revision
+                .is_some_and(|revision| revision != account.write_access.revision)
+            {
+                return Err(refused(refusal::WRITE_REVISION_CONFLICT));
+            }
             if account.credential_revision != expected_revision {
                 return Err(refused(refusal::CREDENTIAL_CHANGED));
             }
@@ -151,7 +181,12 @@ impl DriveConnections {
             if !flow.allow_account_change && key.key_id != account.key_id {
                 return Err(refused(refusal::OAUTH_ACCOUNT_CHANGED));
             }
-            return self.replace_credential(account, key).await;
+            let change = flow
+                .write_revision
+                .map(|revision| self.write_access_change(actor_id, &account.id, revision, true));
+            return self
+                .replace_credential(actor_id, account, key, change)
+                .await;
         }
 
         let now = self.clock.now();
@@ -164,6 +199,7 @@ impl DriveConnections {
             project_id: None,
             key_id: key.key_id,
             credential_revision: 1,
+            write_access: Default::default(),
             is_primary: false,
             last_tested_at: None,
             last_test_reason: None,
@@ -180,7 +216,7 @@ impl DriveConnections {
             .await?;
         match writes.as_slice() {
             [AccountWrite::LimitReached] => Err(refused(refusal::ACCOUNT_LIMIT_REACHED)),
-            [result] => written(*result),
+            [result] => written(*result).map(|_| None),
             _ => Err(refused(refusal::CREDENTIAL_CHANGED)),
         }
     }

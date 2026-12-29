@@ -71,6 +71,11 @@ pub const ROOT_NOT_ACCESSIBLE: &str = "DRIVE_ROOT_NOT_ACCESSIBLE";
 /// The connections changed while this request was being checked.
 pub const CREDENTIAL_CHANGED: &str = "DRIVE_CREDENTIAL_CHANGED";
 
+/// The approval revision is no longer current.
+pub const WRITE_REVISION_CONFLICT: &str = "DRIVE_WRITE_REVISION_CONFLICT";
+/// The current credential has no approval to write.
+pub const WRITE_DISABLED: &str = "DRIVE_WRITE_DISABLED";
+
 /// The OAuth client could not be used.
 pub const OAUTH_CLIENT_INVALID: &str = "DRIVE_OAUTH_CLIENT_INVALID";
 /// The selected connection is a service account.
@@ -79,7 +84,7 @@ pub const OAUTH_ACCOUNT_KIND: &str = "DRIVE_OAUTH_ACCOUNT_KIND";
 pub const OAUTH_ACCOUNT_CHANGED: &str = "DRIVE_OAUTH_ACCOUNT_CHANGED";
 /// The return does not match a live authorization.
 pub const OAUTH_STATE_INVALID: &str = "DRIVE_OAUTH_STATE_INVALID";
-/// Google did not grant exactly the Drive read-only scope.
+/// Google did not grant exactly the requested Drive scope.
 pub const OAUTH_SCOPE_MISMATCH: &str = "DRIVE_OAUTH_SCOPE_MISMATCH";
 /// Google did not accept the authorization or return a refresh token.
 pub const OAUTH_EXCHANGE_FAILED: &str = "DRIVE_OAUTH_EXCHANGE_FAILED";
@@ -96,6 +101,14 @@ pub const ALL: &[(&str, &str)] = &[
         "the service account key file cannot be used",
     ),
     (AUTH_FAILED, "Google did not accept the service account"),
+    (
+        WRITE_REVISION_CONFLICT,
+        "Drive write access changed. Refresh the account and try again.",
+    ),
+    (
+        WRITE_DISABLED,
+        "Writing is disabled for this Drive credential.",
+    ),
     (OAUTH_CLIENT_INVALID, "The OAuth client could not be used."),
     (
         OAUTH_ACCOUNT_KIND,
@@ -111,7 +124,7 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (
         OAUTH_SCOPE_MISMATCH,
-        "Google did not grant exactly the Drive read-only scope.",
+        "Google did not grant exactly the requested Drive scope.",
     ),
     (
         OAUTH_EXCHANGE_FAILED,

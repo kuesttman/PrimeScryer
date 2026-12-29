@@ -15527,8 +15527,26 @@ const zh_CN: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "此处不提供的候选（媒体类型已隐藏或作品不可用）：{{count}}",
   "settings.googleDrive": "Google 云端硬盘",
-  "drive.intro":
-    "连接 Google 账号并选择 Scryer 可以使用的文件夹。Scryer 只读取云端硬盘。",
+  "drive.write.readOnly": "只读",
+  "drive.write.enabled": "可整理文件",
+  "drive.write.enable": "允许整理文件",
+  "drive.write.disable": "关闭文件整理",
+  "drive.write.confirm":
+    "允许 {{email}} 在已配置的根文件夹中创建文件夹，以及复制、移动和重命名项目。Scryer 不会删除 Google 云端硬盘中的项目。此账号正在进行的扫描可能会中断，之后会重新开始。",
+  "drive.write.confirmDisableOAuth":
+    "您在 Google 授予的权限仍然有效，可以在 Google 账号中撤销。",
+  "drive.diagnostics.title": "根文件夹诊断",
+  "drive.diagnostics.account": "检查 {{email}} 的根文件夹",
+  "drive.diagnostics.addChildren": "添加文件和文件夹",
+  "drive.diagnostics.moveWithin": "在共享云端硬盘内移动子项",
+  "drive.diagnostics.moveOut": "将子项移出共享云端硬盘",
+  "drive.diagnostics.rename": "重命名此文件夹",
+  "drive.diagnostics.copy": "复制此文件夹",
+  "drive.diagnostics.delete": "永久删除",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "云端硬盘的写入权限已更改。请刷新账号信息后重试。",
+  "error.reason.DRIVE_WRITE_DISABLED": "此云端硬盘凭据的写入功能已关闭。",
+  "drive.intro": "关联 Google 账号、选择根文件夹，并管理每个账号的访问权限。",
   "drive.loadError": "无法加载 Google 云端硬盘连接。",
   "drive.actionFailed": "无法完成该操作。",
   "drive.denied": "您无权管理 Google 云端硬盘连接。",
@@ -15728,7 +15746,7 @@ const zh_CN: LocaleDictionary = {
     "请登录之前关联的 Google 账号以重新连接。",
   "error.reason.DRIVE_OAUTH_STATE_INVALID": "此授权无效或已过期，请重新开始。",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google 必须仅授予云端硬盘的只读权限。",
+    "Google 未准确授予所请求的云端硬盘访问权限。",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google 未完成授权，请重新开始并同意授权。",
   "error.reason.DRIVE_OAUTH_REVOKED": "Google 拒绝了已保存的授权，请重新连接。",

@@ -28,6 +28,8 @@ pub struct ItemCapabilities {
     pub can_trash: bool,
     pub can_delete: bool,
     pub can_add_children: bool,
+    pub can_move_children_within_drive: bool,
+    pub can_move_children_out_of_drive: bool,
     pub can_list_children: bool,
     pub can_delete_children: bool,
 }

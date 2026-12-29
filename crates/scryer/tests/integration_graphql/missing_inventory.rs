@@ -128,6 +128,7 @@ impl DriveGateway for UnexpectedIo {
         _: Option<&SecretText>,
         _: &str,
         _: Option<&str>,
+        _: scryer_application::drive_connections::ports::OAuthScope,
     ) -> DriveResult<PendingAuthorization> {
         self.drive()
     }
@@ -138,6 +139,22 @@ impl DriveGateway for UnexpectedIo {
         _: &str,
         _: &SecretText,
     ) -> DriveResult<ParsedKey> {
+        self.drive()
+    }
+
+    fn build_writer(
+        &self,
+        _: scryer_application::drive_connections::ports::AuthorizedDriveWrite,
+    ) -> DriveResult<scryer_application::drive_connections::ports::DriveWriter> {
+        self.drive()
+    }
+
+    async fn diagnose_root(
+        &self,
+        _: &DriveCredential,
+        _: &DriveRoot,
+        _: tokio::time::Instant,
+    ) -> DriveResult<scryer_application::drive_connections::DriveRootCapabilities> {
         self.drive()
     }
 

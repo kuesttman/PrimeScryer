@@ -7,8 +7,11 @@ use async_graphql::{
 use chrono::{DateTime, Utc};
 use scryer_application::drive_connections::{
     AccountTest, DriveAbilities, DriveAccount, DriveAccountKind, DriveFolder, DriveFolders,
-    DriveRoot, KeyUploadOutcome, OAuthStart, SharedDriveSummary, SharedDrives,
+    DriveRoot, DriveRootCapabilities, DriveRootDiagnostic, KeyUploadOutcome, OAuthStart,
+    SharedDriveSummary, SharedDrives,
 };
+
+use super::Long;
 
 /// How much of a key id identifies it on screen.
 const KEY_ID_SHOWN: usize = 8;
@@ -37,6 +40,14 @@ pub struct DriveAccountPayload {
     pub short_key_id: String,
     /// Whether this is the account the instance uses.
     pub is_primary: bool,
+    /// Whether the current credential is authorized for restricted writes.
+    pub write_enabled: bool,
+    /// Revision to use when changing write access.
+    pub write_revision: Long,
+    /// Operator who authorized writes for the current credential.
+    pub write_enabled_by: Option<ID>,
+    /// When writes were authorized for the current credential.
+    pub write_enabled_at: Option<DateTime<Utc>>,
     /// When the account was last tested.
     pub last_tested_at: Option<DateTime<Utc>>,
     /// Stable reason code of the last test when it failed.
@@ -45,6 +56,12 @@ pub struct DriveAccountPayload {
 
 impl From<DriveAccount> for DriveAccountPayload {
     fn from(account: DriveAccount) -> Self {
+        let grant = account.current_write_grant();
+        let (write_enabled, write_enabled_by, write_enabled_at) = (
+            grant.is_some(),
+            grant.map(|grant| ID(grant.enabled_by.clone())),
+            grant.map(|grant| grant.enabled_at),
+        );
         Self {
             id: ID(account.id),
             kind: match account.kind {
@@ -60,8 +77,77 @@ impl From<DriveAccount> for DriveAccountPayload {
                 DriveAccountKind::OauthUser => String::new(),
             },
             is_primary: account.is_primary,
+            write_enabled,
+            write_revision: Long(account.write_access.revision),
+            write_enabled_by,
+            write_enabled_at,
             last_tested_at: account.last_tested_at,
             last_test_reason: account.last_test_reason,
+        }
+    }
+}
+
+/// Provider capabilities of the configured folder for the selected account.
+#[derive(SimpleObject)]
+pub struct DriveRootCapabilitiesPayload {
+    /// Add files and folders to this folder.
+    pub can_add_children: bool,
+    /// Move children within the shared drive.
+    pub can_move_children_within_drive: bool,
+    /// Move children outside the shared drive.
+    pub can_move_children_out_of_drive: bool,
+    /// Rename this folder.
+    pub can_rename: bool,
+    /// Copy this folder.
+    pub can_copy: bool,
+    /// Drive reports permanent deletion rights for this folder or its contents.
+    /// Null when those rights cannot be determined.
+    pub can_delete: Option<bool>,
+    /// Stable codes for deletion rights or unavailable shared drive details.
+    pub warnings: Vec<String>,
+}
+
+impl From<DriveRootCapabilities> for DriveRootCapabilitiesPayload {
+    fn from(caps: DriveRootCapabilities) -> Self {
+        Self {
+            can_add_children: caps.can_add_children,
+            can_move_children_within_drive: caps.can_move_children_within_drive,
+            can_move_children_out_of_drive: caps.can_move_children_out_of_drive,
+            can_rename: caps.can_rename,
+            can_copy: caps.can_copy,
+            can_delete: caps.can_delete,
+            warnings: caps.warnings.into_iter().map(str::to_owned).collect(),
+        }
+    }
+}
+
+/// The result of reading one configured root with the selected account.
+#[derive(SimpleObject)]
+pub struct DriveRootDiagnosticPayload {
+    /// Shared drive of the configured root.
+    pub drive_id: ID,
+    /// Name of the shared drive.
+    pub drive_name: String,
+    /// Name of the configured root folder.
+    pub folder_name: String,
+    /// Folder capabilities when Google returned the root.
+    pub capabilities: Option<DriveRootCapabilitiesPayload>,
+    /// Stable reason code when the root could not be read.
+    pub reason: Option<String>,
+}
+
+impl From<DriveRootDiagnostic> for DriveRootDiagnosticPayload {
+    fn from(root: DriveRootDiagnostic) -> Self {
+        let (capabilities, reason) = match root.access {
+            Ok(caps) => (Some(caps.into()), None),
+            Err(reason) => (None, Some(reason.to_owned())),
+        };
+        Self {
+            drive_id: ID(root.drive_id),
+            drive_name: root.drive_name,
+            folder_name: root.folder_name,
+            capabilities,
+            reason,
         }
     }
 }

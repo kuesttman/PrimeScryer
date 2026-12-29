@@ -8,8 +8,28 @@ export type DriveAccount = {
   email: string;
   shortKeyId: string;
   isPrimary: boolean;
+  writeEnabled: boolean;
+  writeRevision: number;
   lastTestedAt: string | null;
   lastTestReason: string | null;
+};
+
+export type DriveOAuthStart = { flowId: string; authorizationUrl: string };
+
+export type DriveRootDiagnostic = {
+  driveId: string;
+  driveName: string;
+  folderName: string;
+  capabilities: {
+    canAddChildren: boolean;
+    canMoveChildrenWithinDrive: boolean;
+    canMoveChildrenOutOfDrive: boolean;
+    canRename: boolean;
+    canCopy: boolean;
+    canDelete: boolean | null;
+    warnings: string[];
+  } | null;
+  reason: string | null;
 };
 
 export type DriveRoot = {

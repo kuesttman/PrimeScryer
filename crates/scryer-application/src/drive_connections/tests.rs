@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeZone, Utc};
+use scryer_domain::DomainEvent;
 
 use super::domain::*;
 use super::ports::*;
@@ -69,21 +70,59 @@ impl DriveRepository for Store {
             .collect())
     }
 
-    async fn replace_key(&self, new: KeyReplacement) -> AppResult<AccountWrite> {
+    async fn replace_key(
+        &self,
+        new: KeyReplacement,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
         let mut accounts = self.accounts.lock().unwrap();
         let Some(entry) = accounts.iter_mut().find(|a| a.0.id == new.account_id) else {
-            return Ok(AccountWrite::NotFound);
+            return Ok((AccountWrite::NotFound, None));
         };
         if entry.0.credential_revision != new.expected_revision {
-            return Ok(AccountWrite::Changed);
+            return Ok((AccountWrite::Changed, None));
+        }
+        if let Some(change) = &new.write_access
+            && change.expected_revision != entry.0.write_access.revision
+        {
+            return Ok((AccountWrite::WriteRevisionChanged, None));
         }
         entry.0.email = new.email;
         entry.0.key_id = new.key_id;
         entry.0.last_tested_at = None;
         entry.0.last_test_reason = None;
         entry.0.credential_revision = new.expected_revision + 1;
+        entry.0.write_access.revision += 1;
+        entry.0.write_access.grant = new.write_access.map(|change| DriveWriteGrant {
+            credential_revision: entry.0.credential_revision,
+            enabled_by: change.actor_id,
+            enabled_at: change.event.occurred_at,
+        });
         entry.1 = new.secret;
-        Ok(AccountWrite::Done)
+        Ok((AccountWrite::Done, None))
+    }
+
+    async fn set_write_access(
+        &self,
+        id: &str,
+        change: WriteAccessChange,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
+        let mut accounts = self.accounts.lock().unwrap();
+        let Some((account, _)) = accounts.iter_mut().find(|(account, _)| account.id == id) else {
+            return Ok((AccountWrite::NotFound, None));
+        };
+        if account.write_access.revision != change.expected_revision {
+            return Ok((AccountWrite::WriteRevisionChanged, None));
+        }
+        if change.enabled && account.kind == DriveAccountKind::OauthUser {
+            return Ok((AccountWrite::WriteConsentRequired, None));
+        }
+        account.write_access.revision += 1;
+        account.write_access.grant = change.enabled.then_some(DriveWriteGrant {
+            credential_revision: account.credential_revision,
+            enabled_by: change.actor_id,
+            enabled_at: change.event.occurred_at,
+        });
+        Ok((AccountWrite::Done, None))
     }
 
     async fn set_primary(
@@ -103,9 +142,14 @@ impl DriveRepository for Store {
         Ok(AccountWrite::Done)
     }
 
-    async fn remove_account(&self, id: &str) -> AppResult<AccountWrite> {
+    async fn remove_account(
+        &self,
+        id: &str,
+        _actor_id: &str,
+        _now: DateTime<Utc>,
+    ) -> AppResult<(AccountWrite, Option<DomainEvent>)> {
         self.accounts.lock().unwrap().retain(|a| a.0.id != id);
-        Ok(AccountWrite::Done)
+        Ok((AccountWrite::Done, None))
     }
 
     async fn record_test(
@@ -231,8 +275,9 @@ impl DriveGateway for Gateway {
         stored: Option<&SecretText>,
         state: &str,
         login_hint: Option<&str>,
+        scope: OAuthScope,
     ) -> DriveResult<PendingAuthorization> {
-        let mut url = format!("https://example.invalid/?state={state}");
+        let mut url = format!("https://example.invalid/?state={state}&scope={scope:?}");
         if let Some(email) = login_hint {
             url.push_str(&format!("&login_hint={email}"));
         }
@@ -269,6 +314,19 @@ impl DriveGateway for Gateway {
             .to_owned(),
             secret: SecretText::new(format!("refresh-secret {}", response.expose())),
         })
+    }
+
+    fn build_writer(&self, _: AuthorizedDriveWrite) -> DriveResult<DriveWriter> {
+        panic!("writer construction is covered with the real adapter")
+    }
+
+    async fn diagnose_root(
+        &self,
+        _: &DriveCredential,
+        _: &DriveRoot,
+        _: tokio::time::Instant,
+    ) -> DriveResult<DriveRootCapabilities> {
+        panic!("diagnostic is covered with the real adapter")
     }
 
     async fn check_account(&self, credential: &DriveCredential) -> DriveResult<SharedDrives> {
@@ -603,14 +661,14 @@ async fn a_new_key_must_belong_to_the_same_account() {
 
     let error = fixture
         .service
-        .replace_key(&id, SecretText::new("b@x k9"))
+        .replace_key("operator", &id, SecretText::new("b@x k9"))
         .await
         .unwrap_err();
     assert_eq!(reason(error), refusal::KEY_ACCOUNT_MISMATCH);
 
     fixture
         .service
-        .replace_key(&id, SecretText::new("a@x k2"))
+        .replace_key("operator", &id, SecretText::new("a@x k2"))
         .await
         .unwrap();
     assert_eq!(fixture.service.accounts().await.unwrap()[0].key_id, "k2");
@@ -658,7 +716,7 @@ async fn a_new_credential_must_open_every_chosen_folder() {
     *fixture.gateway.locked_out.lock().unwrap() = Some("k9");
     let refused = fixture
         .service
-        .replace_key(&main, SecretText::new("a@x k9"))
+        .replace_key("operator", &main, SecretText::new("a@x k9"))
         .await
         .unwrap_err();
     assert_eq!(reason(refused), refusal::ROOT_NOT_ACCESSIBLE);
@@ -669,7 +727,7 @@ async fn a_new_credential_must_open_every_chosen_folder() {
     // An account that is not the main one needs no access to replace its key.
     fixture
         .service
-        .replace_key(&other, SecretText::new("b@x k9"))
+        .replace_key("operator", &other, SecretText::new("b@x k9"))
         .await
         .unwrap();
     assert_eq!(*fixture.gateway.retired.lock().unwrap(), [(other, 1)]);
@@ -714,7 +772,7 @@ async fn a_key_google_does_not_accept_for_the_account_replaces_nothing() {
         let file = SecretText::new(format!("{} foreign", account.email));
         let refused = fixture
             .service
-            .replace_key(&account.id, file)
+            .replace_key("operator", &account.id, file)
             .await
             .unwrap_err();
         assert_eq!(reason(refused), refusal::AUTH_FAILED);
@@ -845,7 +903,7 @@ async fn intake_filter_rejects_invalid_input_and_only_lists_the_selected_folder(
 
         let id = service.accounts().await.unwrap()[0].id.clone();
         service
-            .replace_key(&id, SecretText::new("a@x k2"))
+            .replace_key("operator", &id, SecretText::new("a@x k2"))
             .await
             .unwrap();
         let err = service
@@ -1028,8 +1086,8 @@ async fn competing_oauth_reconnections_commit_only_one_credential() {
             service.finish_oauth("admin", &b.flow_id, SecretText::new("b")),
         );
         let (error, winner) = match (a, b) {
-            (Ok(()), Err(error)) => (error, "a"),
-            (Err(error), Ok(())) => (error, "b"),
+            (Ok(None), Err(error)) => (error, "a"),
+            (Err(error), Ok(None)) => (error, "b"),
             results => panic!("expected exactly one successful reconnection: {results:?}"),
         };
         assert_eq!(reason(error), refusal::CREDENTIAL_CHANGED);
@@ -1147,4 +1205,108 @@ async fn pending_oauth_flows_are_bounded_and_expiry_frees_the_slots() {
     );
     *clock.0.lock().unwrap() += chrono::TimeDelta::minutes(10);
     begin().await.unwrap();
+}
+
+#[tokio::test]
+async fn oauth_write_consent_is_explicit_and_a_readonly_reconnection_revokes_it() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = fixture_with(true);
+        let service = &fixture.service;
+        let readonly = service
+            .begin_oauth("admin", None, Some(SecretText::new("client-secret")), false)
+            .await
+            .unwrap();
+        assert!(readonly.authorization_url.contains("scope=Readonly"));
+        service
+            .finish_oauth("admin", &readonly.flow_id, SecretText::new("readonly"))
+            .await
+            .unwrap();
+        let before = service.accounts().await.unwrap().pop().unwrap();
+        let id = &before.id;
+        assert_eq!(before.write_access, DriveWriteAccess::default());
+
+        let (pending, event) = service
+            .set_write_access("admin", id, 0, true)
+            .await
+            .unwrap();
+        let pending = pending.unwrap();
+        assert!(event.is_none());
+        assert!(pending.authorization_url.contains("scope=Write"));
+        assert_eq!(service.accounts().await.unwrap()[0], before);
+        *fixture.gateway.failure.lock().unwrap() = Some(refusal::OAUTH_SCOPE_MISMATCH);
+        assert_eq!(
+            reason(
+                service
+                    .finish_oauth("admin", &pending.flow_id, SecretText::new("scope-refused"))
+                    .await
+                    .unwrap_err()
+            ),
+            refusal::OAUTH_SCOPE_MISMATCH,
+        );
+        assert_eq!(service.accounts().await.unwrap()[0], before);
+        assert_eq!(
+            reason(
+                service
+                    .finish_oauth("admin", &pending.flow_id, SecretText::new("replayed"))
+                    .await
+                    .unwrap_err()
+            ),
+            refusal::OAUTH_STATE_INVALID,
+        );
+        *fixture.gateway.failure.lock().unwrap() = None;
+
+        let (cancelled, _) = service
+            .set_write_access("admin", id, 0, true)
+            .await
+            .unwrap();
+        service
+            .set_write_access("admin", id, 0, false)
+            .await
+            .unwrap();
+        assert_eq!(
+            reason(
+                service
+                    .finish_oauth(
+                        "admin",
+                        &cancelled.unwrap().flow_id,
+                        SecretText::new("full")
+                    )
+                    .await
+                    .unwrap_err()
+            ),
+            refusal::WRITE_REVISION_CONFLICT,
+        );
+        let (pending, _) = service
+            .set_write_access("admin", id, 1, true)
+            .await
+            .unwrap();
+        service
+            .finish_oauth("admin", &pending.unwrap().flow_id, SecretText::new("full"))
+            .await
+            .unwrap();
+        let granted = service.accounts().await.unwrap().pop().unwrap();
+        assert_eq!(granted.credential_revision, 2);
+        assert_eq!(granted.write_access.revision, 2);
+        assert_eq!(granted.current_write_grant().unwrap().enabled_by, "admin");
+
+        let reconnect = service
+            .begin_oauth("admin", Some(id), None, false)
+            .await
+            .unwrap();
+        assert!(reconnect.authorization_url.contains("scope=Readonly"));
+        service
+            .finish_oauth(
+                "admin",
+                &reconnect.flow_id,
+                SecretText::new("readonly-again"),
+            )
+            .await
+            .unwrap();
+        let reconnected = service.accounts().await.unwrap().pop().unwrap();
+        assert_eq!(reconnected.credential_revision, 3);
+        assert_eq!(reconnected.write_access.revision, 3);
+        assert!(reconnected.current_write_grant().is_none());
+    })
+    .await
+    .expect("Drive consent handling completes");
 }

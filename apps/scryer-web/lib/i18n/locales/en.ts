@@ -16942,8 +16942,28 @@ const en: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Candidates not offered here (hidden media type or title not available): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Read only",
+  "drive.write.enabled": "Can organize files",
+  "drive.write.enable": "Allow file organization",
+  "drive.write.disable": "Turn off file organization",
+  "drive.write.confirm":
+    "Allow {{email}} to create folders, copy, move and rename items in the configured root folders. Scryer will never delete items in Drive. A scan in progress for this account may be interrupted and will restart afterward.",
+  "drive.write.confirmDisableOAuth":
+    "The permission you granted in Google remains in effect and can be revoked in your Google Account.",
+  "drive.diagnostics.title": "Root folder diagnostics",
+  "drive.diagnostics.account": "Check the root folders for {{email}}",
+  "drive.diagnostics.addChildren": "Add files and folders",
+  "drive.diagnostics.moveWithin": "Move children within the shared drive",
+  "drive.diagnostics.moveOut": "Move children out of the shared drive",
+  "drive.diagnostics.rename": "Rename this folder",
+  "drive.diagnostics.copy": "Copy this folder",
+  "drive.diagnostics.delete": "Permanently delete",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Drive write access has changed. Refresh the account and try again.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Writing is disabled for this Drive credential.",
   "drive.intro":
-    "Connect Google accounts and choose the folders Scryer may work in. Scryer only reads from Drive.",
+    "Connect Google accounts, choose root folders and manage access for each account.",
   "drive.loadError": "Could not load the Google Drive connections.",
   "drive.actionFailed": "The action could not be completed.",
   "drive.denied":
@@ -17168,7 +17188,7 @@ const en: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "This authorization is invalid or expired. Start again.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google must grant exactly the read-only Drive permission.",
+    "Google did not grant the exact Drive access requested.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google did not complete authorization. Start again and grant consent.",
   "error.reason.DRIVE_OAUTH_REVOKED":

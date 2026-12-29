@@ -6,11 +6,11 @@ use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, Simpl
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
-    CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload,
-    DriveSharedDrivePagePayload, IntakeBatchPayload, IntakeFilterRuleInput, IntakeFilterTarget,
-    IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakePlanCountPayload,
-    IntakePlanGroupsPayload, IntakePlanItemsPayload, IntakePlanStatusPayload,
-    IntakeProfilesPayload, Long,
+    CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload,
+    DriveRootDiagnosticPayload, DriveRootPayload, DriveSharedDrivePagePayload, IntakeBatchPayload,
+    IntakeFilterRuleInput, IntakeFilterTarget, IntakeInventoryDecision,
+    IntakeInventoryItemsPayload, IntakePlanCountPayload, IntakePlanGroupsPayload,
+    IntakePlanItemsPayload, IntakePlanStatusPayload, IntakeProfilesPayload, Long,
 };
 
 /// Google Drive connections.
@@ -43,6 +43,37 @@ impl DriveConnectionQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(roots.into_iter().map(Into::into).collect())
+    }
+
+    /// Checks up to 50 configured roots with this account. Calls Google when
+    /// capabilities or refusal reasons are selected.
+    async fn drive_root_diagnostics(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected account to test.")] account_id: ID,
+    ) -> GqlResult<Vec<DriveRootDiagnosticPayload>> {
+        require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let connections = app.drive_connections().map_err(to_gql_error)?;
+        let fields = ctx.look_ahead();
+        if !fields.field("capabilities").exists() && !fields.field("reason").exists() {
+            let roots = connections.roots().await.map_err(to_gql_error)?;
+            return Ok(roots
+                .into_iter()
+                .map(|root| DriveRootDiagnosticPayload {
+                    drive_id: ID(root.drive_id),
+                    drive_name: root.drive_name,
+                    folder_name: root.folder_name,
+                    capabilities: None,
+                    reason: None,
+                })
+                .collect());
+        }
+        let diagnostics = connections
+            .diagnose_roots(&account_id)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(diagnostics.into_iter().map(Into::into).collect())
     }
 
     /// One page of the shared drives of the main account. Calls Google.

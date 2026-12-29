@@ -5,6 +5,8 @@ export const driveConnectionsQuery = `query DriveConnections {
     email
     shortKeyId
     isPrimary
+    writeEnabled
+    writeRevision
     lastTestedAt
     lastTestReason
   }
@@ -96,4 +98,29 @@ export const beginDriveOAuthMutation = `mutation BeginDriveOAuth($accountId: ID,
 
 export const finishDriveOAuthMutation = `mutation FinishDriveOAuth($flowId: ID!, $response: DriveOAuthSecret!) {
   finishDriveOAuth(flowId: $flowId, response: $response)
+}`;
+
+export const setDriveAccountWriteAccessMutation = `mutation SetDriveAccountWriteAccess($accountId: ID!, $expectedRevision: Long!, $enabled: Boolean!) {
+  setDriveAccountWriteAccess(accountId: $accountId, expectedRevision: $expectedRevision, enabled: $enabled) {
+    flowId
+    authorizationUrl
+  }
+}`;
+
+export const driveRootDiagnosticsQuery = `query DriveRootDiagnostics($accountId: ID!) {
+  driveRootDiagnostics(accountId: $accountId) {
+    driveId
+    driveName
+    folderName
+    capabilities {
+      canAddChildren
+      canMoveChildrenWithinDrive
+      canMoveChildrenOutOfDrive
+      canRename
+      canCopy
+      canDelete
+      warnings
+    }
+    reason
+  }
 }`;

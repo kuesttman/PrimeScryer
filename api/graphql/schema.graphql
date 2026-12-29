@@ -8283,6 +8283,22 @@ type DriveAccountPayload {
 	"""
 	isPrimary: Boolean!
 	"""
+	Whether the current credential is authorized for restricted writes.
+	"""
+	writeEnabled: Boolean!
+	"""
+	Revision to use when changing write access.
+	"""
+	writeRevision: Long!
+	"""
+	Operator who authorized writes for the current credential.
+	"""
+	writeEnabledBy: ID
+	"""
+	When writes were authorized for the current credential.
+	"""
+	writeEnabledAt: DateTime
+	"""
 	When the account was last tested.
 	"""
 	lastTestedAt: DateTime
@@ -8408,6 +8424,67 @@ type DriveOAuthStartPayload {
 	Google URL to open in the browser.
 	"""
 	authorizationUrl: String!
+}
+
+"""
+Provider capabilities of the configured folder for the selected account.
+"""
+type DriveRootCapabilitiesPayload {
+	"""
+	Add files and folders to this folder.
+	"""
+	canAddChildren: Boolean!
+	"""
+	Move children within the shared drive.
+	"""
+	canMoveChildrenWithinDrive: Boolean!
+	"""
+	Move children outside the shared drive.
+	"""
+	canMoveChildrenOutOfDrive: Boolean!
+	"""
+	Rename this folder.
+	"""
+	canRename: Boolean!
+	"""
+	Copy this folder.
+	"""
+	canCopy: Boolean!
+	"""
+	Drive reports permanent deletion rights for this folder or its contents.
+	Null when those rights cannot be determined.
+	"""
+	canDelete: Boolean
+	"""
+	Stable codes for deletion rights or unavailable shared drive details.
+	"""
+	warnings: [String!]!
+}
+
+"""
+The result of reading one configured root with the selected account.
+"""
+type DriveRootDiagnosticPayload {
+	"""
+	Shared drive of the configured root.
+	"""
+	driveId: ID!
+	"""
+	Name of the shared drive.
+	"""
+	driveName: String!
+	"""
+	Name of the configured root folder.
+	"""
+	folderName: String!
+	"""
+	Folder capabilities when Google returned the root.
+	"""
+	capabilities: DriveRootCapabilitiesPayload
+	"""
+	Stable reason code when the root could not be read.
+	"""
+	reason: String
 }
 
 """
@@ -30060,7 +30137,7 @@ type MutationRoot {
 	): [DriveKeyUploadPayload!]!
 	"""
 	Replaces the stored key of an account with another key of the same
-	account.
+	account and disables its write access.
 	"""
 	replaceDriveAccountKey(
 		"""
@@ -30072,6 +30149,24 @@ type MutationRoot {
 		"""
 		keyFile: DriveKeyFile!
 	): Boolean!
+	"""
+	Changes restricted write access for one Drive account. Returns a Google
+	consent flow when enabling writes requires it, or null when applied.
+	"""
+	setDriveAccountWriteAccess(
+		"""
+		The connected account.
+		"""
+		accountId: ID!,
+		"""
+		The write access revision last read by the caller.
+		"""
+		expectedRevision: Long!,
+		"""
+		Whether to allow restricted writes.
+		"""
+		enabled: Boolean!
+	): DriveOAuthStartPayload
 	"""
 	Starts a read-only Google sign-in. The pending authorization expires
 	after ten minutes and can only be completed by the initiating user.
@@ -30091,7 +30186,8 @@ type MutationRoot {
 		allowAccountChange: Boolean
 	): DriveOAuthStartPayload!
 	"""
-	Exchanges the Google return and seals the credentials.
+	Exchanges the Google return and seals the credentials. Applies write
+	access only for a completed write consent.
 	"""
 	finishDriveOAuth(
 		"""
@@ -36903,6 +36999,16 @@ type QueryRoot {
 	The folder chosen in each shared drive.
 	"""
 	driveRoots: [DriveRootPayload!]!
+	"""
+	Checks up to 50 configured roots with this account. Calls Google when
+	capabilities or refusal reasons are selected.
+	"""
+	driveRootDiagnostics(
+		"""
+		The connected account to test.
+		"""
+		accountId: ID!
+	): [DriveRootDiagnosticPayload!]!
 	"""
 	One page of the shared drives of the main account. Calls Google.
 	"""

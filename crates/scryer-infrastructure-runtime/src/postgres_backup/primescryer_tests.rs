@@ -1374,3 +1374,35 @@ async fn postgres_restore_refuses_an_invalid_instant_and_writes_nothing() {
     source.close().await;
     scratch.finish().await;
 }
+
+#[tokio::test]
+async fn postgres_restore_keeps_drive_credentials_but_resets_write_access() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let Some(scratch) = Scratch::create("postgres_drive_write_restore").await else {
+            return;
+        };
+        let pool = scratch.pool();
+        sqlx::raw_sql(sqlite_side::DRIVE_ACCOUNT_FIXTURE)
+            .execute(pool)
+            .await
+            .unwrap();
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+        assert_eq!(counts.get("ps_drive_accounts"), Some(&1));
+        assert!(!counts.contains_key("ps_drive_write_access"));
+
+        restore_parts(pool, &counts, &staging).await.unwrap();
+        let connection: (String, Option<i64>) = sqlx::query_as(
+            "SELECT a.secret_encrypted, w.credential_revision
+             FROM ps_drive_accounts a LEFT JOIN ps_drive_write_access w ON w.account_id = a.id
+             WHERE a.id = 'backup-drive'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(connection, ("synthetic-sealed-key".into(), None));
+        scratch.finish().await;
+    })
+    .await
+    .expect("PostgreSQL Drive backup and restore complete");
+}

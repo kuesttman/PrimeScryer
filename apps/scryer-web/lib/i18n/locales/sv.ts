@@ -17308,8 +17308,28 @@ const sv: LocaleDictionary = {
   "catalogComparison.candidatesWithheld":
     "Kandidater som inte erbjuds här (dold medietyp eller titel inte tillgänglig): {{count}}",
   "settings.googleDrive": "Google Drive",
+  "drive.write.readOnly": "Skrivskyddad",
+  "drive.write.enabled": "Kan ordna filer",
+  "drive.write.enable": "Tillåt att filer ordnas",
+  "drive.write.disable": "Stäng av möjligheten att ordna filer",
+  "drive.write.confirm":
+    "Tillåt att {{email}} skapar mappar, kopierar, flyttar och byter namn på objekt i de valda rotmapparna. Scryer raderar aldrig objekt i Drive. En pågående genomsökning för det här kontot kan avbrytas och startar sedan om.",
+  "drive.write.confirmDisableOAuth":
+    "Behörigheten du gav hos Google fortsätter att gälla och kan återkallas i ditt Google-konto.",
+  "drive.diagnostics.title": "Diagnostik för rotmappar",
+  "drive.diagnostics.account": "Kontrollera rotmappar för {{email}}",
+  "drive.diagnostics.addChildren": "Lägg till filer och mappar",
+  "drive.diagnostics.moveWithin": "Flytta innehåll inom den delade enheten",
+  "drive.diagnostics.moveOut": "Flytta innehåll utanför den delade enheten",
+  "drive.diagnostics.rename": "Byt namn på den här mappen",
+  "drive.diagnostics.copy": "Kopiera den här mappen",
+  "drive.diagnostics.delete": "Radera permanent",
+  "error.reason.DRIVE_WRITE_REVISION_CONFLICT":
+    "Skrivåtkomsten till Drive har ändrats. Uppdatera kontot och försök igen.",
+  "error.reason.DRIVE_WRITE_DISABLED":
+    "Skrivning är avstängd för de här Drive-inloggningsuppgifterna.",
   "drive.intro":
-    "Anslut Google-konton och välj de mappar som Scryer får arbeta i. Scryer läser bara från Drive.",
+    "Anslut Google-konton, välj rotmappar och hantera åtkomsten för varje konto.",
   "drive.loadError": "Det gick inte att läsa in Google Drive-anslutningarna.",
   "drive.actionFailed": "Åtgärden kunde inte slutföras.",
   "drive.denied":
@@ -17542,7 +17562,7 @@ const sv: LocaleDictionary = {
   "error.reason.DRIVE_OAUTH_STATE_INVALID":
     "Auktoriseringen är ogiltig eller har gått ut. Börja om.",
   "error.reason.DRIVE_OAUTH_SCOPE_MISMATCH":
-    "Google måste ge exakt läsbehörighet till Drive.",
+    "Google gav inte exakt den begärda åtkomsten till Drive.",
   "error.reason.DRIVE_OAUTH_EXCHANGE_FAILED":
     "Google slutförde inte auktoriseringen. Börja om och ge ditt samtycke.",
   "error.reason.DRIVE_OAUTH_REVOKED":

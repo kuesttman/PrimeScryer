@@ -798,3 +798,92 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn drive_write_access_requires_permission_and_a_current_revision() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let mut viewer = User::new_admin("drive-viewer");
+        viewer.authorization.app = AppPermissionMask::default();
+        viewer.authorization.loaded = true;
+        harness.ctx.users.create(viewer.clone()).await.unwrap();
+
+        let change = "mutation($id: ID!, $revision: Long!, $enabled: Boolean!) {
+            setDriveAccountWriteAccess(accountId: $id, expectedRevision: $revision, enabled: $enabled)
+            { flowId }
+        }";
+        let diagnostic = "{ driveRootDiagnostics(accountId: \"account\") { driveId } }";
+        let denied = harness.execute_as(viewer.clone(), change, json!({
+            "id": "account", "revision": 0, "enabled": true,
+        })).await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+        let denied = harness.execute_as(viewer, diagnostic, json!({})).await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+
+        let accounts = DriveConnectionStore::new(harness.ctx.db.datastore());
+        use scryer_application::drive_connections::ports::DriveRepository;
+        let at = chrono::Utc::now();
+        use scryer_application::drive_connections::{DriveAccount, DriveAccountKind, SealedSecret};
+        use scryer_application::drive_connections::ports::NewDriveAccount;
+        accounts.insert_accounts(vec![NewDriveAccount {
+            account: DriveAccount {
+                id: "account".into(),
+                kind: DriveAccountKind::ServiceAccount,
+                email: "fixture@example.invalid".into(),
+                project_id: None,
+                key_id: "key".into(),
+                credential_revision: 1,
+                write_access: Default::default(),
+                is_primary: false,
+                last_tested_at: None,
+                last_test_reason: None,
+                created_at: at,
+                updated_at: at,
+            },
+            secret: SealedSecret::new("unused synthetic sealed value"),
+            created_by_user_id: None,
+        }]).await.unwrap();
+        let list = "{ driveAccounts { writeEnabled writeRevision writeEnabledBy writeEnabledAt } }";
+        let before = harness.execute(list, json!({})).await;
+        assert_eq!(before["data"]["driveAccounts"][0]["writeEnabled"], false);
+
+        accounts.save_root(
+            scryer_application::drive_connections::DriveRoot {
+                drive_id: "drive".into(),
+                drive_name: "Drive".into(),
+                folder_id: "folder".into(),
+                folder_name: "Folder".into(),
+            },
+            ("account", 1),
+            at,
+        ).await.unwrap();
+        // A names-only query must succeed without trying to open the synthetic key.
+        let roots_only = harness.execute(diagnostic, json!({})).await;
+        assert_eq!(
+            roots_only["data"]["driveRootDiagnostics"],
+            json!([{"driveId": "drive"}]),
+        );
+
+        let enable = harness.execute(change, json!({
+            "id": "account", "revision": 0, "enabled": true,
+        })).await;
+        assert!(enable.get("errors").is_none(), "{enable}");
+        let after = harness.execute(list, json!({})).await;
+        let account = &after["data"]["driveAccounts"][0];
+        assert_eq!(account["writeEnabled"], true);
+        assert_eq!(account["writeEnabledBy"], harness.actor.id);
+        assert!(account["writeEnabledAt"].is_string());
+        let conflict = harness.execute(change, json!({
+            "id": "account", "revision": 0, "enabled": false,
+        })).await;
+        assert_eq!(conflict["errors"][0]["extensions"]["reason"], "DRIVE_WRITE_REVISION_CONFLICT");
+        let disable = harness.execute(change, json!({
+            "id": "account", "revision": account["writeRevision"], "enabled": false,
+        })).await;
+        assert!(disable.get("errors").is_none(), "{disable}");
+        let after = harness.execute(list, json!({})).await;
+        assert_eq!(after["data"]["driveAccounts"][0]["writeEnabled"], false);
+    })
+    .await
+    .expect("Drive write authorization API test completes");
+}

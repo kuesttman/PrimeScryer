@@ -302,7 +302,7 @@ impl DriveClient {
         self.item_with_fields(item_id, ITEM_FIELDS, deadline).await
     }
 
-    async fn item_with_fields(
+    pub(crate) async fn item_with_fields(
         &self,
         item_id: &str,
         fields: &str,
@@ -430,9 +430,17 @@ impl DriveClient {
     /// `drives.get`. Google accepts it only with [`DriveScope::Readonly`] or
     /// [`DriveScope::Full`].
     pub async fn get_shared_drive(&self, drive_id: &str) -> Result<SharedDrive, DriveError> {
+        self.shared_drive_before(drive_id, None).await
+    }
+
+    pub(crate) async fn shared_drive_before(
+        &self,
+        drive_id: &str,
+        deadline: Option<Instant>,
+    ) -> Result<SharedDrive, DriveError> {
         checked_id(drive_id)?;
         let url = self.url(&format!("drives/{drive_id}"), &[("fields", DRIVE_FIELDS)])?;
-        self.get_json(url).await
+        self.get_json_until(url, deadline).await
     }
 
     /// `changes.getStartPageToken`, for a shared drive when one is given.
@@ -635,7 +643,7 @@ impl DriveClient {
                         .await
                     {
                         Ok(answer) => {
-                            answer.validate(false)?;
+                            answer.validate(credential.scope(), false)?;
                             // Google's refresh flow reuses the stored refresh token.
                             Ok(answer.token)
                         }

@@ -68,3 +68,11 @@ test("a missing permission is told by the error code", () => {
   assert.equal(isDriveAccessDenied(refusal("X", "UNAUTHORIZED")), true);
   assert.equal(isDriveAccessDenied(new Error("unauthorized")), false);
 });
+
+test("write authorization conflicts and refusals have distinct translated reasons", () => {
+  const codes = ["DRIVE_WRITE_REVISION_CONFLICT", "DRIVE_WRITE_DISABLED"];
+  for (const code of codes) {
+    assert.equal(DRIVE_REFUSAL_KEYS[code], `error.reason.${code}`);
+    assert.ok(Object.hasOwn(en, DRIVE_REFUSAL_KEYS[code]));
+  }
+});
