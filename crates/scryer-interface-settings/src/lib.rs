@@ -1,3 +1,4 @@
+mod acquisition_sources;
 mod indexer_clients;
 mod mutation;
 mod transcode_executors;
@@ -27,6 +28,7 @@ use scryer_interface_media::mappers::{
 };
 use scryer_interface_media::types::*;
 
+pub use acquisition_sources::{AcquisitionSourceMutations, AcquisitionSourceQueries};
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use mutation::SettingsMutations;
 pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};

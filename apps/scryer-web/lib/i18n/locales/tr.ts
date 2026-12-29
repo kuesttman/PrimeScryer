@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const tr: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Edinme kaynağı bulunamadı.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Bağlı dizin oluşturucu kullanılamıyor.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Bir Torznab veya Newznab dizin oluşturucu seçin.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Etkin veya yönetilen dizin oluşturucuyu kendi ayarlarından düzenleyin.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Dizin oluşturucu zaten bağlı.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Kaynak ayarları değişti. Sayfayı yenileyip tekrar deneyin.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Pozitif sınırlar kullanın ve istek sınırı ile zaman aralığını birlikte ayarlayın.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Birbirinden farklı 2 ila 100 kaynak belirtin.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Dizin oluşturucunun adını, adresini, kimlik bilgilerini ve indirme istemcisini kontrol edin.",
   "settings.defaultMonitorType": "Yeni yapımlar için varsayılan takip",
   "settings.defaultMonitorTypeHelp":
     "Bir yapım eklenirken veya istenirken ilk seçim. Mevcut yapımlar ve liste abonelikleri değişmez.",

@@ -244,6 +244,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0017_intake_identification.sql"
         ),
     },
+    PsMigration {
+        version: 18,
+        description: "acquisition_sources",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0018_acquisition_sources.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0018_acquisition_sources.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

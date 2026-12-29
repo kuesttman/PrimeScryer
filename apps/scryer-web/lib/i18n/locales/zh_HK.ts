@@ -1,6 +1,21 @@
 import type { LocaleDictionary } from "../types";
 
 const zh_HK: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "找不到擷取來源。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING": "已連結的索引器無法使用。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "請選擇 Torznab 或 Newznab 索引器。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "請在索引器本身的設定中修改已啟用或受管理的索引器。",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "此索引器已連結。",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "來源設定已變更。請重新載入頁面再試。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "請使用正數，並一併設定請求上限及時段。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "請指定 2 至 100 個不同的來源。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "請檢查索引器的名稱、網址、認證資料和下載客戶端。",
   "settings.defaultMonitorType": "新作品的預設監控方式",
   "settings.defaultMonitorTypeHelp":
     "新增或請求作品時的初始選項。現有作品與清單訂閱不受影響。",

@@ -1,3 +1,5 @@
+mod acquisition_sources;
+
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
@@ -338,6 +340,12 @@ impl IndexerConfigStore {
 
 #[async_trait]
 impl IndexerConfigRepository for IndexerConfigStore {
+    fn acquisition_sources(
+        &self,
+    ) -> Option<&dyn scryer_application::acquisition_sources::AcquisitionSourceRepository> {
+        Some(self)
+    }
+
     async fn any_configured(&self) -> AppResult<bool> {
         Ok(SqlRuntime::fetch_optional(
             self.datastore.read_exec(),

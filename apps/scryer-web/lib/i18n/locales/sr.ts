@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const sr: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Извор за набавку није пронађен.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Повезани индексер није доступан.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Изаберите Torznab или Newznab индексер.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Измените активни индексер или индексер којим се управља у његовим подешавањима.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "Индексер је већ повезан.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Подешавања извора су промењена. Освежите страницу и покушајте поново.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Користите позитивна ограничења и заједно подесите број захтева и временски интервал.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Наведите од 2 до 100 различитих извора.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Проверите назив, адресу, приступне податке и клијент за преузимање индексера.",
   "settings.defaultMonitorType": "Подразумевано праћење нових наслова",
   "settings.defaultMonitorTypeHelp":
     "Почетни избор при додавању или захтеву за наслов. Постојећи наслови и претплате на листе се не мењају.",

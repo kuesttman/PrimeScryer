@@ -1,6 +1,22 @@
 import type { LocaleDictionary } from "../types";
 
 const ko: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "획득 소스를 찾을 수 없습니다.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "연결된 인덱서를 사용할 수 없습니다.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Torznab 또는 Newznab 인덱서를 선택하세요.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "활성 상태이거나 관리되는 인덱서는 해당 인덱서 설정에서 수정하세요.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "이미 연결된 인덱서입니다.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "소스 설정이 변경되었습니다. 새로고침한 후 다시 시도하세요.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "양수 값을 사용하고 요청 한도와 적용 시간을 함께 설정하세요.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "서로 다른 소스를 2개에서 100개까지 지정하세요.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "인덱서 이름, 주소, 인증 정보 및 다운로드 클라이언트를 확인하세요.",
   "settings.defaultMonitorType": "새 타이틀의 기본 모니터링",
   "settings.defaultMonitorTypeHelp":
     "타이틀을 추가하거나 요청할 때의 초기 선택입니다. 기존 타이틀과 목록 구독은 변경되지 않습니다.",
