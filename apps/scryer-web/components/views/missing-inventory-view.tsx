@@ -375,7 +375,8 @@ function InventoryExport({ filter }: { filter: InventoryFilter }) {
     setError(null);
     try {
       await saveDownloadFromRequest(
-        `primescryer-missing.${format}`,
+        // A dated name keeps the picker from offering to replace an earlier export.
+        `primescryer-missing-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${format}`,
         async () => {
           const token = getAuthToken();
           const response = await scryerFetch(

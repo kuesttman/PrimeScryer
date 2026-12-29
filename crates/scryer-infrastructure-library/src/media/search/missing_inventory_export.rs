@@ -414,7 +414,15 @@ pub(super) fn cursor_queries(datastore: &StoreDatastore) -> [(String, Vec<SqlArg
         year: None,
         id: "series-4000".into(),
     });
-    let filter = Filter::default();
+    // No facet at all is `AND FALSE`, which would plan an empty result.
+    let filter = Filter {
+        facets: vec![
+            scryer_domain::MediaFacet::Movie,
+            scryer_domain::MediaFacet::Series,
+            scryer_domain::MediaFacet::Anime,
+        ],
+        ..Filter::default()
+    };
     let query = TitleQuery {
         library_ids: &[
             "series_default_library".into(),
