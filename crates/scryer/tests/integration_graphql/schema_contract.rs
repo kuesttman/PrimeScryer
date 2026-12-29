@@ -2694,7 +2694,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // File tag preview adds three payloads: 796->799.
     // Editorial decisions and acquisition sources add two payloads each: 799->803.
     // The connection test payload adds one: 803->804.
-    assert_eq!(kind_count("OBJECT"), 806);
+    // Grouping improvements by title adds four more objects: 806->810.
+    assert_eq!(kind_count("OBJECT"), 810);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

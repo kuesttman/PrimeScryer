@@ -1,8 +1,8 @@
 //! Bounded editorial inventory of copies already in the catalog.
 
 use scryer_application::missing_inventory::{
-    ImprovementEpisode, ImprovementQuery, ImprovementReason, ImprovementTitle, ImprovementTotal,
-    Window,
+    ImprovementEpisode, ImprovementEpisodeKey, ImprovementQuery, ImprovementReason,
+    ImprovementTitle, ImprovementTotal, Window,
 };
 
 use super::*;
@@ -28,10 +28,8 @@ const EDITION_ONLY: &str = "LOWER(COALESCE(mf.edition, '')) NOT LIKE '%uncut%'
 fn ordinary_edition() -> String {
     format!(
         "{EDITION_ONLY} AND {EDITION_NAMES} NOT LIKE '%uncensored%'
-         AND CASE WHEN {EDITION_NAMES} LIKE '%sem%censura%' THEN
-            REPLACE(REPLACE(REPLACE(REPLACE({EDITION_NAMES}, ' ', ''), '.', ''), '-', ''), '_', '')
-                NOT LIKE '%semcensura%'
-         ELSE TRUE END"
+         AND REPLACE(REPLACE(REPLACE(REPLACE({EDITION_NAMES}, ' ', ''), '.', ''), '-', ''), '_', '')
+            NOT LIKE '%semcensura%'"
     )
 }
 
@@ -432,7 +430,7 @@ fn episode_statement(
     datastore: &StoreDatastore,
     query: &ImprovementQuery<'_>,
     title_id: &str,
-    window: &Window<String>,
+    window: &Window<ImprovementEpisodeKey>,
     reasons: bool,
 ) -> (String, Vec<SqlArg>) {
     let inventory = InventorySql::new(datastore);
@@ -453,21 +451,36 @@ fn episode_statement(
     let reason = if reasons { None } else { query.reason };
     ctes.push(item_details(&inventory, "scoped", reason, medium));
     let matches = reason_matches(query.reason);
+    let season = numeric_order(datastore, "e.season_number");
+    let number = numeric_order(datastore, "e.episode_number");
+    ctes.push(format!(
+        "numbered AS (
+            SELECT d.*, e.season_number, e.episode_number,
+                   COALESCE(e.title, e.episode_label) AS episode_name,
+                   {season} AS season_key, {number} AS number_key
+            FROM details d CROSS JOIN episodes e
+            WHERE e.id = d.episode_id AND ({matches})
+         )"
+    ));
     let collation = inventory.collation;
+    let order = format!(
+        "season_key IS NULL, COALESCE(season_key, 0),
+         number_key IS NULL, COALESCE(number_key, 0), episode_id COLLATE {collation}"
+    );
     let cursor = window.after.as_ref().map_or(String::new(), |after| {
-        args.push(SqlArg::Text(after.clone()));
-        format!("AND d.episode_id COLLATE {collation} > {{}}")
+        args.extend([
+            SqlArg::Bool(after.season.is_none()),
+            SqlArg::F64(after.season.unwrap_or_default()),
+            SqlArg::Bool(after.episode.number.is_none()),
+            SqlArg::F64(after.episode.number.unwrap_or_default()),
+            SqlArg::Text(after.episode.id.clone()),
+        ]);
+        format!("WHERE ({order}) > ({{}}, {{}}, {{}}, {{}}, {{}})")
     });
     args.push(SqlArg::I64(window.limit));
     let ctes = ctes.join(", ");
     (
-        format!(
-            "WITH {ctes} SELECT d.*, e.season_number, e.episode_number,
-                COALESCE(e.title, e.episode_label) AS episode_name
-         FROM details d CROSS JOIN episodes e
-         WHERE e.id = d.episode_id AND ({matches}) {cursor}
-         ORDER BY d.episode_id COLLATE {collation} LIMIT {{}}"
-        ),
+        format!("WITH {ctes} SELECT * FROM numbered {cursor} ORDER BY {order} LIMIT {{}}"),
         args,
     )
 }
@@ -552,7 +565,7 @@ pub(crate) async fn episodes(
     datastore: &StoreDatastore,
     query: &ImprovementQuery<'_>,
     title_id: &str,
-    window: &Window<String>,
+    window: &Window<ImprovementEpisodeKey>,
     reasons: bool,
     medium_present: bool,
 ) -> AppResult<Vec<ImprovementEpisode>> {
@@ -581,7 +594,14 @@ fn decode_episode(
         }
     }
     Ok(ImprovementEpisode {
-        id: row.text("episode_id")?,
+        key: ImprovementEpisodeKey {
+            season: row.opt_f64("season_key")?,
+            episode: EpisodeKey {
+                high_priority: false,
+                number: row.opt_f64("number_key")?,
+                id: row.text("episode_id")?,
+            },
+        },
         season_number: row.opt_text("season_number")?,
         episode_number: row.opt_text("episode_number")?,
         episode_name: row.opt_text("episode_name")?,

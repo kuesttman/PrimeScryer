@@ -4113,7 +4113,7 @@ pub trait LibraryRepository: Send + Sync {
         &self,
         _query: &crate::missing_inventory::ImprovementQuery<'_>,
         _title_id: &str,
-        _window: &crate::missing_inventory::Window<String>,
+        _window: &crate::missing_inventory::Window<crate::missing_inventory::ImprovementEpisodeKey>,
         _reasons: bool,
         _medium_present: bool,
     ) -> AppResult<Vec<crate::missing_inventory::ImprovementEpisode>> {

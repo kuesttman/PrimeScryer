@@ -171,7 +171,7 @@ function InventoryRows<T extends { id: string }>({
         <p className="py-6 text-center text-muted-foreground">{t(emptyKey)}</p>
       )}
       {(cursors.length > 1 || next) && (
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -270,6 +270,7 @@ function ImprovementCard({
   libraryName?: string;
   filter: ImprovementFilter;
 }) {
+  const t = useTranslate();
   const label = (
     <>
       <span className="font-medium">
@@ -281,6 +282,26 @@ function ImprovementCard({
           {libraryName}
         </span>
       )}
+      <span className="mt-1 flex flex-wrap items-center gap-2">
+        {item.reasons.map(({ reason, count }) => (
+          <span className="inline-flex items-center gap-1" key={reason}>
+            <ImprovementBadge reason={reason} />
+            {count !== null && (
+              <span className="text-sm tabular-nums text-muted-foreground">
+                <span aria-hidden="true">{count}</span>
+                <span className="sr-only">
+                  {t(
+                    count === 1
+                      ? "title.episodeCountOne"
+                      : "title.episodeCountOther",
+                    { count },
+                  )}
+                </span>
+              </span>
+            )}
+          </span>
+        ))}
+      </span>
     </>
   );
   return (
@@ -301,18 +322,6 @@ function ImprovementCard({
           />
         </InventoryDisclosure>
       )}
-      <div className="flex flex-wrap items-center gap-2 px-2">
-        {item.reasons.map(({ reason, count }) => (
-          <span className="inline-flex items-center gap-1" key={reason}>
-            <ImprovementBadge reason={reason} />
-            {count !== null && (
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {count}
-              </span>
-            )}
-          </span>
-        ))}
-      </div>
     </article>
   );
 }
@@ -421,6 +430,7 @@ function MediumProfileEditor({
         });
         if (!response.error && response.data?.setMissingLibraryMediumProfile) {
           setSaved(value);
+          setDraft(undefined);
           onSaved();
         }
       }}
@@ -446,6 +456,11 @@ function MediumProfileEditor({
       >
         {t(mutation.fetching ? "label.saving" : "label.save")}
       </Button>
+      <span role="status" className="text-sm text-muted-foreground">
+        {saved !== undefined &&
+          draft === undefined &&
+          t("settings.qualitySettingsSaved")}
+      </span>
       {mutation.error && <InventoryError error={mutation.error} />}
     </form>
   );
@@ -837,7 +852,7 @@ export function MissingInventoryView() {
               selectedLibraryIds={libraryIds}
               onSelectedLibraryIdsChange={setLibraryIds}
               disabled={libraryResult.fetching && !libraryResult.data}
-              triggerClassName="min-w-0 max-w-full"
+              triggerClassName="h-9 w-full sm:w-64"
             />
             {tab === "missing" ? (
               <select
@@ -877,13 +892,20 @@ export function MissingInventoryView() {
           {libraryResult.error && (
             <InventoryError error={libraryResult.error} />
           )}
-          <TabsContent value="missing" className="space-y-3">
+          <TabsContent
+            value="missing"
+            forceMount
+            hidden={tab !== "missing"}
+            className="space-y-3"
+          >
             <InventoryExport filter={filter} />
-            <InventoryResults
-              key={JSON.stringify([filter, revision])}
-              filter={filter}
-              libraryNames={libraryNames}
-            />
+            {tab === "missing" && (
+              <InventoryResults
+                key={JSON.stringify([filter, revision])}
+                filter={filter}
+                libraryNames={libraryNames}
+              />
+            )}
           </TabsContent>
           <TabsContent value="improvements" className="min-w-0 space-y-3">
             {selectedProfileLibrary && (

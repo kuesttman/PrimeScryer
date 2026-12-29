@@ -25655,7 +25655,7 @@ A page of episodes with versions to improve.
 """
 type MissingLibraryImprovementEpisodePage {
 	"""
-	Episodes in the title, ordered by ID.
+	Episodes ordered by numeric season, numeric episode number, then ID. Missing or nonnumeric numbers sort last at each level.
 	"""
 	items: [MissingLibraryImprovementEpisode!]!
 	"""

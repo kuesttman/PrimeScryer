@@ -109,7 +109,6 @@ async fn assert_equivalent(db: &StoreDatastore) {
         facets: vec![MediaFacet::Movie, MediaFacet::Series],
         ..Default::default()
     };
-    let page = Window::new((), Paging::default()).unwrap();
     let detail = Window::new((), Paging::default()).unwrap();
 
     for medium_profiles in [&[][..], &configured[..], &configured[1..], &stale[..]] {
@@ -158,16 +157,27 @@ async fn assert_equivalent(db: &StoreDatastore) {
                 .collect();
             assert_eq!(actual, episodes);
             for dense in [false, true] {
-                let actual: Vec<_> = rows(db, statement(db, &query, Some(&page), true, dense))
-                    .await
-                    .iter()
-                    .map(|row| {
-                        (
-                            row.text("id").unwrap(),
+                let mut page = Window::new(
+                    (),
+                    Paging {
+                        first: Some(1),
+                        after: None,
+                    },
+                )
+                .unwrap();
+                let mut actual = Vec::new();
+                for index in 0..=titles.len() {
+                    let batch = rows(db, statement(db, &query, Some(&page), true, dense)).await;
+                    assert_eq!(batch.len(), (titles.len() - index).min(2));
+                    if let Some(row) = batch.first() {
+                        let key = title_key(row).unwrap();
+                        actual.push((
+                            key.id.clone(),
                             REASONS.map(|(_, col)| row.i64(col).unwrap()),
-                        )
-                    })
-                    .collect();
+                        ));
+                        page.after = Some(key);
+                    }
+                }
                 assert_eq!(actual, titles);
                 let (sql, args) = statement(db, &query, None, false, dense);
                 assert_eq!(
@@ -193,6 +203,7 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
         "Sem-censura",
         "Sem_censura",
         "SemCensura",
+        "S.E.M. Censura",
     ] {
         sqlx::query("UPDATE media_files SET grabbed_release_title = ? WHERE id = 'pack'")
             .bind(spelling)

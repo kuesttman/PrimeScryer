@@ -266,8 +266,14 @@ pub struct ImprovementTitle {
     pub reasons: Vec<(ImprovementReason, i64)>,
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ImprovementEpisodeKey {
+    pub season: Option<f64>,
+    pub episode: EpisodeKey,
+}
+
 pub struct ImprovementEpisode {
-    pub id: String,
+    pub key: ImprovementEpisodeKey,
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub episode_name: Option<String>,
@@ -540,7 +546,7 @@ impl AppUseCase {
                 medium_present,
             )
             .await?;
-        window.page(items, |item| item.id.clone())
+        window.page(items, |item| item.key.clone())
     }
 
     pub async fn missing_library_medium_profile(

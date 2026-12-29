@@ -412,7 +412,7 @@ struct MissingLibraryImprovementEpisode {
 impl From<ImprovementEpisode> for MissingLibraryImprovementEpisode {
     fn from(item: ImprovementEpisode) -> Self {
         Self {
-            id: item.id.into(),
+            id: item.key.episode.id.into(),
             season_number: item.season_number,
             episode_number: item.episode_number,
             episode_name: item.episode_name,
@@ -425,7 +425,7 @@ impl From<ImprovementEpisode> for MissingLibraryImprovementEpisode {
 /// A page of episodes with versions to improve.
 #[derive(SimpleObject)]
 struct MissingLibraryImprovementEpisodePage {
-    /// Episodes in the title, ordered by ID.
+    /// Episodes ordered by numeric season, numeric episode number, then ID. Missing or nonnumeric numbers sort last at each level.
     items: Vec<MissingLibraryImprovementEpisode>,
     /// Where this page ends.
     page_info: MissingLibraryPageInfo,

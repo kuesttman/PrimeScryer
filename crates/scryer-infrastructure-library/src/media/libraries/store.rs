@@ -2,9 +2,9 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::missing_inventory::{
     DetailQuery, EpisodeKey, ExportFormat, ExportReader, Filter, ImprovementEpisode,
-    ImprovementQuery, ImprovementTitle, ImprovementTotal, MissingEpisode, MissingSeason,
-    MissingTitle, MovieFileReview, MovieFileReviewKey, MovieFileReviewReason, PriorityTarget,
-    SeasonKey, TitleKey, TitleQuery, Totals, Window,
+    ImprovementEpisodeKey, ImprovementQuery, ImprovementTitle, ImprovementTotal, MissingEpisode,
+    MissingSeason, MissingTitle, MovieFileReview, MovieFileReviewKey, MovieFileReviewReason,
+    PriorityTarget, SeasonKey, TitleKey, TitleQuery, Totals, Window,
 };
 use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
 use scryer_domain::{
@@ -214,7 +214,7 @@ impl LibraryRepository for LibraryStore {
         &self,
         query: &ImprovementQuery<'_>,
         title_id: &str,
-        window: &Window<String>,
+        window: &Window<ImprovementEpisodeKey>,
         reasons: bool,
         medium_present: bool,
     ) -> AppResult<Vec<ImprovementEpisode>> {

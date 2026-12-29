@@ -312,6 +312,67 @@ async fn seed_improvement_settings(ctx: &TestContext) {
         .unwrap();
 }
 
+const IMPROVEMENT_EPISODE_ORDER: &str = "
+    INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, monitored, created_at)
+    VALUES
+        ('sort-1', 'show', 'standard', '2', '1', FALSE, '2020-01-01'),
+        ('sort-2', 'show', 'standard', '2', '2', FALSE, '2020-01-01'),
+        ('sort-3', 'show', 'standard', '2', '3', FALSE, '2020-01-01'),
+        ('sort-4', 'show', 'standard', '2', '4', FALSE, '2020-01-01'),
+        ('sort-5', 'show', 'standard', '2', '5', FALSE, '2020-01-01'),
+        ('sort-6', 'show', 'standard', '2', '6', FALSE, '2020-01-01'),
+        ('sort-7', 'show', 'standard', '2', '7', FALSE, '2020-01-01'),
+        ('sort-8', 'show', 'standard', '2', '8', FALSE, '2020-01-01'),
+        ('sort-9', 'show', 'standard', '2', '9', FALSE, '2020-01-01'),
+        ('sort-10a', 'show', 'standard', '2', '10', FALSE, '2020-01-01'),
+        ('sort-10b', 'show', 'standard', '2', '010', FALSE, '2020-01-01'),
+        ('sort-label', 'show', 'standard', '2', 'OVA', FALSE, '2020-01-01'),
+        ('sort-null', 'show', 'standard', '2', NULL, FALSE, '2020-01-01'),
+        ('sort-0', 'show', 'standard', '10', '1', FALSE, '2020-01-01'),
+        ('sort-special', 'show', 'standard', 'Specials', '1', FALSE, '2020-01-01'),
+        ('sort-unknown', 'show', 'standard', NULL, '2', FALSE, '2020-01-01');
+    INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+    SELECT 'improve-tv-low', id, '' FROM episodes WHERE title_id = 'show' AND id LIKE 'sort-%';";
+
+async fn assert_improvement_episode_order(schema: &scryer_interface::ApiSchema, actor: &User) {
+    let query = "
+        query ($after: String) {
+          missingLibraryImprovementEpisodes(titleId: \"show\", reason: LOW_QUALITY, first: 1, after: $after) {
+            items { id }
+            pageInfo { endCursor hasNextPage }
+          }
+        }";
+    let expected = [
+        "sort-1",
+        "sort-2",
+        "sort-3",
+        "sort-4",
+        "sort-5",
+        "sort-6",
+        "sort-7",
+        "sort-8",
+        "sort-9",
+        "sort-10a",
+        "sort-10b",
+        "sort-label",
+        "sort-null",
+        "sort-0",
+        "e1",
+        "sort-special",
+        "sort-unknown",
+    ];
+    let mut after = Value::Null;
+    for (index, id) in expected.iter().enumerate() {
+        let body = inventory_query(schema, actor, query, json!({"after":after})).await;
+        assert_no_errors(&body);
+        let page = &body["data"]["missingLibraryImprovementEpisodes"];
+        assert_eq!(page["items"], json!([{"id":id}]));
+        assert_eq!(page["pageInfo"]["hasNextPage"], index + 1 < expected.len());
+        after = page["pageInfo"]["endCursor"].clone();
+        assert!(after.is_string());
+    }
+}
+
 async fn assert_improvement_medium_profile(schema: &scryer_interface::ApiSchema, actor: &User) {
     let configured = inventory_query(schema, actor, r#"mutation {
       series: setMissingLibraryMediumProfile(libraryId: "series_default_library", profileSlot: "q0000000000000002")
@@ -677,19 +738,31 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     assert_improvement_pages(&ctx.schema, &admin).await;
     seed_improvement_settings(&ctx).await;
     assert_improvement_medium_profile(&ctx.schema, &admin).await;
-    let excluded = inventory_query(
+    let scoped = inventory_query(
         &ctx.schema,
         &restricted,
         r#"{
-        missingLibraryImprovements(libraryIds: ["series_default_library"]) { items { id } }
+        missingLibraryImprovements { items { id } }
+        missingLibraryImprovementTotal { count truncated }
+        excluded: missingLibraryImprovements(libraryIds: ["series_default_library"]) { items { id } }
+        excludedTotal: missingLibraryImprovementTotal(libraryIds: ["series_default_library"]) { count truncated }
     }"#,
         json!({}),
     )
     .await;
-    assert_no_errors(&excluded);
+    assert_no_errors(&scoped);
     assert_eq!(
-        excluded["data"]["missingLibraryImprovements"]["items"],
-        json!([])
+        scoped["data"]["missingLibraryImprovements"]["items"],
+        json!([{"id":"present"}])
+    );
+    assert_eq!(
+        scoped["data"]["missingLibraryImprovementTotal"],
+        json!({"count":1,"truncated":false})
+    );
+    assert_eq!(scoped["data"]["excluded"]["items"], json!([]));
+    assert_eq!(
+        scoped["data"]["excludedTotal"],
+        json!({"count":0,"truncated":false})
     );
     let denied_detail = inventory_query(
         &ctx.schema,
@@ -745,6 +818,11 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
         .await
         .unwrap();
     assert_eq!(submissions, 0);
+    sqlx::raw_sql(IMPROVEMENT_EPISODE_ORDER)
+        .execute(db)
+        .await
+        .unwrap();
+    assert_improvement_episode_order(&ctx.schema, &admin).await;
     assert_eq!(io.0.load(Ordering::Relaxed), 0);
     assert!(!poll_fn(|cx| Poll::Ready(wake.as_mut().poll(cx).is_ready())).await);
     for (server, before) in watched.into_iter().zip(requests_before) {
@@ -1897,6 +1975,11 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
     assert_improvement_pages(&schema, &actor).await;
     seed_improvement_settings(&ctx).await;
     assert_improvement_medium_profile(&schema, &actor).await;
+    sqlx::raw_sql(IMPROVEMENT_EPISODE_ORDER)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_improvement_episode_order(&schema, &actor).await;
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
