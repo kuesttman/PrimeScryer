@@ -3519,9 +3519,12 @@ async fn assert_approval_pass_is_idle(
 async fn explain_execution_journal(datastore: &StoreDatastore) {
     let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
         let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
+        // Empty tables tie on cost. Without sorts, only an index that already
+        // serves the order can win.
         for setting in [
             "SET LOCAL enable_seqscan = off",
             "SET LOCAL enable_bitmapscan = off",
+            "SET LOCAL enable_sort = off",
         ] {
             SqlRuntime::execute(SqlExec::Tx(&mut tx), setting, &[])
                 .await
