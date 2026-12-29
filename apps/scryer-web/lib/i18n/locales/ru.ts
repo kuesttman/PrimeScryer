@@ -17451,15 +17451,40 @@ const ru: LocaleDictionary = {
     "Недостаточно сведений для идентификации названия или эпизода.",
   "intake.refusal.evidenceMissing":
     "В описи или каталоге недостаточно сведений о файле.",
+  "intake.plan.identify": "Распознать",
+  "intake.plan.destinations": "Места назначения",
+  "intake.plan.cartoons": "Мультфильмы",
+  "intake.plan.noDestination": "Без назначения",
+  "intake.plan.chooseDestination": "Выбрать…",
+  "intake.plan.sharedDrive": "Общий диск",
+  "intake.plan.resolving": "Распознавание файлов…",
+  "intake.plan.restoreAccess":
+    "Восстановите доступ к месту назначения перед возобновлением.",
+  "intake.plan.groups": "Группы произведений",
+  "intake.plan.linked": "Связано",
+  "intake.plan.unlinked": "Без связи",
+  "intake.plan.decision": "Решение",
+  "intake.plan.correct": "Исправить группу",
+  "intake.plan.leave": "Оставить во входной папке",
+  "intake.plan.catalogTitle": "Произведение из библиотеки",
+  "intake.plan.rebuild": "Создать предпросмотр заново",
+  "intake.plan.rebuildConfirm":
+    "Новый предпросмотр сбросит все исправления групп.",
+  "intake.decision.newTitle": "Новое произведение",
+  "intake.decision.newSeason": "Новый сезон",
+  "intake.decision.newEpisode": "Новый файл",
+  "intake.decision.additionalVersion": "Дополнительная версия",
+  "intake.decision.identical": "Идентичная копия",
+  "intake.decision.alreadyPresent": "Уже есть",
+  "intake.decision.keep": "Сохранить во входной папке",
   "intake.refusal.planRoute":
     "Один из маршрутов назначения отсутствует, недействителен или недоступен.",
   "intake.refusal.planState":
     "План идентификации ещё не готов к этой операции.",
   "intake.refusal.planFailed":
-    "Идентификация остановлена. Обновите страницу перед созданием нового предпросмотра.",
+    "Распознавание прервано. Выберите «Возобновить», чтобы продолжить.",
   "intake.refusal.groupResolution": "Исправление группы недействительно.",
-  "intake.refusal.groupVersion":
-    "Группа изменилась. Обновите страницу перед повторным редактированием.",
+  "intake.refusal.groupVersion": "Группа изменилась во время редактирования.",
   "intake.refusal.groupNotFound": "Группа идентификации не найдена.",
   "intake.refusal.planDestinationConflict":
     "Место назначения конфликтует с другим файлом или его имя не удалось определить.",

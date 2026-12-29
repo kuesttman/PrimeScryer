@@ -17650,15 +17650,41 @@ const fr: LocaleDictionary = {
     "Les éléments disponibles ne suffisent pas à identifier le titre ou l’épisode.",
   "intake.refusal.evidenceMissing":
     "L’inventaire ou le catalogue ne fournit pas assez d’informations sur le fichier.",
+  "intake.plan.identify": "Identifier",
+  "intake.plan.destinations": "Destinations",
+  "intake.plan.cartoons": "Dessins animés",
+  "intake.plan.noDestination": "Sans destination",
+  "intake.plan.chooseDestination": "Choisir…",
+  "intake.plan.sharedDrive": "Drive partagé",
+  "intake.plan.resolving": "Identification des fichiers…",
+  "intake.plan.restoreAccess":
+    "Rétablissez l’accès à la destination avant de reprendre.",
+  "intake.plan.groups": "Groupes de titres",
+  "intake.plan.linked": "Lié",
+  "intake.plan.unlinked": "Sans lien",
+  "intake.plan.decision": "Décision",
+  "intake.plan.correct": "Corriger le groupe",
+  "intake.plan.leave": "Laisser dans le dossier d’arrivée",
+  "intake.plan.catalogTitle": "Titre de la bibliothèque",
+  "intake.plan.rebuild": "Recréer l’aperçu",
+  "intake.plan.rebuildConfirm":
+    "Recréer l’aperçu efface toutes les corrections de groupes.",
+  "intake.decision.newTitle": "Nouveau titre",
+  "intake.decision.newSeason": "Nouvelle saison",
+  "intake.decision.newEpisode": "Nouveau fichier",
+  "intake.decision.additionalVersion": "Version supplémentaire",
+  "intake.decision.identical": "Copie identique",
+  "intake.decision.alreadyPresent": "Déjà présent",
+  "intake.decision.keep": "Garder à l’arrivée",
   "intake.refusal.planRoute":
     "Un chemin de destination est manquant, non valide ou inaccessible.",
   "intake.refusal.planState":
     "Le plan d’identification n’est pas prêt pour cette opération.",
   "intake.refusal.planFailed":
-    "L’identification s’est arrêtée. Actualisez la page avant de lancer un nouvel aperçu.",
+    "L’identification s’est arrêtée. Sélectionnez Reprendre pour continuer.",
   "intake.refusal.groupResolution": "La correction du groupe n’est pas valide.",
   "intake.refusal.groupVersion":
-    "Le groupe a changé. Actualisez la page avant de le modifier à nouveau.",
+    "Le groupe a changé pendant votre modification.",
   "intake.refusal.groupNotFound": "Le groupe d’identification est introuvable.",
   "intake.refusal.planDestinationConflict":
     "La destination entre en conflit avec un autre fichier ou son nom ne peut pas être déterminé.",

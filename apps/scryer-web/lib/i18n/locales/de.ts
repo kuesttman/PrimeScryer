@@ -17536,15 +17536,41 @@ const de: LocaleDictionary = {
     "Die Angaben reichen nicht aus, um den Titel oder die Folge zu identifizieren.",
   "intake.refusal.evidenceMissing":
     "Im Inventar oder Katalog fehlen Angaben zur Datei.",
+  "intake.plan.identify": "Identifizieren",
+  "intake.plan.destinations": "Ziele",
+  "intake.plan.cartoons": "Zeichentrick",
+  "intake.plan.noDestination": "Kein Ziel",
+  "intake.plan.chooseDestination": "Auswählen…",
+  "intake.plan.sharedDrive": "Geteilte Ablage",
+  "intake.plan.resolving": "Dateien werden identifiziert…",
+  "intake.plan.restoreAccess":
+    "Stelle den Zugriff auf das Ziel wieder her, bevor du fortfährst.",
+  "intake.plan.groups": "Titelgruppen",
+  "intake.plan.linked": "Verknüpft",
+  "intake.plan.unlinked": "Nicht verknüpft",
+  "intake.plan.decision": "Entscheidung",
+  "intake.plan.correct": "Gruppe korrigieren",
+  "intake.plan.leave": "Im Eingangsordner lassen",
+  "intake.plan.catalogTitle": "Titel aus der Bibliothek",
+  "intake.plan.rebuild": "Vorschau neu erstellen",
+  "intake.plan.rebuildConfirm":
+    "Beim Neuerstellen der Vorschau gehen alle Gruppenkorrekturen verloren.",
+  "intake.decision.newTitle": "Neuer Titel",
+  "intake.decision.newSeason": "Neue Staffel",
+  "intake.decision.newEpisode": "Neue Datei",
+  "intake.decision.additionalVersion": "Zusätzliche Version",
+  "intake.decision.identical": "Identische Kopie",
+  "intake.decision.alreadyPresent": "Bereits vorhanden",
+  "intake.decision.keep": "Im Eingangsordner behalten",
   "intake.refusal.planRoute":
     "Eine Zielroute fehlt, ist ungültig oder nicht zugänglich.",
   "intake.refusal.planState":
     "Der Identifizierungsplan ist für diesen Vorgang noch nicht bereit.",
   "intake.refusal.planFailed":
-    "Die Identifizierung wurde angehalten. Lade die Seite neu, bevor du eine neue Vorschau startest.",
+    "Die Identifizierung wurde unterbrochen. Wähle Fortsetzen.",
   "intake.refusal.groupResolution": "Die Gruppenkorrektur ist ungültig.",
   "intake.refusal.groupVersion":
-    "Die Gruppe wurde geändert. Lade die Seite neu, bevor du sie erneut bearbeitest.",
+    "Die Gruppe wurde während der Bearbeitung geändert.",
   "intake.refusal.groupNotFound":
     "Die Identifizierungsgruppe wurde nicht gefunden.",
   "intake.refusal.planDestinationConflict":

@@ -17682,15 +17682,39 @@ const el: LocaleDictionary = {
     "Τα διαθέσιμα στοιχεία δεν επαρκούν για την ταυτοποίηση του τίτλου ή του επεισοδίου.",
   "intake.refusal.evidenceMissing":
     "Δεν υπάρχουν αρκετές πληροφορίες για το αρχείο στην απογραφή ή στον κατάλογο.",
+  "intake.plan.identify": "Ταυτοποίηση",
+  "intake.plan.destinations": "Προορισμοί",
+  "intake.plan.cartoons": "Κινούμενα σχέδια",
+  "intake.plan.noDestination": "Χωρίς προορισμό",
+  "intake.plan.chooseDestination": "Επιλογή…",
+  "intake.plan.sharedDrive": "Κοινόχρηστο Drive",
+  "intake.plan.resolving": "Ταυτοποίηση αρχείων…",
+  "intake.plan.restoreAccess":
+    "Αποκαταστήστε την πρόσβαση στον προορισμό πριν συνεχίσετε.",
+  "intake.plan.groups": "Ομάδες τίτλων",
+  "intake.plan.linked": "Συνδεδεμένο",
+  "intake.plan.unlinked": "Χωρίς σύνδεση",
+  "intake.plan.decision": "Απόφαση",
+  "intake.plan.correct": "Διόρθωση ομάδας",
+  "intake.plan.leave": "Παραμονή στον φάκελο εισόδου",
+  "intake.plan.catalogTitle": "Τίτλος βιβλιοθήκης",
+  "intake.plan.rebuild": "Νέα προεπισκόπηση",
+  "intake.plan.rebuildConfirm":
+    "Η νέα προεπισκόπηση απορρίπτει όλες τις διορθώσεις ομάδων.",
+  "intake.decision.newTitle": "Νέος τίτλος",
+  "intake.decision.newSeason": "Νέα σεζόν",
+  "intake.decision.newEpisode": "Νέο αρχείο",
+  "intake.decision.additionalVersion": "Πρόσθετη έκδοση",
+  "intake.decision.identical": "Πανομοιότυπο αντίγραφο",
+  "intake.decision.alreadyPresent": "Υπάρχει ήδη",
+  "intake.decision.keep": "Διατήρηση στην είσοδο",
   "intake.refusal.planRoute":
     "Μια διαδρομή προορισμού λείπει, δεν είναι έγκυρη ή δεν είναι προσβάσιμη.",
   "intake.refusal.planState":
     "Το σχέδιο ταυτοποίησης δεν είναι ακόμα έτοιμο για αυτή την ενέργεια.",
-  "intake.refusal.planFailed":
-    "Η ταυτοποίηση διακόπηκε. Ανανεώστε τη σελίδα πριν ξεκινήσετε νέα προεπισκόπηση.",
+  "intake.refusal.planFailed": "Η ταυτοποίηση διακόπηκε. Επιλέξτε Συνέχιση.",
   "intake.refusal.groupResolution": "Η διόρθωση της ομάδας δεν είναι έγκυρη.",
-  "intake.refusal.groupVersion":
-    "Η ομάδα άλλαξε. Ανανεώστε τη σελίδα πριν την επεξεργαστείτε ξανά.",
+  "intake.refusal.groupVersion": "Η ομάδα άλλαξε ενώ την επεξεργαζόσασταν.",
   "intake.refusal.groupNotFound": "Η ομάδα ταυτοποίησης δεν βρέθηκε.",
   "intake.refusal.planDestinationConflict":
     "Ο προορισμός συγκρούεται με άλλο αρχείο ή δεν μπορεί να προσδιοριστεί το όνομά του.",

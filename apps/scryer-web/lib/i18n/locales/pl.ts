@@ -17425,15 +17425,40 @@ const pl: LocaleDictionary = {
     "Brakuje danych pozwalających zidentyfikować tytuł lub odcinek.",
   "intake.refusal.evidenceMissing":
     "W inwentarzu lub katalogu brakuje informacji o pliku.",
+  "intake.plan.identify": "Zidentyfikuj",
+  "intake.plan.destinations": "Miejsca docelowe",
+  "intake.plan.cartoons": "Kreskówki",
+  "intake.plan.noDestination": "Bez miejsca docelowego",
+  "intake.plan.chooseDestination": "Wybierz…",
+  "intake.plan.sharedDrive": "Dysk współdzielony",
+  "intake.plan.resolving": "Identyfikowanie plików…",
+  "intake.plan.restoreAccess":
+    "Przed wznowieniem przywróć dostęp do miejsca docelowego.",
+  "intake.plan.groups": "Grupy tytułów",
+  "intake.plan.linked": "Powiązano",
+  "intake.plan.unlinked": "Bez powiązania",
+  "intake.plan.decision": "Decyzja",
+  "intake.plan.correct": "Popraw grupę",
+  "intake.plan.leave": "Pozostaw w folderze wejściowym",
+  "intake.plan.catalogTitle": "Tytuł z biblioteki",
+  "intake.plan.rebuild": "Utwórz podgląd od nowa",
+  "intake.plan.rebuildConfirm":
+    "Utworzenie podglądu od nowa odrzuci wszystkie poprawki grup.",
+  "intake.decision.newTitle": "Nowy tytuł",
+  "intake.decision.newSeason": "Nowy sezon",
+  "intake.decision.newEpisode": "Nowy plik",
+  "intake.decision.additionalVersion": "Dodatkowa wersja",
+  "intake.decision.identical": "Identyczna kopia",
+  "intake.decision.alreadyPresent": "Już istnieje",
+  "intake.decision.keep": "Zachowaj w folderze wejściowym",
   "intake.refusal.planRoute":
     "Brakuje trasy docelowej, jest ona nieprawidłowa lub niedostępna.",
   "intake.refusal.planState":
     "Plan identyfikacji nie jest jeszcze gotowy do tej operacji.",
   "intake.refusal.planFailed":
-    "Identyfikacja została zatrzymana. Odśwież stronę przed rozpoczęciem nowego podglądu.",
+    "Identyfikacja została przerwana. Wybierz Wznów, aby kontynuować.",
   "intake.refusal.groupResolution": "Korekta grupy jest nieprawidłowa.",
-  "intake.refusal.groupVersion":
-    "Grupa się zmieniła. Odśwież stronę przed ponowną edycją.",
+  "intake.refusal.groupVersion": "Grupa zmieniła się w trakcie edycji.",
   "intake.refusal.groupNotFound": "Nie znaleziono grupy identyfikacji.",
   "intake.refusal.planDestinationConflict":
     "Miejsce docelowe koliduje z innym plikiem lub nie można ustalić jego nazwy.",

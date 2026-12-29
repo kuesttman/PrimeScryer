@@ -17293,15 +17293,39 @@ const sr: LocaleDictionary = {
     "Nema dovoljno podataka za identifikaciju naslova ili epizode.",
   "intake.refusal.evidenceMissing":
     "U inventaru ili katalogu nema dovoljno podataka o datoteci.",
+  "intake.plan.identify": "Идентификуј",
+  "intake.plan.destinations": "Одредишта",
+  "intake.plan.cartoons": "Цртани филмови",
+  "intake.plan.noDestination": "Без одредишта",
+  "intake.plan.chooseDestination": "Изабери…",
+  "intake.plan.sharedDrive": "Дељени диск",
+  "intake.plan.resolving": "Идентификација датотека…",
+  "intake.plan.restoreAccess": "Врати приступ одредишту пре наставка.",
+  "intake.plan.groups": "Групе наслова",
+  "intake.plan.linked": "Повезано",
+  "intake.plan.unlinked": "Није повезано",
+  "intake.plan.decision": "Одлука",
+  "intake.plan.correct": "Исправи групу",
+  "intake.plan.leave": "Остави у улазној фасцикли",
+  "intake.plan.catalogTitle": "Наслов из библиотеке",
+  "intake.plan.rebuild": "Поново направи преглед",
+  "intake.plan.rebuildConfirm":
+    "Поновно прављење прегледа одбацује све исправке група.",
+  "intake.decision.newTitle": "Нови наслов",
+  "intake.decision.newSeason": "Нова сезона",
+  "intake.decision.newEpisode": "Нова датотека",
+  "intake.decision.additionalVersion": "Додатна верзија",
+  "intake.decision.identical": "Идентична копија",
+  "intake.decision.alreadyPresent": "Већ постоји",
+  "intake.decision.keep": "Задржи у улазној фасцикли",
   "intake.refusal.planRoute":
     "Odredišna ruta nedostaje, nije važeća ili joj se ne može pristupiti.",
   "intake.refusal.planState":
     "Plan identifikacije još nije spreman za ovu radnju.",
   "intake.refusal.planFailed":
-    "Identifikacija je zaustavljena. Osvežite stranicu pre pokretanja novog pregleda.",
+    "Идентификација је заустављена. Изабери „Настави“ за наставак.",
   "intake.refusal.groupResolution": "Ispravka grupe nije važeća.",
-  "intake.refusal.groupVersion":
-    "Grupa je promenjena. Osvežite stranicu pre ponovnog uređivanja.",
+  "intake.refusal.groupVersion": "Група је промењена током уређивања.",
   "intake.refusal.groupNotFound": "Grupa za identifikaciju nije pronađena.",
   "intake.refusal.planDestinationConflict":
     "Odredište je u sukobu s drugom datotekom ili se naziv ne može odrediti.",

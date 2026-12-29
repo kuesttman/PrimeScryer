@@ -16872,15 +16872,40 @@ const ko: LocaleDictionary = {
     "타이틀 또는 에피소드를 식별할 근거가 부족합니다.",
   "intake.refusal.evidenceMissing":
     "인벤토리 또는 카탈로그에 파일 정보가 부족합니다.",
+  "intake.plan.identify": "식별",
+  "intake.plan.destinations": "대상 위치",
+  "intake.plan.cartoons": "만화",
+  "intake.plan.noDestination": "대상 없음",
+  "intake.plan.chooseDestination": "선택…",
+  "intake.plan.sharedDrive": "공유 드라이브",
+  "intake.plan.resolving": "파일 식별 중…",
+  "intake.plan.restoreAccess":
+    "다시 시작하기 전에 대상 위치에 대한 접근 권한을 복구하세요.",
+  "intake.plan.groups": "제목 그룹",
+  "intake.plan.linked": "연결됨",
+  "intake.plan.unlinked": "연결되지 않음",
+  "intake.plan.decision": "결정",
+  "intake.plan.correct": "그룹 수정",
+  "intake.plan.leave": "입력 폴더에 그대로 두기",
+  "intake.plan.catalogTitle": "라이브러리 제목",
+  "intake.plan.rebuild": "미리보기 다시 만들기",
+  "intake.plan.rebuildConfirm":
+    "미리보기를 다시 만들면 모든 그룹 수정 사항이 삭제됩니다.",
+  "intake.decision.newTitle": "새 제목",
+  "intake.decision.newSeason": "새 시즌",
+  "intake.decision.newEpisode": "새 파일",
+  "intake.decision.additionalVersion": "추가 버전",
+  "intake.decision.identical": "동일한 복사본",
+  "intake.decision.alreadyPresent": "이미 있음",
+  "intake.decision.keep": "입력 폴더에 유지",
   "intake.refusal.planRoute":
     "대상 경로가 없거나 유효하지 않거나 접근할 수 없습니다.",
   "intake.refusal.planState":
     "식별 계획이 아직 이 작업을 수행할 수 있는 상태가 아닙니다.",
   "intake.refusal.planFailed":
-    "식별이 중단되었습니다. 새 미리보기를 시작하기 전에 페이지를 새로고침하세요.",
+    "식별이 중지되었습니다. 계속하려면 재개를 선택하세요.",
   "intake.refusal.groupResolution": "그룹 수정 내용이 유효하지 않습니다.",
-  "intake.refusal.groupVersion":
-    "그룹이 변경되었습니다. 다시 편집하기 전에 페이지를 새로고침하세요.",
+  "intake.refusal.groupVersion": "편집하는 동안 그룹이 변경되었습니다.",
   "intake.refusal.groupNotFound": "식별 그룹을 찾을 수 없습니다.",
   "intake.refusal.planDestinationConflict":
     "대상이 다른 파일과 충돌하거나 이름을 결정할 수 없습니다.",

@@ -17277,15 +17277,40 @@ const da: LocaleDictionary = {
     "Der er ikke tilstrækkelige oplysninger til at identificere titlen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller kataloget indeholder ikke tilstrækkelige oplysninger om filen.",
+  "intake.plan.identify": "Identificér",
+  "intake.plan.destinations": "Destinationer",
+  "intake.plan.cartoons": "Tegnefilm",
+  "intake.plan.noDestination": "Ingen destination",
+  "intake.plan.chooseDestination": "Vælg…",
+  "intake.plan.sharedDrive": "Fællesdrev",
+  "intake.plan.resolving": "Identificerer filer…",
+  "intake.plan.restoreAccess":
+    "Gendan adgangen til destinationen, før du fortsætter.",
+  "intake.plan.groups": "Titelgrupper",
+  "intake.plan.linked": "Tilknyttet",
+  "intake.plan.unlinked": "Ikke tilknyttet",
+  "intake.plan.decision": "Beslutning",
+  "intake.plan.correct": "Ret gruppe",
+  "intake.plan.leave": "Lad ligge i inputmappen",
+  "intake.plan.catalogTitle": "Titel i biblioteket",
+  "intake.plan.rebuild": "Gendan forhåndsvisning",
+  "intake.plan.rebuildConfirm":
+    "En ny forhåndsvisning sletter alle grupperettelser.",
+  "intake.decision.newTitle": "Ny titel",
+  "intake.decision.newSeason": "Ny sæson",
+  "intake.decision.newEpisode": "Ny fil",
+  "intake.decision.additionalVersion": "Ekstra version",
+  "intake.decision.identical": "Identisk kopi",
+  "intake.decision.alreadyPresent": "Findes allerede",
+  "intake.decision.keep": "Behold i inputmappen",
   "intake.refusal.planRoute":
     "En destinationsrute mangler, er ugyldig eller kan ikke tilgås.",
   "intake.refusal.planState":
     "Identifikationsplanen er endnu ikke klar til denne handling.",
   "intake.refusal.planFailed":
-    "Identifikationen stoppede. Opdater siden, før du starter en ny forhåndsvisning.",
+    "Identifikationen stoppede. Vælg Genoptag for at fortsætte.",
   "intake.refusal.groupResolution": "Rettelsen af gruppen er ugyldig.",
-  "intake.refusal.groupVersion":
-    "Gruppen er ændret. Opdater siden, før du redigerer den igen.",
+  "intake.refusal.groupVersion": "Gruppen blev ændret, mens du redigerede den.",
   "intake.refusal.groupNotFound": "Identifikationsgruppen blev ikke fundet.",
   "intake.refusal.planDestinationConflict":
     "Destinationen er i konflikt med en anden fil, eller navnet kan ikke bestemmes.",

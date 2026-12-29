@@ -17620,15 +17620,40 @@ const ro: LocaleDictionary = {
     "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
   "intake.refusal.evidenceMissing":
     "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.plan.identify": "Identifică",
+  "intake.plan.destinations": "Destinații",
+  "intake.plan.cartoons": "Desene animate",
+  "intake.plan.noDestination": "Fără destinație",
+  "intake.plan.chooseDestination": "Alege…",
+  "intake.plan.sharedDrive": "Drive partajat",
+  "intake.plan.resolving": "Se identifică fișierele…",
+  "intake.plan.restoreAccess":
+    "Restabilește accesul la destinație înainte de a relua.",
+  "intake.plan.groups": "Grupuri de titluri",
+  "intake.plan.linked": "Asociat",
+  "intake.plan.unlinked": "Neasociat",
+  "intake.plan.decision": "Decizie",
+  "intake.plan.correct": "Corectează grupul",
+  "intake.plan.leave": "Lasă în folderul de intrare",
+  "intake.plan.catalogTitle": "Titlu din bibliotecă",
+  "intake.plan.rebuild": "Refă previzualizarea",
+  "intake.plan.rebuildConfirm":
+    "Refacerea previzualizării elimină toate corecturile grupurilor.",
+  "intake.decision.newTitle": "Titlu nou",
+  "intake.decision.newSeason": "Sezon nou",
+  "intake.decision.newEpisode": "Fișier nou",
+  "intake.decision.additionalVersion": "Versiune suplimentară",
+  "intake.decision.identical": "Copie identică",
+  "intake.decision.alreadyPresent": "Există deja",
+  "intake.decision.keep": "Păstrează la intrare",
   "intake.refusal.planRoute":
     "O rută de destinație lipsește, este nevalidă sau inaccesibilă.",
   "intake.refusal.planState":
     "Planul de identificare nu este încă pregătit pentru această operațiune.",
   "intake.refusal.planFailed":
-    "Identificarea s-a oprit. Reîncarcă pagina înainte de a porni o nouă previzualizare.",
+    "Identificarea s-a oprit. Selectează Reia pentru a continua.",
   "intake.refusal.groupResolution": "Corecția grupului nu este validă.",
-  "intake.refusal.groupVersion":
-    "Grupul s-a schimbat. Reîncarcă pagina înainte de a-l edita din nou.",
+  "intake.refusal.groupVersion": "Grupul s-a schimbat în timp ce îl editai.",
   "intake.refusal.groupNotFound": "Grupul de identificare nu a fost găsit.",
   "intake.refusal.planDestinationConflict":
     "Destinația intră în conflict cu alt fișier sau numele ei nu poate fi determinat.",

@@ -17246,15 +17246,39 @@ const fi: LocaleDictionary = {
     "Tiedot eivät riitä nimikkeen tai jakson tunnistamiseen.",
   "intake.refusal.evidenceMissing":
     "Inventaario tai luettelo ei sisällä tarpeeksi tietoja tiedostosta.",
+  "intake.plan.identify": "Tunnista",
+  "intake.plan.destinations": "Kohteet",
+  "intake.plan.cartoons": "Piirretyt",
+  "intake.plan.noDestination": "Ei kohdetta",
+  "intake.plan.chooseDestination": "Valitse…",
+  "intake.plan.sharedDrive": "Jaettu Drive",
+  "intake.plan.resolving": "Tunnistetaan tiedostoja…",
+  "intake.plan.restoreAccess":
+    "Palauta käyttöoikeus kohteeseen ennen jatkamista.",
+  "intake.plan.groups": "Nimikeryhmät",
+  "intake.plan.linked": "Linkitetty",
+  "intake.plan.unlinked": "Ei linkitetty",
+  "intake.plan.decision": "Päätös",
+  "intake.plan.correct": "Korjaa ryhmä",
+  "intake.plan.leave": "Jätä saapuvien kansioon",
+  "intake.plan.catalogTitle": "Kirjaston nimike",
+  "intake.plan.rebuild": "Luo esikatselu uudelleen",
+  "intake.plan.rebuildConfirm":
+    "Esikatselun luominen uudelleen hylkää kaikki ryhmäkorjaukset.",
+  "intake.decision.newTitle": "Uusi nimike",
+  "intake.decision.newSeason": "Uusi kausi",
+  "intake.decision.newEpisode": "Uusi tiedosto",
+  "intake.decision.additionalVersion": "Lisäversio",
+  "intake.decision.identical": "Identtinen kopio",
+  "intake.decision.alreadyPresent": "Jo olemassa",
+  "intake.decision.keep": "Pidä saapuvissa",
   "intake.refusal.planRoute":
     "Kohdereitti puuttuu, on virheellinen tai ei ole käytettävissä.",
   "intake.refusal.planState":
     "Tunnistussuunnitelma ei ole vielä valmis tähän toimintoon.",
-  "intake.refusal.planFailed":
-    "Tunnistus pysähtyi. Päivitä sivu ennen uuden esikatselun aloittamista.",
+  "intake.refusal.planFailed": "Tunnistus pysähtyi. Jatka valitsemalla Jatka.",
   "intake.refusal.groupResolution": "Ryhmän korjaus on virheellinen.",
-  "intake.refusal.groupVersion":
-    "Ryhmä on muuttunut. Päivitä sivu ennen uutta muokkausta.",
+  "intake.refusal.groupVersion": "Ryhmä muuttui muokkauksen aikana.",
   "intake.refusal.groupNotFound": "Tunnistusryhmää ei löytynyt.",
   "intake.refusal.planDestinationConflict":
     "Kohde on ristiriidassa toisen tiedoston kanssa tai sen nimeä ei voitu määrittää.",

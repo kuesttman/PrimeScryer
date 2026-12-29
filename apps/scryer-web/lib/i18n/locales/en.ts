@@ -16966,15 +16966,40 @@ const en: LocaleDictionary = {
     "There is insufficient evidence to identify the title or episode.",
   "intake.refusal.evidenceMissing":
     "There is insufficient information about the file in the inventory or catalog.",
+  "intake.plan.identify": "Identify",
+  "intake.plan.destinations": "Destinations",
+  "intake.plan.cartoons": "Cartoons",
+  "intake.plan.noDestination": "No destination",
+  "intake.plan.chooseDestination": "Choose…",
+  "intake.plan.sharedDrive": "Shared drive",
+  "intake.plan.resolving": "Identifying files…",
+  "intake.plan.restoreAccess":
+    "Restore access to the destination before resuming.",
+  "intake.plan.groups": "Title groups",
+  "intake.plan.linked": "Linked",
+  "intake.plan.unlinked": "Unlinked",
+  "intake.plan.decision": "Decision",
+  "intake.plan.correct": "Correct group",
+  "intake.plan.leave": "Leave in intake",
+  "intake.plan.catalogTitle": "Library title",
+  "intake.plan.rebuild": "Rebuild preview",
+  "intake.plan.rebuildConfirm":
+    "Rebuilding the preview discards all group corrections.",
+  "intake.decision.newTitle": "New title",
+  "intake.decision.newSeason": "New season",
+  "intake.decision.newEpisode": "New file",
+  "intake.decision.additionalVersion": "Additional version",
+  "intake.decision.identical": "Identical copy",
+  "intake.decision.alreadyPresent": "Already present",
+  "intake.decision.keep": "Keep in intake",
   "intake.refusal.planRoute":
     "A destination route is missing, invalid, or inaccessible.",
   "intake.refusal.planState":
     "The identification plan is not ready for this operation.",
   "intake.refusal.planFailed":
-    "Identification stopped. Refresh before starting a new preview.",
+    "Identification stopped. Select Resume to continue.",
   "intake.refusal.groupResolution": "The group correction is invalid.",
-  "intake.refusal.groupVersion":
-    "The group has changed. Refresh before editing it again.",
+  "intake.refusal.groupVersion": "The group changed while you were editing.",
   "intake.refusal.groupNotFound": "The identification group was not found.",
   "intake.refusal.planDestinationConflict":
     "The destination conflicts with another file or its name cannot be resolved.",

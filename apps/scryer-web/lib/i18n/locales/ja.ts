@@ -17290,15 +17290,40 @@ const ja: LocaleDictionary = {
     "タイトルやエピソードを識別するための情報が不足しています。",
   "intake.refusal.evidenceMissing":
     "インベントリやカタログ内のファイル情報が不足しています。",
+  "intake.plan.identify": "識別",
+  "intake.plan.destinations": "宛先",
+  "intake.plan.cartoons": "カートゥーン",
+  "intake.plan.noDestination": "宛先なし",
+  "intake.plan.chooseDestination": "選択…",
+  "intake.plan.sharedDrive": "共有ドライブ",
+  "intake.plan.resolving": "ファイルを識別中…",
+  "intake.plan.restoreAccess":
+    "再開する前に宛先へのアクセスを復旧してください。",
+  "intake.plan.groups": "タイトルグループ",
+  "intake.plan.linked": "紐付け済み",
+  "intake.plan.unlinked": "未紐付け",
+  "intake.plan.decision": "判定",
+  "intake.plan.correct": "グループを修正",
+  "intake.plan.leave": "取り込みフォルダに残す",
+  "intake.plan.catalogTitle": "ライブラリのタイトル",
+  "intake.plan.rebuild": "プレビューを作り直す",
+  "intake.plan.rebuildConfirm":
+    "プレビューを作り直すと、グループの修正がすべて破棄されます。",
+  "intake.decision.newTitle": "新規タイトル",
+  "intake.decision.newSeason": "新規シーズン",
+  "intake.decision.newEpisode": "新規ファイル",
+  "intake.decision.additionalVersion": "追加バージョン",
+  "intake.decision.identical": "同一コピー",
+  "intake.decision.alreadyPresent": "登録済み",
+  "intake.decision.keep": "取り込み元に保持",
   "intake.refusal.planRoute":
     "保存先ルートが未設定、無効、またはアクセスできません。",
   "intake.refusal.planState":
     "識別プランはまだこの操作を実行できる状態ではありません。",
   "intake.refusal.planFailed":
-    "識別が停止しました。ページを更新してから新しいプレビューを開始してください。",
+    "識別が停止しました。「再開」を選択すると続行します。",
   "intake.refusal.groupResolution": "グループの修正内容が無効です。",
-  "intake.refusal.groupVersion":
-    "グループが変更されました。ページを更新してから編集し直してください。",
+  "intake.refusal.groupVersion": "編集中にグループが変更されました。",
   "intake.refusal.groupNotFound": "識別グループが見つかりませんでした。",
   "intake.refusal.planDestinationConflict":
     "保存先が別のファイルと競合しているか、名前を確定できません。",
