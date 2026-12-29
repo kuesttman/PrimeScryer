@@ -156,12 +156,22 @@ impl DriveGateway for UnexpectedIo {
     async fn intake_page(
         &self,
         _: &DriveCredential,
-        _: &DriveRoot,
+        _: scryer_application::intake::IntakeScope<'_>,
         _: &str,
         _: u32,
         _: Option<&str>,
         _: tokio::time::Instant,
     ) -> DriveResult<scryer_application::intake::IntakeChildren> {
+        self.drive()
+    }
+
+    async fn check_intake_anchor(
+        &self,
+        _: &DriveCredential,
+        _: &DriveRoot,
+        _: &str,
+        _: tokio::time::Instant,
+    ) -> DriveResult<()> {
         self.drive()
     }
 
