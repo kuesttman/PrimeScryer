@@ -28,17 +28,24 @@ struct InventorySql {
     aired: String,
     collation: &'static str,
     episodes: &'static str,
-    per_title: &'static str,
+    per_row: &'static str,
 }
 
 impl InventorySql {
     fn new(datastore: &StoreDatastore) -> Self {
         let live = live_media_file_predicate_for(datastore, "mf");
+        // PostgreSQL can otherwise answer a page's existence checks by
+        // hashing every episode and file of the catalog, once per page.
+        // An OFFSET keeps each check a probe of the row at hand.
+        let per_row = match datastore {
+            StoreDatastore::Sqlite { .. } => "",
+            StoreDatastore::Postgres { .. } => "OFFSET 0",
+        };
         Self {
             movie_file: format!("mf.title_id = t.id AND {live}"),
             episode_missing: format!(
                 "NOT EXISTS (SELECT 1 FROM file_episode_map m JOIN media_files mf ON mf.id = m.file_id
-                    WHERE m.episode_id = e.id AND {live})"
+                    WHERE m.episode_id = e.id AND {live} {per_row})"
             ),
             aired: episode_aired_by_sql("e", "{}"),
             // SQLite can otherwise build an automatic index over all episodes
@@ -47,13 +54,7 @@ impl InventorySql {
                 StoreDatastore::Sqlite { .. } => "episodes e INDEXED BY idx_episodes_collection",
                 StoreDatastore::Postgres { .. } => "episodes e",
             },
-            // PostgreSQL can otherwise answer a page's existence check by
-            // hashing every episode and file of the catalog, once per page.
-            // An OFFSET keeps the check a probe of the title at hand.
-            per_title: match datastore {
-                StoreDatastore::Sqlite { .. } => "",
-                StoreDatastore::Postgres { .. } => "OFFSET 0",
-            },
+            per_row,
             collation: match datastore {
                 StoreDatastore::Sqlite { .. } => "BINARY",
                 StoreDatastore::Postgres { .. } => "\"C\"",
@@ -72,7 +73,7 @@ impl InventorySql {
             episode_missing,
             aired,
             episodes,
-            per_title,
+            per_row,
             ..
         } = self;
         let episodic = match gap {
@@ -86,12 +87,12 @@ impl InventorySql {
             "t.facet IN ('series', 'anime') AND EXISTS (
                 SELECT 1 FROM collections c
                 CROSS JOIN {episodes}
-                WHERE c.title_id = t.id AND e.collection_id = c.id AND e.title_id = c.title_id AND {aired} {episodic} {per_title})"
+                WHERE c.title_id = t.id AND e.collection_id = c.id AND e.title_id = c.title_id AND {aired} {episodic} {per_row})"
         );
         match gap {
             Gap::AnyGap => format!(
                 "((t.facet = 'movie' AND NOT EXISTS (
-                    SELECT 1 FROM media_files mf WHERE {movie_file} {per_title})) OR ({series}))"
+                    SELECT 1 FROM media_files mf WHERE {movie_file} {per_row})) OR ({series}))"
             ),
             _ => series,
         }

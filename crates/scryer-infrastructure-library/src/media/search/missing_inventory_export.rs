@@ -447,10 +447,10 @@ pub(super) fn cursor_queries(datastore: &StoreDatastore) -> [(String, Vec<SqlArg
             number: Some(1.0),
         },
     );
-    let collections = [
-        (0, "season-series-4000".into()),
-        (1, "season-series-4001".into()),
-    ];
+    // A full batch, so the planner weighs the page it really gets.
+    let collections: Vec<_> = (0..PAGE_SIZE as usize)
+        .map(|index| (index, format!("season-series-{}", 4000 + index)))
+        .collect();
     let episode = (
         0,
         EpisodeKey {

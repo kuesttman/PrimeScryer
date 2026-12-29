@@ -182,6 +182,22 @@ fn postgres_nodes(plan: &Value) -> Vec<&Value> {
     nodes
 }
 
+/// A page reads what it shows, never a whole growing table.
+fn assert_no_catalog_scan(plan: &Value) {
+    assert!(
+        !postgres_nodes(plan).iter().any(|node| {
+            node["Node Type"] == "Seq Scan"
+                && matches!(
+                    node["Relation Name"].as_str(),
+                    Some(
+                        "titles" | "collections" | "episodes" | "file_episode_map" | "media_files"
+                    )
+                )
+        }),
+        "{plan}"
+    );
+}
+
 fn postgres_plan(rows: &[SqlRow]) -> Value {
     let SqlRow::Postgres(row) = &rows[0] else {
         panic!("expected PostgreSQL plan");
@@ -238,6 +254,7 @@ async fn missing_inventory_postgres_query_plans() {
             .any(|node| { node["Index Name"] == "idx_titles_library_catalog_order_asc" }),
         "{page}"
     );
+    assert_no_catalog_scan(&page);
     let totals = postgres_plan(&totals);
     let nodes = postgres_nodes(&totals);
     assert!(
@@ -267,15 +284,6 @@ async fn missing_inventory_postgres_query_plans() {
             nodes.iter().any(|node| node["Index Name"] == index),
             "expected cursor probe on {index} in {plan}"
         );
-        assert!(
-            !nodes.iter().any(|node| {
-                node["Node Type"] == "Seq Scan"
-                    && matches!(
-                        node["Relation Name"].as_str(),
-                        Some("titles" | "collections" | "episodes")
-                    )
-            }),
-            "{plan}"
-        );
+        assert_no_catalog_scan(&plan);
     }
 }
