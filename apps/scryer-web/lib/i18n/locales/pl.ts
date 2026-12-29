@@ -17350,7 +17350,7 @@ const pl: LocaleDictionary = {
   "intake.syntax": "Składnia",
   "intake.pattern": "Wzorzec",
   "intake.addRule": "Dodaj regułę",
-  "intake.example": "Wyklucz Anitsu-Moe/",
+  "intake.example": "Wyklucz Samples/",
   "intake.testPage": "Testuj stronę",
   "intake.start": "Skanuj",
   "intake.pageTest": "Test strony",

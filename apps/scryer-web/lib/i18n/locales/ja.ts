@@ -17211,7 +17211,7 @@ const ja: LocaleDictionary = {
   "intake.syntax": "構文",
   "intake.pattern": "パターン",
   "intake.addRule": "ルールを追加",
-  "intake.example": "Anitsu-Moe/ を除外",
+  "intake.example": "Samples/ を除外",
   "intake.testPage": "ページをテスト",
   "intake.start": "スキャン",
   "intake.pageTest": "ページのテスト",

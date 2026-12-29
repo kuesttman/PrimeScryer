@@ -17448,7 +17448,7 @@ const it: LocaleDictionary = {
   "intake.syntax": "Sintassi",
   "intake.pattern": "Schema",
   "intake.addRule": "Aggiungi regola",
-  "intake.example": "Escludi Anitsu-Moe/",
+  "intake.example": "Escludi Samples/",
   "intake.testPage": "Prova pagina",
   "intake.start": "Scansiona",
   "intake.pageTest": "Prova della pagina",

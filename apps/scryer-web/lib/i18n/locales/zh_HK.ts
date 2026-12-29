@@ -15515,7 +15515,7 @@ const zh_HK: LocaleDictionary = {
   "intake.syntax": "語法",
   "intake.pattern": "模式",
   "intake.addRule": "新增規則",
-  "intake.example": "排除 Anitsu-Moe/",
+  "intake.example": "排除 Samples/",
   "intake.testPage": "測試此頁",
   "intake.start": "掃描",
   "intake.pageTest": "此頁測試",

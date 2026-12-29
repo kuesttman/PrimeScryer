@@ -15492,7 +15492,7 @@ const zh_CN: LocaleDictionary = {
   "intake.syntax": "语法",
   "intake.pattern": "模式",
   "intake.addRule": "添加规则",
-  "intake.example": "排除 Anitsu-Moe/",
+  "intake.example": "排除 Samples/",
   "intake.testPage": "测试当前页",
   "intake.start": "扫描",
   "intake.pageTest": "当前页测试",

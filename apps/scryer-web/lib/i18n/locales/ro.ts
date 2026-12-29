@@ -17540,7 +17540,7 @@ const ro: LocaleDictionary = {
   "intake.syntax": "Sintaxă",
   "intake.pattern": "Model",
   "intake.addRule": "Adaugă regulă",
-  "intake.example": "Exclude Anitsu-Moe/",
+  "intake.example": "Exclude Samples/",
   "intake.testPage": "Testează pagina",
   "intake.start": "Scanează",
   "intake.pageTest": "Testul paginii",

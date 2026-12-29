@@ -17294,7 +17294,7 @@ const nl: LocaleDictionary = {
   "intake.syntax": "Syntaxis",
   "intake.pattern": "Patroon",
   "intake.addRule": "Regel toevoegen",
-  "intake.example": "Anitsu-Moe/ uitsluiten",
+  "intake.example": "Samples/ uitsluiten",
   "intake.testPage": "Pagina testen",
   "intake.start": "Scannen",
   "intake.pageTest": "Paginatest",

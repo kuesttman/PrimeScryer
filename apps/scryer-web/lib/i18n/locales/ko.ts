@@ -16796,7 +16796,7 @@ const ko: LocaleDictionary = {
   "intake.syntax": "구문",
   "intake.pattern": "패턴",
   "intake.addRule": "규칙 추가",
-  "intake.example": "Anitsu-Moe/ 제외",
+  "intake.example": "Samples/ 제외",
   "intake.testPage": "페이지 테스트",
   "intake.start": "스캔",
   "intake.pageTest": "페이지 테스트 결과",

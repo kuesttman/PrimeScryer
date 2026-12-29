@@ -17374,7 +17374,7 @@ const ru: LocaleDictionary = {
   "intake.syntax": "Синтаксис",
   "intake.pattern": "Шаблон",
   "intake.addRule": "Добавить правило",
-  "intake.example": "Исключить Anitsu-Moe/",
+  "intake.example": "Исключить Samples/",
   "intake.testPage": "Проверить страницу",
   "intake.start": "Сканировать",
   "intake.pageTest": "Проверка страницы",

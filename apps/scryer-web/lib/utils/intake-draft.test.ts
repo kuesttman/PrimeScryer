@@ -30,6 +30,6 @@ test("the example prunes a directory at any depth", () => {
     action: "EXCLUDE",
     syntax: "GLOB",
     target: "DIRECTORY",
-    pattern: "**/Anitsu-Moe/",
+    pattern: "**/Samples/",
   });
 });

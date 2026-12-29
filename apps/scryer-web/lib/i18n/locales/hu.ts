@@ -17248,7 +17248,7 @@ const hu: LocaleDictionary = {
   "intake.syntax": "Szintaxis",
   "intake.pattern": "Minta",
   "intake.addRule": "Szabály hozzáadása",
-  "intake.example": "Anitsu-Moe/ kizárása",
+  "intake.example": "Samples/ kizárása",
   "intake.testPage": "Oldal tesztelése",
   "intake.start": "Beolvasás",
   "intake.pageTest": "Oldalteszt",

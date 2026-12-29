@@ -17604,7 +17604,7 @@ const el: LocaleDictionary = {
   "intake.syntax": "Σύνταξη",
   "intake.pattern": "Μοτίβο",
   "intake.addRule": "Προσθήκη κανόνα",
-  "intake.example": "Εξαίρεση Anitsu-Moe/",
+  "intake.example": "Εξαίρεση Samples/",
   "intake.testPage": "Δοκιμή σελίδας",
   "intake.start": "Σάρωση",
   "intake.pageTest": "Δοκιμή σελίδας",

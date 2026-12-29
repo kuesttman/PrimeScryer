@@ -17200,7 +17200,7 @@ const da: LocaleDictionary = {
   "intake.syntax": "Syntaks",
   "intake.pattern": "Mønster",
   "intake.addRule": "Tilføj regel",
-  "intake.example": "Udelad Anitsu-Moe/",
+  "intake.example": "Udelad Samples/",
   "intake.testPage": "Test side",
   "intake.start": "Skan",
   "intake.pageTest": "Sidetest",

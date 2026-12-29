@@ -17236,7 +17236,7 @@ const nb: LocaleDictionary = {
   "intake.syntax": "Syntaks",
   "intake.pattern": "Mønster",
   "intake.addRule": "Legg til regel",
-  "intake.example": "Utelat Anitsu-Moe/",
+  "intake.example": "Utelat Samples/",
   "intake.testPage": "Test side",
   "intake.start": "Skann",
   "intake.pageTest": "Sidetest",

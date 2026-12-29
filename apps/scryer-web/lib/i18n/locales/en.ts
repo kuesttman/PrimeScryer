@@ -16890,7 +16890,7 @@ const en: LocaleDictionary = {
   "intake.syntax": "Syntax",
   "intake.pattern": "Pattern",
   "intake.addRule": "Add rule",
-  "intake.example": "Exclude Anitsu-Moe/",
+  "intake.example": "Exclude Samples/",
   "intake.testPage": "Test page",
   "intake.start": "Scan",
   "intake.pageTest": "Page test",

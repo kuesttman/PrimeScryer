@@ -17218,7 +17218,7 @@ const sr: LocaleDictionary = {
   "intake.syntax": "Синтакса",
   "intake.pattern": "Образац",
   "intake.addRule": "Додај правило",
-  "intake.example": "Изузми Anitsu-Moe/",
+  "intake.example": "Изузми Samples/",
   "intake.testPage": "Испробај страницу",
   "intake.start": "Скенирај",
   "intake.pageTest": "Проба странице",

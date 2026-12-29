@@ -17167,7 +17167,7 @@ const fi: LocaleDictionary = {
   "intake.syntax": "Syntaksi",
   "intake.pattern": "Kuvio",
   "intake.addRule": "Lisää sääntö",
-  "intake.example": "Sulje pois Anitsu-Moe/",
+  "intake.example": "Sulje pois Samples/",
   "intake.testPage": "Testaa sivu",
   "intake.start": "Tarkista",
   "intake.pageTest": "Sivun testi",

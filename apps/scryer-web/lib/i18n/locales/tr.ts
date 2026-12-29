@@ -16938,7 +16938,7 @@ const tr: LocaleDictionary = {
   "intake.syntax": "Sözdizimi",
   "intake.pattern": "Desen",
   "intake.addRule": "Kural ekle",
-  "intake.example": "Anitsu-Moe/ klasörünü dışla",
+  "intake.example": "Samples/ klasörünü dışla",
   "intake.testPage": "Sayfayı dene",
   "intake.start": "Tara",
   "intake.pageTest": "Sayfa testi",

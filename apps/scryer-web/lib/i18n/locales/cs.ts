@@ -16994,7 +16994,7 @@ const cs: LocaleDictionary = {
   "intake.syntax": "Syntaxe",
   "intake.pattern": "Vzor",
   "intake.addRule": "Přidat pravidlo",
-  "intake.example": "Vyloučit Anitsu-Moe/",
+  "intake.example": "Vyloučit Samples/",
   "intake.testPage": "Otestovat stránku",
   "intake.start": "Prohledat",
   "intake.pageTest": "Test stránky",

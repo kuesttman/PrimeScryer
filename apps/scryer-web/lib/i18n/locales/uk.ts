@@ -17242,7 +17242,7 @@ const uk: LocaleDictionary = {
   "intake.syntax": "Синтаксис",
   "intake.pattern": "Шаблон",
   "intake.addRule": "Додати правило",
-  "intake.example": "Виключити Anitsu-Moe/",
+  "intake.example": "Виключити Samples/",
   "intake.testPage": "Перевірити сторінку",
   "intake.start": "Сканувати",
   "intake.pageTest": "Перевірка сторінки",

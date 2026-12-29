@@ -17256,7 +17256,7 @@ const sv: LocaleDictionary = {
   "intake.syntax": "Syntax",
   "intake.pattern": "Mönster",
   "intake.addRule": "Lägg till regel",
-  "intake.example": "Uteslut Anitsu-Moe/",
+  "intake.example": "Uteslut Samples/",
   "intake.testPage": "Testa sidan",
   "intake.start": "Skanna",
   "intake.pageTest": "Sidtest",

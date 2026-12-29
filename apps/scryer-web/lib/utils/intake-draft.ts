@@ -15,7 +15,7 @@ export const EXAMPLE_INTAKE_RULE: IntakeRule = {
   action: "EXCLUDE",
   syntax: "GLOB",
   target: "DIRECTORY",
-  pattern: "**/Anitsu-Moe/",
+  pattern: "**/Samples/",
 };
 
 export function sameIntakeDraft(
