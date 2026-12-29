@@ -1056,6 +1056,8 @@ const cs: LocaleDictionary = {
     "Soubory nebo vlastnictví složky se změnily. Před použitím obnovte náhled.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Před pokračováním potvrďte uvedená trvalá smazání.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Odvozené štítky souborů ani jejich definice nelze měnit.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Totožné soubory mají neslučitelné vazby na epizody nebo záznamy segmentů. Oba soubory byly zachovány.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

@@ -51,6 +51,8 @@ const fi: LocaleDictionary = {
     "Tiedostot tai kansion omistajuus muuttuivat. Päivitä esikatselu ennen käyttöönottoa.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Vahvista luetellut pysyvät poistot ennen jatkamista.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Laskettuja tiedostotunnisteita tai niiden määritelmiä ei voi muuttaa.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Identtisillä tiedostoilla on ristiriitaiset jaksokytkennät tai segmenttitietueet. Molemmat tiedostot säilytettiin.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

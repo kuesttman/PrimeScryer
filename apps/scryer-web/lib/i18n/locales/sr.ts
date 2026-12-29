@@ -53,6 +53,8 @@ const sr: LocaleDictionary = {
     "Датотеке или власништво над фасциклом су се променили. Освежите преглед пре примене.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Потврдите наведена трајна брисања пре наставка.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Израчунате ознаке датотека и њихове дефиниције не могу да се мењају.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Идентичне датотеке имају неусклађене везе са епизодама или записе о сегментима. Обе датотеке су сачуване.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

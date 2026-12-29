@@ -3560,6 +3560,8 @@ const pt_BR: LocaleDictionary = {
     "Os arquivos ou a titularidade da pasta mudaram. Atualize a prévia antes de aplicar.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirme as exclusões permanentes listadas antes de continuar.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "As etiquetas calculadas de arquivos e suas definições não podem ser alteradas.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Os arquivos idênticos têm vínculos de episódios ou registros de segmentos incompatíveis. Ambos foram preservados.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

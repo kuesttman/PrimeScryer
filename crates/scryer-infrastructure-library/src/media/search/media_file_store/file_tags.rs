@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use async_trait::async_trait;
 use scryer_application::file_tags::{
-    CODE_TAKEN, DEFINITION_NOT_FOUND, FILE_NOT_FOUND, FileTagAssignment, FileTagChange,
-    FileTagDefinition, FileTagRepository, FileTagRow, FileTagSource, SYSTEM_IMMUTABLE,
+    CODE_TAKEN, DEFINITION_NOT_FOUND, EPISODE_SEGMENTS_TAG_ID, FILE_NOT_FOUND, FileTagAssignment,
+    FileTagChange, FileTagDefinition, FileTagRepository, FileTagRow, FileTagSource,
+    SYSTEM_IMMUTABLE, computed_tag_immutable,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -34,15 +35,20 @@ fn definition(row: &SqlRow) -> AppResult<FileTagDefinition> {
 }
 
 fn assignment(row: &SqlRow) -> AppResult<FileTagRow> {
-    let rule_id = row.text("rule_id")?;
-    let source = if rule_id.is_empty() {
-        FileTagSource::Manual
+    let definition = definition(row)?;
+    let source = if definition.id == EPISODE_SEGMENTS_TAG_ID {
+        FileTagSource::Computed
     } else {
-        FileTagSource::Rule {
-            rule_id,
-            measure: row.text("measure")?,
-            measured_value: row.opt_text("measured_value")?,
-            threshold: row.opt_text("threshold")?,
+        let rule_id = row.text("rule_id")?;
+        if rule_id.is_empty() {
+            FileTagSource::Manual
+        } else {
+            FileTagSource::Rule {
+                rule_id,
+                measure: row.text("measure")?,
+                measured_value: row.opt_text("measured_value")?,
+                threshold: row.opt_text("threshold")?,
+            }
         }
     };
     let assigned_at = row
@@ -52,7 +58,7 @@ fn assignment(row: &SqlRow) -> AppResult<FileTagRow> {
         file_id: row.text("file_id")?,
         library_id: row.text("library_id")?,
         assignment: FileTagAssignment {
-            definition: definition(row)?,
+            definition,
             source,
             assigned_at,
         },
@@ -119,6 +125,9 @@ impl FileTagRepository for MediaFileStore {
         color: Option<&str>,
         symbol: Option<&str>,
     ) -> AppResult<FileTagDefinition> {
+        if id == EPISODE_SEGMENTS_TAG_ID {
+            return Err(computed_tag_immutable());
+        }
         let id = id.to_owned();
         let args = [name, color, symbol].map(|value| SqlArg::OptText(value.map(str::to_owned)));
         SqlRuntime::run_in_transaction(&self.datastore, "update_file_tag", move |tx| {
@@ -154,6 +163,9 @@ impl FileTagRepository for MediaFileStore {
     }
 
     async fn delete_definition(&self, id: &str) -> AppResult<i64> {
+        if id == EPISODE_SEGMENTS_TAG_ID {
+            return Err(computed_tag_immutable());
+        }
         let id = id.to_owned();
         SqlRuntime::run_in_transaction(&self.datastore, "delete_file_tag", move |tx| {
             let id = id.clone();
@@ -202,6 +214,9 @@ impl FileTagRepository for MediaFileStore {
     }
 
     async fn change_assignments(&self, change: &FileTagChange) -> AppResult<u64> {
+        if change.tag_id == EPISODE_SEGMENTS_TAG_ID {
+            return Err(computed_tag_immutable());
+        }
         let mut change = change.clone();
         change.file_ids.sort_unstable();
         change.file_ids.dedup();
@@ -219,18 +234,34 @@ impl FileTagRepository for MediaFileStore {
         let files = json_values(postgres);
         let live = live_media_file_predicate_for(&self.datastore, "mf");
         let sql = format!(
-            "SELECT a.file_id, a.rule_id, a.measure, a.measured_value, a.threshold, a.assigned_at,
+            "WITH requested_files AS ({files}),
+                  assignments AS (
+                    SELECT file_id, tag_id, rule_id, measure, measured_value, threshold, assigned_at,
+                           NULL AS segment_title_id
+                      FROM ps_file_tag_assignments
+                     WHERE file_id IN (SELECT value FROM requested_files)
+                    UNION ALL
+                    SELECT file_id, {{}}, '', NULL, NULL, NULL, created_at, title_id
+                      FROM ps_episode_file_segments
+                     WHERE reverted_at IS NULL AND file_id IN (SELECT value FROM requested_files)
+                  )
+             SELECT a.file_id, a.rule_id, a.measure, a.measured_value, a.threshold, a.assigned_at,
                     d.id, d.code, d.name, d.color, d.symbol, d.created_by, {LIBRARY_ID} AS library_id
-               FROM ps_file_tag_assignments a
+               FROM assignments a
                JOIN ps_file_tag_definitions d ON d.id = a.tag_id
-               JOIN media_files mf ON mf.id = a.file_id JOIN titles t ON t.id = mf.title_id
-              WHERE a.file_id IN ({files}) AND {live}
-              ORDER BY a.file_id, a.tag_id, a.rule_id"
+               JOIN media_files mf ON mf.id = a.file_id
+                AND (a.segment_title_id IS NULL OR a.segment_title_id = mf.title_id)
+               JOIN titles t ON t.id = mf.title_id
+              WHERE {live}
+              ORDER BY a.file_id, d.id, a.rule_id"
         );
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &sql,
-            &[SqlArg::Json(serde_json::json!(file_ids))],
+            &[
+                SqlArg::Json(serde_json::json!(file_ids)),
+                SqlArg::Text(EPISODE_SEGMENTS_TAG_ID.to_owned()),
+            ],
         )
         .await?
         .iter()
@@ -239,18 +270,12 @@ impl FileTagRepository for MediaFileStore {
     }
 
     async fn count_tagged_files(&self, tag_id: &str, libraries: &[String]) -> AppResult<i64> {
-        let scope = tagged_file_scope(&self.datastore);
-        let sql = format!("SELECT COUNT(DISTINCT a.file_id) AS count {scope}");
-        SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &sql,
-            &[
-                SqlArg::Text(tag_id.to_owned()),
-                SqlArg::Json(serde_json::json!(libraries)),
-            ],
-        )
-        .await?[0]
-            .i64("count")
+        if libraries.is_empty() {
+            return Ok(0);
+        }
+        let (scope, distinct, args) = tagged_file_scope(&self.datastore, tag_id, libraries);
+        let sql = format!("SELECT COUNT({distinct}a.file_id) AS count {scope}");
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?[0].i64("count")
     }
 
     async fn tagged_file_ids(
@@ -260,35 +285,49 @@ impl FileTagRepository for MediaFileStore {
         after: &str,
         limit: i64,
     ) -> AppResult<Vec<String>> {
-        let scope = tagged_file_scope(&self.datastore);
+        if libraries.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (scope, distinct, mut args) = tagged_file_scope(&self.datastore, tag_id, libraries);
         let sql = format!(
-            "SELECT DISTINCT a.file_id {scope} AND a.file_id > {{}} ORDER BY a.file_id LIMIT {{}}"
+            "SELECT {distinct}a.file_id {scope} AND a.file_id > {{}} ORDER BY a.file_id LIMIT {{}}"
         );
-        SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            &sql,
-            &[
-                SqlArg::Text(tag_id.to_owned()),
-                SqlArg::Json(serde_json::json!(libraries)),
-                SqlArg::Text(after.to_owned()),
-                SqlArg::I64(limit),
-            ],
-        )
-        .await?
-        .iter()
-        .map(|row| row.text("file_id"))
-        .collect()
+        args.extend([SqlArg::Text(after.to_owned()), SqlArg::I64(limit)]);
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("file_id"))
+            .collect()
     }
 }
 
-fn tagged_file_scope(datastore: &StoreDatastore) -> String {
-    let libraries = json_values(matches!(datastore, StoreDatastore::Postgres { .. }));
+fn tagged_file_scope(
+    datastore: &StoreDatastore,
+    tag_id: &str,
+    libraries: &[String],
+) -> (String, &'static str, Vec<SqlArg>) {
+    let mut args = Vec::new();
+    let (table, predicate, distinct) = if tag_id == EPISODE_SEGMENTS_TAG_ID {
+        // The partial unique index covers both the active predicate and the
+        // file id cursor. Match the title to exclude orphaned decisions.
+        (
+            "ps_episode_file_segments",
+            "a.reverted_at IS NULL AND a.title_id = mf.title_id",
+            "",
+        )
+    } else {
+        args.push(SqlArg::Text(tag_id.to_owned()));
+        ("ps_file_tag_assignments", "a.tag_id = {}", "DISTINCT ")
+    };
+    args.push(SqlArg::Json(serde_json::json!(libraries)));
+    let library_ids = json_values(matches!(datastore, StoreDatastore::Postgres { .. }));
     let live = live_media_file_predicate_for(datastore, "mf");
-    format!(
-        "FROM ps_file_tag_assignments a
+    let scope = format!(
+        "FROM {table} a
              JOIN media_files mf ON mf.id = a.file_id JOIN titles t ON t.id = mf.title_id
-             WHERE a.tag_id = {{}} AND {LIBRARY_ID} IN ({libraries}) AND {live}"
-    )
+             WHERE {predicate} AND {LIBRARY_ID} IN ({library_ids}) AND {live}"
+    );
+    (scope, distinct, args)
 }
 
 async fn change_assignments(
@@ -344,6 +383,7 @@ async fn change_assignments(
             }
             (rule_id, Some(measure), measured_value, threshold)
         }
+        FileTagSource::Computed => return Err(computed_tag_immutable()),
     };
     if !change.apply {
         return SqlRuntime::execute(

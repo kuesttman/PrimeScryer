@@ -54,6 +54,8 @@ const ro: LocaleDictionary = {
     "Fișierele sau proprietatea folderelor s-au schimbat. Reîmprospătați previzualizarea înainte de aplicare.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirmați ștergerile definitive listate înainte de a continua.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Etichetele calculate ale fișierelor și definițiile lor nu pot fi modificate.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Fișierele identice au legături cu episoadele sau înregistrări de segmente incompatibile. Ambele fișiere au fost păstrate.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

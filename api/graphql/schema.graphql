@@ -10828,25 +10828,25 @@ type FileTagAssignmentPayload {
 	"""
 	definition: FileTagDefinitionPayload!
 	"""
-	Whether an operator or a rule assigned the tag.
+	Whether the tag was assigned by an operator or a rule, or computed by Scryer.
 	"""
 	origin: FileTagOrigin!
 	"""
-	ID of the rule that assigned the tag, or null for a manual assignment.
+	ID of the rule that assigned the tag, or null for manual and computed tags.
 	"""
 	ruleId: ID
 	"""
-	Evidence recorded by the rule, or null for a manual assignment.
+	Evidence recorded by the rule, or null for manual and computed tags.
 	"""
 	reason: FileTagReasonPayload
 	"""
-	Timestamp when this assignment was recorded.
+	Timestamp when the assignment or the underlying episode segment decision was recorded.
 	"""
 	assignedAt: DateTime!
 }
 
 """
-A label that can be assigned to media files.
+A label that can appear on media files.
 """
 type FileTagDefinitionPayload {
 	"""
@@ -10887,6 +10887,10 @@ enum FileTagOrigin {
 	A rule assigned the tag.
 	"""
 	RULE
+	"""
+	Scryer derived the tag from an active episode segment record.
+	"""
+	COMPUTED
 }
 
 """
@@ -43511,7 +43515,7 @@ type TitleMediaFilePayload {
 	"""
 	currentScoreEvaluation: FileScoreEvaluationPayload
 	"""
-	Tag assignments, including independent manual and rule sources.
+	Tags from independent manual, rule and computed sources.
 	"""
 	tags: [FileTagAssignmentPayload!]!
 	"""

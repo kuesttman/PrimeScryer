@@ -52,6 +52,8 @@ const tr: LocaleDictionary = {
     "Dosyalar veya klasör sahipliği değişti. Uygulamadan önce önizlemeyi yenileyin.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Devam etmeden önce listelenen kalıcı silmeleri onaylayın.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Hesaplanan dosya etiketleri ve tanımları değiştirilemez.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Özdeş dosyaların bölüm bağlantıları veya parça kayıtları çakışıyor. Her iki dosya da korundu.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

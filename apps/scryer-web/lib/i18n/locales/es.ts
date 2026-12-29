@@ -3564,6 +3564,8 @@ const es: LocaleDictionary = {
     "Los archivos o la propiedad de las carpetas han cambiado. Actualiza la vista previa antes de aplicar.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirma las eliminaciones permanentes indicadas antes de continuar.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Las etiquetas calculadas de archivos y sus definiciones no se pueden modificar.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Los archivos idénticos tienen vínculos de episodios o registros de segmentos incompatibles. Se conservaron ambos archivos.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

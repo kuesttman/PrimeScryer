@@ -3548,6 +3548,8 @@ const it: LocaleDictionary = {
     "I file o la proprietà delle cartelle sono cambiati. Aggiorna l'anteprima prima di applicare.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Conferma le eliminazioni definitive elencate prima di continuare.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Le etichette calcolate dei file e le loro definizioni non possono essere modificate.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "I file identici hanno collegamenti agli episodi o registrazioni dei segmenti incompatibili. Entrambi i file sono stati conservati.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
