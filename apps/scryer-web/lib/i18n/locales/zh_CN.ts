@@ -1,6 +1,40 @@
 import type { LocaleDictionary } from "../types";
 
 const zh_CN: LocaleDictionary = {
+  "settings.sources": "来源",
+  "acquisitionSources.eligibility":
+    "启用来源后可用于日后的获取任务。此操作不会启动搜索。",
+  "acquisitionSources.create": "创建来源",
+  "acquisitionSources.link": "关联索引器",
+  "acquisitionSources.empty": "尚未配置来源。",
+  "acquisitionSources.noLinkable": "没有可关联的索引器。",
+  "acquisitionSources.loadError": "无法加载来源设置。",
+  "acquisitionSources.saveError": "无法保存更改。",
+  "acquisitionSources.createPermission": "创建来源需要目录设置管理权限。",
+  "acquisitionSources.limits": "来源限额",
+  "acquisitionSources.requestLimit": "请求次数上限",
+  "acquisitionSources.window": "时间窗口（秒）",
+  "acquisitionSources.maxInFlight": "并发请求数",
+  "acquisitionSources.budget": "每 {{seconds}} 秒 {{count}} 次",
+  "acquisitionSources.concurrent": "同时 {{count}} 次",
+  "acquisitionSources.lastTest": "上次测试",
+  "acquisitionSources.untested": "无测试记录",
+  "acquisitionSources.problem": "问题",
+  "acquisitionSources.baseUrlStored": "基础 URL 已保存",
+  "acquisitionSources.serverChange":
+    "更换服务器会清除已保存的 API 密钥和额外参数。",
+  "acquisitionSources.editConflict":
+    "此来源已在其他会话中更改。请关闭并重新打开编辑窗口后重试。",
+  "acquisitionSources.pagination": "来源列表分页",
+  "acquisitionSources.saved": "已保存来源。",
+  "acquisitionSources.linked": "已关联索引器。",
+  "acquisitionSources.unlinked": "已解除来源关联。",
+  "acquisitionSources.enabled": "已启用 {{name}}。",
+  "acquisitionSources.disabled": "已禁用 {{name}}。",
+  "acquisitionSources.conflict": "顺序已在其他会话中更改。",
+  "acquisitionSources.unlink": "取消关联",
+  "acquisitionSources.unlinkConfirm": "索引器将继续保留在配置中。",
+  "acquisitionSources.moved": "已将 {{name}} 移至第 {{position}} 位。",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "未找到获取来源。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING": "关联的索引器不可用。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

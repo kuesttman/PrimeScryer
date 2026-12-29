@@ -1,6 +1,42 @@
 import type { LocaleDictionary } from "../types";
 
 const sr: LocaleDictionary = {
+  "settings.sources": "Извори",
+  "acquisitionSources.eligibility":
+    "Укључивањем извора омогућавате његово коришћење при будућем преузимању. Претрага се не покреће.",
+  "acquisitionSources.create": "Направи извор",
+  "acquisitionSources.link": "Повежи индексер",
+  "acquisitionSources.empty": "Нема подешених извора.",
+  "acquisitionSources.noLinkable": "Нема доступних индексера за повезивање.",
+  "acquisitionSources.loadError": "Подешавања извора нису могла да се учитају.",
+  "acquisitionSources.saveError": "Измена није могла да се сачува.",
+  "acquisitionSources.createPermission":
+    "За креирање извора потребна је дозвола за управљање подешавањима каталога.",
+  "acquisitionSources.limits": "Ограничења извора",
+  "acquisitionSources.requestLimit": "Ограничење броја захтева",
+  "acquisitionSources.window": "Временски оквир (секунде)",
+  "acquisitionSources.maxInFlight": "Истовремени захтеви",
+  "acquisitionSources.budget": "{{count}} на {{seconds}} с",
+  "acquisitionSources.concurrent": "{{count}} истовремено",
+  "acquisitionSources.lastTest": "Последња провера",
+  "acquisitionSources.untested": "Нема забележене провере",
+  "acquisitionSources.problem": "Проблем",
+  "acquisitionSources.baseUrlStored": "Основни URL је сачуван",
+  "acquisitionSources.serverChange":
+    "Промена сервера брише сачувани API кључ и додатне параметре.",
+  "acquisitionSources.editConflict":
+    "Овај извор је промењен у другој сесији. Затворите и поново отворите уређивач па покушајте поново.",
+  "acquisitionSources.pagination": "Навигација по страницама листе извора",
+  "acquisitionSources.saved": "Извор је сачуван.",
+  "acquisitionSources.linked": "Индексатор је повезан.",
+  "acquisitionSources.unlinked": "Извор је одвезан.",
+  "acquisitionSources.enabled": "Извор {{name}} је укључен.",
+  "acquisitionSources.disabled": "Извор {{name}} је искључен.",
+  "acquisitionSources.conflict": "Редослед је промењен у другој сесији.",
+  "acquisitionSources.unlink": "Одвежи",
+  "acquisitionSources.unlinkConfirm": "Индексер остаје подешен.",
+  "acquisitionSources.moved":
+    "Извор {{name}} је премештен на позицију {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Извор за набавку није пронађен.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

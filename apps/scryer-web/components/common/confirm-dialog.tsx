@@ -25,6 +25,7 @@ type ConfirmDialogProps = {
     onClick: () => Promise<void> | void;
   };
   children?: ReactNode;
+  onCloseAutoFocus?: (event: Event) => void;
   onConfirm: () => Promise<void> | void;
   onCancel: () => void;
 };
@@ -48,6 +49,7 @@ export function ConfirmDialog({
   confirmDisabled = false,
   secondaryAction,
   children,
+  onCloseAutoFocus,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -81,9 +83,11 @@ export function ConfirmDialog({
               contentRef.current?.focus();
             }}
             onCloseAutoFocus={(event) => {
-              event.preventDefault();
               const restoreTarget = restoreFocusRef.current;
               restoreFocusRef.current = null;
+              onCloseAutoFocus?.(event);
+              if (event.defaultPrevented) return;
+              event.preventDefault();
               if (restoreTarget?.isConnected) {
                 restoreTarget.focus();
               }

@@ -75,6 +75,7 @@ export function canAccessSettingsSection(
     case "backups":
     case "mediaServers":
     case "indexers":
+    case "acquisitionSources":
     case "downloadClients":
     case "proxies":
     case "acquisition":

@@ -28,6 +28,7 @@ import {
   FolderCog,
   Inbox,
   Link2,
+  ListOrdered,
   Puzzle,
   Rss,
   Server,
@@ -148,6 +149,11 @@ const SettingsTitleTagsContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-title-tags-container")
   ).SettingsTitleTagsContainer,
+}));
+const SettingsAcquisitionSourcesContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-acquisition-sources-container")
+  ).SettingsAcquisitionSourcesContainer,
 }));
 const SettingsCatalogSourcesContainer = lazy(async () => ({
   default: (
@@ -527,6 +533,12 @@ export const SettingsContainer = memo(function SettingsContainer({
       visible: canManageSystemSettings,
     },
     {
+      section: "acquisitionSources" as const,
+      label: t("settings.sources"),
+      icon: ListOrdered,
+      visible: canManageSystemSettings,
+    },
+    {
       section: "qualityProfiles" as const,
       label: t("settings.qualityProfiles"),
       icon: SlidersHorizontal,
@@ -635,7 +647,9 @@ export const SettingsContainer = memo(function SettingsContainer({
   );
   const pageLabel = posterOverlayTab
     ? t(posterOverlayTab.labelKey)
-    : settingsSectionLabel;
+    : settingsSection === "acquisitionSources"
+      ? t("settings.sources")
+      : settingsSectionLabel;
   const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
@@ -741,6 +755,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "delayProfiles" &&
                   settingsSection !== "titleTags" &&
                   settingsSection !== "catalogSources" &&
+                  settingsSection !== "acquisitionSources" &&
                   settingsSection !== "googleDrive" &&
                   settingsSection !== "plugins" &&
                   settingsSection !== "scripts"
@@ -912,6 +927,19 @@ export const SettingsContainer = memo(function SettingsContainer({
                     <SettingsTitleTagsContainer
                       canManageCatalogSettings={canManageCatalogSettings}
                     />
+                  ) : settingsSection === "acquisitionSources" ? (
+                    canManageSystemSettings ? (
+                      <SettingsAcquisitionSourcesContainer
+                        canCreate={canManageCatalogSettings}
+                      />
+                    ) : (
+                      <p
+                        role="status"
+                        className="text-sm text-muted-foreground"
+                      >
+                        {t("status.permissionDenied")}
+                      </p>
+                    )
                   ) : settingsSection === "catalogSources" ? (
                     <SettingsCatalogSourcesContainer />
                   ) : settingsSection === "googleDrive" ? (

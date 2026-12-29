@@ -36,6 +36,7 @@ export type SettingsSection =
   | "qualityProfiles"
   | "delayProfiles"
   | "titleTags"
+  | "acquisitionSources"
   | "catalogSources"
   | "googleDrive"
   | "acquisition"

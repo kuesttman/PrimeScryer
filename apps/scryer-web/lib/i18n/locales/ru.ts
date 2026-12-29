@@ -1,6 +1,42 @@
 import type { LocaleDictionary } from "../types";
 
 const ru: LocaleDictionary = {
+  "settings.sources": "Источники",
+  "acquisitionSources.eligibility":
+    "Включённый источник можно будет использовать для получения материалов в будущем. Поиск не запускается.",
+  "acquisitionSources.create": "Создать источник",
+  "acquisitionSources.link": "Привязать индексатор",
+  "acquisitionSources.empty": "Источники не настроены.",
+  "acquisitionSources.noLinkable": "Нет индексаторов, доступных для привязки.",
+  "acquisitionSources.loadError": "Не удалось загрузить настройки источников.",
+  "acquisitionSources.saveError": "Не удалось сохранить изменение.",
+  "acquisitionSources.createPermission":
+    "Для создания источника требуется право управлять настройками каталога.",
+  "acquisitionSources.limits": "Лимиты источника",
+  "acquisitionSources.requestLimit": "Лимит запросов",
+  "acquisitionSources.window": "Окно (секунды)",
+  "acquisitionSources.maxInFlight": "Одновременные запросы",
+  "acquisitionSources.budget": "{{count}} за {{seconds}} с",
+  "acquisitionSources.concurrent": "{{count}} одновременно",
+  "acquisitionSources.lastTest": "Последняя проверка",
+  "acquisitionSources.untested": "Нет записи о проверке",
+  "acquisitionSources.problem": "Проблема",
+  "acquisitionSources.baseUrlStored": "Базовый URL сохранён",
+  "acquisitionSources.serverChange":
+    "При смене сервера сохранённый ключ API и дополнительные параметры удаляются.",
+  "acquisitionSources.editConflict":
+    "Этот источник изменился в другом сеансе. Закройте и снова откройте окно редактирования, затем повторите попытку.",
+  "acquisitionSources.pagination": "Навигация по страницам списка источников",
+  "acquisitionSources.saved": "Источник сохранён.",
+  "acquisitionSources.linked": "Индексатор привязан.",
+  "acquisitionSources.unlinked": "Источник отвязан.",
+  "acquisitionSources.enabled": "Источник {{name}} включён.",
+  "acquisitionSources.disabled": "Источник {{name}} отключён.",
+  "acquisitionSources.conflict": "Порядок изменился в другом сеансе.",
+  "acquisitionSources.unlink": "Отвязать",
+  "acquisitionSources.unlinkConfirm": "Индексатор останется в настройках.",
+  "acquisitionSources.moved":
+    "Новая позиция источника «{{name}}» — {{position}}.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Источник получения не найден.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Связанный индексатор недоступен.",
