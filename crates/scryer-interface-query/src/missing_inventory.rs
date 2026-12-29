@@ -55,6 +55,7 @@ impl From<MissingLibraryFilter> for Filter {
     }
 }
 
+/// Where a missing inventory page ends.
 #[derive(SimpleObject)]
 struct MissingLibraryPageInfo {
     /// Cursor of the last item, or null on an empty page.
@@ -63,10 +64,14 @@ struct MissingLibraryPageInfo {
     has_next_page: bool,
 }
 
+/// Gaps found in one title.
 #[derive(SimpleObject)]
 struct MissingLibraryCounts {
+    /// Movies without a live file.
     movies: i64,
+    /// Aired episodes without a live file.
     episodes: i64,
+    /// Seasons whose aired episodes are all missing.
     whole_seasons: i64,
 }
 
@@ -80,11 +85,16 @@ impl From<Counts> for MissingLibraryCounts {
     }
 }
 
+/// Gaps found across every matching title.
 #[derive(SimpleObject)]
 struct MissingLibraryTotals {
+    /// Titles with at least one matching gap.
     titles: i64,
+    /// Movies without a live file.
     movies: i64,
+    /// Aired episodes without a live file.
     episodes: i64,
+    /// Seasons whose aired episodes are all missing.
     whole_seasons: i64,
 }
 
@@ -99,12 +109,18 @@ impl From<Totals> for MissingLibraryTotals {
     }
 }
 
+/// A catalog title with something missing.
 #[derive(SimpleObject)]
 struct MissingLibraryTitle {
+    /// Title ID.
     id: ID,
+    /// Library that holds the title.
     library_id: ID,
+    /// Title name.
     name: String,
+    /// Release year, when known.
     year: Option<i32>,
+    /// Media facet of the title.
     facet: MediaFacetValue,
     /// Gaps in this title that match the inventory filter.
     counts: MissingLibraryCounts,
@@ -123,14 +139,22 @@ impl From<MissingTitle> for MissingLibraryTitle {
     }
 }
 
+/// A season or other episode collection with missing episodes.
 #[derive(SimpleObject)]
 struct MissingLibrarySeason {
+    /// Collection ID.
     id: ID,
+    /// Kind of episode collection.
     collection_type: CollectionTypeValue,
+    /// Season or collection number as cataloged.
     number: String,
+    /// Collection label, when it has one.
     label: Option<String>,
+    /// Aired episodes in the collection.
     eligible_episodes: i64,
+    /// Aired episodes without a live file.
     missing_episodes: i64,
+    /// Whether every aired episode of a season is missing. Always false for other collections.
     whole_season_missing: bool,
 }
 
@@ -149,13 +173,20 @@ impl From<MissingSeason> for MissingLibrarySeason {
     }
 }
 
+/// An aired episode without a live file.
 #[derive(SimpleObject)]
 struct MissingLibraryEpisode {
+    /// Episode ID.
     id: ID,
+    /// Episode number within its season.
     number: Option<String>,
+    /// Absolute episode number, when known.
     absolute_number: Option<String>,
+    /// Episode label, when it has one.
     label: Option<String>,
+    /// Episode name, when known.
     name: Option<String>,
+    /// Kind of episode.
     episode_type: EpisodeTypeValue,
 }
 
@@ -172,10 +203,14 @@ impl From<MissingEpisode> for MissingLibraryEpisode {
     }
 }
 
+/// A library the caller may include in the inventory.
 #[derive(SimpleObject)]
 struct MissingLibraryOption {
+    /// Library ID.
     id: ID,
+    /// Library name.
     name: String,
+    /// Media facet of the library.
     facet: MediaFacetValue,
 }
 
@@ -189,9 +224,12 @@ impl From<MissingLibrary> for MissingLibraryOption {
     }
 }
 
+/// One page of titles with gaps.
 #[derive(SimpleObject)]
 struct MissingLibraryTitlePage {
+    /// Titles in catalog order.
     items: Vec<MissingLibraryTitle>,
+    /// Where this page ends.
     page_info: MissingLibraryPageInfo,
     /// Counts across every matching title, independent of the page.
     totals: Option<MissingLibraryTotals>,
@@ -199,15 +237,21 @@ struct MissingLibraryTitlePage {
     libraries: Vec<MissingLibraryOption>,
 }
 
+/// One page of collections with gaps.
 #[derive(SimpleObject)]
 struct MissingLibrarySeasonPage {
+    /// Collections in catalog order.
     items: Vec<MissingLibrarySeason>,
+    /// Where this page ends.
     page_info: MissingLibraryPageInfo,
 }
 
+/// One page of missing episodes.
 #[derive(SimpleObject)]
 struct MissingLibraryEpisodePage {
+    /// Episodes in catalog order.
     items: Vec<MissingLibraryEpisode>,
+    /// Where this page ends.
     page_info: MissingLibraryPageInfo,
 }
 
@@ -231,6 +275,9 @@ impl MissingInventoryQueries {
     async fn missing_library_titles(
         &self,
         ctx: &Context<'_>,
+        #[graphql(
+            desc = "Which gaps to include. Omitted includes every gap in permitted libraries."
+        )]
         filter: Option<MissingLibraryFilter>,
         #[graphql(
             desc = "Page size; defaults to 50 and is clamped to 1 through 100.",
@@ -270,7 +317,10 @@ impl MissingInventoryQueries {
     async fn missing_library_seasons(
         &self,
         ctx: &Context<'_>,
-        title_id: ID,
+        #[graphql(desc = "Title to inspect.")] title_id: ID,
+        #[graphql(
+            desc = "Which gaps to include. Omitted includes every gap in permitted libraries."
+        )]
         filter: Option<MissingLibraryFilter>,
         #[graphql(
             desc = "Page size; defaults to 50 and is clamped to 1 through 100.",
@@ -297,8 +347,8 @@ impl MissingInventoryQueries {
     async fn missing_library_episodes(
         &self,
         ctx: &Context<'_>,
-        title_id: ID,
-        collection_id: ID,
+        #[graphql(desc = "Title to inspect.")] title_id: ID,
+        #[graphql(desc = "Collection to inspect.")] collection_id: ID,
         #[graphql(desc = "Media facets to include. Empty or omitted includes all enabled facets.")]
         facets: Option<Vec<MediaFacetValue>>,
         #[graphql(

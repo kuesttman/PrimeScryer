@@ -355,7 +355,7 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
     ];
     for (actor, expected) in [
         (&restricted, "MISSING_INVENTORY_SCOPE_NOT_FOUND"),
-        (&unprivileged, "LIBRARY_ACCESS_DENIED"),
+        (&unprivileged, "AUTHORIZATION_LIBRARY_ACCESS_DENIED"),
     ] {
         for title in ["show", "absent-title"] {
             // Query each non-null root field independently to observe both errors.
@@ -654,6 +654,8 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
 
     let ctx = TestContext::new().await;
     let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    // The account lives in the context's own database, so load its permissions there.
+    let actor = ctx.app.attach_user_authorization(actor).await.unwrap();
     let libraries = Arc::new(LibraryStore::new(StoreDatastore::Postgres {
         pool: pool.clone(),
     }));
