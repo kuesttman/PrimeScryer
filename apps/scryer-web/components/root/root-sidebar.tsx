@@ -1171,7 +1171,13 @@ function RootSidebarContent({
     () => visibleActivitySubPages.some((entry) => entry.id !== "activity"),
     [visibleActivitySubPages],
   );
-  const visibleWantedSubPages = WANTED_SUB_PAGES;
+  const visibleWantedSubPages = React.useMemo(
+    () =>
+      WANTED_SUB_PAGES.filter(
+        ({ id }) => id !== "missing" || canViewLibraryInternals,
+      ),
+    [canViewLibraryInternals],
+  );
 
   const { pathname } = useLocation();
   const activeIndexerSettingsTab = indexerSettingsTabFromPath(pathname);
