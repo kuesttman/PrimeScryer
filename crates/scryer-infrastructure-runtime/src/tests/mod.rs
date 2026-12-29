@@ -573,6 +573,13 @@ async fn single_connection_services(name: &str) -> (SqliteServices, std::path::P
         .await
         .expect("migrations should apply");
 
+    scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+        &pool,
+        crate::types::MigrationMode::Apply,
+    )
+    .await
+    .expect("PrimeScryer migrations should apply");
+
     let services = SqliteServices {
         pool,
         encryption_key: Arc::new(RwLock::new(None)),
