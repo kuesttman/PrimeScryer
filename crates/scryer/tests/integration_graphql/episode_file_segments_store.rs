@@ -11,6 +11,7 @@ use scryer_application::{AppResult, AppUseCase, FileImporter};
 use scryer_domain::{ImportFileResult, ImportMode, ImportSourceSnapshot};
 use scryer_infrastructure_library::media::libraries::title_merge_store::TitleMergeStore;
 use scryer_infrastructure_workflow::workflow::file_importer::FsFileImporter;
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
@@ -119,6 +120,13 @@ async fn exercise_segment_merge_and_repair(world: World) {
     assert_eq!(links[&(file.clone(), last.clone())], "additional");
     assert_eq!(links[&(incumbent.clone(), last.clone())], "primary");
     assert!(!links.keys().any(|(_, episode)| episode == &gap));
+    let rematch = world
+        .shows
+        .delete_episodes_for_title(&world.title.id)
+        .await
+        .unwrap_err();
+    assert_eq!(rematch.validation_reason(), Some(refusal::PROTECTED));
+    assert_eq!(world.links().await, links);
 
     let repair = world
         .ctx_app
@@ -429,11 +437,857 @@ fn postgres_confirmed_segments_guard_repair_merge_and_upgrade() {
     });
 }
 
+#[test]
+fn sqlite_confirmed_segments_survive_scan_and_recataloging() {
+    run_refresh_test("episode-segments-recatalog-sqlite", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            exercise_segment_scan_and_names(World::sqlite(MediaFacet::Series).await).await;
+            for (reversed, cataloged, profile) in SEGMENT_FOLDER_CASES {
+                exercise_segment_folder_change(
+                    World::sqlite(MediaFacet::Series).await,
+                    reversed,
+                    cataloged,
+                    profile,
+                )
+                .await;
+            }
+            exercise_segment_recatalog(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_recatalog_undo(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_moved_profile(World::sqlite(MediaFacet::Series).await).await;
+            exercise_segment_community_names(World::sqlite(MediaFacet::Anime).await).await;
+        })
+        .await
+        .expect("SQLite segment recatalog tests must complete");
+    });
+}
+
+#[test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+fn postgres_confirmed_segments_survive_scan_and_recataloging() {
+    run_refresh_test("episode-segments-recatalog-postgres", || async {
+        tokio::time::timeout(Duration::from_secs(120), async {
+            let Some(world) = World::postgres(MediaFacet::Series).await else {
+                return;
+            };
+            exercise_segment_scan_and_names(world).await;
+            for (reversed, cataloged, profile) in SEGMENT_FOLDER_CASES {
+                exercise_segment_folder_change(
+                    World::postgres(MediaFacet::Series).await.unwrap(),
+                    reversed,
+                    cataloged,
+                    profile,
+                )
+                .await;
+            }
+            exercise_segment_recatalog(World::postgres(MediaFacet::Series).await.unwrap()).await;
+            exercise_segment_recatalog_undo(World::postgres(MediaFacet::Series).await.unwrap())
+                .await;
+            exercise_segment_moved_profile(World::postgres(MediaFacet::Series).await.unwrap())
+                .await;
+            exercise_segment_community_names(World::postgres(MediaFacet::Anime).await.unwrap())
+                .await;
+        })
+        .await
+        .expect("PostgreSQL segment recatalog tests must complete");
+    });
+}
+
+async fn exercise_segment_scan_and_names(world: World) {
+    let directory = tempfile::tempdir().unwrap();
+    let folder = directory.path().join(&world.title.name);
+    std::fs::create_dir(&folder).unwrap();
+    let library = LibraryStore::new(segment_test_datastore(&world));
+    library
+        .set_root_path(
+            &world.title.root_folder_id,
+            directory.path().to_str().unwrap(),
+        )
+        .await
+        .unwrap();
+    TitleStore::new(segment_test_datastore(&world))
+        .set_folder_path(&world.title.id, folder.to_str().unwrap())
+        .await
+        .unwrap();
+    let season = world.season(1).await;
+    let mut episodes = HashMap::new();
+    for number in [101, 102, 103, 114, 115, 116, 120, 121] {
+        episodes.insert(
+            number,
+            world
+                .episode(
+                    &season,
+                    1,
+                    number,
+                    i64::from(number),
+                    None,
+                    i64::from(number),
+                )
+                .await,
+        );
+    }
+    let mut files = Vec::new();
+    for number in [101, 114, 120] {
+        let name = format!("{}.S01E{number}.mkv", world.title.name);
+        let path = folder.join(&name);
+        std::fs::write(&path, vec![number as u8; 100]).unwrap();
+        let id = world.file(&name, &episodes[&number]).await;
+        world
+            .media_files
+            .update_media_file_path(&id, path.to_str().unwrap())
+            .await
+            .unwrap();
+        world.primary(&id, &episodes[&number]).await;
+        files.push((id, path.to_string_lossy().into_owned()));
+    }
+    world
+        .media_files
+        .link_file_to_episode(&files[2].0, &episodes[&121])
+        .await
+        .unwrap();
+    let preview = async || {
+        let body = world
+            .run(
+                "query($input: MediaRenamePreviewInput!) {
+                mediaRenamePreview(input: $input) { items { currentPath normalizedFilename } }
+            }",
+                json!({ "titleId": world.title.id, "facet": "SERIES" }),
+            )
+            .await;
+        assert!(body["errors"].is_null(), "{body}");
+        body["data"]["mediaRenamePreview"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|item| {
+                (
+                    item["currentPath"].as_str().unwrap().to_owned(),
+                    item["normalizedFilename"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect::<HashMap<_, _>>()
+    };
+    let ordinary = preview().await[&files[2].1].clone();
+    let incumbent = world.file("incumbent-s103.mkv", &episodes[&103]).await;
+    world.primary(&incumbent, &episodes[&103]).await;
+    confirm(&world, input(&world, files[0].1.clone()), "gap").await;
+    world
+        .media_files
+        .delete_media_file(&incumbent)
+        .await
+        .unwrap();
+    assert_eq!(
+        world.links().await[&(files[0].0.clone(), episodes[&103].clone())],
+        "additional"
+    );
+    let mut ordered = input(&world, files[1].1.clone());
+    ordered[0].positions = [114, 116, 115]
+        .map(|episode| SegmentPosition { season: 1, episode })
+        .to_vec();
+    confirm(&world, ordered, "range").await;
+
+    let names = preview().await;
+    assert!(names[&files[0].1].contains("S01E101"), "{names:?}");
+    assert!(!names[&files[0].1].contains("103"), "{names:?}");
+    assert!(names[&files[1].1].contains("S01E114-E116"), "{names:?}");
+    assert_eq!(names[&files[2].1], ordinary);
+    world
+        .exec(format!(
+            "UPDATE titles SET monitored = TRUE WHERE id = '{}'",
+            world.title.id
+        ))
+        .await;
+    world
+        .exec(format!(
+            "UPDATE episodes SET monitored = TRUE WHERE title_id = '{}'",
+            world.title.id
+        ))
+        .await;
+    let missing = world
+        .media_files
+        .list_missing_scope_candidates_for_title(Some(&world.title.id))
+        .await
+        .unwrap();
+    let missing_ids = missing
+        .episodes
+        .iter()
+        .map(|item| item.episode_id.as_str())
+        .collect::<Vec<_>>();
+    assert!(missing_ids.contains(&episodes[&102].as_str()));
+    assert!(!missing_ids.contains(&episodes[&101].as_str()));
+    assert!(!missing_ids.contains(&episodes[&103].as_str()));
+    let protected = world
+        .media_files
+        .protected_episode_upgrade_scopes(&[
+            episodes[&101].clone(),
+            episodes[&102].clone(),
+            episodes[&103].clone(),
+        ])
+        .await
+        .unwrap();
+    assert_eq!(
+        protected,
+        [
+            (episodes[&101].clone(), scryer_domain::ProfileSlot::main()),
+            (episodes[&103].clone(), scryer_domain::ProfileSlot::main()),
+        ]
+        .into_iter()
+        .collect()
+    );
+
+    let before = world.links().await;
+    for whole_library in [false, true, false] {
+        if whole_library {
+            world
+                .ctx_app
+                .scan_library(&world.actor, MediaFacet::Series)
+                .await
+                .unwrap();
+        } else {
+            let body = world
+                .run(
+                    "mutation($input: ID!) { scanTitleLibrary(titleId: $input) { scanned } }",
+                    json!(world.title.id),
+                )
+                .await;
+            assert!(body["errors"].is_null(), "{body}");
+        }
+        let after = world.links().await;
+        for (id, _) in &files[..2] {
+            assert_eq!(
+                before
+                    .iter()
+                    .filter(|((file, _), _)| file == id)
+                    .collect::<Vec<_>>(),
+                after
+                    .iter()
+                    .filter(|((file, _), _)| file == id)
+                    .collect::<Vec<_>>(),
+            );
+        }
+        assert!(!after.keys().any(|(_, episode)| episode == &episodes[&102]));
+    }
+    world.close().await;
+}
+
+#[derive(Clone, Copy)]
+enum SegmentFolderProfile {
+    Main,
+    Added,
+    MovedToMain,
+}
+
+const SEGMENT_FOLDER_CASES: [(bool, bool, SegmentFolderProfile); 5] = [
+    (false, false, SegmentFolderProfile::Main),
+    (true, false, SegmentFolderProfile::Main),
+    (true, true, SegmentFolderProfile::Main),
+    (false, false, SegmentFolderProfile::Added),
+    (false, false, SegmentFolderProfile::MovedToMain),
+];
+
+async fn exercise_segment_folder_change(
+    world: World,
+    reversed: bool,
+    cataloged: bool,
+    profile: SegmentFolderProfile,
+) {
+    let root = tempfile::tempdir().unwrap();
+    let previous = root.path().join("Previously assigned");
+    let selected = root.path().join(&world.title.name);
+    std::fs::create_dir(&previous).unwrap();
+    std::fs::create_dir(&selected).unwrap();
+    LibraryStore::new(segment_test_datastore(&world))
+        .set_root_path(&world.title.root_folder_id, root.path().to_str().unwrap())
+        .await
+        .unwrap();
+    TitleStore::new(segment_test_datastore(&world))
+        .set_folder_path(&world.title.id, previous.to_str().unwrap())
+        .await
+        .unwrap();
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let (occupied, ordinary_name) = if reversed {
+        (&first, "Synthetic.Merge - S01E101.mkv")
+    } else {
+        (&last, "Synthetic.Merge - S01E103.mkv")
+    };
+    let ordinary_source = previous.join(ordinary_name);
+    let ordinary_destination = selected.join(ordinary_name);
+    std::fs::write(&ordinary_source, [8_u8; 100]).unwrap();
+    std::fs::write(&ordinary_destination, [8_u8; 100]).unwrap();
+    let name = "Synthetic.Merge.S01E101.mkv";
+    let source = previous.join(name);
+    let destination = selected.join(name);
+    std::fs::write(&source, [7_u8; 100]).unwrap();
+    std::fs::write(&destination, [7_u8; 100]).unwrap();
+    let slot = match profile {
+        SegmentFolderProfile::Main => scryer_domain::ProfileSlot::main(),
+        _ => scryer_domain::ProfileSlot::new_added(),
+    };
+    let id = world
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: world.title.id.clone(),
+            file_path: source.to_str().unwrap().into(),
+            size_bytes: 100,
+            profile_slot: slot.clone(),
+            quality_label: Some("1080p".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    world
+        .media_files
+        .link_file_to_episode(&id, &first)
+        .await
+        .unwrap();
+    world.primary(&id, &first).await;
+    let mut rows = input(&world, source.to_string_lossy().into_owned());
+    if reversed {
+        rows[0].positions.reverse();
+    }
+    let (batch, _) = confirm(&world, rows, "move-folder").await;
+    if matches!(profile, SegmentFolderProfile::MovedToMain) {
+        let moved = world
+            .media_files
+            .move_media_file_profile_slot(&scryer_application::MediaFileProfileMoveRequest {
+                file_id: id.clone(),
+                title_id: world.title.id.clone(),
+                from_profile_slot: slot,
+                to_profile_slot: scryer_domain::ProfileSlot::main(),
+            })
+            .await
+            .unwrap();
+        assert!(matches!(
+            moved,
+            scryer_application::MediaFileProfileMoveOutcome::Moved(_)
+        ));
+    }
+    let ordinary = world.file(ordinary_name, occupied).await;
+    world
+        .media_files
+        .update_media_file_path(&ordinary, ordinary_source.to_str().unwrap())
+        .await
+        .unwrap();
+    let cataloged_id = if cataloged {
+        // This path is already in the catalog, so the final reconciliation
+        // must reattach the record even though the scan does not insert it.
+        Some(
+            world
+                .media_files
+                .insert_media_file(&InsertMediaFileInput {
+                    title_id: world.title.id.clone(),
+                    file_path: destination.to_str().unwrap().into(),
+                    size_bytes: 100,
+                    ..Default::default()
+                })
+                .await
+                .unwrap(),
+        )
+    } else {
+        None
+    };
+    let body = world.run(
+        "mutation($input: ApplyTitleFolderChangeInput!) {
+            applyTitleFolderChange(input: $input) { outcome }
+        }",
+        json!({ "titleId": world.title.id, "folderPath": destination.parent().unwrap().to_str().unwrap() }),
+    ).await;
+    assert!(body["errors"].is_null(), "{body}");
+    assert_eq!(
+        body["data"]["applyTitleFolderChange"]["outcome"],
+        "ASSIGNED"
+    );
+    let new_file = world
+        .media_files
+        .get_media_file_by_path(destination.to_str().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    if let Some(cataloged_id) = cataloged_id {
+        assert_eq!(new_file.id, cataloged_id);
+    } else {
+        assert_ne!(new_file.id, id);
+    }
+    assert!(new_file.profile_slot.is_main());
+    assert_eq!(
+        segment_records(&world).await,
+        vec![json!({
+            "fileId": new_file.id, "status": "ACTIVE", "reasonCode": null, "fileExists": true
+        })]
+    );
+    let ordinary = world
+        .media_files
+        .get_media_file_by_path(ordinary_destination.to_str().unwrap())
+        .await
+        .unwrap()
+        .unwrap();
+    let links = world.links().await;
+    assert_eq!(links[&(ordinary.id, occupied.clone())], "primary");
+    for episode in [&first, &last] {
+        let expected = if episode == occupied {
+            "additional"
+        } else {
+            "primary"
+        };
+        assert_eq!(links[&(new_file.id.clone(), episode.clone())], expected);
+    }
+    let ordered = world
+        .media_files
+        .ordered_active_segment_episodes(std::slice::from_ref(&new_file.id))
+        .await
+        .unwrap();
+    let expected = if reversed {
+        [&last, &first]
+    } else {
+        [&first, &last]
+    };
+    assert_eq!(ordered[&new_file.id], expected.map(String::clone).to_vec());
+    assert_eq!(
+        world
+            .media_files
+            .protected_episode_segment_files(std::slice::from_ref(&new_file.id))
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    if matches!(profile, SegmentFolderProfile::Added) {
+        // Change only the live role, leaving the recorded revision untouched.
+        let id = &new_file.id;
+        world
+            .exec(format!(
+                "UPDATE file_episode_map SET role = 'additional'
+                 WHERE file_id = '{id}' AND episode_id = '{first}'"
+            ))
+            .await;
+        let stale = world
+            .ctx_app
+            .revert_episode_file_segments(&world.actor, batch.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            stale.rows[0].refusal.as_deref(),
+            Some(refusal::PREVIEW_STALE)
+        );
+        world
+            .exec(format!(
+                "UPDATE file_episode_map SET role = 'primary'
+                 WHERE file_id = '{id}' AND episode_id = '{first}'"
+            ))
+            .await;
+    }
+    let undone = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, batch)
+        .await
+        .unwrap();
+    if reversed {
+        assert_eq!(undone.rows[0].refusal.as_deref(), Some(refusal::PROTECTED));
+        assert_eq!(world.links().await, links);
+    } else {
+        assert!(undone.rows[0].refusal.is_none(), "{:?}", undone.rows);
+        assert_eq!(
+            world.links().await[&(new_file.id.clone(), first)],
+            "primary"
+        );
+        assert!(!world.links().await.contains_key(&(new_file.id, last)));
+    }
+    assert_eq!(std::fs::read(&source).unwrap(), [7_u8; 100]);
+    assert_eq!(std::fs::read(&destination).unwrap(), [7_u8; 100]);
+    world.close().await;
+}
+
+async fn exercise_segment_recatalog(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    let last = world.episode(&season, 1, 103, 103, None, 103).await;
+    let name = "Synthetic.S01E101.mkv";
+    let folder = format!("/synthetic/{}", world.title.id);
+    let path = format!("{folder}/{name}");
+    TitleStore::new(segment_test_datastore(&world))
+        .set_folder_path(&world.title.id, &folder)
+        .await
+        .unwrap();
+    // Exercise the scan's candidate check before any final reconciliation.
+    let mut old = world
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: world.title.id.clone(),
+            file_path: path.clone(),
+            size_bytes: 100,
+            profile_slot: scryer_domain::ProfileSlot::new_added(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    world
+        .media_files
+        .link_file_to_episode(&old, &first)
+        .await
+        .unwrap();
+    confirm(&world, input(&world, path.clone()), "recatalog").await;
+    world.media_files.delete_media_file(&old).await.unwrap();
+    let scan = InsertMediaFileInput {
+        title_id: world.title.id.clone(),
+        file_path: path.clone(),
+        size_bytes: 100,
+        ..Default::default()
+    };
+    let replacement = world
+        .media_files
+        .insert_scanned_media_file(&scan)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_ne!(old, replacement.id);
+    assert_eq!(
+        replacement.confirmed_episode_ids,
+        vec![first.clone(), last.clone()]
+    );
+    assert!(
+        world
+            .links()
+            .await
+            .contains_key(&(replacement.id.clone(), last.clone()))
+    );
+
+    // Two detached records with the same proof cannot be assigned to one row.
+    world
+        .media_files
+        .delete_media_file(&replacement.id)
+        .await
+        .unwrap();
+    old = world.file(name, &first).await;
+    confirm(&world, input(&world, path.clone()), "ambiguous").await;
+    world.media_files.delete_media_file(&old).await.unwrap();
+    let new = world
+        .media_files
+        .insert_scanned_media_file(&scan)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(new.confirmed_episode_ids.is_empty());
+    assert!(!world.links().await.contains_key(&(new.id, last.clone())));
+    let body = world
+        .run(
+            "query($input: ID!) {
+            episodeFileSegments(titleId: $input, limit: 1, offset: 1) {
+                fileId titleId positions { season episode } status reasonCode
+            }
+        }",
+            json!(world.title.id),
+        )
+        .await;
+    assert!(body["errors"].is_null(), "{body}");
+    let records = body["data"]["episodeFileSegments"].as_array().unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["status"], "ORPHANED");
+    assert_eq!(records[0]["reasonCode"], "EPISODE_SEGMENTS_ORPHANED");
+    assert_eq!(
+        records[0]["positions"],
+        json!([
+            { "season": 1, "episode": 101 }, { "season": 1, "episode": 103 }
+        ])
+    );
+
+    let source_name = "Existing.S01E101.mkv";
+    let source_id = world.file(source_name, &first).await;
+    let incumbent = world.file("Incumbent.S01E101.mkv", &first).await;
+    world.primary(&incumbent, &first).await;
+    let path = format!("{folder}/{source_name}");
+    confirm(&world, input(&world, path), "stored-fingerprint").await;
+    world
+        .media_files
+        .delete_media_file(&incumbent)
+        .await
+        .unwrap();
+    let destination_id = world.file("Other.Name.S01E101.mkv", &first).await;
+    let duplicate_id = world
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: world.title.id.clone(),
+            file_path: format!("{folder}/Duplicate.S01E101.mkv"),
+            size_bytes: 100,
+            profile_slot: scryer_domain::ProfileSlot::new_added(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let other = world.file("Incumbent.S01E103.mkv", &last).await;
+    let digest = "a".repeat(64);
+    world
+        .exec(format!(
+            "UPDATE media_files SET full_blake3 = '{digest}'
+             WHERE id IN ('{source_id}', '{destination_id}', '{duplicate_id}')"
+        ))
+        .await;
+    world
+        .media_files
+        .delete_media_file(&source_id)
+        .await
+        .unwrap();
+    // Simulate the catalog after the scan elected the new file for E101 and
+    // another file for E103, before the final folder reconciliation.
+    world.primary(&destination_id, &first).await;
+    world.primary(&other, &last).await;
+    world
+        .media_files
+        .reconcile_detached_episode_segments(&world.title.id)
+        .await
+        .unwrap();
+    assert!(
+        world
+            .media_files
+            .protected_episode_segment_files(&[destination_id.clone(), duplicate_id.clone()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    world
+        .media_files
+        .delete_media_file(&duplicate_id)
+        .await
+        .unwrap();
+    world
+        .media_files
+        .reconcile_detached_episode_segments(&world.title.id)
+        .await
+        .unwrap();
+    let links = world.links().await;
+    assert_eq!(links[&(destination_id.clone(), first)], "primary");
+    assert_eq!(links[&(destination_id.clone(), last.clone())], "additional");
+    assert_eq!(links[&(other, last)], "primary");
+    assert!(
+        world
+            .media_files
+            .protected_episode_segment_files(&[destination_id])
+            .await
+            .unwrap()
+            .len()
+            == 1
+    );
+    world.close().await;
+}
+
+async fn segment_records(world: &World) -> Vec<serde_json::Value> {
+    let body = world
+        .run(
+            "query($input: ID!) {
+                episodeFileSegments(titleId: $input) { fileId status reasonCode fileExists }
+            }",
+            json!(world.title.id),
+        )
+        .await;
+    assert!(body["errors"].is_null(), "{body}");
+    body["data"]["episodeFileSegments"]
+        .as_array()
+        .unwrap()
+        .clone()
+}
+
+async fn exercise_segment_recatalog_undo(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    world.episode(&season, 1, 103, 103, None, 103).await;
+    let folder = format!("/synthetic/{}", world.title.id);
+    TitleStore::new(segment_test_datastore(&world))
+        .set_folder_path(&world.title.id, &folder)
+        .await
+        .unwrap();
+    let old = world.file("Synthetic.S01E101.mkv", &first).await;
+    let incumbent = world.file("Incumbent.S01E101.mkv", &first).await;
+    world.primary(&incumbent, &first).await;
+    let path = format!("{folder}/Synthetic.S01E101.mkv");
+    let (batch, confirmed) = confirm(&world, input(&world, path), "recatalog-undo").await;
+    assert_eq!(confirmed[0].before[0].role.as_str(), "additional");
+    world
+        .media_files
+        .delete_media_file(&incumbent)
+        .await
+        .unwrap();
+    world.media_files.delete_media_file(&old).await.unwrap();
+    // The regular scan has already elected the replacement before the final
+    // reconciliation attaches the record and snapshots that primary role.
+    let replacement = world.file("Synthetic.S01E101.mkv", &first).await;
+    world.primary(&replacement, &first).await;
+    world
+        .media_files
+        .reconcile_detached_episode_segments(&world.title.id)
+        .await
+        .unwrap();
+    assert_ne!(old, replacement);
+    let undone = world
+        .ctx_app
+        .revert_episode_file_segments(&world.actor, batch)
+        .await
+        .unwrap();
+    assert!(undone.rows[0].refusal.is_none(), "{:?}", undone.rows);
+    assert_eq!(undone.rows[0].after[0].role.as_str(), "primary");
+    assert_eq!(
+        world.links().await,
+        std::collections::BTreeMap::from([((replacement.clone(), first), "primary".to_string())])
+    );
+    world
+        .media_files
+        .delete_media_file(&replacement)
+        .await
+        .unwrap();
+    assert_eq!(
+        segment_records(&world).await,
+        vec![json!({
+            "fileId": replacement, "status": "REVERTED", "reasonCode": null, "fileExists": false
+        })]
+    );
+    world.close().await;
+}
+
+async fn exercise_segment_moved_profile(world: World) {
+    let season = world.season(1).await;
+    let first = world.episode(&season, 1, 101, 101, None, 101).await;
+    world.episode(&season, 1, 103, 103, None, 103).await;
+    let file = world.file("Segments.S01E101.mkv", &first).await;
+    let rows = input(
+        &world,
+        format!("/synthetic/{}/Segments.S01E101.mkv", world.title.id),
+    );
+    confirm(&world, rows, "move-profile").await;
+    let moved = world
+        .media_files
+        .move_media_file_profile_slot(&scryer_application::MediaFileProfileMoveRequest {
+            file_id: file.clone(),
+            title_id: world.title.id.clone(),
+            from_profile_slot: scryer_domain::ProfileSlot::main(),
+            to_profile_slot: scryer_domain::ProfileSlot::new_added(),
+        })
+        .await
+        .unwrap();
+    assert!(matches!(
+        moved,
+        scryer_application::MediaFileProfileMoveOutcome::Moved(_)
+    ));
+    assert_eq!(
+        segment_records(&world).await,
+        vec![json!({
+            "fileId": file, "status": "ACTIVE", "reasonCode": null, "fileExists": true
+        })]
+    );
+    assert_eq!(
+        world
+            .media_files
+            .protected_episode_segment_files(&[file])
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    world.close().await;
+}
+
+async fn exercise_segment_community_names(world: World) {
+    let root = tempfile::tempdir().unwrap();
+    let folder = root.path().join(&world.title.name);
+    std::fs::create_dir(&folder).unwrap();
+    LibraryStore::new(segment_test_datastore(&world))
+        .set_root_path(&world.title.root_folder_id, root.path().to_str().unwrap())
+        .await
+        .unwrap();
+    TitleStore::new(segment_test_datastore(&world))
+        .set_folder_path(&world.title.id, folder.to_str().unwrap())
+        .await
+        .unwrap();
+    world
+        .exec(format!(
+            r#"UPDATE titles SET tags = '["scryer:library-numbering:community"]' WHERE id = '{}'"#,
+            world.title.id
+        ))
+        .await;
+    let settings = world
+        .run(
+            r#"mutation {
+                updateMediaSettings(input: {
+                    scope: ANIME, folderTemplate: "{title}", useSeasonFolders: true,
+                    seasonFolderTemplate: "Season {season:2} - {season_name}",
+                    renameTemplate: "{title} - {episode_code} - {season_name}.{ext}"
+                }) { renameTemplate }
+            }"#,
+            json!(null),
+        )
+        .await;
+    assert!(settings["errors"].is_null(), "{settings}");
+
+    let season = world.season(1).await;
+    let mut episodes = HashMap::new();
+    for (official, layout) in [(101, 3), (102, 7), (114, 11), (116, 13), (119, 12)] {
+        let id = world
+            .episode(
+                &season,
+                1,
+                official,
+                i64::from(official),
+                None,
+                i64::from(official),
+            )
+            .await;
+        world
+            .exec(format!(
+                "UPDATE episodes SET layout_season_number = 2, layout_episode_number = {layout},
+                     layout_season_name = 'Return Arc' WHERE id = '{id}'"
+            ))
+            .await;
+        episodes.insert(official, id);
+    }
+    for (number, positions, expected_code) in [
+        (101, &[102, 101][..], "S02E07"),
+        (114, &[119, 114, 116][..], "S02E11-E13"),
+    ] {
+        let name = format!("Synthetic.Merge.S01E{number}.mkv");
+        let path = folder.join(&name);
+        std::fs::write(&path, [7_u8; 100]).unwrap();
+        let file = world.file(&name, &episodes[&number]).await;
+        world
+            .media_files
+            .update_media_file_path(&file, path.to_str().unwrap())
+            .await
+            .unwrap();
+        let mut rows = input(&world, path.to_str().unwrap().to_owned());
+        rows[0].positions = positions
+            .iter()
+            .map(|&episode| SegmentPosition { season: 1, episode })
+            .collect();
+        confirm(&world, rows, expected_code).await;
+        let plan = world
+            .ctx_app
+            .preview_rename_for_title(&world.actor, &world.title.id, MediaFacet::Anime)
+            .await
+            .unwrap();
+        let item = plan
+            .items
+            .iter()
+            .find(|item| item.media_file_id.as_ref() == Some(&file))
+            .unwrap();
+        let proposed = Path::new(item.proposed_path.as_deref().unwrap());
+        assert_eq!(
+            proposed.parent().unwrap().file_name().unwrap(),
+            "Season 02 - Return Arc"
+        );
+        let filename = proposed.file_name().unwrap().to_str().unwrap();
+        assert!(
+            filename.ends_with(&format!("{expected_code} - Return Arc.mkv")),
+            "{filename}"
+        );
+    }
+    world.close().await;
+}
+
 async fn exercise_segment_rename_reversal(world: World) {
     let season = world.season(1).await;
     let first = world.episode(&season, 1, 101, 101, None, 101).await;
     world.episode(&season, 1, 103, 103, None, 103).await;
     let file = world.file("before.mkv", &first).await;
+    // The only file of an episode is its primary one. Undo keeps that role, so
+    // the links come back exactly as they were.
+    world.primary(&file, &first).await;
     let before = world.links().await;
     let path = format!("/synthetic/{}/before.mkv", world.title.id);
     let (batch, _) = confirm(&world, input(&world, path), "rename").await;
@@ -521,6 +1375,19 @@ async fn exercise_segment_end_protection(world: World) {
                 && data.previous_episode_ids == data.episode_ids
     )));
     confirm(&world, rows, "segments-after-end").await;
+    let file = world
+        .media_files
+        .get_media_file_by_path(&format!("/synthetic/{}/edited.mkv", world.title.id))
+        .await
+        .unwrap()
+        .unwrap();
+    world.media_files.delete_media_file(&file.id).await.unwrap();
+    assert!(
+        segment_records(&world)
+            .await
+            .iter()
+            .any(|record| { record["status"] == "ENDED" && record["fileExists"] == false })
+    );
     world.close().await;
 }
 

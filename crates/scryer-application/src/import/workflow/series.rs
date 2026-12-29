@@ -2718,6 +2718,7 @@ pub(crate) fn episode_import_dest_path(
     // The `quality_profile` token's value for the quality profile the file is
     // imported for.
     quality_profile_token: &str,
+    confirmed_segments: bool,
 ) -> PathBuf {
     let rendered = if rename_enabled {
         let mut tokens = episode_import_rename_tokens(
@@ -2737,7 +2738,12 @@ pub(crate) fn episode_import_dest_path(
             crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
             quality_profile_token.to_string(),
         );
-        crate::library::rename::FileNameTemplate::new(rename_template).with_colon_replacement(colon_replacement).render_filename(&tokens)
+        if confirmed_segments {
+            crate::library::rename::render_confirmed_episode_range(&mut tokens, ep_num_str);
+        }
+        crate::library::rename::FileNameTemplate::new(rename_template)
+            .with_colon_replacement(colon_replacement)
+            .render_filename(&tokens)
     } else {
         preserved_import_filename(source_path)
     };

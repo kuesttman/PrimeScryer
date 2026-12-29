@@ -132,6 +132,11 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
 - `JOB_RESTORE_DESTINATION_SEGMENTS_PROTECTED`: a replace-existing recycle
   restore encountered a destination with confirmed episode segments. The
   destination and the recycle entry are kept. Choose **Keep both** to restore.
+- `EPISODE_SEGMENTS_ORPHANED`: `episodeFileSegments` found a retained record
+  without a uniquely identified catalog file. Its positions remain available
+  in playback order, with the last known file ID and path. Request `fileExists`
+  to check whether the title still catalogs that file, including for an
+  `ENDED` or `REVERTED` record.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path

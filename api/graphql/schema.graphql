@@ -8424,6 +8424,54 @@ input EpisodeFileSegmentPositionInput {
 }
 
 """
+An episode position in the title's catalog numbering.
+"""
+type EpisodeFileSegmentPositionPayload {
+	"""
+	Season number, including zero for specials.
+	"""
+	season: Int!
+	"""
+	Episode number in that season.
+	"""
+	episode: Int!
+}
+
+"""
+A confirmed episode file segment record.
+"""
+type EpisodeFileSegmentRecordPayload {
+	"""
+	Current or last known catalog file identity.
+	"""
+	fileId: ID!
+	"""
+	Catalog title identity.
+	"""
+	titleId: ID!
+	"""
+	Current or last known catalog path.
+	"""
+	filePath: String!
+	"""
+	Whether the file still has a row in this title's catalog.
+	"""
+	fileExists: Boolean!
+	"""
+	Catalog positions in playback order.
+	"""
+	positions: [EpisodeFileSegmentPositionPayload!]!
+	"""
+	Current situation of the record.
+	"""
+	status: EpisodeFileSegmentStatusValue!
+	"""
+	Stable reason code for an orphaned record.
+	"""
+	reasonCode: String
+}
+
+"""
 How to end a file's confirmed episode segment record.
 """
 enum EpisodeFileSegmentRevertMode {
@@ -8449,6 +8497,28 @@ enum EpisodeFileSegmentRoleValue {
 	An additional file of the episode.
 	"""
 	ADDITIONAL
+}
+
+"""
+Current situation of a confirmed episode file segment record.
+"""
+enum EpisodeFileSegmentStatusValue {
+	"""
+	The record protects its catalog file.
+	"""
+	ACTIVE
+	"""
+	The operator ended protection and kept the links.
+	"""
+	ENDED
+	"""
+	The operator restored the original links.
+	"""
+	REVERTED
+	"""
+	The record has no uniquely identified catalog file.
+	"""
+	ORPHANED
 }
 
 """
@@ -33020,6 +33090,23 @@ type QueryRoot {
 		"""
 		rows: [EpisodeFileSegmentsRowInput!]!
 	): EpisodeFileSegmentsPreviewPayload!
+	"""
+	Return one page of confirmed episode file segment records for a title.
+	"""
+	episodeFileSegments(
+		"""
+		Catalog title identity.
+		"""
+		titleId: ID!,
+		"""
+		Page size; clamps to 1 through 300.
+		"""
+		limit: Int! = 50,
+		"""
+		Zero-based page offset.
+		"""
+		offset: Int! = 0
+	): [EpisodeFileSegmentRecordPayload!]!
 	"""
 	Preview an episode link repair of one series or anime title: the files
 	whose stored episode links are not the episodes their own names state,

@@ -3032,6 +3032,15 @@ async fn delete_episode_tx(tx: &mut SqlTx<'_>, episode_id: &str) -> AppResult<()
 }
 
 async fn delete_episodes_for_title_tx(tx: &mut SqlTx<'_>, title_id: &str) -> AppResult<()> {
+    crate::media::episode_lookup_retry::lock_title_numbering_tx(tx, title_id).await?;
+    if crate::media::search::media_file_store::episode_segments::title_has_active_segments(
+        SqlExec::Tx(tx),
+        title_id,
+    )
+    .await?
+    {
+        return Err(scryer_application::episode_file_segments::protected_error());
+    }
     tx.execute(
         "DELETE FROM episodes WHERE title_id = {}",
         &[SqlArg::Text(title_id.to_string())],
