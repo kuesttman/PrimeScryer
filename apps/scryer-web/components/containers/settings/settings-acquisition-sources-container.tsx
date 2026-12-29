@@ -54,6 +54,10 @@ export function SettingsAcquisitionSourcesContainer({
   const [dialog, setDialog] = useState<SourceDialog | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [testError, setTestError] = useState<{
+    name: string;
+    message: string;
+  } | null>(null);
   const [announcement, setAnnouncement] = useState<{
     message: string;
     show?: boolean;
@@ -265,8 +269,9 @@ export function SettingsAcquisitionSourcesContainer({
       return;
     active.add(source.id);
     setTesting(new Set(active));
-    setActionError(null);
+    setTestError(null);
     setAnnouncement(null);
+    const name = source.name ?? t("label.unknown");
     const fallback = t("acquisitionSources.testError");
     try {
       const { error, data } = await client
@@ -276,12 +281,12 @@ export function SettingsAcquisitionSourcesContainer({
         .toPromise();
       if (error) throw error;
       if (!data?.testAcquisitionSource) {
-        setActionError(fallback);
+        setTestError({ name, message: fallback });
         return;
       }
       setAnnouncement({
         message: t("acquisitionSources.testAnnouncement", {
-          name: source.name ?? t("label.unknown"),
+          name,
           result: t(
             ACQUISITION_SOURCE_TEST_TAGS[data.testAcquisitionSource.status].key,
           ),
@@ -289,7 +294,10 @@ export function SettingsAcquisitionSourcesContainer({
       });
       if (!documentHidden()) reloadList({ requestPolicy: "network-only" });
     } catch (error) {
-      setActionError(acquisitionSourceErrorMessage(error, fallback, t));
+      setTestError({
+        name,
+        message: acquisitionSourceErrorMessage(error, fallback, t),
+      });
       if (isSourceRevisionConflict(error) && !documentHidden()) {
         reloadList({ requestPolicy: "network-only" });
       }
@@ -361,6 +369,11 @@ export function SettingsAcquisitionSourcesContainer({
           {!dialog && actionError && (
             <p role="alert" className="wrap-anywhere text-sm text-destructive">
               {actionError}
+            </p>
+          )}
+          {testError && (
+            <p role="alert" className="wrap-anywhere text-sm text-destructive">
+              {`${testError.name} · ${testError.message}`}
             </p>
           )}
           <div

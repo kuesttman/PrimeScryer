@@ -6,10 +6,21 @@ use serde::{Deserialize, Serialize};
 use tokio::time::Instant;
 
 use super::refusal;
+use crate::error_reasons::indexer_connection::{
+    ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED, ACQUISITION_PROWLARR_AUTH_FAILED,
+};
 use crate::{AppResult, AppUseCase, IndexerAccountingContext};
 
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 const TEST_TIMEOUT: Duration = Duration::from_secs(15);
+
+fn config_blocks_connection_test(config: &IndexerConfig, now: DateTime<Utc>) -> bool {
+    config.disabled_until.is_some_and(|until| until > now)
+        && !matches!(
+            config.last_error_code.as_deref(),
+            Some(ACQUISITION_INDEXER_CAPS_CREDENTIAL_REJECTED | ACQUISITION_PROWLARR_AUTH_FAILED)
+        )
+}
 
 #[derive(Clone, Copy)]
 pub enum SourceTestProjection {
@@ -136,25 +147,47 @@ impl AppUseCase {
                 return Err(refusal::test_in_progress());
             };
             let target = store.test_target(id).await?;
-            let config = self
-                .services
-                .integrations
-                .indexer_configs
+            let configs = &self.services.integrations.indexer_configs;
+            let config = configs
                 .get_by_id(&target.native_ref)
                 .await?
                 .filter(|config| config.provider_type == target.kind.provider())
                 .ok_or_else(refusal::missing_indexer)?;
-            let outcome =
-                tokio::time::timeout_at(started + PROBE_TIMEOUT, self.probe_source_caps(&config))
-                    .await
-                    .unwrap_or(Err(SourceTestStatus::Unreachable));
+            // Use the same parent snapshot for the request and the compare at save time.
+            let parent = match config.managed_parent_config_id.as_deref() {
+                Some(id) => configs.get_by_id(id).await?,
+                None => None,
+            };
+            // Persisted system backoffs carry an expiry and escalation level, with no reason.
+            let now = self.runtime.environment.now();
+            let outcome = if config_blocks_connection_test(&config, now)
+                || parent
+                    .as_ref()
+                    .is_some_and(|parent| config_blocks_connection_test(parent, now))
+                || configs
+                    .has_active_system_backoff(
+                        &config.id,
+                        config.managed_parent_config_id.as_deref(),
+                        now,
+                    )
+                    .await?
+            {
+                Err(SourceTestStatus::RateLimited)
+            } else {
+                tokio::time::timeout_at(
+                    started + PROBE_TIMEOUT,
+                    self.probe_source_caps(&config, parent.as_ref()),
+                )
+                .await
+                .unwrap_or(Err(SourceTestStatus::Unreachable))
+            };
             let result = SourceTestResult::from_caps(
                 outcome,
                 i32::try_from(started.elapsed().as_millis()).unwrap_or(i32::MAX),
                 self.runtime.environment.now(),
             );
             store
-                .record_test(id, &config, target.parent_updated_at, &result)
+                .record_test(id, &config, parent.as_ref(), &result)
                 .await?;
             Ok(result)
         })
@@ -165,6 +198,7 @@ impl AppUseCase {
     async fn probe_source_caps(
         &self,
         config: &IndexerConfig,
+        parent: Option<&IndexerConfig>,
     ) -> Result<IndexerCapsSnapshot, SourceTestStatus> {
         let proxy = self
             .assigned_indexer_proxy(config)
@@ -179,6 +213,7 @@ impl AppUseCase {
         refresher
             .test_saved_connection(
                 config,
+                parent,
                 proxy.as_ref(),
                 IndexerAccountingContext::for_config(config).as_ref(),
             )

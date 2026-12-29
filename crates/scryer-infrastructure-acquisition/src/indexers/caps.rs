@@ -32,6 +32,12 @@ const DIRECT_NAB_CAPS_USER_AGENT: &str = "scryer-indexer-caps/0.1";
 const MAX_CAPS_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 const MAX_SOURCE_TEST_CAPS_BYTES: usize = 256 * 1024;
 
+#[derive(Clone, Copy)]
+enum CapsProbe<'a> {
+    Refresh,
+    ConnectionTest { parent: Option<&'a IndexerConfig> },
+}
+
 #[derive(Debug, Clone)]
 struct DirectNabConfig {
     base_url: String,
@@ -399,13 +405,21 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
         intent: SchedulerIntent,
         caps_ttl: chrono::Duration,
     ) -> AppResult<Option<IndexerCapsSnapshot>> {
-        self.fetch_caps(config, proxy, accounting, intent, caps_ttl, false)
-            .await
+        self.fetch_caps(
+            config,
+            proxy,
+            accounting,
+            intent,
+            caps_ttl,
+            CapsProbe::Refresh,
+        )
+        .await
     }
 
     async fn test_saved_connection(
         &self,
         config: &IndexerConfig,
+        parent: Option<&IndexerConfig>,
         proxy: Option<&ProxyConfig>,
         accounting: Option<&scryer_application::IndexerAccountingContext>,
     ) -> Result<IndexerCapsSnapshot, SourceTestStatus> {
@@ -415,7 +429,7 @@ impl IndexerCapsSnapshotRefresher for DirectNabCapsSnapshotRefresher {
             accounting,
             SchedulerIntent::Maintenance,
             scryer_application::DEFAULT_INDEXER_CAPS_TTL,
-            true,
+            CapsProbe::ConnectionTest { parent },
         )
         .await
         .map_err(classify_caps_test_error)?
@@ -431,17 +445,17 @@ impl DirectNabCapsSnapshotRefresher {
         accounting: Option<&scryer_application::IndexerAccountingContext>,
         intent: SchedulerIntent,
         caps_ttl: chrono::Duration,
-        explicit_test: bool,
+        probe: CapsProbe<'_>,
     ) -> AppResult<Option<IndexerCapsSnapshot>> {
+        let explicit_test = matches!(probe, CapsProbe::ConnectionTest { .. });
         if !config.is_direct_nab() && !config.is_prowlarr_nab_proxy() {
             return Ok(None);
         }
 
-        let parent = if config.is_prowlarr_nab_proxy() {
+        let loaded_parent = if let (CapsProbe::Refresh, Some(parent_id)) =
+            (probe, config.managed_parent_config_id.as_deref())
+        {
             let Some(configs) = self.indexer_configs.as_ref() else {
-                return Ok(None);
-            };
-            let Some(parent_id) = config.managed_parent_config_id.as_deref() else {
                 return Ok(None);
             };
             let Some(parent) = configs.get_by_id(parent_id).await? else {
@@ -449,14 +463,11 @@ impl DirectNabCapsSnapshotRefresher {
             };
             let now = Utc::now();
             if parent.provider_type != "prowlarr"
-                || (!explicit_test
-                    && (!parent.is_enabled
-                        || parent.disabled_until.is_some_and(|until| until > now)
-                        || configs
-                            .list_system_backoffs()
-                            .await?
-                            .get(parent_id)
-                            .is_some_and(|backoff| backoff.disabled_until > now)))
+                || !parent.is_enabled
+                || parent.disabled_until.is_some_and(|until| until > now)
+                || configs
+                    .has_active_system_backoff(parent_id, None, now)
+                    .await?
             {
                 return Ok(None);
             }
@@ -464,6 +475,16 @@ impl DirectNabCapsSnapshotRefresher {
         } else {
             None
         };
+        let parent = match probe {
+            CapsProbe::Refresh => loaded_parent.as_ref(),
+            CapsProbe::ConnectionTest { parent } => parent.filter(|parent| {
+                parent.provider_type == "prowlarr"
+                    && config.managed_parent_config_id.as_deref() == Some(parent.id.as_str())
+            }),
+        };
+        if config.is_prowlarr_nab_proxy() && parent.is_none() {
+            return Ok(None);
+        }
 
         let direct_config = DirectNabConfig::from_indexer_config(config)?;
         // Settled before the scheduler is asked, so a caps fetch that cannot
@@ -477,11 +498,9 @@ impl DirectNabCapsSnapshotRefresher {
                 }
             })?;
         let (host_key, destination_key) = scheduler_keys_for_caps(
-            parent
-                .as_ref()
-                .map_or(direct_config.base_url.as_str(), |parent| {
-                    parent.base_url.as_str()
-                }),
+            parent.map_or(direct_config.base_url.as_str(), |parent| {
+                parent.base_url.as_str()
+            }),
             config,
         );
         let candidate_id = SchedulerCandidateId::new();
@@ -547,7 +566,7 @@ impl DirectNabCapsSnapshotRefresher {
             }
             None => return Ok(None),
         };
-        if let Some(parent) = parent.as_ref().filter(|_| !explicit_test) {
+        if let Some(parent) = parent.filter(|_| !explicit_test) {
             let response = super::providers::prowlarr::ProwlarrManagementClient::new_with_indexer_error_repository_and_stats(
                 parent, self.indexer_errors.clone(), self.indexer_stats.clone(),
             ).refresh_configured_child_caps(config, request_client, accounting, caps_ttl).await;
@@ -587,7 +606,7 @@ impl DirectNabCapsSnapshotRefresher {
             .await;
             return response.map(Some);
         }
-        let url = match parent.as_ref() {
+        let url = match parent {
             Some(parent) => {
                 super::providers::prowlarr::ProwlarrManagementClient::configured_child_caps_url(
                     parent, config,
@@ -684,11 +703,17 @@ impl DirectNabCapsSnapshotRefresher {
                 if let Some(quota_error) = tally.take_dispatch_error() {
                     return Err(quota_error);
                 }
+                let paced_locally = pacing_refused.load(std::sync::atomic::Ordering::Relaxed);
                 let (outcome, retry_after, cooldown_action) = match &error {
                     OutboundHttpError::RateLimited(rate_limited) => (
                         SchedulerFeedbackOutcome::RateLimited,
                         rate_limited.retry_after,
                         RateLimitCooldownAction::AlreadyRecorded,
+                    ),
+                    OutboundHttpError::DispatchRejected if paced_locally => (
+                        SchedulerFeedbackOutcome::Cancelled,
+                        None,
+                        RateLimitCooldownAction::None,
                     ),
                     OutboundHttpError::Transport { .. } | OutboundHttpError::DispatchRejected => (
                         SchedulerFeedbackOutcome::TransportFailure,
@@ -708,7 +733,7 @@ impl DirectNabCapsSnapshotRefresher {
                 )
                 .await;
                 if explicit_test {
-                    if pacing_refused.load(std::sync::atomic::Ordering::Relaxed) {
+                    if paced_locally {
                         return Err(caps_pacing_refused());
                     }
                     if matches!(
