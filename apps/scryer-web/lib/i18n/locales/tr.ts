@@ -17032,15 +17032,49 @@ const tr: LocaleDictionary = {
     "Başlığı veya bölümü tanımlamak için yeterli kanıt yok.",
   "intake.refusal.evidenceMissing":
     "Envanterde veya katalogda dosya hakkında yeterli bilgi yok.",
+  "intake.plan.identify": "Tanımla",
+  "intake.plan.destinations": "Hedefler",
+  "intake.plan.cartoons": "Çizgi filmler",
+  "intake.plan.noDestination": "Hedef yok",
+  "intake.plan.chooseDestination": "Seç…",
+  "intake.plan.sharedDrive": "Ortak Drive",
+  "intake.plan.resolving": "Dosyalar tanımlanıyor…",
+  "intake.plan.restoreAccess":
+    "Devam etmeden önce hedefe erişimi geri yükleyin.",
+  "intake.plan.groups": "Başlık grupları",
+  "intake.plan.linked": "Bağlı",
+  "intake.plan.unlinked": "Bağlı değil",
+  "intake.plan.decision": "Karar",
+  "intake.plan.correct": "Grubu düzelt",
+  "intake.plan.leave": "Giriş klasöründe bırak",
+  "intake.plan.catalogTitle": "Kitaplıktaki başlık",
+  "intake.plan.keepCurrent": "Geçerli değeri koru",
+  "intake.plan.chooseTitleKind": "Başlığı aramak için bir tür seçin",
+  "intake.plan.comparedWith": "Karşılaştırılan dosya",
+  "intake.plan.chooseLibrary": "Bir kitaplık seçin",
+  "intake.plan.chooseRoot": "Bir kök klasör seçin",
+  "intake.plan.invalidSeason":
+    "0 ile {{max}} arasında bir tam sayı sezon numarası girin.",
+  "intake.plan.correctionRequired":
+    "Bir tür seçin, sezon girin veya grubu giriş klasöründe bırakın.",
+  "intake.plan.rebuild": "Önizlemeyi yeniden oluştur",
+  "intake.plan.rebuildConfirm":
+    "Önizleme yeniden oluşturulduğunda tüm grup düzeltmeleri silinir.",
+  "intake.decision.newTitle": "Yeni başlık",
+  "intake.decision.newSeason": "Yeni sezon",
+  "intake.decision.newEpisode": "Yeni dosya",
+  "intake.decision.additionalVersion": "Ek sürüm",
+  "intake.decision.identical": "Özdeş kopya",
+  "intake.decision.alreadyPresent": "Zaten mevcut",
+  "intake.decision.keep": "Girişte tut",
   "intake.refusal.planRoute":
     "Bir hedef rotası eksik, geçersiz veya erişilemiyor.",
   "intake.refusal.planState":
     "Tanımlama planı henüz bu işlem için hazır değil.",
   "intake.refusal.planFailed":
-    "Tanımlama durdu. Yeni bir önizleme başlatmadan önce sayfayı yenileyin.",
+    "Tanımlama durdu. Sürdürmek için Devam et’i seçin.",
   "intake.refusal.groupResolution": "Grup düzeltmesi geçersiz.",
-  "intake.refusal.groupVersion":
-    "Grup değişti. Yeniden düzenlemeden önce sayfayı yenileyin.",
+  "intake.refusal.groupVersion": "Siz düzenlerken grup değişti.",
   "intake.refusal.groupNotFound": "Tanımlama grubu bulunamadı.",
   "intake.refusal.planDestinationConflict":
     "Hedef başka bir dosyayla çakışıyor veya adı belirlenemiyor.",
@@ -17057,8 +17091,7 @@ const tr: LocaleDictionary = {
   "intake.refusal.planCatalogPath": "Dosya zaten katalogda kayıtlı hedefte.",
   "intake.refusal.planEvidenceConflict":
     "Dosya hakkında mevcut bilgiler birbiriyle çelişiyor.",
-  "intake.refusal.planVersion":
-    "Önizleme değişti. Yeniden başlatmadan önce sayfayı yenileyin.",
+  "intake.refusal.planVersion": "Önizleme değişti.",
   "intake.refusal.planKindRequired":
     "Yeni başlık için bir medya kategorisi seçin.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",

@@ -40,6 +40,7 @@ import {
   DriveFolderPickerDialog,
   type DrivePlace,
 } from "./drive-folder-picker-dialog";
+import { IntakeIdentificationPanel } from "./intake-identification-panel";
 import {
   MUTED_TEXT_CLASS,
   PANEL_CLASS,
@@ -836,6 +837,15 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
               </p>
             ) : null}
             <InventoryItems key={batch.id} batchId={batch.id} />
+            {currentBatch?.state === "READY" && folder ? (
+              <IntakeIdentificationPanel
+                key={currentBatch.id}
+                batchId={currentBatch.id}
+                revision={currentBatch.revision}
+                sourceFolder={folder.name}
+                roots={roots}
+              />
+            ) : null}
             {currentBatch?.state === "READY" ? (
               <form
                 className="flex flex-wrap gap-2"

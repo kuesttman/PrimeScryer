@@ -17338,15 +17338,48 @@ const uk: LocaleDictionary = {
     "Недостатньо відомостей для ідентифікації назви або епізоду.",
   "intake.refusal.evidenceMissing":
     "В описі або каталозі недостатньо відомостей про файл.",
+  "intake.plan.identify": "Розпізнати",
+  "intake.plan.destinations": "Місця призначення",
+  "intake.plan.cartoons": "Мультфільми",
+  "intake.plan.noDestination": "Без призначення",
+  "intake.plan.chooseDestination": "Вибрати…",
+  "intake.plan.sharedDrive": "Спільний диск",
+  "intake.plan.resolving": "Розпізнавання файлів…",
+  "intake.plan.restoreAccess":
+    "Відновіть доступ до місця призначення, перш ніж продовжити.",
+  "intake.plan.groups": "Групи назв",
+  "intake.plan.linked": "Пов’язано",
+  "intake.plan.unlinked": "Без зв’язку",
+  "intake.plan.decision": "Рішення",
+  "intake.plan.correct": "Виправити групу",
+  "intake.plan.leave": "Залишити у вхідній папці",
+  "intake.plan.catalogTitle": "Назва в бібліотеці",
+  "intake.plan.keepCurrent": "Залишити поточне значення",
+  "intake.plan.chooseTitleKind": "Виберіть тип, щоб знайти назву",
+  "intake.plan.comparedWith": "Порівняно з",
+  "intake.plan.chooseLibrary": "Виберіть бібліотеку",
+  "intake.plan.chooseRoot": "Виберіть кореневу теку",
+  "intake.plan.invalidSeason": "Введіть цілий номер сезону від 0 до {{max}}.",
+  "intake.plan.correctionRequired":
+    "Виберіть тип, укажіть сезон або залиште групу у вхідній теці.",
+  "intake.plan.rebuild": "Створити попередній перегляд заново",
+  "intake.plan.rebuildConfirm":
+    "Повторне створення перегляду відкидає всі виправлення груп.",
+  "intake.decision.newTitle": "Нова назва",
+  "intake.decision.newSeason": "Новий сезон",
+  "intake.decision.newEpisode": "Новий файл",
+  "intake.decision.additionalVersion": "Додаткова версія",
+  "intake.decision.identical": "Ідентична копія",
+  "intake.decision.alreadyPresent": "Уже є",
+  "intake.decision.keep": "Зберегти у вхідній папці",
   "intake.refusal.planRoute":
     "Один із маршрутів призначення відсутній, недійсний або недоступний.",
   "intake.refusal.planState":
     "План ідентифікації ще не готовий до цієї операції.",
   "intake.refusal.planFailed":
-    "Ідентифікацію зупинено. Оновіть сторінку перед створенням нового попереднього перегляду.",
+    "Розпізнавання зупинилося. Виберіть «Продовжити».",
   "intake.refusal.groupResolution": "Виправлення групи недійсне.",
-  "intake.refusal.groupVersion":
-    "Група змінилася. Оновіть сторінку, перш ніж знову її редагувати.",
+  "intake.refusal.groupVersion": "Група змінилася під час редагування.",
   "intake.refusal.groupNotFound": "Групу ідентифікації не знайдено.",
   "intake.refusal.planDestinationConflict":
     "Цільове розташування конфліктує з іншим файлом або його назву не вдалося визначити.",
@@ -17364,8 +17397,7 @@ const uk: LocaleDictionary = {
     "Файл уже перебуває в цільовому розташуванні, указаному в каталозі.",
   "intake.refusal.planEvidenceConflict":
     "Наявні відомості про файл суперечать одне одному.",
-  "intake.refusal.planVersion":
-    "Попередній перегляд змінився. Оновіть сторінку перед повторним запуском.",
+  "intake.refusal.planVersion": "Попередній перегляд змінився.",
   "intake.refusal.planKindRequired":
     "Виберіть категорію медіа для нової назви.",
   "intake.refusal.scanFailed":

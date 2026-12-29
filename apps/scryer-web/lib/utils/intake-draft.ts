@@ -42,13 +42,9 @@ export function mergeIntakePage<T extends { id: string }>(
   previous: { items: T[]; nextCursor: string | null } | null,
   next: { items: T[]; nextCursor: string | null },
 ) {
-  if (!previous) return next;
-  const known = new Set(previous.items.map((item) => item.id));
-  return {
-    items: [
-      ...previous.items,
-      ...next.items.filter((item) => !known.has(item.id)),
-    ],
-    nextCursor: next.nextCursor,
-  };
+  const items = new Map(previous?.items.map((item) => [item.id, item]));
+  for (const item of next.items) {
+    if (!items.has(item.id)) items.set(item.id, item);
+  }
+  return { items: [...items.values()], nextCursor: next.nextCursor };
 }
