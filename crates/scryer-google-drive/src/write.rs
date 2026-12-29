@@ -1,0 +1,742 @@
+//! Restricted metadata writes using persisted IDs and independently read proofs.
+
+use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+use reqwest::{Method, header};
+use serde_json::json;
+use unicode_normalization::UnicodeNormalization;
+
+use super::{
+    Attempt, DriveClient, DriveClientConfig, DriveScope, Environment, MAX_PAGE_SIZE,
+    REQUEST_TIMEOUT, checked_id,
+};
+use crate::ServiceAccountCredential;
+use crate::error::{DriveError, Failure, Source, codes, write_codes};
+use crate::model::{DriveItem, DriveItemKind, FOLDER_MIME_TYPE};
+
+const MAX_DEPTH: usize = 128;
+const MAX_NAME_PAGES: usize = 10;
+const MIN_WRITE_INTERVAL: Duration = Duration::from_millis(250);
+const PROOF_BUDGET: Duration = Duration::from_secs(60);
+const PROOF_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,version,\
+capabilities(canCopy,canRename,canMoveItemWithinDrive)";
+const DESTINATION_FIELDS: &str = "id,name,mimeType,parents,trashed,driveId,\
+capabilities(canAddChildren,canListChildren)";
+const ANCESTOR_FIELDS: &str = "id,name,mimeType,parents,trashed,driveId";
+
+/// A shared-drive folder authorized by the connection configuration.
+pub struct DriveWriteRoot {
+    pub drive_id: String,
+    pub folder_id: String,
+}
+
+/// Evidence persisted with the intent. Only the configured root may be
+/// used without a known parent. Binary files require both size and MD5.
+pub struct DriveWriteSnapshot {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub name: String,
+    pub drive_id: String,
+    pub mime_type: String,
+    pub size: Option<u64>,
+    pub md5: Option<String>,
+    pub version: u64,
+}
+
+/// Identity of the destination folder, independent of changes to its children.
+pub struct DriveWriteParent {
+    pub id: String,
+    pub parent_id: Option<String>,
+    pub name: String,
+    pub drive_id: String,
+}
+
+pub struct DriveWriteDestination {
+    pub parent: DriveWriteParent,
+    pub name: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriveWriteOutcome {
+    AppliedAndConfirmed,
+    AlreadyInDesiredState,
+    /// The same intent, including its IDs, can be retried.
+    PreviousStateIntact,
+    /// The caller must pause. A side effect may have happened.
+    Diverged {
+        reason: Option<&'static str>,
+    },
+    Refused {
+        code: &'static str,
+        retry_after: Option<Duration>,
+    },
+}
+
+impl DriveWriteOutcome {
+    pub(crate) fn refused(code: &'static str) -> Self {
+        Self::Refused {
+            code,
+            retry_after: None,
+        }
+    }
+}
+
+impl From<DriveError> for DriveWriteOutcome {
+    fn from(error: DriveError) -> Self {
+        if matches!(error, DriveError::RateLimited { .. }) {
+            return Self::Refused {
+                code: error.code(),
+                retry_after: Some(Duration::from_secs(1)),
+            };
+        }
+        Self::refused(error.code())
+    }
+}
+
+type Outcome = DriveWriteOutcome;
+type Proof<T> = Result<T, Outcome>;
+const DIVERGED: Outcome = Outcome::Diverged { reason: None };
+
+/// The journal caller supplies already generated IDs and the last verified
+/// metadata. A new intent must be persisted before calling this port.
+/// Drive v3 has no atomic precondition between the last source read and dispatch,
+/// so the post-write proof reports detectable source changes as `Diverged`.
+#[async_trait::async_trait]
+pub trait DriveWrite: Send + Sync {
+    async fn create_folder(
+        &self,
+        generated_id: &str,
+        destination: &DriveWriteDestination,
+    ) -> DriveWriteOutcome;
+    async fn copy_file(
+        &self,
+        source: &DriveWriteSnapshot,
+        generated_id: &str,
+        destination: &DriveWriteDestination,
+    ) -> DriveWriteOutcome;
+    async fn move_and_rename(
+        &self,
+        source: &DriveWriteSnapshot,
+        destination: &DriveWriteDestination,
+    ) -> DriveWriteOutcome;
+}
+
+#[derive(Clone, Copy)]
+enum Change<'a> {
+    Create(&'a str),
+    Copy(&'a DriveWriteSnapshot, &'a str),
+    Move(&'a DriveWriteSnapshot),
+}
+
+impl<'a> Change<'a> {
+    fn id(self) -> &'a str {
+        match self {
+            Self::Create(id) | Self::Copy(_, id) => id,
+            Self::Move(source) => &source.id,
+        }
+    }
+
+    fn source(self) -> Option<&'a DriveWriteSnapshot> {
+        match self {
+            Self::Create(_) => None,
+            Self::Copy(source, _) | Self::Move(source) => Some(source),
+        }
+    }
+
+    fn desired(self, item: &DriveItem, destination: &DriveWriteDestination) -> bool {
+        self.desired_state(item, destination)
+            && item.version.is_some_and(|version| match self {
+                Self::Move(source) => source.version.checked_add(1) == Some(version),
+                _ => version > 0,
+            })
+    }
+
+    fn desired_state(self, item: &DriveItem, destination: &DriveWriteDestination) -> bool {
+        item.id == self.id()
+            && !item.trashed
+            && item.name == destination.name
+            && item.drive_id.as_deref() == Some(destination.parent.drive_id.as_str())
+            && sole_parent(item) == Some(destination.parent.id.as_str())
+            && match self.source() {
+                Some(source) => source.same_content(item),
+                None => {
+                    item.kind() == DriveItemKind::Folder
+                        && item.size.is_none()
+                        && item.md5.is_none()
+                }
+            }
+    }
+
+    fn previous(self, target: Option<&DriveItem>) -> bool {
+        match self {
+            Self::Move(source) => target.is_some_and(|item| source.matches(item)),
+            _ => target.is_none(),
+        }
+    }
+}
+
+impl DriveWriteSnapshot {
+    fn matches(&self, item: &DriveItem) -> bool {
+        item.version == Some(self.version)
+            && !item.trashed
+            && item.id == self.id
+            && item.name == self.name
+            && item.drive_id.as_deref() == Some(self.drive_id.as_str())
+            && item.parents.len() <= 1
+            && sole_parent(item) == self.parent_id.as_deref()
+            && self.same_content(item)
+    }
+
+    fn same_content(&self, item: &DriveItem) -> bool {
+        item.mime_type == self.mime_type && item.size == self.size && item.md5 == self.md5
+    }
+}
+
+impl DriveWriteParent {
+    fn matches(&self, item: &DriveItem) -> bool {
+        !item.trashed
+            && item.kind() == DriveItemKind::Folder
+            && item.id == self.id
+            && item.name == self.name
+            && item.drive_id.as_deref() == Some(self.drive_id.as_str())
+            && item.parents.len() <= 1
+            && sole_parent(item) == self.parent_id.as_deref()
+    }
+}
+
+/// Holds distinct read and write tokens for the same account. Only the
+/// mutating request uses the write token.
+pub struct DriveWriter {
+    reader: DriveClient,
+    writer: DriveClient,
+    roots: Vec<DriveWriteRoot>,
+    pace: tokio::sync::Mutex<Pace>,
+}
+
+#[derive(Default)]
+struct Pace {
+    last: Option<Instant>,
+    delay: Duration,
+    failures: u32,
+}
+
+enum Reply {
+    Confirm,
+    ExistingId,
+    Uncertain,
+    Refused(Outcome),
+}
+
+impl DriveWriter {
+    /// Builds a writer for an explicitly authorized service account and roots.
+    pub fn for_service_account(
+        credential: ServiceAccountCredential,
+        roots: Vec<DriveWriteRoot>,
+    ) -> Result<Self, DriveError> {
+        Self::service_account_in(credential, roots, Environment::official())
+    }
+
+    pub(crate) fn service_account_in(
+        credential: ServiceAccountCredential,
+        roots: Vec<DriveWriteRoot>,
+        environment: Environment,
+    ) -> Result<Self, DriveError> {
+        if roots.is_empty() {
+            return Err(DriveError::RequestInvalid);
+        }
+        let mut drives = HashSet::new();
+        for root in &roots {
+            checked_id(&root.folder_id)?;
+            checked_id(&root.drive_id)?;
+            if !drives.insert(&root.drive_id) {
+                return Err(DriveError::RequestInvalid);
+            }
+        }
+        let reader_environment = Environment {
+            #[cfg(test)]
+            before_dispatch: None,
+            ..environment.clone()
+        };
+        Ok(Self {
+            reader: DriveClient::with_environment(
+                credential.clone(),
+                DriveClientConfig {
+                    scopes: vec![DriveScope::Readonly],
+                },
+                reader_environment,
+            )?,
+            writer: DriveClient::with_environment(
+                credential,
+                DriveClientConfig {
+                    scopes: vec![DriveScope::Full],
+                },
+                environment,
+            )?,
+            roots,
+            pace: tokio::sync::Mutex::default(),
+        })
+    }
+
+    /// Stops further write dispatch. A request handed to the transport may
+    /// still settle at Drive. Its confirmation uses the read-only client.
+    pub fn retire(&self) {
+        self.writer.retire();
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn authenticate_for_test(&self) -> Result<(), DriveError> {
+        self.writer.authenticate().await
+    }
+
+    async fn apply(&self, change: Change<'_>, to: &DriveWriteDestination) -> Proof<Outcome> {
+        self.writer.refuse_if_retired()?;
+        checked_id(change.id())?;
+        if to.name.trim().is_empty()
+            || matches!(change, Change::Copy(source, id) if source.id == id)
+        {
+            return Err(DriveError::RequestInvalid.into());
+        }
+        let clock = &self.writer.environment.clock;
+        let mut pace = self
+            .pace
+            .try_lock()
+            .map_err(|_| limited(MIN_WRITE_INTERVAL))?;
+        if let Some(last) = pace.last {
+            let remaining = pace.delay.saturating_sub(clock.now() - last);
+            if remaining > REQUEST_TIMEOUT {
+                return Err(limited(remaining));
+            }
+            if !remaining.is_zero() {
+                self.writer
+                    .while_in_use(clock.sleep(remaining))
+                    .await
+                    .ok_or(DriveError::CredentialInvalid)?;
+            }
+        }
+
+        let request = match tokio::time::timeout(PROOF_BUDGET, self.prepare(change, to)).await {
+            Ok(result) => match result? {
+                Some(request) => request,
+                None => return Ok(Outcome::AlreadyInDesiredState),
+            },
+            Err(_) => return Err(DriveError::Unavailable { attempts: 0 }.into()),
+        };
+        let attempt = self
+            .writer
+            .send::<serde::de::IgnoredAny>(request, REQUEST_TIMEOUT)
+            .await;
+        if matches!(attempt, Err(Attempt::Answered { status: 401, .. })) {
+            self.writer.token.lock().await.current = None;
+        }
+        pace.last = Some(clock.now());
+        let reply = self.interpret(attempt, &mut pace);
+        match tokio::time::timeout(PROOF_BUDGET, self.confirm(change, to, reply)).await {
+            Ok(result) => Ok(result),
+            Err(_) => Ok(DIVERGED),
+        }
+    }
+
+    async fn prepare(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+    ) -> Proof<Option<reqwest::RequestBuilder>> {
+        let (parent, destination_ancestors) = self.destination(change, to).await?;
+        if !matches!(change, Change::Move(_)) {
+            let target = self.read(change.id(), PROOF_FIELDS).await?;
+            if target.as_ref().is_some_and(|item| change.desired(item, to)) {
+                self.check_name(&parent, &to.name, change.id()).await?;
+                self.check_copy_source(change).await?;
+                return Ok(None);
+            }
+            if !change.previous(target.as_ref()) {
+                return Err(DIVERGED);
+            }
+        }
+        // Prove the journaled source parent first. The final read checks that
+        // the source still has that parent and all the journaled metadata.
+        let source_parent = match change.source() {
+            Some(source) => {
+                self.check_source_parent(source, to, &destination_ancestors)
+                    .await
+            }
+            None => Ok(()),
+        };
+        self.check_name(&parent, &to.name, change.id()).await?;
+        let token = self.writer.access_token(None).await;
+        if let Some(source) = change.source() {
+            let item = self.read(&source.id, PROOF_FIELDS).await?.ok_or(DIVERGED)?;
+            if matches!(change, Change::Move(_))
+                && (change.desired(&item, to)
+                    || (source.matches(&item) && change.desired_state(&item, to)))
+            {
+                return Ok(None);
+            }
+            self.check_source(change, source, &item, to)?;
+            source_parent?;
+        }
+        let rename_only = matches!(change, Change::Move(source)
+            if source.parent_id.as_deref() == Some(parent.id.as_str()));
+        if !parent.capabilities.can_add_children && !rename_only {
+            return Err(Outcome::refused(
+                write_codes::DRIVE_WRITE_CAPABILITY_MISSING,
+            ));
+        }
+        Ok(Some(self.request(change, to, token?.0)?))
+    }
+
+    async fn destination(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+    ) -> Proof<(DriveItem, HashSet<String>)> {
+        let outside = Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
+        let folder = self
+            .read(&to.parent.id, DESTINATION_FIELDS)
+            .await?
+            .ok_or(outside)?;
+        if folder.id != to.parent.id || folder.kind() == DriveItemKind::File {
+            return Err(outside);
+        }
+        let forbidden = matches!(change, Change::Move(_)).then_some(change.id());
+        let ancestors = self
+            .check_root(folder.clone(), &to.parent.drive_id, forbidden)
+            .await?;
+        if !to.parent.matches(&folder) {
+            return Err(DIVERGED);
+        }
+        Ok((folder, ancestors))
+    }
+
+    async fn check_source_parent(
+        &self,
+        source: &DriveWriteSnapshot,
+        to: &DriveWriteDestination,
+        destination_ancestors: &HashSet<String>,
+    ) -> Proof<()> {
+        let outside = Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
+        let parent_id = source.parent_id.as_deref().ok_or(outside)?;
+        if source.drive_id == to.parent.drive_id && destination_ancestors.contains(parent_id) {
+            // The source adds one level below its parent.
+            return (parent_id != to.parent.id || destination_ancestors.len() <= MAX_DEPTH)
+                .then_some(())
+                .ok_or(outside);
+        }
+        let parent = self
+            .read(parent_id, ANCESTOR_FIELDS)
+            .await?
+            .filter(|item| item.id == parent_id && item.kind() != DriveItemKind::File)
+            .ok_or(outside)?;
+        let ancestors = self
+            .check_root(parent, &source.drive_id, Some(&source.id))
+            .await?;
+        (ancestors.len() <= MAX_DEPTH).then_some(()).ok_or(outside)
+    }
+
+    fn check_source(
+        &self,
+        change: Change<'_>,
+        source: &DriveWriteSnapshot,
+        item: &DriveItem,
+        to: &DriveWriteDestination,
+    ) -> Proof<()> {
+        if item.kind() == DriveItemKind::Shortcut {
+            return Err(Outcome::refused(codes::DRIVE_SHORTCUT_NOT_FOLLOWED));
+        }
+        if !source.matches(item) {
+            return Err(DIVERGED);
+        }
+        let capable = match change {
+            Change::Move(_) => {
+                if source.drive_id != to.parent.drive_id
+                    || self.roots.iter().any(|root| root.folder_id == source.id)
+                {
+                    return Err(Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT));
+                }
+                let renamed = source.name != to.name;
+                let moved = source.parent_id.as_deref() != Some(to.parent.id.as_str());
+                (!renamed || item.capabilities.can_rename)
+                    && (!moved || item.capabilities.can_move_item_within_drive)
+            }
+            Change::Copy(_, id) => {
+                id != source.id && item.kind() == DriveItemKind::File && item.capabilities.can_copy
+            }
+            Change::Create(_) => false,
+        };
+        let has_evidence = item.kind() == DriveItemKind::Folder
+            || (source.size.is_some()
+                && source.md5.as_deref().is_some_and(|md5| {
+                    md5.len() == 32 && md5.bytes().all(|byte| byte.is_ascii_hexdigit())
+                }));
+        if !capable || !has_evidence {
+            return Err(Outcome::refused(
+                write_codes::DRIVE_WRITE_CAPABILITY_MISSING,
+            ));
+        }
+        Ok(())
+    }
+
+    async fn check_root(
+        &self,
+        mut item: DriveItem,
+        drive: &str,
+        forbidden: Option<&str>,
+    ) -> Proof<HashSet<String>> {
+        let outside = Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
+        let root = self
+            .roots
+            .iter()
+            .find(|root| root.drive_id == drive)
+            .ok_or(outside)?;
+        let mut visited = HashSet::new();
+        for depth in 0..=MAX_DEPTH {
+            if item.kind() == DriveItemKind::Shortcut {
+                return Err(Outcome::refused(codes::DRIVE_SHORTCUT_NOT_FOLLOWED));
+            }
+            if item.trashed
+                || item.drive_id.as_deref() != Some(drive)
+                || forbidden == Some(item.id.as_str())
+                || (depth > 0 && item.kind() != DriveItemKind::Folder)
+                || !visited.insert(item.id.clone())
+            {
+                return Err(outside);
+            }
+            if item.id == root.folder_id {
+                return (item.kind() == DriveItemKind::Folder)
+                    .then_some(visited)
+                    .ok_or(outside);
+            }
+            let parent = sole_parent(&item).ok_or(outside)?;
+            item = self
+                .read(parent, ANCESTOR_FIELDS)
+                .await?
+                .filter(|item| item.id == parent)
+                .ok_or(outside)?;
+        }
+        Err(outside)
+    }
+
+    async fn read(&self, id: &str, fields: &str) -> Proof<Option<DriveItem>> {
+        match self.reader.item_with_fields(id, fields, None).await {
+            Ok(item) => Ok(Some(item)),
+            Err(DriveError::ItemNotFound) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    async fn check_name(&self, parent: &DriveItem, name: &str, id: &str) -> Proof<()> {
+        if !parent.capabilities.can_list_children {
+            return Err(DriveError::FolderNotListable.into());
+        }
+        let composed: String = name.nfc().collect();
+        // Exact server-side name filters cannot prove absence across all
+        // canonically equivalent Unicode spellings of a name.
+        let query = format!("'{}' in parents and trashed = false", parent.id);
+        let mut token = None;
+        for _ in 0..MAX_NAME_PAGES {
+            let page = self
+                .reader
+                .search_page_ordered(
+                    &query,
+                    parent.drive_id.as_deref(),
+                    token.as_deref(),
+                    MAX_PAGE_SIZE,
+                    None,
+                    "id,name,mimeType,trashed",
+                )
+                .await?;
+            if page.items.iter().any(|other| {
+                other.id != id && !other.trashed && other.name.nfc().eq(composed.chars())
+            }) {
+                return Err(Outcome::refused(write_codes::DRIVE_WRITE_NAME_OCCUPIED));
+            }
+            token = page.next_page_token;
+            if token.is_none() {
+                return Ok(());
+            }
+        }
+        Err(DriveError::ListingIncomplete.into())
+    }
+
+    fn request(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+        token: String,
+    ) -> Result<reqwest::RequestBuilder, DriveError> {
+        let mut query = vec![("supportsAllDrives", "true"), ("fields", "id")];
+        let parent = to.parent.id.as_str();
+        let (method, path, body) = match change {
+            Change::Create(id) => (
+                Method::POST,
+                "files".to_owned(),
+                json!({"id":id,"name":to.name,"parents":[parent],"mimeType":FOLDER_MIME_TYPE}),
+            ),
+            Change::Copy(source, id) => (
+                Method::POST,
+                format!("files/{}/copy", source.id),
+                json!({"id":id,"name":to.name,"parents":[parent]}),
+            ),
+            Change::Move(source) => {
+                let previous = source
+                    .parent_id
+                    .as_deref()
+                    .ok_or(DriveError::RequestInvalid)?;
+                if previous != parent {
+                    query.extend([("addParents", parent), ("removeParents", previous)]);
+                }
+                (
+                    Method::PATCH,
+                    format!("files/{}", source.id),
+                    json!({"name":to.name}),
+                )
+            }
+        };
+        Ok(self
+            .writer
+            .environment
+            .http
+            .request(method, self.writer.url(&path, &query)?)
+            .bearer_auth(token)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body.to_string()))
+    }
+
+    fn interpret(&self, attempt: Result<serde::de::IgnoredAny, Attempt>, pace: &mut Pace) -> Reply {
+        let retry_after = match &attempt {
+            Err(Attempt::Answered { retry_after, .. }) => *retry_after,
+            _ => None,
+        };
+        let failure = match attempt {
+            Ok(_) => return reset_pace(pace, Reply::Confirm),
+            Err(Attempt::Answered { status: 409, .. }) => {
+                return reset_pace(pace, Reply::ExistingId);
+            }
+            Err(Attempt::BadBody | Attempt::RetiredInFlight) => Failure::Transient,
+            Err(attempt) => self.writer.judge(Source::Mutation, attempt),
+        };
+        match failure {
+            Failure::Quota | Failure::Transient | Failure::Final(DriveError::ResponseInvalid) => {
+                pace.failures = pace.failures.saturating_add(1);
+                pace.delay = self
+                    .writer
+                    .environment
+                    .backoff(pace.failures)
+                    .max(retry_after.unwrap_or_default());
+                if matches!(failure, Failure::Quota) {
+                    Reply::Refused(limited(pace.delay))
+                } else {
+                    Reply::Uncertain
+                }
+            }
+            Failure::TokenRefused => {
+                reset_pace(pace, Reply::Refused(DriveError::AuthFailed.into()))
+            }
+            Failure::Final(error) => reset_pace(pace, Reply::Refused(error.into())),
+        }
+    }
+
+    async fn check_copy_source(&self, change: Change<'_>) -> Proof<()> {
+        if let Change::Copy(source, _) = change {
+            let item = self.read(&source.id, PROOF_FIELDS).await?.ok_or(DIVERGED)?;
+            if !source.matches(&item) {
+                return Err(DIVERGED);
+            }
+            self.check_root(item, &source.drive_id, None).await?;
+        }
+        Ok(())
+    }
+
+    async fn confirm(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+        reply: Reply,
+    ) -> Outcome {
+        let proof = async {
+            let target = self.read(change.id(), PROOF_FIELDS).await?;
+            let (parent, _) = self.destination(change, to).await?;
+            // A conflict can indicate a pre-existing ID, so reconcile its name
+            // as we do after a lost mutation response.
+            if matches!(reply, Reply::Uncertain | Reply::ExistingId) {
+                self.check_name(&parent, &to.name, change.id()).await?;
+            }
+            self.check_copy_source(change).await?;
+            if target.as_ref().is_some_and(|item| change.desired(item, to)) {
+                return Ok(match reply {
+                    Reply::ExistingId => Outcome::AlreadyInDesiredState,
+                    Reply::Confirm | Reply::Uncertain => Outcome::AppliedAndConfirmed,
+                    _ => DIVERGED,
+                });
+            }
+            if !change.previous(target.as_ref()) {
+                return Ok(DIVERGED);
+            }
+            if let Some(item) = target {
+                self.check_root(item, &to.parent.drive_id, None).await?;
+            }
+            Ok(match reply {
+                Reply::Confirm | Reply::Uncertain => Outcome::PreviousStateIntact,
+                Reply::Refused(outcome) => outcome,
+                Reply::ExistingId => DIVERGED,
+            })
+        };
+        proof.await.unwrap_or_else(|error| Outcome::Diverged {
+            reason: match error {
+                Outcome::Refused { code, .. } => Some(code),
+                _ => None,
+            },
+        })
+    }
+}
+
+#[async_trait::async_trait]
+impl DriveWrite for DriveWriter {
+    async fn create_folder(&self, id: &str, to: &DriveWriteDestination) -> Outcome {
+        self.apply(Change::Create(id), to)
+            .await
+            .unwrap_or_else(|outcome| outcome)
+    }
+
+    async fn copy_file(
+        &self,
+        source: &DriveWriteSnapshot,
+        id: &str,
+        to: &DriveWriteDestination,
+    ) -> Outcome {
+        self.apply(Change::Copy(source, id), to)
+            .await
+            .unwrap_or_else(|outcome| outcome)
+    }
+
+    async fn move_and_rename(
+        &self,
+        source: &DriveWriteSnapshot,
+        to: &DriveWriteDestination,
+    ) -> Outcome {
+        self.apply(Change::Move(source), to)
+            .await
+            .unwrap_or_else(|outcome| outcome)
+    }
+}
+
+fn sole_parent(item: &DriveItem) -> Option<&str> {
+    match item.parents.as_slice() {
+        [parent] => Some(parent),
+        _ => None,
+    }
+}
+
+fn limited(delay: Duration) -> Outcome {
+    Outcome::Refused {
+        code: codes::DRIVE_RATE_LIMITED,
+        retry_after: Some(delay),
+    }
+}
+
+fn reset_pace(pace: &mut Pace, reply: Reply) -> Reply {
+    pace.delay = MIN_WRITE_INTERVAL;
+    pace.failures = 0;
+    reply
+}

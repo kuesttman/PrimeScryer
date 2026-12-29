@@ -55,7 +55,7 @@ pub mod codes {
     /// Google refused the refresh token.
     pub const DRIVE_OAUTH_REVOKED: &str = "DRIVE_OAUTH_REVOKED";
 
-    /// Every code, for consumers that map them to translations.
+    /// Every code exposed by the read and account connection clients.
     pub const ALL: &[&str] = &[
         DRIVE_CREDENTIAL_INVALID,
         DRIVE_AUTH_FAILED,
@@ -83,6 +83,26 @@ pub mod codes {
     ];
 }
 
+/// Reasons owned by the internal write port.
+pub mod write_codes {
+    /// A source or destination is outside the configured roots.
+    pub const DRIVE_WRITE_OUTSIDE_ROOT: &str = "DRIVE_WRITE_OUTSIDE_ROOT";
+    /// Drive did not grant a capability required by the operation.
+    pub const DRIVE_WRITE_CAPABILITY_MISSING: &str = "DRIVE_WRITE_CAPABILITY_MISSING";
+    /// A different item already has the destination name.
+    pub const DRIVE_WRITE_NAME_OCCUPIED: &str = "DRIVE_WRITE_NAME_OCCUPIED";
+    /// The destination has exhausted its storage quota.
+    pub const DRIVE_WRITE_STORAGE_QUOTA: &str = "DRIVE_WRITE_STORAGE_QUOTA";
+
+    /// All reasons specific to writes. Common failures use [`super::codes`].
+    pub const ALL: &[&str] = &[
+        DRIVE_WRITE_OUTSIDE_ROOT,
+        DRIVE_WRITE_CAPABILITY_MISSING,
+        DRIVE_WRITE_NAME_OCCUPIED,
+        DRIVE_WRITE_STORAGE_QUOTA,
+    ];
+}
+
 /// A failed Drive operation. No variant carries Google's text, a URL, a file
 /// name or any part of the credential.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
@@ -103,6 +123,8 @@ pub enum DriveError {
     RateLimited { attempts: u32 },
     #[error("the daily Drive quota is exhausted")]
     DailyLimitExceeded,
+    #[error("the destination storage quota is exhausted")]
+    StorageQuotaExceeded,
     #[error("Google Drive could not be reached")]
     Unavailable { attempts: u32 },
     #[error("Google Drive sent an unexpected answer")]
@@ -143,6 +165,7 @@ impl DriveError {
             Self::PageTokenRejected => codes::DRIVE_PAGE_TOKEN_REJECTED,
             Self::RateLimited { .. } => codes::DRIVE_RATE_LIMITED,
             Self::DailyLimitExceeded => codes::DRIVE_DAILY_LIMIT_EXCEEDED,
+            Self::StorageQuotaExceeded => write_codes::DRIVE_WRITE_STORAGE_QUOTA,
             Self::Unavailable { .. } => codes::DRIVE_UNAVAILABLE,
             Self::ResponseInvalid => codes::DRIVE_RESPONSE_INVALID,
             Self::ListingIncomplete => codes::DRIVE_LISTING_INCOMPLETE,
@@ -180,6 +203,7 @@ pub(crate) enum Source {
     OAuthToken,
     Api,
     ApiContinuation,
+    Mutation,
 }
 
 /// The only classification of a Google failure: status and `reason` code,
@@ -187,6 +211,9 @@ pub(crate) enum Source {
 pub(crate) fn classify(source: Source, status: u16, reason: Option<&str>) -> Failure {
     match (status, reason) {
         (_, Some("dailyLimitExceeded")) => Failure::Final(DriveError::DailyLimitExceeded),
+        (403, Some("storageQuotaExceeded")) if source == Source::Mutation => {
+            Failure::Final(DriveError::StorageQuotaExceeded)
+        }
         (429, _) | (403, Some("rateLimitExceeded" | "userRateLimitExceeded")) => Failure::Quota,
         (500..=599, _) => Failure::Transient,
         (400..=499, Some("invalid_grant")) if source == Source::OAuthToken => {

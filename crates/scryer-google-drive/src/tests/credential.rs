@@ -78,7 +78,7 @@ fn debug_and_errors_never_show_the_key() {
 #[test]
 fn codes_are_distinct_screaming_snake_and_prefixed() {
     let mut seen = std::collections::HashSet::new();
-    for code in codes::ALL {
+    for code in codes::ALL.iter().chain(crate::write_codes::ALL) {
         assert!(seen.insert(code), "{code}");
         assert!(code.starts_with("DRIVE_"), "{code}");
         assert!(

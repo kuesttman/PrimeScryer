@@ -413,12 +413,16 @@ fn check_scope(scope: Option<&str>, required: bool) -> Result<(), DriveError> {
 fn oauth_failure(failed: Attempt, source: Source) -> DriveError {
     match failed {
         Attempt::Network => DriveError::Unavailable { attempts: 1 },
-        Attempt::Answered { status, reason } => match classify(source, status, reason.as_deref()) {
-            Failure::Quota => DriveError::RateLimited { attempts: 1 },
-            Failure::Transient => DriveError::Unavailable { attempts: 1 },
-            Failure::TokenRefused => DriveError::AuthFailed,
-            Failure::Final(error) => error,
-        },
-        Attempt::BadBody | Attempt::Retired => DriveError::ResponseInvalid,
+        Attempt::Answered { status, reason, .. } => {
+            match classify(source, status, reason.as_deref()) {
+                Failure::Quota => DriveError::RateLimited { attempts: 1 },
+                Failure::Transient => DriveError::Unavailable { attempts: 1 },
+                Failure::TokenRefused => DriveError::AuthFailed,
+                Failure::Final(error) => error,
+            }
+        }
+        Attempt::BadBody | Attempt::Retired | Attempt::RetiredInFlight => {
+            DriveError::ResponseInvalid
+        }
     }
 }
