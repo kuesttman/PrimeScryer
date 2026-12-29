@@ -393,6 +393,54 @@ async fn postgres_restore_of_a_bundle_without_fork_tables_keeps_their_rows() {
 }
 
 #[tokio::test]
+async fn postgres_restore_prunes_orphaned_missing_inventory_editorial() {
+    use crate::sqlite_backup::primescryer_tests::{
+        EDITORIAL_KEYS, EDITORIAL_REVIEWS, EDITORIAL_ROWS, EDITORIAL_TABLES, EDITORIAL_TITLES,
+        LOCAL_EDITORIAL_TITLES,
+    };
+
+    let Some(scratch) =
+        Scratch::create("postgres_restore_prunes_orphaned_missing_inventory_editorial").await
+    else {
+        return;
+    };
+    let pool = scratch.pool();
+    sqlx::raw_sql(EDITORIAL_TITLES).execute(pool).await.unwrap();
+    for skip in [EDITORIAL_TABLES, &[]] {
+        if skip.is_empty() {
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(pool).await.unwrap();
+        }
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(pool, BackupCatalog::CURRENT.tables, skip, &staging).await;
+        if !skip.is_empty() {
+            sqlx::raw_sql(LOCAL_EDITORIAL_TITLES)
+                .execute(pool)
+                .await
+                .unwrap();
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(pool).await.unwrap();
+        }
+        restore_parts(pool, &counts, &staging).await.unwrap();
+        let keys: Vec<String> = sqlx::query_scalar(EDITORIAL_KEYS)
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        let reviews: Vec<(String, i64)> = sqlx::query_as(EDITORIAL_REVIEWS)
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        assert_eq!(keys, ["episode:saved-episode", "movie:saved-movie"]);
+        assert_eq!(reviews, [(String::from("gone-file"), 4_000_000_000)]);
+        for table in EDITORIAL_TABLES {
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+                .execute(pool)
+                .await
+                .unwrap();
+        }
+    }
+    scratch.finish().await;
+}
+
+#[tokio::test]
 async fn postgres_restore_refuses_a_fork_child_without_its_parent() {
     let Some(scratch) =
         Scratch::create("postgres_restore_refuses_a_fork_child_without_its_parent").await

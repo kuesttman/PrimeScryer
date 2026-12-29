@@ -10504,6 +10504,10 @@ const da: LocaleDictionary = {
     "Eksportformatet eller filteret er ugyldigt.",
   "missingInventory.cursorInvalid":
     "Siden er ikke længere gyldig. Gå tilbage til første side.",
+  "missingInventory.priorityBatchSize":
+    "Vælg mellem 1 og 100 film eller afsnit.",
+  "missingInventory.reviewFileInvalid":
+    "Denne fil er ikke en tilgængelig kopi af filmen.",
   "missingInventory.scopeNotFound": "Titlen eller samlingen blev ikke fundet.",
   "wanted.tabWanted": "Ønskede elementer",
   "wanted.tabCutoff": "Kvalitetsgrænse ikke nået",

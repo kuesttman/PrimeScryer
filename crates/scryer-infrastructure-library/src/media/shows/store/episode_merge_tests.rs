@@ -15,6 +15,7 @@ on_both_engines_with_catalog!(
     files_end_on_the_kept_row_once,
     a_file_shared_by_both_rows_stays_primary,
     a_merge_turns_no_monitoring_on,
+    a_merge_preserves_priority_and_rematch_clears_it,
     two_old_rows_fold_into_one,
     wanted_items_keep_their_decisions_and_progress,
     every_other_reference_follows,
@@ -28,6 +29,68 @@ on_both_engines_with_catalog!(
     large_undo_groups_keep_apart_only_from_the_kept_row,
     pruning_drops_only_marks_for_missing_titles,
 );
+
+async fn a_merge_preserves_priority_and_rematch_clears_it(harness: &Harness) {
+    use crate::media::titles::store::TitleStore;
+    use scryer_application::TitleRepository;
+
+    let catalog = Catalog::new(harness).await;
+    catalog.episode("old", 1, 1, false).await;
+    catalog.episode("kept", 2, 1, false).await;
+    catalog
+        .sql(&format!(
+            "INSERT INTO ps_missing_priorities
+             (scope_key, title_id, episode_id, updated_by, updated_at)
+         VALUES ('episode:old', 'show', 'old', 'operator', {AT})"
+        ))
+        .await;
+    let retired = catalog
+        .store
+        .merge_episodes(
+            "show",
+            &[EpisodeMerge {
+                from: "old".into(),
+                into: "kept".into(),
+            }],
+        )
+        .await
+        .unwrap();
+    assert_eq!(retired, ["old"]);
+    let marks = harness.rows(
+        "SELECT scope_key, episode_id, updated_by FROM ps_missing_priorities WHERE title_id = 'show'",
+        &[],
+    ).await;
+    assert_eq!(marks.len(), 1);
+    assert_eq!(marks[0].text("scope_key").unwrap(), "episode:kept");
+    assert_eq!(marks[0].text("episode_id").unwrap(), "kept");
+    assert_eq!(marks[0].text("updated_by").unwrap(), "operator");
+
+    // The title keeps its local ID even when the provider identity changes.
+    TitleStore::new(harness.datastore.clone())
+        .replace_match_state(
+            "show",
+            vec![scryer_domain::ExternalId::new("tvdb", "842")],
+            vec![],
+        )
+        .await
+        .unwrap();
+    assert!(
+        harness
+            .rows(
+                "SELECT scope_key FROM ps_missing_priorities WHERE title_id = 'show'",
+                &[],
+            )
+            .await
+            .is_empty()
+    );
+    assert_eq!(
+        harness
+            .rows("SELECT id FROM episodes WHERE id = 'kept'", &[])
+            .await
+            .len(),
+        1
+    );
+}
 
 struct Catalog<'a> {
     harness: &'a Harness,

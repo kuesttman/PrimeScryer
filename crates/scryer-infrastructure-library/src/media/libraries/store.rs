@@ -2,11 +2,12 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::missing_inventory::{
     DetailQuery, EpisodeKey, ExportFormat, ExportReader, Filter, MissingEpisode, MissingSeason,
-    MissingTitle, SeasonKey, TitleQuery, Totals,
+    MissingTitle, MovieFileReview, MovieFileReviewKey, MovieFileReviewReason, PriorityTarget,
+    SeasonKey, TitleQuery, Totals, Window,
 };
 use scryer_application::{AppError, AppResult, LibraryRepository, LibraryRootDraft};
 use scryer_domain::{
-    AppPermissionMask, Library, LibraryGrant, LibraryPermissionMask, LibraryRoot, MediaFacet,
+    AppPermissionMask, Library, LibraryGrant, LibraryPermissionMask, LibraryRoot, MediaFacet, User,
     allocate_root_folder_id, default_library_id_for_facet, normalize_library_root_path,
 };
 use std::collections::{HashMap, HashSet};
@@ -120,6 +121,57 @@ async fn release_delay_profile_library_tx(tx: &mut SqlTx<'_>, library_id: &str) 
 
 #[async_trait]
 impl LibraryRepository for LibraryStore {
+    async fn set_missing_inventory_priority(
+        &self,
+        library_ids: &[String],
+        targets: Vec<PriorityTarget>,
+        high: bool,
+        actor_id: &str,
+    ) -> AppResult<u64> {
+        crate::media::search::missing_inventory::editorial::set_priority(
+            &self.datastore,
+            library_ids,
+            targets,
+            high,
+            actor_id,
+        )
+        .await
+    }
+
+    async fn set_missing_movie_file_review(
+        &self,
+        library_id: &str,
+        title_id: &str,
+        file_id: &str,
+        reason: Option<MovieFileReviewReason>,
+        actor: &User,
+    ) -> AppResult<bool> {
+        crate::media::search::missing_inventory::editorial::set_review(
+            &self.datastore,
+            library_id,
+            title_id,
+            file_id,
+            reason,
+            actor,
+        )
+        .await
+    }
+
+    async fn missing_inventory_movie_file_reviews(
+        &self,
+        library_id: &str,
+        title_id: &str,
+        window: &Window<MovieFileReviewKey>,
+    ) -> AppResult<Option<Vec<MovieFileReview>>> {
+        crate::media::search::missing_inventory::editorial::reviews(
+            &self.datastore,
+            library_id,
+            title_id,
+            window,
+        )
+        .await
+    }
+
     async fn missing_inventory_export(
         &self,
         library_ids: Vec<String>,

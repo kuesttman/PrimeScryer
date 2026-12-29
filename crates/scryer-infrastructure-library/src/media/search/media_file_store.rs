@@ -28,6 +28,7 @@ use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
+use super::missing_inventory::editorial::move_movie_file_review;
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::episode_lookup_retry::lock_title_numbering_tx;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -2949,18 +2950,19 @@ impl MediaFileRepository for MediaFileStore {
     }
 
     async fn insert_media_file(&self, input: &InsertMediaFileInput) -> AppResult<String> {
-        let id = Id::new().0;
-        let args = media_file_insert_args(&self.datastore, input, &id)?;
+        let new_id = Id::new().0;
+        let args = media_file_insert_args(&self.datastore, input, &new_id)?;
         let file_path = input.file_path.clone();
         let title_id = input.title_id.clone();
         SqlRuntime::run_in_transaction(&self.datastore, "insert_media_file", move |tx| {
             let args = args.clone();
             let file_path = file_path.clone();
             let title_id = title_id.clone();
+            let new_id = new_id.clone();
             Box::pin(async move {
                 let (query, args) = if matches!(tx, SqlTx::Postgres(_)) {
                     let mut locked_args = Vec::with_capacity(args.len() + 2);
-                    locked_args.push(SqlArg::Text(title_id));
+                    locked_args.push(SqlArg::Text(title_id.clone()));
                     locked_args.push(SqlArg::Text(file_path.clone()));
                     locked_args.extend(args);
                     (POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL, locked_args)
@@ -2968,6 +2970,9 @@ impl MediaFileRepository for MediaFileStore {
                     (INSERT_MEDIA_FILE_SQL, args)
                 };
                 let (id, _) = insert_media_file_tx(tx, &file_path, query, &args).await?;
+                if id != new_id {
+                    move_movie_file_review(tx, &title_id, &id).await?;
+                }
                 release::record_releases_tx(
                     tx,
                     std::slice::from_ref(&id),
@@ -2984,9 +2989,9 @@ impl MediaFileRepository for MediaFileStore {
         &self,
         input: &InsertMediaFileInput,
     ) -> AppResult<Option<ScannedMediaFile>> {
-        let id = Id::new().0;
+        let new_id = Id::new().0;
         let title_id = input.title_id.clone();
-        let mut args = media_file_insert_args(&self.datastore, input, &id)?;
+        let mut args = media_file_insert_args(&self.datastore, input, &new_id)?;
         if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
             args.insert(0, SqlArg::Text(input.file_path.clone()));
             args.insert(0, SqlArg::Text(input.title_id.clone()));
@@ -2995,6 +3000,7 @@ impl MediaFileRepository for MediaFileStore {
         SqlRuntime::run_in_transaction(&self.datastore, "insert_scanned_media_file", move |tx| {
             let args = args.clone();
             let title_id = title_id.clone();
+            let new_id = new_id.clone();
             Box::pin(async move {
                 let query = if matches!(tx, SqlTx::Postgres(_)) {
                     POSTGRES_SCANNED_UPSERT
@@ -3004,6 +3010,9 @@ impl MediaFileRepository for MediaFileStore {
                 let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args).await?;
                 if let Some(row) = row {
                     let id = row.text("id")?;
+                    if id != new_id {
+                        move_movie_file_review(tx, &title_id, &id).await?;
+                    }
                     let confirmed_episode_ids = episode_segments::restore_scanned_coverage(
                         tx,
                         &title_id,

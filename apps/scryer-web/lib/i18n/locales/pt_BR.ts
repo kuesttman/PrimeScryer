@@ -10468,6 +10468,10 @@ const pt_BR: LocaleDictionary = {
     "O formato de exportação ou o filtro é inválido.",
   "missingInventory.cursorInvalid":
     "A página perdeu a validade. Volte à primeira página.",
+  "missingInventory.priorityBatchSize":
+    "Selecione de 1 a 100 filmes ou episódios.",
+  "missingInventory.reviewFileInvalid":
+    "Este arquivo não é uma cópia disponível do filme.",
   "missingInventory.scopeNotFound": "O título ou a coleção não foi encontrado.",
   "wanted.tabWanted": "Itens procurados",
   "wanted.tabCutoff": "Corte não atingido",

@@ -195,6 +195,7 @@ impl Reader {
             self.episodes_after = Some((
                 last.i64("collection_position")? as usize,
                 EpisodeKey {
+                    high_priority: false,
                     number: last.opt_f64("number_key")?,
                     id: last.text("id")?,
                 },
@@ -246,7 +247,7 @@ fn titles_sql(
         ""
     };
     let (mut sql, args) =
-        ordered_title_page_sql(datastore, query, predicates, one_library, columns);
+        ordered_title_page_sql(datastore, query, predicates, one_library, columns, None);
     if metadata {
         let order = title_order(predicates, one_library);
         sql = format!(
@@ -431,6 +432,7 @@ pub(super) fn cursor_queries(datastore: &StoreDatastore) -> [(String, Vec<SqlArg
     let mut window = Window::new((), Paging::default()).unwrap();
     window.limit = PAGE_SIZE;
     window.after = Some(TitleKey {
+        high_priority: false,
         library_id: "series_default_library".into(),
         sort_key: "series 4000".into(),
         tie_key: "Series 4000".into(),
@@ -473,6 +475,7 @@ pub(super) fn cursor_queries(datastore: &StoreDatastore) -> [(String, Vec<SqlArg
     let episode = (
         0,
         EpisodeKey {
+            high_priority: false,
             id: "season-series-4000-5".into(),
             number: Some(5.0),
         },

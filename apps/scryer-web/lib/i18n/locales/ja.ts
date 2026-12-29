@@ -10390,6 +10390,10 @@ const ja: LocaleDictionary = {
     "エクスポート形式またはフィルターが無効です。",
   "missingInventory.cursorInvalid":
     "このページは無効になりました。最初のページに戻ってください。",
+  "missingInventory.priorityBatchSize":
+    "映画またはエピソードを1〜100件選択してください。",
+  "missingInventory.reviewFileInvalid":
+    "このファイルは映画の利用可能なコピーではありません。",
   "missingInventory.scopeNotFound":
     "タイトルまたはコレクションが見つかりませんでした。",
   "wanted.tabWanted": "ウォンテッド項目",

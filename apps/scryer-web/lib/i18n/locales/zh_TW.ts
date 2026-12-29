@@ -6939,6 +6939,8 @@ const zh_TW: LocaleDictionary = {
   "missingInventory.exportFailed": "無法完成匯出。",
   "missingInventory.exportInvalid": "匯出格式或篩選條件無效。",
   "missingInventory.cursorInvalid": "此頁已失效，請返回第一頁。",
+  "missingInventory.priorityBatchSize": "請選取 1 至 100 部電影或集數。",
+  "missingInventory.reviewFileInvalid": "這個檔案不是該電影的可用副本。",
   "missingInventory.scopeNotFound": "找不到該作品或收藏集。",
   "wanted.tabWanted": "想要的專案",
   "wanted.tabCutoff": "未達閾值",

@@ -6746,6 +6746,10 @@ enum DomainEventTypeValue {
 	"""
 	TITLE_REMATCHED
 	"""
+	An operator changed or cleared a decision on a movie copy.
+	"""
+	MOVIE_FILE_REVIEW_CHANGED
+	"""
 	A title completed a root move or library transfer.
 	"""
 	TITLE_MOVED
@@ -25357,11 +25361,39 @@ type MetadataSeriesPayload {
 }
 
 """
+Editorial priority for a missing inventory item.
+"""
+enum MissingInventoryPriority {
+	"""
+	Follow the normal catalog order after high-priority items.
+	"""
+	NORMAL
+	"""
+	Show this item before normal-priority items.
+	"""
+	HIGH
+}
+
+"""
+Canonical movie or episode whose editorial priority should change.
+"""
+input MissingInventoryPriorityTargetInput {
+	"""
+	Movie ID, or the ID of the title that owns the episode.
+	"""
+	titleId: ID!
+	"""
+	Episode ID. Omit this for a movie.
+	"""
+	episodeId: ID
+}
+
+"""
 Gaps found in one title.
 """
 type MissingLibraryCounts {
 	"""
-	Movies without a live file.
+	Movies without a live copy that counts toward presence.
 	"""
 	movies: Int!
 	"""
@@ -25402,6 +25434,10 @@ type MissingLibraryEpisode {
 	Kind of episode.
 	"""
 	episodeType: EpisodeTypeValue!
+	"""
+	Editorial priority of this episode.
+	"""
+	priority: MissingInventoryPriority!
 }
 
 """
@@ -25409,7 +25445,7 @@ One page of missing episodes.
 """
 type MissingLibraryEpisodePage {
 	"""
-	Episodes in catalog order.
+	High-priority episodes first, in catalog order within each priority.
 	"""
 	items: [MissingLibraryEpisode!]!
 	"""
@@ -25559,6 +25595,10 @@ type MissingLibraryTitle {
 	"""
 	facet: MediaFacetValue!
 	"""
+	High for a prioritized movie or when a matching missing episode is prioritized.
+	"""
+	priority: MissingInventoryPriority!
+	"""
 	Gaps in this title that match the inventory filter.
 	"""
 	counts: MissingLibraryCounts!
@@ -25569,7 +25609,7 @@ One page of titles with gaps.
 """
 type MissingLibraryTitlePage {
 	"""
-	Titles in catalog order.
+	High-priority titles first, in catalog order within each priority.
 	"""
 	items: [MissingLibraryTitle!]!
 	"""
@@ -25595,7 +25635,7 @@ type MissingLibraryTotals {
 	"""
 	titles: Int!
 	"""
-	Movies without a live file.
+	Movies without a live copy that counts toward presence.
 	"""
 	movies: Int!
 	"""
@@ -25606,6 +25646,52 @@ type MissingLibraryTotals {
 	Seasons whose aired episodes are all missing.
 	"""
 	wholeSeasons: Int!
+}
+
+"""
+An editorial decision recorded for a movie copy.
+"""
+type MissingMovieFileReview {
+	"""
+	Canonical file ID, retained after the file leaves the catalog.
+	"""
+	fileId: ID!
+	"""
+	Decision recorded for this copy.
+	"""
+	reason: MissingMovieFileReviewReason!
+	"""
+	Whether this live copy is a priority for replacement.
+	"""
+	replacementPriority: Boolean!
+}
+
+"""
+One page of current decisions recorded for a movie.
+"""
+type MissingMovieFileReviewPage {
+	"""
+	Decisions from most recent to oldest.
+	"""
+	items: [MissingMovieFileReview!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+}
+
+"""
+Operator decision about a specific copy of a movie.
+"""
+enum MissingMovieFileReviewReason {
+	"""
+	The copy is incomplete and is a priority for replacement. It still counts as present.
+	"""
+	CUT_CONFIRMED
+	"""
+	The copy is a cinema recording and does not count toward movie presence.
+	"""
+	CAM_REJECTED
 }
 
 """
@@ -30323,6 +30409,38 @@ type MutationRoot {
 	Remove every entry from the signed-in user's toast history.
 	"""
 	clearToastHistory: ToastHistory!
+	"""
+	Set editorial priority for up to 100 movies or episodes. Returns the number changed.
+	Changing a title's identification clears its priorities and keeps its copy decisions.
+	"""
+	setMissingInventoryPriority(
+		"""
+		Between 1 and 100 movie or episode targets.
+		"""
+		targets: [MissingInventoryPriorityTargetInput!]!,
+		"""
+		High to prioritize, or normal to clear the priority.
+		"""
+		priority: MissingInventoryPriority!
+	): Int!
+	"""
+	Save or clear an editorial decision on one movie copy. Returns whether it changed.
+	A decision follows the same file ID on reassignment and applies to a live copy only when its size matches the recorded size.
+	"""
+	setMissingMovieFileReview(
+		"""
+		Movie that owns or owned the copy.
+		"""
+		titleId: ID!,
+		"""
+		Canonical file ID of the copy.
+		"""
+		fileId: ID!,
+		"""
+		Decision to save. Null clears the decision, even after catalog removal.
+		"""
+		reason: MissingMovieFileReviewReason
+	): Boolean!
 	"""
 	Create a source and an inactive native indexer.
 	"""
@@ -36959,7 +37077,7 @@ type QueryRoot {
 		after: String
 	): DurationSuspectPagePayload!
 	"""
-	List catalog titles with absent movies or aired episodes in catalog order.
+	List catalog titles with absent movies or aired episodes, high priority first.
 	Episodes without a collection are excluded.
 	"""
 	missingLibraryTitles(
@@ -37023,6 +37141,24 @@ type QueryRoot {
 		"""
 		after: String
 	): MissingLibraryEpisodePage!
+	"""
+	List current copy decisions, including removed CAM copies while the movie is missing.
+	A confirmed cut is listed only while the copy is live in the catalog.
+	"""
+	missingLibraryMovieFileReviews(
+		"""
+		Canonical ID of the movie.
+		"""
+		titleId: ID!,
+		"""
+		Page size, clamped to 1 through 100.
+		"""
+		first: Int! = 50,
+		"""
+		Cursor of the previous page.
+		"""
+		after: String
+	): MissingMovieFileReviewPage!
 	"""
 	List acquisition sources in preference order.
 	"""

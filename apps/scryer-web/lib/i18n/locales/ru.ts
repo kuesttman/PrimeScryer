@@ -4327,6 +4327,10 @@ const ru: LocaleDictionary = {
   "missingInventory.exportInvalid": "Недопустимый формат экспорта или фильтр.",
   "missingInventory.cursorInvalid":
     "Страница больше недействительна. Вернитесь на первую страницу.",
+  "missingInventory.priorityBatchSize":
+    "Выберите от 1 до 100 фильмов или эпизодов.",
+  "missingInventory.reviewFileInvalid":
+    "Этот файл не является доступной копией фильма.",
   "missingInventory.scopeNotFound": "Название или коллекция не найдены.",
   "wanted.tabWanted": "Разыскиваемые элементы",
   "wanted.tabCutoff": "Порог качества не достигнут",

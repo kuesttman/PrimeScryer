@@ -10441,6 +10441,10 @@ const nl: LocaleDictionary = {
     "De exportindeling of het filter is ongeldig.",
   "missingInventory.cursorInvalid":
     "Deze pagina is niet meer geldig. Ga terug naar de eerste pagina.",
+  "missingInventory.priorityBatchSize":
+    "Selecteer 1 tot 100 films of afleveringen.",
+  "missingInventory.reviewFileInvalid":
+    "Dit bestand is geen beschikbare kopie van de film.",
   "missingInventory.scopeNotFound": "De titel of verzameling is niet gevonden.",
   "wanted.tabWanted": "Gewenste items",
   "wanted.tabCutoff": "Cutoff niet bereikt",

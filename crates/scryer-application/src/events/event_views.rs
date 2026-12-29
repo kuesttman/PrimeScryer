@@ -35,6 +35,15 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
             ActivitySeverity::Info,
             format!("Updated '{}'.", data.title.title_name),
         ),
+        DomainEventPayload::MovieFileReviewChanged(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Info,
+            if data.reason.is_some() {
+                format!("Reviewed a movie copy of '{}'.", data.title_name)
+            } else {
+                format!("Cleared a movie copy review of '{}'.", data.title_name)
+            },
+        ),
         DomainEventPayload::TitleRematched(data) => (
             ActivityKind::TitleUpdated,
             ActivitySeverity::Info,
@@ -1225,7 +1234,9 @@ pub(crate) fn history_event_from_domain_event(event: &DomainEvent) -> Option<His
     let event_type = match &event.payload {
         DomainEventPayload::TitleAdded(_) => EventType::TitleAdded,
         DomainEventPayload::TitleUpdated(_) => EventType::TitleUpdated,
-        DomainEventPayload::TitleRematched(_) => EventType::TitleUpdated,
+        DomainEventPayload::TitleRematched(_) | DomainEventPayload::MovieFileReviewChanged(_) => {
+            EventType::TitleUpdated
+        }
         DomainEventPayload::MediaFileReassigned(_) => EventType::TitleUpdated,
         DomainEventPayload::FilmFileLinked(_)
         | DomainEventPayload::FilmFileLinkBroken(_)

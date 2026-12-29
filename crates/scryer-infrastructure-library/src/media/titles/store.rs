@@ -869,6 +869,11 @@ impl TitleStore {
                         std::slice::from_ref(&id),
                     )
                     .await?;
+                crate::media::search::missing_inventory::editorial::remove_title_editorial(
+                    tx,
+                    std::slice::from_ref(&id),
+                )
+                .await?;
                 let rows = SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM titles WHERE id = {}",
@@ -4172,6 +4177,13 @@ impl TitleRepository for TitleStore {
                 crate::media::title_content_ratings::clear_title_content_ratings_tx(tx, &title.id)
                     .await?;
                 crate::media::title_awards::clear_title_awards_tx(tx, &title.id).await?;
+                // A priority belongs to the old identification. A rematch
+                // with the same local title ID starts with normal priority.
+                tx.execute(
+                    "DELETE FROM ps_missing_priorities WHERE title_id = {}",
+                    &[SqlArg::Text(title.id.clone())],
+                )
+                .await?;
                 // Frozen layout seasons belong to the old match's entries.
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -4403,6 +4415,9 @@ impl TitleRepository for TitleStore {
                             &args,
                         )
                         .await?;
+                        crate::media::search::missing_inventory::editorial::remove_title_editorial(
+                            tx, chunk,
+                        ).await?;
                         let rows = SqlRuntime::execute(
                             SqlExec::Tx(tx),
                             &format!("DELETE FROM titles WHERE id IN ({placeholders})"),
@@ -10730,6 +10745,8 @@ mod tests {
             "CREATE TABLE media_files (id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
             "CREATE TABLE ps_media_file_release (media_file_id TEXT PRIMARY KEY)",
             "CREATE TABLE ps_file_tag_assignments (file_id TEXT PRIMARY KEY)",
+            "CREATE TABLE ps_missing_priorities (scope_key TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
+            "CREATE TABLE ps_missing_movie_file_reviews (file_id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
         ] {
             sqlx::query(table)
                 .execute(&pool)

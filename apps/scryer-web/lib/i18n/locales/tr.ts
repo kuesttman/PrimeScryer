@@ -10311,6 +10311,10 @@ const tr: LocaleDictionary = {
   "missingInventory.exportInvalid": "Dışa aktarma biçimi veya filtre geçersiz.",
   "missingInventory.cursorInvalid":
     "Sayfa artık geçerli değil. İlk sayfaya dönün.",
+  "missingInventory.priorityBatchSize":
+    "1 ile 100 arasında film veya bölüm seçin.",
+  "missingInventory.reviewFileInvalid":
+    "Bu dosya, filmin kullanılabilir bir kopyası değil.",
   "missingInventory.scopeNotFound": "Başlık veya koleksiyon bulunamadı.",
   "wanted.tabWanted": "Aranan öğeler",
   "wanted.tabCutoff": "Kalite sınırına ulaşılmadı",

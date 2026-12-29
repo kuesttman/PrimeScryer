@@ -10485,6 +10485,10 @@ const de: LocaleDictionary = {
     "Das Exportformat oder der Filter ist ungültig.",
   "missingInventory.cursorInvalid":
     "Die Seite ist nicht mehr gültig. Kehre zur ersten Seite zurück.",
+  "missingInventory.priorityBatchSize":
+    "Wähle 1 bis 100 Filme oder Episoden aus.",
+  "missingInventory.reviewFileInvalid":
+    "Diese Datei ist keine verfügbare Kopie des Films.",
   "missingInventory.scopeNotFound":
     "Der Titel oder die Sammlung wurde nicht gefunden.",
   "wanted.tabWanted": "Gesuchte Elemente",

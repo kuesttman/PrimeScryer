@@ -12,6 +12,7 @@ use scryer_infrastructure_sql::domain_event_payload::encode_domain_event_payload
 use sqlx::sqlite::SqlitePoolOptions;
 
 mod bridge_cache;
+mod editorial;
 mod fuzzy_queue;
 
 const SOURCE: &str = "title-source";

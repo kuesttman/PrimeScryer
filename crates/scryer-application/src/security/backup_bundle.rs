@@ -442,6 +442,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_missing_priorities",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_missing_movie_file_reviews",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_file_batches",
         classification: BackupTableClassification::Export,
     },
@@ -2258,6 +2266,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_catalog_offer_downloads",
         references: &["ps_catalog_sources"],
         instants: &["requested_at", "closed_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_missing_priorities",
+        references: &[],
+        instants: &["updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_missing_movie_file_reviews",
+        references: &[],
+        instants: &["recorded_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_file_batches",

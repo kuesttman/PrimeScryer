@@ -10466,6 +10466,10 @@ const sr: LocaleDictionary = {
   "missingInventory.exportInvalid": "Формат извоза или филтер није важећи.",
   "missingInventory.cursorInvalid":
     "Stranica više nije važeća. Vratite se na prvu stranicu.",
+  "missingInventory.priorityBatchSize":
+    "Изаберите од 1 до 100 филмова или епизода.",
+  "missingInventory.reviewFileInvalid":
+    "Ова датотека није доступна копија филма.",
   "missingInventory.scopeNotFound": "Naslov ili kolekcija nisu pronađeni.",
   "wanted.tabWanted": "Тражене ставке",
   "wanted.tabCutoff": "Граница није достигнута",
