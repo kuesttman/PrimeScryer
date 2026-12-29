@@ -5,6 +5,7 @@ mod access;
 mod client;
 mod credential;
 mod resolve;
+mod write;
 
 use std::future::Future;
 use std::sync::{Arc, LazyLock, Mutex};
