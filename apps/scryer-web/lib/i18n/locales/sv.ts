@@ -17460,8 +17460,13 @@ const sv: LocaleDictionary = {
   "intake.execution.rebuild": "Skapa granskningen på nytt",
   "intake.execution.empty": "Det finns inga grupper att granska.",
   "intake.execution.archive": "Arkivera identisk kopia",
-  "intake.execution.publish": "Lägg till i biblioteket",
+  "intake.execution.publish": "Skulle läggas till i biblioteket",
   "intake.execution.keep": "Behåll på plats",
+  "intake.execution.countsIncludeBlocked":
+    "Totalerna inkluderar även blockerade objekt.",
+  "intake.execution.sourcePath": "I den inkommande mappen",
+  "intake.execution.unverifiedSurvivor":
+    "Föreslagen kopia att behålla (inte verifierad)",
   "intake.execution.survivor": "Kopia som behålls",
   "intake.execution.createFolder": "Mapp som kommer att skapas",
   "intake.execution.selectEligible": "Välj alla valbara grupper",

@@ -17136,8 +17136,13 @@ const tr: LocaleDictionary = {
   "intake.execution.rebuild": "İncelemeyi yeniden oluştur",
   "intake.execution.empty": "İncelenecek grup yok.",
   "intake.execution.archive": "Birebir kopyayı arşivle",
-  "intake.execution.publish": "Kitaplığa ekle",
+  "intake.execution.publish": "Kitaplığa eklenirdi",
   "intake.execution.keep": "Yerinde bırak",
+  "intake.execution.countsIncludeBlocked":
+    "Toplamlara engellenen öğeler de dahildir.",
+  "intake.execution.sourcePath": "Gelen dosya klasöründe",
+  "intake.execution.unverifiedSurvivor":
+    "Saklanması önerilen kopya (doğrulanmadı)",
   "intake.execution.survivor": "Yerinde kalacak kopya",
   "intake.execution.createFolder": "Oluşturulacak klasör",
   "intake.execution.selectEligible": "Uygun grupların tümünü seç",

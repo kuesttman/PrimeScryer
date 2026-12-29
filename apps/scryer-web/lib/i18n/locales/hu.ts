@@ -17455,8 +17455,13 @@ const hu: LocaleDictionary = {
   "intake.execution.rebuild": "Áttekintés újrakészítése",
   "intake.execution.empty": "Nincs áttekinthető csoport.",
   "intake.execution.archive": "Azonos másolat archiválása",
-  "intake.execution.publish": "Hozzáadás a könyvtárhoz",
+  "intake.execution.publish": "Bekerülne a könyvtárba",
   "intake.execution.keep": "Marad a helyén",
+  "intake.execution.countsIncludeBlocked":
+    "Az összesítések a blokkolt elemeket is tartalmazzák.",
+  "intake.execution.sourcePath": "A beérkező mappában",
+  "intake.execution.unverifiedSurvivor":
+    "Megtartásra javasolt másolat (nem ellenőrzött)",
   "intake.execution.survivor": "Megmaradó másolat",
   "intake.execution.createFolder": "Létrehozandó mappa",
   "intake.execution.selectEligible": "Minden kijelölhető csoport kijelölése",

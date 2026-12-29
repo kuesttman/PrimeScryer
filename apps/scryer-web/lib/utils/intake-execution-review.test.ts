@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { intakeExecutionItemsQuery } from "../graphql/intake.ts";
 import ptBR from "../i18n/locales/pt_BR.ts";
 import {
   applyExecutionSelection,
+  executionErrorMessage,
   executionErrorState,
   executionItemReason,
+  executionReviewButtonKey,
   executionReviewState,
   executionSelectionVariables,
+  executionStatusKey,
+  executionSurvivorLocation,
   shouldPollExecution,
   type ExecutionPreview,
 } from "./intake-execution-review.ts";
@@ -43,6 +48,99 @@ test("only preparation is polled, even after a transient read failure", () => {
   assert.equal(shouldPollExecution(building, 0, missing), false);
   assert.equal(shouldPollExecution(building, deadline), false);
   assert.equal(shouldPollExecution(preview, 0), false);
+});
+
+test("a ready review can be rebuilt while a building review cannot", () => {
+  assert.equal(
+    executionReviewButtonKey(executionReviewState(preview, 0), true),
+    "intake.execution.rebuild",
+  );
+  assert.equal(executionReviewButtonKey("BUILDING", true), null);
+});
+
+test("access refusals stop polling and replace preparation with a retry", () => {
+  const building = { ...preview, state: "BUILDING" as const };
+  for (const error of [
+    refusal("INTAKE_PLAN_ROUTE"),
+    refusal("INTAKE_BATCH_NOT_FOUND"),
+    {
+      graphQLErrors: [
+        {
+          extensions: {
+            code: "UNAUTHORIZED",
+            reason: "AUTHORIZATION_ACTION_PERMISSION_DENIED",
+          },
+        },
+      ],
+    },
+    { graphQLErrors: [{ extensions: { code: "AUTHENTICATION_REQUIRED" } }] },
+  ]) {
+    assert.equal(shouldPollExecution(building, 0, error), false);
+    const state = executionErrorState(error);
+    assert.equal(state, "blocked");
+    assert.equal(executionStatusKey(state), null);
+    assert.equal(executionReviewButtonKey(state, true), "label.retry");
+  }
+  assert.equal(
+    shouldPollExecution(building, 0, new Error("INTAKE_PLAN_ROUTE")),
+    true,
+  );
+});
+
+test("review items request the proposed copy's path for unverified survivors", () => {
+  assert.match(intakeExecutionItemsQuery, /proposedSurvivor\s*\{\s*path\s*\}/);
+});
+
+test("a proposed copy is shown as unverified only in the absence of proof", () => {
+  const item = {
+    survivorPath: null,
+    proposedSurvivor: { path: "Other/Proposed.mkv" },
+  };
+  const proposed = {
+    label: "intake.execution.unverifiedSurvivor",
+    path: "Other/Proposed.mkv",
+  };
+  assert.deepEqual(executionSurvivorLocation(item, "Drive"), proposed);
+  assert.deepEqual(
+    executionSurvivorLocation({ ...item, survivorPath: "" }, "Drive"),
+    proposed,
+  );
+  assert.deepEqual(
+    executionSurvivorLocation(
+      { ...item, survivorPath: "Library/Verified.mkv" },
+      "Drive",
+    ),
+    {
+      label: "intake.execution.survivor",
+      path: "Library/Verified.mkv",
+      root: "Drive",
+    },
+  );
+  assert.equal(
+    executionSurvivorLocation({ ...item, proposedSurvivor: null }),
+    null,
+  );
+});
+
+test("the selection mutation uses a save fallback and preserves coded errors", () => {
+  const translate = (key: string) => {
+    assert.ok(Object.hasOwn(ptBR, key), key);
+    return ptBR[key as keyof typeof ptBR];
+  };
+  const save = "error.fallback.failedToSave";
+  assert.equal(executionErrorMessage(undefined, translate, save), ptBR[save]);
+  assert.equal(
+    executionErrorMessage(undefined, translate),
+    ptBR["status.failedToLoad"],
+  );
+  assert.equal(
+    executionErrorMessage(
+      refusal("INTAKE_EXEC_SELECTION_STALE"),
+      translate,
+      save,
+    ),
+    ptBR["intake.refusal.execSelectionStale"],
+  );
 });
 
 test("selection targets IDs or all eligible groups with the current version", () => {

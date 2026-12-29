@@ -17417,8 +17417,13 @@ const sr: LocaleDictionary = {
   "intake.execution.rebuild": "Ponovo pripremi pregled",
   "intake.execution.empty": "Nema grupa za pregled.",
   "intake.execution.archive": "Arhiviraj istovetnu kopiju",
-  "intake.execution.publish": "Dodaj u biblioteku",
+  "intake.execution.publish": "Dodalo bi se u biblioteku",
   "intake.execution.keep": "Ostavi na mestu",
+  "intake.execution.countsIncludeBlocked":
+    "Ukupni brojevi obuhvataju i blokirane stavke.",
+  "intake.execution.sourcePath": "U ulaznoj fascikli",
+  "intake.execution.unverifiedSurvivor":
+    "Kopija predložena za zadržavanje (neproverena)",
   "intake.execution.survivor": "Kopija koja ostaje",
   "intake.execution.createFolder": "Fascikla koja će biti napravljena",
   "intake.execution.selectEligible": "Izaberi sve dostupne grupe",

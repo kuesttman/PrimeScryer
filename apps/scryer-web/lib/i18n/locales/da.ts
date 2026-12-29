@@ -17404,8 +17404,13 @@ const da: LocaleDictionary = {
   "intake.execution.rebuild": "Opret gennemgang igen",
   "intake.execution.empty": "Der er ingen grupper at gennemgå.",
   "intake.execution.archive": "Arkivér identisk kopi",
-  "intake.execution.publish": "Føj til biblioteket",
+  "intake.execution.publish": "Ville blive føjet til biblioteket",
   "intake.execution.keep": "Behold på samme sted",
+  "intake.execution.countsIncludeBlocked":
+    "Totalerne omfatter også blokerede elementer.",
+  "intake.execution.sourcePath": "I indgangsmappen",
+  "intake.execution.unverifiedSurvivor":
+    "Foreslået kopi til bevaring (ikke verificeret)",
   "intake.execution.survivor": "Kopi, der bliver liggende",
   "intake.execution.createFolder": "Mappe, der oprettes",
   "intake.execution.selectEligible": "Vælg alle mulige grupper",

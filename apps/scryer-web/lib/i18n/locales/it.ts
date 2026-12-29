@@ -17660,8 +17660,13 @@ const it: LocaleDictionary = {
   "intake.execution.rebuild": "Ricrea revisione",
   "intake.execution.empty": "Non ci sono gruppi da rivedere.",
   "intake.execution.archive": "Archivia copia identica",
-  "intake.execution.publish": "Aggiungi alla libreria",
+  "intake.execution.publish": "Verrebbe aggiunto alla libreria",
   "intake.execution.keep": "Lascia al suo posto",
+  "intake.execution.countsIncludeBlocked":
+    "I totali includono gli elementi bloccati.",
+  "intake.execution.sourcePath": "Nella cartella in arrivo",
+  "intake.execution.unverifiedSurvivor":
+    "Copia proposta da conservare (non verificata)",
   "intake.execution.survivor": "Copia conservata",
   "intake.execution.createFolder": "Cartella da creare",
   "intake.execution.selectEligible": "Seleziona tutti i gruppi idonei",

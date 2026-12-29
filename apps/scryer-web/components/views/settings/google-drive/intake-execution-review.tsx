@@ -13,6 +13,7 @@ import { settleDriveAction, type DriveRoot } from "@/lib/utils/drive";
 import {
   executionErrorMessage,
   executionErrorState,
+  executionReviewButtonKey,
   executionReviewState,
   executionStatusKey,
   shouldPollExecution,
@@ -46,6 +47,7 @@ export function IntakeExecutionReview({
   const client = useClient();
   const id = React.useId();
   const heading = React.useRef<HTMLHeadingElement>(null);
+  const results = React.useRef<HTMLDivElement>(null);
   const requestId = React.useRef<string | null>(null);
   const [guard] = React.useState(createIntakeRequestGuard);
   const [preview, setPreview] = React.useState<ExecutionPreview | null>(null);
@@ -55,16 +57,25 @@ export function IntakeExecutionReview({
     null,
   );
 
+  const focusHeadingFromResults = React.useCallback(() => {
+    if (results.current?.contains(document.activeElement)) {
+      heading.current?.focus();
+    }
+  }, []);
+
   React.useEffect(() => () => guard.invalidate(), [guard]);
   React.useEffect(() => {
     if (!preview) return;
     const { id, expiresAt } = preview;
     const timer = window.setTimeout(
-      () => setDeadlineReached(id),
+      () => {
+        focusHeadingFromResults();
+        setDeadlineReached(id);
+      },
       Math.max(0, Date.parse(expiresAt) - Date.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [preview]);
+  }, [focusHeadingFromResults, preview]);
 
   const readPreview = React.useCallback(
     async (previewId: string) => {
@@ -137,21 +148,48 @@ export function IntakeExecutionReview({
     if (result.value.state === "BUILDING") poller.restart();
   }
 
-  const acceptUnavailable = React.useCallback((cause: unknown) => {
-    const unavailable = executionErrorState(cause);
-    if (unavailable === "STALE" || unavailable === "expired")
-      setError({ value: cause });
-  }, []);
+  const acceptUnavailable = React.useCallback(
+    (cause: unknown) => {
+      const unavailable = executionErrorState(cause);
+      if (unavailable === "STALE" || unavailable === "expired") {
+        focusHeadingFromResults();
+        setError({ value: cause });
+      }
+    },
+    [focusHeadingFromResults],
+  );
+
+  function updatePreview(next: ExecutionPreview) {
+    if (executionReviewState(next, Date.now()) !== "READY") {
+      focusHeadingFromResults();
+    }
+    setPreview(next);
+  }
+
+  function retry() {
+    if (preview?.state === "BUILDING" && state === "blocked") {
+      heading.current?.focus();
+      setError(null);
+      poller.restart();
+      return;
+    }
+    void start();
+  }
 
   const problem = executionErrorState(error?.value);
+  const reviewState = executionReviewState(
+    preview,
+    preview && preview.id === deadlineReached ? Infinity : 0,
+  );
   const state =
-    problem === "STALE" || problem === "expired"
+    problem === "STALE" ||
+    problem === "expired" ||
+    (problem === "blocked" && reviewState !== "expired")
       ? problem
-      : executionReviewState(
-          preview,
-          preview && preview.id === deadlineReached ? Infinity : 0,
-        );
-  const status = executionStatusKey(starting ? "BUILDING" : state);
+      : reviewState;
+  const displayedState = starting ? "BUILDING" : state;
+  const status = executionStatusKey(displayedState);
+  const buttonKey = executionReviewButtonKey(displayedState, !!preview);
   const reason = preview?.reason && intakeReasonKey(preview.reason);
   const planChanged = [
     "INTAKE_PLAN_VERSION",
@@ -182,29 +220,25 @@ export function IntakeExecutionReview({
           {executionErrorMessage(error.value, t)}
         </p>
       ) : null}
-      {!starting && state !== "BUILDING" && state !== "READY" ? (
+      {buttonKey ? (
         <Button
           type="button"
           size="sm"
           variant="outline"
-          onClick={planChanged ? onPlanRefresh : () => void start()}
+          onClick={planChanged ? onPlanRefresh : retry}
         >
-          {t(
-            planChanged
-              ? "label.refresh"
-              : preview
-                ? "intake.execution.rebuild"
-                : "intake.execution.review",
-          )}
+          {t(planChanged ? "label.refresh" : buttonKey)}
         </Button>
       ) : null}
       {preview && !starting && state === "READY" ? (
         <IntakeExecutionResults
           key={preview.id}
+          ref={results}
           preview={preview}
           readPreview={readPreview}
-          onPreview={setPreview}
+          onPreview={updatePreview}
           onUnavailable={acceptUnavailable}
+          onPageChange={focusHeadingFromResults}
           sourceFolder={sourceFolder}
           sourceDrive={sourceDrive}
           roots={roots}

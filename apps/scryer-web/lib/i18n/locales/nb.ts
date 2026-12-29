@@ -17441,8 +17441,13 @@ const nb: LocaleDictionary = {
   "intake.execution.rebuild": "Opprett gjennomgangen på nytt",
   "intake.execution.empty": "Det er ingen grupper å gjennomgå.",
   "intake.execution.archive": "Arkiver identisk kopi",
-  "intake.execution.publish": "Legg til i biblioteket",
+  "intake.execution.publish": "Ville blitt lagt til i biblioteket",
   "intake.execution.keep": "Behold på samme sted",
+  "intake.execution.countsIncludeBlocked":
+    "Totalene inkluderer også blokkerte elementer.",
+  "intake.execution.sourcePath": "I inngangsmappen",
+  "intake.execution.unverifiedSurvivor":
+    "Foreslått kopi som skal beholdes (ikke verifisert)",
   "intake.execution.survivor": "Kopi som blir liggende",
   "intake.execution.createFolder": "Mappe som opprettes",
   "intake.execution.selectEligible": "Velg alle grupper som kan velges",

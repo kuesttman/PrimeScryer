@@ -17415,8 +17415,12 @@ const ja: LocaleDictionary = {
   "intake.execution.rebuild": "確認を作り直す",
   "intake.execution.empty": "確認するグループはありません。",
   "intake.execution.archive": "同一のコピーをアーカイブ",
-  "intake.execution.publish": "ライブラリに追加",
+  "intake.execution.publish": "ライブラリに追加される予定（条件を満たす場合）",
   "intake.execution.keep": "現在の場所に残す",
+  "intake.execution.countsIncludeBlocked":
+    "合計にはブロックされた項目も含まれます。",
+  "intake.execution.sourcePath": "受け入れフォルダ内",
+  "intake.execution.unverifiedSurvivor": "残す候補のコピー（未確認）",
   "intake.execution.survivor": "残すコピー",
   "intake.execution.createFolder": "作成予定のフォルダー",
   "intake.execution.selectEligible": "選択可能なグループをすべて選択",

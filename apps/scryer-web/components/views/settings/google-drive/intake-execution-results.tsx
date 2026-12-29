@@ -19,6 +19,7 @@ import {
   executionItemReason,
   executionReviewState,
   executionSelectionVariables,
+  executionSurvivorLocation,
   type ExecutionAction,
   type ExecutionGroup,
   type ExecutionItem,
@@ -42,7 +43,7 @@ const actions = {
   PUBLISH: {
     key: "intake.execution.publish",
     symbol: "move",
-    tone: "positive",
+    tone: "info",
   },
   KEEP: { key: "intake.execution.keep", symbol: "dash", tone: "neutral" },
 } as const;
@@ -79,9 +80,13 @@ function useReviewPage<T>(
     number: cursors.length,
     paged: paged || Boolean(page?.nextCursor),
     reload: () => retry(network),
-    previous: () => setCursors(cursors.slice(0, -1)),
+    previous: () => {
+      scope.onPageChange();
+      setCursors(cursors.slice(0, -1));
+    },
     next: () => {
       if (page?.nextCursor) {
+        scope.onPageChange();
         setPaged(true);
         setCursors([...cursors, page.nextCursor]);
       }
@@ -147,7 +152,15 @@ function PageButton({
   );
 }
 
-function ReviewError({ error, retry }: { error: unknown; retry?: () => void }) {
+function ReviewError({
+  error,
+  retry,
+  fallbackKey,
+}: {
+  error: unknown;
+  retry?: () => void;
+  fallbackKey?: string;
+}) {
   const t = useTranslate();
   return (
     <div className="space-y-2">
@@ -155,7 +168,7 @@ function ReviewError({ error, retry }: { error: unknown; retry?: () => void }) {
         role="alert"
         className="wrap-anywhere text-sm text-[var(--scry-danger-text)]"
       >
-        {executionErrorMessage(error, t)}
+        {executionErrorMessage(error, t, fallbackKey)}
       </p>
       {retry ? (
         <PageButton onClick={retry}>{t("label.retry")}</PageButton>
@@ -172,9 +185,8 @@ function ActionTag({ action }: { action: ExecutionAction }) {
 
 function fileLocation(path: string, root?: string) {
   const slash = path.lastIndexOf("/");
-  const folder = [root, path.slice(0, Math.max(0, slash))]
-    .filter(Boolean)
-    .join("/");
+  const parent = slash === 0 ? "/" : path.slice(0, Math.max(0, slash));
+  const folder = [root, parent].filter(Boolean).join("/");
   return { name: path.slice(slash + 1), folder };
 }
 
@@ -187,6 +199,7 @@ type Locations = {
 type ReviewScope = Locations & {
   previewId: string;
   onUnavailable: OnUnavailable;
+  onPageChange: () => void;
 };
 
 function ReviewFile({
@@ -200,37 +213,37 @@ function ReviewFile({
   const root =
     item.proposedDestination &&
     rootsById.get(item.proposedDestination.driveFolderId);
-  const stays = item.action === "KEEP";
-  const target = stays ? item.sourcePath : item.destinationPath;
   const libraryFolder = root
     ? `${root.driveName}/${root.folderName}`
     : undefined;
-  const targetRoot = {
-    KEEP: sourceFolder,
-    ARCHIVE_IDENTICAL: sourceDrive,
-    PUBLISH: libraryFolder,
-  }[item.action];
-  const paths = [
-    { label: "rename.currentPath", path: item.sourcePath, root: sourceFolder },
-    { label: "rename.proposedPath", path: target, root: targetRoot },
+  const paths: { label: string; path: string | null; root?: string }[] = [
+    {
+      label: "intake.execution.sourcePath",
+      path: item.sourcePath,
+      root: sourceFolder,
+    },
   ];
-  if (item.survivorPath) {
+  if (item.action !== "KEEP") {
     paths.push({
-      label: "intake.execution.survivor",
-      path: item.survivorPath,
-      root: sourceDrive,
+      label: "rename.proposedPath",
+      path: item.destinationPath,
+      root: item.action === "ARCHIVE_IDENTICAL" ? sourceDrive : libraryFolder,
     });
+    const survivor = executionSurvivorLocation(item, sourceDrive);
+    if (survivor) paths.push(survivor);
   }
-  const newFolders = item.folders.flatMap((segment, index, folders) =>
-    segment.id === null
-      ? [
-          folders
-            .slice(0, index + 1)
-            .map((folder) => folder.name)
-            .join("/"),
-        ]
-      : [],
-  );
+  const newFolders = blocked
+    ? []
+    : item.folders.flatMap((segment, index, folders) =>
+        segment.id === null
+          ? [
+              folders
+                .slice(0, index + 1)
+                .map((folder) => folder.name)
+                .join("/"),
+            ]
+          : [],
+      );
   return (
     <li className="min-w-0 space-y-2 rounded-md border p-3">
       <div className="flex flex-wrap gap-2">
@@ -353,18 +366,22 @@ function ReviewGroup({
 }
 
 export function IntakeExecutionResults({
+  ref,
   preview,
   readPreview,
   onPreview,
   onUnavailable,
+  onPageChange,
   roots,
   sourceFolder,
   sourceDrive,
 }: {
+  ref: React.Ref<HTMLDivElement>;
   preview: ExecutionPreview;
   readPreview: (id: string) => Promise<ExecutionPreview>;
   onPreview: (next: ExecutionPreview) => void;
   onUnavailable: OnUnavailable;
+  onPageChange: () => void;
   roots: DriveRoot[];
   sourceFolder: string;
   sourceDrive?: string;
@@ -387,9 +404,10 @@ export function IntakeExecutionResults({
       sourceFolder,
       sourceDrive,
       onUnavailable,
+      onPageChange,
       rootsById: new Map(roots.map((root) => [root.folderId, root])),
     }),
-    [onUnavailable, preview.id, roots, sourceDrive, sourceFolder],
+    [onPageChange, onUnavailable, preview.id, roots, sourceDrive, sourceFolder],
   );
   const groups = useReviewPage<ExecutionGroup>(
     intakeExecutionGroupsQuery,
@@ -490,22 +508,27 @@ export function IntakeExecutionResults({
       : syncState && notice.done;
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div ref={ref} className="min-w-0 space-y-3">
       {totals.error ? (
         <ReviewError error={totals.error} retry={() => retryTotals(network)} />
       ) : totals.data ? (
-        <dl className="grid gap-2 sm:grid-cols-3">
-          {(Object.keys(actions) as ExecutionAction[]).map((action) => (
-            <div key={action} className="min-w-0 rounded-md border p-2">
-              <dt>
-                <ActionTag action={action} />
-              </dt>
-              <dd className="mt-1 text-lg font-semibold tabular-nums">
-                {(counts.get(action) ?? 0).toLocaleString()}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="space-y-1">
+          <dl className="grid gap-2 sm:grid-cols-3">
+            {(Object.keys(actions) as ExecutionAction[]).map((action) => (
+              <div key={action} className="min-w-0 rounded-md border p-2">
+                <dt>
+                  <ActionTag action={action} />
+                </dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums">
+                  {(counts.get(action) ?? 0).toLocaleString()}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-sm text-muted-foreground">
+            {t("intake.execution.countsIncludeBlocked")}
+          </p>
+        </div>
       ) : (
         <p className="text-sm text-muted-foreground">{t("label.loading")}</p>
       )}
@@ -536,6 +559,7 @@ export function IntakeExecutionResults({
         <ReviewError
           error={selectionError.value}
           retry={needsSync && !busy ? sync : undefined}
+          fallbackKey={needsSync ? undefined : "error.fallback.failedToSave"}
         />
       ) : null}
       <ul className="space-y-2" aria-busy={groups.loading || busy}>

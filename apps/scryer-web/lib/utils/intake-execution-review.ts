@@ -1,5 +1,6 @@
 import {
   graphQlErrorExtension,
+  hasGraphQlErrorCode,
   userFacingGraphQlErrorMessage,
   type ErrorTranslate,
 } from "../graphql/error-message.ts";
@@ -27,6 +28,7 @@ export type ExecutionItem = {
   proposedDestination: { driveFolderId: string } | null;
   folders: { name: string; id: string | null }[];
   survivorPath: string | null;
+  proposedSurvivor: { path: string } | null;
   reason: string | null;
 };
 export type ExecutionSelection = { groupId?: string; selected: boolean };
@@ -41,9 +43,9 @@ export function executionReviewState(
   return empty && preview.state === "READY" ? "empty" : preview.state;
 }
 
-export function executionStatusKey(
-  state: ReturnType<typeof executionReviewState>,
-) {
+type ExecutionReviewState = ReturnType<typeof executionReviewState> | "blocked";
+
+export function executionStatusKey(state: ExecutionReviewState) {
   return {
     idle: null,
     BUILDING: "intake.execution.preparing",
@@ -52,11 +54,31 @@ export function executionStatusKey(
     FAILED: "intake.execution.failed",
     empty: "intake.execution.empty",
     expired: "intake.execution.expired",
+    blocked: null,
   }[state];
 }
 
+export function executionReviewButtonKey(
+  state: ExecutionReviewState,
+  hasPreview: boolean,
+) {
+  if (state === "BUILDING") return null;
+  if (state === "blocked") return "label.retry";
+  return hasPreview ? "intake.execution.rebuild" : "intake.execution.review";
+}
+
 export function executionErrorState(error: unknown) {
+  if (
+    hasGraphQlErrorCode(error, "UNAUTHORIZED") ||
+    hasGraphQlErrorCode(error, "AUTHENTICATION_REQUIRED") ||
+    hasGraphQlErrorCode(error, "REAUTHENTICATION_REQUIRED")
+  ) {
+    return "blocked";
+  }
   switch (graphQlErrorExtension(error, "VALIDATION_ERROR", "reason")) {
+    case "INTAKE_PLAN_ROUTE":
+    case "INTAKE_BATCH_NOT_FOUND":
+      return "blocked";
     case "INTAKE_EXEC_REVIEW_NOT_FOUND":
       return "expired";
     case "INTAKE_EXEC_REVIEW_STALE":
@@ -114,10 +136,31 @@ export function executionItemReason(
   };
 }
 
-export function executionErrorMessage(error: unknown, t: ErrorTranslate) {
+export function executionSurvivorLocation(
+  item: Pick<ExecutionItem, "survivorPath" | "proposedSurvivor">,
+  sourceDrive?: string,
+) {
+  if (item.survivorPath) {
+    return {
+      label: "intake.execution.survivor",
+      path: item.survivorPath,
+      root: sourceDrive,
+    };
+  }
+  return item.proposedSurvivor?.path
+    ? {
+        label: "intake.execution.unverifiedSurvivor",
+        path: item.proposedSurvivor.path,
+      }
+    : null;
+}
+
+export function executionErrorMessage(
+  error: unknown,
+  t: ErrorTranslate,
+  fallbackKey = "status.failedToLoad",
+) {
   const reason = graphQlErrorExtension(error, "VALIDATION_ERROR", "reason");
   const key = reason && intakeReasonKey(reason);
-  return key
-    ? t(key)
-    : userFacingGraphQlErrorMessage(error, t("status.failedToLoad"), t);
+  return key ? t(key) : userFacingGraphQlErrorMessage(error, t(fallbackKey), t);
 }

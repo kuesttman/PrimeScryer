@@ -17368,8 +17368,13 @@ const fi: LocaleDictionary = {
   "intake.execution.rebuild": "Luo tarkistus uudelleen",
   "intake.execution.empty": "Tarkistettavia ryhmiä ei ole.",
   "intake.execution.archive": "Arkistoi identtinen kopio",
-  "intake.execution.publish": "Lisää kirjastoon",
+  "intake.execution.publish": "Lisättäisiin kirjastoon",
   "intake.execution.keep": "Säilytä nykyisessä sijainnissa",
+  "intake.execution.countsIncludeBlocked":
+    "Luvuissa ovat mukana myös estetyt kohteet.",
+  "intake.execution.sourcePath": "Saapuvien kansiossa",
+  "intake.execution.unverifiedSurvivor":
+    "Säilytettäväksi ehdotettu kopio (vahvistamaton)",
   "intake.execution.survivor": "Säilytettävä kopio",
   "intake.execution.createFolder": "Luotava kansio",
   "intake.execution.selectEligible":

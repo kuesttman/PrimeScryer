@@ -17596,8 +17596,13 @@ const pt_BR: LocaleDictionary = {
   "intake.execution.rebuild": "Refazer revisão",
   "intake.execution.empty": "Não há grupos para revisar.",
   "intake.execution.archive": "Arquivar cópia igual",
-  "intake.execution.publish": "Entra na biblioteca",
+  "intake.execution.publish": "Entraria na biblioteca",
   "intake.execution.keep": "Fica onde está",
+  "intake.execution.countsIncludeBlocked":
+    "Os totais incluem itens bloqueados.",
+  "intake.execution.sourcePath": "Na pasta de entrada",
+  "intake.execution.unverifiedSurvivor":
+    "Cópia proposta para ficar (não comprovada)",
   "intake.execution.survivor": "Cópia que fica",
   "intake.execution.createFolder": "Pasta que será criada",
   "intake.execution.selectEligible": "Selecionar todos os elegíveis",

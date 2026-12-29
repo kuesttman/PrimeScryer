@@ -17444,8 +17444,13 @@ const uk: LocaleDictionary = {
   "intake.execution.rebuild": "Створити перегляд заново",
   "intake.execution.empty": "Немає груп для перегляду.",
   "intake.execution.archive": "Архівувати ідентичну копію",
-  "intake.execution.publish": "Додати до медіатеки",
+  "intake.execution.publish": "Було б додано до медіатеки",
   "intake.execution.keep": "Залишити на місці",
+  "intake.execution.countsIncludeBlocked":
+    "Підсумки враховують і заблоковані елементи.",
+  "intake.execution.sourcePath": "У вхідній папці",
+  "intake.execution.unverifiedSurvivor":
+    "Копія, запропонована для збереження (не перевірена)",
   "intake.execution.survivor": "Копія, що залишиться",
   "intake.execution.createFolder": "Тека, яку буде створено",
   "intake.execution.selectEligible": "Вибрати всі доступні групи",

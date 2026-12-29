@@ -17575,8 +17575,14 @@ const ru: LocaleDictionary = {
   "intake.execution.rebuild": "Подготовить проверку заново",
   "intake.execution.empty": "Нет групп для проверки.",
   "intake.execution.archive": "Архивировать идентичную копию",
-  "intake.execution.publish": "Добавить в медиатеку",
+  "intake.execution.publish":
+    "Будет добавлено в медиатеку при выполнении условий",
   "intake.execution.keep": "Оставить на месте",
+  "intake.execution.countsIncludeBlocked":
+    "Итоги включают заблокированные элементы.",
+  "intake.execution.sourcePath": "Во входящей папке",
+  "intake.execution.unverifiedSurvivor":
+    "Предлагаемая к сохранению копия (не проверена)",
   "intake.execution.survivor": "Копия, которая останется",
   "intake.execution.createFolder": "Папка, которая будет создана",
   "intake.execution.selectEligible": "Выбрать все доступные группы",

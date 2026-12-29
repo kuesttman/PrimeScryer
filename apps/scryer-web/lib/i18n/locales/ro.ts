@@ -17747,8 +17747,13 @@ const ro: LocaleDictionary = {
   "intake.execution.rebuild": "Generează din nou verificarea",
   "intake.execution.empty": "Nu există grupuri de verificat.",
   "intake.execution.archive": "Arhivează copia identică",
-  "intake.execution.publish": "Adaugă în bibliotecă",
+  "intake.execution.publish": "Ar fi adăugat în bibliotecă",
   "intake.execution.keep": "Păstrează pe loc",
+  "intake.execution.countsIncludeBlocked":
+    "Totalurile includ și elementele blocate.",
+  "intake.execution.sourcePath": "În folderul de intrare",
+  "intake.execution.unverifiedSurvivor":
+    "Copie propusă pentru păstrare (neverificată)",
   "intake.execution.survivor": "Copia păstrată",
   "intake.execution.createFolder": "Dosar care va fi creat",
   "intake.execution.selectEligible": "Selectează toate grupurile eligibile",

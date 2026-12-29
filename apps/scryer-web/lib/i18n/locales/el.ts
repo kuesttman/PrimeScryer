@@ -17814,8 +17814,13 @@ const el: LocaleDictionary = {
   "intake.execution.rebuild": "Δημιουργία ελέγχου ξανά",
   "intake.execution.empty": "Δεν υπάρχουν ομάδες για έλεγχο.",
   "intake.execution.archive": "Αρχειοθέτηση πανομοιότυπου αντιγράφου",
-  "intake.execution.publish": "Προσθήκη στη βιβλιοθήκη",
+  "intake.execution.publish": "Θα προστεθεί στη βιβλιοθήκη αν επιτραπεί",
   "intake.execution.keep": "Παραμονή στη θέση του",
+  "intake.execution.countsIncludeBlocked":
+    "Τα σύνολα περιλαμβάνουν και αποκλεισμένα στοιχεία.",
+  "intake.execution.sourcePath": "Στον φάκελο εισόδου",
+  "intake.execution.unverifiedSurvivor":
+    "Προτεινόμενο αντίγραφο προς διατήρηση (μη επαληθευμένο)",
   "intake.execution.survivor": "Αντίγραφο που παραμένει",
   "intake.execution.createFolder": "Φάκελος που θα δημιουργηθεί",
   "intake.execution.selectEligible": "Επιλογή όλων των επιλέξιμων ομάδων",

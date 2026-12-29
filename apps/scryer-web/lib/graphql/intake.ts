@@ -167,6 +167,7 @@ export const intakeExecutionItemsQuery = `query IntakeExecutionItems($previewId:
     items {
       id sourcePath action destinationPath survivorPath reason
       proposedDestination { driveFolderId }
+      proposedSurvivor { path }
       folders { name id }
     }
     nextCursor

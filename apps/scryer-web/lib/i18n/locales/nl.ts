@@ -17504,8 +17504,13 @@ const nl: LocaleDictionary = {
   "intake.execution.rebuild": "Beoordeling opnieuw maken",
   "intake.execution.empty": "Er zijn geen groepen om te beoordelen.",
   "intake.execution.archive": "Identieke kopie archiveren",
-  "intake.execution.publish": "Toevoegen aan bibliotheek",
+  "intake.execution.publish": "Zou aan de bibliotheek worden toegevoegd",
   "intake.execution.keep": "Op dezelfde plek laten",
+  "intake.execution.countsIncludeBlocked":
+    "De totalen omvatten ook geblokkeerde items.",
+  "intake.execution.sourcePath": "In de invoermap",
+  "intake.execution.unverifiedSurvivor":
+    "Voorgestelde te behouden kopie (niet geverifieerd)",
   "intake.execution.survivor": "Kopie die blijft",
   "intake.execution.createFolder": "Map die wordt aangemaakt",
   "intake.execution.selectEligible": "Alle beschikbare groepen selecteren",

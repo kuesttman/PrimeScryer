@@ -17195,8 +17195,13 @@ const cs: LocaleDictionary = {
   "intake.execution.rebuild": "Vytvořit kontrolu znovu",
   "intake.execution.empty": "Ke kontrole nejsou žádné skupiny.",
   "intake.execution.archive": "Archivovat shodnou kopii",
-  "intake.execution.publish": "Přidat do knihovny",
+  "intake.execution.publish": "Přidalo by se do knihovny",
   "intake.execution.keep": "Ponechat na místě",
+  "intake.execution.countsIncludeBlocked":
+    "Součty zahrnují i zablokované položky.",
+  "intake.execution.sourcePath": "Ve vstupní složce",
+  "intake.execution.unverifiedSurvivor":
+    "Kopie navržená k ponechání (neověřená)",
   "intake.execution.survivor": "Kopie, která zůstane",
   "intake.execution.createFolder": "Složka k vytvoření",
   "intake.execution.selectEligible": "Vybrat všechny dostupné skupiny",

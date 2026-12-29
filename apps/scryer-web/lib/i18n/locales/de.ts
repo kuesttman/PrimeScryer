@@ -17672,8 +17672,13 @@ const de: LocaleDictionary = {
   "intake.execution.rebuild": "Prüfung neu erstellen",
   "intake.execution.empty": "Es gibt keine Gruppen zu prüfen.",
   "intake.execution.archive": "Identische Kopie archivieren",
-  "intake.execution.publish": "Zur Bibliothek hinzufügen",
+  "intake.execution.publish": "Würde zur Bibliothek hinzugefügt",
   "intake.execution.keep": "Am aktuellen Ort belassen",
+  "intake.execution.countsIncludeBlocked":
+    "Die Gesamtzahlen enthalten auch blockierte Einträge.",
+  "intake.execution.sourcePath": "Im Eingangsordner",
+  "intake.execution.unverifiedSurvivor":
+    "Vorgeschlagene Kopie zum Behalten (nicht verifiziert)",
   "intake.execution.survivor": "Kopie, die erhalten bleibt",
   "intake.execution.createFolder": "Ordner wird erstellt",
   "intake.execution.selectEligible": "Alle auswählbaren Gruppen wählen",
