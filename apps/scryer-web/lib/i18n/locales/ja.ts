@@ -17425,6 +17425,31 @@ const ja: LocaleDictionary = {
     "タイトルやエピソードを識別するための情報が不足しています。",
   "intake.refusal.evidenceMissing":
     "インベントリやカタログ内のファイル情報が不足しています。",
+  "intake.execution.review": "実行内容を確認",
+  "intake.execution.readOnly":
+    "この画面では変更案のみを表示します。ファイルは移動されません。",
+  "intake.execution.preparing": "実行内容の確認を準備中…",
+  "intake.execution.stale":
+    "この確認は最新の状態ではありません。作り直してください。",
+  "intake.execution.expired": "この確認の有効期限が切れました。",
+  "intake.execution.failed": "実行内容の確認を準備できませんでした。",
+  "intake.execution.rebuild": "確認を作り直す",
+  "intake.execution.empty": "確認するグループはありません。",
+  "intake.execution.archive": "同一のコピーをアーカイブ",
+  "intake.execution.publish": "ライブラリに追加される予定（条件を満たす場合）",
+  "intake.execution.keep": "現在の場所に残す",
+  "intake.execution.countsIncludeBlocked":
+    "合計にはブロックされた項目も含まれます。",
+  "intake.execution.sourcePath": "受け入れフォルダ内",
+  "intake.execution.unverifiedSurvivor": "残す候補のコピー（未確認）",
+  "intake.execution.survivor": "残すコピー",
+  "intake.execution.createFolder": "作成予定のフォルダー",
+  "intake.execution.selectEligible": "選択可能なグループをすべて選択",
+  "intake.execution.clearSelection": "選択を解除",
+  "intake.execution.selectionReloaded":
+    "別のセッションで選択が変更されたため、最新の選択を読み込みました。",
+  "intake.execution.selectGroup": "{{group}}を選択",
+  "intake.execution.unselectable": "選択できません",
   "intake.plan.identify": "識別",
   "intake.plan.destinations": "宛先",
   "intake.plan.cartoons": "カートゥーン",
@@ -17488,6 +17513,28 @@ const ja: LocaleDictionary = {
   "intake.refusal.planVersion": "プレビューが変更されました。",
   "intake.refusal.planKindRequired":
     "新しいタイトルのメディアカテゴリを選択してください。",
+  "intake.refusal.execReviewNotFound":
+    "レビューが見つからないか、期限切れです。",
+  "intake.refusal.execReviewStale": "実行レビューをやり直してください。",
+  "intake.refusal.execReviewState": "レビューはまだ利用できません。",
+  "intake.refusal.execSelectionStale": "現在の選択を更新してください。",
+  "intake.refusal.execSelectionIneligible": "選択できないグループがあります。",
+  "intake.refusal.execCrossDrive": "保存先は別のドライブにあります。",
+  "intake.refusal.execRootBindingRequired":
+    "公開するにはライブラリのルートを確認してください。",
+  "intake.refusal.execDestinationMissing":
+    "保存先フォルダを特定できませんでした。",
+  "intake.refusal.execSurvivorUnsafe": "保持するコピーを確認できませんでした。",
+  "intake.refusal.execAreaOverlap":
+    "移動元または移動先が保護領域と重なっています。",
+  "intake.refusal.execDriveRead": "ドライブの情報を確認できませんでした。",
+  "intake.refusal.execEntryArchiveAncestor":
+    "取り込み元フォルダーに Downloads/Descartados が含まれています。",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "カタログ内のコピーには確認済みの Drive ファイル ID がありません。",
+  "intake.refusal.execReviewFailed": "実行前レビューの準備に失敗しました。",
+  "intake.refusal.execReviewRetry":
+    "一時的な障害が発生したため、準備を再試行します。",
   "intake.refusal.scanFailed":
     "受け入れフォルダのスキャンを続行できませんでした。",
   "intake.refusal.globInvalid":

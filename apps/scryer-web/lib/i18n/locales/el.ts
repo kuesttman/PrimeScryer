@@ -17823,6 +17823,32 @@ const el: LocaleDictionary = {
     "Τα διαθέσιμα στοιχεία δεν επαρκούν για την ταυτοποίηση του τίτλου ή του επεισοδίου.",
   "intake.refusal.evidenceMissing":
     "Δεν υπάρχουν αρκετές πληροφορίες για το αρχείο στην απογραφή ή στον κατάλογο.",
+  "intake.execution.review": "Έλεγχος εκτέλεσης",
+  "intake.execution.readOnly":
+    "Ο έλεγχος δείχνει μόνο τις προτεινόμενες αλλαγές. Δεν μετακινείται κανένα αρχείο.",
+  "intake.execution.preparing": "Προετοιμασία ελέγχου εκτέλεσης…",
+  "intake.execution.stale":
+    "Ο έλεγχος δεν είναι πλέον ενημερωμένος. Δημιουργήστε τον ξανά.",
+  "intake.execution.expired": "Ο έλεγχος έχει λήξει.",
+  "intake.execution.failed": "Η προετοιμασία του ελέγχου απέτυχε.",
+  "intake.execution.rebuild": "Δημιουργία ελέγχου ξανά",
+  "intake.execution.empty": "Δεν υπάρχουν ομάδες για έλεγχο.",
+  "intake.execution.archive": "Αρχειοθέτηση πανομοιότυπου αντιγράφου",
+  "intake.execution.publish": "Θα προστεθεί στη βιβλιοθήκη αν επιτραπεί",
+  "intake.execution.keep": "Παραμονή στη θέση του",
+  "intake.execution.countsIncludeBlocked":
+    "Τα σύνολα περιλαμβάνουν και αποκλεισμένα στοιχεία.",
+  "intake.execution.sourcePath": "Στον φάκελο εισόδου",
+  "intake.execution.unverifiedSurvivor":
+    "Προτεινόμενο αντίγραφο προς διατήρηση (μη επαληθευμένο)",
+  "intake.execution.survivor": "Αντίγραφο που παραμένει",
+  "intake.execution.createFolder": "Φάκελος που θα δημιουργηθεί",
+  "intake.execution.selectEligible": "Επιλογή όλων των επιλέξιμων ομάδων",
+  "intake.execution.clearSelection": "Εκκαθάριση επιλογής",
+  "intake.execution.selectionReloaded":
+    "Η επιλογή άλλαξε σε άλλη συνεδρία και ενημερώθηκε.",
+  "intake.execution.selectGroup": "Επιλογή της ομάδας {{group}}",
+  "intake.execution.unselectable": "Μη διαθέσιμη για επιλογή",
   "intake.plan.identify": "Ταυτοποίηση",
   "intake.plan.destinations": "Προορισμοί",
   "intake.plan.cartoons": "Κινούμενα σχέδια",
@@ -17885,6 +17911,31 @@ const el: LocaleDictionary = {
   "intake.refusal.planVersion": "Η προεπισκόπηση άλλαξε.",
   "intake.refusal.planKindRequired":
     "Επιλέξτε κατηγορία πολυμέσων για τον νέο τίτλο.",
+  "intake.refusal.execReviewNotFound": "Ο έλεγχος λείπει ή έχει λήξει.",
+  "intake.refusal.execReviewStale": "Ξεκινήστε νέο έλεγχο εκτέλεσης.",
+  "intake.refusal.execReviewState": "Ο έλεγχος δεν είναι ακόμη διαθέσιμος.",
+  "intake.refusal.execSelectionStale": "Ανανεώστε την τρέχουσα επιλογή.",
+  "intake.refusal.execSelectionIneligible":
+    "Ορισμένες ομάδες δεν μπορούν να επιλεγούν.",
+  "intake.refusal.execCrossDrive": "Ο προορισμός βρίσκεται σε άλλο Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Επαληθεύστε τη ρίζα της βιβλιοθήκης για δημοσίευση.",
+  "intake.refusal.execDestinationMissing":
+    "Δεν ήταν δυνατός ο εντοπισμός του φακέλου προορισμού.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Το αντίγραφο που παραμένει δεν επαληθεύτηκε.",
+  "intake.refusal.execAreaOverlap":
+    "Η πηγή ή ο προορισμός επικαλύπτει προστατευμένη περιοχή.",
+  "intake.refusal.execDriveRead":
+    "Δεν ήταν δυνατή η επαλήθευση των δεδομένων του Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Ο φάκελος εισόδου περιλαμβάνει το Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Το αντίγραφο στον κατάλογο δεν έχει επαληθευμένο αναγνωριστικό αρχείου στο Drive.",
+  "intake.refusal.execReviewFailed":
+    "Η προετοιμασία της ανασκόπησης εκτέλεσης απέτυχε.",
+  "intake.refusal.execReviewRetry":
+    "Η προετοιμασία θα επαναληφθεί μετά από προσωρινή αποτυχία.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":

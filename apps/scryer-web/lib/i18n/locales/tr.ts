@@ -17146,6 +17146,31 @@ const tr: LocaleDictionary = {
     "Başlığı veya bölümü tanımlamak için yeterli kanıt yok.",
   "intake.refusal.evidenceMissing":
     "Envanterde veya katalogda dosya hakkında yeterli bilgi yok.",
+  "intake.execution.review": "Yürütmeyi incele",
+  "intake.execution.readOnly":
+    "Bu inceleme yalnızca önerilen değişiklikleri gösterir. Hiçbir dosya taşınmaz.",
+  "intake.execution.preparing": "Yürütme incelemesi hazırlanıyor…",
+  "intake.execution.stale": "Bu inceleme güncel değil. Yeniden oluşturun.",
+  "intake.execution.expired": "Bu incelemenin süresi doldu.",
+  "intake.execution.failed": "Yürütme incelemesi hazırlanamadı.",
+  "intake.execution.rebuild": "İncelemeyi yeniden oluştur",
+  "intake.execution.empty": "İncelenecek grup yok.",
+  "intake.execution.archive": "Birebir kopyayı arşivle",
+  "intake.execution.publish": "Kitaplığa eklenirdi",
+  "intake.execution.keep": "Yerinde bırak",
+  "intake.execution.countsIncludeBlocked":
+    "Toplamlara engellenen öğeler de dahildir.",
+  "intake.execution.sourcePath": "Gelen dosya klasöründe",
+  "intake.execution.unverifiedSurvivor":
+    "Saklanması önerilen kopya (doğrulanmadı)",
+  "intake.execution.survivor": "Yerinde kalacak kopya",
+  "intake.execution.createFolder": "Oluşturulacak klasör",
+  "intake.execution.selectEligible": "Uygun grupların tümünü seç",
+  "intake.execution.clearSelection": "Seçimi temizle",
+  "intake.execution.selectionReloaded":
+    "Seçim başka bir oturumda değişti ve güncellendi.",
+  "intake.execution.selectGroup": "{{group}} grubunu seç",
+  "intake.execution.unselectable": "Seçilemez",
   "intake.plan.identify": "Tanımla",
   "intake.plan.destinations": "Hedefler",
   "intake.plan.cartoons": "Çizgi filmler",
@@ -17208,6 +17233,26 @@ const tr: LocaleDictionary = {
   "intake.refusal.planVersion": "Önizleme değişti.",
   "intake.refusal.planKindRequired":
     "Yeni başlık için bir medya kategorisi seçin.",
+  "intake.refusal.execReviewNotFound": "İnceleme bulunamadı veya süresi doldu.",
+  "intake.refusal.execReviewStale": "Yeni bir yürütme incelemesi başlatın.",
+  "intake.refusal.execReviewState": "İnceleme henüz kullanılamıyor.",
+  "intake.refusal.execSelectionStale": "Geçerli seçimi yenileyin.",
+  "intake.refusal.execSelectionIneligible": "Bazı gruplar seçilemiyor.",
+  "intake.refusal.execCrossDrive": "Hedef başka bir Drive’da.",
+  "intake.refusal.execRootBindingRequired":
+    "Yayımlamak için kitaplığın kök klasörünü doğrulayın.",
+  "intake.refusal.execDestinationMissing": "Hedef klasör belirlenemedi.",
+  "intake.refusal.execSurvivorUnsafe": "Korunacak kopya doğrulanamadı.",
+  "intake.refusal.execAreaOverlap":
+    "Kaynak veya hedef, korunan bir alanla çakışıyor.",
+  "intake.refusal.execDriveRead": "Drive verileri doğrulanamadı.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Giriş klasörü Downloads/Descartados klasörünü kapsıyor.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogdaki kopyanın doğrulanmış bir Drive dosya kimliği yok.",
+  "intake.refusal.execReviewFailed": "Yürütme incelemesi hazırlanamadı.",
+  "intake.refusal.execReviewRetry":
+    "Geçici hatanın ardından hazırlık yeniden denenecek.",
   "intake.refusal.scanFailed": "Gelen dosya taraması devam edemedi.",
   "intake.refusal.globInvalid":
     "Glob deseni geçersiz veya desteklenmeyen bir sözdizimi kullanıyor.",

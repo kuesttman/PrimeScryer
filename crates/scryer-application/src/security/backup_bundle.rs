@@ -597,6 +597,18 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
+        table: "ps_intake_exec_reviews",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_exec_groups",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_intake_exec_items",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "ps_intake_replay_keys",
         classification: BackupTableClassification::ResetOnRestore,
     },
@@ -2467,6 +2479,21 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_intake_plan_items",
         references: &["ps_intake_items", "ps_intake_groups"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_exec_reviews",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_exec_groups",
+        references: &["ps_intake_exec_reviews"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_exec_items",
+        references: &["ps_intake_exec_groups"],
         instants: &[],
     },
     PrimeScryerBackupTable {

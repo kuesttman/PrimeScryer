@@ -17513,6 +17513,33 @@ const nl: LocaleDictionary = {
     "Er is onvoldoende informatie om de titel of aflevering te identificeren.",
   "intake.refusal.evidenceMissing":
     "De inventaris of catalogus bevat onvoldoende gegevens over het bestand.",
+  "intake.execution.review": "Uitvoering beoordelen",
+  "intake.execution.readOnly":
+    "Deze beoordeling toont alleen de voorgestelde wijzigingen. Er worden geen bestanden verplaatst.",
+  "intake.execution.preparing": "Beoordeling van de uitvoering voorbereiden…",
+  "intake.execution.stale":
+    "Deze beoordeling is niet meer actueel. Maak deze opnieuw.",
+  "intake.execution.expired": "Deze beoordeling is verlopen.",
+  "intake.execution.failed":
+    "De beoordeling van de uitvoering kon niet worden voorbereid.",
+  "intake.execution.rebuild": "Beoordeling opnieuw maken",
+  "intake.execution.empty": "Er zijn geen groepen om te beoordelen.",
+  "intake.execution.archive": "Identieke kopie archiveren",
+  "intake.execution.publish": "Zou aan de bibliotheek worden toegevoegd",
+  "intake.execution.keep": "Op dezelfde plek laten",
+  "intake.execution.countsIncludeBlocked":
+    "De totalen omvatten ook geblokkeerde items.",
+  "intake.execution.sourcePath": "In de invoermap",
+  "intake.execution.unverifiedSurvivor":
+    "Voorgestelde te behouden kopie (niet geverifieerd)",
+  "intake.execution.survivor": "Kopie die blijft",
+  "intake.execution.createFolder": "Map die wordt aangemaakt",
+  "intake.execution.selectEligible": "Alle beschikbare groepen selecteren",
+  "intake.execution.clearSelection": "Selectie wissen",
+  "intake.execution.selectionReloaded":
+    "De selectie is in een andere sessie gewijzigd en is opnieuw geladen.",
+  "intake.execution.selectGroup": "{{group}} selecteren",
+  "intake.execution.unselectable": "Niet selecteerbaar",
   "intake.plan.identify": "Identificeren",
   "intake.plan.destinations": "Bestemmingen",
   "intake.plan.cartoons": "Tekenfilms",
@@ -17577,6 +17604,31 @@ const nl: LocaleDictionary = {
   "intake.refusal.planVersion": "Het voorbeeld is gewijzigd.",
   "intake.refusal.planKindRequired":
     "Kies een mediacategorie voor de nieuwe titel.",
+  "intake.refusal.execReviewNotFound": "Beoordeling ontbreekt of is verlopen.",
+  "intake.refusal.execReviewStale": "Start een nieuwe uitvoeringsbeoordeling.",
+  "intake.refusal.execReviewState": "De beoordeling is nog niet beschikbaar.",
+  "intake.refusal.execSelectionStale": "Vernieuw de huidige selectie.",
+  "intake.refusal.execSelectionIneligible":
+    "Sommige groepen kunnen niet worden geselecteerd.",
+  "intake.refusal.execCrossDrive": "De bestemming staat op een andere Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifieer de bibliotheekhoofdmap om te publiceren.",
+  "intake.refusal.execDestinationMissing":
+    "De bestemmingsmap kon niet worden bepaald.",
+  "intake.refusal.execSurvivorUnsafe":
+    "De behouden kopie is niet geverifieerd.",
+  "intake.refusal.execAreaOverlap":
+    "De bron of bestemming overlapt met een beschermd gebied.",
+  "intake.refusal.execDriveRead":
+    "De gegevens van Drive konden niet worden geverifieerd.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "De invoermap omvat Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "De cataloguskopie heeft geen geverifieerde Drive-bestands-ID.",
+  "intake.refusal.execReviewFailed":
+    "Het voorbereiden van de uitvoeringscontrole is mislukt.",
+  "intake.refusal.execReviewRetry":
+    "Na een tijdelijke fout wordt de voorbereiding opnieuw geprobeerd.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",
   "intake.refusal.globInvalid":
     "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",

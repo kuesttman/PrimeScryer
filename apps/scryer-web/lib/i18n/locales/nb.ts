@@ -17450,6 +17450,32 @@ const nb: LocaleDictionary = {
     "Det finnes ikke nok opplysninger til å identifisere tittelen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller katalogen inneholder ikke nok opplysninger om filen.",
+  "intake.execution.review": "Gjennomgå utførelse",
+  "intake.execution.readOnly":
+    "Gjennomgangen viser bare foreslåtte endringer. Ingen filer flyttes.",
+  "intake.execution.preparing": "Forbereder gjennomgang av utførelsen…",
+  "intake.execution.stale":
+    "Gjennomgangen er ikke lenger oppdatert. Opprett den på nytt.",
+  "intake.execution.expired": "Gjennomgangen har utløpt.",
+  "intake.execution.failed": "Kunne ikke forberede gjennomgangen.",
+  "intake.execution.rebuild": "Opprett gjennomgangen på nytt",
+  "intake.execution.empty": "Det er ingen grupper å gjennomgå.",
+  "intake.execution.archive": "Arkiver identisk kopi",
+  "intake.execution.publish": "Ville blitt lagt til i biblioteket",
+  "intake.execution.keep": "Behold på samme sted",
+  "intake.execution.countsIncludeBlocked":
+    "Totalene inkluderer også blokkerte elementer.",
+  "intake.execution.sourcePath": "I inngangsmappen",
+  "intake.execution.unverifiedSurvivor":
+    "Foreslått kopi som skal beholdes (ikke verifisert)",
+  "intake.execution.survivor": "Kopi som blir liggende",
+  "intake.execution.createFolder": "Mappe som opprettes",
+  "intake.execution.selectEligible": "Velg alle grupper som kan velges",
+  "intake.execution.clearSelection": "Fjern markering",
+  "intake.execution.selectionReloaded":
+    "Markeringen ble endret i en annen økt og er oppdatert.",
+  "intake.execution.selectGroup": "Velg {{group}}",
+  "intake.execution.unselectable": "Kan ikke velges",
   "intake.plan.identify": "Identifiser",
   "intake.plan.destinations": "Mål",
   "intake.plan.cartoons": "Tegnefilmer",
@@ -17512,6 +17538,28 @@ const nb: LocaleDictionary = {
   "intake.refusal.planVersion": "Forhåndsvisningen er endret.",
   "intake.refusal.planKindRequired":
     "Velg en mediekategori for den nye tittelen.",
+  "intake.refusal.execReviewNotFound": "Gjennomgangen mangler eller er utløpt.",
+  "intake.refusal.execReviewStale": "Start en ny gjennomgang av kjøringen.",
+  "intake.refusal.execReviewState": "Gjennomgangen er ennå ikke tilgjengelig.",
+  "intake.refusal.execSelectionStale": "Oppdater gjeldende valg.",
+  "intake.refusal.execSelectionIneligible": "Noen grupper kan ikke velges.",
+  "intake.refusal.execCrossDrive": "Målet ligger på en annen Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bekreft bibliotekets rotmappe for å publisere.",
+  "intake.refusal.execDestinationMissing": "Målmappen ble ikke funnet.",
+  "intake.refusal.execSurvivorUnsafe": "Den bevarte kopien er ikke bekreftet.",
+  "intake.refusal.execAreaOverlap":
+    "Kilden eller målet overlapper et beskyttet område.",
+  "intake.refusal.execDriveRead":
+    "Opplysningene fra Drive kunne ikke bekreftes.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Inntaksmappen omfatter Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Katalogkopien har ingen bekreftet Drive-fil-ID.",
+  "intake.refusal.execReviewFailed":
+    "Klargjøringen av gjennomgangen før kjøring mislyktes.",
+  "intake.refusal.execReviewRetry":
+    "Klargjøringen blir forsøkt på nytt etter en midlertidig feil.",
   "intake.refusal.scanFailed": "Skanningen av inngangen kunne ikke fortsette.",
   "intake.refusal.globInvalid":
     "Globmønsteret er ugyldig eller bruker syntaks som ikke støttes.",

@@ -12,6 +12,7 @@ use crate::drive_connections::{self, refusal as drive_refusal};
 use crate::{AppError, AppResult};
 use refusal::refused;
 
+pub mod execution_review;
 mod filter;
 pub mod identification;
 mod inventory;
@@ -39,6 +40,8 @@ pub struct IntakeItem {
     pub size_bytes: Option<i64>,
     pub md5: Option<String>,
     pub can_list_children: bool,
+    pub mime_type: Option<String>,
+    pub version: Option<u64>,
 }
 
 /// Where the gateway must prove a page belongs before listing it.

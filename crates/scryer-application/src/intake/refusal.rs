@@ -86,7 +86,83 @@ pub const PLAN_CATALOG_PATH: &str = "INTAKE_PLAN_CATALOG_PATH";
 /// The file evidence contradicts itself.
 pub const PLAN_EVIDENCE_CONFLICT: &str = "INTAKE_PLAN_EVIDENCE_CONFLICT";
 
+/// The caller has no live execution review with that ID.
+pub const EXEC_REVIEW_NOT_FOUND: &str = "INTAKE_EXEC_REVIEW_NOT_FOUND";
+/// The inventory, plan or Drive credentials changed.
+pub const EXEC_REVIEW_STALE: &str = "INTAKE_EXEC_REVIEW_STALE";
+/// The review is not ready to select or page.
+pub const EXEC_REVIEW_STATE: &str = "INTAKE_EXEC_REVIEW_STATE";
+/// The selection changed since the caller read it.
+pub const EXEC_SELECTION_STALE: &str = "INTAKE_EXEC_SELECTION_STALE";
+/// At least one requested group cannot be selected.
+pub const EXEC_SELECTION_INELIGIBLE: &str = "INTAKE_EXEC_SELECTION_INELIGIBLE";
+/// The source and destination use different drives.
+pub const EXEC_CROSS_DRIVE: &str = "INTAKE_EXEC_CROSS_DRIVE";
+/// The destination folder needs a verified library root binding.
+pub const EXEC_ROOT_BINDING_REQUIRED: &str = "INTAKE_EXEC_ROOT_BINDING_REQUIRED";
+/// The destination has no resolvable existing anchor.
+pub const EXEC_DESTINATION_MISSING: &str = "INTAKE_EXEC_DESTINATION_MISSING";
+/// A distinct, live and stationary equal file could not be proved.
+pub const EXEC_SURVIVOR_UNSAFE: &str = "INTAKE_EXEC_SURVIVOR_UNSAFE";
+/// The entry, archive or published area overlap.
+pub const EXEC_AREA_OVERLAP: &str = "INTAKE_EXEC_AREA_OVERLAP";
+/// Drive evidence is incomplete or could not be read.
+pub const EXEC_DRIVE_READ: &str = "INTAKE_EXEC_DRIVE_READ";
+/// The entry includes the archive area.
+pub const EXEC_ENTRY_ARCHIVE_ANCESTOR: &str = "INTAKE_EXEC_ENTRY_ARCHIVE_ANCESTOR";
+/// The catalog pair has no verified Drive file ID.
+pub const EXEC_CATALOG_SURVIVOR_UNPROVED: &str = "INTAKE_EXEC_CATALOG_SURVIVOR_UNPROVED";
+/// Preparation stopped after a permanent review failure.
+pub const EXEC_REVIEW_FAILED: &str = "INTAKE_EXEC_REVIEW_FAILED";
+/// Preparation will retry after a temporary failure.
+pub const EXEC_REVIEW_RETRY: &str = "INTAKE_EXEC_REVIEW_RETRY";
+
 pub const ALL: &[(&str, &str)] = &[
+    (
+        EXEC_REVIEW_NOT_FOUND,
+        "The execution review was not found or has expired.",
+    ),
+    (EXEC_REVIEW_STALE, "Start a new execution review."),
+    (EXEC_REVIEW_STATE, "The execution review is not ready."),
+    (EXEC_SELECTION_STALE, "Refresh the current selection."),
+    (
+        EXEC_SELECTION_INELIGIBLE,
+        "Only eligible groups can be selected.",
+    ),
+    (
+        EXEC_CROSS_DRIVE,
+        "The destination belongs to another shared drive.",
+    ),
+    (
+        EXEC_ROOT_BINDING_REQUIRED,
+        "Publication requires a verified library root.",
+    ),
+    (
+        EXEC_DESTINATION_MISSING,
+        "The destination anchor cannot be resolved.",
+    ),
+    (
+        EXEC_SURVIVOR_UNSAFE,
+        "A surviving copy could not be verified.",
+    ),
+    (
+        EXEC_AREA_OVERLAP,
+        "The source or destination overlaps a protected area.",
+    ),
+    (EXEC_DRIVE_READ, "The Drive evidence could not be verified."),
+    (
+        EXEC_ENTRY_ARCHIVE_ANCESTOR,
+        "The entry folder includes Downloads/Descartados.",
+    ),
+    (
+        EXEC_CATALOG_SURVIVOR_UNPROVED,
+        "The catalog copy has no verified Drive file ID.",
+    ),
+    (EXEC_REVIEW_FAILED, "Execution review preparation failed."),
+    (
+        EXEC_REVIEW_RETRY,
+        "Preparation will retry after a temporary failure.",
+    ),
     (
         PLAN_EVIDENCE_CONFLICT,
         "The file evidence contradicts itself.",

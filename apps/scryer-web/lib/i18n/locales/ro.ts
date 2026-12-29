@@ -17756,6 +17756,32 @@ const ro: LocaleDictionary = {
     "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
   "intake.refusal.evidenceMissing":
     "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.execution.review": "Verifică executarea",
+  "intake.execution.readOnly":
+    "În această etapă sunt afișate doar modificările propuse. Niciun fișier nu este mutat.",
+  "intake.execution.preparing": "Se pregătește verificarea executării…",
+  "intake.execution.stale":
+    "Această verificare nu mai este actuală. Genereaz-o din nou.",
+  "intake.execution.expired": "Această verificare a expirat.",
+  "intake.execution.failed": "Verificarea executării nu a putut fi pregătită.",
+  "intake.execution.rebuild": "Generează din nou verificarea",
+  "intake.execution.empty": "Nu există grupuri de verificat.",
+  "intake.execution.archive": "Arhivează copia identică",
+  "intake.execution.publish": "Ar fi adăugat în bibliotecă",
+  "intake.execution.keep": "Păstrează pe loc",
+  "intake.execution.countsIncludeBlocked":
+    "Totalurile includ și elementele blocate.",
+  "intake.execution.sourcePath": "În folderul de intrare",
+  "intake.execution.unverifiedSurvivor":
+    "Copie propusă pentru păstrare (neverificată)",
+  "intake.execution.survivor": "Copia păstrată",
+  "intake.execution.createFolder": "Dosar care va fi creat",
+  "intake.execution.selectEligible": "Selectează toate grupurile eligibile",
+  "intake.execution.clearSelection": "Șterge selecția",
+  "intake.execution.selectionReloaded":
+    "Selecția s-a schimbat în altă sesiune și a fost actualizată.",
+  "intake.execution.selectGroup": "Selectează {{group}}",
+  "intake.execution.unselectable": "Nu poate fi selectat",
   "intake.plan.identify": "Identifică",
   "intake.plan.destinations": "Destinații",
   "intake.plan.cartoons": "Desene animate",
@@ -17819,6 +17845,29 @@ const ro: LocaleDictionary = {
   "intake.refusal.planVersion": "Previzualizarea s-a schimbat.",
   "intake.refusal.planKindRequired":
     "Alege o categorie media pentru noul titlu.",
+  "intake.refusal.execReviewNotFound": "Revizuirea lipsește sau a expirat.",
+  "intake.refusal.execReviewStale": "Pornește o nouă revizuire a execuției.",
+  "intake.refusal.execReviewState": "Revizuirea nu este încă disponibilă.",
+  "intake.refusal.execSelectionStale": "Actualizează selecția curentă.",
+  "intake.refusal.execSelectionIneligible":
+    "Unele grupuri nu pot fi selectate.",
+  "intake.refusal.execCrossDrive": "Destinația este pe alt Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifică rădăcina bibliotecii pentru a publica.",
+  "intake.refusal.execDestinationMissing":
+    "Folderul de destinație nu a putut fi identificat.",
+  "intake.refusal.execSurvivorUnsafe": "Copia păstrată nu a fost verificată.",
+  "intake.refusal.execAreaOverlap":
+    "Sursa sau destinația se suprapune cu o zonă protejată.",
+  "intake.refusal.execDriveRead": "Datele din Drive nu au putut fi verificate.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Dosarul de intrare include Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Copia din catalog nu are un ID de fișier verificat în Drive.",
+  "intake.refusal.execReviewFailed":
+    "Pregătirea verificării înainte de executare a eșuat.",
+  "intake.refusal.execReviewRetry":
+    "Pregătirea va fi reîncercată după o eroare temporară.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":

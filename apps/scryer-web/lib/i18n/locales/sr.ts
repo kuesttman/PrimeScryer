@@ -17426,6 +17426,32 @@ const sr: LocaleDictionary = {
     "Nema dovoljno podataka za identifikaciju naslova ili epizode.",
   "intake.refusal.evidenceMissing":
     "U inventaru ili katalogu nema dovoljno podataka o datoteci.",
+  "intake.execution.review": "Proveri izvršavanje",
+  "intake.execution.readOnly":
+    "Ovaj pregled samo prikazuje predložene izmene. Nijedna datoteka se ne premešta.",
+  "intake.execution.preparing": "Priprema pregleda izvršavanja…",
+  "intake.execution.stale":
+    "Ovaj pregled više nije ažuran. Pripremite ga ponovo.",
+  "intake.execution.expired": "Ovaj pregled je istekao.",
+  "intake.execution.failed": "Priprema pregleda izvršavanja nije uspela.",
+  "intake.execution.rebuild": "Ponovo pripremi pregled",
+  "intake.execution.empty": "Nema grupa za pregled.",
+  "intake.execution.archive": "Arhiviraj istovetnu kopiju",
+  "intake.execution.publish": "Dodalo bi se u biblioteku",
+  "intake.execution.keep": "Ostavi na mestu",
+  "intake.execution.countsIncludeBlocked":
+    "Ukupni brojevi obuhvataju i blokirane stavke.",
+  "intake.execution.sourcePath": "U ulaznoj fascikli",
+  "intake.execution.unverifiedSurvivor":
+    "Kopija predložena za zadržavanje (neproverena)",
+  "intake.execution.survivor": "Kopija koja ostaje",
+  "intake.execution.createFolder": "Fascikla koja će biti napravljena",
+  "intake.execution.selectEligible": "Izaberi sve dostupne grupe",
+  "intake.execution.clearSelection": "Poništi izbor",
+  "intake.execution.selectionReloaded":
+    "Izbor je promenjen u drugoj sesiji i ažuriran je.",
+  "intake.execution.selectGroup": "Izaberi {{group}}",
+  "intake.execution.unselectable": "Nije dostupno za izbor",
   "intake.plan.identify": "Идентификуј",
   "intake.plan.destinations": "Одредишта",
   "intake.plan.cartoons": "Цртани филмови",
@@ -17487,6 +17513,28 @@ const sr: LocaleDictionary = {
   "intake.refusal.planVersion": "Преглед је промењен.",
   "intake.refusal.planKindRequired":
     "Izaberite kategoriju medija za novi naslov.",
+  "intake.refusal.execReviewNotFound": "Pregled nedostaje ili je istekao.",
+  "intake.refusal.execReviewStale": "Pokrenite novi pregled izvršavanja.",
+  "intake.refusal.execReviewState": "Pregled još nije dostupan.",
+  "intake.refusal.execSelectionStale": "Osvežite trenutni izbor.",
+  "intake.refusal.execSelectionIneligible": "Neke grupe nije moguće izabrati.",
+  "intake.refusal.execCrossDrive": "Odredište je na drugom disku.",
+  "intake.refusal.execRootBindingRequired":
+    "Potvrdite korenu fasciklu biblioteke za objavljivanje.",
+  "intake.refusal.execDestinationMissing": "Odredišna fascikla nije pronađena.",
+  "intake.refusal.execSurvivorUnsafe": "Kopija koja ostaje nije potvrđena.",
+  "intake.refusal.execAreaOverlap":
+    "Izvor ili odredište preklapa se sa zaštićenom oblašću.",
+  "intake.refusal.execDriveRead":
+    "Podatke sa Google diska nije bilo moguće proveriti.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Ulazna fascikla obuhvata Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopija iz kataloga nema potvrđen ID datoteke na Drive-u.",
+  "intake.refusal.execReviewFailed":
+    "Priprema pregleda za izvršavanje nije uspela.",
+  "intake.refusal.execReviewRetry":
+    "Priprema će se ponoviti posle privremene greške.",
   "intake.refusal.scanFailed":
     "Скенирање улазних датотека није могло да се настави.",
   "intake.refusal.globInvalid":

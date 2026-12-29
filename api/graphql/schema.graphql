@@ -13585,6 +13585,224 @@ type IntakeBatchPayload {
 }
 
 """
+Proposed action for one file in an execution review.
+"""
+enum IntakeExecutionAction {
+	"""
+	Leave the file where it is, for the given reason.
+	"""
+	KEEP
+	"""
+	Move the file to the archive because an identical file is retained.
+	"""
+	ARCHIVE_IDENTICAL
+	"""
+	Move the file into the library.
+	"""
+	PUBLISH
+}
+
+"""
+Number of files per proposed action, including blocked files.
+"""
+type IntakeExecutionCountPayload {
+	"""
+	The proposed action.
+	"""
+	action: IntakeExecutionAction!
+	"""
+	The number of files with this action.
+	"""
+	count: Long!
+}
+
+"""
+The group is the unit of selection.
+"""
+type IntakeExecutionGroupPayload {
+	"""
+	The title group ID.
+	"""
+	id: ID!
+	"""
+	The group name shown to the operator.
+	"""
+	label: String!
+	"""
+	The version of the plan group the review reads.
+	"""
+	sourceVersion: Long!
+	"""
+	Whether the group can be selected: it has an action and nothing in it is blocked.
+	"""
+	eligible: Boolean!
+	"""
+	Whether the group is selected.
+	"""
+	selected: Boolean!
+}
+
+"""
+One page of execution groups.
+"""
+type IntakeExecutionGroupsPayload {
+	"""
+	Groups in review order.
+	"""
+	items: [IntakeExecutionGroupPayload!]!
+	"""
+	Cursor for the next page, if any.
+	"""
+	nextCursor: String
+}
+
+"""
+One reviewed file and its proposed effect.
+"""
+type IntakeExecutionItemPayload {
+	"""
+	The Drive file ID.
+	"""
+	id: ID!
+	"""
+	The current path of the file.
+	"""
+	sourcePath: String!
+	"""
+	The Drive ID of the folder that holds the file.
+	"""
+	sourceParentId: ID
+	"""
+	The observed Drive version of the file.
+	"""
+	sourceVersion: String
+	"""
+	The proposed action.
+	"""
+	action: IntakeExecutionAction!
+	"""
+	The exact path after the move, when it is known.
+	"""
+	destinationPath: String
+	"""
+	The library destination proposed by the plan.
+	"""
+	proposedDestination: IntakePlanDestinationPayload
+	"""
+	The Drive ID of the existing folder where the destination path starts.
+	"""
+	destinationAnchorId: ID
+	"""
+	Folders of the archive path below the anchor, from the outermost.
+	"""
+	folders: [IntakeExecutionSegmentPayload!]!
+	"""
+	The Drive ID of the identical file that is retained.
+	"""
+	survivorId: ID
+	"""
+	The path of the identical file that is retained.
+	"""
+	survivorPath: String
+	"""
+	The library file the plan paired with this one.
+	"""
+	proposedSurvivor: IntakePlanPairPayload
+	"""
+	Stable reason code for the proposed action, if any.
+	"""
+	reason: String
+}
+
+"""
+One page of reviewed files in a group.
+"""
+type IntakeExecutionItemsPayload {
+	"""
+	Files in review order.
+	"""
+	items: [IntakeExecutionItemPayload!]!
+	"""
+	Cursor for the next page, if any.
+	"""
+	nextCursor: String
+}
+
+"""
+A review and its independent selection version.
+"""
+type IntakeExecutionPreviewPayload {
+	"""
+	The review ID.
+	"""
+	id: ID!
+	"""
+	The intake batch under review.
+	"""
+	batchId: ID!
+	"""
+	The inventory revision the review reads.
+	"""
+	inventoryRevision: Long!
+	"""
+	The plan version the review reads.
+	"""
+	planVersion: Long!
+	"""
+	The version to send with the next selection change.
+	"""
+	selectionVersion: Long!
+	"""
+	Current state of the review.
+	"""
+	state: IntakeExecutionState!
+	"""
+	Stable reason code, if any, including why a retry is pending.
+	"""
+	reason: String
+	"""
+	When the review expires, as an RFC 3339 instant.
+	"""
+	expiresAt: String!
+}
+
+"""
+One folder in an archive path. An absent ID means it would be created.
+"""
+type IntakeExecutionSegmentPayload {
+	"""
+	The folder name.
+	"""
+	name: String!
+	"""
+	The Drive folder ID, if the folder already exists.
+	"""
+	id: ID
+}
+
+"""
+State of the read-only execution review.
+"""
+enum IntakeExecutionState {
+	"""
+	The review is still being prepared.
+	"""
+	BUILDING
+	"""
+	The review is complete and can be read in full.
+	"""
+	READY
+	"""
+	The inventory or the plan changed after the review started.
+	"""
+	STALE
+	"""
+	The review could not be completed.
+	"""
+	FAILED
+}
+
+"""
 What an intake filter rule does with the items it matches.
 """
 enum IntakeFilterAction {
@@ -30319,6 +30537,52 @@ type MutationRoot {
 		input: ResolveIntakeGroupInput!
 	): Boolean!
 	"""
+	Prepares a paginated execution review using only Drive reads.
+	"""
+	startIntakeExecutionPreview(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!,
+		"""
+		The inventory revision last read by the caller.
+		"""
+		expectedInventoryRevision: Long!,
+		"""
+		The plan version last read by the caller.
+		"""
+		expectedPlanVersion: Long!,
+		"""
+		A caller-chosen ID that makes a repeated request return the same review.
+		"""
+		requestId: String!
+	): IntakeExecutionPreviewPayload!
+	"""
+	Changes the versioned selection. Supply group IDs or select all eligible groups.
+	"""
+	setIntakeExecutionSelection(
+		"""
+		The review ID.
+		"""
+		previewId: ID!,
+		"""
+		The selection version last read by the caller.
+		"""
+		expectedSelectionVersion: Long!,
+		"""
+		The groups to change. Omit when changing all eligible groups.
+		"""
+		groupIds: [ID!],
+		"""
+		Whether to change every eligible group.
+		"""
+		allEligible: Boolean,
+		"""
+		Whether the groups become selected.
+		"""
+		selected: Boolean!
+	): IntakeExecutionPreviewPayload!
+	"""
 	Saves the source and rules of the caller's completed scan as a named profile.
 	"""
 	saveIntakeProfile(
@@ -37132,6 +37396,62 @@ type QueryRoot {
 		"""
 		first: Int
 	): IntakePlanItemsPayload!
+	"""
+	State of the caller's execution review.
+	"""
+	intakeExecutionPreview(
+		"""
+		The review ID.
+		"""
+		id: ID!
+	): IntakeExecutionPreviewPayload!
+	"""
+	Counts reviewed files by action, including blocked files.
+	"""
+	intakeExecutionCounts(
+		"""
+		The review ID.
+		"""
+		previewId: ID!
+	): [IntakeExecutionCountPayload!]!
+	"""
+	Groups in an execution review. Defaults to 50 and allows at most 100.
+	"""
+	intakeExecutionGroups(
+		"""
+		The review ID.
+		"""
+		previewId: ID!,
+		"""
+		The cursor from the previous page of this review.
+		"""
+		after: String,
+		"""
+		The maximum number of groups to return.
+		"""
+		first: Int
+	): IntakeExecutionGroupsPayload!
+	"""
+	Files in one execution group. Defaults to 50 and allows at most 100.
+	"""
+	intakeExecutionItems(
+		"""
+		The review ID.
+		"""
+		previewId: ID!,
+		"""
+		The title group ID.
+		"""
+		groupId: ID!,
+		"""
+		The cursor from the previous page of this group.
+		"""
+		after: String,
+		"""
+		The maximum number of files to return.
+		"""
+		first: Int
+	): IntakeExecutionItemsPayload!
 	"""
 	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
 	"""

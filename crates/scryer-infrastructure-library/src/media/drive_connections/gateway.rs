@@ -16,12 +16,13 @@ use scryer_application::drive_connections::{
 };
 use scryer_application::intake::{
     FilterTarget, IntakeAncestor, IntakeChildren, IntakeItem, IntakePath, IntakeScope, MAX_DEPTH,
+    execution_review::{DISCARDS, DOWNLOADS},
     refusal as intake,
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
-    DriveScope, DriveWriteRoot, DriveWriter, ItemCapabilities, OAuthAuthorization, OAuthClient,
-    OAuthScope, ServiceAccountCredential,
+    DriveScope, DriveWriteRoot, DriveWriter, FolderPage, ItemCapabilities, OAuthAuthorization,
+    OAuthClient, OAuthScope, ServiceAccountCredential,
 };
 use tokio::time::Instant;
 use unicode_normalization::UnicodeNormalization;
@@ -178,6 +179,13 @@ async fn get_intake_folder(
         .map_err(|error| failed(client, intake_folder_code(error)))
 }
 
+fn is_downloads(folder: &DriveItem, drive: &str) -> bool {
+    folder.kind() == DriveItemKind::Folder
+        && folder.name == DOWNLOADS
+        && matches!(folder.parents.as_slice(), [parent] if parent == drive)
+        && folder.drive_id.as_deref() == Some(drive)
+}
+
 fn intake_folder_code(error: DriveError) -> &'static str {
     match error {
         DriveError::PermissionDenied => refusal::FOLDER_NOT_LISTABLE,
@@ -198,8 +206,8 @@ fn intake_ancestor(
         return Err(intake::FOLDER_OUTSIDE_ROOT);
     }
     let parent = match item.parents.as_slice() {
-        _ if expected == root.folder_id => None,
         [parent] => Some(parent.clone()),
+        [] if expected == root.folder_id => None,
         _ => return Err(intake::FOLDER_OUTSIDE_ROOT),
     };
     Ok(IntakeAncestor {
@@ -237,6 +245,8 @@ async fn intake_folder_in_scope(
     let mut expected = folder_id.to_owned();
     let mut visited = HashSet::new();
     let mut fresh = Vec::new();
+    let mut reached_root = false;
+    let mut discard_child = false;
     for depth in 0..=MAX_DEPTH {
         // Always refresh the target; only its ancestors can be cached.
         let critical = expected == root.folder_id
@@ -301,7 +311,23 @@ async fn intake_folder_in_scope(
                 path = parent_path;
             }
         }
-        if expected == root.folder_id {
+        reached_root |= expected == root.folder_id;
+        if entry_id.is_some() {
+            if discard_child
+                && ancestor.name == DOWNLOADS
+                && ancestor.parent.as_deref() == Some(root.drive_id.as_str())
+            {
+                return Err(intake::ANCHOR_UNUSABLE);
+            }
+            discard_child = ancestor.name == DISCARDS;
+        }
+        if reached_root
+            && (entry_id.is_none()
+                || ancestor
+                    .parent
+                    .as_deref()
+                    .is_none_or(|parent| parent == root.drive_id))
+        {
             break;
         }
         let Some(parent) = ancestor.parent else {
@@ -645,7 +671,13 @@ impl DriveGateway for GoogleDriveGateway {
         deadline: Instant,
     ) -> DriveResult<IntakeChildren> {
         let client = self.client(credential)?;
+        let inventory = scope.entry.is_some();
         let folder = intake_folder_in_scope(&client, scope, folder_id, deadline).await?;
+        let downloads = inventory
+            && folder
+                .drive_id
+                .as_deref()
+                .is_some_and(|drive| is_downloads(&folder, drive));
         let page = tokio::time::timeout_at(
             deadline,
             client.list_folder_page(&folder, page_token, first),
@@ -656,7 +688,7 @@ impl DriveGateway for GoogleDriveGateway {
         if page.items.len() > first as usize {
             return Err(refusal::LISTING_INCOMPLETE);
         }
-        let observed = page.items.len();
+        let mut observed = page.items.len();
         let mut items = Vec::new();
         let mut skipped_ids = Vec::new();
         for item in page.items {
@@ -672,6 +704,10 @@ impl DriveGateway for GoogleDriveGateway {
                 || item.parents[0] != folder_id
             {
                 return Err(refusal::LISTING_INCOMPLETE);
+            }
+            if downloads && item.kind() == DriveItemKind::Folder && item.name == DISCARDS {
+                observed -= 1;
+                continue;
             }
             let target = match item.kind() {
                 DriveItemKind::File => FilterTarget::File,
@@ -693,6 +729,8 @@ impl DriveGateway for GoogleDriveGateway {
                 size_bytes,
                 md5: item.md5,
                 can_list_children: item.capabilities.can_list_children,
+                mime_type: Some(item.mime_type),
+                version: item.version,
             });
         }
         Ok(IntakeChildren {
@@ -701,6 +739,33 @@ impl DriveGateway for GoogleDriveGateway {
             items,
             next_page_token: page.next_page_token,
         })
+    }
+
+    async fn review_item(
+        &self,
+        credential: &DriveCredential,
+        id: &str,
+        deadline: Instant,
+    ) -> DriveResult<DriveItem> {
+        let client = self.client(credential)?;
+        get_intake_folder(&client, id, deadline).await
+    }
+
+    async fn review_children(
+        &self,
+        credential: &DriveCredential,
+        parent: &DriveItem,
+        after: Option<&str>,
+        deadline: Instant,
+    ) -> DriveResult<FolderPage> {
+        let client = self.client(credential)?;
+        tokio::time::timeout_at(
+            deadline,
+            client.list_folder_page(parent, after, scryer_application::intake::INVENTORY_PAGE),
+        )
+        .await
+        .map_err(|_| refusal::UNAVAILABLE)?
+        .map_err(|error| failed(&client, code(error)))
     }
 
     async fn check_intake_anchor(

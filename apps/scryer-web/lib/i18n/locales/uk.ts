@@ -17454,6 +17454,31 @@ const uk: LocaleDictionary = {
     "Недостатньо відомостей для ідентифікації назви або епізоду.",
   "intake.refusal.evidenceMissing":
     "В описі або каталозі недостатньо відомостей про файл.",
+  "intake.execution.review": "Переглянути виконання",
+  "intake.execution.readOnly":
+    "На цьому етапі відображаються лише запропоновані зміни. Файли не переміщуються.",
+  "intake.execution.preparing": "Підготовка перегляду виконання…",
+  "intake.execution.stale": "Цей перегляд застарів. Створіть його заново.",
+  "intake.execution.expired": "Термін дії перегляду минув.",
+  "intake.execution.failed": "Не вдалося підготувати перегляд виконання.",
+  "intake.execution.rebuild": "Створити перегляд заново",
+  "intake.execution.empty": "Немає груп для перегляду.",
+  "intake.execution.archive": "Архівувати ідентичну копію",
+  "intake.execution.publish": "Було б додано до медіатеки",
+  "intake.execution.keep": "Залишити на місці",
+  "intake.execution.countsIncludeBlocked":
+    "Підсумки враховують і заблоковані елементи.",
+  "intake.execution.sourcePath": "У вхідній папці",
+  "intake.execution.unverifiedSurvivor":
+    "Копія, запропонована для збереження (не перевірена)",
+  "intake.execution.survivor": "Копія, що залишиться",
+  "intake.execution.createFolder": "Тека, яку буде створено",
+  "intake.execution.selectEligible": "Вибрати всі доступні групи",
+  "intake.execution.clearSelection": "Очистити вибір",
+  "intake.execution.selectionReloaded":
+    "Вибір змінився в іншому сеансі й був оновлений.",
+  "intake.execution.selectGroup": "Вибрати {{group}}",
+  "intake.execution.unselectable": "Не можна вибрати",
   "intake.plan.identify": "Розпізнати",
   "intake.plan.destinations": "Місця призначення",
   "intake.plan.cartoons": "Мультфільми",
@@ -17516,6 +17541,28 @@ const uk: LocaleDictionary = {
   "intake.refusal.planVersion": "Попередній перегляд змінився.",
   "intake.refusal.planKindRequired":
     "Виберіть категорію медіа для нової назви.",
+  "intake.refusal.execReviewNotFound": "Перевірка відсутня або прострочена.",
+  "intake.refusal.execReviewStale": "Почніть нову перевірку виконання.",
+  "intake.refusal.execReviewState": "Перевірка поки недоступна.",
+  "intake.refusal.execSelectionStale": "Оновіть поточний вибір.",
+  "intake.refusal.execSelectionIneligible": "Деякі групи неможливо вибрати.",
+  "intake.refusal.execCrossDrive": "Місце призначення на іншому Диску.",
+  "intake.refusal.execRootBindingRequired":
+    "Підтвердьте кореневу папку бібліотеки для публікації.",
+  "intake.refusal.execDestinationMissing":
+    "Не вдалося визначити папку призначення.",
+  "intake.refusal.execSurvivorUnsafe": "Копію, що залишиться, не перевірено.",
+  "intake.refusal.execAreaOverlap":
+    "Джерело або призначення перетинається із захищеною областю.",
+  "intake.refusal.execDriveRead": "Не вдалося перевірити дані Диска.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Вхідна папка охоплює Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Копія в каталозі не має підтвердженого ідентифікатора файлу на Диску.",
+  "intake.refusal.execReviewFailed":
+    "Не вдалося підготувати перевірку перед виконанням.",
+  "intake.refusal.execReviewRetry":
+    "Після тимчасового збою підготовку буде повторено.",
   "intake.refusal.scanFailed":
     "Не вдалося продовжити сканування вхідної папки.",
   "intake.refusal.globInvalid":

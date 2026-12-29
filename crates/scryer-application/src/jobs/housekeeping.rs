@@ -1447,10 +1447,19 @@ impl AppUseCase {
                 )
                 .await?;
         }
-        if let Ok(drive) = self.drive_connections()
-            && let Ok(inventory) = drive.inventory()
-        {
-            inventory.prune(&stopped).await?;
+        if let Ok(drive) = self.drive_connections() {
+            let batches = if let Ok(inventory) = drive.inventory() {
+                inventory.prune(&stopped).await
+            } else {
+                Ok(())
+            };
+            let reviews = if let Ok(review) = drive.intake_execution_review() {
+                review.prune(&stopped).await
+            } else {
+                Ok(())
+            };
+            batches?;
+            reviews?;
         }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;

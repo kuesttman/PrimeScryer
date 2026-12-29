@@ -11,7 +11,7 @@ use base64::engine::general_purpose::STANDARD;
 use chrono::{DateTime, TimeZone, Utc};
 use scryer_application::drive_connections::domain::ParsedKey;
 use scryer_application::drive_connections::ports::{
-    AccountWrite, AuthorizedDriveWrite, DriveGateway, DriveRepository, DriveResult,
+    AccountWrite, AuthorizedDriveWrite, DriveClock, DriveGateway, DriveRepository, DriveResult,
     DriveSecretCipher, KeyReplacement, NewDriveAccount, PendingAuthorization, SystemDriveClock,
     WriteAccessChange,
 };
@@ -21,7 +21,9 @@ use scryer_application::drive_connections::{
 };
 use scryer_application::intake::{IntakeScope, MAX_DEPTH, refusal as intake};
 use scryer_application::{AppError, AppResult};
-use scryer_google_drive::{DriveWrite, DriveWriteDestination, DriveWriteOutcome, DriveWriteParent};
+use scryer_google_drive::{
+    DriveItem, DriveWrite, DriveWriteDestination, DriveWriteOutcome, DriveWriteParent, FolderPage,
+};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, watch};
 
@@ -423,11 +425,75 @@ fn a_replaced_or_forgotten_credential_never_reuses_its_client() {
     assert_eq!(gateway.clients().held.len(), MAX_ACCOUNTS);
 }
 
+pub(super) struct ReviewClock(pub Mutex<DateTime<Utc>>);
+
+impl DriveClock for ReviewClock {
+    fn now(&self) -> DateTime<Utc> {
+        *self.0.lock().unwrap()
+    }
+}
+
+pub(super) struct ReviewDriveFixture {
+    pub files: Vec<DriveItem>,
+    pub next_error: Mutex<Option<(&'static str, &'static str)>>,
+    /// Every read fails while set, as when the network is down.
+    pub outage: std::sync::atomic::AtomicBool,
+    pub reads: AtomicUsize,
+}
+
+pub(super) async fn review_drive(
+    datastore: StoreDatastore,
+    fixture: Arc<ReviewDriveFixture>,
+    clock: Arc<ReviewClock>,
+) -> (DriveConnections, Arc<DriveConnectionStore>) {
+    let now = clock.now();
+    let store = Arc::new(DriveConnectionStore::new(datastore));
+    let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+        EncryptionKey::generate(),
+    )))));
+    let mut primary = new_account("catalogue-account", "review@example.invalid", "fixture");
+    primary.account.kind = DriveAccountKind::OauthUser;
+    primary.secret = cipher
+        .seal("catalogue-account", 1, &SecretText::new("fixture"))
+        .unwrap();
+    store
+        .insert_accounts(vec![
+            primary,
+            new_account("other-account", "other@example.invalid", "other"),
+        ])
+        .await
+        .unwrap();
+    let root = DriveRoot {
+        drive_id: "drive".into(),
+        drive_name: "Shared".into(),
+        folder_id: "drive-root".into(),
+        folder_name: "Downloads".into(),
+    };
+    assert_eq!(
+        store
+            .save_root(root, ("catalogue-account", 1), now)
+            .await
+            .unwrap(),
+        AccountWrite::Done
+    );
+    let gateway = Arc::new(PausedGateway {
+        inner: GoogleDriveGateway::new(),
+        reached: Mutex::new(None),
+        release: Mutex::new(None),
+        review: Some(fixture),
+    });
+    (
+        DriveConnections::new(store.clone(), cipher, gateway, clock),
+        store,
+    )
+}
+
 /// The real client cache behind a first Drive call that waits to be released.
 struct PausedGateway {
     inner: GoogleDriveGateway,
     reached: Mutex<Option<oneshot::Sender<()>>>,
     release: Mutex<Option<oneshot::Receiver<()>>>,
+    review: Option<Arc<ReviewDriveFixture>>,
 }
 
 #[async_trait]
@@ -531,6 +597,59 @@ impl DriveGateway for PausedGateway {
         _deadline: tokio::time::Instant,
     ) -> DriveResult<scryer_application::intake::IntakeChildren> {
         unreachable!("not part of saving a folder")
+    }
+
+    async fn review_item(
+        &self,
+        _: &DriveCredential,
+        id: &str,
+        _: tokio::time::Instant,
+    ) -> DriveResult<DriveItem> {
+        let fixture = self.review.as_ref().expect("review fixture");
+        fixture.reads.fetch_add(1, Ordering::SeqCst);
+        if fixture.outage.load(Ordering::SeqCst) {
+            return Err(refusal::UNAVAILABLE);
+        }
+        {
+            let mut next = fixture.next_error.lock().unwrap();
+            if let Some((target, code)) = *next
+                && target == id
+            {
+                *next = None;
+                return Err(code);
+            }
+        }
+        fixture
+            .files
+            .iter()
+            .find(|file| file.id == id)
+            .cloned()
+            .ok_or(refusal::ITEM_NOT_FOUND)
+    }
+
+    async fn review_children(
+        &self,
+        _: &DriveCredential,
+        parent: &DriveItem,
+        after: Option<&str>,
+        _: tokio::time::Instant,
+    ) -> DriveResult<FolderPage> {
+        assert!(after.is_none());
+        let fixture = self.review.as_ref().expect("review fixture");
+        fixture.reads.fetch_add(1, Ordering::SeqCst);
+        let files: Vec<_> = fixture
+            .files
+            .iter()
+            .filter(|file| matches!(file.parents.as_slice(), [id] if id == &parent.id))
+            .map(|file| {
+                serde_json::json!({
+                    "id": file.id, "name": file.name, "driveId": file.drive_id,
+                    "mimeType": file.mime_type, "parents": file.parents,
+                    "version": file.version.map(|value| value.to_string())
+                })
+            })
+            .collect();
+        Ok(serde_json::from_value(serde_json::json!({ "files": files })).unwrap())
     }
 
     async fn check_intake_anchor(
@@ -766,6 +885,7 @@ async fn a_request_in_flight_cannot_bring_a_removed_key_back() {
         inner: GoogleDriveGateway::new(),
         reached: Mutex::new(Some(reached)),
         release: Mutex::new(Some(released)),
+        review: None,
     });
     let service = Arc::new(DriveConnections::new(
         Arc::new(DriveConnectionStore::new(harness.datastore.clone())),
@@ -2639,6 +2759,8 @@ async fn inventory_regressions(harness: &Harness) {
                     rule_index: None,
                     size_bytes: Some(1),
                     md5: None,
+                    mime_type: None,
+                    version: None,
                     reason: None,
                 }],
                 skipped_ids: vec![],

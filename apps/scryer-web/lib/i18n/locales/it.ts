@@ -17669,6 +17669,32 @@ const it: LocaleDictionary = {
     "Gli elementi disponibili non bastano a identificare il titolo o l’episodio.",
   "intake.refusal.evidenceMissing":
     "Nell’inventario o nel catalogo mancano informazioni sul file.",
+  "intake.execution.review": "Rivedi esecuzione",
+  "intake.execution.readOnly":
+    "Questa revisione mostra solo le modifiche proposte. Nessun file viene spostato.",
+  "intake.execution.preparing": "Preparazione della revisione dell’esecuzione…",
+  "intake.execution.stale": "Questa revisione non è più aggiornata. Ricreala.",
+  "intake.execution.expired": "Questa revisione è scaduta.",
+  "intake.execution.failed":
+    "Impossibile preparare la revisione dell’esecuzione.",
+  "intake.execution.rebuild": "Ricrea revisione",
+  "intake.execution.empty": "Non ci sono gruppi da rivedere.",
+  "intake.execution.archive": "Archivia copia identica",
+  "intake.execution.publish": "Verrebbe aggiunto alla libreria",
+  "intake.execution.keep": "Lascia al suo posto",
+  "intake.execution.countsIncludeBlocked":
+    "I totali includono gli elementi bloccati.",
+  "intake.execution.sourcePath": "Nella cartella in arrivo",
+  "intake.execution.unverifiedSurvivor":
+    "Copia proposta da conservare (non verificata)",
+  "intake.execution.survivor": "Copia conservata",
+  "intake.execution.createFolder": "Cartella da creare",
+  "intake.execution.selectEligible": "Seleziona tutti i gruppi idonei",
+  "intake.execution.clearSelection": "Cancella selezione",
+  "intake.execution.selectionReloaded":
+    "La selezione è cambiata in un’altra sessione ed è stata aggiornata.",
+  "intake.execution.selectGroup": "Seleziona {{group}}",
+  "intake.execution.unselectable": "Non selezionabile",
   "intake.plan.identify": "Identifica",
   "intake.plan.destinations": "Destinazioni",
   "intake.plan.cartoons": "Cartoni animati",
@@ -17733,6 +17759,31 @@ const it: LocaleDictionary = {
   "intake.refusal.planVersion": "L’anteprima è cambiata.",
   "intake.refusal.planKindRequired":
     "Scegli una categoria multimediale per il nuovo titolo.",
+  "intake.refusal.execReviewNotFound": "Revisione mancante o scaduta.",
+  "intake.refusal.execReviewStale":
+    "Avvia una nuova revisione dell’esecuzione.",
+  "intake.refusal.execReviewState": "La revisione non è ancora disponibile.",
+  "intake.refusal.execSelectionStale": "Aggiorna la selezione corrente.",
+  "intake.refusal.execSelectionIneligible":
+    "Alcuni gruppi non sono selezionabili.",
+  "intake.refusal.execCrossDrive": "La destinazione è su un altro Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verifica la radice della libreria per pubblicare.",
+  "intake.refusal.execDestinationMissing":
+    "Impossibile individuare la cartella di destinazione.",
+  "intake.refusal.execSurvivorUnsafe":
+    "La copia conservata non è stata verificata.",
+  "intake.refusal.execAreaOverlap":
+    "L’origine o la destinazione si sovrappone a un’area protetta.",
+  "intake.refusal.execDriveRead": "Impossibile verificare i dati di Drive.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "La cartella di ingresso comprende Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "La copia nel catalogo non ha un ID file verificato su Drive.",
+  "intake.refusal.execReviewFailed":
+    "Preparazione della revisione di esecuzione non riuscita.",
+  "intake.refusal.execReviewRetry":
+    "La preparazione verrà ritentata dopo un errore temporaneo.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":

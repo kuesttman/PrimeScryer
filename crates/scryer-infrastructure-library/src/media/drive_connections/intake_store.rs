@@ -1,3 +1,4 @@
+mod execution_review;
 mod identification;
 
 use std::collections::HashSet;
@@ -780,14 +781,14 @@ async fn accept(
                     .ok_or_else(|| refusal(refusal::SCAN_FAILED))?;
             }
         }
-        items.push(item_values(id, file_id, observed, item, &folder.path)?);
+        items.push(item_values(id, file_id, observed, item, folder)?);
     }
     SqlRuntime::execute_batch_insert(
         tx,
         "INSERT INTO ps_intake_items
              (batch_id, drive_file_id, sequence, decision, rule_index, path, target, size_bytes,
-              name_json, parent_path, reason, md5)",
-        12,
+              name_json, parent_path, reason, md5, drive_parent_id, drive_mime_type, drive_version)",
+        15,
         items,
         "",
     )
@@ -848,8 +849,14 @@ fn item_values(
     file_id: String,
     sequence: i64,
     item: Option<InventoryObservation>,
-    parent: &str,
+    folder: &InventoryFolder,
 ) -> AppResult<Vec<SqlArg>> {
+    let parent_id = item.as_ref().map(|_| folder.id.clone());
+    let mime = item.as_ref().and_then(|item| item.mime_type.clone());
+    let version = item
+        .as_ref()
+        .and_then(|item| item.version)
+        .map(|version| version.to_string());
     let (decision, rule, path, target, size, name, parent_path, reason, md5) =
         match item {
             Some(item) => (
@@ -866,7 +873,7 @@ fn item_values(
                 Some(serde_json::to_string(&item.name).map_err(|_| {
                     AppError::Repository("could not encode intake item name".into())
                 })?),
-                Some(parent.to_owned()),
+                Some(folder.path.clone()),
                 item.reason.map(str::to_owned),
                 item.md5,
             ),
@@ -886,5 +893,8 @@ fn item_values(
         SqlArg::OptText(parent_path),
         SqlArg::OptText(reason),
         SqlArg::OptText(md5),
+        SqlArg::OptText(parent_id),
+        SqlArg::OptText(mime),
+        SqlArg::OptText(version),
     ])
 }

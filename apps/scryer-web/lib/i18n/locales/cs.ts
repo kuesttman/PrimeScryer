@@ -17204,6 +17204,32 @@ const cs: LocaleDictionary = {
     "Pro identifikaci titulu nebo epizody není dostatek podkladů.",
   "intake.refusal.evidenceMissing":
     "V inventáři nebo katalogu není o souboru dost informací.",
+  "intake.execution.review": "Zkontrolovat provedení",
+  "intake.execution.readOnly":
+    "Kontrola pouze zobrazuje navrhované změny. Soubory se nepřesouvají.",
+  "intake.execution.preparing": "Připravuje se kontrola provedení…",
+  "intake.execution.stale":
+    "Tato kontrola už není aktuální. Vytvořte ji znovu.",
+  "intake.execution.expired": "Platnost kontroly vypršela.",
+  "intake.execution.failed": "Kontrolu provedení se nepodařilo připravit.",
+  "intake.execution.rebuild": "Vytvořit kontrolu znovu",
+  "intake.execution.empty": "Ke kontrole nejsou žádné skupiny.",
+  "intake.execution.archive": "Archivovat shodnou kopii",
+  "intake.execution.publish": "Přidalo by se do knihovny",
+  "intake.execution.keep": "Ponechat na místě",
+  "intake.execution.countsIncludeBlocked":
+    "Součty zahrnují i zablokované položky.",
+  "intake.execution.sourcePath": "Ve vstupní složce",
+  "intake.execution.unverifiedSurvivor":
+    "Kopie navržená k ponechání (neověřená)",
+  "intake.execution.survivor": "Kopie, která zůstane",
+  "intake.execution.createFolder": "Složka k vytvoření",
+  "intake.execution.selectEligible": "Vybrat všechny dostupné skupiny",
+  "intake.execution.clearSelection": "Zrušit výběr",
+  "intake.execution.selectionReloaded":
+    "Výběr se změnil v jiné relaci a byl načten znovu.",
+  "intake.execution.selectGroup": "Vybrat {{group}}",
+  "intake.execution.unselectable": "Nelze vybrat",
   "intake.plan.identify": "Identifikovat",
   "intake.plan.destinations": "Cílová umístění",
   "intake.plan.cartoons": "Kreslené pořady",
@@ -17264,6 +17290,27 @@ const cs: LocaleDictionary = {
     "Dostupné údaje o souboru si odporují.",
   "intake.refusal.planVersion": "Náhled se změnil.",
   "intake.refusal.planKindRequired": "Vyberte kategorii médií pro nový titul.",
+  "intake.refusal.execReviewNotFound": "Kontrola chybí nebo vypršela.",
+  "intake.refusal.execReviewStale": "Spusťte novou kontrolu provedení.",
+  "intake.refusal.execReviewState": "Kontrola zatím není dostupná.",
+  "intake.refusal.execSelectionStale": "Obnovte aktuální výběr.",
+  "intake.refusal.execSelectionIneligible": "Některé skupiny nelze vybrat.",
+  "intake.refusal.execCrossDrive": "Cíl je na jiném disku Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Před zveřejněním ověřte kořen knihovny.",
+  "intake.refusal.execDestinationMissing":
+    "Cílovou složku se nepodařilo určit.",
+  "intake.refusal.execSurvivorUnsafe": "Zachovaná kopie nebyla ověřena.",
+  "intake.refusal.execAreaOverlap":
+    "Zdroj nebo cíl zasahuje do chráněné oblasti.",
+  "intake.refusal.execDriveRead": "Údaje z Disku Google se nepodařilo ověřit.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Vstupní složka zahrnuje Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopie v katalogu nemá ověřené ID souboru na Disku.",
+  "intake.refusal.execReviewFailed":
+    "Příprava kontroly provedení se nezdařila.",
+  "intake.refusal.execReviewRetry": "Po dočasné chybě se příprava zkusí znovu.",
   "intake.refusal.scanFailed": "Prohledávání vstupu nemohlo pokračovat.",
   "intake.refusal.globInvalid":
     "Vzor glob je neplatný nebo používá nepodporovanou syntaxi.",

@@ -17563,6 +17563,32 @@ const pl: LocaleDictionary = {
     "Brakuje danych pozwalających zidentyfikować tytuł lub odcinek.",
   "intake.refusal.evidenceMissing":
     "W inwentarzu lub katalogu brakuje informacji o pliku.",
+  "intake.execution.review": "Przejrzyj wykonanie",
+  "intake.execution.readOnly":
+    "Na tym etapie widać tylko proponowane zmiany. Pliki nie są przenoszone.",
+  "intake.execution.preparing": "Przygotowywanie przeglądu wykonania…",
+  "intake.execution.stale":
+    "Ten przegląd jest nieaktualny. Utwórz go ponownie.",
+  "intake.execution.expired": "Ważność tego przeglądu wygasła.",
+  "intake.execution.failed": "Nie udało się przygotować przeglądu wykonania.",
+  "intake.execution.rebuild": "Utwórz przegląd ponownie",
+  "intake.execution.empty": "Brak grup do przejrzenia.",
+  "intake.execution.archive": "Archiwizuj identyczną kopię",
+  "intake.execution.publish": "Trafiłoby do biblioteki",
+  "intake.execution.keep": "Pozostaw na miejscu",
+  "intake.execution.countsIncludeBlocked":
+    "Sumy uwzględniają również zablokowane pozycje.",
+  "intake.execution.sourcePath": "W folderze wejściowym",
+  "intake.execution.unverifiedSurvivor":
+    "Kopia proponowana do zachowania (niezweryfikowana)",
+  "intake.execution.survivor": "Kopia, która pozostanie",
+  "intake.execution.createFolder": "Folder do utworzenia",
+  "intake.execution.selectEligible": "Zaznacz wszystkie dostępne grupy",
+  "intake.execution.clearSelection": "Wyczyść zaznaczenie",
+  "intake.execution.selectionReloaded":
+    "Zaznaczenie zmieniło się w innej sesji i zostało odświeżone.",
+  "intake.execution.selectGroup": "Zaznacz {{group}}",
+  "intake.execution.unselectable": "Nie można zaznaczyć",
   "intake.plan.identify": "Zidentyfikuj",
   "intake.plan.destinations": "Miejsca docelowe",
   "intake.plan.cartoons": "Kreskówki",
@@ -17624,6 +17650,28 @@ const pl: LocaleDictionary = {
   "intake.refusal.planVersion": "Podgląd się zmienił.",
   "intake.refusal.planKindRequired":
     "Wybierz kategorię multimediów dla nowego tytułu.",
+  "intake.refusal.execReviewNotFound": "Przegląd nie istnieje lub wygasł.",
+  "intake.refusal.execReviewStale": "Rozpocznij nowy przegląd wykonania.",
+  "intake.refusal.execReviewState": "Przegląd nie jest jeszcze dostępny.",
+  "intake.refusal.execSelectionStale": "Odśwież bieżący wybór.",
+  "intake.refusal.execSelectionIneligible": "Niektórych grup nie można wybrać.",
+  "intake.refusal.execCrossDrive": "Miejsce docelowe jest na innym Dysku.",
+  "intake.refusal.execRootBindingRequired":
+    "Zweryfikuj folder główny biblioteki, aby opublikować.",
+  "intake.refusal.execDestinationMissing":
+    "Nie udało się ustalić folderu docelowego.",
+  "intake.refusal.execSurvivorUnsafe": "Nie zweryfikowano zachowywanej kopii.",
+  "intake.refusal.execAreaOverlap":
+    "Źródło lub cel pokrywa się z chronionym obszarem.",
+  "intake.refusal.execDriveRead": "Nie udało się zweryfikować danych z Dysku.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Folder wejściowy obejmuje Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Kopia w katalogu nie ma zweryfikowanego identyfikatora pliku na Dysku.",
+  "intake.refusal.execReviewFailed":
+    "Nie udało się przygotować przeglądu wykonania.",
+  "intake.refusal.execReviewRetry":
+    "Po tymczasowym błędzie przygotowanie zostanie ponowione.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

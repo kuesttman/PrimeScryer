@@ -17099,6 +17099,29 @@ const en: LocaleDictionary = {
     "There is insufficient evidence to identify the title or episode.",
   "intake.refusal.evidenceMissing":
     "There is insufficient information about the file in the inventory or catalog.",
+  "intake.execution.review": "Review execution",
+  "intake.execution.readOnly":
+    "This review only shows proposed changes. No files are moved.",
+  "intake.execution.preparing": "Preparing the execution review…",
+  "intake.execution.stale": "This review is out of date. Rebuild it.",
+  "intake.execution.expired": "This review has expired.",
+  "intake.execution.failed": "The execution review failed.",
+  "intake.execution.rebuild": "Rebuild review",
+  "intake.execution.empty": "There are no groups to review.",
+  "intake.execution.archive": "Archive identical copy",
+  "intake.execution.publish": "Would be added to the library",
+  "intake.execution.keep": "Keep in place",
+  "intake.execution.countsIncludeBlocked": "Totals include blocked items.",
+  "intake.execution.sourcePath": "In the intake folder",
+  "intake.execution.unverifiedSurvivor": "Proposed copy to keep (unverified)",
+  "intake.execution.survivor": "Copy that stays",
+  "intake.execution.createFolder": "Folder to be created",
+  "intake.execution.selectEligible": "Select all eligible",
+  "intake.execution.clearSelection": "Clear selection",
+  "intake.execution.selectionReloaded":
+    "The selection changed in another session and has been refreshed.",
+  "intake.execution.selectGroup": "Select {{group}}",
+  "intake.execution.unselectable": "Unavailable for selection",
   "intake.plan.identify": "Identify",
   "intake.plan.destinations": "Destinations",
   "intake.plan.cartoons": "Cartoons",
@@ -17160,6 +17183,27 @@ const en: LocaleDictionary = {
   "intake.refusal.planVersion": "The preview changed.",
   "intake.refusal.planKindRequired":
     "Choose a media category for the new title.",
+  "intake.refusal.execReviewNotFound": "Review missing or expired.",
+  "intake.refusal.execReviewStale": "Start a new execution review.",
+  "intake.refusal.execReviewState": "The review is still unavailable.",
+  "intake.refusal.execSelectionStale": "Refresh the current selection.",
+  "intake.refusal.execSelectionIneligible": "Some groups cannot be selected.",
+  "intake.refusal.execCrossDrive": "Destination on another Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Verify the library root to publish.",
+  "intake.refusal.execDestinationMissing":
+    "Destination folder could not be resolved.",
+  "intake.refusal.execSurvivorUnsafe": "Surviving copy unverified.",
+  "intake.refusal.execAreaOverlap":
+    "Source or destination overlaps a protected area.",
+  "intake.refusal.execDriveRead": "Drive evidence could not be verified.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "The entry folder includes Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "The catalog copy has no verified Drive file ID.",
+  "intake.refusal.execReviewFailed": "Execution review preparation failed.",
+  "intake.refusal.execReviewRetry":
+    "Preparation will retry after a temporary failure.",
   "intake.refusal.scanFailed": "The intake scan could not continue.",
   "intake.refusal.globInvalid":
     "The glob pattern is invalid or uses unsupported syntax.",

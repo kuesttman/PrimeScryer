@@ -17680,6 +17680,33 @@ const de: LocaleDictionary = {
     "Die Angaben reichen nicht aus, um den Titel oder die Folge zu identifizieren.",
   "intake.refusal.evidenceMissing":
     "Im Inventar oder Katalog fehlen Angaben zur Datei.",
+  "intake.execution.review": "Ausführung prüfen",
+  "intake.execution.readOnly":
+    "Diese Prüfung zeigt nur die geplanten Änderungen. Es werden keine Dateien verschoben.",
+  "intake.execution.preparing": "Ausführungsprüfung wird vorbereitet…",
+  "intake.execution.stale":
+    "Diese Prüfung ist nicht mehr aktuell. Erstellen Sie sie erneut.",
+  "intake.execution.expired": "Diese Prüfung ist abgelaufen.",
+  "intake.execution.failed":
+    "Die Ausführungsprüfung konnte nicht vorbereitet werden.",
+  "intake.execution.rebuild": "Prüfung neu erstellen",
+  "intake.execution.empty": "Es gibt keine Gruppen zu prüfen.",
+  "intake.execution.archive": "Identische Kopie archivieren",
+  "intake.execution.publish": "Würde zur Bibliothek hinzugefügt",
+  "intake.execution.keep": "Am aktuellen Ort belassen",
+  "intake.execution.countsIncludeBlocked":
+    "Die Gesamtzahlen enthalten auch blockierte Einträge.",
+  "intake.execution.sourcePath": "Im Eingangsordner",
+  "intake.execution.unverifiedSurvivor":
+    "Vorgeschlagene Kopie zum Behalten (nicht verifiziert)",
+  "intake.execution.survivor": "Kopie, die erhalten bleibt",
+  "intake.execution.createFolder": "Ordner wird erstellt",
+  "intake.execution.selectEligible": "Alle auswählbaren Gruppen wählen",
+  "intake.execution.clearSelection": "Auswahl aufheben",
+  "intake.execution.selectionReloaded":
+    "Die Auswahl wurde in einer anderen Sitzung geändert und neu geladen.",
+  "intake.execution.selectGroup": "{{group}} auswählen",
+  "intake.execution.unselectable": "Nicht auswählbar",
   "intake.plan.identify": "Identifizieren",
   "intake.plan.destinations": "Ziele",
   "intake.plan.cartoons": "Zeichentrick",
@@ -17745,6 +17772,31 @@ const de: LocaleDictionary = {
   "intake.refusal.planVersion": "Die Vorschau wurde geändert.",
   "intake.refusal.planKindRequired":
     "Wähle eine Medienkategorie für den neuen Titel.",
+  "intake.refusal.execReviewNotFound": "Prüfung fehlt oder ist abgelaufen.",
+  "intake.refusal.execReviewStale": "Starte eine neue Ausführungsprüfung.",
+  "intake.refusal.execReviewState": "Die Prüfung ist noch nicht verfügbar.",
+  "intake.refusal.execSelectionStale": "Aktualisiere die aktuelle Auswahl.",
+  "intake.refusal.execSelectionIneligible":
+    "Einige Gruppen können nicht ausgewählt werden.",
+  "intake.refusal.execCrossDrive": "Das Ziel liegt auf einem anderen Drive.",
+  "intake.refusal.execRootBindingRequired":
+    "Bestätige den Bibliotheksstammordner zur Veröffentlichung.",
+  "intake.refusal.execDestinationMissing":
+    "Der Zielordner konnte nicht ermittelt werden.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Die verbleibende Kopie wurde nicht bestätigt.",
+  "intake.refusal.execAreaOverlap":
+    "Quelle oder Ziel überschneidet sich mit einem geschützten Bereich.",
+  "intake.refusal.execDriveRead":
+    "Die Daten aus Drive konnten nicht bestätigt werden.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Der Eingangsordner umfasst Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Für die Katalogkopie gibt es keine verifizierte Drive-Datei-ID.",
+  "intake.refusal.execReviewFailed":
+    "Die Ausführungsprüfung konnte nicht vorbereitet werden.",
+  "intake.refusal.execReviewRetry":
+    "Nach einem vorübergehenden Fehler wird die Vorbereitung erneut versucht.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":

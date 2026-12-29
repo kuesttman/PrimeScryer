@@ -763,7 +763,7 @@ async fn manageable_libraries(
         .await
 }
 
-async fn check_library_access(
+pub(super) async fn check_library_access(
     app: &AppUseCase,
     actor: &User,
     routes: &[PlanRoute],
@@ -784,7 +784,7 @@ fn refused(reason: &'static str) -> AppError {
     refusal::refused(reason, None, None)
 }
 
-fn check_group_id(id: &str) -> AppResult<()> {
+pub(super) fn check_group_id(id: &str) -> AppResult<()> {
     if id.len() == 64 && id.bytes().all(|b| b.is_ascii_hexdigit()) {
         Ok(())
     } else {
@@ -792,7 +792,7 @@ fn check_group_id(id: &str) -> AppResult<()> {
     }
 }
 
-fn page_after(scope: &str, after: Option<&str>, first: u32) -> AppResult<i64> {
+pub(super) fn page_after(scope: &str, after: Option<&str>, first: u32) -> AppResult<i64> {
     super::inventory::check_first(first)?;
     after.map_or(Ok(0), |cursor| {
         cursor
@@ -803,7 +803,7 @@ fn page_after(scope: &str, after: Option<&str>, first: u32) -> AppResult<i64> {
     })
 }
 
-fn page<T>(
+pub(super) fn page<T>(
     mut items: Vec<T>,
     first: u32,
     scope: &str,

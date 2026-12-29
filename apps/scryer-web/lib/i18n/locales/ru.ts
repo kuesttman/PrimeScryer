@@ -17585,6 +17585,32 @@ const ru: LocaleDictionary = {
     "Недостаточно сведений для идентификации названия или эпизода.",
   "intake.refusal.evidenceMissing":
     "В описи или каталоге недостаточно сведений о файле.",
+  "intake.execution.review": "Проверить выполнение",
+  "intake.execution.readOnly":
+    "На этом этапе видны только предлагаемые изменения. Файлы не перемещаются.",
+  "intake.execution.preparing": "Подготовка проверки выполнения…",
+  "intake.execution.stale": "Данные проверки устарели. Подготовьте её заново.",
+  "intake.execution.expired": "Срок действия проверки истёк.",
+  "intake.execution.failed": "Не удалось подготовить проверку выполнения.",
+  "intake.execution.rebuild": "Подготовить проверку заново",
+  "intake.execution.empty": "Нет групп для проверки.",
+  "intake.execution.archive": "Архивировать идентичную копию",
+  "intake.execution.publish":
+    "Будет добавлено в медиатеку при выполнении условий",
+  "intake.execution.keep": "Оставить на месте",
+  "intake.execution.countsIncludeBlocked":
+    "Итоги включают заблокированные элементы.",
+  "intake.execution.sourcePath": "Во входящей папке",
+  "intake.execution.unverifiedSurvivor":
+    "Предлагаемая к сохранению копия (не проверена)",
+  "intake.execution.survivor": "Копия, которая останется",
+  "intake.execution.createFolder": "Папка, которая будет создана",
+  "intake.execution.selectEligible": "Выбрать все доступные группы",
+  "intake.execution.clearSelection": "Снять выделение",
+  "intake.execution.selectionReloaded":
+    "Выбор изменился в другом сеансе и был обновлён.",
+  "intake.execution.selectGroup": "Выбрать {{group}}",
+  "intake.execution.unselectable": "Выбрать нельзя",
   "intake.plan.identify": "Распознать",
   "intake.plan.destinations": "Места назначения",
   "intake.plan.cartoons": "Мультфильмы",
@@ -17647,6 +17673,29 @@ const ru: LocaleDictionary = {
   "intake.refusal.planVersion": "Предпросмотр изменился.",
   "intake.refusal.planKindRequired":
     "Выберите категорию медиа для нового заголовка.",
+  "intake.refusal.execReviewNotFound": "Проверка отсутствует или просрочена.",
+  "intake.refusal.execReviewStale": "Начните новую проверку выполнения.",
+  "intake.refusal.execReviewState": "Проверка пока недоступна.",
+  "intake.refusal.execSelectionStale": "Обновите текущий выбор.",
+  "intake.refusal.execSelectionIneligible": "Некоторые группы нельзя выбрать.",
+  "intake.refusal.execCrossDrive":
+    "Папка назначения находится на другом Диске.",
+  "intake.refusal.execRootBindingRequired":
+    "Подтвердите корневую папку библиотеки для публикации.",
+  "intake.refusal.execDestinationMissing":
+    "Не удалось определить папку назначения.",
+  "intake.refusal.execSurvivorUnsafe": "Сохраняемая копия не проверена.",
+  "intake.refusal.execAreaOverlap":
+    "Источник или назначение пересекается с защищённой областью.",
+  "intake.refusal.execDriveRead": "Не удалось проверить данные Диска.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Входная папка включает Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "У копии в каталоге нет подтверждённого идентификатора файла на Диске.",
+  "intake.refusal.execReviewFailed":
+    "Не удалось подготовить проверку перед выполнением.",
+  "intake.refusal.execReviewRetry":
+    "После временного сбоя подготовка будет повторена.",
   "intake.refusal.scanFailed":
     "Не удалось продолжить сканирование входящей папки.",
   "intake.refusal.globInvalid":

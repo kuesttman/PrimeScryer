@@ -3,6 +3,9 @@
 //! Nothing here writes to Drive. Listing accounts and roots reads the
 //! database alone.
 
+use crate::intake::execution_review::{ExecutionReview, ReviewDrive};
+use scryer_google_drive::{DriveItem, FolderPage};
+
 use std::future::Future;
 use std::sync::Arc;
 
@@ -36,6 +39,7 @@ pub struct DriveConnections {
     pub(super) write_clients: WriteClients,
     inventory: Option<crate::intake::Inventory>,
     identification: Option<crate::intake::identification::Identification>,
+    execution_review: Option<ExecutionReview>,
     intake_calls: tokio::sync::Semaphore,
 }
 
@@ -55,6 +59,7 @@ impl DriveConnections {
             write_clients: WriteClients::default(),
             inventory: None,
             identification: None,
+            execution_review: None,
             intake_calls: tokio::sync::Semaphore::new(2),
             pending_oauth: PendingOAuthFlows::default(),
         }
@@ -390,6 +395,36 @@ impl DriveConnections {
         })
     }
 
+    pub fn with_intake_execution_review(mut self, review: ExecutionReview) -> Self {
+        self.execution_review = Some(review);
+        self
+    }
+
+    pub fn intake_execution_review(&self) -> AppResult<&ExecutionReview> {
+        self.execution_review.as_ref().ok_or_else(|| {
+            crate::intake::refusal::refused(crate::intake::refusal::EXEC_REVIEW_STATE, None, None)
+        })
+    }
+
+    pub(crate) async fn review_reader<'a>(
+        &'a self,
+        inventory: &crate::intake::InventorySnapshot,
+    ) -> AppResult<ReviewReader<'a>> {
+        self.inventory_root(inventory).await?;
+        let credential = self.inventory_credential(inventory).await?;
+        let permit = self
+            .intake_calls
+            .try_acquire()
+            .map_err(|_| refused(refusal::UNAVAILABLE))?;
+        let deadline = tokio::time::Instant::now() + crate::intake::PAGE_BUDGET;
+        Ok(ReviewReader {
+            drive: self,
+            credential,
+            deadline,
+            _permit: permit,
+        })
+    }
+
     pub(crate) fn intake_now(&self) -> chrono::DateTime<chrono::Utc> {
         self.clock.now()
     }
@@ -495,7 +530,7 @@ impl DriveConnections {
         Ok(credential)
     }
 
-    async fn check_inventory_binding(
+    pub(crate) async fn check_inventory_binding(
         &self,
         snapshot: &crate::intake::InventorySnapshot,
     ) -> AppResult<()> {
@@ -767,5 +802,45 @@ impl crate::AppUseCase {
             .drive_connections
             .as_ref()
             .ok_or_else(|| AppError::Repository("drive connections are not configured".to_owned()))
+    }
+}
+
+pub(crate) struct ReviewReader<'a> {
+    drive: &'a DriveConnections,
+    credential: DriveCredential,
+    deadline: tokio::time::Instant,
+    _permit: tokio::sync::SemaphorePermit<'a>,
+}
+
+#[async_trait::async_trait]
+impl ReviewDrive for ReviewReader<'_> {
+    async fn item(&self, id: &str) -> DriveResult<DriveItem> {
+        let result = self
+            .drive
+            .gateway
+            .review_item(&self.credential, id, self.deadline)
+            .await;
+        self.record_revocation(result).await
+    }
+
+    async fn children(&self, parent: &DriveItem, after: Option<&str>) -> DriveResult<FolderPage> {
+        let result = self
+            .drive
+            .gateway
+            .review_children(&self.credential, parent, after, self.deadline)
+            .await;
+        self.record_revocation(result).await
+    }
+}
+
+impl ReviewReader<'_> {
+    async fn record_revocation<T>(&self, result: DriveResult<T>) -> DriveResult<T> {
+        if matches!(&result, Err(refusal::OAUTH_REVOKED)) {
+            self.drive
+                .record_revoked(&self.credential)
+                .await
+                .map_err(|error| error.validation_reason().unwrap_or(refusal::UNAVAILABLE))?;
+        }
+        result
     }
 }

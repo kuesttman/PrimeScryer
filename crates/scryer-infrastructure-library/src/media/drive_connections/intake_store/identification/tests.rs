@@ -1,6 +1,17 @@
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+
+use super::super::super::DriveConnectionStore;
+use super::super::super::tests::{ReviewClock, ReviewDriveFixture, review_drive};
 use super::*;
-use crate::media::catalog_sources::tests::Harness;
+use crate::media::catalog_sources::tests::{Harness, on_both_engines_with_catalog};
+use scryer_application::drive_connections::{
+    DriveConnections, ports::DriveRepository, refusal as drive,
+};
 use scryer_application::intake::InventorySource;
+use scryer_application::intake::execution_review::{
+    self as review_port, Action, ExecutionReview, Request, Review, Selection, State,
+};
 
 const MD5_A: &str = "0123456789abcdef0123456789abcdef";
 const MD5_B: &str = "fedcba9876543210fedcba9876543210";
@@ -126,6 +137,8 @@ async fn durable_identification(harness: &Harness) {
                 rule_index: None,
                 reason: None,
                 size_bytes: Some(if n == 5 { 11 } else { 10 }),
+                mime_type: None,
+                version: None,
                 md5: match n {
                     3 => Some(MD5_B.into()),
                     6 => None,
@@ -541,6 +554,8 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
                     reason: None,
                     size_bytes: Some(10),
                     md5: Some(md5.into()),
+                    mime_type: None,
+                    version: None,
                 }
             })
             .collect();
@@ -862,6 +877,8 @@ async fn identification_fixture_with_evidence(
                     reason: None,
                     size_bytes,
                     md5: md5.map(str::to_owned),
+                    mime_type: Some("video/x-matroska".into()),
+                    version: Some(7),
                 }
             })
             .collect();
@@ -2305,4 +2322,698 @@ async fn postgres_intake_identification_checkpoints_and_catalog_plans() {
     })
     .await
     .expect("Postgres intake fixture finishes");
+}
+
+async fn execution_review_plan(
+    store: &IntakeStore,
+    fixture: &str,
+    files: &[&str],
+    same_group: bool,
+    destination_drive: &str,
+) -> String {
+    let mut route = route_fixture();
+    route.selection.drive_id = destination_drive.into();
+    let evidence: Vec<_> = files.iter().map(|&md5| (Some(md5), Some(10))).collect();
+    let id = identification_fixture_with_evidence(store, fixture, &evidence, route).await;
+    let work = IdentificationRepository::work(store, &[])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(work.batch_id, id);
+    let items = store
+        .observed(&work)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|file| {
+            let sequence = if same_group { 1 } else { file.sequence };
+            let group = PlanGroup {
+                id: format!("group-{sequence}"),
+                sequence,
+                label: format!("Folder {sequence}"),
+                title_id: None,
+                version: 1,
+            };
+            let mut item = candidate(file, group);
+            item.details.destination.as_mut().unwrap().drive_id = destination_drive.into();
+            item.details.title = Some("Fixture Show".into());
+            item.coverage_key = Some("fixture-show:s01e01".into());
+            item
+        })
+        .collect();
+    store.save(&work, items).await.unwrap();
+    if !files.is_empty() {
+        let work = IdentificationRepository::work(store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        store.save(&work, vec![]).await.unwrap();
+    }
+    id
+}
+
+struct ExecutionReviewFixture {
+    store: Arc<IntakeStore>,
+    worker: ExecutionReview,
+    drive: DriveConnections,
+    accounts: Arc<DriveConnectionStore>,
+    gateway: Arc<ReviewDriveFixture>,
+    clock: Arc<ReviewClock>,
+}
+
+impl ExecutionReviewFixture {
+    async fn new(harness: &Harness) -> Self {
+        let store = Arc::new(IntakeStore::new(harness.datastore.clone()));
+        let worker = ExecutionReview::new(store.clone());
+        let remote = |id: &str, parent: &str, name: &str, folder: bool| {
+            serde_json::from_value(serde_json::json!({
+                "id": id, "parents": if parent.is_empty() { vec![] } else { vec![parent] },
+                "name": name, "driveId": "drive",
+                "mimeType": if folder { "application/vnd.google-apps.folder" } else { "video/x-matroska" },
+                "version": "7", "size": "10", "md5Checksum": MD5_A
+            })).unwrap()
+        };
+        let gateway = Arc::new(ReviewDriveFixture {
+            files: vec![
+                remote("drive", "", "Shared", true),
+                remote("drive-root", "drive", "Downloads", true),
+                remote("entry", "drive-root", "Incoming", true),
+                remote("file-1", "entry", "Fixture 1.mkv", false),
+                remote("file-2", "entry", "Fixture 2.mkv", false),
+                remote("file-3", "entry", "Fixture 3.mkv", false),
+                remote("file-4", "entry", "Fixture 4.mkv", false),
+            ],
+            next_error: Mutex::new(None),
+            outage: Default::default(),
+            reads: Default::default(),
+        });
+        let clock = Arc::new(ReviewClock(Mutex::new(Utc::now())));
+        let (drive, accounts) =
+            review_drive(harness.datastore.clone(), gateway.clone(), clock.clone()).await;
+        Self {
+            store,
+            worker,
+            drive,
+            accounts,
+            gateway,
+            clock,
+        }
+    }
+
+    fn set_time(&self, now: DateTime<Utc>) {
+        *self.clock.0.lock().unwrap() = now;
+    }
+
+    async fn start(&self, batch: &str, name: &str, now: DateTime<Utc>) -> Review {
+        let inventory = self.store.batch("owner", batch, now).await.unwrap();
+        review_port::ReviewRepository::start(
+            &*self.store,
+            Request {
+                owner: "owner".into(),
+                batch: batch.into(),
+                request_id: name.into(),
+                inventory_revision: inventory.revision,
+                plan_version: 1,
+            },
+            now,
+        )
+        .await
+        .unwrap()
+    }
+}
+
+async fn execution_review_repairs(harness: &Harness) {
+    let ExecutionReviewFixture {
+        store,
+        worker,
+        drive,
+        accounts,
+        gateway: fixture,
+        clock,
+    } = ExecutionReviewFixture::new(harness).await;
+    let request = |batch: String, name: &str, inventory_revision| Request {
+        owner: "owner".into(),
+        batch,
+        request_id: name.into(),
+        inventory_revision,
+        plan_version: 1,
+    };
+    let review_at = |now| {
+        *clock.0.lock().unwrap() = now;
+    };
+
+    for (fixture_name, same_group) in [("same-group", true), ("different-groups", false)] {
+        let batch =
+            execution_review_plan(&store, fixture_name, &[MD5_A, MD5_A], same_group, "drive").await;
+        let now = Utc::now();
+        review_at(now);
+        let inventory = store.batch("owner", &batch, now).await.unwrap();
+        let review = review_port::ReviewRepository::start(
+            &*store,
+            request(batch.clone(), fixture_name, inventory.revision),
+            now,
+        )
+        .await
+        .unwrap();
+        let group = if same_group { "group-1" } else { "group-2" };
+        let planned = IdentificationRepository::items(&*store, &batch, group, 0, 2)
+            .await
+            .unwrap();
+        assert_eq!(planned.last().unwrap().decision, PlanDecision::Identical);
+        assert_eq!(
+            planned
+                .last()
+                .unwrap()
+                .details
+                .pair
+                .as_ref()
+                .unwrap()
+                .drive_file_id
+                .as_deref(),
+            Some("file-1")
+        );
+
+        if fixture_name == "same-group" {
+            *fixture.next_error.lock().unwrap() = Some(("file-2", drive::RATE_LIMITED));
+            assert!(worker.step(&drive).await.unwrap());
+            let pending = review_port::ReviewRepository::get(&*store, "owner", &review.id, now)
+                .await
+                .unwrap();
+            assert_eq!(pending.cursor, 1);
+            assert_eq!(pending.attempts, 0);
+            assert_eq!(pending.review.state, State::Building);
+            assert_eq!(pending.review.reason.as_deref(), Some(drive::RATE_LIMITED));
+            assert!(
+                review_port::ReviewRepository::next_due(&*store, now)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    > now
+            );
+            let independent =
+                execution_review_plan(&store, "review-independent", &[], true, "drive").await;
+            let version = store
+                .batch("owner", &independent, now)
+                .await
+                .unwrap()
+                .revision;
+            let other = review_port::ReviewRepository::start(
+                &*store,
+                request(independent, "independent", version),
+                now,
+            )
+            .await
+            .unwrap();
+            assert!(worker.step(&drive).await.unwrap());
+            assert_eq!(
+                review_port::ReviewRepository::get(&*store, "owner", &other.id, now)
+                    .await
+                    .unwrap()
+                    .review
+                    .state,
+                State::Ready
+            );
+            assert!(!worker.step(&drive).await.unwrap());
+            review_at(now + chrono::Duration::seconds(10));
+        }
+        assert!(worker.step(&drive).await.unwrap());
+        // READY is another checkpoint. Its clock governs the new expiry.
+        let ready_at = now + chrono::Duration::minutes(1);
+        review_at(ready_at);
+        while worker.step(&drive).await.unwrap() {}
+        let ready = review_port::ReviewRepository::get(&*store, "owner", &review.id, ready_at)
+            .await
+            .unwrap()
+            .review;
+        assert_eq!(ready.state, State::Ready);
+        assert_eq!(ready.reason, None);
+        assert_eq!(
+            ready.expires_at.timestamp_millis(),
+            (ready_at + PREVIEW_TTL).timestamp_millis()
+        );
+        let groups = review_port::ReviewRepository::groups(&*store, &review.id, 0, 10)
+            .await
+            .unwrap();
+        assert_eq!(
+            groups
+                .iter()
+                .filter(|g| g.eligible)
+                .map(|g| g.id.as_str())
+                .collect::<Vec<_>>(),
+            [group]
+        );
+        let archived = review_port::ReviewRepository::items(&*store, &review.id, group, 0, 10)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|row| row.action == Action::ArchiveIdentical)
+            .unwrap();
+        assert_eq!(archived.reason, None);
+        assert_eq!(
+            archived.snapshot.survivor.unwrap().parent_id.as_deref(),
+            Some("entry")
+        );
+        let replacement = review_port::ReviewRepository::start(
+            &*store,
+            request(batch, &format!("{fixture_name}-new"), inventory.revision),
+            ready_at,
+        )
+        .await
+        .unwrap();
+        assert_ne!(replacement.id, review.id);
+        assert_eq!(
+            review_port::ReviewRepository::get(&*store, "owner", &review.id, ready_at)
+                .await
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::EXEC_REVIEW_NOT_FOUND)
+        );
+        assert!(
+            review_port::ReviewRepository::prune_chunk(&*store, ready_at)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !InventoryRepository::prune_chunk(&*store, ready_at)
+                .await
+                .unwrap()
+        );
+        while review_port::ReviewRepository::prune_chunk(&*store, ready_at)
+            .await
+            .unwrap()
+        {}
+        assert!(worker.step(&drive).await.unwrap());
+        assert!(worker.step(&drive).await.unwrap());
+    }
+
+    let corrupt_batch = execution_review_plan(&store, "review-corrupt", &[], true, "drive").await;
+    let healthy_batch =
+        execution_review_plan(&store, "review-healthy", &[MD5_A], true, "drive").await;
+    let now = Utc::now();
+    review_at(now + chrono::Duration::seconds(2));
+    let mut jobs = vec![];
+    for (index, (batch, name)) in [(corrupt_batch, "corrupt"), (healthy_batch, "healthy")]
+        .into_iter()
+        .enumerate()
+    {
+        let inventory = store.batch("owner", &batch, now).await.unwrap();
+        let job = review_port::ReviewRepository::start(
+            &*store,
+            request(batch, name, inventory.revision),
+            now + chrono::Duration::seconds(index as i64),
+        )
+        .await
+        .unwrap();
+        jobs.push(job);
+    }
+    SqlRuntime::execute_write(
+        &harness.datastore,
+        "corrupt_review_fixture",
+        "UPDATE ps_intake_exec_reviews SET context = '[' WHERE id = {}",
+        vec![text(&jobs[0].id)],
+    )
+    .await
+    .unwrap();
+    let pre_reads = fixture.reads.load(Ordering::SeqCst);
+    assert!(worker.step(&drive).await.unwrap());
+    let ready_at = now + chrono::Duration::seconds(2);
+    let failed = review_port::ReviewRepository::get(&*store, "owner", &jobs[0].id, ready_at)
+        .await
+        .unwrap()
+        .review;
+    assert_eq!(failed.state, State::Failed);
+    assert_eq!(failed.reason.as_deref(), Some(refusal::EXEC_REVIEW_FAILED));
+    assert!(worker.step(&drive).await.unwrap()); // no IDENTICAL
+    assert!(worker.step(&drive).await.unwrap()); // ready
+    assert_eq!(fixture.reads.load(Ordering::SeqCst), pre_reads);
+
+    let roots = accounts.list_roots().await.unwrap();
+    accounts
+        .set_primary("other-account", 1, roots.clone(), ready_at)
+        .await
+        .unwrap();
+    let changed = review_port::ReviewRepository::get(&*store, "owner", &jobs[1].id, ready_at)
+        .await
+        .unwrap()
+        .review;
+    assert_eq!(changed.state, State::Stale);
+    assert_eq!(
+        review_port::ReviewRepository::select(
+            &*store,
+            "owner",
+            &jobs[1].id,
+            1,
+            Selection::AllEligible,
+            true,
+            ready_at
+        )
+        .await
+        .unwrap_err()
+        .validation_reason(),
+        Some(refusal::EXEC_REVIEW_STALE)
+    );
+    accounts
+        .set_primary("catalogue-account", 1, roots, ready_at)
+        .await
+        .unwrap();
+    assert_eq!(
+        review_port::ReviewRepository::get(&*store, "owner", &jobs[1].id, ready_at)
+            .await
+            .unwrap()
+            .review
+            .state,
+        State::Stale
+    );
+    let job = review_port::ReviewRepository::start(
+        &*store,
+        request(
+            jobs[1].batch.clone(),
+            "oauth-revoked",
+            jobs[1].inventory_revision,
+        ),
+        ready_at,
+    )
+    .await
+    .unwrap();
+    assert!(worker.step(&drive).await.unwrap()); // cursor advances without reading Drive
+    accounts
+        .record_test("catalogue-account", 1, ready_at, Some(drive::OAUTH_REVOKED))
+        .await
+        .unwrap();
+    assert!(!worker.step(&drive).await.unwrap()); // the revocation already removed it from the queue
+    assert_eq!(
+        review_port::ReviewRepository::get(&*store, "owner", &job.id, ready_at)
+            .await
+            .unwrap()
+            .review
+            .state,
+        State::Stale
+    );
+    assert_eq!(fixture.reads.load(Ordering::SeqCst), pre_reads);
+    accounts
+        .record_test("catalogue-account", 1, ready_at, None)
+        .await
+        .unwrap();
+
+    for (name, change) in [
+        (
+            "credential-replaced",
+            "UPDATE ps_drive_accounts SET credential_revision = 2 WHERE id = 'catalogue-account'",
+        ),
+        (
+            "primary-removed",
+            "DELETE FROM ps_drive_accounts WHERE id = 'catalogue-account'",
+        ),
+    ] {
+        let fresh = review_port::ReviewRepository::start(
+            &*store,
+            request(jobs[1].batch.clone(), name, jobs[1].inventory_revision),
+            ready_at,
+        )
+        .await
+        .unwrap();
+        assert!(worker.step(&drive).await.unwrap());
+        SqlRuntime::execute_write(
+            &harness.datastore,
+            "change_review_binding_fixture",
+            change,
+            vec![],
+        )
+        .await
+        .unwrap();
+        assert!(worker.step(&drive).await.unwrap());
+        let stale = review_port::ReviewRepository::get(&*store, "owner", &fresh.id, ready_at)
+            .await
+            .unwrap();
+        assert_eq!(stale.review.state, State::Stale);
+        if name == "credential-replaced" {
+            SqlRuntime::execute_write(
+                &harness.datastore, "restore_review_binding_fixture",
+                "UPDATE ps_drive_accounts SET credential_revision = 1 WHERE id = 'catalogue-account'", vec![],
+            ).await.unwrap();
+        }
+    }
+    assert_eq!(fixture.reads.load(Ordering::SeqCst), pre_reads);
+}
+
+#[tokio::test]
+async fn sqlite_intake_execution_review_repairs() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::sqlite_with_catalog().await;
+        execution_review_repairs(&harness).await;
+    })
+    .await
+    .expect("SQLite execution review fixture finishes");
+}
+
+#[tokio::test]
+async fn postgres_intake_execution_review_repairs() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let Some(harness) = Harness::postgres_with_catalog("intake_execution_review").await else {
+            return;
+        };
+        execution_review_repairs(&harness).await;
+        harness.finish().await;
+    })
+    .await
+    .expect("PostgreSQL execution review fixture finishes");
+}
+
+on_both_engines_with_catalog!(
+    execution_review_archives_with_a_cross_drive_publication,
+    execution_review_persists_prefix_and_limits_item_attempts,
+    execution_review_renews_both_deadlines_until_ready,
+    execution_review_fails_on_drive_authentication,
+);
+
+async fn execution_review_archives_with_a_cross_drive_publication(harness: &Harness) {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let batch = execution_review_plan(
+            store,
+            "review-cross-drive",
+            &[MD5_A; 2],
+            true,
+            "other-drive",
+        )
+        .await;
+        let now = Utc::now();
+        fixture.set_time(now);
+        let review = fixture.start(&batch, "cross-drive", now).await;
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let items = review_port::ReviewRepository::items(store, &review.id, "group-1", 0, 10)
+            .await
+            .unwrap();
+        assert_eq!(items.len(), 2);
+        let retained = &items[0];
+        assert_eq!(retained.action, Action::Publish);
+        assert_eq!(retained.reason.as_deref(), Some(refusal::EXEC_CROSS_DRIVE));
+        assert_eq!(retained.snapshot.before.id, "file-1");
+        let duplicate = &items[1];
+        assert_eq!(duplicate.action, Action::ArchiveIdentical);
+        assert_eq!(duplicate.reason, None);
+        let survivor = duplicate.snapshot.survivor.as_ref().unwrap();
+        assert_eq!(survivor.id, retained.snapshot.before.id);
+        assert_eq!(survivor.parent_id.as_deref(), Some("entry"));
+        let groups = review_port::ReviewRepository::groups(store, &review.id, 0, 10)
+            .await
+            .unwrap();
+        assert!(groups[0].eligible);
+        review_port::ReviewRepository::select(
+            store,
+            "owner",
+            &review.id,
+            1,
+            Selection::Groups(vec![groups[0].id.clone()]),
+            true,
+            now,
+        )
+        .await
+        .unwrap();
+    })
+    .await
+    .expect("execution_review_archives_with_a_cross_drive_publication finishes");
+}
+
+async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Harness) {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let batch =
+            execution_review_plan(store, "review-retries", &[MD5_A; 4], true, "drive").await;
+        let mut now = Utc::now();
+        let review = fixture.start(&batch, "retries", now).await;
+        fixture.set_time(now);
+        *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::UNAVAILABLE));
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let pending = review_port::ReviewRepository::get(store, "owner", &review.id, now)
+            .await
+            .unwrap();
+        assert_eq!(pending.review.reason.as_deref(), Some(drive::UNAVAILABLE));
+        assert_eq!(pending.cursor, 2);
+        assert_eq!(pending.attempts, 1);
+        let proved = review_port::ReviewRepository::items(store, &review.id, "group-1", 0, 10)
+            .await
+            .unwrap();
+        assert_eq!(proved.len(), 2);
+        assert_eq!(proved[1].action, Action::ArchiveIdentical);
+        assert_eq!(proved[1].reason, None);
+
+        now = review_port::ReviewRepository::next_due(store, now)
+            .await
+            .unwrap()
+            .unwrap();
+        fixture.set_time(now);
+        *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::DAILY_LIMIT_EXCEEDED));
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let quota = review_port::ReviewRepository::get(store, "owner", &review.id, now)
+            .await
+            .unwrap();
+        assert_eq!(
+            quota.review.reason.as_deref(),
+            Some(drive::DAILY_LIMIT_EXCEEDED)
+        );
+        assert_eq!(quota.attempts, 1);
+        assert_eq!(quota.cursor, 2);
+        assert_eq!(quota.review.expires_at, pending.review.expires_at);
+        assert_eq!(
+            store
+                .batch("owner", &review.batch, now)
+                .await
+                .unwrap()
+                .expires_at,
+            pending.review.expires_at,
+        );
+
+        fixture
+            .gateway
+            .outage
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        for _ in 0..4 {
+            now = review_port::ReviewRepository::next_due(store, now)
+                .await
+                .unwrap()
+                .unwrap();
+            fixture.set_time(now);
+            assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+            let down = review_port::ReviewRepository::get(store, "owner", &review.id, now)
+                .await
+                .unwrap();
+            assert_eq!(down.review.reason.as_deref(), Some(drive::UNAVAILABLE));
+            assert_eq!((down.cursor, down.attempts), (2, 1));
+        }
+        fixture
+            .gateway
+            .outage
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+
+        for expected_attempts in [2, 0] {
+            now = review_port::ReviewRepository::next_due(store, now)
+                .await
+                .unwrap()
+                .unwrap();
+            fixture.set_time(now);
+            *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::UNAVAILABLE));
+            assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+            let progress = review_port::ReviewRepository::get(store, "owner", &review.id, now)
+                .await
+                .unwrap();
+            assert_eq!(progress.attempts, expected_attempts);
+        }
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let ready = review_port::ReviewRepository::get(store, "owner", &review.id, now)
+            .await
+            .unwrap();
+        assert_eq!(ready.review.state, State::Ready);
+        assert_eq!(ready.cursor, 4);
+        let items = review_port::ReviewRepository::items(store, &review.id, "group-1", 0, 10)
+            .await
+            .unwrap();
+        assert_eq!(items.len(), 4);
+        assert_eq!(items[2].reason.as_deref(), Some(refusal::EXEC_DRIVE_READ));
+        assert_eq!(items[3].action, Action::ArchiveIdentical);
+        assert_eq!(items[3].reason, None);
+        let groups = review_port::ReviewRepository::groups(store, &review.id, 0, 10)
+            .await
+            .unwrap();
+        assert!(!groups[0].eligible);
+    })
+    .await
+    .expect("execution_review_persists_prefix_and_limits_item_attempts finishes");
+}
+
+async fn execution_review_renews_both_deadlines_until_ready(harness: &Harness) {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let batch = execution_review_plan(store, "review-long", &[MD5_A], true, "drive").await;
+        let now = Utc::now();
+        let inventory = store.batch("owner", &batch, now).await.unwrap();
+        let long = fixture.start(&batch, "long", now).await;
+        let page_at = inventory.expires_at.min(long.expires_at) - chrono::Duration::minutes(1);
+        fixture.set_time(page_at);
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let building = review_port::ReviewRepository::get(store, "owner", &long.id, page_at)
+            .await
+            .unwrap();
+        assert_eq!(building.cursor, 1);
+        assert_eq!(building.review.state, State::Building);
+        assert_eq!(
+            building.review.expires_at.timestamp_millis(),
+            (page_at + PREVIEW_TTL).timestamp_millis()
+        );
+        let ready_at = long.expires_at.max(inventory.expires_at) + chrono::Duration::minutes(1);
+        assert!(ready_at < building.review.expires_at);
+        assert_eq!(
+            store
+                .batch("owner", &long.batch, ready_at)
+                .await
+                .unwrap()
+                .expires_at,
+            building.review.expires_at
+        );
+        fixture.set_time(ready_at);
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let ready = review_port::ReviewRepository::get(store, "owner", &long.id, ready_at)
+            .await
+            .unwrap();
+        assert_eq!(ready.review.state, State::Ready);
+        assert_eq!(
+            ready.review.expires_at.timestamp_millis(),
+            (ready_at + PREVIEW_TTL).timestamp_millis()
+        );
+        assert_eq!(
+            store
+                .batch("owner", &long.batch, ready_at)
+                .await
+                .unwrap()
+                .expires_at,
+            ready.review.expires_at
+        );
+    })
+    .await
+    .expect("execution_review_renews_both_deadlines_until_ready finishes");
+}
+
+async fn execution_review_fails_on_drive_authentication(harness: &Harness) {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let batch = execution_review_plan(store, "review-auth", &[MD5_A; 3], true, "drive").await;
+        let now = Utc::now();
+        fixture.set_time(now);
+        let auth = fixture.start(&batch, "auth", now).await;
+        *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::AUTH_FAILED));
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let failed = review_port::ReviewRepository::get(store, "owner", &auth.id, now)
+            .await
+            .unwrap();
+        assert_eq!(failed.review.state, State::Failed);
+        assert_eq!(failed.review.reason.as_deref(), Some(drive::AUTH_FAILED));
+        assert!(!fixture.worker.step(&fixture.drive).await.unwrap());
+    })
+    .await
+    .expect("execution_review_fails_on_drive_authentication finishes");
 }

@@ -17377,6 +17377,33 @@ const fi: LocaleDictionary = {
     "Tiedot eivät riitä nimikkeen tai jakson tunnistamiseen.",
   "intake.refusal.evidenceMissing":
     "Inventaario tai luettelo ei sisällä tarpeeksi tietoja tiedostosta.",
+  "intake.execution.review": "Tarkista suoritus",
+  "intake.execution.readOnly":
+    "Tarkistus näyttää vain ehdotetut muutokset. Tiedostoja ei siirretä.",
+  "intake.execution.preparing": "Valmistellaan suorituksen tarkistusta…",
+  "intake.execution.stale":
+    "Tämä tarkistus ei ole enää ajan tasalla. Luo se uudelleen.",
+  "intake.execution.expired": "Tämä tarkistus on vanhentunut.",
+  "intake.execution.failed": "Suorituksen tarkistusta ei voitu valmistella.",
+  "intake.execution.rebuild": "Luo tarkistus uudelleen",
+  "intake.execution.empty": "Tarkistettavia ryhmiä ei ole.",
+  "intake.execution.archive": "Arkistoi identtinen kopio",
+  "intake.execution.publish": "Lisättäisiin kirjastoon",
+  "intake.execution.keep": "Säilytä nykyisessä sijainnissa",
+  "intake.execution.countsIncludeBlocked":
+    "Luvuissa ovat mukana myös estetyt kohteet.",
+  "intake.execution.sourcePath": "Saapuvien kansiossa",
+  "intake.execution.unverifiedSurvivor":
+    "Säilytettäväksi ehdotettu kopio (vahvistamaton)",
+  "intake.execution.survivor": "Säilytettävä kopio",
+  "intake.execution.createFolder": "Luotava kansio",
+  "intake.execution.selectEligible":
+    "Valitse kaikki valittavissa olevat ryhmät",
+  "intake.execution.clearSelection": "Tyhjennä valinta",
+  "intake.execution.selectionReloaded":
+    "Valinta muuttui toisessa istunnossa, ja se on päivitetty.",
+  "intake.execution.selectGroup": "Valitse {{group}}",
+  "intake.execution.unselectable": "Ei valittavissa",
   "intake.plan.identify": "Tunnista",
   "intake.plan.destinations": "Kohteet",
   "intake.plan.cartoons": "Piirretyt",
@@ -17438,6 +17465,28 @@ const fi: LocaleDictionary = {
     "Tiedostosta saatavilla olevat tiedot ovat ristiriitaisia.",
   "intake.refusal.planVersion": "Esikatselu muuttui.",
   "intake.refusal.planKindRequired": "Valitse uudelle nimikkeelle medialuokka.",
+  "intake.refusal.execReviewNotFound": "Tarkistus puuttuu tai on vanhentunut.",
+  "intake.refusal.execReviewStale": "Aloita uusi suorituksen tarkistus.",
+  "intake.refusal.execReviewState": "Tarkistus ei ole vielä käytettävissä.",
+  "intake.refusal.execSelectionStale": "Päivitä nykyinen valinta.",
+  "intake.refusal.execSelectionIneligible": "Joitakin ryhmiä ei voi valita.",
+  "intake.refusal.execCrossDrive": "Kohde on toisessa Drivessa.",
+  "intake.refusal.execRootBindingRequired":
+    "Vahvista kirjaston juurikansio ennen julkaisua.",
+  "intake.refusal.execDestinationMissing": "Kohdekansiota ei voitu määrittää.",
+  "intake.refusal.execSurvivorUnsafe":
+    "Säilytettävää kopiota ei ole vahvistettu.",
+  "intake.refusal.execAreaOverlap":
+    "Lähde tai kohde on päällekkäin suojatun alueen kanssa.",
+  "intake.refusal.execDriveRead": "Driven tietoja ei voitu vahvistaa.",
+  "intake.refusal.execEntryArchiveAncestor":
+    "Saapuvien kansio sisältää kansion Downloads/Descartados.",
+  "intake.refusal.execCatalogSurvivorUnproved":
+    "Luettelossa olevan kopion Drive-tiedostotunnusta ei ole vahvistettu.",
+  "intake.refusal.execReviewFailed":
+    "Suorituksen tarkistuksen valmistelu epäonnistui.",
+  "intake.refusal.execReviewRetry":
+    "Valmistelua yritetään uudelleen tilapäisen virheen jälkeen.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":
