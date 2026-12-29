@@ -9631,15 +9631,21 @@ const uk: LocaleDictionary = {
   "fileTags.episodeSegments": "Епізоди не підряд",
   "fileTags.episodeSegmentsDetail":
     "Підтверджено, що цей файл містить епізоди, які не йдуть підряд.",
-  "fileTags.minimumHeight": "Мінімальна висота (px)",
-  "fileTags.maximumHeight": "Максимальна висота (px)",
+  "fileTags.minimumResolution": "Мінімальна роздільна здатність",
+  "fileTags.maximumResolution": "Максимальна роздільна здатність",
   "fileTags.minimumVideoBitrate": "Мінімальний бітрейт відео (Mbps)",
   "fileTags.maximumVideoBitrate": "Максимальний бітрейт відео (Mbps)",
   "fileTags.allowedCodecs": "Дозволені кодеки",
   "fileTags.lowQualityTemplateHelp":
-    "Задайте принаймні одне мінімальне значення.",
+    "Установіть мінімальну роздільну здатність, мінімальний бітрейт або обидва параметри.",
   "fileTags.mediumTemplateHelp":
-    "Залиште обидві межі бітрейту порожніми, щоб перевіряти лише висоту.",
+    "Залиште обидві межі бітрейту порожніми, щоб перевіряти лише роздільну здатність.",
+  "fileTags.lowQualityRuleDescription":
+    "Позначає файли, роздільна здатність або бітрейт відео яких нижчі за встановлену межу.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Позначає файли з відеокодеком поза списком дозволених.",
+  "fileTags.missingMediumRuleDescription":
+    "Позначає наявні версії, якщо жодна версія фільму чи епізоду не потрапляє в заданий діапазон.",
   "fileTags.invalidTemplateParameters": "Перевірте параметри шаблону.",
   "fileTags.saveDraft": "Зберегти як чернетку",
   "fileTags.previewMarked": "Отримав би позначку",

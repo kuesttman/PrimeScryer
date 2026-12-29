@@ -416,16 +416,18 @@ pub struct LifecycleFileTagCheck {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileTagThreshold {
     VideoHeight(i32),
+    VideoResolution(i32),
     VideoBitrateKbps(i32),
     VideoCodec(VideoCodec),
     VideoCodecAllowlist(Vec<VideoCodec>),
     MissingMedium(MediumVersionRange),
 }
 
-/// Inclusive limits on measured video properties, in pixels and kbps.
+/// Inclusive limits on video resolution classes and bitrate in kbps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct MediumVersionRange {
-    pub height: (i32, i32),
+    #[serde(alias = "height")]
+    pub resolution: (i32, i32),
     pub bitrate_kbps: Option<(i32, i32)>,
 }
 
@@ -438,12 +440,13 @@ impl MediumVersionRange {
             (min > 0 && max >= min).then_some((min, max))
         }
 
-        let (height, bitrate_kbps) = match threshold.split_once(',') {
-            Some((height, bitrate)) => (height, Some(bounds(bitrate)?)),
+        let (resolution, bitrate_kbps) = match threshold.split_once(',') {
+            Some((resolution, bitrate)) => (resolution, Some(bounds(bitrate)?)),
             None => (threshold, None),
         };
+        let (min, max) = bounds(resolution)?;
         Some(Self {
-            height: bounds(height)?,
+            resolution: (known_resolution_class(min)?, known_resolution_class(max)?),
             bitrate_kbps,
         })
     }
@@ -451,7 +454,7 @@ impl MediumVersionRange {
 
 impl std::fmt::Display for MediumVersionRange {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}:{}", self.height.0, self.height.1)?;
+        write!(f, "{}:{}", self.resolution.0, self.resolution.1)?;
         if let Some((min, max)) = self.bitrate_kbps {
             write!(f, ",{min}:{max}")?;
         }
@@ -459,11 +462,18 @@ impl std::fmt::Display for MediumVersionRange {
     }
 }
 
+fn known_resolution_class(value: i32) -> Option<i32> {
+    matches!(value, 480 | 576 | 720 | 1080 | 1440 | 2160 | 4320).then_some(value)
+}
+
 impl FileTagThreshold {
     fn parse(measure: &str, threshold: &str) -> Option<Self> {
         let positive = || threshold.parse::<i32>().ok().filter(|value| *value > 0);
         match measure {
             "video_height" => positive().map(Self::VideoHeight),
+            "video_resolution" => positive()
+                .and_then(known_resolution_class)
+                .map(Self::VideoResolution),
             "video_bitrate_kbps" => positive().map(Self::VideoBitrateKbps),
             "video_codec" => VideoCodec::parse(threshold).map(Self::VideoCodec),
             "video_codec_allowlist" => {

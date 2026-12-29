@@ -5993,13 +5993,20 @@ const zh_HK: LocaleDictionary = {
   "fileTags.unknownLanguageDetail": "尚未辨識此檔案的語言。",
   "fileTags.episodeSegments": "不連續集數",
   "fileTags.episodeSegmentsDetail": "已確認此檔案包含不連續的集數。",
-  "fileTags.minimumHeight": "最低高度（px）",
-  "fileTags.maximumHeight": "最高高度（px）",
+  "fileTags.minimumResolution": "最低解像度",
+  "fileTags.maximumResolution": "最高解像度",
   "fileTags.minimumVideoBitrate": "最低影片位元率（Mbps）",
   "fileTags.maximumVideoBitrate": "最高影片位元率（Mbps）",
   "fileTags.allowedCodecs": "允許的編碼格式",
-  "fileTags.lowQualityTemplateHelp": "請設定至少一個下限。",
-  "fileTags.mediumTemplateHelp": "將位元率上下限留空，即可只檢查高度。",
+  "fileTags.lowQualityTemplateHelp":
+    "設定最低解像度、最低位元率，或同時設定兩者。",
+  "fileTags.mediumTemplateHelp": "將兩個位元率限制留空，即可只檢查解像度。",
+  "fileTags.lowQualityRuleDescription":
+    "為解像度或影片位元率低於設定值的檔案加上標籤。",
+  "fileTags.nonstandardCodecRuleDescription":
+    "為使用許可清單以外的影片編解碼器的檔案加上標籤。",
+  "fileTags.missingMediumRuleDescription":
+    "電影或劇集單集沒有版本符合設定範圍時，為現有版本加上標籤。",
   "fileTags.invalidTemplateParameters": "請檢查範本參數。",
   "fileTags.saveDraft": "儲存為草稿",
   "fileTags.previewMarked": "將加上標籤",

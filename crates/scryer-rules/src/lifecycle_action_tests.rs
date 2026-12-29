@@ -79,6 +79,11 @@ fn file_tag_template_thresholds_validate_and_decode() {
     };
     for (measure, threshold, expected) in [
         (
+            "video_resolution",
+            "720",
+            FileTagThreshold::VideoResolution(720),
+        ),
+        (
             "video_codec_allowlist",
             "H.264,HEVC",
             FileTagThreshold::VideoCodecAllowlist(vec![VideoCodec::H264, VideoCodec::H265]),
@@ -87,7 +92,7 @@ fn file_tag_template_thresholds_validate_and_decode() {
             "missing_medium",
             "1080:1080,3000:5000",
             FileTagThreshold::MissingMedium(MediumVersionRange {
-                height: (1080, 1080),
+                resolution: (1080, 1080),
                 bitrate_kbps: Some((3000, 5000)),
             }),
         ),
@@ -101,9 +106,12 @@ fn file_tag_template_thresholds_validate_and_decode() {
         );
     }
     for (measure, threshold) in [
+        ("video_resolution", "800"),
         ("video_codec_allowlist", ""),
         ("video_codec_allowlist", "AV1,unknown"),
         ("missing_medium", "1080:720"),
+        ("missing_medium", "800:1080"),
+        ("missing_medium", "720:1000"),
         ("missing_medium", "1080:1080,3000:"),
         ("missing_medium", "720:1080,0:5000"),
         ("missing_medium", "720:1080,3000:2147483648"),

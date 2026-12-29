@@ -9363,14 +9363,21 @@ const ko: LocaleDictionary = {
   "fileTags.episodeSegments": "연속되지 않는 에피소드",
   "fileTags.episodeSegmentsDetail":
     "이 파일에 연속되지 않는 에피소드가 포함된 것으로 확인되었습니다.",
-  "fileTags.minimumHeight": "최소 높이 (px)",
-  "fileTags.maximumHeight": "최대 높이 (px)",
+  "fileTags.minimumResolution": "최소 해상도",
+  "fileTags.maximumResolution": "최대 해상도",
   "fileTags.minimumVideoBitrate": "최소 비디오 비트레이트 (Mbps)",
   "fileTags.maximumVideoBitrate": "최대 비디오 비트레이트 (Mbps)",
   "fileTags.allowedCodecs": "허용할 코덱",
-  "fileTags.lowQualityTemplateHelp": "최솟값을 하나 이상 지정하세요.",
+  "fileTags.lowQualityTemplateHelp":
+    "최소 해상도와 최소 비트레이트 중 하나 또는 둘 다 설정하세요.",
   "fileTags.mediumTemplateHelp":
-    "높이만 확인하려면 비트레이트의 두 한도를 모두 비워 두세요.",
+    "해상도만 확인하려면 비트레이트 한도를 모두 비워 두세요.",
+  "fileTags.lowQualityRuleDescription":
+    "해상도나 영상 비트레이트가 설정한 기준보다 낮은 파일에 태그를 붙입니다.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "허용 목록에 없는 영상 코덱을 사용하는 파일에 태그를 붙입니다.",
+  "fileTags.missingMediumRuleDescription":
+    "영화나 에피소드에 설정한 범위에 속하는 버전이 없으면 기존 버전에 태그를 붙입니다.",
   "fileTags.invalidTemplateParameters": "템플릿 매개변수를 확인하세요.",
   "fileTags.saveDraft": "초안으로 저장",
   "fileTags.previewMarked": "태그 지정 대상",

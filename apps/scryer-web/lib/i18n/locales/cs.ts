@@ -6456,14 +6456,21 @@ const cs: LocaleDictionary = {
   "fileTags.episodeSegments": "Nenavazující epizody",
   "fileTags.episodeSegmentsDetail":
     "Bylo potvrzeno, že tento soubor obsahuje epizody, které po sobě nenásledují.",
-  "fileTags.minimumHeight": "Minimální výška (px)",
-  "fileTags.maximumHeight": "Maximální výška (px)",
+  "fileTags.minimumResolution": "Minimální rozlišení",
+  "fileTags.maximumResolution": "Maximální rozlišení",
   "fileTags.minimumVideoBitrate": "Minimální datový tok videa (Mbps)",
   "fileTags.maximumVideoBitrate": "Maximální datový tok videa (Mbps)",
   "fileTags.allowedCodecs": "Povolené kodeky",
-  "fileTags.lowQualityTemplateHelp": "Zadejte alespoň jednu minimální hodnotu.",
+  "fileTags.lowQualityTemplateHelp":
+    "Nastavte minimální rozlišení, minimální datový tok nebo obojí.",
   "fileTags.mediumTemplateHelp":
-    "Pro kontrolu pouze výšky nechte obě meze datového toku prázdné.",
+    "Chcete-li kontrolovat pouze rozlišení, ponechte obě meze datového toku prázdné.",
+  "fileTags.lowQualityRuleDescription":
+    "Označuje soubory s nižším rozlišením nebo datovým tokem videa, než je nastaveno.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Označuje soubory s kodekem videa mimo seznam povolených kodeků.",
+  "fileTags.missingMediumRuleDescription":
+    "Označuje existující verze, pokud film nebo epizoda nemá žádnou verzi v nastaveném rozsahu.",
   "fileTags.invalidTemplateParameters": "Zkontrolujte parametry šablony.",
   "fileTags.saveDraft": "Uložit jako koncept",
   "fileTags.previewMarked": "Přidala by se značka",

@@ -9598,14 +9598,21 @@ const nl: LocaleDictionary = {
   "fileTags.episodeSegments": "Niet-opeenvolgende afleveringen",
   "fileTags.episodeSegmentsDetail":
     "Er is bevestigd dat dit bestand afleveringen bevat die niet op elkaar volgen.",
-  "fileTags.minimumHeight": "Minimale hoogte (px)",
-  "fileTags.maximumHeight": "Maximale hoogte (px)",
+  "fileTags.minimumResolution": "Minimale resolutie",
+  "fileTags.maximumResolution": "Maximale resolutie",
   "fileTags.minimumVideoBitrate": "Minimale videobitsnelheid (Mbps)",
   "fileTags.maximumVideoBitrate": "Maximale videobitsnelheid (Mbps)",
   "fileTags.allowedCodecs": "Toegestane codecs",
-  "fileTags.lowQualityTemplateHelp": "Stel minstens één minimumwaarde in.",
+  "fileTags.lowQualityTemplateHelp":
+    "Stel een minimale resolutie, een minimale bitsnelheid of beide in.",
   "fileTags.mediumTemplateHelp":
-    "Laat beide bitsnelheidsgrenzen leeg om alleen de hoogte te controleren.",
+    "Laat beide limieten voor de bitsnelheid leeg om alleen de resolutie te controleren.",
+  "fileTags.lowQualityRuleDescription":
+    "Labelt bestanden waarvan de resolutie of videobitsnelheid onder de ingestelde grens ligt.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Labelt bestanden die een videocodec gebruiken die niet op de lijst met toegestane codecs staat.",
+  "fileTags.missingMediumRuleDescription":
+    "Labelt bestaande versies als een film of aflevering geen versie binnen het ingestelde bereik heeft.",
   "fileTags.invalidTemplateParameters":
     "Controleer de parameters van de sjabloon.",
   "fileTags.saveDraft": "Opslaan als concept",

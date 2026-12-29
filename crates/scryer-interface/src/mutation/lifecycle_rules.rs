@@ -43,12 +43,8 @@ fn diagnostic_payload(
     }
 }
 
-/// Resolve the matcher a preview should run.
-///
-/// The two forms are mutually exclusive by construction: previewing a stored
-/// rule set and previewing an unsaved draft answer different questions, and
-/// accepting both at once would make it ambiguous which source produced the
-/// outcomes the caller is about to act on.
+/// Run the supplied matcher when present, under the stored rule's exclusions
+/// if the caller is editing it.
 fn preview_source(input: &mut PreviewLifecycleRuleInput) -> GqlResult<LifecyclePreviewSource> {
     let rule_set_id = input.rule_set_id.take();
     let rego_source = input.rego_source.take();
@@ -57,18 +53,26 @@ fn preview_source(input: &mut PreviewLifecycleRuleInput) -> GqlResult<LifecycleP
         (Some(rule_set_id), None) => Ok(LifecyclePreviewSource::Stored {
             rule_set_id: String::from(rule_set_id),
         }),
-        (None, Some(rego_source)) => Ok(LifecyclePreviewSource::Inline {
-            library_ids: input.library_ids.take().unwrap_or_default(),
-            rego_source,
-            grace_days: grace_days(input.grace_days),
-        }),
+        (rule_set_id, Some(rego_source)) => {
+            let library_ids = input.library_ids.take().unwrap_or_default();
+            let grace_days = grace_days(input.grace_days);
+            Ok(match rule_set_id {
+                Some(rule_set_id) => LifecyclePreviewSource::Edited {
+                    rule_set_id: String::from(rule_set_id),
+                    library_ids,
+                    rego_source,
+                    grace_days,
+                },
+                None => LifecyclePreviewSource::Inline {
+                    library_ids,
+                    rego_source,
+                    grace_days,
+                },
+            })
+        }
         (None, None) => Err(to_gql_error(AppError::validation_refused(
             scryer_interface_core::refusal::INTERFACE_RULE_PREVIEW_TARGET_REQUIRED,
             "preview requires either 'ruleSetId' or 'regoSource'",
-        ))),
-        (Some(_), Some(_)) => Err(to_gql_error(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_RULE_PREVIEW_TARGET_CONFLICT,
-            "preview accepts either 'ruleSetId' or an unsaved matcher, not both",
         ))),
     }
 }
@@ -307,7 +311,7 @@ impl LifecycleRuleMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Either a stored rule set or an unsaved matcher, plus either the titles or the library to evaluate."
+            desc = "A stored rule set or an unsaved matcher, plus either the titles or the library to evaluate. Supply both source fields to preview unsaved edits with the stored rule's exclusions."
         )]
         mut input: PreviewLifecycleRuleInput,
     ) -> GqlResult<LifecyclePreviewPayload> {

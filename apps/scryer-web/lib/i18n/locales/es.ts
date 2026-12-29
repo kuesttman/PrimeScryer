@@ -9724,14 +9724,21 @@ const es: LocaleDictionary = {
   "fileTags.episodeSegments": "Episodios no consecutivos",
   "fileTags.episodeSegmentsDetail":
     "Se ha confirmado que este archivo contiene episodios no consecutivos.",
-  "fileTags.minimumHeight": "Altura mínima (px)",
-  "fileTags.maximumHeight": "Altura máxima (px)",
+  "fileTags.minimumResolution": "Resolución mínima",
+  "fileTags.maximumResolution": "Resolución máxima",
   "fileTags.minimumVideoBitrate": "Tasa de bits de vídeo mínima (Mbps)",
   "fileTags.maximumVideoBitrate": "Tasa de bits de vídeo máxima (Mbps)",
   "fileTags.allowedCodecs": "Códecs permitidos",
-  "fileTags.lowQualityTemplateHelp": "Indica al menos un mínimo.",
+  "fileTags.lowQualityTemplateHelp":
+    "Define una resolución mínima, una tasa de bits mínima o ambas.",
   "fileTags.mediumTemplateHelp":
-    "Deja vacíos ambos límites de tasa de bits para comprobar solo la altura.",
+    "Deja vacíos ambos límites de tasa de bits para comprobar solo la resolución.",
+  "fileTags.lowQualityRuleDescription":
+    "Etiqueta los archivos que quedan por debajo de la resolución o la tasa de bits de vídeo configuradas.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Etiqueta los archivos que usan un códec de vídeo fuera de la lista permitida.",
+  "fileTags.missingMediumRuleDescription":
+    "Etiqueta las versiones existentes cuando una película o un episodio no tiene ninguna versión en el intervalo configurado.",
   "fileTags.invalidTemplateParameters":
     "Revisa los parámetros de la plantilla.",
   "fileTags.saveDraft": "Guardar como borrador",

@@ -3672,15 +3672,21 @@ const ru: LocaleDictionary = {
   "fileTags.episodeSegments": "Несмежные эпизоды",
   "fileTags.episodeSegmentsDetail":
     "Подтверждено, что этот файл содержит эпизоды, которые не идут подряд.",
-  "fileTags.minimumHeight": "Минимальная высота (px)",
-  "fileTags.maximumHeight": "Максимальная высота (px)",
+  "fileTags.minimumResolution": "Минимальное разрешение",
+  "fileTags.maximumResolution": "Максимальное разрешение",
   "fileTags.minimumVideoBitrate": "Минимальный битрейт видео (Mbps)",
   "fileTags.maximumVideoBitrate": "Максимальный битрейт видео (Mbps)",
   "fileTags.allowedCodecs": "Разрешённые кодеки",
   "fileTags.lowQualityTemplateHelp":
-    "Задайте хотя бы одно минимальное значение.",
+    "Задайте минимальное разрешение, минимальный битрейт или оба параметра.",
   "fileTags.mediumTemplateHelp":
-    "Оставьте оба предела битрейта пустыми, чтобы проверять только высоту.",
+    "Оставьте оба предела битрейта пустыми, чтобы проверять только разрешение.",
+  "fileTags.lowQualityRuleDescription":
+    "Помечает файлы с разрешением или битрейтом видео ниже заданного порога.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Помечает файлы с видеокодеком вне списка разрешённых.",
+  "fileTags.missingMediumRuleDescription":
+    "Помечает имеющиеся версии, если ни одна версия фильма или эпизода не попадает в заданный диапазон.",
   "fileTags.invalidTemplateParameters": "Проверьте параметры шаблона.",
   "fileTags.saveDraft": "Сохранить как черновик",
   "fileTags.previewMarked": "Будет помечен",

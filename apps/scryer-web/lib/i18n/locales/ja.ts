@@ -9592,14 +9592,21 @@ const ja: LocaleDictionary = {
   "fileTags.episodeSegments": "連続しないエピソード",
   "fileTags.episodeSegmentsDetail":
     "このファイルに連続しないエピソードが含まれていることが確認されました。",
-  "fileTags.minimumHeight": "最小の高さ (px)",
-  "fileTags.maximumHeight": "最大の高さ (px)",
+  "fileTags.minimumResolution": "最小解像度",
+  "fileTags.maximumResolution": "最大解像度",
   "fileTags.minimumVideoBitrate": "最小映像ビットレート (Mbps)",
   "fileTags.maximumVideoBitrate": "最大映像ビットレート (Mbps)",
   "fileTags.allowedCodecs": "許可するコーデック",
-  "fileTags.lowQualityTemplateHelp": "最小値を少なくとも一つ指定してください。",
+  "fileTags.lowQualityTemplateHelp":
+    "最小解像度、最小ビットレート、またはその両方を設定します。",
   "fileTags.mediumTemplateHelp":
-    "高さだけを確認するには、ビットレートの上下限を空欄にしてください。",
+    "解像度のみを確認するには、ビットレートの上下限を両方とも空欄にします。",
+  "fileTags.lowQualityRuleDescription":
+    "解像度または映像ビットレートが設定した下限を下回るファイルにタグを付けます。",
+  "fileTags.nonstandardCodecRuleDescription":
+    "許可リストにない映像コーデックを使うファイルにタグを付けます。",
+  "fileTags.missingMediumRuleDescription":
+    "映画やエピソードに設定範囲内のバージョンがない場合、既存のバージョンにタグを付けます。",
   "fileTags.invalidTemplateParameters":
     "テンプレートの設定値を確認してください。",
   "fileTags.saveDraft": "下書きとして保存",

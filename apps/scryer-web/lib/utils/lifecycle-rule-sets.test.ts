@@ -130,9 +130,9 @@ test("file tag templates generate checks for movies and episodes and reopen with
   }
   const cases = [
     [
-      { kind: "LOW_QUALITY", minHeight: "720", minMbps: "2.499" },
+      { kind: "LOW_QUALITY", minResolution: "720", minMbps: "2.499" },
       [
-        ["video_height", "720"],
+        ["video_resolution", "720"],
         ["video_bitrate_kbps", "2499"],
       ],
     ],
@@ -143,18 +143,18 @@ test("file tag templates generate checks for movies and episodes and reopen with
     [
       {
         kind: "MISSING_MEDIUM",
-        minHeight: "1000",
-        maxHeight: "1080",
+        minResolution: "720",
+        maxResolution: "1080",
         minMbps: "3",
         maxMbps: "5.125",
       },
-      [["missing_medium", "1000:1080,3000:5125"]],
+      [["missing_medium", "720:1080,3000:5125"]],
     ],
     [
       {
         kind: "MISSING_MEDIUM",
-        minHeight: "1080",
-        maxHeight: "1080",
+        minResolution: "1080",
+        maxResolution: "1080",
         minMbps: "",
         maxMbps: "",
       },
@@ -210,7 +210,7 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
   assert.equal(
     applyLifecycleFileTagTemplate(draft, {
       kind: "LOW_QUALITY",
-      minHeight: "",
+      minResolution: "",
       minMbps: "",
     }).regoSource,
     "",
@@ -222,7 +222,17 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
     }).regoSource,
     "",
   );
-  for (const [minHeight, maxHeight, minMbps, maxMbps] of [
+  assert.equal(
+    applyLifecycleFileTagTemplate(draft, {
+      kind: "LOW_QUALITY",
+      minResolution: "800",
+      minMbps: "3",
+    }).regoSource,
+    "",
+  );
+  for (const [minResolution, maxResolution, minMbps, maxMbps] of [
+    ["800", "1080", "3", "5"],
+    ["720", "1000", "3", "5"],
     ["1080", "720", "3", "5"],
     ["1080", "1080", "3", ""],
     ["1080", "1080", "5", "3"],
@@ -231,8 +241,8 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
     assert.equal(
       applyLifecycleFileTagTemplate(draft, {
         kind: "MISSING_MEDIUM",
-        minHeight,
-        maxHeight,
+        minResolution,
+        maxResolution,
         minMbps,
         maxMbps,
       }).regoSource,
@@ -518,10 +528,9 @@ test("the preview limit stays inside the API's cap", () => {
   assert.equal(clampLifecyclePreviewLimit(20), 20);
 });
 
-test("preview sends either a stored rule or an inline draft, never both", () => {
+test("preview can send a saved rule's identity alongside its edited matcher", () => {
   const stored = lifecyclePreviewInput({
     ruleSetId: "rule-1",
-    draft: lifecycleRuleDraftFromDetail(detail, lifecycle),
     libraryId: "lib-movies",
     limit: 10,
   });
@@ -540,6 +549,27 @@ test("preview sends either a stored rule or an inline draft, never both", () => 
   assert.equal(inline.regoSource, detail.revision.regoSource);
   assert.equal(inline.limit, LIFECYCLE_PREVIEW_LIMIT_MAX);
   assertNoActionFields(inline);
+
+  const draft = {
+    ...lifecycleRuleDraftFromDetail(detail, lifecycle),
+    regoSource: "unmonitor if input.facts.has_file\n",
+    libraryIds: ["lib-series"],
+    graceDays: 3,
+  };
+  assert.deepEqual(
+    lifecyclePreviewInput({
+      ruleSetId: "rule-1",
+      draft,
+      titleIds: ["title-1"],
+    }),
+    {
+      ruleSetId: "rule-1",
+      regoSource: draft.regoSource,
+      libraryIds: ["lib-series"],
+      graceDays: 3,
+      titleIds: ["title-1"],
+    },
+  );
 });
 
 test("explicit title ids replace the library-and-limit subject selection", () => {

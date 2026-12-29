@@ -9620,14 +9620,21 @@ const sr: LocaleDictionary = {
   "fileTags.episodeSegments": "Epizode van niza",
   "fileTags.episodeSegmentsDetail":
     "Potvrđeno je da ova datoteka sadrži epizode koje ne idu jedna za drugom.",
-  "fileTags.minimumHeight": "Minimalna visina (px)",
-  "fileTags.maximumHeight": "Maksimalna visina (px)",
+  "fileTags.minimumResolution": "Minimalna rezolucija",
+  "fileTags.maximumResolution": "Maksimalna rezolucija",
   "fileTags.minimumVideoBitrate": "Minimalni protok videa (Mbps)",
   "fileTags.maximumVideoBitrate": "Maksimalni protok videa (Mbps)",
   "fileTags.allowedCodecs": "Dozvoljeni kodeci",
-  "fileTags.lowQualityTemplateHelp": "Podesite bar jednu minimalnu vrednost.",
+  "fileTags.lowQualityTemplateHelp":
+    "Podesite minimalnu rezoluciju, minimalni protok videa ili oba.",
   "fileTags.mediumTemplateHelp":
-    "Ostavite obe granice protoka prazne da biste proverili samo visinu.",
+    "Ostavite obe granice protoka prazne da biste proverili samo rezoluciju.",
+  "fileTags.lowQualityRuleDescription":
+    "Označava datoteke čija je rezolucija ili protok videa ispod podešene granice.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Označava datoteke koje koriste video kodek van liste dozvoljenih.",
+  "fileTags.missingMediumRuleDescription":
+    "Označava postojeće verzije kada film ili epizoda nema verziju u podešenom opsegu.",
   "fileTags.invalidTemplateParameters": "Proverite parametre šablona.",
   "fileTags.saveDraft": "Sačuvaj kao nacrt",
   "fileTags.previewMarked": "Dobio bi oznaku",

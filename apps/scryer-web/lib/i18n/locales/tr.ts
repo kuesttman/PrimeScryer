@@ -9467,14 +9467,21 @@ const tr: LocaleDictionary = {
   "fileTags.episodeSegments": "Ardışık olmayan bölümler",
   "fileTags.episodeSegmentsDetail":
     "Bu dosyanın ardışık olmayan bölümler içerdiği doğrulandı.",
-  "fileTags.minimumHeight": "En düşük yükseklik (px)",
-  "fileTags.maximumHeight": "En yüksek yükseklik (px)",
+  "fileTags.minimumResolution": "En düşük çözünürlük",
+  "fileTags.maximumResolution": "En yüksek çözünürlük",
   "fileTags.minimumVideoBitrate": "En düşük video bit hızı (Mbps)",
   "fileTags.maximumVideoBitrate": "En yüksek video bit hızı (Mbps)",
   "fileTags.allowedCodecs": "İzin verilen kodekler",
-  "fileTags.lowQualityTemplateHelp": "En az bir alt sınır belirleyin.",
+  "fileTags.lowQualityTemplateHelp":
+    "En düşük çözünürlüğü, en düşük bit hızını veya her ikisini ayarlayın.",
   "fileTags.mediumTemplateHelp":
-    "Yalnızca yüksekliği denetlemek için iki bit hızı sınırını da boş bırakın.",
+    "Yalnızca çözünürlüğü denetlemek için iki bit hızı sınırını da boş bırakın.",
+  "fileTags.lowQualityRuleDescription":
+    "Çözünürlüğü veya video bit hızı ayarlanan sınırın altında olan dosyaları etiketler.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "İzin verilenler listesinde bulunmayan bir video kodeği kullanan dosyaları etiketler.",
+  "fileTags.missingMediumRuleDescription":
+    "Bir filmin veya bölümün ayarlanan aralıkta sürümü yoksa mevcut sürümleri etiketler.",
   "fileTags.invalidTemplateParameters": "Şablon parametrelerini kontrol edin.",
   "fileTags.saveDraft": "Taslak olarak kaydet",
   "fileTags.previewMarked": "Etiketlenecek",

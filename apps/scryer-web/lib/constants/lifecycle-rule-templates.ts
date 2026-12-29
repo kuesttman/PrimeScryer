@@ -21,9 +21,7 @@ export type LifecycleTemplateFacet = "movie" | "show";
 /// profiles decide whether they exist.
 export type LifecycleRuleTemplate = {
   id: string;
-  /// Prefilled rule name. Deliberately not derived from the localized title:
-  /// the name is an operator-facing identifier that should not change shape
-  /// when the UI language does.
+  /// Default rule name for generic templates, or the code for file tag templates.
   name: string;
   titleKey: string;
   descriptionKey: string;
@@ -52,7 +50,7 @@ function fileTagTemplate(
     id,
     name: parameters.kind,
     titleKey,
-    descriptionKey: `${titleKey}Detail`,
+    descriptionKey: `${titleKey}RuleDescription`,
     graceDays: 0,
     subjectFacets: ["movie", "show"],
     fileTagTemplate: parameters,
@@ -63,7 +61,7 @@ function fileTagTemplate(
 export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
   fileTagTemplate("low-quality", "fileTags.lowQuality", {
     kind: "LOW_QUALITY",
-    minHeight: "720",
+    minResolution: "720",
     minMbps: "",
   }),
   fileTagTemplate("nonstandard-codec", "fileTags.nonstandardCodec", {
@@ -72,8 +70,8 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
   }),
   fileTagTemplate("missing-medium", "fileTags.missingMedium", {
     kind: "MISSING_MEDIUM",
-    minHeight: "1080",
-    maxHeight: "1080",
+    minResolution: "1080",
+    maxResolution: "1080",
     minMbps: "3",
     maxMbps: "5",
   }),

@@ -9602,14 +9602,21 @@ const fi: LocaleDictionary = {
   "fileTags.episodeSegments": "Ei-peräkkäiset jaksot",
   "fileTags.episodeSegmentsDetail":
     "On vahvistettu, että tiedosto sisältää jaksoja, jotka eivät seuraa toisiaan.",
-  "fileTags.minimumHeight": "Vähimmäiskorkeus (px)",
-  "fileTags.maximumHeight": "Enimmäiskorkeus (px)",
+  "fileTags.minimumResolution": "Vähimmäisresoluutio",
+  "fileTags.maximumResolution": "Enimmäisresoluutio",
   "fileTags.minimumVideoBitrate": "Videon vähimmäisbittinopeus (Mbps)",
   "fileTags.maximumVideoBitrate": "Videon enimmäisbittinopeus (Mbps)",
   "fileTags.allowedCodecs": "Sallitut koodekit",
-  "fileTags.lowQualityTemplateHelp": "Aseta vähintään yksi vähimmäisarvo.",
+  "fileTags.lowQualityTemplateHelp":
+    "Aseta vähimmäisresoluutio, vähimmäisbittinopeus tai molemmat.",
   "fileTags.mediumTemplateHelp":
-    "Jätä molemmat bittinopeusrajat tyhjiksi, jos haluat tarkistaa vain korkeuden.",
+    "Jätä molemmat bittinopeusrajat tyhjiksi, jos haluat tarkistaa vain resoluution.",
+  "fileTags.lowQualityRuleDescription":
+    "Merkitsee tiedostot, joiden resoluutio tai videon bittinopeus alittaa asetetun rajan.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Merkitsee tiedostot, joiden videokoodekkia ei ole sallittujen koodekkien luettelossa.",
+  "fileTags.missingMediumRuleDescription":
+    "Merkitsee olemassa olevat versiot, jos elokuvasta tai jaksosta ei ole versiota asetetulla välillä.",
   "fileTags.invalidTemplateParameters": "Tarkista mallin parametrit.",
   "fileTags.saveDraft": "Tallenna luonnoksena",
   "fileTags.previewMarked": "Merkittäisiin",

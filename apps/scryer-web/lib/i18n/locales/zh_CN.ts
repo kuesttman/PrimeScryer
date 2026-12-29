@@ -8536,13 +8536,20 @@ const zh_CN: LocaleDictionary = {
   "fileTags.unknownLanguageDetail": "尚未识别此文件的语言。",
   "fileTags.episodeSegments": "非连续剧集",
   "fileTags.episodeSegmentsDetail": "已确认此文件包含不连续的剧集。",
-  "fileTags.minimumHeight": "最小高度（px）",
-  "fileTags.maximumHeight": "最大高度（px）",
+  "fileTags.minimumResolution": "最低分辨率",
+  "fileTags.maximumResolution": "最高分辨率",
   "fileTags.minimumVideoBitrate": "最低视频码率（Mbps）",
   "fileTags.maximumVideoBitrate": "最高视频码率（Mbps）",
   "fileTags.allowedCodecs": "允许的编码格式",
-  "fileTags.lowQualityTemplateHelp": "至少设置一个下限。",
-  "fileTags.mediumTemplateHelp": "将码率的上下限都留空，即可只检查高度。",
+  "fileTags.lowQualityTemplateHelp":
+    "请设置最低分辨率、最低码率，或同时设置两者。",
+  "fileTags.mediumTemplateHelp": "将两个码率限制留空，即可仅检查分辨率。",
+  "fileTags.lowQualityRuleDescription":
+    "为分辨率或视频码率低于设定值的文件添加标签。",
+  "fileTags.nonstandardCodecRuleDescription":
+    "为使用许可列表之外的视频编解码器的文件添加标签。",
+  "fileTags.missingMediumRuleDescription":
+    "电影或剧集单集没有任何版本符合设定范围时，为现有版本添加标签。",
   "fileTags.invalidTemplateParameters": "请检查模板参数。",
   "fileTags.saveDraft": "保存为草稿",
   "fileTags.previewMarked": "将添加标签",

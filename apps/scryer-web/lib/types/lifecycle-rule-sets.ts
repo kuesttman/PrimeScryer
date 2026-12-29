@@ -166,7 +166,10 @@ export type LifecycleRuleSetDraft = {
   /// what the builder generated from this model. Null once the source is
   /// edited by hand, and for every rule the builder did not make.
   builderModel: import("../utils/rule-builder").RuleBuilderModel | null;
-  fileTagTemplate?: import("../utils/lifecycle-file-tag-templates").FileTagTemplateParameters;
+  /// Null keeps the template's preview and draft-only creation after opening Rego.
+  fileTagTemplate?:
+    | import("../utils/lifecycle-file-tag-templates").FileTagTemplateParameters
+    | null;
 };
 
 export type LifecycleValidationResult = {

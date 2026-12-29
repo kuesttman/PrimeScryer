@@ -9682,14 +9682,21 @@ const de: LocaleDictionary = {
   "fileTags.episodeSegments": "Nicht aufeinanderfolgende Folgen",
   "fileTags.episodeSegmentsDetail":
     "Es wurde bestätigt, dass diese Datei nicht aufeinanderfolgende Folgen enthält.",
-  "fileTags.minimumHeight": "Minimale Höhe (px)",
-  "fileTags.maximumHeight": "Maximale Höhe (px)",
+  "fileTags.minimumResolution": "Mindestauflösung",
+  "fileTags.maximumResolution": "Höchstauflösung",
   "fileTags.minimumVideoBitrate": "Minimale Videobitrate (Mbps)",
   "fileTags.maximumVideoBitrate": "Maximale Videobitrate (Mbps)",
   "fileTags.allowedCodecs": "Zulässige Codecs",
-  "fileTags.lowQualityTemplateHelp": "Gib mindestens einen Mindestwert an.",
+  "fileTags.lowQualityTemplateHelp":
+    "Lege eine Mindestauflösung, eine Mindestbitrate oder beides fest.",
   "fileTags.mediumTemplateHelp":
-    "Lass beide Bitratengrenzen leer, um nur die Höhe zu prüfen.",
+    "Lasse beide Bitratengrenzen leer, um nur die Auflösung zu prüfen.",
+  "fileTags.lowQualityRuleDescription":
+    "Markiert Dateien, deren Auflösung oder Videobitrate unter dem festgelegten Wert liegt.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Markiert Dateien mit einem Videocodec außerhalb der Liste erlaubter Codecs.",
+  "fileTags.missingMediumRuleDescription":
+    "Markiert vorhandene Versionen, wenn ein Film oder eine Folge keine Version im festgelegten Bereich hat.",
   "fileTags.invalidTemplateParameters": "Prüfe die Parameter der Vorlage.",
   "fileTags.saveDraft": "Als Entwurf speichern",
   "fileTags.previewMarked": "Würde markiert",

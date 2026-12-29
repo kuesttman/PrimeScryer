@@ -113,6 +113,13 @@ pub enum LifecyclePreviewSource {
         rego_source: String,
         grace_days: i64,
     },
+    /// An unsaved edit that inherits the stored rule's exclusions.
+    Edited {
+        rule_set_id: String,
+        library_ids: Vec<String>,
+        rego_source: String,
+        grace_days: i64,
+    },
 }
 
 /// Which titles a preview should evaluate.
@@ -1689,14 +1696,14 @@ impl AppUseCase {
         &self,
         source: LifecyclePreviewSource,
     ) -> AppResult<(LifecyclePolicy, LifecycleDeclaredActions, Vec<String>, i64)> {
-        match source {
+        let (rule_set_id, library_ids, rego_source, grace_days) = match source {
             LifecyclePreviewSource::Stored { rule_set_id } => {
                 let rule_set = self.require_lifecycle_rule_set(&rule_set_id).await?;
                 let detail = self.load_lifecycle_rule_detail(rule_set).await?;
                 if let Some(reason) = detail.load_refusal {
                     return Err(stored_actions_refused(reason));
                 }
-                Ok((
+                return Ok((
                     LifecyclePolicy {
                         id: detail.rule_set.id,
                         name: detail.rule_set.name,
@@ -1705,27 +1712,37 @@ impl AppUseCase {
                     detail.declared_actions,
                     detail.rule_set.library_ids,
                     detail.revision.grace_days,
-                ))
+                ));
             }
             LifecyclePreviewSource::Inline {
                 library_ids,
                 rego_source,
                 grace_days,
-            } => {
-                let scratch_id = Id::new_rego_safe().0;
-                let prepared = prepare_source(&scratch_id, &rego_source, grace_days)?;
-                Ok((
-                    LifecyclePolicy {
-                        id: scratch_id,
-                        name: "preview".to_string(),
-                        rego_source: prepared.rego_source,
-                    },
-                    prepared.declared,
-                    library_ids,
-                    grace_days,
-                ))
-            }
-        }
+            } => (None, library_ids, rego_source, grace_days),
+            LifecyclePreviewSource::Edited {
+                rule_set_id,
+                library_ids,
+                rego_source,
+                grace_days,
+            } => (Some(rule_set_id), library_ids, rego_source, grace_days),
+        };
+        let (id, name) = if let Some(rule_set_id) = rule_set_id {
+            let rule_set = self.require_lifecycle_rule_set(&rule_set_id).await?;
+            (rule_set.id, rule_set.name)
+        } else {
+            (Id::new_rego_safe().0, "preview".to_string())
+        };
+        let prepared = prepare_source(&id, &rego_source, grace_days)?;
+        Ok((
+            LifecyclePolicy {
+                id,
+                name,
+                rego_source: prepared.rego_source,
+            },
+            prepared.declared,
+            library_ids,
+            grace_days,
+        ))
     }
 
     async fn select_preview_titles(

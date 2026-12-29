@@ -1,12 +1,12 @@
 import { VIDEO_CODEC_CHOICES } from "../constants/quality-profiles.ts";
 
 export type FileTagTemplateParameters =
-  | { kind: "LOW_QUALITY"; minHeight: string; minMbps: string }
+  | { kind: "LOW_QUALITY"; minResolution: string; minMbps: string }
   | { kind: "NONSTANDARD_CODEC"; codecs: readonly string[] }
   | {
       kind: "MISSING_MEDIUM";
-      minHeight: string;
-      maxHeight: string;
+      minResolution: string;
+      maxResolution: string;
       minMbps: string;
       maxMbps: string;
     };
@@ -15,9 +15,20 @@ function positiveInt(value: number) {
   return Number.isInteger(value) && value > 0 && value <= 2_147_483_647;
 }
 
-function height(value: string) {
-  const pixels = Number(value);
-  return /^\d+$/.test(value) && positiveInt(pixels) ? String(pixels) : null;
+export const FILE_TAG_RESOLUTION_CHOICES = [
+  { value: "480", label: "480p" },
+  { value: "576", label: "576p" },
+  { value: "720", label: "720p" },
+  { value: "1080", label: "1080p" },
+  { value: "1440", label: "1440p" },
+  { value: "2160", label: "4K (2160)" },
+  { value: "4320", label: "8K (4320)" },
+];
+
+function resolution(value: string) {
+  return FILE_TAG_RESOLUTION_CHOICES.some((choice) => choice.value === value)
+    ? value
+    : null;
 }
 
 function bitrate(value: string) {
@@ -40,27 +51,31 @@ function fileTagChecks(parameters: FileTagTemplateParameters): FileTagCheck[] {
       return [];
     return [{ measure: "video_codec_allowlist", threshold: codecs.join(",") }];
   }
-  const minHeight = height(parameters.minHeight);
+  const minResolution = resolution(parameters.minResolution);
   const minRate = bitrate(parameters.minMbps);
   if (
-    (parameters.minHeight && !minHeight) ||
+    (parameters.minResolution && !minResolution) ||
     (parameters.minMbps && !minRate)
   ) {
     return [];
   }
   if (parameters.kind === "LOW_QUALITY") {
     const checks: FileTagCheck[] = [];
-    if (minHeight)
-      checks.push({ measure: "video_height", threshold: minHeight });
+    if (minResolution)
+      checks.push({ measure: "video_resolution", threshold: minResolution });
     if (minRate)
       checks.push({ measure: "video_bitrate_kbps", threshold: minRate });
     return checks;
   }
-  const maxHeight = height(parameters.maxHeight);
-  if (!minHeight || !maxHeight || Number(maxHeight) < Number(minHeight))
+  const maxResolution = resolution(parameters.maxResolution);
+  if (
+    !minResolution ||
+    !maxResolution ||
+    Number(maxResolution) < Number(minResolution)
+  )
     return [];
 
-  let threshold = `${minHeight}:${maxHeight}`;
+  let threshold = `${minResolution}:${maxResolution}`;
   if (parameters.minMbps || parameters.maxMbps) {
     const maxRate = bitrate(parameters.maxMbps);
     if (!minRate || !maxRate || Number(maxRate) < Number(minRate)) return [];
@@ -115,7 +130,7 @@ export function fileTagTemplateFromSource(
     case "LOW_QUALITY":
       parameters = {
         kind: "LOW_QUALITY",
-        minHeight: checks.get("video_height") ?? "",
+        minResolution: checks.get("video_resolution") ?? "",
         minMbps: mbps(checks.get("video_bitrate_kbps")),
       };
       break;
@@ -126,14 +141,14 @@ export function fileTagTemplateFromSource(
       };
       break;
     case "MISSING_MEDIUM": {
-      const [heights = "", rates = ""] =
+      const [resolutions = "", rates = ""] =
         checks.get("missing_medium")?.split(",") ?? [];
-      const [minHeight = "", maxHeight = ""] = heights.split(":");
+      const [minResolution = "", maxResolution = ""] = resolutions.split(":");
       const [minRate, maxRate] = rates.split(":");
       parameters = {
         kind: "MISSING_MEDIUM",
-        minHeight,
-        maxHeight,
+        minResolution,
+        maxResolution,
         minMbps: mbps(minRate),
         maxMbps: mbps(maxRate),
       };

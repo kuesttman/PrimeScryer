@@ -867,6 +867,7 @@ export function SettingsLifecycleRulesSection({
     : undefined;
   const editingSystemOwned = editingRecord?.systemOwned === true;
   const fileTagTemplate = ruleSetDraft.fileTagTemplate;
+  const fromFileTagTemplate = fileTagTemplate !== undefined;
   const invalidFileTagTemplate = Boolean(
     fileTagTemplate && !ruleSetDraft.regoSource,
   );
@@ -1319,64 +1320,68 @@ export function SettingsLifecycleRulesSection({
                     />
                   ) : null}
 
-                  {fileTagTemplate ? (
-                    <>
-                      <LifecycleFileTagTemplateFields
-                        parameters={fileTagTemplate}
-                        onChange={(parameters) =>
-                          setRuleSetDraft((draft) =>
-                            applyLifecycleFileTagTemplate(draft, parameters),
-                          )
-                        }
+                  <RuleEditorSurface
+                    idPrefix="settings-lifecycle-rule"
+                    schema={builderSchema}
+                    builderStatus={builderStatus}
+                    variant={null}
+                    mode={editorMode}
+                    onModeChange={setEditorMode}
+                    available={!editingSystemOwned}
+                    onEditAsRego={editAsRego}
+                    model={ruleSetDraft.builderModel}
+                    onModelChange={setBuilderModel}
+                    options={builderOptions}
+                    generatedSource={ruleSetDraft.regoSource}
+                    feedback={validationStatus}
+                    templateForm={
+                      fileTagTemplate ? (
+                        <>
+                          <LifecycleFileTagTemplateFields
+                            parameters={fileTagTemplate}
+                            onChange={(parameters) =>
+                              setRuleSetDraft((draft) =>
+                                applyLifecycleFileTagTemplate(
+                                  draft,
+                                  parameters,
+                                ),
+                              )
+                            }
+                          />
+                          {invalidFileTagTemplate ? (
+                            <p
+                              role="status"
+                              className="text-sm text-[var(--scry-danger-text)]"
+                            >
+                              {t("fileTags.invalidTemplateParameters")}
+                            </p>
+                          ) : null}
+                          <EditorValidationPlacement.Provider value="inline">
+                            {validationStatus}
+                          </EditorValidationPlacement.Provider>
+                        </>
+                      ) : undefined
+                    }
+                    starterSource={LIFECYCLE_STARTER_SOURCE}
+                    editor={(readOnly, source) => (
+                      <LazyRegoEditor
+                        ruleFamily="lifecycle"
+                        ruleVariant={null}
+                        id="settings-lifecycle-rule-rego-source"
+                        value={source}
+                        readOnly={editingSystemOwned || readOnly}
+                        onChange={editRegoSource}
+                        diagnostics={regoDiagnostics(
+                          ruleSetDraft.regoSource,
+                          validationResult,
+                          t,
+                        )}
+                        feedback={validationStatus}
+                        minLines={12}
+                        maxLines={35}
                       />
-                      {invalidFileTagTemplate ? (
-                        <p
-                          role="status"
-                          className="text-sm text-[var(--scry-danger-text)]"
-                        >
-                          {t("fileTags.invalidTemplateParameters")}
-                        </p>
-                      ) : null}
-                      <EditorValidationPlacement.Provider value="inline">
-                        {validationStatus}
-                      </EditorValidationPlacement.Provider>
-                    </>
-                  ) : (
-                    <RuleEditorSurface
-                      idPrefix="settings-lifecycle-rule"
-                      schema={builderSchema}
-                      builderStatus={builderStatus}
-                      variant={null}
-                      mode={editorMode}
-                      onModeChange={setEditorMode}
-                      available={!editingSystemOwned}
-                      onEditAsRego={editAsRego}
-                      model={ruleSetDraft.builderModel}
-                      onModelChange={setBuilderModel}
-                      options={builderOptions}
-                      generatedSource={ruleSetDraft.regoSource}
-                      feedback={validationStatus}
-                      starterSource={LIFECYCLE_STARTER_SOURCE}
-                      editor={(readOnly, source) => (
-                        <LazyRegoEditor
-                          ruleFamily="lifecycle"
-                          ruleVariant={null}
-                          id="settings-lifecycle-rule-rego-source"
-                          value={source}
-                          readOnly={editingSystemOwned || readOnly}
-                          onChange={editRegoSource}
-                          diagnostics={regoDiagnostics(
-                            ruleSetDraft.regoSource,
-                            validationResult,
-                            t,
-                          )}
-                          feedback={validationStatus}
-                          minLines={12}
-                          maxLines={35}
-                        />
-                      )}
-                    />
-                  )}
+                    )}
+                  />
 
                   <LifecycleRuleSourceFindings
                     source={ruleSetDraft.regoSource}
@@ -1474,7 +1479,7 @@ export function SettingsLifecycleRulesSection({
 
                 <div className="flex gap-2">
                   {editingSystemOwned ? null : editingRuleSetId ||
-                    fileTagTemplate ? (
+                    fromFileTagTemplate ? (
                     <Button
                       id="settings-lifecycle-rule-save"
                       type="submit"
@@ -1526,7 +1531,7 @@ export function SettingsLifecycleRulesSection({
           </Card>
         ) : null}
 
-        {isEditorOpen && fileTagTemplate ? (
+        {isEditorOpen && fromFileTagTemplate ? (
           <LifecyclePreviewPanel
             key={editorSessionKey}
             draft={ruleSetDraft}

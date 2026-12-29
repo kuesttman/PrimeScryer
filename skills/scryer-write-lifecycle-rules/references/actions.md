@@ -43,13 +43,18 @@ mark_file_tags contains {
 
 For episodes use `mark_file_tags_episode` and `input.episode.facts.files`.
 `video_height` (pixels) and `video_bitrate_kbps` match strictly below a
-positive threshold. `video_codec` matches when the analyzed codec differs
+positive threshold. `video_resolution` matches strictly below a resolution
+class. Use one of `480`, `576`, `720`, `1080`, `1440`, `2160` or `4320`.
+Scryer derives the class from the analyzed width and height using its usual
+quality classification. For example, a 1920×800 video is 1080p.
+`video_codec` matches when the analyzed codec differs
 from the expected codec, using canonical names for comparison and evidence.
 `video_codec_allowlist` matches when the analyzed codec is outside the
 comma-separated allowlist, for example `"H.264,H.265,AV1"`.
 `missing_medium` matches the subject's existing files when none of its
-versions fit the inclusive height range and optional inclusive video bitrate
-range. Write the threshold as `"1080:1080"` for height alone or
+versions fit the inclusive resolution class range and optional inclusive
+video bitrate range. Both resolution bounds must be known classes. Write
+the threshold as `"1080:1080"` for resolution alone or
 `"1080:1080,3000:5000"` to also require 3–5 Mbps. Use all of the subject's
 files when emitting checks for this measure. A version that could fit based
 on incomplete analysis makes the result indeterminate unless another
@@ -67,6 +72,9 @@ episodes sharing the file). A tag's `evidence` lists its distinct checks
 with `measure`, `measuredValue` and `threshold`. Its final status is
 `MARKED` if any check marks it, otherwise `INDETERMINATE` if any check
 has an unknown value, and `CLEAR` if all checks are clear.
+Resolution evidence shows the measured dimensions and class, for example
+`1920x800 (1080p)`. For a medium version range with a bitrate limit,
+the evidence also includes the measured bitrate when available.
 
 An enabled rule applies its tags when it fires with reversible actions
 unpaused. Any matching episode keeps the tag on a shared file. An unknown

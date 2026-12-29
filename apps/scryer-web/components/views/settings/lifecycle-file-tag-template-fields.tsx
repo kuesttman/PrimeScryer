@@ -1,9 +1,13 @@
 import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SingleSelectField } from "@/components/ui/select";
 import { VIDEO_CODEC_CHOICES } from "@/lib/constants/quality-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { FileTagTemplateParameters } from "@/lib/utils/lifecycle-file-tag-templates";
+import {
+  FILE_TAG_RESOLUTION_CHOICES,
+  type FileTagTemplateParameters,
+} from "@/lib/utils/lifecycle-file-tag-templates";
 
 export function LifecycleFileTagTemplateFields({
   parameters,
@@ -46,27 +50,42 @@ export function LifecycleFileTagTemplateFields({
   const medium = parameters.kind === "MISSING_MEDIUM" ? parameters : undefined;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <TemplateNumber
-        id="min-height"
-        label={t("fileTags.minimumHeight")}
-        value={parameters.minHeight}
+      <SingleSelectField
+        id="lifecycle-file-tag-min-resolution"
+        label={t("fileTags.minimumResolution")}
+        options={
+          medium
+            ? FILE_TAG_RESOLUTION_CHOICES
+            : [
+                { value: "none", label: t("label.none") },
+                ...FILE_TAG_RESOLUTION_CHOICES,
+              ]
+        }
+        value={parameters.minResolution || "none"}
         required={Boolean(medium)}
-        onChange={(minHeight) => onChange({ ...parameters, minHeight })}
+        onValueChange={(value) =>
+          onChange({
+            ...parameters,
+            minResolution: value === "none" ? "" : value,
+          })
+        }
       />
       {medium ? (
-        <TemplateNumber
-          id="max-height"
-          label={t("fileTags.maximumHeight")}
-          value={medium.maxHeight}
+        <SingleSelectField
+          id="lifecycle-file-tag-max-resolution"
+          label={t("fileTags.maximumResolution")}
+          options={FILE_TAG_RESOLUTION_CHOICES}
+          value={medium.maxResolution}
           required
-          onChange={(maxHeight) => onChange({ ...medium, maxHeight })}
+          onValueChange={(maxResolution) =>
+            onChange({ ...medium, maxResolution })
+          }
         />
       ) : null}
       <TemplateNumber
         id="min-bitrate"
         label={t("fileTags.minimumVideoBitrate")}
         value={parameters.minMbps}
-        fractional
         onChange={(minMbps) => onChange({ ...parameters, minMbps })}
       />
       {medium ? (
@@ -74,7 +93,6 @@ export function LifecycleFileTagTemplateFields({
           id="max-bitrate"
           label={t("fileTags.maximumVideoBitrate")}
           value={medium.maxMbps}
-          fractional
           onChange={(maxMbps) => onChange({ ...medium, maxMbps })}
         />
       ) : null}
@@ -91,15 +109,11 @@ function TemplateNumber({
   id,
   label,
   value,
-  required,
-  fractional,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
-  required?: boolean;
-  fractional?: boolean;
   onChange: (value: string) => void;
 }) {
   const inputId = `lifecycle-file-tag-${id}`;
@@ -109,10 +123,9 @@ function TemplateNumber({
       <Input
         id={inputId}
         type="number"
-        min={fractional ? 0.001 : 1}
-        step={fractional ? 0.001 : 1}
-        inputMode={fractional ? "decimal" : "numeric"}
-        required={required}
+        min={0.001}
+        step={0.001}
+        inputMode="decimal"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       />

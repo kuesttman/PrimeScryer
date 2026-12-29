@@ -348,6 +348,12 @@ fn evidence(
             numeric(file.video_height, *pixels),
             pixels.to_string(),
         ),
+        FileTagThreshold::VideoResolution(minimum) => (
+            "video_resolution",
+            video_resolution(file)
+                .map(|class| (resolution_evidence(file, class), class < *minimum)),
+            minimum.to_string(),
+        ),
         FileTagThreshold::VideoBitrateKbps(kbps) => (
             "video_bitrate_kbps",
             numeric(file.video_bitrate_kbps, *kbps),
@@ -397,17 +403,36 @@ fn positive_measure(value: Option<i32>) -> Option<i32> {
     value.filter(|value| *value > 0)
 }
 
+fn video_resolution(file: &TitleMediaFile) -> Option<i32> {
+    crate::media::release_labels::quality_from_video_dimensions(
+        file.video_width,
+        file.video_height,
+    )?
+    .strip_suffix('p')?
+    .parse()
+    .ok()
+}
+
+fn resolution_evidence(file: &TitleMediaFile, class: i32) -> String {
+    let dimension =
+        |value| positive_measure(value).map_or_else(|| "?".to_string(), |value| value.to_string());
+    let width = dimension(file.video_width);
+    let height = dimension(file.video_height);
+    format!("{width}x{height} ({class}p)")
+}
+
 fn medium_version_fit(file: &TitleMediaFile, range: &MediumVersionRange) -> MediumVersionFit {
     if !file.has_published_local_analysis() {
         return MediumVersionFit::Unknown;
     }
     let within =
         |value, (min, max)| positive_measure(value).map(|value| (min..=max).contains(&value));
-    let height = within(file.video_height, range.height);
+    let (min, max) = range.resolution;
+    let resolution = video_resolution(file).map(|class| (min..=max).contains(&class));
     let bitrate = range
         .bitrate_kbps
         .map_or(Some(true), |bounds| within(file.video_bitrate_kbps, bounds));
-    match (height, bitrate) {
+    match (resolution, bitrate) {
         (Some(false), _) | (_, Some(false)) => MediumVersionFit::Outside,
         (Some(true), Some(true)) => MediumVersionFit::Inside,
         _ => MediumVersionFit::Unknown,
@@ -424,19 +449,20 @@ fn missing_medium_evidence(
         MediumVersionFit::Unknown => FileTagPreviewStatus::Indeterminate,
         MediumVersionFit::Inside => FileTagPreviewStatus::Clear,
     };
-    let measured_value = (status != FileTagPreviewStatus::Indeterminate
-        && file.has_published_local_analysis())
-    .then(|| {
-        let height =
-            positive_measure(file.video_height).map_or_else(String::new, |value| value.to_string());
-        if range.bitrate_kbps.is_none() {
-            return height;
+    let measured_value = if file.has_published_local_analysis() {
+        let resolution = video_resolution(file).map(|class| resolution_evidence(file, class));
+        let bitrate = range
+            .bitrate_kbps
+            .and(positive_measure(file.video_bitrate_kbps));
+        match (resolution, bitrate) {
+            (Some(resolution), Some(kbps)) => Some(format!("{resolution}, {kbps} kbps")),
+            (Some(resolution), None) => Some(resolution),
+            (None, Some(kbps)) => Some(format!("{kbps} kbps")),
+            (None, None) => None,
         }
-        let bitrate = positive_measure(file.video_bitrate_kbps)
-            .map_or_else(String::new, |value| value.to_string());
-        format!("{height}:{bitrate}")
-    })
-    .filter(|value| !value.is_empty() && value != ":");
+    } else {
+        None
+    };
     (
         FileTagPreviewEvidence {
             measure: "missing_medium",

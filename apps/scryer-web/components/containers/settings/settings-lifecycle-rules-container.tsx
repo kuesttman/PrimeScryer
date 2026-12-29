@@ -399,7 +399,7 @@ export function SettingsLifecycleRulesContainer({
     (template: LifecycleRuleTemplate) => {
       const draft = {
         ...initialLifecycleRuleDraft(),
-        name: template.name,
+        name: template.fileTagTemplate ? t(template.titleKey) : template.name,
         description: t(template.descriptionKey),
         regoSource: template.regoSource,
         graceDays: template.graceDays,
@@ -809,7 +809,7 @@ export function SettingsLifecycleRulesContainer({
   const submitRuleSet = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const enableOnCreate =
-      !ruleSetDraft.fileTagTemplate &&
+      ruleSetDraft.fileTagTemplate === undefined &&
       (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") ===
         LIFECYCLE_CREATE_ENABLED;
     if (
@@ -908,7 +908,11 @@ export function SettingsLifecycleRulesContainer({
   };
 
   const draftPreview = useMemo(() => {
-    if (section !== "rules" || !isEditorOpen || !ruleSetDraft.fileTagTemplate) {
+    if (
+      section !== "rules" ||
+      !isEditorOpen ||
+      ruleSetDraft.fileTagTemplate === undefined
+    ) {
       return null;
     }
     return {
@@ -938,7 +942,7 @@ export function SettingsLifecycleRulesContainer({
         const { data, error } = await client
           .mutation(previewLifecycleRuleMutation, {
             input: lifecyclePreviewInput({
-              ruleSetId: draftPreview ? undefined : previewRuleSetId,
+              ruleSetId: draftPreview ? editingRuleSetId : previewRuleSetId,
               draft: draftPreview ?? undefined,
               titleIds: subject ? [subject.titleId] : undefined,
               // A whole-title pick evaluates every level of the rule; a
@@ -968,6 +972,7 @@ export function SettingsLifecycleRulesContainer({
     [
       client,
       draftPreview,
+      editingRuleSetId,
       selectedPreviewLibrary,
       previewLimit,
       previewRuleSetId,
@@ -1237,7 +1242,12 @@ export function SettingsLifecycleRulesContainer({
         setEditorMode={builderEditor.setMode}
         editRegoSource={builderEditor.editSource}
         setBuilderModel={builderEditor.setModel}
-        editAsRego={builderEditor.editAsRego}
+        editAsRego={() => {
+          setRuleSetDraft((draft) =>
+            draft.fileTagTemplate ? { ...draft, fileTagTemplate: null } : draft,
+          );
+          builderEditor.editAsRego();
+        }}
         builderOptions={builderEditor.options}
         builderSchema={servedSchema.schema}
         builderStatus={servedSchema.status}

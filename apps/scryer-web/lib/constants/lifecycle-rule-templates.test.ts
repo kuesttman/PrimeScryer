@@ -62,7 +62,7 @@ test("every template carries a matcher the API can accept", () => {
   }
 });
 
-test("the medium version template defaults to 1080 pixels and 3–5 Mbps", () => {
+test("the medium version template defaults to 1080p and 3–5 Mbps", () => {
   const template = LIFECYCLE_RULE_TEMPLATES.find(
     (entry) => entry.id === "missing-medium",
   );

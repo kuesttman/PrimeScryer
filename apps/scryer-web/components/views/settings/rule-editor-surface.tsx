@@ -44,6 +44,7 @@ export function RuleEditorSurface({
   generatedSource,
   starterSource,
   feedback,
+  templateForm,
   editor,
 }: {
   /// Prefix of the surface's own element ids.
@@ -66,6 +67,7 @@ export function RuleEditorSurface({
   /// Shown on Advanced while the builder has written nothing yet.
   starterSource: string;
   feedback: React.ReactNode;
+  templateForm?: React.ReactNode;
   /// The Rego editor, shown whenever the builder is not, with the source it
   /// shows. `readOnly` is set while it shows the builder's own source.
   editor: (readOnly: boolean, source: string) => React.ReactNode;
@@ -149,6 +151,44 @@ export function RuleEditorSurface({
       </ToggleGroupPrimitive.Root>
     ) : null;
 
+  const editConfirmation = (
+    <ConfirmDialog
+      open={confirming}
+      contentId={selectorId(idPrefix, "edit-as-rego-confirm")}
+      confirmButtonId={selectorId(idPrefix, "edit-as-rego-confirm-accept")}
+      cancelButtonId={selectorId(idPrefix, "edit-as-rego-confirm-cancel")}
+      title={t("settings.ruleBuilderEditAsRegoTitle")}
+      description={t("settings.ruleBuilderEditAsRegoIntro")}
+      confirmLabel={t("settings.ruleBuilderEditAsRego")}
+      cancelLabel={t("label.cancel")}
+      confirmButtonVariant="default"
+      onConfirm={() => {
+        setConfirming(false);
+        onEditAsRego();
+      }}
+      onCancel={() => setConfirming(false)}
+    />
+  );
+
+  if (templateForm) {
+    return (
+      <div className="space-y-4">
+        {templateForm}
+        <Button
+          id={selectorId(idPrefix, "edit-as-rego")}
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={!available}
+          onClick={() => setConfirming(true)}
+        >
+          {t("settings.ruleBuilderEditAsRego")}
+        </Button>
+        {editConfirmation}
+      </div>
+    );
+  }
+
   return (
     <div>
       {showBuilder ? null : (
@@ -204,22 +244,7 @@ export function RuleEditorSurface({
           {editor(false, shownSource)}
         </div>
       )}
-      <ConfirmDialog
-        open={confirming}
-        contentId={selectorId(idPrefix, "edit-as-rego-confirm")}
-        confirmButtonId={selectorId(idPrefix, "edit-as-rego-confirm-accept")}
-        cancelButtonId={selectorId(idPrefix, "edit-as-rego-confirm-cancel")}
-        title={t("settings.ruleBuilderEditAsRegoTitle")}
-        description={t("settings.ruleBuilderEditAsRegoIntro")}
-        confirmLabel={t("settings.ruleBuilderEditAsRego")}
-        cancelLabel={t("label.cancel")}
-        confirmButtonVariant="default"
-        onConfirm={() => {
-          setConfirming(false);
-          onEditAsRego();
-        }}
-        onCancel={() => setConfirming(false)}
-      />
+      {editConfirmation}
     </div>
   );
 }

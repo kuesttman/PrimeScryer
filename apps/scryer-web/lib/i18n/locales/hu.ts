@@ -9666,14 +9666,21 @@ const hu: LocaleDictionary = {
   "fileTags.episodeSegments": "Nem egymást követő epizódok",
   "fileTags.episodeSegmentsDetail":
     "Megerősítették, hogy ez a fájl nem egymást követő epizódokat tartalmaz.",
-  "fileTags.minimumHeight": "Legkisebb magasság (px)",
-  "fileTags.maximumHeight": "Legnagyobb magasság (px)",
+  "fileTags.minimumResolution": "Minimális felbontás",
+  "fileTags.maximumResolution": "Maximális felbontás",
   "fileTags.minimumVideoBitrate": "Legkisebb videóbitráta (Mbps)",
   "fileTags.maximumVideoBitrate": "Legnagyobb videóbitráta (Mbps)",
   "fileTags.allowedCodecs": "Engedélyezett kodekek",
-  "fileTags.lowQualityTemplateHelp": "Adjon meg legalább egy minimumértéket.",
+  "fileTags.lowQualityTemplateHelp":
+    "Adj meg minimális felbontást, minimális bitrátát vagy mindkettőt.",
   "fileTags.mediumTemplateHelp":
-    "Csak a magasság ellenőrzéséhez hagyja üresen mindkét bitrátahatárt.",
+    "Hagyd üresen mindkét bitrátahatárt, ha csak a felbontást szeretnéd ellenőrizni.",
+  "fileTags.lowQualityRuleDescription":
+    "Megjelöli azokat a fájlokat, amelyek felbontása vagy videóbitrátája a beállított határ alatt van.",
+  "fileTags.nonstandardCodecRuleDescription":
+    "Megjelöli azokat a fájlokat, amelyek videókodekje nem szerepel az engedélyezett listán.",
+  "fileTags.missingMediumRuleDescription":
+    "Megjelöli a meglévő verziókat, ha a filmnek vagy epizódnak nincs a beállított tartományba eső verziója.",
   "fileTags.invalidTemplateParameters": "Ellenőrizze a sablon paramétereit.",
   "fileTags.saveDraft": "Mentés piszkozatként",
   "fileTags.previewMarked": "Címkét kapna",
