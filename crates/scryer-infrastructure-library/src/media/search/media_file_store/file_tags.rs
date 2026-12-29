@@ -95,6 +95,25 @@ impl FileTagRepository for MediaFileStore {
         ).await?.iter().map(definition).collect()
     }
 
+    async fn definitions_by_code(&self, codes: &[String]) -> AppResult<Vec<FileTagDefinition>> {
+        if codes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let codes_sql = json_values(matches!(&self.datastore, StoreDatastore::Postgres { .. }));
+        let sql = format!(
+            "SELECT {DEFINITION_COLUMNS} FROM ps_file_tag_definitions WHERE code IN ({codes_sql})"
+        );
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &sql,
+            &[SqlArg::Json(serde_json::json!(codes))],
+        )
+        .await?
+        .iter()
+        .map(definition)
+        .collect()
+    }
+
     async fn create_definition(&self, tag: &FileTagDefinition) -> AppResult<FileTagDefinition> {
         let inserted = SqlRuntime::execute_write(
             &self.datastore,

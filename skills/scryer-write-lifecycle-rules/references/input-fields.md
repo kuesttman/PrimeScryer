@@ -65,12 +65,13 @@ describe that quality profile's files only.
   `days_since_added`.
 - **Files:** `first_imported_at`, `last_upgraded_at`, `has_file`,
   `file_count`, `total_file_size_bytes`, `max_video_height`, `files[]`
-  (`is_3d`, `size_bytes`, `quality`, `video_codec`, `video_width`,
+  (`id`, `is_3d`, `size_bytes`, `quality`, `video_codec`, `video_width`,
   `video_height`, `video_bit_depth`, `video_hdr_format`,
   `video_bitrate_kbps`, `audio_codec`, `audio_channels`,
   `audio_bitrate_kbps`, `audio_languages`, `subtitle_languages`,
   `added_at`, `transcoded`, `transcode_profile`, `source`),
-  `active_downloads`. `transcoded` is true for a file Scryer's transcoding
+  `active_downloads`. `id` is the stable ID of a live catalog file.
+  `transcoded` is true for a file Scryer's transcoding
   made, and `transcode_profile` names the profile that made it. `source`
   (`quality`, `video_codec`, `video_height`, `video_bit_depth`,
   `video_hdr_format`, `audio_codec`, `audio_channels`, `size_bytes`)

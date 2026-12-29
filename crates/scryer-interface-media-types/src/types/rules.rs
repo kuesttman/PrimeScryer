@@ -671,6 +671,8 @@ pub enum RuleBuilderValueKind {
     TextList,
     /// A list of whole numbers.
     NumberList,
+    /// Structured file tag checks authored as Rego until the form supports them.
+    FileTagChecks,
 }
 
 impl From<scryer_application::RuleBuilderValueKind> for RuleBuilderValueKind {
@@ -683,6 +685,7 @@ impl From<scryer_application::RuleBuilderValueKind> for RuleBuilderValueKind {
             Kind::Number => Self::Number,
             Kind::TextList => Self::TextList,
             Kind::NumberList => Self::NumberList,
+            Kind::FileTagChecks => Self::FileTagChecks,
         }
     }
 }

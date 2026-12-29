@@ -3513,6 +3513,7 @@ const ko: LocaleDictionary = {
     "파일 또는 폴더 소유가 변경되었습니다. 적용하기 전에 미리보기를 새로고침하세요.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "계속하기 전에 표시된 영구 삭제를 확인하세요.",
+  "error.reason.FILE_TAG_DEFINITION_NOT_FOUND": "파일 태그가 없습니다.",
   "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
     "자동으로 계산된 파일 태그와 해당 정의는 변경할 수 없습니다.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
@@ -12906,6 +12907,7 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleFileSizeBytes": "파일 크기(바이트)",
   "settings.refLifecycleFileQuality": "파일의 감지된 품질(예: 2160P, 1080P)",
   "settings.refLifecycleFileVideoCodec": "파일의 비디오 코덱(예: H.265, H.264)",
+  "settings.refLifecycleFileId": "미디어 파일의 고정 ID입니다.",
   "settings.refLifecycleFileIs3d":
     "미디어 메타데이터에 3D 영상이 선언되어 있으면 true. false는 아직 분석하지 않은 파일을 포함해 감지되지 않았다는 뜻입니다.",
   "settings.refLifecycleFileVideoWidth": "비디오 너비(픽셀)",
@@ -13838,6 +13840,10 @@ const ko: LocaleDictionary = {
     "이 이동이 지정한 라이브러리가 없습니다.",
   "error.reason.LIFECYCLE_MOVE_ROOT_NOT_FOUND":
     "이 이동이 지정한 루트 폴더는 구성된 라이브러리 루트가 아닙니다.",
+  "error.reason.LIFECYCLE_FILE_TAG_PREVIEW_ONLY":
+    "파일 태그 작업은 미리 보기에서만 사용할 수 있습니다.",
+  "error.reason.LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT":
+    "이 파일은 평가 대상의 현재 파일에 포함되지 않습니다.",
   "error.reason.LIFECYCLE_PREVIEW_NO_DECISION":
     "규칙이 이 대상에 결정도 오류도 내지 않았습니다.",
   "error.reason.LIFECYCLE_QUALITY_PROFILE_NOT_FOUND":
@@ -14646,6 +14652,8 @@ const ko: LocaleDictionary = {
     "시즌을 트랜스코딩하고 원본 교체",
   "ruleOutput.lifecycle.transcode_episode_keep":
     "에피소드를 트랜스코딩하고 원본 유지",
+  "ruleOutput.lifecycle.mark_file_tags": "파일 태그 확인",
+  "ruleOutput.lifecycle.mark_file_tags_episode": "에피소드 파일 태그 확인",
   "ruleOutput.lifecycle.transcode_episode_replace":
     "에피소드를 트랜스코딩하고 원본 교체",
   "ruleSubject.lifecycle.title": "타이틀",

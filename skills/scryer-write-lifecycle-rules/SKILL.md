@@ -186,9 +186,15 @@ jq -r '.data.previewLifecycleRule.titles[] | select(.outcome != "NO_MATCH")
 ```
 
 For a saved rule send `ruleSetId` instead of `regoSource`. Show the operator
-a short table. `MATCH` would be acted on at `dueAt` (`dueAtIsEstimate` true
+a short table. For scheduled actions, `MATCH` would be acted on at `dueAt` (`dueAtIsEstimate` true
 for a new match); `UNKNOWN` is held, its reason codes say which fact could
 not be observed; `errorCode` means the rule failed for that subject.
+
+For file tag rules show the `fileName` and `titleId` of each `fileTags` group.
+Use `subjectIds` to show which evaluated items share that file, including
+episode IDs for episode rules. Show each tag's definition, final status and
+every entry in its `evidence` list. An indeterminate measure has a null
+`measuredValue`. Save these rules disabled and use on-demand preview.
 
 A title with added quality profiles can appear on several rows, one per
 evaluation, and a row does not name its quality profile. With

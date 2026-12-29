@@ -769,6 +769,9 @@ pub struct LifecycleSeriesMovieDoc {
 
 #[derive(Debug, Clone, Serialize, serde::Deserialize)]
 pub struct LifecycleFileDoc {
+    /// Stable ID of this file in the live catalog.
+    #[serde(default)]
+    pub id: String,
     /// Explicit media metadata detected 3D. False also covers unexamined files.
     #[serde(default)]
     pub is_3d: bool,
@@ -1320,6 +1323,7 @@ pub fn synthetic_title_input() -> LifecycleInput {
             file_count: Observation::known(1),
             total_file_size_bytes: Observation::known(8_000_000_000),
             files: Observation::known(vec![LifecycleFileDoc {
+                id: "fixture-file".to_string(),
                 is_3d: false,
                 size_bytes: Some(8_000_000_000),
                 quality: Some("2160P".to_string()),
@@ -1516,6 +1520,7 @@ mod tests {
         for is_3d in [false, true] {
             let mut input = synthetic_lifecycle_input();
             input.facts.files = Observation::known(vec![LifecycleFileDoc {
+                id: "fixture-file".to_string(),
                 is_3d,
                 size_bytes: None,
                 quality: None,
@@ -2090,6 +2095,8 @@ mod tests {
              \t\"transcode_season_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_season_replace\", null),\n\
              \t\"transcode_episode_keep\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_keep\", null),\n\
              \t\"transcode_episode_replace\": object.get(data.scryer.lifecycle.user.rule_1, \"transcode_episode_replace\", null),\n\
+             \t\"mark_file_tags\": object.get(data.scryer.lifecycle.user.rule_1, \"mark_file_tags\", null),\n\
+             \t\"mark_file_tags_episode\": object.get(data.scryer.lifecycle.user.rule_1, \"mark_file_tags_episode\", null),\n\
              }\n"
         );
         assert_eq!(

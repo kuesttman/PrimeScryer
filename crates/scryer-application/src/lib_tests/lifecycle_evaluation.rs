@@ -1978,6 +1978,70 @@ async fn the_evaluation_gate_makes_a_run_a_no_op() {
 // ── Rule state ──────────────────────────────────────────────────────────────
 
 #[tokio::test]
+async fn restored_active_file_tag_rule_cannot_run_on_schedule_or_manually() {
+    use crate::error_reasons::lifecycle::FILE_TAG_PREVIEW_ONLY;
+    use crate::lifecycle_rules::LifecycleDeclaredActions;
+    use scryer_rules::lifecycle::rewrite_package_declaration;
+    use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
+
+    let fixture = evaluation_app();
+    seed_title(&fixture.app, &fixture.user, "Synthetic Movie", true).await;
+    let created = fixture
+        .app
+        .create_lifecycle_rule_set(&fixture.user, draft(MONITORED_SOURCE, 0))
+        .await
+        .unwrap();
+    let rule_id = created.rule_set.id;
+    let mut revision = created.revision;
+    // Restore can bring in state and a revision without going through authoring.
+    revision.rego_source = rewrite_package_declaration(
+        r#"mark_file_tags contains {
+            "file_id": "fixture-file", "tag_code": "LOW_QUALITY",
+            "measure": "video_height", "threshold": "720",
+        } if input.facts.monitored"#,
+        &rule_id,
+    );
+    let scan = scan_lifecycle_action_heads(&revision.rego_source, &rule_id).unwrap();
+    revision.declared_actions_json = LifecycleDeclaredActions::from_scan(&scan).to_persisted_json();
+    revision.source_content_hash = scryer_rules::runtime::content_hash(&revision.rego_source);
+    fixture.rules.replace_revision_in_place(revision).await;
+    super::lifecycle_rules::store_lifecycle_gates(
+        &fixture.app,
+        LifecycleGates {
+            evaluation_enabled: true,
+            reversible_effects_enabled: true,
+            ..Default::default()
+        },
+    )
+    .await;
+
+    for state in [LifecycleRuleState::DryRun, LifecycleRuleState::Enabled] {
+        fixture
+            .rules
+            .store_state_directly(&rule_id, state, None)
+            .await;
+        let (evaluation, _) = fixture
+            .app
+            .run_scheduled_lifecycle_rule(&rule_id)
+            .await
+            .unwrap();
+        assert!(evaluation.gate_enabled);
+        assert_eq!(evaluation.rules_considered, 1);
+        assert_eq!(evaluation.rules_failed, 1);
+        assert_eq!(evaluation.rules_evaluated, 0);
+        assert!(fixture.evaluation.all_runs().await.is_empty());
+        assert!(fixture.evaluation.all_candidates().await.is_empty());
+
+        let manual = fixture
+            .app
+            .run_lifecycle_action_handler_now(&fixture.user, Some(rule_id.clone()))
+            .await
+            .expect_err("the manual action trigger must refuse a restored file tag rule");
+        assert_eq!(manual.validation_reason(), Some(FILE_TAG_PREVIEW_ONLY));
+    }
+}
+
+#[tokio::test]
 async fn each_state_is_stored_as_written_and_creation_still_ships_dark() {
     let fixture = evaluation_app();
     let created = fixture
