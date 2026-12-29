@@ -10281,6 +10281,18 @@ const ja: LocaleDictionary = {
   "wanted.decSize": "サイズ",
   "wanted.decDate": "日付",
   "wanted.scoreBreakdown": "スコアの内訳",
+  "missingInventory.title": "不足コンテンツ",
+  "missingInventory.anyGap": "すべての不足",
+  "missingInventory.wholeSeasons": "シーズン全体が不足",
+  "missingInventory.singleGap": "不足はちょうど1話",
+  "missingInventory.empty": "不足している項目はありません。",
+  "missingInventory.firstPage": "最初のページ",
+  "missingInventory.titles": "タイトル",
+  "missingInventory.arc": "第{{number}}編",
+  "missingInventory.cursorInvalid":
+    "このページは無効になりました。最初のページに戻ってください。",
+  "missingInventory.scopeNotFound":
+    "タイトルまたはコレクションが見つかりませんでした。",
   "wanted.tabWanted": "ウォンテッド項目",
   "wanted.tabCutoff": "カットオフ未達",
   "wanted.tabWaiting": "公開待ち",

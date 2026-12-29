@@ -10182,6 +10182,18 @@ const en: LocaleDictionary = {
   "wanted.decSize": "Size",
   "wanted.decDate": "Date",
   "wanted.scoreBreakdown": "Scoring breakdown",
+  "missingInventory.title": "Missing Inventory",
+  "missingInventory.anyGap": "Any gap",
+  "missingInventory.wholeSeasons": "Entire seasons missing",
+  "missingInventory.singleGap": "Exactly one episode missing",
+  "missingInventory.empty": "No missing items found.",
+  "missingInventory.firstPage": "First page",
+  "missingInventory.titles": "Titles",
+  "missingInventory.arc": "Arc {{number}}",
+  "missingInventory.cursorInvalid":
+    "The page is no longer valid. Return to the first page.",
+  "missingInventory.scopeNotFound":
+    "The title or collection could not be found.",
   "wanted.tabWanted": "Wanted Items",
   "wanted.tabCutoff": "Cutoff Unmet",
   "wanted.tabWaiting": "Waiting",
