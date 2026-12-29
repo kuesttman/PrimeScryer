@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const el: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Η πηγή απόκτησης δεν βρέθηκε.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Ο συνδεδεμένος ευρετηριαστής δεν είναι διαθέσιμος.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Επιλέξτε έναν ευρετηριαστή Torznab ή Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Επεξεργαστείτε τον ενεργό ή διαχειριζόμενο ευρετηριαστή στις δικές του ρυθμίσεις.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Ο ευρετηριαστής είναι ήδη συνδεδεμένος.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Οι ρυθμίσεις των πηγών άλλαξαν. Ανανεώστε τη σελίδα και δοκιμάστε ξανά.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Χρησιμοποιήστε θετικά όρια και ορίστε μαζί το όριο αιτημάτων και το χρονικό παράθυρο.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Ορίστε 2 έως 100 διαφορετικές πηγές.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Ελέγξτε το όνομα, τη διεύθυνση, τα διαπιστευτήρια και τον πελάτη λήψης του ευρετηριαστή.",
   "settings.defaultMonitorType":
     "Προεπιλεγμένη παρακολούθηση για νέους τίτλους",
   "settings.defaultMonitorTypeHelp":
@@ -10630,6 +10647,14 @@ const el: LocaleDictionary = {
   "missingInventory.firstPage": "Πρώτη σελίδα",
   "missingInventory.titles": "Τίτλοι",
   "missingInventory.arc": "Κύκλος ιστορίας {{number}}",
+  "missingInventory.export": "Εξαγωγή",
+  "missingInventory.exporting": "Εξαγωγή σε εξέλιξη…",
+  "missingInventory.exportFormat": "Μορφή εξαγωγής",
+  "missingInventory.exportBusy":
+    "Βρίσκονται ήδη σε εξέλιξη δύο εξαγωγές. Δοκιμάστε ξανά σε λίγο.",
+  "missingInventory.exportFailed": "Δεν ήταν δυνατή η ολοκλήρωση της εξαγωγής.",
+  "missingInventory.exportInvalid":
+    "Η μορφή εξαγωγής ή το φίλτρο δεν είναι έγκυρο.",
   "missingInventory.cursorInvalid":
     "Η σελίδα δεν ισχύει πλέον. Επιστρέψτε στην πρώτη σελίδα.",
   "missingInventory.scopeNotFound": "Δεν βρέθηκε ο τίτλος ή η συλλογή.",

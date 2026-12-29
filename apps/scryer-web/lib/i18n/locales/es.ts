@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const es: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "No se encontró la fuente de adquisición.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "El indexador vinculado no está disponible.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Selecciona un indexador Torznab o Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Edita el indexador activo o gestionado en sus propios ajustes.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "El indexador ya está vinculado.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Los ajustes de las fuentes han cambiado. Vuelve a cargar la página e inténtalo de nuevo.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Usa límites positivos y define juntos el límite de solicitudes y el intervalo.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Indica entre 2 y 100 fuentes distintas.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Comprueba el nombre, la dirección, las credenciales y el cliente de descargas del indexador.",
   "settings.defaultMonitorType":
     "Monitorización predeterminada para títulos nuevos",
   "settings.defaultMonitorTypeHelp":
@@ -10448,6 +10466,14 @@ const es: LocaleDictionary = {
   "missingInventory.firstPage": "Primera página",
   "missingInventory.titles": "Títulos",
   "missingInventory.arc": "Arco {{number}}",
+  "missingInventory.export": "Exportar",
+  "missingInventory.exporting": "Exportando…",
+  "missingInventory.exportFormat": "Formato de exportación",
+  "missingInventory.exportBusy":
+    "Ya hay dos exportaciones en curso. Vuelve a intentarlo en unos momentos.",
+  "missingInventory.exportFailed": "No se pudo completar la exportación.",
+  "missingInventory.exportInvalid":
+    "El formato de exportación o el filtro no es válido.",
   "missingInventory.cursorInvalid":
     "La página ya no es válida. Vuelve a la primera página.",
   "missingInventory.scopeNotFound": "No se encontró el título o la colección.",

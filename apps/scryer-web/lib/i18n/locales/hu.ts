@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const hu: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "A beszerzési forrás nem található.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "A kapcsolt indexelő nem érhető el.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Válasszon Torznab vagy Newznab indexelőt.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Az aktív vagy kezelt indexelőt a saját beállításaiban módosítsa.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Az indexelő már hozzá van kapcsolva.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "A források beállításai megváltoztak. Töltse újra az oldalt, és próbálja újra.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Használjon pozitív korlátokat, és együtt adja meg a kéréskorlátot és az időablakot.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Adjon meg 2–100 különböző forrást.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Ellenőrizze az indexelő nevét, címét, hitelesítő adatait és letöltőkliensét.",
   "settings.defaultMonitorType": "Alapértelmezett figyelés új címeknél",
   "settings.defaultMonitorTypeHelp":
     "Kezdeti kijelölés cím hozzáadásakor vagy kérésekor. A meglévő címek és listafeliratkozások nem változnak.",
@@ -10435,6 +10453,14 @@ const hu: LocaleDictionary = {
   "missingInventory.firstPage": "Első oldal",
   "missingInventory.titles": "Címek",
   "missingInventory.arc": "{{number}}. történetszál",
+  "missingInventory.export": "Exportálás",
+  "missingInventory.exporting": "Exportálás folyamatban…",
+  "missingInventory.exportFormat": "Exportálási formátum",
+  "missingInventory.exportBusy":
+    "Már két exportálás van folyamatban. Próbálja újra egy kis idő múlva.",
+  "missingInventory.exportFailed": "Nem sikerült befejezni az exportálást.",
+  "missingInventory.exportInvalid":
+    "Az exportálási formátum vagy a szűrő érvénytelen.",
   "missingInventory.cursorInvalid":
     "Az oldal már nem érvényes. Térj vissza az első oldalra.",
   "missingInventory.scopeNotFound": "A cím vagy a gyűjtemény nem található.",

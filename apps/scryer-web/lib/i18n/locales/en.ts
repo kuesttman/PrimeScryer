@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const en: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Acquisition source was not found.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "The linked indexer is unavailable.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Select a Torznab or Newznab indexer.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Edit the active or managed indexer in its native settings.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "The indexer is already linked.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Source settings changed. Reload and try again.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Use positive limits and set the request limit and window together.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Supply 2 to 100 distinct sources.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Check the indexer name, endpoint, credentials and download client.",
   "settings.defaultMonitorType": "Default monitoring for new titles",
   "settings.defaultMonitorTypeHelp":
     "Initial selection when adding or requesting a title. Existing titles and list subscriptions are unchanged.",
@@ -10207,6 +10225,13 @@ const en: LocaleDictionary = {
   "missingInventory.firstPage": "First page",
   "missingInventory.titles": "Titles",
   "missingInventory.arc": "Arc {{number}}",
+  "missingInventory.export": "Export",
+  "missingInventory.exporting": "Exporting…",
+  "missingInventory.exportFormat": "Export format",
+  "missingInventory.exportBusy":
+    "Two exports are already in progress. Try again in a moment.",
+  "missingInventory.exportFailed": "The export could not be completed.",
+  "missingInventory.exportInvalid": "The export format or filter is invalid.",
   "missingInventory.cursorInvalid":
     "The page is no longer valid. Return to the first page.",
   "missingInventory.scopeNotFound":

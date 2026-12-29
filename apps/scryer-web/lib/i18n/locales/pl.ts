@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const pl: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Nie znaleziono źródła pozyskiwania.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Powiązany indeksator jest niedostępny.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Wybierz indeksator Torznab lub Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Edytuj aktywny lub zarządzany indeksator w jego ustawieniach.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indeksator jest już powiązany.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Ustawienia źródeł się zmieniły. Odśwież stronę i spróbuj ponownie.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Używaj dodatnich limitów i ustaw limit żądań razem z oknem czasowym.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Podaj od 2 do 100 różnych źródeł.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Sprawdź nazwę, adres, dane uwierzytelniające i klienta pobierania indeksatora.",
   "settings.defaultMonitorType": "Domyślne monitorowanie nowych tytułów",
   "settings.defaultMonitorTypeHelp":
     "Początkowy wybór przy dodawaniu tytułu lub prośbie o niego. Istniejące tytuły i subskrypcje list pozostają bez zmian.",
@@ -10500,6 +10518,14 @@ const pl: LocaleDictionary = {
   "missingInventory.firstPage": "Pierwsza strona",
   "missingInventory.titles": "Tytuły",
   "missingInventory.arc": "Wątek {{number}}",
+  "missingInventory.export": "Eksportuj",
+  "missingInventory.exporting": "Eksportowanie…",
+  "missingInventory.exportFormat": "Format eksportu",
+  "missingInventory.exportBusy":
+    "Dwa eksporty są już w toku. Spróbuj ponownie za chwilę.",
+  "missingInventory.exportFailed": "Nie udało się ukończyć eksportu.",
+  "missingInventory.exportInvalid":
+    "Format eksportu lub filtr jest nieprawidłowy.",
   "missingInventory.cursorInvalid":
     "Strona straciła ważność. Wróć do pierwszej strony.",
   "missingInventory.scopeNotFound": "Nie znaleziono tytułu lub kolekcji.",

@@ -4042,6 +4042,17 @@ fn normalize_catalog_status(value: &str) -> String {
 
 #[async_trait]
 pub trait LibraryRepository: Send + Sync {
+    async fn missing_inventory_export(
+        &self,
+        _library_ids: Vec<String>,
+        _filter: crate::missing_inventory::Filter,
+        _format: crate::missing_inventory::ExportFormat,
+    ) -> AppResult<Box<dyn crate::missing_inventory::ExportReader>> {
+        Err(AppError::Repository(
+            "missing inventory is unavailable".into(),
+        ))
+    }
+
     async fn missing_inventory_titles(
         &self,
         _query: &crate::missing_inventory::TitleQuery<'_>,
@@ -6959,6 +6970,13 @@ pub trait DownloadClientStatusRepository: Send + Sync {
 
 #[async_trait]
 pub trait IndexerConfigRepository: Send + Sync {
+    /// Source management shares the transaction boundary of native indexer persistence.
+    fn acquisition_sources(
+        &self,
+    ) -> Option<&dyn crate::acquisition_sources::AcquisitionSourceRepository> {
+        None
+    }
+
     async fn list(&self, provider_type: Option<String>) -> AppResult<Vec<IndexerConfig>>;
     /// Whether any indexer is configured; stores answer without decrypting.
     async fn any_configured(&self) -> AppResult<bool> {

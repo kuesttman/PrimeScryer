@@ -68,4 +68,5 @@ pub struct MutationRoot(
     overlays::OverlayMutations,
     quality_profiles::QualityProfileMutations,
     toast_history::ToastHistoryMutations,
+    scryer_interface_settings::AcquisitionSourceMutations,
 );

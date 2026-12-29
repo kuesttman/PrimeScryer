@@ -1,6 +1,21 @@
 import type { LocaleDictionary } from "../types";
 
 const zh_TW: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "找不到取得來源。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING": "已連結的索引器無法使用。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "請選取 Torznab 或 Newznab 索引器。",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "請在索引器的原生設定中編輯已啟用或受管理的索引器。",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED": "這個索引器已經連結。",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "來源設定已變更。請重新整理頁面後再試一次。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "請使用正數，並一併設定請求上限和時間區間。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "請指定 2 至 100 個不同的來源。",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "請確認索引器的名稱、網址、憑證及下載用戶端。",
   "settings.defaultMonitorType": "新作品的預設監控方式",
   "settings.defaultMonitorTypeHelp":
     "新增或請求作品時的初始選項。現有作品與清單訂閱不受影響。",
@@ -6864,6 +6879,12 @@ const zh_TW: LocaleDictionary = {
   "missingInventory.firstPage": "第一頁",
   "missingInventory.titles": "作品",
   "missingInventory.arc": "篇章 {{number}}",
+  "missingInventory.export": "匯出",
+  "missingInventory.exporting": "正在匯出…",
+  "missingInventory.exportFormat": "匯出格式",
+  "missingInventory.exportBusy": "已有兩項匯出作業正在進行，請稍後再試一次。",
+  "missingInventory.exportFailed": "無法完成匯出。",
+  "missingInventory.exportInvalid": "匯出格式或篩選條件無效。",
   "missingInventory.cursorInvalid": "此頁已失效，請返回第一頁。",
   "missingInventory.scopeNotFound": "找不到該作品或收藏集。",
   "wanted.tabWanted": "想要的專案",

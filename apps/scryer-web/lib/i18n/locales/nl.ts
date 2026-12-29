@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const nl: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "De verwervingsbron is niet gevonden.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "De gekoppelde indexer is niet beschikbaar.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Selecteer een Torznab- of Newznab-indexer.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Bewerk de actieve of beheerde indexer in de eigen instellingen.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "De indexer is al gekoppeld.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "De broninstellingen zijn gewijzigd. Herlaad de pagina en probeer het opnieuw.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Gebruik positieve limieten en stel de aanvraaglimiet en het tijdvenster samen in.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Geef 2 tot 100 verschillende bronnen op.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Controleer de naam, het adres, de inloggegevens en de downloadclient van de indexer.",
   "settings.defaultMonitorType": "Standaard monitoring voor nieuwe titels",
   "settings.defaultMonitorTypeHelp":
     "Beginselectie bij het toevoegen of aanvragen van een titel. Bestaande titels en lijstabonnementen blijven ongewijzigd.",
@@ -10353,6 +10371,14 @@ const nl: LocaleDictionary = {
   "missingInventory.firstPage": "Eerste pagina",
   "missingInventory.titles": "Titels",
   "missingInventory.arc": "Verhaallijn {{number}}",
+  "missingInventory.export": "Exporteren",
+  "missingInventory.exporting": "Bezig met exporteren…",
+  "missingInventory.exportFormat": "Exportindeling",
+  "missingInventory.exportBusy":
+    "Er zijn al twee exports bezig. Probeer het zo nog eens.",
+  "missingInventory.exportFailed": "De export kon niet worden voltooid.",
+  "missingInventory.exportInvalid":
+    "De exportindeling of het filter is ongeldig.",
   "missingInventory.cursorInvalid":
     "Deze pagina is niet meer geldig. Ga terug naar de eerste pagina.",
   "missingInventory.scopeNotFound": "De titel of verzameling is niet gevonden.",

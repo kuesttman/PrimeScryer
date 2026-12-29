@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const pt_BR: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "A fonte de aquisição não foi encontrada.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "O indexador vinculado está indisponível.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Selecione um indexador Torznab ou Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Edite o indexador ativo ou gerenciado nas configurações dele.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "O indexador já está vinculado.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "As configurações das fontes mudaram. Recarregue e tente novamente.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Use limites positivos e defina juntos o limite de solicitações e a janela.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Informe de 2 a 100 fontes distintas.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Confira o nome, o endereço, as credenciais e o cliente de download do indexador.",
   "settings.defaultMonitorType": "Monitoramento padrão para novos títulos",
   "settings.defaultMonitorTypeHelp":
     "Seleção inicial ao adicionar ou solicitar um título. Títulos existentes e assinaturas de listas não são alterados.",
@@ -10383,6 +10401,14 @@ const pt_BR: LocaleDictionary = {
   "missingInventory.firstPage": "Primeira página",
   "missingInventory.titles": "Títulos",
   "missingInventory.arc": "Arco {{number}}",
+  "missingInventory.export": "Exportar",
+  "missingInventory.exporting": "Exportando…",
+  "missingInventory.exportFormat": "Formato de exportação",
+  "missingInventory.exportBusy":
+    "Já há duas exportações em andamento. Tente novamente em instantes.",
+  "missingInventory.exportFailed": "Não foi possível concluir a exportação.",
+  "missingInventory.exportInvalid":
+    "O formato de exportação ou o filtro é inválido.",
   "missingInventory.cursorInvalid":
     "A página perdeu a validade. Volte à primeira página.",
   "missingInventory.scopeNotFound": "O título ou a coleção não foi encontrado.",

@@ -227,6 +227,12 @@ impl AppServicesBuilder {
 impl AppServicesBuilder {
     #[cfg(feature = "test-support")]
     app_services_builder_setter!(with_test_titles, catalog.titles, Arc<dyn TitleRepository>);
+    #[cfg(feature = "test-support")]
+    app_services_builder_setter!(
+        with_test_indexer_configs,
+        integrations.indexer_configs,
+        Arc<dyn IndexerConfigRepository>
+    );
     app_services_builder_setter!(with_shows, catalog.shows, Arc<dyn ShowRepository>);
     app_services_builder_setter!(
         with_libraries,

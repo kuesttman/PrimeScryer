@@ -30,19 +30,55 @@ pub mod refusal {
     }
 }
 
-#[derive(Clone, Copy, Default, Serialize)]
+#[derive(Clone, Copy, Default, Serialize, Deserialize)]
 pub enum Gap {
     #[default]
+    #[serde(alias = "ANY_GAP")]
     AnyGap,
+    #[serde(alias = "WHOLE_SEASON_MISSING")]
     WholeSeasonMissing,
+    #[serde(alias = "EXACTLY_ONE_EPISODE_MISSING")]
     ExactlyOneEpisodeMissing,
 }
 
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Filter {
     pub facets: Vec<MediaFacet>,
+    #[serde(alias = "libraryIds")]
     pub library_ids: Vec<String>,
     pub gap: Gap,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    M3u,
+    Csv,
+}
+
+#[derive(Default)]
+pub struct ExportEntry {
+    pub id: String,
+    pub title: String,
+    pub year: Option<i32>,
+    pub episode: Option<ExportEpisode>,
+    pub library: String,
+    pub external_ids: Option<serde_json::Value>,
+    pub date: Option<String>,
+}
+
+pub struct ExportEpisode {
+    pub season: String,
+    pub number: Option<String>,
+    pub title: Option<String>,
+}
+
+/// A pull-based read of one catalog snapshot. Dropping it releases the snapshot.
+#[async_trait::async_trait]
+pub trait ExportReader: Send {
+    /// Read the next bounded batch. An empty batch marks the end of the export.
+    async fn next_page(&mut self) -> AppResult<Vec<ExportEntry>>;
 }
 
 #[derive(Default)]
@@ -257,13 +293,7 @@ impl AppUseCase {
         let allowed = self.missing_inventory_libraries(actor).await?;
         let disabled = self.disabled_facets().await?;
         filter.normalize(&disabled);
-        let requested: HashSet<&str> = filter.library_ids.iter().map(String::as_str).collect();
-        let mut library_ids: Vec<String> = allowed
-            .iter()
-            .filter(|library| requested.is_empty() || requested.contains(library.id.as_str()))
-            .map(|library| library.id.clone())
-            .collect();
-        library_ids.sort_unstable();
+        let library_ids = permitted_library_ids(&allowed, &filter);
         let window = Window::new(
             ("missing-inventory-v2-titles", &filter, &library_ids),
             paging,
@@ -300,6 +330,22 @@ impl AppUseCase {
             totals,
             libraries,
         })
+    }
+
+    pub async fn missing_inventory_export(
+        &self,
+        actor: &User,
+        mut filter: Filter,
+        format: ExportFormat,
+    ) -> AppResult<Box<dyn ExportReader>> {
+        let allowed = self.missing_inventory_libraries(actor).await?;
+        filter.normalize(&self.disabled_facets().await?);
+        let library_ids = permitted_library_ids(&allowed, &filter);
+        self.services
+            .catalog
+            .libraries
+            .missing_inventory_export(library_ids, filter, format)
+            .await
     }
 
     async fn missing_inventory_libraries(&self, actor: &User) -> AppResult<Vec<Library>> {
@@ -405,4 +451,15 @@ impl AppUseCase {
             .ok_or_else(scope_not_found)?;
         window.page(items, |item| item.key.clone())
     }
+}
+
+fn permitted_library_ids(allowed: &[Library], filter: &Filter) -> Vec<String> {
+    let requested: HashSet<&str> = filter.library_ids.iter().map(String::as_str).collect();
+    let mut ids: Vec<String> = allowed
+        .iter()
+        .filter(|library| requested.is_empty() || requested.contains(library.id.as_str()))
+        .map(|library| library.id.clone())
+        .collect();
+    ids.sort_unstable();
+    ids
 }

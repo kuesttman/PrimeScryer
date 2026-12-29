@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const ru: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Источник получения не найден.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Связанный индексатор недоступен.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Выберите индексатор Torznab или Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Измените активный или управляемый индексатор в его собственных настройках.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Индексатор уже связан с источником.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Настройки источников изменились. Обновите страницу и повторите попытку.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Используйте положительные значения и задавайте лимит запросов вместе с интервалом.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Укажите от 2 до 100 разных источников.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Проверьте имя, адрес, учётные данные и клиент загрузки индексатора.",
   "settings.defaultMonitorType": "Отслеживание новых тайтлов по умолчанию",
   "settings.defaultMonitorTypeHelp":
     "Начальный выбор при добавлении или запросе тайтла. Существующие тайтлы и подписки на списки не меняются.",
@@ -4245,6 +4262,13 @@ const ru: LocaleDictionary = {
   "missingInventory.firstPage": "Первая страница",
   "missingInventory.titles": "Названия",
   "missingInventory.arc": "Сюжетная арка {{number}}",
+  "missingInventory.export": "Экспортировать",
+  "missingInventory.exporting": "Выполняется экспорт…",
+  "missingInventory.exportFormat": "Формат экспорта",
+  "missingInventory.exportBusy":
+    "Уже выполняются два экспорта. Повторите попытку чуть позже.",
+  "missingInventory.exportFailed": "Не удалось завершить экспорт.",
+  "missingInventory.exportInvalid": "Недопустимый формат экспорта или фильтр.",
   "missingInventory.cursorInvalid":
     "Страница больше недействительна. Вернитесь на первую страницу.",
   "missingInventory.scopeNotFound": "Название или коллекция не найдены.",

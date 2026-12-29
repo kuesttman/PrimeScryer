@@ -1,6 +1,23 @@
 import type { LocaleDictionary } from "../types";
 
 const uk: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Джерело отримання не знайдено.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Пов’язаний індексатор недоступний.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Виберіть індексатор Torznab або Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Змініть активний або керований індексатор у його власних налаштуваннях.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Індексатор уже пов’язаний із джерелом.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Налаштування джерел змінилися. Оновіть сторінку й повторіть спробу.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Використовуйте додатні значення та вказуйте ліміт запитів разом із часовим вікном.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Укажіть від 2 до 100 різних джерел.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Перевірте назву, адресу, облікові дані й клієнт завантаження індексатора.",
   "settings.defaultMonitorType": "Типове відстеження для нових тайтлів",
   "settings.defaultMonitorTypeHelp":
     "Початковий вибір під час додавання або запиту тайтлу. Наявні тайтли й підписки на списки не змінюються.",
@@ -10406,6 +10423,13 @@ const uk: LocaleDictionary = {
   "missingInventory.firstPage": "Перша сторінка",
   "missingInventory.titles": "Назви",
   "missingInventory.arc": "Сюжетна арка {{number}}",
+  "missingInventory.export": "Експортувати",
+  "missingInventory.exporting": "Триває експорт…",
+  "missingInventory.exportFormat": "Формат експорту",
+  "missingInventory.exportBusy":
+    "Уже тривають два експорти. Спробуйте ще раз за мить.",
+  "missingInventory.exportFailed": "Не вдалося завершити експорт.",
+  "missingInventory.exportInvalid": "Неприпустимий формат експорту або фільтр.",
   "missingInventory.cursorInvalid":
     "Сторінка більше не дійсна. Поверніться на першу сторінку.",
   "missingInventory.scopeNotFound": "Назву або колекцію не знайдено.",

@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const fr: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "La source d’acquisition est introuvable.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "L’indexeur associé est indisponible.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Sélectionnez un indexeur Torznab ou Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Modifiez l’indexeur actif ou géré dans ses propres paramètres.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "L’indexeur est déjà associé.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Les paramètres des sources ont changé. Rechargez la page et réessayez.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Utilisez des limites positives et définissez ensemble le quota de requêtes et sa période.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Indiquez entre 2 et 100 sources distinctes.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Vérifiez le nom, l’adresse, les identifiants et le client de téléchargement de l’indexeur.",
   "settings.defaultMonitorType": "Surveillance par défaut des nouveaux titres",
   "settings.defaultMonitorTypeHelp":
     "Sélection initiale lors de l'ajout ou de la demande d'un titre. Les titres existants et les abonnements aux listes ne changent pas.",
@@ -10484,6 +10502,14 @@ const fr: LocaleDictionary = {
   "missingInventory.firstPage": "Première page",
   "missingInventory.titles": "Titres",
   "missingInventory.arc": "Arc {{number}}",
+  "missingInventory.export": "Exporter",
+  "missingInventory.exporting": "Exportation en cours…",
+  "missingInventory.exportFormat": "Format d’exportation",
+  "missingInventory.exportBusy":
+    "Deux exportations sont déjà en cours. Réessayez dans un instant.",
+  "missingInventory.exportFailed": "L’exportation n’a pas pu aboutir.",
+  "missingInventory.exportInvalid":
+    "Le format d’exportation ou le filtre est invalide.",
   "missingInventory.cursorInvalid":
     "La page n’est plus valide. Revenez à la première page.",
   "missingInventory.scopeNotFound":

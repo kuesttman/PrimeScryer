@@ -4,6 +4,9 @@
 
 mod common;
 
+#[path = "integration_graphql/acquisition_sources.rs"]
+mod acquisition_sources;
+
 #[path = "integration_graphql/account_auth_users.rs"]
 mod account_auth_users;
 #[path = "integration_graphql/activity_history.rs"]

@@ -88,6 +88,24 @@ async fn plans(datastore: &StoreDatastore, explain: &str) -> (Vec<SqlRow>, Vec<S
     (page, totals)
 }
 
+async fn export_plans(datastore: &StoreDatastore, explain: &str) -> Vec<Vec<SqlRow>> {
+    let mut plans = Vec::new();
+    for (sql, args) in export::cursor_queries(datastore) {
+        plans.push(
+            SqlRuntime::fetch_all(datastore.read_exec(), &format!("{explain} {sql}"), &args)
+                .await
+                .unwrap(),
+        );
+    }
+    plans
+}
+
+const EXPORT_INDEXES: [&str; 3] = [
+    "idx_titles_catalog_order_asc",
+    "idx_collections_title",
+    "idx_episodes_collection",
+];
+
 #[tokio::test]
 async fn missing_inventory_sqlite_query_plans() {
     let services = SqliteServices::new(":memory:").await.unwrap();
@@ -136,6 +154,24 @@ async fn missing_inventory_sqlite_query_plans() {
         !totals.iter().any(|line| line.starts_with("SCAN covered")),
         "{totals:?}"
     );
+    for (plan, index) in export_plans(&services.datastore(), "EXPLAIN QUERY PLAN")
+        .await
+        .iter()
+        .zip(EXPORT_INDEXES)
+    {
+        let plan = details(plan);
+        assert!(
+            plan.iter()
+                .any(|line| line.starts_with("SEARCH ") && line.contains(index)),
+            "expected cursor probe on {index} in {plan:?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|line| matches!(line.as_str(), "SCAN c" | "SCAN e")),
+            "{plan:?}"
+        );
+    }
 }
 
 fn postgres_nodes(plan: &Value) -> Vec<&Value> {
@@ -144,6 +180,22 @@ fn postgres_nodes(plan: &Value) -> Vec<&Value> {
         nodes.extend(children.iter().flat_map(postgres_nodes));
     }
     nodes
+}
+
+/// A page reads what it shows, never a whole growing table.
+fn assert_no_catalog_scan(plan: &Value) {
+    assert!(
+        !postgres_nodes(plan).iter().any(|node| {
+            node["Node Type"] == "Seq Scan"
+                && matches!(
+                    node["Relation Name"].as_str(),
+                    Some(
+                        "titles" | "collections" | "episodes" | "file_episode_map" | "media_files"
+                    )
+                )
+        }),
+        "{plan}"
+    );
 }
 
 fn postgres_plan(rows: &[SqlRow]) -> Value {
@@ -186,6 +238,7 @@ async fn missing_inventory_postgres_query_plans() {
     sqlx::raw_sql(CATALOG).execute(&pool).await.unwrap();
     let datastore = StoreDatastore::Postgres { pool: pool.clone() };
     let (page, totals) = plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
+    let exports = export_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"
@@ -201,6 +254,7 @@ async fn missing_inventory_postgres_query_plans() {
             .any(|node| { node["Index Name"] == "idx_titles_library_catalog_order_asc" }),
         "{page}"
     );
+    assert_no_catalog_scan(&page);
     let totals = postgres_plan(&totals);
     let nodes = postgres_nodes(&totals);
     assert!(
@@ -222,5 +276,14 @@ async fn missing_inventory_postgres_query_plans() {
         {
             assert!(node["Actual Loops"].as_u64().unwrap() <= 1, "{totals}");
         }
+    }
+    for (plan, index) in exports.iter().zip(EXPORT_INDEXES) {
+        let plan = postgres_plan(plan);
+        let nodes = postgres_nodes(&plan);
+        assert!(
+            nodes.iter().any(|node| node["Index Name"] == index),
+            "expected cursor probe on {index} in {plan}"
+        );
+        assert_no_catalog_scan(&plan);
     }
 }

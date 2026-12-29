@@ -208,6 +208,153 @@ type AcquisitionSettingsPayload {
 }
 
 """
+A write-only indexer endpoint or credential.
+"""
+scalar AcquisitionSourceConnectionValue
+
+"""
+Protocol of a native acquisition indexer.
+"""
+enum AcquisitionSourceKind {
+	"""
+	Torznab torrent indexer.
+	"""
+	TORZNAB
+	"""
+	Newznab Usenet indexer.
+	"""
+	NEWZNAB
+}
+
+"""
+Usage limits for future acquisition from a source.
+"""
+input AcquisitionSourceLimitsInput {
+	"""
+	Maximum requests per window. Set together with windowSeconds.
+	"""
+	requestLimit: Int
+	"""
+	Request window in seconds. Set together with requestLimit.
+	"""
+	windowSeconds: Int
+	"""
+	Maximum concurrent requests. Omit for no source concurrency limit.
+	"""
+	maxInFlight: Int
+}
+
+"""
+One page of acquisition sources in preference order.
+"""
+type AcquisitionSourcePagePayload {
+	"""
+	Sources on this page.
+	"""
+	nodes: [AcquisitionSourcePayload!]!
+	"""
+	Whether further sources follow this page.
+	"""
+	hasMore: Boolean!
+}
+
+"""
+Acquisition source and its public native indexer settings.
+"""
+type AcquisitionSourcePayload {
+	"""
+	Source ID.
+	"""
+	id: ID!
+	"""
+	Provider protocol.
+	"""
+	kind: AcquisitionSourceKind!
+	"""
+	ID of the native indexer.
+	"""
+	nativeRef: ID!
+	"""
+	Current native indexer name, if it is available.
+	"""
+	name: String
+	"""
+	Eligibility for future acquisition.
+	"""
+	enabled: Boolean!
+	"""
+	Preference position. Lower positions come first.
+	"""
+	position: Long!
+	"""
+	Source request limit per window.
+	"""
+	requestLimit: Int
+	"""
+	Duration of the source request window in seconds.
+	"""
+	windowSeconds: Int
+	"""
+	Source concurrent request limit.
+	"""
+	maxInFlight: Int
+	"""
+	Minimum interval between native indexer requests in seconds.
+	"""
+	nativeRateLimitSeconds: Long
+	"""
+	Burst allowance of the native indexer.
+	"""
+	nativeRateLimitBurst: Long
+	"""
+	Native sustained query limit per minute.
+	"""
+	nativeMaxQueriesPerMinute: Long
+	"""
+	Native request limit per UTC calendar month.
+	"""
+	nativeMaxRequestsPerMonth: Long
+	"""
+	Native grab limit per UTC calendar month.
+	"""
+	nativeMaxGrabsPerMonth: Long
+	"""
+	Associated native download client ID, if configured.
+	"""
+	downloadClientId: ID
+	"""
+	Revision used for conditional reordering.
+	"""
+	revision: Long!
+	"""
+	Time of the last explicit connection test, if recorded.
+	"""
+	testedAt: DateTime
+	"""
+	Stable result code of the last explicit connection test, if recorded.
+	"""
+	testReason: String
+	"""
+	Stable code explaining why the native indexer is unavailable.
+	"""
+	reason: String
+}
+
+"""
+Source identity and revision observed before reordering.
+"""
+input AcquisitionSourceRevisionInput {
+	"""
+	Source to move.
+	"""
+	id: ID!
+	"""
+	Revision from the latest list.
+	"""
+	revision: Long!
+}
+
+"""
 How much of the machine the background acquisition walk may take.
 """
 enum AcquisitionWalkIntensityValue {
@@ -3337,6 +3484,36 @@ input ConvertTitleClaimToPermanentInput {
 	Claim to convert.
 	"""
 	claimId: ID!
+}
+
+"""
+Configuration of a source with a new inactive native indexer.
+"""
+input CreateAcquisitionSourceInput {
+	"""
+	Provider protocol.
+	"""
+	kind: AcquisitionSourceKind!
+	"""
+	Name in the native indexer settings.
+	"""
+	name: String!
+	"""
+	Base endpoint without credentials, query parameters or fragment.
+	"""
+	baseUrl: AcquisitionSourceConnectionValue!
+	"""
+	Write-only provider API key.
+	"""
+	apiKey: AcquisitionSourceConnectionValue
+	"""
+	Native download client to associate with the indexer.
+	"""
+	downloadClientId: ID
+	"""
+	Source limits. Omit for no additional limits.
+	"""
+	limits: AcquisitionSourceLimitsInput
 }
 
 """
@@ -30146,6 +30323,68 @@ type MutationRoot {
 	Remove every entry from the signed-in user's toast history.
 	"""
 	clearToastHistory: ToastHistory!
+	"""
+	Create a source and an inactive native indexer.
+	"""
+	createAcquisitionSource(
+		"""
+		Provider configuration and optional source limits.
+		"""
+		input: CreateAcquisitionSourceInput!
+	): AcquisitionSourcePayload!
+	"""
+	Create a source linked to an existing native indexer.
+	"""
+	linkAcquisitionSource(
+		"""
+		ID of the existing native indexer.
+		"""
+		nativeRef: ID!
+	): AcquisitionSourcePayload!
+	"""
+	Edit source limits or its inactive native indexer settings.
+	"""
+	updateAcquisitionSource(
+		"""
+		ID of the source to edit.
+		"""
+		id: ID!,
+		"""
+		Fields to change.
+		"""
+		input: UpdateAcquisitionSourceInput!
+	): AcquisitionSourcePayload!
+	"""
+	Set whether this source is eligible for future acquisition.
+	"""
+	setAcquisitionSourceEnabled(
+		"""
+		ID of the source to toggle.
+		"""
+		id: ID!,
+		"""
+		Whether the source is eligible for future acquisition.
+		"""
+		enabled: Boolean!
+	): AcquisitionSourcePayload!
+	"""
+	Permute the selected preference positions using the observed source revisions.
+	"""
+	reorderAcquisitionSources(
+		"""
+		Two to 100 distinct sources in the desired relative order.
+		"""
+		order: [AcquisitionSourceRevisionInput!]!
+	): Boolean!
+	"""
+	Remove the source link and keep the native indexer.
+	"""
+	unlinkAcquisitionSource(
+		"""
+		ID of the source to unlink.
+		"""
+		id: ID!
+	): Boolean!
 }
 
 """
@@ -36784,6 +37023,19 @@ type QueryRoot {
 		"""
 		after: String
 	): MissingLibraryEpisodePage!
+	"""
+	List acquisition sources in preference order.
+	"""
+	acquisitionSources(
+		"""
+		Page size, clamped to 1 through 100.
+		"""
+		first: Int! = 50,
+		"""
+		Number of sources to skip.
+		"""
+		offset: Int! = 0
+	): AcquisitionSourcePagePayload!
 }
 
 """
@@ -50020,6 +50272,28 @@ input UpdateAcquisitionSettingsInput {
 	`updateMediaSettings` for the Movie facet. Removed in the next minor.
 	"""
 	movieAvailabilityDelayDays: Int @deprecated(reason: "Ignored: set movieAvailabilityDelayDays through updateMediaSettings for the Movie facet. Removed in the next minor.")
+}
+
+"""
+Patch a source. Native fields can be edited for inactive unmanaged indexers.
+"""
+input UpdateAcquisitionSourceInput {
+	"""
+	New native indexer name. Omit to keep the current name.
+	"""
+	name: String
+	"""
+	New endpoint. Changing its origin clears omitted connection settings.
+	"""
+	baseUrl: AcquisitionSourceConnectionValue
+	"""
+	Replacement API key. An empty string clears an optional key.
+	"""
+	apiKey: AcquisitionSourceConnectionValue
+	"""
+	Replace source limits. An empty object clears all source limits.
+	"""
+	limits: AcquisitionSourceLimitsInput
 }
 
 """

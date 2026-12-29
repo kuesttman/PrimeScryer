@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const da: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Anskaffelseskilden blev ikke fundet.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Den tilknyttede indekseringstjeneste er utilgængelig.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Vælg en Torznab- eller Newznab-indekseringstjeneste.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Rediger den aktive eller administrerede indekseringstjeneste i dens egne indstillinger.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indekseringstjenesten er allerede tilknyttet.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Kildeindstillingerne er ændret. Genindlæs, og prøv igen.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Brug positive grænser, og angiv anmodningsgrænsen og tidsvinduet sammen.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Angiv 2 til 100 forskellige kilder.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Kontrollér indekseringstjenestens navn, adresse, legitimationsoplysninger og downloadklient.",
   "settings.defaultMonitorType": "Standardovervågning for nye titler",
   "settings.defaultMonitorTypeHelp":
     "Det indledende valg, når en titel tilføjes eller anmodes om. Eksisterende titler og listeabonnementer ændres ikke.",
@@ -10421,6 +10439,14 @@ const da: LocaleDictionary = {
   "missingInventory.firstPage": "Første side",
   "missingInventory.titles": "Titler",
   "missingInventory.arc": "Historiebue {{number}}",
+  "missingInventory.export": "Eksportér",
+  "missingInventory.exporting": "Eksporterer…",
+  "missingInventory.exportFormat": "Eksportformat",
+  "missingInventory.exportBusy":
+    "Der er allerede to eksporter i gang. Prøv igen om lidt.",
+  "missingInventory.exportFailed": "Eksporten kunne ikke fuldføres.",
+  "missingInventory.exportInvalid":
+    "Eksportformatet eller filteret er ugyldigt.",
   "missingInventory.cursorInvalid":
     "Siden er ikke længere gyldig. Gå tilbage til første side.",
   "missingInventory.scopeNotFound": "Titlen eller samlingen blev ikke fundet.",

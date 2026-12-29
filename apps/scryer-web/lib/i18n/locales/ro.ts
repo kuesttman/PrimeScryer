@@ -1,6 +1,24 @@
 import type { LocaleDictionary } from "../types";
 
 const ro: LocaleDictionary = {
+  "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
+    "Sursa de achiziție nu a fost găsită.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
+    "Indexatorul asociat nu este disponibil.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":
+    "Selectați un indexator Torznab sau Newznab.",
+  "error.reason.ACQUISITION_SOURCE_INDEXER_EDIT_BLOCKED":
+    "Editați indexatorul activ sau gestionat în propriile sale setări.",
+  "error.reason.ACQUISITION_SOURCE_ALREADY_LINKED":
+    "Indexatorul este deja asociat.",
+  "error.reason.ACQUISITION_SOURCE_STALE":
+    "Setările surselor s-au schimbat. Reîncărcați pagina și încercați din nou.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_LIMITS":
+    "Folosiți limite pozitive și setați împreună limita de cereri și intervalul de timp.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_ORDER":
+    "Indicați între 2 și 100 de surse distincte.",
+  "error.reason.ACQUISITION_SOURCE_INVALID_CONFIGURATION":
+    "Verificați numele, adresa, datele de autentificare și clientul de descărcare ale indexatorului.",
   "settings.defaultMonitorType": "Monitorizare implicită pentru titlurile noi",
   "settings.defaultMonitorTypeHelp":
     "Selecția inițială la adăugarea sau solicitarea unui titlu. Titlurile existente și abonamentele la liste nu se schimbă.",
@@ -10603,6 +10621,14 @@ const ro: LocaleDictionary = {
   "missingInventory.firstPage": "Prima pagină",
   "missingInventory.titles": "Titluri",
   "missingInventory.arc": "Arc narativ {{number}}",
+  "missingInventory.export": "Exportă",
+  "missingInventory.exporting": "Se exportă…",
+  "missingInventory.exportFormat": "Format de export",
+  "missingInventory.exportBusy":
+    "Sunt deja în desfășurare două exporturi. Încercați din nou peste puțin timp.",
+  "missingInventory.exportFailed": "Exportul nu a putut fi finalizat.",
+  "missingInventory.exportInvalid":
+    "Formatul de export sau filtrul nu este valid.",
   "missingInventory.cursorInvalid":
     "Pagina nu mai este validă. Revino la prima pagină.",
   "missingInventory.scopeNotFound": "Titlul sau colecția nu a fost găsită.",
