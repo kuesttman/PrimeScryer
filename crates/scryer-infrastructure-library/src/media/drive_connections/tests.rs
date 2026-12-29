@@ -436,6 +436,8 @@ impl DriveClock for ReviewClock {
 pub(super) struct ReviewDriveFixture {
     pub files: Vec<DriveItem>,
     pub next_error: Mutex<Option<(&'static str, &'static str)>>,
+    /// Every read fails while set, as when the network is down.
+    pub outage: std::sync::atomic::AtomicBool,
     pub reads: AtomicUsize,
 }
 
@@ -605,6 +607,9 @@ impl DriveGateway for PausedGateway {
     ) -> DriveResult<DriveItem> {
         let fixture = self.review.as_ref().expect("review fixture");
         fixture.reads.fetch_add(1, Ordering::SeqCst);
+        if fixture.outage.load(Ordering::SeqCst) {
+            return Err(refusal::UNAVAILABLE);
+        }
         {
             let mut next = fixture.next_error.lock().unwrap();
             if let Some((target, code)) = *next

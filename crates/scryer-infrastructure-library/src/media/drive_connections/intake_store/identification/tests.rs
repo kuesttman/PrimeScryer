@@ -2404,6 +2404,7 @@ impl ExecutionReviewFixture {
                 remote("file-4", "entry", "Fixture 4.mkv", false),
             ],
             next_error: Mutex::new(None),
+            outage: Default::default(),
             reads: Default::default(),
         });
         let clock = Arc::new(ReviewClock(Mutex::new(Utc::now())));
@@ -2873,6 +2874,25 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
                 .expires_at,
             pending.review.expires_at,
         );
+
+        fixture
+            .gateway
+            .outage
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        for _ in 0..4 {
+            now = store.next_due(now).await.unwrap().unwrap();
+            fixture.set_time(now);
+            assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+            let down = ReviewRepository::get(store, "owner", &review.id, now)
+                .await
+                .unwrap();
+            assert_eq!(down.review.reason.as_deref(), Some(drive::UNAVAILABLE));
+            assert_eq!((down.cursor, down.attempts), (2, 1));
+        }
+        fixture
+            .gateway
+            .outage
+            .store(false, std::sync::atomic::Ordering::SeqCst);
 
         for expected_attempts in [2, 0] {
             now = store.next_due(now).await.unwrap().unwrap();
