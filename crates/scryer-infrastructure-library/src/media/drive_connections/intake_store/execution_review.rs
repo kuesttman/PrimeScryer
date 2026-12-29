@@ -206,8 +206,12 @@ impl ReviewRepository for IntakeStore {
         binding_current(self.datastore.read_exec(), context).await
     }
 
+    async fn resume_approval(&self, now: DateTime<Utc>) -> AppResult<bool> {
+        self.resume_copy(now).await
+    }
+
     async fn next_due(&self, now: DateTime<Utc>) -> AppResult<Option<DateTime<Utc>>> {
-        SqlRuntime::fetch_optional(
+        let review = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT available_at FROM ps_intake_exec_reviews
              WHERE state = 'BUILDING' AND expires_at > {} AND available_at < expires_at
@@ -216,7 +220,9 @@ impl ReviewRepository for IntakeStore {
         )
         .await?
         .map(|row| row.timestamp("available_at"))
-        .transpose()
+        .transpose()?;
+        let approval = self.next_copy(now).await?.map(|work| work.due);
+        Ok(review.into_iter().chain(approval).min())
     }
 
     async fn candidates(&self, work: &Work) -> AppResult<Vec<Candidate>> {

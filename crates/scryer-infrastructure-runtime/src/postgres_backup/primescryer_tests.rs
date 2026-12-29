@@ -1409,6 +1409,10 @@ async fn postgres_restore_keeps_drive_credentials_but_resets_write_access() {
 
 #[tokio::test]
 async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
+    use scryer_application::intake::execution::{Repository, RunState};
+    use scryer_infrastructure_library::drive_connections::IntakeStore;
+    use scryer_infrastructure_sql::runtime::StoreDatastore;
+
     let Some(scratch) = Scratch::create("intake_drive_journal_round_trip").await else {
         return;
     };
@@ -1420,7 +1424,7 @@ async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
               binding, state, cursor, effect_count, created_at, next_run_at, closed_at)
          VALUES ('run-z', 'owner', 'batch', 'review', 'request', '{}', '[]', '{}',
                  'APPROVED', 2, 1, '2026-01-01T00:01:00.000Z', NULL, NULL),
-                ('run-a', 'owner', 'batch', NULL, 'inverse', '{}', '[]', '{}',
+                ('run-a', 'owner', 'batch', 'reset-review', 'inverse', '{}', '[]', '{}',
                  'COPYING', 0, 0, '2026-01-01T00:02:00.000Z', '2026-01-01T00:03:00.000Z', NULL);
          UPDATE ps_intake_exec_runs SET parent_run_id = 'run-z' WHERE id = 'run-a';
          INSERT INTO ps_intake_exec_effects
@@ -1444,6 +1448,12 @@ async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
     }
     let postgres = scratch.pool();
     restore_parts(postgres, &counts, &staging).await.unwrap();
+    let store = IntakeStore::new(StoreDatastore::Postgres {
+        pool: postgres.clone(),
+    });
+    let run = Repository::get(&store, "owner", "run-a").await.unwrap();
+    assert_eq!(run.state, RunState::Interrupted);
+    assert_eq!(run.reason.as_deref(), Some("INTAKE_EXEC_REVIEW_NOT_FOUND"));
     let reverse = BackupBundleStaging::new().unwrap();
     let counts = export_parts(postgres, BACKUP_TABLE_CATALOG, &[], &reverse).await;
     let temp = tempfile::tempdir().unwrap();
@@ -1451,6 +1461,10 @@ async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
     sqlite_side::restore_parts(&target, &counts, &reverse)
         .await
         .unwrap();
+    let store = IntakeStore::new(StoreDatastore::sqlite(target.clone(), Default::default()));
+    let run = Repository::get(&store, "owner", "run-a").await.unwrap();
+    assert_eq!(run.state, RunState::Interrupted);
+    assert_eq!(run.reason.as_deref(), Some("INTAKE_EXEC_REVIEW_NOT_FOUND"));
     let restored: (String, String, String, i64, String, String) = sqlx::query_as(
         "SELECT p.id, p.created_at, r.next_run_at, e.sequence, e.intent, c.resource_key
          FROM ps_intake_exec_runs r JOIN ps_intake_exec_runs p ON p.id = r.parent_run_id

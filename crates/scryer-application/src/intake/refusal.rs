@@ -325,7 +325,6 @@ pub fn refused(
     rule: Option<usize>,
     bound: Option<(&'static str, usize)>,
 ) -> AppError {
-    let message = ALL.iter().find(|(name, _)| *name == code).unwrap().1;
     let mut facts = Vec::new();
     if let Some(index) = rule {
         facts.push(RefusalFact::new("ruleIndex", index.to_string()));
@@ -334,7 +333,19 @@ pub fn refused(
         facts.push(RefusalFact::new("limitKind", kind));
         facts.push(RefusalFact::new("limit", limit.to_string()));
     }
-    AppError::validation_refused_with_facts(code, message, facts)
+    AppError::validation_refused_with_facts(code, message(code), facts)
+}
+
+pub fn execution_already_approved(id: String) -> AppError {
+    AppError::validation_refused_with_facts(
+        EXEC_ALREADY_APPROVED,
+        message(EXEC_ALREADY_APPROVED),
+        vec![RefusalFact::new("executionId", id)],
+    )
+}
+
+fn message(code: &str) -> &'static str {
+    ALL.iter().find(|(name, _)| *name == code).unwrap().1
 }
 
 #[test]

@@ -257,7 +257,9 @@ enum Prepared {
     Complete(Outcome),
 }
 
-/// A preflighted move. Keep it only while recording the dispatch checkpoint.
+/// A move receipt backed by the proof collected at preparation time. Record
+/// the dispatch checkpoint promptly. The receipt holds the writer's pacing
+/// lock, so do not call the same writer while holding it.
 pub struct PreparedDriveMove<'a> {
     writer: &'a DriveWriter,
     pace: tokio::sync::MutexGuard<'a, Pace>,

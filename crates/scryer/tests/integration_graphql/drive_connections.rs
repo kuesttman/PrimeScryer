@@ -515,6 +515,69 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
     }).await.expect("intake identification completes");
 }
 
+#[tokio::test]
+async fn intake_approval_conflict_exposes_execution_id_only_with_library_access() {
+    use scryer_domain::LibraryPermissionMask;
+    use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime};
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let review = "00000000-0000-4000-8000-000000000001";
+        let execution = "00000000-0000-4000-8000-000000000002";
+        let library = "series_default_library";
+        let mut actor = harness.actor.clone();
+        actor.authorization.app = AppPermissionMask::MANAGE_SYSTEM_SETTINGS;
+        actor.authorization.default_library = LibraryPermissionMask::NONE;
+        actor.authorization.libraries.clear();
+        let db = harness.ctx.db.datastore();
+        SqlRuntime::execute_write(
+            &db,
+            "fixture_existing_intake_approval",
+            "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, review_id, request_id,
+                request_body, library_ids, binding, state, created_at)
+             VALUES ({}, {}, 'batch', {}, 'original', {}, {}, {}, 'APPROVED', {})",
+            vec![
+                SqlArg::Text(execution.into()),
+                SqlArg::Text(actor.id.clone()),
+                SqlArg::Text(review.into()),
+                SqlArg::Text("{}".into()),
+                SqlArg::Text(json!([library]).to_string()),
+                SqlArg::Text("{}".into()),
+                db.timestamp_text_arg("2026-01-01T00:00:00.000Z").unwrap(),
+            ],
+        )
+        .await
+        .unwrap();
+        let mutation = "mutation($id: ID!) {
+            approveIntakeExecution(previewId: $id, expectedPlanVersion: 1,
+                expectedSelectionVersion: 1, mode: ALL_ELIGIBLE, requestId: \"another\") { id }
+        }";
+        let vars = json!({"id": review});
+        let denied = harness
+            .execute_as(actor.clone(), mutation, vars.clone())
+            .await;
+        let error = &denied["errors"][0];
+        assert_eq!(error["extensions"]["reason"], "INTAKE_PLAN_ROUTE");
+        assert!(error["extensions"].get("executionId").is_none());
+        assert!(!error["message"].as_str().unwrap().contains(execution));
+
+        actor
+            .authorization
+            .libraries
+            .insert(library.into(), LibraryPermissionMask::MANAGE_LIBRARY);
+        let conflict = harness.execute_as(actor, mutation, vars).await;
+        let error = &conflict["errors"][0];
+        assert_eq!(
+            error["extensions"]["reason"],
+            "INTAKE_EXEC_ALREADY_APPROVED"
+        );
+        assert_eq!(error["extensions"]["executionId"], execution);
+        assert!(!error["message"].as_str().unwrap().contains(execution));
+    })
+    .await
+    .expect("intake approval conflict fixture finishes");
+}
+
 /// The PEM of a fresh key and its base64 body, which must appear nowhere.
 fn fresh_key() -> (String, String) {
     let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");

@@ -3075,6 +3075,14 @@ async fn execution_review_fails_on_drive_authentication(harness: &Harness) {
 }
 
 async fn execution_approval_is_exact_and_resumable(harness: &Harness) {
+    execution_approval_recovery(harness, false).await;
+}
+
+async fn execution_approval_background_races_with_request(harness: &Harness) {
+    execution_approval_recovery(harness, true).await;
+}
+
+async fn execution_approval_recovery(harness: &Harness, race: bool) {
     tokio::time::timeout(std::time::Duration::from_secs(60), async {
         use scryer_application::intake::execution::{
             Approval, Mode, Repository, RunState,
@@ -3096,13 +3104,13 @@ async fn execution_approval_is_exact_and_resumable(harness: &Harness) {
             md5: Some(MD5_A.into()),
             size: Some(10),
         };
-        for sequences in [1..201, 201..203] {
+        for sequences in [1..201, 201..401, 401..403] {
             let work = review_port::ReviewRepository::get(store, "owner", &review.id, now)
                 .await
                 .unwrap();
             let items = sequences
                 .map(|sequence| {
-                    let action = if sequence == 202 { Action::Publish } else { Action::ArchiveIdentical };
+                    let action = if sequence == 402 { Action::Publish } else { Action::ArchiveIdentical };
                     let mut before = proof.clone();
                     before.id = format!("file-{sequence}");
                     before.name = format!("File {sequence}.mkv");
@@ -3163,6 +3171,7 @@ async fn execution_approval_is_exact_and_resumable(harness: &Harness) {
             results => panic!("expected exactly one approval, got {results:?}"),
         };
         assert_eq!(loser.validation_reason(), Some(refusal::EXEC_ALREADY_APPROVED));
+        assert_eq!(loser.refusal_facts(), &[scryer_application::RefusalFact::new("executionId", run.id.clone())]);
         assert_eq!((run.state, run.effect_count), (RunState::Copying, 200));
         assert_eq!(
             store.seal("owner", winner, &library_ids, now).await.unwrap().id,
@@ -3184,24 +3193,76 @@ async fn execution_approval_is_exact_and_resumable(harness: &Harness) {
         let later = now + PREVIEW_TTL + chrono::Duration::seconds(1);
         assert!(!review_port::ReviewRepository::prune_chunk(store, later).await.unwrap());
         let reopened = IntakeStore::new(harness.datastore.clone());
-        assert_eq!(
-            reopened.seal("owner", winner, &library_ids, later).await.unwrap().effect_count,
-            200
-        );
-        let approved = reopened.copy_page("owner", &run.id, later).await.unwrap();
-        assert_eq!((approved.state, approved.effect_count), (RunState::Approved, 201));
+        let worker = ExecutionReview::new(Arc::new(IntakeStore::new(harness.datastore.clone())));
+        fixture.set_time(now);
+        assert!(!worker.step(&fixture.drive).await.unwrap());
+        assert!(review_port::ReviewRepository::next_due(store, now).await.unwrap().unwrap() > now);
+        fixture.set_time(later);
+        if race {
+            // A replay grants the live request a new window to copy the next page.
+            assert_eq!(reopened.seal("owner", winner, &library_ids, later).await.unwrap().effect_count, 200);
+            assert!(!worker.step(&fixture.drive).await.unwrap());
+        } else {
+            // Force a checkpoint failure without committing any of the page.
+            let binding = SqlRuntime::fetch_optional(
+                harness.datastore.read_exec(),
+                "SELECT binding FROM ps_intake_exec_runs WHERE id = {}",
+                &[text(&run.id)],
+            ).await.unwrap().unwrap().text("binding").unwrap();
+            let set_binding = |value: String| SqlRuntime::execute_write(
+                &harness.datastore,
+                "fixture_intake_approval_binding",
+                "UPDATE ps_intake_exec_runs SET binding = {} WHERE id = {}",
+                vec![text(value), text(&run.id)],
+            );
+            set_binding("invalid fixture".into()).await.unwrap();
+            assert!(worker.step(&fixture.drive).await.unwrap());
+            let pending = Repository::get(&reopened, "owner", &run.id).await.unwrap();
+            assert_eq!((pending.state, pending.effect_count), (RunState::Copying, 200));
+            set_binding(binding).await.unwrap();
+            assert!(!worker.step(&fixture.drive).await.unwrap());
+        }
+        let due = review_port::ReviewRepository::next_due(store, later).await.unwrap().unwrap();
+        assert!(due > later);
+        fixture.set_time(due);
+        assert!(worker.step(&fixture.drive).await.unwrap());
+        let partial = Repository::get(&reopened, "owner", &run.id).await.unwrap();
+        assert_eq!((partial.state, partial.effect_count), (RunState::Copying, 400));
+        if race {
+            let barrier = tokio::sync::Barrier::new(2);
+            let request_page = async {
+                barrier.wait().await;
+                Repository::copy_page(&reopened, "owner", &run.id, due).await.unwrap()
+            };
+            let background = async {
+                barrier.wait().await;
+                worker.step(&fixture.drive).await.unwrap()
+            };
+            let (from_request, _) = tokio::join!(request_page, background);
+            assert_eq!((from_request.state, from_request.effect_count), (RunState::Approved, 401));
+        } else {
+            assert!(worker.step(&fixture.drive).await.unwrap());
+        }
+        let approved = Repository::get(&reopened, "owner", &run.id).await.unwrap();
+        assert_eq!((approved.state, approved.effect_count), (RunState::Approved, 401));
         let replay = reopened.seal("owner", winner, &library_ids, later).await.unwrap();
-        assert_eq!((replay.id, replay.state, replay.effect_count), (run.id.clone(), RunState::Approved, 201));
+        assert_eq!((replay.id, replay.state, replay.effect_count), (run.id.clone(), RunState::Approved, 401));
         assert_eq!(replay.created_at, run.created_at);
-        let effects = reopened.effects(&run.id, Some("group"), 200, 100).await.unwrap();
+        let effects = reopened.effects(&run.id, Some("group"), 400, 100).await.unwrap();
         assert_eq!(effects.len(), 1);
-        assert_eq!(effects[0].intent.snapshot.before.id, "file-201");
+        assert_eq!(effects[0].intent.snapshot.before.id, "file-401");
         assert_eq!(effects[0].intent.snapshot.survivor.as_ref().unwrap().id, "retained");
         assert!(Repository::get(&reopened, "other", &run.id).await.is_err());
         assert!(reopened.history("owner", &[], None, 50).await.unwrap().is_empty());
         assert_eq!(reopened.history("owner", &library_ids, None, 50).await.unwrap()[0].id, run.id);
         assert_eq!(fixture.gateway.reads.load(Ordering::SeqCst), 0);
         assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+        let effects = SqlRuntime::fetch_optional(
+            harness.datastore.read_exec(),
+            "SELECT COUNT(*) AS total FROM ps_intake_exec_effects WHERE run_id = {}",
+            &[text(&run.id)],
+        ).await.unwrap().unwrap();
+        assert_eq!(effects.i64("total").unwrap(), 401);
         let event = SqlRuntime::fetch_optional(
             harness.datastore.read_exec(),
             "SELECT COUNT(*) AS total FROM domain_events WHERE event_type = 'intake_execution_approved'",
@@ -3212,7 +3273,67 @@ async fn execution_approval_is_exact_and_resumable(harness: &Harness) {
     }).await.expect("execution approval fixture finishes");
 }
 
-on_both_engines_with_catalog!(execution_approval_is_exact_and_resumable,);
+on_both_engines_with_catalog!(
+    execution_approval_is_exact_and_resumable,
+    execution_approval_background_races_with_request,
+    execution_approval_closes_a_restored_run_and_leaves_idle_loop_read_only,
+);
+
+async fn execution_approval_closes_a_restored_run_and_leaves_idle_loop_read_only(
+    harness: &Harness,
+) {
+    use chrono::SubsecRound;
+    use scryer_application::intake::execution::{Repository, RunState};
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = Utc::now().trunc_subsecs(3);
+        fixture.set_time(now);
+        SqlRuntime::execute_write(
+            &harness.datastore,
+            "fixture_restored_intake_approval",
+            "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, review_id, request_id,
+                request_body, library_ids, binding, state, created_at)
+             VALUES ('restored', 'owner', 'batch', 'reset-review', 'approval', {}, '[]', {}, 'COPYING', {})",
+            vec![text("{}"), text("{}"), store.time(now)],
+        ).await.unwrap();
+
+        let restored = Repository::get(store, "owner", "restored").await.unwrap();
+        assert_eq!(restored.state, RunState::Interrupted);
+        assert_eq!(restored.reason.as_deref(), Some(refusal::EXEC_REVIEW_NOT_FOUND));
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let row = SqlRuntime::fetch_optional(
+            harness.datastore.read_exec(),
+            "SELECT state, reason_code, closed_at FROM ps_intake_exec_runs WHERE id = 'restored'",
+            &[],
+        ).await.unwrap().unwrap();
+        assert_eq!(row.text("state").unwrap(), "INTERRUPTED");
+        assert_eq!(row.text("reason_code").unwrap(), refusal::EXEC_REVIEW_NOT_FOUND);
+        assert_eq!(row.timestamp("closed_at").unwrap(), now);
+
+        // An idle pass completes while a separate holder owns the write lock.
+        let assert_idle = async {
+            assert!(!fixture.worker.step(&fixture.drive).await.unwrap());
+            assert!(review_port::ReviewRepository::next_due(store, now).await.unwrap().is_none());
+        };
+        match &harness.datastore {
+            StoreDatastore::Sqlite { writer_gate, .. } => {
+                let _guard = writer_gate.lock().await;
+                assert_idle.await;
+            }
+            StoreDatastore::Postgres { pool } => {
+                let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
+                lock(&mut tx).await.unwrap();
+                SqlRuntime::execute(SqlExec::Tx(&mut tx), "LOCK TABLE ps_intake_exec_runs IN SHARE MODE", &[])
+                    .await.unwrap();
+                assert_idle.await;
+            }
+        }
+        assert_eq!(fixture.gateway.reads.load(Ordering::SeqCst), 0);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+    }).await.expect("restored intake approval fixture finishes");
+}
 
 async fn explain_execution_journal(datastore: &StoreDatastore) {
     let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
@@ -3232,8 +3353,10 @@ async fn explain_execution_journal(datastore: &StoreDatastore) {
     for (index, statement) in [
         ("runs_owner", "SELECT id FROM ps_intake_exec_runs WHERE owner_id = 'owner'
             AND (created_at, id) < ('2027-01-01', 'last') ORDER BY created_at DESC, id DESC LIMIT 50"),
-        ("runs_work", "SELECT id FROM ps_intake_exec_runs WHERE state = 'COPYING' AND next_run_at < '2027-01-01'
-            ORDER BY next_run_at, id LIMIT 50"),
+        ("runs_work", "SELECT id, version, next_run_at FROM ps_intake_exec_runs WHERE state = 'COPYING'
+            ORDER BY next_run_at NULLS LAST, id LIMIT 1"),
+        ("runs_work", "SELECT id, version FROM ps_intake_exec_runs
+            WHERE state = 'COPYING' AND next_run_at IS NULL ORDER BY next_run_at NULLS LAST, id LIMIT 1"),
         ("runs_retention", "SELECT id FROM ps_intake_exec_runs WHERE closed_at < '2027-01-01'
             ORDER BY closed_at, id LIMIT 50"),
         ("runs_inverse", "SELECT id FROM ps_intake_exec_runs WHERE parent_run_id = 'run' AND state = 'APPROVED' ORDER BY id"),

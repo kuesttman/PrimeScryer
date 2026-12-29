@@ -2510,7 +2510,7 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     },
     PrimeScryerBackupTable {
         table: "ps_intake_exec_runs",
-        references: &[],
+        references: &["ps_intake_exec_runs"],
         instants: &["created_at", "next_run_at", "closed_at"],
     },
     PrimeScryerBackupTable {

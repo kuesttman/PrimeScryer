@@ -128,10 +128,14 @@ impl Execution {
         }
         let libraries = libraries(app, actor).await?;
         let drive = app.drive_connections()?;
+        let review = drive.intake_execution_review()?;
         let mut run = self
             .store
             .seal(&actor.id, &approval, &libraries, drive.intake_now())
             .await?;
+        if run.state == RunState::Copying {
+            review.wake();
+        }
         while run.state == RunState::Copying {
             run = self
                 .store

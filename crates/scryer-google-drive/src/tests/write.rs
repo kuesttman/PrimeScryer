@@ -1112,6 +1112,48 @@ async fn inspecting_a_move_reads_only_the_file_even_after_writer_retirement() {
 }
 
 #[tokio::test]
+async fn inspecting_a_move_diverges_at_the_next_version_if_metadata_differs() {
+    use crate::DriveMoveInspection;
+
+    tokio::time::timeout(Duration::from_secs(15), async {
+        let fake = Fake::start().await;
+        fake.tokens(1).await;
+        let source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
+        let destination = DriveWriteDestination {
+            parent: destination_parent("root", "destination"),
+            name: "Café".into(),
+        };
+        let reader = fake.client();
+        for (name, parent, trashed) in [
+            ("other.mkv", "destination", false),
+            ("Café", "other-parent", false),
+            ("Café", "destination", true),
+        ] {
+            let mut item = resource(snapshot("source", Some(parent), name, Op::Move, 8));
+            item["trashed"] = json!(trashed);
+            let response = Mock::given(method("GET"))
+                .and(path("/drive/v3/files/source"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(item))
+                .expect(1)
+                .mount_as_scoped(&fake.server)
+                .await;
+            let inspection = reader.inspect_move(&source, &destination).await.unwrap();
+            assert!(
+                matches!(inspection, DriveMoveInspection::Diverged(item)
+                if item.version == Some(8)),
+                "{name} {parent} trashed={trashed}"
+            );
+            drop(response);
+        }
+        let calls = fake.requests_to("/drive/v3/files/source").await;
+        assert_eq!(calls.len(), 3);
+        assert!(calls.iter().all(|call| call.method.as_str() == "GET"));
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn dispatch_makes_one_attempt_and_leaves_proof_to_the_reader() {
     use crate::{DriveMoveDispatch, DriveMoveInspection};
 
