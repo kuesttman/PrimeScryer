@@ -30234,6 +30234,7 @@ type MutationRoot {
 	clearToastHistory: ToastHistory!
 	"""
 	Set editorial priority for up to 100 movies or episodes. Returns the number changed.
+	Changing a title's identification clears its priorities and keeps its copy decisions.
 	"""
 	setMissingInventoryPriority(
 		"""
@@ -30247,6 +30248,7 @@ type MutationRoot {
 	): Int!
 	"""
 	Save or clear an editorial decision on one movie copy. Returns whether it changed.
+	The decision follows the copy when it is reassigned with the same file ID.
 	"""
 	setMissingMovieFileReview(
 		"""
@@ -36902,6 +36904,7 @@ type QueryRoot {
 	): MissingLibraryEpisodePage!
 	"""
 	List current copy decisions, including removed CAM copies while the movie is missing.
+	A confirmed cut is listed only while the copy is live in the catalog.
 	"""
 	missingLibraryMovieFileReviews(
 		"""

@@ -20,6 +20,7 @@ pub(super) struct MissingInventoryMutations;
 #[Object]
 impl MissingInventoryMutations {
     /// Set editorial priority for up to 100 movies or episodes. Returns the number changed.
+    /// Changing a title's identification clears its priorities and keeps its copy decisions.
     async fn set_missing_inventory_priority(
         &self,
         ctx: &Context<'_>,
@@ -48,6 +49,7 @@ impl MissingInventoryMutations {
     }
 
     /// Save or clear an editorial decision on one movie copy. Returns whether it changed.
+    /// The decision follows the copy when it is reassigned with the same file ID.
     async fn set_missing_movie_file_review(
         &self,
         ctx: &Context<'_>,

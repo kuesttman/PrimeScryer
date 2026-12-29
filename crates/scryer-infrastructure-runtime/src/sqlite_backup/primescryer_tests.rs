@@ -316,6 +316,78 @@ async fn sqlite_restore_of_a_bundle_without_fork_tables_keeps_their_rows() {
     pool.close().await;
 }
 
+pub(crate) const EDITORIAL_TABLES: &[&str] =
+    &["ps_missing_priorities", "ps_missing_movie_file_reviews"];
+pub(crate) const EDITORIAL_TITLES: &str = "
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, status, created_at)
+    VALUES ('saved-movie', 'Saved Film', 'movie', 'movie_default_library',
+            'canonical_root_for_movie_default_library', 'active', '2020-01-01'),
+           ('saved-series', 'Saved Series', 'series', 'series_default_library',
+            'canonical_root_for_series_default_library', 'active', '2020-01-01');
+    INSERT INTO episodes (id, title_id, episode_type, created_at)
+    VALUES ('saved-episode', 'saved-series', 'standard', '2020-01-01');";
+pub(crate) const LOCAL_EDITORIAL_TITLES: &str = "
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, status, created_at)
+    VALUES ('gone-title', 'Local Film', 'movie', 'movie_default_library',
+            'canonical_root_for_movie_default_library', 'active', '2020-01-01');
+    INSERT INTO episodes (id, title_id, episode_type, created_at)
+    VALUES ('gone-episode', 'saved-series', 'standard', '2020-01-01');";
+pub(crate) const EDITORIAL_ROWS: &str = "
+    INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
+    VALUES ('movie:saved-movie', 'saved-movie', NULL, 'operator', '2020-01-01T00:00:00.000Z'),
+           ('movie:gone-title', 'gone-title', NULL, 'operator', '2020-01-01T00:00:00.000Z'),
+           ('episode:gone-episode', 'saved-series', 'gone-episode', 'operator', '2020-01-01T00:00:00.000Z'),
+           ('episode:saved-episode', 'saved-series', 'saved-episode', 'operator', '2020-01-01T00:00:00.000Z');
+    INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
+    VALUES ('saved-movie', 'gone-file', 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z'),
+           ('gone-title', 'orphan-file', 'CAM_REJECTED', 'operator', '2020-01-01T00:00:00.000Z');";
+pub(crate) const EDITORIAL_KEYS: &str =
+    "SELECT scope_key FROM ps_missing_priorities ORDER BY scope_key";
+pub(crate) const EDITORIAL_FILES: &str =
+    "SELECT file_id FROM ps_missing_movie_file_reviews ORDER BY file_id";
+
+#[tokio::test]
+async fn sqlite_restore_prunes_orphaned_missing_inventory_editorial() {
+    let temp = tempfile::tempdir().unwrap();
+    let pool = migrated_pool(&temp).await;
+    sqlx::raw_sql(EDITORIAL_TITLES)
+        .execute(&pool)
+        .await
+        .unwrap();
+    for skip in [EDITORIAL_TABLES, &[]] {
+        if skip.is_empty() {
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(&pool).await.unwrap();
+        }
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(&pool, BackupCatalog::CURRENT.tables, skip, &staging).await;
+        if !skip.is_empty() {
+            sqlx::raw_sql(LOCAL_EDITORIAL_TITLES)
+                .execute(&pool)
+                .await
+                .unwrap();
+            sqlx::raw_sql(EDITORIAL_ROWS).execute(&pool).await.unwrap();
+        }
+        restore_parts(&pool, &counts, &staging).await.unwrap();
+        let keys: Vec<String> = sqlx::query_scalar(EDITORIAL_KEYS)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        let files: Vec<String> = sqlx::query_scalar(EDITORIAL_FILES)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        assert_eq!(keys, ["episode:saved-episode", "movie:saved-movie"]);
+        assert_eq!(files, ["gone-file"]);
+        for table in EDITORIAL_TABLES {
+            sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+    }
+    pool.close().await;
+}
+
 #[tokio::test]
 async fn sqlite_restore_refuses_a_fork_child_without_its_parent() {
     let temp = tempfile::tempdir().unwrap();

@@ -10,36 +10,28 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
 
-// Catalog references of the two editorial tables cross the ps_ boundary.
-// The restore validates them once after importing all supplied table parts.
-pub(crate) const MISSING_INVENTORY_CATALOG_REFERENCE_CHECKS: &[(&str, &str)] = &[
+// Prune against the restored catalog after checking the manifest's raw row counts.
+// Old bundles can omit these tables and leave local editorial rows behind.
+pub(crate) const MISSING_INVENTORY_ORPHAN_CLEANUP: &[(&str, &str)] = &[
     (
         "ps_missing_priorities",
-        "SELECT EXISTS (
-             SELECT 1 FROM ps_missing_priorities p LEFT JOIN titles t ON t.id = p.title_id
-             LEFT JOIN episodes e ON e.id = p.episode_id AND e.title_id = p.title_id
-             WHERE t.id IS NULL OR
-                   (p.episode_id IS NULL AND t.facet <> 'movie') OR
-                   (p.episode_id IS NOT NULL AND (e.id IS NULL OR t.facet NOT IN ('series', 'anime')))
+        "DELETE FROM ps_missing_priorities
+         WHERE NOT EXISTS (
+             SELECT 1 FROM titles t WHERE t.id = ps_missing_priorities.title_id
+               AND ((ps_missing_priorities.episode_id IS NULL AND t.facet = 'movie')
+                    OR (ps_missing_priorities.episode_id IS NOT NULL AND t.facet IN ('series', 'anime')
+                        AND EXISTS (SELECT 1 FROM episodes e
+                                    WHERE e.id = ps_missing_priorities.episode_id AND e.title_id = t.id)))
          )",
     ),
     (
         "ps_missing_movie_file_reviews",
-        "SELECT EXISTS (
-             SELECT 1 FROM ps_missing_movie_file_reviews r LEFT JOIN titles t ON t.id = r.title_id
-             WHERE t.id IS NULL OR t.facet <> 'movie'
+        // The file can leave the catalog while its decision is still valid.
+        "DELETE FROM ps_missing_movie_file_reviews WHERE NOT EXISTS (
+             SELECT 1 FROM titles t WHERE t.id = ps_missing_movie_file_reviews.title_id
          )",
     ),
 ];
-
-pub(crate) fn invalid_missing_inventory_catalog_reference(
-    table: &str,
-) -> scryer_application::AppError {
-    scryer_application::AppError::validation_refused(
-        crate::error_reasons::DATASTORE_BACKUP_FOREIGN_KEY_INVALID,
-        format!("restored table {table} has an invalid missing inventory catalog reference"),
-    )
-}
 
 // PrimeScryer: instants of the fork's tables, rewritten for the target engine.
 mod primescryer_instants;

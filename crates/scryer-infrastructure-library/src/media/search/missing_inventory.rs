@@ -28,6 +28,7 @@ const YEAR_NULL: &str = "(CASE WHEN t.year IS NULL THEN 1 ELSE 0 END)";
 struct InventorySql {
     movie_file: String,
     episode_missing: String,
+    live_media_file: String,
     aired: String,
     collation: &'static str,
     episodes: &'static str,
@@ -51,10 +52,8 @@ impl InventorySql {
                     WHERE r.title_id = mf.title_id AND r.file_id = mf.id
                       AND r.reason = 'CAM_REJECTED' {per_row})"
             ),
-            episode_missing: format!(
-                "NOT EXISTS (SELECT 1 FROM file_episode_map m JOIN media_files mf ON mf.id = m.file_id
-                    WHERE m.episode_id = e.id AND {live} {per_row})"
-            ),
+            episode_missing: episode_missing_sql("e", &live, per_row),
+            live_media_file: live,
             aired: episode_aired_by_sql("e", "{}"),
             // SQLite can otherwise build an automatic index over all episodes
             // for a bounded title page or walk the PK to avoid the local sort.
@@ -71,8 +70,7 @@ impl InventorySql {
     }
 
     fn season_matches(&self, gap: Gap) -> String {
-        let missing = format!("COUNT(CASE WHEN {} THEN 1 END)", self.episode_missing);
-        gap_matches(gap, &missing, "COUNT(*)")
+        season_matches(gap, &self.episode_missing)
     }
 
     fn title_matches(&self, gap: Gap) -> String {
@@ -117,15 +115,15 @@ impl InventorySql {
         let matching_collection = match gap {
             Gap::AnyGap => String::new(),
             _ => {
-                let season = self.season_matches(gap);
+                let season_aired = episode_aired_by_sql("season_episode", "{}");
+                let season_missing =
+                    episode_missing_sql("season_episode", &self.live_media_file, per_row);
+                let season = season_matches(gap, &season_missing);
                 format!(
-                    "AND EXISTS (SELECT c2.collection_type FROM collections c2
-                         CROSS JOIN episodes e2
-                         WHERE c2.id = c.id AND e2.collection_id = c2.id AND e2.title_id = c2.title_id
-                           AND {aired}
-                         GROUP BY c2.id, c2.collection_type HAVING {season} {per_row})",
-                    aired = aired.replace("e.", "e2."),
-                    season = season.replace("e.", "e2.").replace("c.", "c2."),
+                    "AND EXISTS (SELECT 1 FROM episodes season_episode
+                         WHERE season_episode.collection_id = c.id AND season_episode.title_id = c.title_id
+                           AND {season_aired}
+                         GROUP BY season_episode.collection_id HAVING {season} {per_row})",
                 )
             }
         };
@@ -166,6 +164,18 @@ impl InventorySql {
              ) seasons GROUP BY seasons.title_id"
         )
     }
+}
+
+fn episode_missing_sql(alias: &str, live: &str, per_row: &str) -> String {
+    format!(
+        "NOT EXISTS (SELECT 1 FROM file_episode_map m JOIN media_files mf ON mf.id = m.file_id
+            WHERE m.episode_id = {alias}.id AND {live} {per_row})"
+    )
+}
+
+fn season_matches(gap: Gap, episode_missing: &str) -> String {
+    let missing = format!("COUNT(CASE WHEN {episode_missing} THEN 1 END)");
+    gap_matches(gap, &missing, "COUNT(*)")
 }
 
 fn gap_matches(gap: Gap, missing: &str, eligible: &str) -> String {
@@ -337,11 +347,7 @@ fn ordered_title_page_sql(
                 _ => 2,
             };
             args.extend(std::iter::repeat_n(day, probes));
-            if high {
-                format!("AND EXISTS (SELECT 1 FROM ps_missing_priorities) {comparison} {priority}")
-            } else {
-                format!("{comparison} {priority}")
-            }
+            format!("{comparison} {priority}")
         }
         None => String::new(),
     };
@@ -351,19 +357,35 @@ fn ordered_title_page_sql(
         "FALSE"
     };
     args.push(SqlArg::I64(query.window.limit));
-    let titles = match datastore {
-        StoreDatastore::Sqlite { .. } if !group_by_library => {
-            "titles t INDEXED BY idx_titles_catalog_order_asc"
+    let (titles, candidate) = match (datastore, priority_band) {
+        (StoreDatastore::Sqlite { .. }, Some(true)) => (
+            "(SELECT DISTINCT title_id FROM ps_missing_priorities) prioritized CROSS JOIN titles t",
+            "AND t.id = prioritized.title_id",
+        ),
+        // Keep PostgreSQL's title lookup parameterized by the priority row.
+        // A flattened join could walk the catalog-order index and apply the limit too late.
+        (StoreDatastore::Postgres { .. }, Some(true)) => (
+            "(SELECT DISTINCT title_id FROM ps_missing_priorities) prioritized
+             CROSS JOIN LATERAL (
+                 SELECT id, library_id, catalog_sort_key, catalog_name_tie_key, year, facet, name,
+                        status, deleted_at
+                 FROM titles WHERE id = prioritized.title_id OFFSET 0
+             ) t",
+            "",
+        ),
+        (StoreDatastore::Sqlite { .. }, _) if !group_by_library => {
+            ("titles t INDEXED BY idx_titles_catalog_order_asc", "")
         }
-        StoreDatastore::Sqlite { .. } if priority_band.is_some() => {
-            "titles t INDEXED BY idx_titles_library_catalog_order_asc"
-        }
-        _ => "titles t",
+        (StoreDatastore::Sqlite { .. }, Some(false)) => (
+            "titles t INDEXED BY idx_titles_library_catalog_order_asc",
+            "",
+        ),
+        _ => ("titles t", ""),
     };
     let page = format!(
         "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name,
                 {priority_column} AS high_priority{extra_columns}
-         FROM {titles} WHERE {scope} AND ({matches}) {high_priority} ORDER BY {order} LIMIT {{}}"
+         FROM {titles} WHERE {scope} {candidate} AND ({matches}) {high_priority} ORDER BY {order} LIMIT {{}}"
     );
     (page, args)
 }

@@ -337,6 +337,13 @@ pub fn scope_not_found() -> AppError {
     )
 }
 
+fn library_access_denied() -> AppError {
+    AppError::unauthorized_reason(
+        LIBRARY_ACCESS_DENIED,
+        "You do not have access to this library".to_string(),
+    )
+}
+
 impl Filter {
     fn normalize(&mut self, disabled: &[MediaFacet]) {
         if self.facets.is_empty() {
@@ -414,9 +421,14 @@ impl AppUseCase {
         }
         targets.sort_unstable();
         targets.dedup();
-        let libraries = self
-            .authorized_library_ids(actor, None, LibraryPermission::ManageTitles)
-            .await?;
+        let context = self.library_permission_context(actor, None).await?;
+        let libraries: Vec<_> = context
+            .libraries_with_any(&[LibraryPermission::ManageTitles])
+            .map(|library| library.id.clone())
+            .collect();
+        if libraries.is_empty() {
+            return Err(library_access_denied());
+        }
         self.services
             .catalog
             .libraries
@@ -501,10 +513,7 @@ impl AppUseCase {
             .filter(|library| privileged_library_access(&authorization, &library.id))
             .collect();
         if allowed.is_empty() {
-            return Err(AppError::unauthorized_reason(
-                LIBRARY_ACCESS_DENIED,
-                "You do not have access to this library".to_string(),
-            ));
+            return Err(library_access_denied());
         }
         Ok(allowed)
     }

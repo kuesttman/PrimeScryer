@@ -542,6 +542,17 @@ async fn missing_inventory_editorial_validates_batch_access_and_keeps_another_co
     let batch = r#"mutation($targets: [MissingInventoryPriorityTargetInput!]!) {
         setMissingInventoryPriority(targets: $targets, priority: HIGH)
     }"#;
+    let denied = inventory_query(
+        &ctx.schema,
+        &librarian,
+        batch,
+        json!({"targets": [{"titleId": "film"}]}),
+    )
+    .await;
+    assert_eq!(
+        denied["errors"][0]["extensions"]["reason"],
+        "AUTHORIZATION_LIBRARY_ACCESS_DENIED"
+    );
     let oversized = vec![json!({"titleId": "film"}); 101];
     let body = inventory_query(&ctx.schema, &admin, batch, json!({"targets": oversized})).await;
     assert_eq!(
@@ -1258,6 +1269,103 @@ async fn assert_inventory_pagination(schema: &scryer_interface::ApiSchema, actor
     assert_eq!(body["data"]["missingLibraryEpisodes"]["items"], json!([]));
 }
 
+const PRIORITY_CURSOR_CATALOG: &str = "
+    INSERT INTO titles (id, name, facet, library_id, root_folder_id, status, created_at,
+                        catalog_sort_key, catalog_name_tie_key)
+    SELECT 'cursor-' || l.facet || n.i, 'Cursor ' || n.i, l.facet, l.id,
+           'canonical_root_for_' || l.id, 'active', '2020-01-01', 'cursor ' || n.i, 'Cursor ' || n.i
+      FROM libraries l CROSS JOIN (SELECT 1 AS i UNION ALL SELECT 2 UNION ALL SELECT 3) n
+     WHERE l.is_default AND l.facet IN ('anime', 'series');
+    INSERT INTO collections (id, title_id, collection_type, collection_index, created_at)
+    SELECT 'season-' || id, id, 'season', '1', '2020-01-01' FROM titles WHERE id LIKE 'cursor-%';
+    INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number, air_date, created_at)
+    SELECT 'ep-' || c.title_id, c.title_id, c.id, 'standard', '1', '2020-01-01', '2020-01-01'
+      FROM collections c WHERE c.title_id LIKE 'cursor-%';";
+
+async fn assert_priority_cursor_crosses_bands(schema: &scryer_interface::ApiSchema, actor: &User) {
+    let mark = inventory_query(
+        schema,
+        actor,
+        r#"mutation {
+        setMissingInventoryPriority(targets: [
+            {titleId: "cursor-anime2", episodeId: "ep-cursor-anime2"},
+            {titleId: "cursor-series2", episodeId: "ep-cursor-series2"},
+            {titleId: "cursor-series3", episodeId: "ep-cursor-series3"},
+            {titleId: "show", episodeId: "e1"}
+        ], priority: HIGH)
+    }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&mark);
+    assert_eq!(mark["data"]["setMissingInventoryPriority"], 4);
+    let query = r#"query($filter: MissingLibraryFilter!, $first: Int!, $after: String) {
+        missingLibraryTitles(filter: $filter, first: $first, after: $after) {
+            items { id priority libraryId counts { episodes wholeSeasons } }
+            pageInfo { endCursor hasNextPage }
+        }
+    }"#;
+    for gap in ["WHOLE_SEASON_MISSING", "EXACTLY_ONE_EPISODE_MISSING"] {
+        let filter =
+            json!({"gap": gap, "libraryIds": ["series_default_library", "anime_default_library"]});
+        let full = inventory_query(
+            schema,
+            actor,
+            query,
+            json!({"filter": filter, "first": 100}),
+        )
+        .await;
+        assert_no_errors(&full);
+        let expected = full["data"]["missingLibraryTitles"]["items"]
+            .as_array()
+            .unwrap();
+        let high: Vec<_> = expected
+            .iter()
+            .filter(|item| item["priority"] == "HIGH")
+            .map(|item| item["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(high, ["cursor-anime2", "cursor-series2", "cursor-series3"]);
+
+        let mut actual = Vec::new();
+        let mut after = Value::Null;
+        for _ in 0..expected.len().div_ceil(2) {
+            let page = inventory_query(
+                schema,
+                actor,
+                query,
+                json!({"filter": filter, "first": 2, "after": after}),
+            )
+            .await;
+            assert_no_errors(&page);
+            let page = &page["data"]["missingLibraryTitles"];
+            let items = page["items"].as_array().unwrap();
+            if actual.len() == 2 {
+                assert_eq!(items[0]["priority"], "HIGH");
+                assert_eq!(items[1]["priority"], "NORMAL");
+            }
+            actual.extend(items.iter().cloned());
+            assert_eq!(
+                page["pageInfo"]["hasNextPage"],
+                actual.len() < expected.len()
+            );
+            after = page["pageInfo"]["endCursor"].clone();
+        }
+        assert_eq!(&actual, expected);
+    }
+}
+
+#[tokio::test]
+async fn missing_inventory_sqlite_priority_cursor_crosses_bands() {
+    let ctx = TestContext::new().await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    sqlx::raw_sql(CATALOG).execute(ctx.db.pool()).await.unwrap();
+    sqlx::raw_sql(PRIORITY_CURSOR_CATALOG)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+    assert_priority_cursor_crosses_bands(&ctx.schema, &actor).await;
+}
+
 #[tokio::test]
 async fn missing_inventory_sqlite_paginates_catalog() {
     let ctx = TestContext::new().await;
@@ -1407,6 +1515,11 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
         .await
         .unwrap();
     assert_export_order(&app, &actor).await;
+    sqlx::raw_sql(PRIORITY_CURSOR_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_priority_cursor_crosses_bands(&schema, &actor).await;
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(

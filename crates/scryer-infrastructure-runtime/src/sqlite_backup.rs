@@ -16,10 +16,8 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteRow};
 use sqlx::{Column, Row, TypeInfo, ValueRef};
 
 use crate::backup_import_normalization::{
-    ImportColumnKind, ImportColumnRule, InsertStatements,
-    MISSING_INVENTORY_CATALOG_REFERENCE_CHECKS, RestoreRowReader,
-    invalid_missing_inventory_catalog_reference, strip_nonportable_backup_fields,
-    validate_restore_manifest_table_set_in,
+    ImportColumnKind, ImportColumnRule, InsertStatements, MISSING_INVENTORY_ORPHAN_CLEANUP,
+    RestoreRowReader, strip_nonportable_backup_fields, validate_restore_manifest_table_set_in,
 };
 
 #[derive(Clone, Debug)]
@@ -286,20 +284,15 @@ async fn restore_bundle_parts_into_sqlite_pool(
             }
         }
 
-        for &(table, check) in MISSING_INVENTORY_CATALOG_REFERENCE_CHECKS {
-            if row_counts.contains_key(table) {
-                let invalid: bool = sqlx::query_scalar(check)
-                    .fetch_one(&mut *conn)
-                    .await
-                    .map_err(|error| {
-                        AppError::Repository(format!(
-                            "failed to validate restored catalog references for {table}: {error}"
-                        ))
-                    })?;
-                if invalid {
-                    return Err(invalid_missing_inventory_catalog_reference(table));
-                }
-            }
+        for &(table, cleanup) in MISSING_INVENTORY_ORPHAN_CLEANUP {
+            sqlx::query(cleanup)
+                .execute(&mut *conn)
+                .await
+                .map_err(|error| {
+                    AppError::Repository(format!(
+                        "failed to prune orphaned restored rows for {table}: {error}"
+                    ))
+                })?;
         }
 
         // Check the bundle's row counts before adding the system definition to pre-0015 bundles.

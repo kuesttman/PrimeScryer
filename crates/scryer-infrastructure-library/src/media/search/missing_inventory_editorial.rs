@@ -1,4 +1,5 @@
 use chrono::{SecondsFormat, Utc};
+use scryer_application::location::merge::map::MergeIdentityMap;
 use scryer_application::missing_inventory::{
     MAX_PRIORITY_TARGETS, MovieFileReview, MovieFileReviewKey, MovieFileReviewReason,
     PriorityTarget, Window, refusal, scope_not_found,
@@ -31,6 +32,93 @@ pub(crate) async fn remove_title_editorial(
         )
         .await?;
     }
+    Ok(())
+}
+
+pub(crate) async fn copy_title_editorial_for_merge(
+    tx: &mut SqlTx<'_>,
+    map: &MergeIdentityMap,
+) -> AppResult<()> {
+    let source = &map.source_title_id;
+    let destination = &map.destination_title_id;
+    tx.execute(
+        "INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
+         SELECT {}, file_id, reason, recorded_by, recorded_at
+           FROM ps_missing_movie_file_reviews WHERE title_id = {}
+         ON CONFLICT (title_id, file_id) DO NOTHING",
+        &[
+            SqlArg::Text(destination.clone()),
+            SqlArg::Text(source.clone()),
+        ],
+    )
+    .await?;
+    tx.execute(
+        "INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
+         SELECT 'movie:' || t.id, t.id, NULL, p.updated_by, p.updated_at
+           FROM ps_missing_priorities p CROSS JOIN titles t
+          WHERE p.scope_key = {} AND t.id = {} AND t.facet = 'movie'
+         ON CONFLICT (scope_key) DO NOTHING",
+        &[
+            SqlArg::Text(format!("movie:{source}")),
+            SqlArg::Text(destination.clone()),
+        ],
+    )
+    .await?;
+
+    if !map.episodes.is_empty() {
+        // One bind for the entire map, with a primary-key probe per mapped episode.
+        let mapping = match tx {
+            SqlTx::Sqlite(_) => "json_each({}) m",
+            SqlTx::Postgres(_) => "jsonb_each_text({}) m",
+        };
+        tx.execute(
+            &format!(
+                "INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
+                 SELECT 'episode:' || e.id, e.title_id, e.id, p.updated_by, p.updated_at
+                   FROM {mapping} CROSS JOIN ps_missing_priorities p CROSS JOIN episodes e
+                  WHERE p.scope_key = 'episode:' || m.key AND p.title_id = {{}}
+                    AND e.id = m.value AND e.title_id = {{}}
+                  ORDER BY p.scope_key ON CONFLICT (scope_key) DO NOTHING"
+            ),
+            &[
+                SqlArg::Json(serde_json::json!(&map.episodes)),
+                SqlArg::Text(source.clone()),
+                SqlArg::Text(destination.clone()),
+            ],
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+// The destination review wins. Without one, the review with the lowest title ID is kept.
+// Binds: destination title, file, destination title.
+const COPY_REASSIGNED_REVIEW_SQL: &str =
+    "INSERT INTO ps_missing_movie_file_reviews (title_id, file_id, reason, recorded_by, recorded_at)
+     SELECT {}, file_id, reason, recorded_by, recorded_at
+       FROM ps_missing_movie_file_reviews WHERE file_id = {} AND title_id <> {}
+      ORDER BY title_id LIMIT 1
+     ON CONFLICT (title_id, file_id) DO NOTHING";
+
+// Binds: file, destination title.
+pub(super) const DELETE_REASSIGNED_REVIEWS_SQL: &str =
+    "DELETE FROM ps_missing_movie_file_reviews WHERE file_id = {} AND title_id <> {}";
+
+/// Move the review of a catalogued file to the title that now owns it.
+pub(crate) async fn move_movie_file_review(
+    tx: &mut SqlTx<'_>,
+    destination: &str,
+    file_id: &str,
+) -> AppResult<()> {
+    let destination = SqlArg::Text(destination.into());
+    let file = SqlArg::Text(file_id.into());
+    tx.execute(
+        COPY_REASSIGNED_REVIEW_SQL,
+        &[destination.clone(), file.clone(), destination.clone()],
+    )
+    .await?;
+    tx.execute(DELETE_REASSIGNED_REVIEWS_SQL, &[file, destination])
+        .await?;
     Ok(())
 }
 

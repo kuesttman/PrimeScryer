@@ -37,6 +37,7 @@ use crate::media::monitor_selections::{
     count_monitor_selections_for_requests_created_title, delete_monitor_selection_tx,
     delete_monitor_selections_for_requests_created_title_tx,
 };
+use crate::media::search::missing_inventory::editorial;
 use crate::media::shows::bridge_cache::AnimeNumberingBridgeCache;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 use scryer_infrastructure_sql::domain_event_payload::{
@@ -283,6 +284,7 @@ impl TitleMergeRepository for TitleMergeStore {
                         ..MergeOutcome::default()
                     };
                     repoint_media_files(tx, &plan, &map, &mut outcome).await?;
+                    editorial::copy_title_editorial_for_merge(tx, &map).await?;
                     carry_history(tx, &map, &mut outcome).await?;
                     carry_blocklist_and_media_issues(tx, &map, &mut outcome).await?;
                     // Move protection and its history before retiring the source.
@@ -1491,11 +1493,7 @@ async fn retire_source_title(
         &[SqlArg::Text(map.source_title_id.clone())],
     )
     .await?;
-    crate::media::search::missing_inventory::editorial::remove_title_editorial(
-        tx,
-        std::slice::from_ref(&map.source_title_id),
-    )
-    .await?;
+    editorial::remove_title_editorial(tx, std::slice::from_ref(&map.source_title_id)).await?;
     let removed = tx
         .execute(
             "DELETE FROM titles WHERE id = {}",

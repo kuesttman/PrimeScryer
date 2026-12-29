@@ -24,3 +24,4 @@ CREATE TABLE ps_missing_movie_file_reviews (
 
 CREATE INDEX ps_idx_missing_movie_file_reviews_recent
     ON ps_missing_movie_file_reviews (title_id, recorded_at DESC, file_id DESC);
+CREATE INDEX ps_idx_missing_movie_file_reviews_file ON ps_missing_movie_file_reviews (file_id);

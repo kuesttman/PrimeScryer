@@ -416,6 +416,7 @@ impl MissingInventoryQueries {
     }
 
     /// List current copy decisions, including removed CAM copies while the movie is missing.
+    /// A confirmed cut is listed only while the copy is live in the catalog.
     async fn missing_library_movie_file_reviews(
         &self,
         ctx: &Context<'_>,
