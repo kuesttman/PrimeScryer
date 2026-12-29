@@ -97,11 +97,7 @@ impl DriveConnectionQueries {
             .preview_intake_filter_page(
                 &input.root_id,
                 &input.folder_id,
-                input
-                    .rules
-                    .into_iter()
-                    .map(Into::into)
-                    .collect(),
+                input.rules.into_iter().map(Into::into).collect(),
                 u32::try_from(input.first.unwrap_or(50)).unwrap_or(0),
                 input.after,
             )
@@ -188,7 +184,11 @@ impl DriveConnectionQueries {
             .map_err(to_gql_error)?
             .inventory()
             .map_err(to_gql_error)?
-            .profiles(&actor.id, after.as_deref(), u32::try_from(first.unwrap_or(50)).unwrap_or(0))
+            .profiles(
+                &actor.id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+            )
             .await
             .map(Into::into)
             .map_err(to_gql_error)

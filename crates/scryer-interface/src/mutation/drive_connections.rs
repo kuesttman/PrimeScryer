@@ -32,16 +32,26 @@ async fn intake(
     ctx: &Context<'_>,
 ) -> GqlResult<(std::sync::Arc<DriveConnections>, scryer_domain::User)> {
     let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
-    let drive = app_from_ctx(ctx)?.drive_connections().map_err(to_gql_error)?.clone();
+    let drive = app_from_ctx(ctx)?
+        .drive_connections()
+        .map_err(to_gql_error)?
+        .clone();
     Ok((drive, actor))
 }
 
 async fn change_intake(
-    ctx: &Context<'_>, batch_id: ID, state: InventoryState,
+    ctx: &Context<'_>,
+    batch_id: ID,
+    state: InventoryState,
 ) -> GqlResult<IntakeBatchPayload> {
     let (drive, actor) = intake(ctx).await?;
-    drive.inventory().map_err(to_gql_error)?.change(&actor.id, &batch_id, state)
-        .await.map(Into::into).map_err(to_gql_error)
+    drive
+        .inventory()
+        .map_err(to_gql_error)?
+        .change(&actor.id, &batch_id, state)
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
 }
 
 #[Object]
@@ -208,53 +218,81 @@ impl DriveConnectionMutations {
     }
     /// Starts a read-only recursive inventory of the selected Drive folder.
     async fn start_intake_preview(
-        &self, ctx: &Context<'_>, input: StartIntakePreviewInput,
+        &self,
+        ctx: &Context<'_>,
+        input: StartIntakePreviewInput,
     ) -> GqlResult<IntakeBatchPayload> {
         let (drive, actor) = intake(ctx).await?;
-        drive.inventory().map_err(to_gql_error)?.start(
-            &drive, &actor.id, &input.root_id, &input.folder_id,
-            input.rules.into_iter().map(Into::into).collect(), &input.request_id,
-        ).await.map(Into::into).map_err(to_gql_error)
+        drive
+            .inventory()
+            .map_err(to_gql_error)?
+            .start(
+                &drive,
+                &actor.id,
+                &input.root_id,
+                &input.folder_id,
+                input.rules.into_iter().map(Into::into).collect(),
+                &input.request_id,
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Pauses the caller's intake scan at its last accepted page.
     async fn pause_intake_batch(
-        &self, ctx: &Context<'_>, batch_id: ID,
+        &self,
+        ctx: &Context<'_>,
+        batch_id: ID,
     ) -> GqlResult<IntakeBatchPayload> {
         change_intake(ctx, batch_id, InventoryState::Paused).await
     }
 
     /// Resumes the caller's paused intake scan from its saved cursor.
     async fn resume_intake_batch(
-        &self, ctx: &Context<'_>, batch_id: ID,
+        &self,
+        ctx: &Context<'_>,
+        batch_id: ID,
     ) -> GqlResult<IntakeBatchPayload> {
         change_intake(ctx, batch_id, InventoryState::Scanning).await
     }
 
     /// Cancels the caller's intake scan.
     async fn cancel_intake_batch(
-        &self, ctx: &Context<'_>, batch_id: ID,
+        &self,
+        ctx: &Context<'_>,
+        batch_id: ID,
     ) -> GqlResult<IntakeBatchPayload> {
         change_intake(ctx, batch_id, InventoryState::Cancelled).await
     }
 
     /// Saves the source and rules of the caller's completed scan as a named profile.
     async fn save_intake_profile(
-        &self, ctx: &Context<'_>, batch_id: ID, expected_revision: Long, name: String,
+        &self,
+        ctx: &Context<'_>,
+        batch_id: ID,
+        expected_revision: Long,
+        name: String,
     ) -> GqlResult<IntakeProfilePayload> {
         let (drive, actor) = intake(ctx).await?;
-        drive.inventory().map_err(to_gql_error)?
+        drive
+            .inventory()
+            .map_err(to_gql_error)?
             .save_profile(&actor.id, &batch_id, expected_revision.0, &name)
-            .await.map(Into::into).map_err(to_gql_error)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Deletes a saved profile belonging to the caller.
-    async fn delete_intake_profile(
-        &self, ctx: &Context<'_>, id: ID,
-    ) -> GqlResult<bool> {
+    async fn delete_intake_profile(&self, ctx: &Context<'_>, id: ID) -> GqlResult<bool> {
         let (drive, actor) = intake(ctx).await?;
-        drive.inventory().map_err(to_gql_error)?.delete_profile(&actor.id, &id)
-            .await.map_err(to_gql_error)?;
+        drive
+            .inventory()
+            .map_err(to_gql_error)?
+            .delete_profile(&actor.id, &id)
+            .await
+            .map_err(to_gql_error)?;
         Ok(true)
     }
 }

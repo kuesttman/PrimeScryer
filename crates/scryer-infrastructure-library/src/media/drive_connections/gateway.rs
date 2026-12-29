@@ -428,7 +428,10 @@ impl DriveGateway for GoogleDriveGateway {
     ) -> DriveResult<IntakeChildren> {
         let root = scope.root;
         let mut entry = scope.entry;
-        let mut path = entry.as_ref().map_or("", |anchor| anchor.relative_path).trim_end_matches('/');
+        let mut path = entry
+            .as_ref()
+            .map_or("", |anchor| anchor.relative_path)
+            .trim_end_matches('/');
         let client = self.client(credential)?;
         let folder = client
             .get_item_within(
@@ -500,7 +503,10 @@ impl DriveGateway for GoogleDriveGateway {
             if item.trashed
                 || item.id.is_empty()
                 || item.id.len() > 128
-                || !item.id.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+                || !item
+                    .id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
                 || item.drive_id != folder.drive_id
                 || item.parents.len() != 1
                 || item.parents[0] != folder_id

@@ -67,10 +67,22 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (INVENTORY_BUSY, "Another intake scan is running."),
     (ENTRY_LIMIT, "The intake scan reached its entry limit."),
-    (BATCH_NOT_FOUND, "The intake batch was not found or has expired."),
-    (BATCH_STATE, "This action is unavailable for the current scan state."),
-    (BATCH_REVISION, "The scan changed. Refresh before saving the filters."),
-    (REQUEST_REUSED, "This request ID belongs to a different intake scan."),
+    (
+        BATCH_NOT_FOUND,
+        "The intake batch was not found or has expired.",
+    ),
+    (
+        BATCH_STATE,
+        "This action is unavailable for the current scan state.",
+    ),
+    (
+        BATCH_REVISION,
+        "The scan changed. Refresh before saving the filters.",
+    ),
+    (
+        REQUEST_REUSED,
+        "This request ID belongs to a different intake scan.",
+    ),
     (PROFILE_NAME, "Enter a profile name of up to 128 bytes."),
     (PROFILE_NOT_FOUND, "The intake profile was not found."),
     (SCAN_FAILED, "The intake scan could not continue."),

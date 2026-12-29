@@ -303,12 +303,22 @@ impl DriveConnections {
         let root = self.intake_root(root_id).await?;
         let credential = self.primary_credential().await?;
         let cursor = preview.cursor(&root, folder_id, &credential, first)?;
-        let token = after.as_deref().map(|after| cursor.decode(after)).transpose()?;
+        let token = after
+            .as_deref()
+            .map(|after| cursor.decode(after))
+            .transpose()?;
         let deadline = tokio::time::Instant::now() + PAGE_BUDGET;
         let children = self
             .read_intake_page(
-                &credential, IntakeScope { root: &root, entry: None },
-                folder_id, first, token.as_deref(), deadline,
+                &credential,
+                IntakeScope {
+                    root: &root,
+                    entry: None,
+                },
+                folder_id,
+                first,
+                token.as_deref(),
+                deadline,
             )
             .await?;
         preview.finish(children, cursor, deadline).await
@@ -385,9 +395,12 @@ impl DriveConnections {
                     relative_path: &folder.path,
                 }),
             },
-            &folder.id, folder.page_size, folder.token.as_deref(),
+            &folder.id,
+            folder.page_size,
+            folder.token.as_deref(),
             tokio::time::Instant::now() + PAGE_BUDGET,
-        ).await
+        )
+        .await
     }
 
     async fn read_intake_page(
@@ -410,9 +423,13 @@ impl DriveConnections {
             .await;
         match result {
             Err(intake::FILTER_LIMIT) => Err(intake::refused(
-                intake::FILTER_LIMIT, None, Some(("depth", MAX_DEPTH)),
+                intake::FILTER_LIMIT,
+                None,
+                Some(("depth", MAX_DEPTH)),
             )),
-            Err(intake::FOLDER_OUTSIDE_ROOT) => Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None)),
+            Err(intake::FOLDER_OUTSIDE_ROOT) => {
+                Err(intake::refused(intake::FOLDER_OUTSIDE_ROOT, None, None))
+            }
             result => self.used(credential, result).await,
         }
     }

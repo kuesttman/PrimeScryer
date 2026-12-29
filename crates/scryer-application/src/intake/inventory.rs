@@ -177,32 +177,62 @@ pub struct InventoryList<T> {
 #[async_trait]
 pub trait InventoryRepository: Send + Sync {
     async fn start(
-        &self, owner: &str, request: &str, snapshot: InventorySnapshot, now: DateTime<Utc>,
+        &self,
+        owner: &str,
+        request: &str,
+        snapshot: InventorySnapshot,
+        now: DateTime<Utc>,
     ) -> AppResult<InventoryBatch>;
     async fn batch(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<InventoryBatch>;
     async fn change(
-        &self, owner: &str, id: &str, state: InventoryState, now: DateTime<Utc>,
+        &self,
+        owner: &str,
+        id: &str,
+        state: InventoryState,
+        now: DateTime<Utc>,
     ) -> AppResult<InventoryBatch>;
     async fn work(&self, now: DateTime<Utc>) -> AppResult<Option<InventoryWork>>;
     async fn next_folder(
-        &self, work: &InventoryWork, now: DateTime<Utc>,
+        &self,
+        work: &InventoryWork,
+        now: DateTime<Utc>,
     ) -> AppResult<Option<InventoryFolder>>;
     async fn accept(
-        &self, work: &InventoryWork, folder: &InventoryFolder, page: InventoryPage,
+        &self,
+        work: &InventoryWork,
+        folder: &InventoryFolder,
+        page: InventoryPage,
         now: DateTime<Utc>,
     ) -> AppResult<()>;
     async fn finish(
-        &self, work: &InventoryWork, state: InventoryState, reason: Option<&str>, now: DateTime<Utc>,
+        &self,
+        work: &InventoryWork,
+        state: InventoryState,
+        reason: Option<&str>,
+        now: DateTime<Utc>,
     ) -> AppResult<()>;
     async fn items(
-        &self, owner: &str, id: &str, after: i64, first: u32,
-        decision: Option<InventoryDecision>, now: DateTime<Utc>,
+        &self,
+        owner: &str,
+        id: &str,
+        after: i64,
+        first: u32,
+        decision: Option<InventoryDecision>,
+        now: DateTime<Utc>,
     ) -> AppResult<InventoryList<InventoryItem>>;
     async fn save_profile(
-        &self, owner: &str, id: &str, revision: i64, name: &str, now: DateTime<Utc>,
+        &self,
+        owner: &str,
+        id: &str,
+        revision: i64,
+        name: &str,
+        now: DateTime<Utc>,
     ) -> AppResult<InventoryProfile>;
     async fn profiles(
-        &self, owner: &str, after: Option<(DateTime<Utc>, &str)>, first: u32,
+        &self,
+        owner: &str,
+        after: Option<(DateTime<Utc>, &str)>,
+        first: u32,
     ) -> AppResult<InventoryList<InventoryProfile>>;
     async fn delete_profile(&self, owner: &str, id: &str) -> AppResult<()>;
     async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool>;
@@ -224,26 +254,40 @@ impl Inventory {
     }
 
     pub async fn start(
-        &self, drive: &DriveConnections, owner: &str, root: &str, folder: &str,
-        rules: Vec<FilterRule>, request: &str,
+        &self,
+        drive: &DriveConnections,
+        owner: &str,
+        root: &str,
+        folder: &str,
+        rules: Vec<FilterRule>,
+        request: &str,
     ) -> AppResult<InventoryBatch> {
         if request.is_empty() || request.chars().any(char::is_control) {
             return Err(drive_refusal::refused(drive_refusal::REQUEST_INVALID));
         }
         if request.len() > 128 {
-            return Err(refusal::refused(refusal::FILTER_LIMIT, None, Some(("requestId", 128))));
+            return Err(refusal::refused(
+                refusal::FILTER_LIMIT,
+                None,
+                Some(("requestId", 128)),
+            ));
         }
-        let permit = SLOT.clone().try_acquire_owned()
+        let permit = SLOT
+            .clone()
+            .try_acquire_owned()
             .map_err(|_| refusal::refused(refusal::FILTER_BUSY, None, None))?;
         let (rules, _) = compile(rules, permit).await?;
         let snapshot = drive.inventory_snapshot(root, folder, rules).await?;
         let (store, wake) = (self.store.clone(), self.wake.clone());
         let (owner, request, now) = (owner.to_owned(), request.to_owned(), drive.intake_now());
-        self.writes.spawn(async move {
-            let batch = store.start(&owner, &request, snapshot, now).await?;
-            wake.notify_one();
-            Ok(batch)
-        }).await.map_err(worker_failed)?
+        self.writes
+            .spawn(async move {
+                let batch = store.start(&owner, &request, snapshot, now).await?;
+                wake.notify_one();
+                Ok(batch)
+            })
+            .await
+            .map_err(worker_failed)?
     }
 
     pub(crate) async fn finish_writes(&self) {
@@ -257,20 +301,30 @@ impl Inventory {
     }
 
     pub async fn change(
-        &self, owner: &str, id: &str, state: InventoryState,
+        &self,
+        owner: &str,
+        id: &str,
+        state: InventoryState,
     ) -> AppResult<InventoryBatch> {
         check_id(id, refusal::BATCH_NOT_FOUND)?;
         let (store, wake) = (self.store.clone(), self.wake.clone());
         let (owner, id) = (owner.to_owned(), id.to_owned());
-        self.writes.spawn(async move {
-            let result = store.change(&owner, &id, state, Utc::now()).await?;
-            wake.notify_one();
-            Ok(result)
-        }).await.map_err(worker_failed)?
+        self.writes
+            .spawn(async move {
+                let result = store.change(&owner, &id, state, Utc::now()).await?;
+                wake.notify_one();
+                Ok(result)
+            })
+            .await
+            .map_err(worker_failed)?
     }
 
     pub async fn items(
-        &self, owner: &str, id: &str, after: Option<&str>, first: u32,
+        &self,
+        owner: &str,
+        id: &str,
+        after: Option<&str>,
+        first: u32,
         decision: Option<InventoryDecision>,
     ) -> AppResult<InventoryList<InventoryItem>> {
         check_first(first)?;
@@ -281,43 +335,68 @@ impl Inventory {
             if batch_id != id || decision_key != decision.map_or("ALL", InventoryDecision::as_str) {
                 return None;
             }
-            value.parse::<i64>().ok().filter(|n| (1..=INVENTORY_LIMIT).contains(n))
+            value
+                .parse::<i64>()
+                .ok()
+                .filter(|n| (1..=INVENTORY_LIMIT).contains(n))
         });
         let sequence = match sequence {
             None => 0,
             Some(Some(n)) => n,
             Some(None) => return Err(refusal::refused(refusal::CURSOR_INVALID, None, None)),
         };
-        let mut page = self.store.items(owner, id, sequence, first, decision, Utc::now()).await?;
+        let mut page = self
+            .store
+            .items(owner, id, sequence, first, decision, Utc::now())
+            .await?;
         page.next_cursor = page.next_cursor.map(|next| {
-            format!("{id}:{}:{next}", decision.map_or("ALL", InventoryDecision::as_str))
+            format!(
+                "{id}:{}:{next}",
+                decision.map_or("ALL", InventoryDecision::as_str)
+            )
         });
         Ok(page)
     }
 
     pub async fn save_profile(
-        &self, owner: &str, id: &str, revision: i64, name: &str,
+        &self,
+        owner: &str,
+        id: &str,
+        revision: i64,
+        name: &str,
     ) -> AppResult<InventoryProfile> {
         check_id(id, refusal::BATCH_NOT_FOUND)?;
         let name = name.trim();
         if name.is_empty() || name.len() > 128 || name.chars().any(char::is_control) {
-            return Err(refusal::refused(refusal::PROFILE_NAME, None, Some(("name", 128))));
+            return Err(refusal::refused(
+                refusal::PROFILE_NAME,
+                None,
+                Some(("name", 128)),
+            ));
         }
-        self.store.save_profile(owner, id, revision, name, Utc::now()).await
+        self.store
+            .save_profile(owner, id, revision, name, Utc::now())
+            .await
     }
 
     pub async fn profiles(
-        &self, owner: &str, after: Option<&str>, first: u32,
+        &self,
+        owner: &str,
+        after: Option<&str>,
+        first: u32,
     ) -> AppResult<InventoryList<InventoryProfile>> {
         check_first(first)?;
-        let after = after.map(|cursor| {
-            let (at, id) = cursor.split_once('|')?;
-            let at = DateTime::parse_from_rfc3339(at).ok()?.with_timezone(&Utc);
-            uuid::Uuid::parse_str(id).ok()?;
-            Some((at, id))
-        }).map(|cursor| {
-            cursor.ok_or_else(|| refusal::refused(refusal::CURSOR_INVALID, None, None))
-        }).transpose()?;
+        let after = after
+            .map(|cursor| {
+                let (at, id) = cursor.split_once('|')?;
+                let at = DateTime::parse_from_rfc3339(at).ok()?.with_timezone(&Utc);
+                uuid::Uuid::parse_str(id).ok()?;
+                Some((at, id))
+            })
+            .map(|cursor| {
+                cursor.ok_or_else(|| refusal::refused(refusal::CURSOR_INVALID, None, None))
+            })
+            .transpose()?;
         self.store.profiles(owner, after, first).await
     }
 
@@ -339,7 +418,10 @@ impl Inventory {
     }
 
     pub fn worker(&self) -> InventoryWorker<'_> {
-        InventoryWorker { inventory: self, active: None }
+        InventoryWorker {
+            inventory: self,
+            active: None,
+        }
     }
 
     pub async fn run(&self, drive: &DriveConnections, shutdown: CancellationToken) {
@@ -373,7 +455,11 @@ impl Inventory {
 
 fn check_first(first: u32) -> AppResult<()> {
     if !(1..=100).contains(&first) {
-        return Err(refusal::refused(refusal::FILTER_LIMIT, None, Some(("first", 100))));
+        return Err(refusal::refused(
+            refusal::FILTER_LIMIT,
+            None,
+            Some(("first", 100)),
+        ));
     }
     Ok(())
 }
@@ -392,7 +478,9 @@ async fn compile(
         let _permit = permit;
         let filter = Arc::new(Filter::compile(&rules)?);
         Ok((rules, filter))
-    }).await.map_err(worker_failed)?
+    })
+    .await
+    .map_err(worker_failed)?
 }
 
 pub struct InventoryWorker<'a> {
@@ -408,20 +496,32 @@ impl InventoryWorker<'_> {
             let Some(work) = store.work(drive.intake_now()).await? else {
                 return Ok(false);
             };
-            let permit = SLOT.clone().acquire_owned().await
+            let permit = SLOT
+                .clone()
+                .acquire_owned()
+                .await
                 .map_err(|_| AppError::Repository("intake filter worker unavailable".into()))?;
             match compile(work.snapshot.rules.clone(), permit).await {
                 Ok((_, filter)) => self.active = Some((work, filter)),
                 Err(error) => {
                     let reason = error.validation_reason().unwrap_or(refusal::SCAN_FAILED);
-                    store.finish(&work, InventoryState::Failed, Some(reason), drive.intake_now()).await?;
+                    store
+                        .finish(
+                            &work,
+                            InventoryState::Failed,
+                            Some(reason),
+                            drive.intake_now(),
+                        )
+                        .await?;
                     return Ok(true);
                 }
             }
         }
         let (work, filter) = self.active.as_ref().expect("checked active inventory");
         let Some(folder) = store.next_folder(work, drive.intake_now()).await? else {
-            store.finish(work, InventoryState::Ready, None, drive.intake_now()).await?;
+            store
+                .finish(work, InventoryState::Ready, None, drive.intake_now())
+                .await?;
             self.active = None;
             return Ok(true);
         };
@@ -435,12 +535,17 @@ impl InventoryWorker<'_> {
             let Some(reason) = error.validation_reason() else {
                 return Err(error);
             };
-            let state = if matches!(reason, drive_refusal::UNAVAILABLE | drive_refusal::RATE_LIMITED) {
+            let state = if matches!(
+                reason,
+                drive_refusal::UNAVAILABLE | drive_refusal::RATE_LIMITED
+            ) {
                 InventoryState::Paused
             } else {
                 InventoryState::Failed
             };
-            store.finish(work, state, Some(reason), drive.intake_now()).await?;
+            store
+                .finish(work, state, Some(reason), drive.intake_now())
+                .await?;
             self.active = None;
         }
         Ok(true)
@@ -453,50 +558,60 @@ impl InventoryWorker<'_> {
         filter: Arc<Filter>,
     ) -> AppResult<InventoryPage> {
         let children = drive.inventory_page(&work.snapshot, folder).await?;
-        if children.observed > folder.page_size as usize || children.items.len() > children.observed
+        if children.observed > folder.page_size as usize
+            || children.items.len() > children.observed
             || children.next_page_token.as_ref().is_some_and(|token| {
-                token.is_empty() || token.len() > MAX_TOKEN_BYTES || Some(token) == folder.token.as_ref()
+                token.is_empty()
+                    || token.len() > MAX_TOKEN_BYTES
+                    || Some(token) == folder.token.as_ref()
             })
         {
             return Err(drive_refusal::refused(drive_refusal::LISTING_INCOMPLETE));
         }
         let parent = folder.path.clone();
-        let permit = tokio::time::timeout(PAGE_BUDGET, SLOT.clone().acquire_owned()).await
+        let permit = tokio::time::timeout(PAGE_BUDGET, SLOT.clone().acquire_owned())
+            .await
             .map_err(|_| refusal::refused(refusal::FILTER_BUSY, None, None))?
             .map_err(|_| AppError::Repository("intake filter worker unavailable".into()))?;
         tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            let items = children.items.into_iter().map(|item| {
-                let mut result = InventoryObservation {
-                    id: item.id,
-                    target: item.target,
-                    decision: InventoryDecision::Unusable,
-                    path: None,
-                    rule_index: None,
-                    size_bytes: None,
-                };
-                let directory = item.target == FilterTarget::Directory;
-                if let Ok(name) = preview_path(&item.name, directory)
-                    && parent.len() + name.len() <= MAX_PATH_BYTES
-                {
-                    let path = format!("{parent}{name}");
-                    let matched = filter.evaluate(item.target, &path);
-                    result.rule_index = matched.rule_index;
-                    if matched.action == FilterAction::Include {
-                        result.decision = InventoryDecision::Included;
-                        result.path = Some(path);
-                        result.size_bytes = item.size_bytes.filter(|_| !directory);
-                    } else {
-                        result.decision = InventoryDecision::Excluded;
+            let items = children
+                .items
+                .into_iter()
+                .map(|item| {
+                    let mut result = InventoryObservation {
+                        id: item.id,
+                        target: item.target,
+                        decision: InventoryDecision::Unusable,
+                        path: None,
+                        rule_index: None,
+                        size_bytes: None,
+                    };
+                    let directory = item.target == FilterTarget::Directory;
+                    if let Ok(name) = preview_path(&item.name, directory)
+                        && parent.len() + name.len() <= MAX_PATH_BYTES
+                    {
+                        let path = format!("{parent}{name}");
+                        let matched = filter.evaluate(item.target, &path);
+                        result.rule_index = matched.rule_index;
+                        if matched.action == FilterAction::Include {
+                            result.decision = InventoryDecision::Included;
+                            result.path = Some(path);
+                            result.size_bytes = item.size_bytes.filter(|_| !directory);
+                        } else {
+                            result.decision = InventoryDecision::Excluded;
+                        }
                     }
-                }
-                result
-            }).collect();
+                    result
+                })
+                .collect();
             Ok(InventoryPage {
                 observed: children.observed,
                 items,
                 next_token: children.next_page_token,
             })
-        }).await.map_err(worker_failed)?
+        })
+        .await
+        .map_err(worker_failed)?
     }
 }

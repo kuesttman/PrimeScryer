@@ -79,14 +79,22 @@ async fn intake_inventory_uses_the_preview_permission_and_stable_refusals() {
     }"#;
     let read = r#"{ intakeBatch(id: "01234567-0000-0000-0000-000000000001") { id } }"#;
     for operation in [start, read] {
-        let denied = harness.execute_as(viewer.clone(), operation, json!({})).await;
+        let denied = harness
+            .execute_as(viewer.clone(), operation, json!({}))
+            .await;
         assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
     }
 
     let invalid = harness.execute(start, json!({})).await;
-    assert_eq!(invalid["errors"][0]["extensions"]["reason"], "INTAKE_REGEX_INVALID");
+    assert_eq!(
+        invalid["errors"][0]["extensions"]["reason"],
+        "INTAKE_REGEX_INVALID"
+    );
     let missing = harness.execute(read, json!({})).await;
-    assert_eq!(missing["errors"][0]["extensions"]["reason"], "INTAKE_BATCH_NOT_FOUND");
+    assert_eq!(
+        missing["errors"][0]["extensions"]["reason"],
+        "INTAKE_BATCH_NOT_FOUND"
+    );
 }
 
 /// The PEM of a fresh key and its base64 body, which must appear nowhere.

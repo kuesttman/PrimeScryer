@@ -190,12 +190,16 @@ impl From<InventoryProfile> for IntakeProfilePayload {
             drive_id: ID(profile.source.drive_id),
             root_id: ID(profile.source.root_id),
             folder_id: ID(profile.source.folder_id),
-            rules: profile.rules.into_iter().map(|rule| IntakeProfileRulePayload {
-                action: rule.action.into(),
-                target: rule.target.into(),
-                syntax: rule.syntax.into(),
-                pattern: rule.pattern,
-            }).collect(),
+            rules: profile
+                .rules
+                .into_iter()
+                .map(|rule| IntakeProfileRulePayload {
+                    action: rule.action.into(),
+                    target: rule.target.into(),
+                    syntax: rule.syntax.into(),
+                    pattern: rule.pattern,
+                })
+                .collect(),
         }
     }
 }

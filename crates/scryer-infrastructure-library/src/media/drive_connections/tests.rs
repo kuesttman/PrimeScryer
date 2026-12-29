@@ -799,17 +799,22 @@ async fn fake_drive(held: bool) -> FakeDrive {
                 let (status, body) = match folder {
                     None if head.starts_with("GET /drive/v3/files?") => {
                         let folder = ["intake-entry", "intake-nested", "intake-scale"]
-                            .into_iter().find(|id| head.contains(id)).expect("known list parent");
+                            .into_iter()
+                            .find(|id| head.contains(id))
+                            .expect("known list parent");
                         seen.lock().unwrap().push(format!("list {folder}"));
                         ("200 OK", fake_intake_list(&head))
                     }
                     None => {
-                        assert!(head.starts_with("POST /token "), "unscripted Drive method or path");
+                        assert!(
+                            head.starts_with("POST /token "),
+                            "unscripted Drive method or path"
+                        );
                         (
                             "200 OK",
                             serde_json::json!({"access_token": "t", "expires_in": 3600}),
                         )
-                    },
+                    }
                     Some(id) => {
                         assert!(head.starts_with("GET "));
                         seen.lock().unwrap().push(id.clone());
@@ -914,11 +919,15 @@ fn fake_intake_list(head: &str) -> serde_json::Value {
         if head.contains("intake-scale") {
             let start = token.map_or(0, |token| token.parse::<usize>().unwrap());
             let end = (start + 200).min(70_000);
-            let files = (start..end).map(|id| json!({
-                "id": format!("file-{id}"), "name": format!("file-{id}.mkv"),
-                "mimeType": "video/mp4", "size": "1", "driveId": "intake-drive",
-                "parents": ["intake-scale"],
-            })).collect::<Vec<_>>();
+            let files = (start..end)
+                .map(|id| {
+                    json!({
+                        "id": format!("file-{id}"), "name": format!("file-{id}.mkv"),
+                        "mimeType": "video/mp4", "size": "1", "driveId": "intake-drive",
+                        "parents": ["intake-scale"],
+                    })
+                })
+                .collect::<Vec<_>>();
             return if end < 70_000 {
                 json!({"files": files, "nextPageToken": end.to_string()})
             } else {
@@ -1006,9 +1015,19 @@ async fn intake_filter_page_checks_confinement_before_listing_and_validates_chil
         intake::FILTER_LIMIT,
     ));
     for (reads, expected) in bad_chains {
-        let error = within(gateway.intake_page(&key, IntakeScope { root: &root, entry: None }, &reads[0], 2, None, deadline()))
-            .await
-            .unwrap_err();
+        let error = within(gateway.intake_page(
+            &key,
+            IntakeScope {
+                root: &root,
+                entry: None,
+            },
+            &reads[0],
+            2,
+            None,
+            deadline(),
+        ))
+        .await
+        .unwrap_err();
         assert_eq!(error, expected, "{}", reads[0]);
         assert_eq!(std::mem::take(&mut *drive.asked.lock().unwrap()), reads);
     }
@@ -1024,9 +1043,18 @@ async fn intake_filter_page_checks_confinement_before_listing_and_validates_chil
         (Some("overflow"), 2, false),
         (Some("incomplete"), 2, false),
     ] {
-        let page =
-            within(gateway.intake_page(&key, IntakeScope { root: &root, entry: None }, "intake-entry", first, token, deadline()))
-                .await;
+        let page = within(gateway.intake_page(
+            &key,
+            IntakeScope {
+                root: &root,
+                entry: None,
+            },
+            "intake-entry",
+            first,
+            token,
+            deadline(),
+        ))
+        .await;
         if accepted {
             let children = page.unwrap();
             assert_eq!(children.items.len(), 1, "{token:?}");
@@ -1592,18 +1620,27 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
     };
     tokio::time::timeout(std::time::Duration::from_secs(180), async {
         let drive = build();
-        drive.add_service_accounts(vec![SecretText::new(key_file())], None).await.unwrap();
+        drive
+            .add_service_accounts(vec![SecretText::new(key_file())], None)
+            .await
+            .unwrap();
         let account = drive.accounts().await.unwrap().remove(0);
-        assert_eq!(drive_store.save_root(
-            DriveRoot {
-                drive_id: "intake-drive".into(),
-                drive_name: "Intake".into(),
-                folder_id: "intake-root".into(),
-                folder_name: "Root".into(),
-            },
-            (&account.id, account.credential_revision),
-            Utc::now(),
-        ).await.unwrap(), AccountWrite::Done);
+        assert_eq!(
+            drive_store
+                .save_root(
+                    DriveRoot {
+                        drive_id: "intake-drive".into(),
+                        drive_name: "Intake".into(),
+                        folder_id: "intake-root".into(),
+                        folder_name: "Root".into(),
+                    },
+                    (&account.id, account.credential_revision),
+                    Utc::now(),
+                )
+                .await
+                .unwrap(),
+            AccountWrite::Done
+        );
         let rules = vec![FilterRule {
             action: FilterAction::Exclude,
             target: FilterTarget::Directory,
@@ -1611,25 +1648,67 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
             pattern: "skip/".into(),
         }];
         let inventory = drive.inventory().unwrap();
-        let batch = inventory.start(&drive, "operator", "intake-root", "intake-entry", rules.clone(), "request").await.unwrap();
-        let retry = inventory.start(&drive, "operator", "intake-root", "intake-entry", rules, "request").await.unwrap();
+        let batch = inventory
+            .start(
+                &drive,
+                "operator",
+                "intake-root",
+                "intake-entry",
+                rules.clone(),
+                "request",
+            )
+            .await
+            .unwrap();
+        let retry = inventory
+            .start(
+                &drive,
+                "operator",
+                "intake-root",
+                "intake-entry",
+                rules,
+                "request",
+            )
+            .await
+            .unwrap();
         assert_eq!(retry.id, batch.id);
-        let competing = inventory.start(
-            &drive, "someone-else", "intake-root", "intake-entry", vec![], "other",
-        ).await.unwrap_err();
+        let competing = inventory
+            .start(
+                &drive,
+                "someone-else",
+                "intake-root",
+                "intake-entry",
+                vec![],
+                "other",
+            )
+            .await
+            .unwrap_err();
         assert_eq!(competing.validation_reason(), Some(intake::INVENTORY_BUSY));
         assert!(inventory.batch("someone-else", &batch.id).await.is_err());
         let mut worker = inventory.worker();
         assert!(worker.step(&drive).await.unwrap()); // first page, with continuation
-        assert_eq!(inventory.batch("operator", &batch.id).await.unwrap().summary.pruned_directories, 1);
-        inventory.change("operator", &batch.id, InventoryState::Paused).await.unwrap();
+        assert_eq!(
+            inventory
+                .batch("operator", &batch.id)
+                .await
+                .unwrap()
+                .summary
+                .pruned_directories,
+            1
+        );
+        inventory
+            .change("operator", &batch.id, InventoryState::Paused)
+            .await
+            .unwrap();
         while worker.step(&drive).await.unwrap() {}
         drop(worker);
         drop(drive);
 
         let drive = build(); // Rebuild application services over the same database.
         let inventory = drive.inventory().unwrap();
-        inventory.change("operator", &batch.id, InventoryState::Scanning).await.unwrap();
+        inventory
+            .change("operator", &batch.id, InventoryState::Scanning)
+            .await
+            .unwrap();
         let mut worker = inventory.worker();
         while worker.step(&drive).await.unwrap() {}
         let batch = inventory.batch("operator", &batch.id).await.unwrap();
@@ -1639,25 +1718,77 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
         assert_eq!(batch.summary.default_matches, 2);
         assert_eq!(batch.summary.pruned_directories, 1);
         assert_eq!(batch.summary.admitted_bytes, 50);
-        let admitted = inventory.items("operator", &batch.id, None, 1, Some(InventoryDecision::Included)).await.unwrap();
+        let admitted = inventory
+            .items(
+                "operator",
+                &batch.id,
+                None,
+                1,
+                Some(InventoryDecision::Included),
+            )
+            .await
+            .unwrap();
         assert_eq!(admitted.items[0].path.as_deref(), Some("shows/"));
         let cursor = admitted.next_cursor.as_deref();
-        let continuation = inventory.items(
-            "operator", &batch.id, cursor, 2, Some(InventoryDecision::Included),
-        ).await.unwrap();
-        assert_eq!(continuation.items.iter().map(|item| item.path.as_deref()).collect::<Vec<_>>(),
-            [Some("child"), Some("shows/episode.mkv")]);
+        let continuation = inventory
+            .items(
+                "operator",
+                &batch.id,
+                cursor,
+                2,
+                Some(InventoryDecision::Included),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            continuation
+                .items
+                .iter()
+                .map(|item| item.path.as_deref())
+                .collect::<Vec<_>>(),
+            [Some("child"), Some("shows/episode.mkv")]
+        );
         assert!(continuation.next_cursor.is_none());
-        let excluded = inventory.items("operator", &batch.id, None, 1, Some(InventoryDecision::Excluded)).await.unwrap();
+        let excluded = inventory
+            .items(
+                "operator",
+                &batch.id,
+                None,
+                1,
+                Some(InventoryDecision::Excluded),
+            )
+            .await
+            .unwrap();
         assert_eq!(excluded.items[0].path, None);
-        let profile = inventory.save_profile("operator", &batch.id, batch.revision, "Test").await.unwrap();
-        assert_eq!(inventory.profiles("operator", None, 50).await.unwrap().items[0].id, profile.id);
+        let profile = inventory
+            .save_profile("operator", &batch.id, batch.revision, "Test")
+            .await
+            .unwrap();
+        assert_eq!(
+            inventory
+                .profiles("operator", None, 50)
+                .await
+                .unwrap()
+                .items[0]
+                .id,
+            profile.id
+        );
 
         {
             let asked = fake.asked.lock().unwrap();
-            assert_eq!(asked.iter().filter(|call| *call == "list intake-entry").count(), 2);
+            assert_eq!(
+                asked
+                    .iter()
+                    .filter(|call| *call == "list intake-entry")
+                    .count(),
+                2
+            );
             assert!(asked.iter().any(|call| call == "list intake-nested"));
-            assert!(!asked.iter().any(|call| call.contains("intake-pruned") || call.contains("skip-shortcut")));
+            assert!(
+                !asked
+                    .iter()
+                    .any(|call| call.contains("intake-pruned") || call.contains("skip-shortcut"))
+            );
             let methods = fake.drive_methods.lock().unwrap();
             assert!(!methods.is_empty());
             assert!(methods.iter().all(|method| method == "GET"));
@@ -1665,9 +1796,17 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
 
         let store = super::IntakeStore::new(harness.datastore.clone());
         {
-            let large = inventory.start(
-                &drive, "operator", "intake-root", "intake-scale", vec![], "scale",
-            ).await.unwrap();
+            let large = inventory
+                .start(
+                    &drive,
+                    "operator",
+                    "intake-root",
+                    "intake-scale",
+                    vec![],
+                    "scale",
+                )
+                .await
+                .unwrap();
             while worker.step(&drive).await.unwrap() {}
             let large = inventory.batch("operator", &large.id).await.unwrap();
             assert_eq!(large.state, InventoryState::Ready);
@@ -1676,26 +1815,46 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
             assert_eq!(large.summary.admitted_bytes, 70_000);
         }
 
-        let cancelled = inventory.start(
-            &drive, "operator", "intake-root", "intake-entry", vec![], "cancel",
-        ).await.unwrap();
+        let cancelled = inventory
+            .start(
+                &drive,
+                "operator",
+                "intake-root",
+                "intake-entry",
+                vec![],
+                "cancel",
+            )
+            .await
+            .unwrap();
         let before_cancel = fake.asked.lock().unwrap().len();
-        let cancelled = inventory.change(
-            "operator", &cancelled.id, InventoryState::Cancelled,
-        ).await.unwrap();
+        let cancelled = inventory
+            .change("operator", &cancelled.id, InventoryState::Cancelled)
+            .await
+            .unwrap();
         assert_eq!(cancelled.state, InventoryState::Cancelled);
         assert!(!worker.step(&drive).await.unwrap());
         assert_eq!(fake.asked.lock().unwrap().len(), before_cancel);
 
-        let capped = inventory.start(
-            &drive, "operator", "intake-root", "intake-entry", vec![], "cap",
-        ).await.unwrap();
+        let capped = inventory
+            .start(
+                &drive,
+                "operator",
+                "intake-root",
+                "intake-entry",
+                vec![],
+                "cap",
+            )
+            .await
+            .unwrap();
         use crate::queries::sql_runtime::{SqlArg, SqlRuntime};
         SqlRuntime::execute_write(
-            &harness.datastore, "test_intake_near_cap",
+            &harness.datastore,
+            "test_intake_near_cap",
             "UPDATE ps_intake_batches SET observed = {} WHERE id = {}",
             vec![SqlArg::I64(249_999), SqlArg::Text(capped.id.clone())],
-        ).await.unwrap();
+        )
+        .await
+        .unwrap();
         while worker.step(&drive).await.unwrap() {}
         let capped = inventory.batch("operator", &capped.id).await.unwrap();
         assert_eq!(capped.state, InventoryState::Failed);
@@ -1706,12 +1865,35 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
         assert!(!store.prune_chunk(Utc::now()).await.unwrap());
         while store.prune_chunk(tomorrow).await.unwrap() {}
         assert!(inventory.batch("operator", &batch.id).await.is_err());
-        assert_eq!(inventory.profiles("operator", None, 50).await.unwrap().items[0].id, profile.id);
-        let denied = inventory.delete_profile("someone-else", &profile.id).await.unwrap_err();
+        assert_eq!(
+            inventory
+                .profiles("operator", None, 50)
+                .await
+                .unwrap()
+                .items[0]
+                .id,
+            profile.id
+        );
+        let denied = inventory
+            .delete_profile("someone-else", &profile.id)
+            .await
+            .unwrap_err();
         assert_eq!(denied.validation_reason(), Some(intake::PROFILE_NOT_FOUND));
-        inventory.delete_profile("operator", &profile.id).await.unwrap();
-        assert!(inventory.profiles("operator", None, 50).await.unwrap().items.is_empty());
-    }).await.expect("the synthetic inventory finishes within the test bound");
+        inventory
+            .delete_profile("operator", &profile.id)
+            .await
+            .unwrap();
+        assert!(
+            inventory
+                .profiles("operator", None, 50)
+                .await
+                .unwrap()
+                .items
+                .is_empty()
+        );
+    })
+    .await
+    .expect("the synthetic inventory finishes within the test bound");
 }
 
 #[tokio::test]
