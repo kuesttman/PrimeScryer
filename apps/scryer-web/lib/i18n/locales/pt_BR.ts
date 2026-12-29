@@ -9591,6 +9591,25 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível atualizar as pontuações. Verifique sua seleção e suas permissões.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Adicional",
+  "fileTags.missingMedium": "Falta versão média",
+  "fileTags.missingMediumDetail":
+    "Nenhuma versão está na faixa de resolução intermediária esperada.",
+  "fileTags.lowQuality": "Baixa qualidade",
+  "fileTags.lowQualityDetail":
+    "Este arquivo está abaixo da qualidade esperada.",
+  "fileTags.nonstandardCodec": "Codec atípico",
+  "fileTags.nonstandardCodecDetail":
+    "Este arquivo usa um codec fora do padrão esperado.",
+  "fileTags.subtitledOnly": "Só legendado",
+  "fileTags.subtitledOnlyDetail":
+    "Este arquivo tem apenas legendas em português, sem áudio em português.",
+  "fileTags.unknownLanguage": "Idioma desconhecido",
+  "fileTags.unknownLanguageDetail":
+    "O idioma deste arquivo ainda não foi identificado.",
+  "fileTags.episodeSegments": "Episódios não seguidos",
+  "fileTags.episodeSegmentsDetail":
+    "Foi confirmado que este arquivo contém episódios que não são seguidos.",
+  "fileTags.readOnly": "Somente leitura",
   "mediaFile.makePrimary": "Tornar principal",
   "mediaFile.audioCount": "{{count}} Áudio",
   "mediaFile.commentary": "Comentários",

@@ -10873,6 +10873,10 @@ type FileTagDefinitionPayload {
 	Whether the tag is built into Scryer.
 	"""
 	system: Boolean!
+	"""
+	Whether Scryer computes the tag and refuses changes to its definition and assignments.
+	"""
+	readOnly: Boolean!
 }
 
 """

@@ -1,6 +1,7 @@
 import type { CanonicalMediaTag } from "./canonical-tags";
 import type { DownloadClientRoutingEntry } from "./download-clients";
 import type { CatalogDiscoveryItem } from "./discovery";
+import type { FileTagAssignment } from "./file-tags";
 import type {
   MediaRequestLeaseRecord,
   RequestRuleDecisionRecord,
@@ -115,6 +116,7 @@ export type TitleMediaFileRecord = {
   episodeId?: string | null;
   seriesMovieLinkIds?: string[] | null;
   role?: string | null;
+  tags?: readonly FileTagAssignment[] | null;
   filePath?: string | null;
   sizeBytes?: number | null;
   qualityLabel?: string | null;

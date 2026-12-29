@@ -9517,6 +9517,24 @@ const fi: LocaleDictionary = {
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
   "mediaFile.additional": "Lisätiedosto",
+  "fileTags.missingMedium": "Keskitasoinen versio puuttuu",
+  "fileTags.missingMediumDetail":
+    "Odotetulla keskitasoisella tarkkuusalueella ei ole saatavilla versiota.",
+  "fileTags.lowQuality": "Heikko laatu",
+  "fileTags.lowQualityDetail": "Tämän tiedoston laatu alittaa odotetun tason.",
+  "fileTags.nonstandardCodec": "Poikkeava koodekki",
+  "fileTags.nonstandardCodecDetail":
+    "Tiedosto käyttää koodekkia, joka ei kuulu odotettuun joukkoon.",
+  "fileTags.subtitledOnly": "Vain tekstitettynä",
+  "fileTags.subtitledOnlyDetail":
+    "Tiedostossa on portugalinkielinen tekstitys mutta ei portugalinkielistä ääniraitaa.",
+  "fileTags.unknownLanguage": "Tuntematon kieli",
+  "fileTags.unknownLanguageDetail":
+    "Tämän tiedoston kieltä ei ole tunnistettu.",
+  "fileTags.episodeSegments": "Ei-peräkkäiset jaksot",
+  "fileTags.episodeSegmentsDetail":
+    "On vahvistettu, että tiedosto sisältää jaksoja, jotka eivät seuraa toisiaan.",
+  "fileTags.readOnly": "Vain luku",
   "mediaFile.makePrimary": "Tee ensisijaiseksi",
   "mediaFile.audioCount": "{{count}} ääniraitaa",
   "mediaFile.audioCount.one": "{{count}} ääniraita",

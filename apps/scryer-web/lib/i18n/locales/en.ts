@@ -9368,6 +9368,24 @@ const en: LocaleDictionary = {
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
   "mediaFile.additional": "Additional",
+  "fileTags.missingMedium": "Missing medium version",
+  "fileTags.missingMediumDetail":
+    "No version is available in the expected middle resolution range.",
+  "fileTags.lowQuality": "Low quality",
+  "fileTags.lowQualityDetail": "This file is below the expected quality.",
+  "fileTags.nonstandardCodec": "Nonstandard codec",
+  "fileTags.nonstandardCodecDetail":
+    "This file uses a codec outside the expected set.",
+  "fileTags.subtitledOnly": "Subtitled only",
+  "fileTags.subtitledOnlyDetail":
+    "This file has Portuguese subtitles but no Portuguese audio.",
+  "fileTags.unknownLanguage": "Unknown language",
+  "fileTags.unknownLanguageDetail":
+    "The language of this file has not been identified.",
+  "fileTags.episodeSegments": "Non-consecutive episodes",
+  "fileTags.episodeSegmentsDetail":
+    "This file was confirmed to contain non-consecutive episodes.",
+  "fileTags.readOnly": "Read only",
   "mediaFile.makePrimary": "Make primary",
   "mediaFile.audioCount": "{{count}} Audio",
   "mediaFile.commentary": "Commentary",

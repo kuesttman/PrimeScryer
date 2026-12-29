@@ -9544,6 +9544,23 @@ const uk: LocaleDictionary = {
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
   "mediaFile.additional": "Додатковий",
+  "fileTags.missingMedium": "Немає середньої версії",
+  "fileTags.missingMediumDetail":
+    "Немає версії в очікуваному середньому діапазоні роздільності.",
+  "fileTags.lowQuality": "Низька якість",
+  "fileTags.lowQualityDetail": "Якість цього файлу нижча за очікувану.",
+  "fileTags.nonstandardCodec": "Нестандартний кодек",
+  "fileTags.nonstandardCodecDetail":
+    "Цей файл використовує кодек поза очікуваним набором.",
+  "fileTags.subtitledOnly": "Лише із субтитрами",
+  "fileTags.subtitledOnlyDetail":
+    "У цьому файлі є португальські субтитри, але немає звукової доріжки португальською.",
+  "fileTags.unknownLanguage": "Невідома мова",
+  "fileTags.unknownLanguageDetail": "Мову цього файлу не визначено.",
+  "fileTags.episodeSegments": "Епізоди не підряд",
+  "fileTags.episodeSegmentsDetail":
+    "Підтверджено, що цей файл містить епізоди, які не йдуть підряд.",
+  "fileTags.readOnly": "Лише читання",
   "mediaFile.makePrimary": "Зробити основним",
   "mediaFile.audioCount": "Аудіо: {{count}}",
   "mediaFile.commentary": "Коментар",

@@ -9382,6 +9382,23 @@ const tr: LocaleDictionary = {
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
   "mediaFile.additional": "Ek",
+  "fileTags.missingMedium": "Orta sürüm eksik",
+  "fileTags.missingMediumDetail":
+    "Beklenen orta çözünürlük aralığında bir sürüm yok.",
+  "fileTags.lowQuality": "Düşük kalite",
+  "fileTags.lowQualityDetail": "Bu dosyanın kalitesi beklenen düzeyin altında.",
+  "fileTags.nonstandardCodec": "Standart dışı kodek",
+  "fileTags.nonstandardCodecDetail":
+    "Bu dosya, beklenen kümenin dışında bir kodek kullanıyor.",
+  "fileTags.subtitledOnly": "Yalnızca altyazılı",
+  "fileTags.subtitledOnlyDetail":
+    "Bu dosyada Portekizce altyazı var ancak Portekizce ses yok.",
+  "fileTags.unknownLanguage": "Bilinmeyen dil",
+  "fileTags.unknownLanguageDetail": "Bu dosyanın dili belirlenemedi.",
+  "fileTags.episodeSegments": "Ardışık olmayan bölümler",
+  "fileTags.episodeSegmentsDetail":
+    "Bu dosyanın ardışık olmayan bölümler içerdiği doğrulandı.",
+  "fileTags.readOnly": "Salt okunur",
   "mediaFile.makePrimary": "Birincil yap",
   "mediaFile.audioCount": "{{count}} ses",
   "mediaFile.commentary": "Yorum",

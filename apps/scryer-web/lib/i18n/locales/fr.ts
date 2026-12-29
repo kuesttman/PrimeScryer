@@ -9662,6 +9662,25 @@ const fr: LocaleDictionary = {
     "Impossible d'actualiser les scores. Vérifiez votre sélection et vos permissions.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Supplémentaire",
+  "fileTags.missingMedium": "Version moyenne manquante",
+  "fileTags.missingMediumDetail":
+    "Aucune version n’est disponible dans la plage de résolution moyenne attendue.",
+  "fileTags.lowQuality": "Qualité faible",
+  "fileTags.lowQualityDetail":
+    "Ce fichier est en dessous du niveau de qualité attendu.",
+  "fileTags.nonstandardCodec": "Codec atypique",
+  "fileTags.nonstandardCodecDetail":
+    "Ce fichier utilise un codec en dehors de la liste attendue.",
+  "fileTags.subtitledOnly": "Sous-titré uniquement",
+  "fileTags.subtitledOnlyDetail":
+    "Ce fichier contient des sous-titres en portugais, mais aucune piste audio dans cette langue.",
+  "fileTags.unknownLanguage": "Langue inconnue",
+  "fileTags.unknownLanguageDetail":
+    "La langue de ce fichier n’a pas été identifiée.",
+  "fileTags.episodeSegments": "Épisodes non consécutifs",
+  "fileTags.episodeSegmentsDetail":
+    "Il a été confirmé que ce fichier contient des épisodes non consécutifs.",
+  "fileTags.readOnly": "Lecture seule",
   "mediaFile.makePrimary": "Définir comme principal",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Commentaire",

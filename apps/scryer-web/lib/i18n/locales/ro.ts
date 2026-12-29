@@ -9721,6 +9721,25 @@ const ro: LocaleDictionary = {
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Suplimentar",
+  "fileTags.missingMedium": "Lipsește versiunea medie",
+  "fileTags.missingMediumDetail":
+    "Nu există nicio versiune în intervalul mediu de rezoluție așteptat.",
+  "fileTags.lowQuality": "Calitate scăzută",
+  "fileTags.lowQualityDetail":
+    "Calitatea acestui fișier este sub nivelul așteptat.",
+  "fileTags.nonstandardCodec": "Codec atipic",
+  "fileTags.nonstandardCodecDetail":
+    "Acest fișier folosește un codec din afara listei așteptate.",
+  "fileTags.subtitledOnly": "Doar cu subtitrări",
+  "fileTags.subtitledOnlyDetail":
+    "Fișierul are subtitrări în portugheză, dar nu are pistă audio în această limbă.",
+  "fileTags.unknownLanguage": "Limbă necunoscută",
+  "fileTags.unknownLanguageDetail":
+    "Limba acestui fișier nu a fost identificată.",
+  "fileTags.episodeSegments": "Episoade neconsecutive",
+  "fileTags.episodeSegmentsDetail":
+    "S-a confirmat că acest fișier conține episoade neconsecutive.",
+  "fileTags.readOnly": "Doar în citire",
   "mediaFile.makePrimary": "Fă principal",
   "mediaFile.audioCount": "Audio: {{count}}",
   "mediaFile.commentary": "Comentariu",

@@ -657,6 +657,11 @@ export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tm
   }
 }`;
 
+const FILE_PANEL_TAG_FIELDS = `
+      tags {
+        definition { id code name color symbol readOnly }
+      }`;
+
 const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     id
     name
@@ -740,7 +745,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     certificationLabel
     ratings {${TITLE_RATING_SUMMARY_FIELDS}
     }${TITLE_CAST_CREDIT_SELECTION}
-    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}
+    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}${FILE_PANEL_TAG_FIELDS}
     }`;
 
 const SERIES_SIDE_PANEL_TITLE_FIELDS = `
@@ -1302,7 +1307,7 @@ export const titleMediaFilesQuery = `query TitleMediaFiles($id: ID!) {
 export const movieEntityDetailQuery = `query MovieEntityDetail($titleId: ID!, $movieId: ID!) {
   title(id: $titleId) {
     id
-    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}
+    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}${FILE_PANEL_TAG_FIELDS}
     }
   }
   movieEntity(titleId: $titleId, id: $movieId) {
@@ -1327,7 +1332,7 @@ export const episodeSidePanelDetailQuery = `query EpisodeSidePanelDetail($titleI
       state
       primaryQualityLabel
     }
-    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}
+    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}${FILE_PANEL_TAG_FIELDS}
     }
   }
 }`;

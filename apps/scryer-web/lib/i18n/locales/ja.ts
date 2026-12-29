@@ -9506,6 +9506,23 @@ const ja: LocaleDictionary = {
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
   "mediaFile.additional": "追加",
+  "fileTags.missingMedium": "中解像度版なし",
+  "fileTags.missingMediumDetail":
+    "想定される中解像度の範囲に該当するバージョンがありません。",
+  "fileTags.lowQuality": "低品質",
+  "fileTags.lowQualityDetail": "このファイルは想定される品質を下回っています。",
+  "fileTags.nonstandardCodec": "規格外コーデック",
+  "fileTags.nonstandardCodecDetail":
+    "このファイルは想定外のコーデックを使用しています。",
+  "fileTags.subtitledOnly": "字幕版のみ",
+  "fileTags.subtitledOnlyDetail":
+    "このファイルにはポルトガル語の字幕はありますが、ポルトガル語の音声はありません。",
+  "fileTags.unknownLanguage": "言語不明",
+  "fileTags.unknownLanguageDetail": "このファイルの言語は特定されていません。",
+  "fileTags.episodeSegments": "連続しないエピソード",
+  "fileTags.episodeSegmentsDetail":
+    "このファイルに連続しないエピソードが含まれていることが確認されました。",
+  "fileTags.readOnly": "読み取り専用",
   "mediaFile.makePrimary": "プライマリにする",
   "mediaFile.audioCount": "{{count}}音声",
   "mediaFile.commentary": "コメンタリー",

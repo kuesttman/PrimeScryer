@@ -9279,6 +9279,23 @@ const ko: LocaleDictionary = {
     "점수를 새로 고칠 수 없습니다. 선택 항목과 권한을 확인하세요.",
   "mediaFile.primary": "기본",
   "mediaFile.additional": "추가",
+  "fileTags.missingMedium": "중간 해상도 없음",
+  "fileTags.missingMediumDetail":
+    "예상한 중간 해상도 범위에 해당하는 버전이 없습니다.",
+  "fileTags.lowQuality": "낮은 품질",
+  "fileTags.lowQualityDetail": "이 파일의 품질이 예상 수준보다 낮습니다.",
+  "fileTags.nonstandardCodec": "비표준 코덱",
+  "fileTags.nonstandardCodecDetail":
+    "이 파일은 예상 범위를 벗어난 코덱을 사용합니다.",
+  "fileTags.subtitledOnly": "자막판만 있음",
+  "fileTags.subtitledOnlyDetail":
+    "이 파일에는 포르투갈어 자막만 있고 포르투갈어 음성은 없습니다.",
+  "fileTags.unknownLanguage": "언어 미확인",
+  "fileTags.unknownLanguageDetail": "이 파일의 언어가 확인되지 않았습니다.",
+  "fileTags.episodeSegments": "연속되지 않는 에피소드",
+  "fileTags.episodeSegmentsDetail":
+    "이 파일에 연속되지 않는 에피소드가 포함된 것으로 확인되었습니다.",
+  "fileTags.readOnly": "읽기 전용",
   "mediaFile.makePrimary": "기본으로 설정",
   "mediaFile.audioCount": "{{count}}개 오디오",
   "mediaFile.commentary": "코멘터리",

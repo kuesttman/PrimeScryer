@@ -9634,6 +9634,24 @@ const es: LocaleDictionary = {
     "No se pudieron actualizar las puntuaciones. Revisa tu selección y tus permisos.",
   "mediaFile.primary": "Principal",
   "mediaFile.additional": "Adicional",
+  "fileTags.missingMedium": "Falta versión media",
+  "fileTags.missingMediumDetail":
+    "No hay ninguna versión en el intervalo intermedio de resolución esperado.",
+  "fileTags.lowQuality": "Baja calidad",
+  "fileTags.lowQualityDetail": "Este archivo no alcanza la calidad esperada.",
+  "fileTags.nonstandardCodec": "Códec atípico",
+  "fileTags.nonstandardCodecDetail":
+    "Este archivo usa un códec fuera del conjunto esperado.",
+  "fileTags.subtitledOnly": "Solo con subtítulos",
+  "fileTags.subtitledOnlyDetail":
+    "Este archivo solo tiene subtítulos en portugués, sin audio en ese idioma.",
+  "fileTags.unknownLanguage": "Idioma desconocido",
+  "fileTags.unknownLanguageDetail":
+    "No se ha identificado el idioma de este archivo.",
+  "fileTags.episodeSegments": "Episodios no consecutivos",
+  "fileTags.episodeSegmentsDetail":
+    "Se ha confirmado que este archivo contiene episodios no consecutivos.",
+  "fileTags.readOnly": "Solo lectura",
   "mediaFile.makePrimary": "Hacer principal",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Comentarios",

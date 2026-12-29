@@ -318,6 +318,7 @@ export type EpisodeMediaFile = {
   episodeId: string | null;
   seriesMovieLinkIds: string[];
   role: string;
+  tags?: readonly import("@/lib/types/file-tags").FileTagAssignment[] | null;
   filePath: string;
   sizeBytes: number;
   qualityLabel: string | null;

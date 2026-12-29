@@ -467,12 +467,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             subscriptionType { fields { name } }
             types { name kind }
           }
+          fileTagDefinition: __type(name: "FileTagDefinitionPayload") {
+            fields { name type { kind ofType { name } } }
+          }
         }
         "#,
         json!({}),
     )
     .await;
     assert_no_errors(&body);
+    // This payload field does not change type or root field counts.
+    let file_tag_fields = body["data"]["fileTagDefinition"]["fields"]
+        .as_array()
+        .expect("file tag definition fields");
+    assert!(file_tag_fields.iter().any(|field| {
+        field["name"] == "readOnly"
+            && field["type"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["name"] == "Boolean"
+    }));
 
     let query_field_count = body["data"]["__schema"]["queryType"]["fields"]
         .as_array()

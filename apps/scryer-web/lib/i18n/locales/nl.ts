@@ -9506,6 +9506,25 @@ const nl: LocaleDictionary = {
     "Kan scores niet vernieuwen. Controleer je selectie en rechten.",
   "mediaFile.primary": "Primair",
   "mediaFile.additional": "Extra",
+  "fileTags.missingMedium": "Middenversie ontbreekt",
+  "fileTags.missingMediumDetail":
+    "Er is geen versie binnen het verwachte middelste resolutiebereik beschikbaar.",
+  "fileTags.lowQuality": "Lage kwaliteit",
+  "fileTags.lowQualityDetail":
+    "Dit bestand heeft een lagere kwaliteit dan verwacht.",
+  "fileTags.nonstandardCodec": "Afwijkende codec",
+  "fileTags.nonstandardCodecDetail":
+    "Dit bestand gebruikt een codec die buiten de verwachte selectie valt.",
+  "fileTags.subtitledOnly": "Alleen met ondertitels",
+  "fileTags.subtitledOnlyDetail":
+    "Dit bestand heeft Portugese ondertitels, maar geen Portugees geluidsspoor.",
+  "fileTags.unknownLanguage": "Onbekende taal",
+  "fileTags.unknownLanguageDetail":
+    "De taal van dit bestand is niet vastgesteld.",
+  "fileTags.episodeSegments": "Niet-opeenvolgende afleveringen",
+  "fileTags.episodeSegmentsDetail":
+    "Er is bevestigd dat dit bestand afleveringen bevat die niet op elkaar volgen.",
+  "fileTags.readOnly": "Alleen-lezen",
   "mediaFile.makePrimary": "Primair maken",
   "mediaFile.audioCount": "{{count}} audio",
   "mediaFile.commentary": "Commentaar",
