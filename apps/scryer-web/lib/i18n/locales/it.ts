@@ -17768,7 +17768,21 @@ const it: LocaleDictionary = {
     "Alcuni gruppi non sono selezionabili.",
   "intake.refusal.execCrossDrive": "La destinazione è su un altro Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifica la radice della libreria per pubblicare.",
+    "Verifica le cartelle radice delle librerie prima di continuare.",
+  "intake.refusal.execBindingRootNotFound":
+    "La cartella radice della libreria non è stata trovata.",
+  "intake.refusal.execBindingTarget":
+    "Scegli una cartella o dichiara che la radice della libreria è fuori da questa unità.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Ci sono troppo pochi file catalogati per verificare la radice della libreria.",
+  "intake.refusal.execBindingSampleMismatch":
+    "I file catalogati non corrispondono alla cartella di Drive selezionata.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Nell’unità sono stati trovati file catalogati di questa radice della libreria.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Inserisci un percorso relativo su Drive esterno al cestino.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Non è stato possibile individuare il cestino personalizzato nell’unità.",
   "intake.refusal.execDestinationMissing":
     "Impossibile individuare la cartella di destinazione.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17777,7 +17791,7 @@ const it: LocaleDictionary = {
     "L’origine o la destinazione si sovrappone a un’area protetta.",
   "intake.refusal.execDriveRead": "Impossibile verificare i dati di Drive.",
   "intake.refusal.execEntryArchiveAncestor":
-    "La cartella di ingresso comprende Downloads/Descartados.",
+    "La cartella di ingresso include l’area di archiviazione.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "La copia nel catalogo non ha un ID file verificato su Drive.",
   "intake.refusal.execReviewFailed":

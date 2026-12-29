@@ -6,6 +6,7 @@ use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::drive_connections::{DriveConnections, SecretText};
 use scryer_application::intake::{
     InventoryState,
+    archive_scope::SetLibraryDriveBinding,
     execution::{Approval, Command, Control},
     execution_review::{Request, Selection},
     identification::GroupResolution,
@@ -17,9 +18,10 @@ use scryer_interface_core::require_app_permission;
 use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::types::{
     DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveOAuthSecret,
-    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeExecutionApprovalMode,
-    IntakeExecutionPayload, IntakeExecutionPreviewPayload, IntakeProfilePayload, Long,
-    ResolveIntakeGroupInput, StartIntakeIdentificationInput, StartIntakePreviewInput,
+    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeDiscardPathPayload,
+    IntakeExecutionApprovalMode, IntakeExecutionPayload, IntakeExecutionPreviewPayload,
+    IntakeLibraryDriveBindingPayload, IntakeProfilePayload, Long, ResolveIntakeGroupInput,
+    StartIntakeIdentificationInput, StartIntakePreviewInput,
 };
 
 /// Google Drive connection changes.
@@ -416,6 +418,52 @@ impl DriveConnectionMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(true)
+    }
+
+    /// Validates and saves the archive path for a connected shared drive.
+    async fn set_intake_discard_path(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+        #[graphql(desc = "The archive path relative to the shared drive root.")] path: String,
+        #[graphql(desc = "The archive path version last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeDiscardPathPayload> {
+        let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .set_intake_discard_path(&actor, &drive_id, expected_version.0, &path)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Verifies and saves a library root binding using a bounded catalog sample and Drive reads.
+    async fn set_intake_library_drive_binding(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+        #[graphql(desc = "The local library root ID.")] library_root_id: ID,
+        #[graphql(desc = "The version last read, or zero to create a binding.")]
+        expected_version: Long,
+        #[graphql(desc = "The Drive folder ID when binding the root to a folder.")]
+        folder_id: Option<ID>,
+        #[graphql(desc = "Whether the operator declares the root outside this drive.")]
+        outside_drive: bool,
+    ) -> GqlResult<IntakeLibraryDriveBindingPayload> {
+        let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .set_intake_library_drive_binding(
+                &actor,
+                SetLibraryDriveBinding {
+                    drive_id: drive_id.0,
+                    root_id: library_root_id.0,
+                    folder_id: folder_id.map(|id| id.0),
+                    outside_drive,
+                    expected_version: expected_version.0,
+                },
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Prepares a paginated execution review using only Drive reads.

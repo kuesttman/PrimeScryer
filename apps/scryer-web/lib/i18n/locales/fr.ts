@@ -17889,7 +17889,21 @@ const fr: LocaleDictionary = {
   "intake.refusal.execCrossDrive":
     "La destination se trouve sur un autre Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Vérifiez la racine de la bibliothèque pour publier.",
+    "Vérifiez les dossiers racine des bibliothèques avant de continuer.",
+  "intake.refusal.execBindingRootNotFound":
+    "Le dossier racine de la bibliothèque est introuvable.",
+  "intake.refusal.execBindingTarget":
+    "Choisissez un dossier ou indiquez que la racine de la bibliothèque se trouve en dehors de ce lecteur.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Il y a trop peu de fichiers catalogués pour vérifier la racine de la bibliothèque.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Les fichiers catalogués ne correspondent pas au dossier Drive sélectionné.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Le lecteur contient des fichiers catalogués de cette racine de bibliothèque.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Saisissez un chemin relatif sur Drive en dehors de la corbeille.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "La corbeille personnalisée est introuvable sur le lecteur.",
   "intake.refusal.execDestinationMissing":
     "Le dossier de destination est introuvable.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17899,7 +17913,7 @@ const fr: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Les données de Drive n’ont pas pu être vérifiées.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Le dossier d’entrée contient Downloads/Descartados.",
+    "Le dossier d’entrée contient la zone d’archivage.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "La copie du catalogue n’a pas d’identifiant de fichier Drive vérifié.",
   "intake.refusal.execReviewFailed":

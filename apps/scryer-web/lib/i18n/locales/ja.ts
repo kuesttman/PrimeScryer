@@ -17520,8 +17520,16 @@ const ja: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "現在の選択を更新してください。",
   "intake.refusal.execSelectionIneligible": "選択できないグループがあります。",
   "intake.refusal.execCrossDrive": "保存先は別のドライブにあります。",
-  "intake.refusal.execRootBindingRequired":
-    "公開するにはライブラリのルートを確認してください。",
+  "intake.refusal.execRootBindingRequired": "続行する前にライブラリのルートフォルダを確認してください。",
+  "intake.refusal.execBindingRootNotFound": "ライブラリのルートフォルダが見つかりませんでした。",
+  "intake.refusal.execBindingTarget": "フォルダを選ぶか、ライブラリのルートがこのドライブの外にあることを指定してください。",
+  "intake.refusal.execBindingSampleInsufficient": "ライブラリのルートを検証するためのカタログ登録済みファイルが不足しています。",
+  "intake.refusal.execBindingSampleMismatch": "カタログ登録済みファイルが選択した Drive フォルダ内のファイルと一致しませんでした。",
+  "intake.refusal.execBindingPresentOnDrive": "このライブラリのルートにあるカタログ登録済みファイルがドライブ内に見つかりました。",
+  "intake.refusal.execDiscardPathInvalid":
+    "ゴミ箱の外にある Drive の相対パスを入力してください。",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "カスタムのゴミ箱の場所をドライブ上で確認できませんでした。",
   "intake.refusal.execDestinationMissing":
     "保存先フォルダを特定できませんでした。",
   "intake.refusal.execSurvivorUnsafe": "保持するコピーを確認できませんでした。",
@@ -17529,7 +17537,7 @@ const ja: LocaleDictionary = {
     "移動元または移動先が保護領域と重なっています。",
   "intake.refusal.execDriveRead": "ドライブの情報を確認できませんでした。",
   "intake.refusal.execEntryArchiveAncestor":
-    "取り込み元フォルダーに Downloads/Descartados が含まれています。",
+    "入力フォルダにアーカイブ領域が含まれています。",
   "intake.refusal.execCatalogSurvivorUnproved":
     "カタログ内のコピーには確認済みの Drive ファイル ID がありません。",
   "intake.refusal.execReviewFailed": "実行前レビューの準備に失敗しました。",

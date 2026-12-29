@@ -224,11 +224,12 @@ impl Execution {
                 .binding
                 .write_revision
                 .ok_or_else(|| refused(refusal::EXEC_WRITE_GRANT_CHANGED))?;
-            if page_authority.is_none() {
+            let first = page_authority.is_none();
+            if first {
                 let generation = self.dispatch_guard().await;
                 *page_authority = Some(PageAuthority {
                     generation: *generation,
-                    protected: authority(app, work, context).await?,
+                    protected: authority(app, drive, work, context).await?,
                     writer: drive
                         .write_client_with_revision(
                             &work.binding.account_id,
@@ -242,6 +243,18 @@ impl Execution {
                 .as_ref()
                 .ok_or_else(|| refused(refusal::EXEC_PERMISSION_CHANGED))?;
             let reader = drive.review_reader(&context.inventory).await?;
+            if first {
+                let scope = context
+                    .archive_scope
+                    .as_ref()
+                    .ok_or_else(|| refused(refusal::EXEC_REVIEW_STALE))?;
+                crate::intake::archive_scope::verify_live_folders(
+                    &reader,
+                    &context.inventory.source.drive_id,
+                    scope,
+                )
+                .await?;
+            }
             let (source, destination) =
                 archive_preflight(&reader, context, snapshot, &access.protected)
                     .await
@@ -256,6 +269,13 @@ impl Execution {
             // Root and account changes retire receipt holders at the transport.
             let generation = self.dispatch_guard().await;
             if *generation != access.generation {
+                if !drive
+                    .intake_execution_review()?
+                    .binding_current(context)
+                    .await?
+                {
+                    return Err(refused(refusal::EXEC_REVIEW_STALE));
+                }
                 return Err(refused(refusal::EXEC_PERMISSION_CHANGED));
             }
             let armed_at = drive.intake_now();
@@ -362,7 +382,7 @@ fn paused_as_not_applied(reason: &'static str) -> Change {
 }
 
 fn refused(code: &'static str) -> AppError {
-    refusal::refused(code, None, None)
+    refusal::execution_boundary(code)
 }
 
 fn before_dispatch(outcome: DriveWriteOutcome) -> AppError {
@@ -381,6 +401,7 @@ struct PageAuthority {
 
 async fn authority(
     app: &AppUseCase,
+    drive: &DriveConnections,
     work: &Work,
     context: &ReviewContext,
 ) -> AppResult<Vec<String>> {
@@ -409,8 +430,21 @@ async fn authority(
         &work.libraries,
     )
     .map_err(|_| denied())?;
+    let scope = context
+        .archive_scope
+        .as_ref()
+        .ok_or_else(|| refused(refusal::EXEC_REVIEW_STALE))?;
+    if !drive
+        .intake_execution_review()?
+        .binding_current(context)
+        .await?
+    {
+        return Err(refused(refusal::EXEC_REVIEW_STALE));
+    }
+    if !scope.complete {
+        return Err(refused(refusal::EXEC_ROOT_BINDING_REQUIRED));
+    }
     let disabled = app.disabled_facets().await?;
-    let mut protected = Vec::new();
     for route in &context.routes {
         if disabled.contains(&route.selection.kind.facet())
             || !access.libraries.iter().any(|library| {
@@ -423,22 +457,9 @@ async fn authority(
         {
             return Err(denied());
         }
-        if route.selection.drive_id == context.inventory.source.drive_id {
-            protected.push(route.drive_folder_id.clone());
-        }
     }
-    // Routes currently select a Drive connection root. They do not establish
-    // where any local library root is mounted in Drive. Never use directory
-    // names or a route's configured drive to infer the absence of a library.
-    if access
-        .libraries
-        .iter()
-        .any(|library| !library.roots.is_empty())
-    {
-        return Err(refused(refusal::EXEC_ROOT_BINDING_REQUIRED));
-    }
-    protected.sort_unstable();
-    Ok(protected)
+    app.ensure_intake_recycle_disjoint().await?;
+    Ok(scope.protected_folders.keys().cloned().collect())
 }
 
 async fn reconcile(drive: &DriveConnections, work: &Work, effect: &Effect) -> Change {
@@ -639,7 +660,7 @@ mod tests {
                 survivor: None, proposed_survivor: None,
             };
             let context = ReviewContext {
-                format: 1, routes: vec![],
+                format: 1, routes: vec![], archive_scope: None,
                 inventory: InventorySnapshot {
                     account_id: "account".into(), credential_revision: 1, rules: vec![],
                     source: InventorySource { drive_id: "d".into(), root_id: "d".into(),

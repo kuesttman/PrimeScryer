@@ -17780,7 +17780,21 @@ const de: LocaleDictionary = {
     "Einige Gruppen können nicht ausgewählt werden.",
   "intake.refusal.execCrossDrive": "Das Ziel liegt auf einem anderen Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Bestätige den Bibliotheksstammordner zur Veröffentlichung.",
+    "Überprüfe die Stammordner der Bibliotheken, um fortzufahren.",
+  "intake.refusal.execBindingRootNotFound":
+    "Der Stammordner der Bibliothek wurde nicht gefunden.",
+  "intake.refusal.execBindingTarget":
+    "Wähle einen Ordner oder gib an, dass der Stammordner der Bibliothek außerhalb dieses Laufwerks liegt.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Es gibt zu wenige katalogisierte Dateien, um den Stammordner der Bibliothek zu überprüfen.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Die katalogisierten Dateien stimmten nicht mit dem ausgewählten Drive-Ordner überein.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Auf dem Laufwerk wurden katalogisierte Dateien aus diesem Bibliotheksstammordner gefunden.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Gib einen relativen Drive-Pfad außerhalb des Papierkorbs ein.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Der benutzerdefinierte Papierkorb konnte auf dem Laufwerk nicht gefunden werden.",
   "intake.refusal.execDestinationMissing":
     "Der Zielordner konnte nicht ermittelt werden.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17790,7 +17804,7 @@ const de: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Die Daten aus Drive konnten nicht bestätigt werden.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Der Eingangsordner umfasst Downloads/Descartados.",
+    "Der Eingangsordner enthält den Archivbereich.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Für die Katalogkopie gibt es keine verifizierte Drive-Datei-ID.",
   "intake.refusal.execReviewFailed":

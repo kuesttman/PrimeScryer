@@ -17919,7 +17919,20 @@ const el: LocaleDictionary = {
     "Ορισμένες ομάδες δεν μπορούν να επιλεγούν.",
   "intake.refusal.execCrossDrive": "Ο προορισμός βρίσκεται σε άλλο Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Επαληθεύστε τη ρίζα της βιβλιοθήκης για δημοσίευση.",
+    "Επαληθεύστε τους ριζικούς φακέλους των βιβλιοθηκών πριν συνεχίσετε.",
+  "intake.refusal.execBindingRootNotFound": "Ο ριζικός φάκελος της βιβλιοθήκης δεν βρέθηκε.",
+  "intake.refusal.execBindingTarget":
+    "Επιλέξτε έναν φάκελο ή δηλώστε ότι ο ριζικός φάκελος της βιβλιοθήκης βρίσκεται εκτός αυτής της μονάδας.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Τα καταχωρισμένα αρχεία δεν επαρκούν για την επαλήθευση του ριζικού φακέλου της βιβλιοθήκης.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Τα καταχωρισμένα αρχεία δεν αντιστοιχούν στον επιλεγμένο φάκελο στο Drive.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Στη μονάδα βρέθηκαν καταχωρισμένα αρχεία από αυτόν τον ριζικό φάκελο της βιβλιοθήκης.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Εισαγάγετε μια σχετική διαδρομή στο Drive εκτός του κάδου ανακύκλωσης.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Ο προσαρμοσμένος κάδος ανακύκλωσης δεν εντοπίστηκε στη μονάδα.",
   "intake.refusal.execDestinationMissing":
     "Δεν ήταν δυνατός ο εντοπισμός του φακέλου προορισμού.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17929,7 +17942,7 @@ const el: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Δεν ήταν δυνατή η επαλήθευση των δεδομένων του Drive.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Ο φάκελος εισόδου περιλαμβάνει το Downloads/Descartados.",
+    "Ο φάκελος εισόδου περιλαμβάνει την περιοχή αρχειοθέτησης.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Το αντίγραφο στον κατάλογο δεν έχει επαληθευμένο αναγνωριστικό αρχείου στο Drive.",
   "intake.refusal.execReviewFailed":

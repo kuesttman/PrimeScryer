@@ -17545,7 +17545,20 @@ const nb: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Noen grupper kan ikke velges.",
   "intake.refusal.execCrossDrive": "Målet ligger på en annen Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Bekreft bibliotekets rotmappe for å publisere.",
+    "Bekreft rotmappene til bibliotekene før du fortsetter.",
+  "intake.refusal.execBindingRootNotFound": "Fant ikke rotmappen til biblioteket.",
+  "intake.refusal.execBindingTarget":
+    "Velg en mappe, eller oppgi at rotmappen til biblioteket ligger utenfor denne stasjonen.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Det er for få katalogiserte filer til å bekrefte rotmappen til biblioteket.",
+  "intake.refusal.execBindingSampleMismatch":
+    "De katalogiserte filene samsvarte ikke med den valgte Drive-mappen.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Det ble funnet katalogiserte filer fra denne rotmappen på stasjonen.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Angi en relativ sti på Drive utenfor papirkurven.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Fant ikke den egendefinerte papirkurven på stasjonen.",
   "intake.refusal.execDestinationMissing": "Målmappen ble ikke funnet.",
   "intake.refusal.execSurvivorUnsafe": "Den bevarte kopien er ikke bekreftet.",
   "intake.refusal.execAreaOverlap":
@@ -17553,7 +17566,7 @@ const nb: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Opplysningene fra Drive kunne ikke bekreftes.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Inntaksmappen omfatter Downloads/Descartados.",
+    "Inntaksmappen inneholder arkivområdet.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Katalogkopien har ingen bekreftet Drive-fil-ID.",
   "intake.refusal.execReviewFailed":

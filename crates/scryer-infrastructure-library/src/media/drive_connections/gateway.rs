@@ -768,6 +768,29 @@ impl DriveGateway for GoogleDriveGateway {
         .map_err(|error| failed(&client, code(error)))
     }
 
+    async fn review_named(
+        &self,
+        credential: &DriveCredential,
+        drive_id: &str,
+        name: &str,
+        after: Option<&str>,
+        deadline: Instant,
+    ) -> DriveResult<FolderPage> {
+        let client = self.client(credential)?;
+        tokio::time::timeout_at(
+            deadline,
+            client.list_drive_name_page(
+                drive_id,
+                name,
+                after,
+                scryer_application::intake::INVENTORY_PAGE,
+            ),
+        )
+        .await
+        .map_err(|_| refusal::UNAVAILABLE)?
+        .map_err(|error| failed(&client, code(error)))
+    }
+
     async fn check_intake_anchor(
         &self,
         credential: &DriveCredential,

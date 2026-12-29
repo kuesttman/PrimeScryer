@@ -15776,13 +15776,22 @@ const zh_HK: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "請重新整理目前的選擇。",
   "intake.refusal.execSelectionIneligible": "部分群組無法選取。",
   "intake.refusal.execCrossDrive": "目的地位於其他雲端硬碟。",
-  "intake.refusal.execRootBindingRequired": "發佈前請驗證媒體庫根目錄。",
+  "intake.refusal.execRootBindingRequired": "請先驗證媒體庫的根資料夾，再繼續。",
+  "intake.refusal.execBindingRootNotFound": "找不到媒體庫的根資料夾。",
+  "intake.refusal.execBindingTarget": "請選擇一個資料夾，或聲明媒體庫的根資料夾不在此雲端硬碟內。",
+  "intake.refusal.execBindingSampleInsufficient": "已編目的檔案太少，無法驗證媒體庫的根資料夾。",
+  "intake.refusal.execBindingSampleMismatch": "已編目的檔案與所選 Google 雲端硬碟資料夾內的檔案不符。",
+  "intake.refusal.execBindingPresentOnDrive": "在雲端硬碟內找到此媒體庫根資料夾中已編目的檔案。",
+  "intake.refusal.execDiscardPathInvalid":
+    "請輸入雲端硬碟中位於資源回收筒之外的相對路徑。",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "無法在雲端硬碟內找出自訂資源回收筒的位置。",
   "intake.refusal.execDestinationMissing": "未能確定目的地資料夾。",
   "intake.refusal.execSurvivorUnsafe": "保留的副本尚未驗證。",
   "intake.refusal.execAreaOverlap": "來源或目的地與受保護的區域重疊。",
   "intake.refusal.execDriveRead": "未能驗證雲端硬碟的資料。",
   "intake.refusal.execEntryArchiveAncestor":
-    "入口資料夾包含 Downloads/Descartados。",
+    "入口資料夾包含封存區域。",
   "intake.refusal.execCatalogSurvivorUnproved":
     "目錄內的副本沒有經驗證的 Google Drive 檔案 ID。",
   "intake.refusal.execReviewFailed": "未能準備執行審核。",

@@ -337,6 +337,20 @@ impl DriveClient {
             .await
     }
 
+    /// Searches an entire shared drive for a literal file name, excluding trash.
+    pub async fn list_drive_name_page(
+        &self,
+        drive_id: &str,
+        name: &str,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        let escaped = name.replace('\\', "\\\\").replace('\'', "\\'");
+        let query = format!("name = '{escaped}' and trashed = false");
+        self.search_page(&query, Some(drive_id), page_token, page_size)
+            .await
+    }
+
     /// One page of the folders directly inside a folder, by name.
     pub async fn list_child_folders_page(
         &self,

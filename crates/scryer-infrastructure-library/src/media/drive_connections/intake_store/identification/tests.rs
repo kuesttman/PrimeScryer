@@ -3568,6 +3568,192 @@ async fn explain_execution_journal(datastore: &StoreDatastore) {
 
 on_both_engines_with_catalog!(execution_start_is_explicit_and_idempotent);
 
+on_both_engines_with_catalog!(
+    archive_scope_requires_all_roots_and_invalidates_approved_reviews,
+    archive_discard_path_expires_reviews_and_rejects_stale_writes,
+);
+
+async fn archive_discard_path_expires_reviews_and_rejects_stale_writes(harness: &Harness) {
+    use scryer_application::intake::archive_scope::ArchiveRepository;
+    use scryer_application::intake::execution_review::ReviewRepository;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let connection = store.archive_drive("drive").await.unwrap();
+        assert_eq!(connection.discard.path, "Downloads/Descartados");
+        assert_eq!(connection.discard.version, 1);
+        for root in store.binding_page(&connection, "", 100).await.unwrap() {
+            store
+                .save_library_drive_binding(connection.clone(), root, None)
+                .await
+                .unwrap();
+        }
+        let batch = execution_review_plan(store, "discard-version", &[], true, "drive").await;
+        let review = fixture.start(&batch, "discard-version-review", now).await;
+        let context = ReviewRepository::get(store, "owner", &review.id, now)
+            .await
+            .unwrap()
+            .context
+            .unwrap();
+        let scope = context.archive_scope.clone().unwrap();
+        assert!(scope.complete);
+        assert!(store.binding_current(&context).await.unwrap());
+
+        let updated = store
+            .save_discard_path(
+                connection.clone(),
+                scope.clone(),
+                vec![],
+                "Downloads/Rejected".into(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(updated.version, 2);
+        assert!(!store.binding_current(&context).await.unwrap());
+        let stale = store
+            .save_discard_path(connection, scope, vec![], "Downloads/Overwritten".into())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            stale.validation_reason(),
+            Some(refusal::EXEC_VERSION_CHANGED)
+        );
+        assert_eq!(store.archive_drive("drive").await.unwrap().discard, updated);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+    })
+    .await
+    .expect("discard path version fixture finishes");
+}
+
+async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harness: &Harness) {
+    use scryer_application::intake::archive_scope::ArchiveRepository;
+    use scryer_application::intake::execution::{Approval, Mode, Repository, RunState};
+    use scryer_application::intake::execution_review::ReviewRepository;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let insert_root = |id: &'static str, path: &'static str| async move {
+            SqlRuntime::execute_write(
+                &harness.datastore,
+                "test_insert_intake_archive_root",
+                "INSERT INTO library_roots
+                    (id, library_id, path, normalized_path, is_default, created_at, updated_at)
+                 VALUES ({}, 'movie_default_library', {}, {}, {}, {}, {})",
+                vec![
+                    text(id),
+                    text(path),
+                    text(path),
+                    SqlArg::Bool(false),
+                    store.time(now),
+                    store.time(now),
+                ],
+            )
+            .await
+            .unwrap();
+        };
+        let connection = store.archive_drive("drive").await.unwrap();
+        for seeded in store.binding_page(&connection, "", 100).await.unwrap() {
+            store
+                .save_library_drive_binding(connection.clone(), seeded, None)
+                .await
+                .unwrap();
+        }
+        insert_root("scope-root-a", "/fixtures/scope").await;
+        let root = store
+            .library_drive_binding(&connection, "scope-root-a")
+            .await
+            .unwrap();
+        assert_eq!((root.version, root.verified), (0, false));
+
+        let missing = ready_approval_review(&fixture, "missing-library-binding", now).await;
+        let missing = ReviewRepository::get(store, "owner", &missing.id, now)
+            .await
+            .unwrap();
+        assert!(
+            !missing
+                .context
+                .as_ref()
+                .unwrap()
+                .archive_scope
+                .as_ref()
+                .unwrap()
+                .complete
+        );
+
+        let saved = store
+            .save_library_drive_binding(connection.clone(), root.clone(), None)
+            .await
+            .unwrap();
+        assert_eq!((saved.version, saved.verified), (1, true));
+        let conflict = store
+            .save_library_drive_binding(connection.clone(), root, None)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            conflict.validation_reason(),
+            Some(refusal::EXEC_VERSION_CHANGED)
+        );
+        assert!(
+            !store
+                .binding_current(&missing.context.unwrap())
+                .await
+                .unwrap()
+        );
+
+        let review = ready_approval_review(&fixture, "proved-library-binding", now).await;
+        let mut execution = store
+            .seal(
+                "owner",
+                &Approval {
+                    preview_id: review.id,
+                    expected_plan_version: review.plan_version,
+                    expected_selection_version: review.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "approve-with-scope".into(),
+                },
+                &["library".into()],
+                now,
+            )
+            .await
+            .unwrap();
+        while execution.state == RunState::Copying {
+            execution = store.copy_page("owner", &execution.id, now).await.unwrap();
+        }
+        assert_eq!(execution.state, RunState::Approved);
+        let approved =
+            ReviewRepository::get(store, "owner", execution.review_id.as_ref().unwrap(), now)
+                .await
+                .unwrap()
+                .context
+                .unwrap();
+        assert!(approved.archive_scope.as_ref().unwrap().complete);
+        assert!(store.binding_current(&approved).await.unwrap());
+        insert_root("scope-root-b", "/fixtures/second").await;
+        assert!(!store.binding_current(&approved).await.unwrap());
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+
+        let page = store
+            .binding_page(&connection, "scope-root-a", 1)
+            .await
+            .unwrap();
+        assert_eq!(page[0].root_id, "scope-root-b");
+        assert_eq!((page[0].version, page[0].verified), (0, false));
+        assert_eq!(
+            store
+                .library_drive_binding(&connection, "scope-root-a")
+                .await
+                .unwrap(),
+            saved
+        );
+    })
+    .await
+    .expect("archive scope fixture finishes");
+}
+
 async fn execution_start_is_explicit_and_idempotent(harness: &Harness) {
     use scryer_application::intake::execution::{
         Approval, Command, Control, Mode, Repository, RunState,

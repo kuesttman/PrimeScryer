@@ -8,12 +8,12 @@ use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
     CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload,
     DriveRootDiagnosticPayload, DriveRootPayload, DriveSharedDrivePagePayload, IntakeBatchPayload,
-    IntakeExecutionCountPayload, IntakeExecutionEffectsPayload, IntakeExecutionGroupsPayload,
-    IntakeExecutionHistoryPayload, IntakeExecutionItemsPayload, IntakeExecutionPayload,
-    IntakeExecutionPreviewPayload, IntakeFilterRuleInput, IntakeFilterTarget,
-    IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakePlanCountPayload,
-    IntakePlanGroupsPayload, IntakePlanItemsPayload, IntakePlanStatusPayload,
-    IntakeProfilesPayload, Long,
+    IntakeDiscardPathPayload, IntakeExecutionCountPayload, IntakeExecutionEffectsPayload,
+    IntakeExecutionGroupsPayload, IntakeExecutionHistoryPayload, IntakeExecutionItemsPayload,
+    IntakeExecutionPayload, IntakeExecutionPreviewPayload, IntakeFilterRuleInput,
+    IntakeFilterTarget, IntakeInventoryDecision, IntakeInventoryItemsPayload,
+    IntakeLibraryDriveBindingsPayload, IntakePlanCountPayload, IntakePlanGroupsPayload,
+    IntakePlanItemsPayload, IntakePlanStatusPayload, IntakeProfilesPayload, Long,
 };
 
 /// Google Drive connections.
@@ -314,6 +314,41 @@ impl DriveConnectionQueries {
                 &actor,
                 &batch_id,
                 &group_id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Reads the archive path and version for a connected shared drive.
+    async fn intake_discard_path(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+    ) -> GqlResult<IntakeDiscardPathPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .intake_discard_path(&actor, &drive_id)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Lists library roots and their binding states for a connected drive. Defaults to 50 and allows at most 100.
+    async fn intake_library_drive_bindings(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+        #[graphql(desc = "The cursor from the previous page.")] after: Option<String>,
+        #[graphql(desc = "The maximum number of library roots to return.")] first: Option<i32>,
+    ) -> GqlResult<IntakeLibraryDriveBindingsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .intake_library_drive_bindings(
+                &actor,
+                &drive_id,
                 after.as_deref(),
                 u32::try_from(first.unwrap_or(50)).unwrap_or(0),
             )

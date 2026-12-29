@@ -515,6 +515,11 @@ impl DriveRepository for DriveConnectionStore {
                     // An error, so that clearing the old mark is rolled back.
                     return Err(refusal::refused(refusal::ACCOUNT_NOT_FOUND));
                 }
+                tx.execute(
+                    "UPDATE ps_drive_roots SET archive_scope_id = {}",
+                    &[SqlArg::Text(uuid::Uuid::new_v4().to_string())],
+                )
+                .await?;
                 Ok(AccountWrite::Done)
             })
         })
@@ -647,11 +652,13 @@ impl DriveRepository for DriveConnectionStore {
                 let postgres = is_postgres_tx(tx);
                 tx.execute(
                     "INSERT INTO ps_drive_roots (drive_id, drive_name, folder_id, folder_name,
-                        created_at, updated_at)
-                     VALUES ({}, {}, {}, {}, {}, {})
+                        created_at, updated_at, archive_scope_id)
+                     VALUES ({}, {}, {}, {}, {}, {}, {})
                      ON CONFLICT (drive_id) DO UPDATE SET drive_name = excluded.drive_name,
                         folder_id = excluded.folder_id, folder_name = excluded.folder_name,
-                        updated_at = excluded.updated_at",
+                        updated_at = excluded.updated_at,
+                        archive_scope_id = CASE WHEN ps_drive_roots.folder_id = excluded.folder_id
+                            THEN ps_drive_roots.archive_scope_id ELSE excluded.archive_scope_id END",
                     &[
                         SqlArg::Text(root.drive_id),
                         SqlArg::Text(root.drive_name),
@@ -659,6 +666,7 @@ impl DriveRepository for DriveConnectionStore {
                         SqlArg::Text(root.folder_name),
                         time_arg(postgres, now),
                         time_arg(postgres, now),
+                        SqlArg::Text(uuid::Uuid::new_v4().to_string()),
                     ],
                 )
                 .await?;

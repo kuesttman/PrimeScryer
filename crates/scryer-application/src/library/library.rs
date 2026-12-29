@@ -881,12 +881,14 @@ impl AppUseCase {
             created_at: now,
             updated_at: now,
         };
+        let dispatch = self.intake_dispatch_guard().await;
         let library = self
             .services
             .catalog
             .libraries
             .create(library, roots)
             .await?;
+        drop(dispatch);
         self.install_disk_volumes().await;
         // The badge filters pending imports by the library list it holds.
         self.refresh_navigation_badge_library_facts().await;
@@ -1023,12 +1025,14 @@ impl AppUseCase {
             self.delete_titles_under_removed_roots(actor, &existing, &dropped_root_ids)
                 .await?
         };
+        let dispatch = self.intake_dispatch_guard().await;
         let library = self
             .services
             .catalog
             .libraries
             .update(&existing.id, name.clone(), slug, roots)
             .await?;
+        drop(dispatch);
         if roots_were_provided {
             self.install_disk_volumes().await;
         }
@@ -1150,12 +1154,14 @@ impl AppUseCase {
             .delete_values_for_scope_id(&library.id)
             .await?;
 
+        let dispatch = self.intake_dispatch_guard().await;
         let deleted = self
             .services
             .catalog
             .libraries
             .delete_library(&library.id)
             .await?;
+        drop(dispatch);
         if deleted {
             self.install_disk_volumes().await;
             self.refresh_navigation_badge_library_facts().await;

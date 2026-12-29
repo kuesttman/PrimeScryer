@@ -17565,7 +17565,20 @@ const sv: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Vissa grupper kan inte väljas.",
   "intake.refusal.execCrossDrive": "Målet finns på en annan Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifiera bibliotekets rotmapp för att publicera.",
+    "Verifiera bibliotekens rotmappar innan du fortsätter.",
+  "intake.refusal.execBindingRootNotFound": "Bibliotekets rotmapp hittades inte.",
+  "intake.refusal.execBindingTarget":
+    "Välj en mapp eller ange att bibliotekets rotmapp ligger utanför den här enheten.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Det finns för få katalogiserade filer för att verifiera bibliotekets rotmapp.",
+  "intake.refusal.execBindingSampleMismatch":
+    "De katalogiserade filerna stämde inte överens med den valda Drive-mappen.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Katalogiserade filer från bibliotekets rotmapp hittades på enheten.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Ange en relativ sökväg på Drive utanför papperskorgen.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Den anpassade papperskorgen kunde inte hittas på enheten.",
   "intake.refusal.execDestinationMissing": "Målmappen kunde inte hittas.",
   "intake.refusal.execSurvivorUnsafe":
     "Kopian som ska bevaras är inte verifierad.",
@@ -17574,7 +17587,7 @@ const sv: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Uppgifterna från Drive kunde inte verifieras.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Inkommande mappen omfattar Downloads/Descartados.",
+    "Ingångsmappen innehåller arkivområdet.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Katalogkopian saknar ett verifierat fil-ID i Drive.",
   "intake.refusal.execReviewFailed":

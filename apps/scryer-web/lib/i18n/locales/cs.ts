@@ -17297,7 +17297,20 @@ const cs: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Některé skupiny nelze vybrat.",
   "intake.refusal.execCrossDrive": "Cíl je na jiném disku Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Před zveřejněním ověřte kořen knihovny.",
+    "Než budete pokračovat, ověřte kořenové složky knihoven.",
+  "intake.refusal.execBindingRootNotFound": "Kořenová složka knihovny nebyla nalezena.",
+  "intake.refusal.execBindingTarget":
+    "Vyberte složku nebo potvrďte, že kořenová složka knihovny není na tomto disku.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "V katalogu není dost souborů k ověření kořenové složky knihovny.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Soubory v katalogu neodpovídají vybrané složce na Disku.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Na disku byly nalezeny katalogizované soubory z této kořenové složky knihovny.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Zadejte relativní cestu na Disku mimo koš.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Vlastní koš se na disku nepodařilo najít.",
   "intake.refusal.execDestinationMissing":
     "Cílovou složku se nepodařilo určit.",
   "intake.refusal.execSurvivorUnsafe": "Zachovaná kopie nebyla ověřena.",
@@ -17305,7 +17318,7 @@ const cs: LocaleDictionary = {
     "Zdroj nebo cíl zasahuje do chráněné oblasti.",
   "intake.refusal.execDriveRead": "Údaje z Disku Google se nepodařilo ověřit.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Vstupní složka zahrnuje Downloads/Descartados.",
+    "Vstupní složka obsahuje oblast pro archivaci.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Kopie v katalogu nemá ověřené ID souboru na Disku.",
   "intake.refusal.execReviewFailed":

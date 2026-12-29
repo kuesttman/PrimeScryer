@@ -15753,13 +15753,22 @@ const zh_CN: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "请刷新当前选择。",
   "intake.refusal.execSelectionIneligible": "部分分组无法选择。",
   "intake.refusal.execCrossDrive": "目标位于其他云端硬盘。",
-  "intake.refusal.execRootBindingRequired": "发布前请验证媒体库根目录。",
+  "intake.refusal.execRootBindingRequired": "请先验证媒体库的根文件夹，再继续。",
+  "intake.refusal.execBindingRootNotFound": "找不到媒体库的根文件夹。",
+  "intake.refusal.execBindingTarget": "请选择一个文件夹，或声明媒体库的根文件夹不在此云端硬盘中。",
+  "intake.refusal.execBindingSampleInsufficient": "目录中的文件太少，无法验证媒体库的根文件夹。",
+  "intake.refusal.execBindingSampleMismatch": "目录中的文件与所选 Google 云端硬盘文件夹中的文件不匹配。",
+  "intake.refusal.execBindingPresentOnDrive": "在云端硬盘中找到了此媒体库根文件夹中已编目的文件。",
+  "intake.refusal.execDiscardPathInvalid":
+    "请输入云端硬盘中不在回收站内的相对路径。",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "无法在云端硬盘中定位自定义回收站。",
   "intake.refusal.execDestinationMissing": "无法确定目标文件夹。",
   "intake.refusal.execSurvivorUnsafe": "未验证保留的副本。",
   "intake.refusal.execAreaOverlap": "来源或目标与受保护区域重叠。",
   "intake.refusal.execDriveRead": "无法验证云端硬盘数据。",
   "intake.refusal.execEntryArchiveAncestor":
-    "入口文件夹包含 Downloads/Descartados。",
+    "入口文件夹包含归档区域。",
   "intake.refusal.execCatalogSurvivorUnproved":
     "目录中的副本没有已验证的云端硬盘文件 ID。",
   "intake.refusal.execReviewFailed": "无法准备执行审核。",

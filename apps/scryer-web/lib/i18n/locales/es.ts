@@ -17821,7 +17821,20 @@ const es: LocaleDictionary = {
     "Hay grupos que no se pueden seleccionar.",
   "intake.refusal.execCrossDrive": "El destino está en otra unidad de Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifica la raíz de la biblioteca para publicar.",
+    "Verifica las carpetas raíz de las bibliotecas antes de continuar.",
+  "intake.refusal.execBindingRootNotFound": "No se encontró la carpeta raíz de la biblioteca.",
+  "intake.refusal.execBindingTarget":
+    "Elige una carpeta o declara que la raíz de la biblioteca está fuera de esta unidad.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "No hay suficientes archivos catalogados para verificar la raíz de la biblioteca.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Los archivos catalogados no coincidieron con la carpeta de Drive seleccionada.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Se encontraron en la unidad archivos catalogados de esta raíz de la biblioteca.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Introduce una ruta relativa en Drive fuera de la papelera.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "No se pudo localizar la papelera personalizada en la unidad.",
   "intake.refusal.execDestinationMissing":
     "No se pudo localizar la carpeta de destino.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17831,7 +17844,7 @@ const es: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "No se pudieron verificar los datos de Drive.",
   "intake.refusal.execEntryArchiveAncestor":
-    "La carpeta de entrada incluye Downloads/Descartados.",
+    "La carpeta de entrada incluye la zona de archivo.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "La copia del catálogo no tiene un ID de archivo verificado en Drive.",
   "intake.refusal.execReviewFailed":

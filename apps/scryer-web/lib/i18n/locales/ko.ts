@@ -17092,14 +17092,22 @@ const ko: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "현재 선택을 새로 고치세요.",
   "intake.refusal.execSelectionIneligible": "일부 그룹을 선택할 수 없습니다.",
   "intake.refusal.execCrossDrive": "대상이 다른 드라이브에 있습니다.",
-  "intake.refusal.execRootBindingRequired":
-    "게시하려면 라이브러리 루트를 확인하세요.",
+  "intake.refusal.execRootBindingRequired": "계속하기 전에 라이브러리 루트 폴더를 확인하세요.",
+  "intake.refusal.execBindingRootNotFound": "라이브러리 루트 폴더를 찾을 수 없습니다.",
+  "intake.refusal.execBindingTarget": "폴더를 선택하거나 라이브러리 루트가 이 드라이브 외부에 있다고 지정하세요.",
+  "intake.refusal.execBindingSampleInsufficient": "라이브러리 루트를 확인할 카탈로그 등록 파일이 부족합니다.",
+  "intake.refusal.execBindingSampleMismatch": "카탈로그 등록 파일이 선택한 Drive 폴더의 파일과 일치하지 않습니다.",
+  "intake.refusal.execBindingPresentOnDrive": "이 라이브러리 루트의 카탈로그 등록 파일이 드라이브에서 발견되었습니다.",
+  "intake.refusal.execDiscardPathInvalid":
+    "휴지통 외부의 Drive 상대 경로를 입력하세요.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "드라이브에서 사용자 지정 휴지통 위치를 확인하지 못했습니다.",
   "intake.refusal.execDestinationMissing": "대상 폴더를 찾을 수 없습니다.",
   "intake.refusal.execSurvivorUnsafe": "보존할 사본을 확인하지 못했습니다.",
   "intake.refusal.execAreaOverlap": "원본 또는 대상이 보호 영역과 겹칩니다.",
   "intake.refusal.execDriveRead": "드라이브 정보를 확인하지 못했습니다.",
   "intake.refusal.execEntryArchiveAncestor":
-    "입력 폴더에 Downloads/Descartados가 포함되어 있습니다.",
+    "입력 폴더에 보관 영역이 포함되어 있습니다.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "카탈로그의 사본에 확인된 Drive 파일 ID가 없습니다.",
   "intake.refusal.execReviewFailed": "실행 검토를 준비하지 못했습니다.",

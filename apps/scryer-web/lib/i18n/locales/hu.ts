@@ -17561,14 +17561,27 @@ const hu: LocaleDictionary = {
     "Egyes csoportok nem jelölhetők ki.",
   "intake.refusal.execCrossDrive": "A cél egy másik Drive-on található.",
   "intake.refusal.execRootBindingRequired":
-    "A közzétételhez ellenőrizze a könyvtár gyökérmappáját.",
+    "A folytatás előtt ellenőrizd a könyvtárak gyökérmappáit.",
+  "intake.refusal.execBindingRootNotFound": "A könyvtár gyökérmappája nem található.",
+  "intake.refusal.execBindingTarget":
+    "Válassz egy mappát, vagy jelöld meg, hogy a könyvtár gyökérmappája nincs ezen a meghajtón.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Túl kevés katalogizált fájl van a könyvtár gyökérmappájának ellenőrzéséhez.",
+  "intake.refusal.execBindingSampleMismatch":
+    "A katalogizált fájlok nem egyeztek a kiválasztott Drive-mappával.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "A meghajtón megtalálhatók a könyvtár gyökérmappájának katalogizált fájljai.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Adj meg egy relatív Drive-útvonalat a lomtáron kívül.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Az egyéni lomtár nem található a meghajtón.",
   "intake.refusal.execDestinationMissing": "A célmappa nem található.",
   "intake.refusal.execSurvivorUnsafe": "A megmaradó másolat nincs ellenőrizve.",
   "intake.refusal.execAreaOverlap":
     "A forrás vagy a cél átfed egy védett területtel.",
   "intake.refusal.execDriveRead": "A Drive adatait nem sikerült ellenőrizni.",
   "intake.refusal.execEntryArchiveAncestor":
-    "A bemeneti mappa magában foglalja a Downloads/Descartados mappát.",
+    "A bemeneti mappa magában foglalja az archívum területét.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "A katalógusbeli másolatnak nincs ellenőrzött Drive-fájlazonosítója.",
   "intake.refusal.execReviewFailed":

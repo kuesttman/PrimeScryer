@@ -13589,6 +13589,20 @@ type IntakeBatchPayload {
 }
 
 """
+The configured archive path within a connected shared drive.
+"""
+type IntakeDiscardPathPayload {
+	"""
+	The path relative to the shared drive root.
+	"""
+	path: String!
+	"""
+	The version to pass back when saving the path.
+	"""
+	version: Long!
+}
+
+"""
 Proposed action for one file in an execution review.
 """
 enum IntakeExecutionAction {
@@ -14287,6 +14301,72 @@ type IntakeItemPayload {
 	Size when Drive reports it.
 	"""
 	sizeBytes: Long
+}
+
+"""
+The binding of one library root to the selected shared drive.
+"""
+type IntakeLibraryDriveBindingPayload {
+	"""
+	The library root ID.
+	"""
+	libraryRootId: ID!
+	"""
+	The library that owns the root.
+	"""
+	libraryId: ID!
+	"""
+	The local root path from the catalog.
+	"""
+	path: String!
+	"""
+	The chosen Drive folder, when the operator saved one.
+	"""
+	folderId: ID
+	"""
+	The current verification state.
+	"""
+	state: IntakeLibraryDriveBindingState!
+	"""
+	The version to pass back when saving, or zero for a missing binding.
+	"""
+	version: Long!
+}
+
+"""
+Whether a library root has been verified against a shared drive.
+"""
+enum IntakeLibraryDriveBindingState {
+	"""
+	There is no binding for this library root in the drive.
+	"""
+	MISSING
+	"""
+	A sample from the catalog matched files under the bound folder.
+	"""
+	FOLDER
+	"""
+	The catalog sample had no matching files in this drive.
+	"""
+	OUTSIDE_DRIVE
+	"""
+	The saved binding needs a new proof before it may authorize writes.
+	"""
+	REPROOF_REQUIRED
+}
+
+"""
+A page of library roots and their binding states.
+"""
+type IntakeLibraryDriveBindingsPayload {
+	"""
+	The library roots in this page, including any without a binding.
+	"""
+	items: [IntakeLibraryDriveBindingPayload!]!
+	"""
+	The cursor for the next page, if there is one.
+	"""
+	nextCursor: String
 }
 
 """
@@ -30773,6 +30853,48 @@ type MutationRoot {
 		input: ResolveIntakeGroupInput!
 	): Boolean!
 	"""
+	Validates and saves the archive path for a connected shared drive.
+	"""
+	setIntakeDiscardPath(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!,
+		"""
+		The archive path relative to the shared drive root.
+		"""
+		path: String!,
+		"""
+		The archive path version last read.
+		"""
+		expectedVersion: Long!
+	): IntakeDiscardPathPayload!
+	"""
+	Verifies and saves a library root binding using a bounded catalog sample and Drive reads.
+	"""
+	setIntakeLibraryDriveBinding(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!,
+		"""
+		The local library root ID.
+		"""
+		libraryRootId: ID!,
+		"""
+		The version last read, or zero to create a binding.
+		"""
+		expectedVersion: Long!,
+		"""
+		The Drive folder ID when binding the root to a folder.
+		"""
+		folderId: ID,
+		"""
+		Whether the operator declares the root outside this drive.
+		"""
+		outsideDrive: Boolean!
+	): IntakeLibraryDriveBindingPayload!
+	"""
 	Prepares a paginated execution review using only Drive reads.
 	"""
 	startIntakeExecutionPreview(
@@ -37713,6 +37835,32 @@ type QueryRoot {
 		"""
 		first: Int
 	): IntakePlanItemsPayload!
+	"""
+	Reads the archive path and version for a connected shared drive.
+	"""
+	intakeDiscardPath(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!
+	): IntakeDiscardPathPayload!
+	"""
+	Lists library roots and their binding states for a connected drive. Defaults to 50 and allows at most 100.
+	"""
+	intakeLibraryDriveBindings(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!,
+		"""
+		The cursor from the previous page.
+		"""
+		after: String,
+		"""
+		The maximum number of library roots to return.
+		"""
+		first: Int
+	): IntakeLibraryDriveBindingsPayload!
 	"""
 	State of the caller's execution review.
 	"""

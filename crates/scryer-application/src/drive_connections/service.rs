@@ -848,6 +848,15 @@ impl ReviewDrive for ReviewReader<'_> {
             .await;
         self.record_revocation(result).await
     }
+
+    async fn named(&self, drive: &str, name: &str, after: Option<&str>) -> DriveResult<FolderPage> {
+        let result = self
+            .drive
+            .gateway
+            .review_named(&self.credential, drive, name, after, self.deadline)
+            .await;
+        self.record_revocation(result).await
+    }
 }
 
 impl ReviewReader<'_> {

@@ -17472,7 +17472,20 @@ const fi: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Joitakin ryhmiä ei voi valita.",
   "intake.refusal.execCrossDrive": "Kohde on toisessa Drivessa.",
   "intake.refusal.execRootBindingRequired":
-    "Vahvista kirjaston juurikansio ennen julkaisua.",
+    "Vahvista kirjastojen juurikansiot ennen jatkamista.",
+  "intake.refusal.execBindingRootNotFound": "Kirjaston juurikansiota ei löytynyt.",
+  "intake.refusal.execBindingTarget":
+    "Valitse kansio tai ilmoita, ettei kirjaston juurikansio ole tässä asemassa.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Luetteloituja tiedostoja on liian vähän kirjaston juurikansion vahvistamiseen.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Luetteloidut tiedostot eivät vastanneet valittua Drive-kansiota.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Asemasta löytyi tämän kirjaston juurikansion luetteloituja tiedostoja.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Anna suhteellinen Drive-polku roskakorin ulkopuolelle.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Mukautettua roskakoria ei löydetty asemasta.",
   "intake.refusal.execDestinationMissing": "Kohdekansiota ei voitu määrittää.",
   "intake.refusal.execSurvivorUnsafe":
     "Säilytettävää kopiota ei ole vahvistettu.",
@@ -17480,7 +17493,7 @@ const fi: LocaleDictionary = {
     "Lähde tai kohde on päällekkäin suojatun alueen kanssa.",
   "intake.refusal.execDriveRead": "Driven tietoja ei voitu vahvistaa.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Saapuvien kansio sisältää kansion Downloads/Descartados.",
+    "Saapuvien kansio sisältää arkistoalueen.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Luettelossa olevan kopion Drive-tiedostotunnusta ei ole vahvistettu.",
   "intake.refusal.execReviewFailed":

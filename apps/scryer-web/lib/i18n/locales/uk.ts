@@ -17548,7 +17548,20 @@ const uk: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Деякі групи неможливо вибрати.",
   "intake.refusal.execCrossDrive": "Місце призначення на іншому Диску.",
   "intake.refusal.execRootBindingRequired":
-    "Підтвердьте кореневу папку бібліотеки для публікації.",
+    "Перш ніж продовжити, перевірте кореневі папки бібліотек.",
+  "intake.refusal.execBindingRootNotFound": "Кореневу папку бібліотеки не знайдено.",
+  "intake.refusal.execBindingTarget":
+    "Виберіть папку або вкажіть, що коренева папка бібліотеки розташована поза цим диском.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "У каталозі замало файлів для перевірки кореневої папки бібліотеки.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Файли з каталогу не збіглися з файлами у вибраній папці на Диску.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "На диску знайдено файли з каталогу, що належать цій кореневій папці бібліотеки.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Введіть відносний шлях на Диску поза кошиком.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Не вдалося визначити розташування власного кошика на диску.",
   "intake.refusal.execDestinationMissing":
     "Не вдалося визначити папку призначення.",
   "intake.refusal.execSurvivorUnsafe": "Копію, що залишиться, не перевірено.",
@@ -17556,7 +17569,7 @@ const uk: LocaleDictionary = {
     "Джерело або призначення перетинається із захищеною областю.",
   "intake.refusal.execDriveRead": "Не вдалося перевірити дані Диска.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Вхідна папка охоплює Downloads/Descartados.",
+    "Папка приймання містить область архіву.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Копія в каталозі не має підтвердженого ідентифікатора файлу на Диску.",
   "intake.refusal.execReviewFailed":

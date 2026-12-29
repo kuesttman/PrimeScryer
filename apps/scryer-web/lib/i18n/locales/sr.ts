@@ -17520,7 +17520,20 @@ const sr: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Neke grupe nije moguće izabrati.",
   "intake.refusal.execCrossDrive": "Odredište je na drugom disku.",
   "intake.refusal.execRootBindingRequired":
-    "Potvrdite korenu fasciklu biblioteke za objavljivanje.",
+    "Проверите коренске фасцикле библиотека пре него што наставите.",
+  "intake.refusal.execBindingRootNotFound": "Коренска фасцикла библиотеке није пронађена.",
+  "intake.refusal.execBindingTarget":
+    "Изаберите фасциклу или наведите да коренска фасцикла библиотеке није на овом диску.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Нема довољно каталогизованих датотека за проверу коренске фасцикле библиотеке.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Каталогизоване датотеке се не подударају са изабраном фасциклом на Диску.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "На диску су пронађене каталогизоване датотеке из ове коренске фасцикле библиотеке.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Унесите релативну путању на Диску изван корпе за отпатке.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Прилагођена корпа за отпатке није пронађена на диску.",
   "intake.refusal.execDestinationMissing": "Odredišna fascikla nije pronađena.",
   "intake.refusal.execSurvivorUnsafe": "Kopija koja ostaje nije potvrđena.",
   "intake.refusal.execAreaOverlap":
@@ -17528,7 +17541,7 @@ const sr: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Podatke sa Google diska nije bilo moguće proveriti.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Ulazna fascikla obuhvata Downloads/Descartados.",
+    "Улазна фасцикла обухвата област архиве.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Kopija iz kataloga nema potvrđen ID datoteke na Drive-u.",
   "intake.refusal.execReviewFailed":

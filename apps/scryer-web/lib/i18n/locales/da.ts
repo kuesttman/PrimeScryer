@@ -17507,7 +17507,20 @@ const da: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Nogle grupper kan ikke vælges.",
   "intake.refusal.execCrossDrive": "Destinationen ligger på et andet Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Bekræft bibliotekets rodmappe for at udgive.",
+    "Bekræft bibliotekernes rodmapper, før du fortsætter.",
+  "intake.refusal.execBindingRootNotFound": "Bibliotekets rodmappe blev ikke fundet.",
+  "intake.refusal.execBindingTarget":
+    "Vælg en mappe, eller angiv, at bibliotekets rodmappe ligger uden for dette drev.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Der er for få katalogiserede filer til at bekræfte bibliotekets rodmappe.",
+  "intake.refusal.execBindingSampleMismatch":
+    "De katalogiserede filer stemte ikke overens med den valgte Drive-mappe.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Der blev fundet katalogiserede filer fra bibliotekets rodmappe på drevet.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Angiv en relativ sti på Drive uden for papirkurven.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Den brugerdefinerede papirkurv kunne ikke findes på drevet.",
   "intake.refusal.execDestinationMissing":
     "Destinationsmappen kunne ikke findes.",
   "intake.refusal.execSurvivorUnsafe": "Den bevarede kopi er ikke bekræftet.",
@@ -17516,7 +17529,7 @@ const da: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Oplysningerne fra Drive kunne ikke bekræftes.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Indgangsmappen omfatter Downloads/Descartados.",
+    "Indgangsmappen omfatter arkivområdet.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Katalogkopien har intet verificeret Drive-fil-id.",
   "intake.refusal.execReviewFailed":

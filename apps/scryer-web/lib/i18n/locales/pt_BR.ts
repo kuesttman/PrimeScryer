@@ -17701,7 +17701,20 @@ const pt_BR: LocaleDictionary = {
     "Alguns grupos não podem ser selecionados.",
   "intake.refusal.execCrossDrive": "Destino em outro Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifique a raiz da biblioteca para publicar.",
+    "Verifique as raízes das bibliotecas antes de continuar.",
+  "intake.refusal.execBindingRootNotFound": "A raiz da biblioteca não foi encontrada.",
+  "intake.refusal.execBindingTarget":
+    "Escolha uma pasta ou declare que a raiz da biblioteca fica fora deste drive.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Há poucos arquivos catalogados para verificar a raiz da biblioteca.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Os arquivos catalogados não correspondem à pasta selecionada no Drive.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Foram encontrados no drive arquivos catalogados desta raiz da biblioteca.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Informe um caminho relativo no Drive fora da lixeira.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Não foi possível localizar a lixeira personalizada no drive.",
   "intake.refusal.execDestinationMissing":
     "A pasta de destino não pôde ser localizada.",
   "intake.refusal.execSurvivorUnsafe": "Cópia sobrevivente sem comprovação.",
@@ -17710,7 +17723,7 @@ const pt_BR: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Não foi possível verificar os dados do Drive.",
   "intake.refusal.execEntryArchiveAncestor":
-    "A pasta de entrada abrange Downloads/Descartados.",
+    "A pasta de entrada inclui a área de arquivamento.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "A cópia do catálogo não tem um ID de arquivo comprovado no Drive.",
   "intake.refusal.execReviewFailed": "Falha ao preparar a revisão executável.",

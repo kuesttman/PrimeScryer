@@ -17657,7 +17657,20 @@ const pl: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Niektórych grup nie można wybrać.",
   "intake.refusal.execCrossDrive": "Miejsce docelowe jest na innym Dysku.",
   "intake.refusal.execRootBindingRequired":
-    "Zweryfikuj folder główny biblioteki, aby opublikować.",
+    "Sprawdź katalogi główne bibliotek, zanim przejdziesz dalej.",
+  "intake.refusal.execBindingRootNotFound": "Nie znaleziono katalogu głównego biblioteki.",
+  "intake.refusal.execBindingTarget":
+    "Wybierz folder lub zadeklaruj, że katalog główny biblioteki znajduje się poza tym dyskiem.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Za mało skatalogowanych plików, aby zweryfikować katalog główny biblioteki.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Skatalogowane pliki nie odpowiadają wybranemu folderowi na Dysku.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Na dysku znaleziono skatalogowane pliki z tego katalogu głównego biblioteki.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Wprowadź ścieżkę względną na Dysku poza koszem.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Nie udało się ustalić położenia niestandardowego kosza na dysku.",
   "intake.refusal.execDestinationMissing":
     "Nie udało się ustalić folderu docelowego.",
   "intake.refusal.execSurvivorUnsafe": "Nie zweryfikowano zachowywanej kopii.",
@@ -17665,7 +17678,7 @@ const pl: LocaleDictionary = {
     "Źródło lub cel pokrywa się z chronionym obszarem.",
   "intake.refusal.execDriveRead": "Nie udało się zweryfikować danych z Dysku.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Folder wejściowy obejmuje Downloads/Descartados.",
+    "Folder wejściowy obejmuje obszar archiwum.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Kopia w katalogu nie ma zweryfikowanego identyfikatora pliku na Dysku.",
   "intake.refusal.execReviewFailed":

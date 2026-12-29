@@ -17681,7 +17681,20 @@ const ru: LocaleDictionary = {
   "intake.refusal.execCrossDrive":
     "Папка назначения находится на другом Диске.",
   "intake.refusal.execRootBindingRequired":
-    "Подтвердите корневую папку библиотеки для публикации.",
+    "Перед продолжением проверьте корневые папки библиотек.",
+  "intake.refusal.execBindingRootNotFound": "Корневая папка библиотеки не найдена.",
+  "intake.refusal.execBindingTarget":
+    "Выберите папку или укажите, что корневая папка библиотеки находится вне этого диска.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "В каталоге недостаточно файлов, чтобы проверить корневую папку библиотеки.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Файлы из каталога не совпали с файлами в выбранной папке на Диске.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "На диске найдены файлы из каталога, принадлежащие этой корневой папке библиотеки.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Введите относительный путь на Диске за пределами корзины.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Не удалось определить расположение пользовательской корзины на диске.",
   "intake.refusal.execDestinationMissing":
     "Не удалось определить папку назначения.",
   "intake.refusal.execSurvivorUnsafe": "Сохраняемая копия не проверена.",
@@ -17689,7 +17702,7 @@ const ru: LocaleDictionary = {
     "Источник или назначение пересекается с защищённой областью.",
   "intake.refusal.execDriveRead": "Не удалось проверить данные Диска.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Входная папка включает Downloads/Descartados.",
+    "Папка приёма включает область архива.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "У копии в каталоге нет подтверждённого идентификатора файла на Диске.",
   "intake.refusal.execReviewFailed":

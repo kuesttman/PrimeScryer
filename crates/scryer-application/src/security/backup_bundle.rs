@@ -569,6 +569,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_intake_library_drive_bindings",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_intake_profiles",
         classification: BackupTableClassification::Export,
     },
@@ -2457,6 +2461,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_drive_roots",
         references: &[],
         instants: &["created_at", "updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_intake_library_drive_bindings",
+        references: &["ps_drive_roots"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_intake_profiles",

@@ -17853,7 +17853,20 @@ const ro: LocaleDictionary = {
     "Unele grupuri nu pot fi selectate.",
   "intake.refusal.execCrossDrive": "Destinația este pe alt Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifică rădăcina bibliotecii pentru a publica.",
+    "Verifică rădăcinile bibliotecilor înainte de a continua.",
+  "intake.refusal.execBindingRootNotFound": "Folderul rădăcină al bibliotecii nu a fost găsit.",
+  "intake.refusal.execBindingTarget":
+    "Alege un folder sau declară că rădăcina bibliotecii se află în afara acestei unități.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Există prea puține fișiere catalogate pentru a verifica rădăcina bibliotecii.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Fișierele catalogate nu corespund folderului Drive selectat.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Pe unitate au fost găsite fișiere catalogate din această rădăcină a bibliotecii.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Introdu o cale relativă în Drive, în afara coșului de reciclare.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Coșul de reciclare personalizat nu a putut fi localizat pe unitate.",
   "intake.refusal.execDestinationMissing":
     "Folderul de destinație nu a putut fi identificat.",
   "intake.refusal.execSurvivorUnsafe": "Copia păstrată nu a fost verificată.",
@@ -17861,7 +17874,7 @@ const ro: LocaleDictionary = {
     "Sursa sau destinația se suprapune cu o zonă protejată.",
   "intake.refusal.execDriveRead": "Datele din Drive nu au putut fi verificate.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Dosarul de intrare include Downloads/Descartados.",
+    "Folderul de intrare include zona de arhivare.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Copia din catalog nu are un ID de fișier verificat în Drive.",
   "intake.refusal.execReviewFailed":

@@ -5,6 +5,7 @@ use scryer_application::drive_connections::refusal as drive_refusal;
 use scryer_application::intake::execution_review::*;
 use scryer_application::intake::identification::{PlanDecision, PlanGroup};
 
+use super::archive_scope;
 use super::*;
 
 const REVIEW: &str = "r.id, r.batch_id, r.inventory_revision, r.plan_version,
@@ -60,23 +61,32 @@ fn work(row: &SqlRow) -> AppResult<Work> {
     })
 }
 
-async fn binding_current(exec: SqlExec<'_, '_>, context: &ReviewContext) -> AppResult<bool> {
+async fn binding_current(mut exec: SqlExec<'_, '_>, context: &ReviewContext) -> AppResult<bool> {
     let snapshot = &context.inventory;
-    Ok(SqlRuntime::fetch_optional(
-        exec,
-        "SELECT a.id FROM ps_drive_accounts a JOIN ps_drive_roots d ON d.drive_id = {}
-         WHERE a.id = {} AND a.is_primary = 1 AND a.credential_revision = {}
-             AND (a.last_test_reason IS NULL OR a.last_test_reason <> {}) AND d.folder_id = {}",
-        &[
-            text(&snapshot.source.drive_id),
-            text(&snapshot.account_id),
-            SqlArg::I64(snapshot.credential_revision),
-            text(drive_refusal::OAUTH_REVOKED),
-            text(&snapshot.source.root_id),
-        ],
-    )
-    .await?
-    .is_some())
+    let connection = match &mut exec {
+        SqlExec::Target(target) => SqlExec::Target(*target),
+        SqlExec::Tx(tx) => SqlExec::Tx(tx),
+    };
+    let Some(drive) = archive_scope::connected_drive(connection, &snapshot.source.drive_id).await?
+    else {
+        return Ok(false);
+    };
+    if !matches_drive(snapshot, &drive) {
+        return Ok(false);
+    }
+    let Some(approved) = &context.archive_scope else {
+        return Ok(false);
+    };
+    Ok(archive_scope::snapshot(exec, &drive).await? == *approved)
+}
+
+fn matches_drive(
+    snapshot: &InventorySnapshot,
+    drive: &scryer_application::intake::archive_scope::ArchiveDrive,
+) -> bool {
+    drive.inventory.account_id == snapshot.account_id
+        && drive.inventory.credential_revision == snapshot.credential_revision
+        && drive.inventory.source.root_id == snapshot.source.root_id
 }
 
 pub(super) async fn check_binding(exec: SqlExec<'_, '_>, work: &mut Work) -> AppResult<()> {
@@ -143,9 +153,17 @@ impl ReviewRepository for IntakeStore {
                 ).await?.ok_or_else(|| refusal(refusal::PLAN_STATE))?;
                 if plan.i64("version")? != request.plan_version { return Err(refusal(refusal::PLAN_VERSION)); }
                 if plan.text("state")? != "READY" { return Err(refusal(refusal::PLAN_STATE)); }
-                let context = ReviewContext { format: 1, inventory: deserialize(&batch, "snapshot")?, routes: deserialize(&plan, "routes")? };
+                let inventory = deserialize::<InventorySnapshot>(&batch, "snapshot")?;
+                let routes = deserialize(&plan, "routes")?;
                 super::super::store::lock(tx).await?;
-                let current = binding_current(SqlExec::Tx(tx), &context).await?;
+                let drive = archive_scope::connected_drive(SqlExec::Tx(tx), &inventory.source.drive_id).await?;
+                let archive_scope = match drive {
+                    Some(drive) if matches_drive(&inventory, &drive) =>
+                        Some(archive_scope::snapshot(SqlExec::Tx(tx), &drive).await?),
+                    _ => None,
+                };
+                let current = archive_scope.is_some();
+                let context = ReviewContext { format: 1, inventory, routes, archive_scope };
                 let id = uuid::Uuid::new_v4().to_string();
                 let expires_at = now + PREVIEW_TTL;
                 let expiry = tx_time(tx, expires_at);
@@ -438,7 +456,7 @@ impl ReviewRepository for IntakeStore {
     }
 
     async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool> {
-        prune(self, now).await
+        Ok(prune(self, now).await? || self.prune_orphan_bindings().await?)
     }
 
     async fn groups(&self, id: &str, after: i64, first: u32) -> AppResult<Vec<Group>> {

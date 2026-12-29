@@ -98,8 +98,22 @@ pub const EXEC_SELECTION_STALE: &str = "INTAKE_EXEC_SELECTION_STALE";
 pub const EXEC_SELECTION_INELIGIBLE: &str = "INTAKE_EXEC_SELECTION_INELIGIBLE";
 /// The source and destination use different drives.
 pub const EXEC_CROSS_DRIVE: &str = "INTAKE_EXEC_CROSS_DRIVE";
-/// The destination folder needs a verified library root binding.
+/// The archive scope needs verified library root bindings.
 pub const EXEC_ROOT_BINDING_REQUIRED: &str = "INTAKE_EXEC_ROOT_BINDING_REQUIRED";
+/// The selected library root does not exist.
+pub const EXEC_BINDING_ROOT_NOT_FOUND: &str = "INTAKE_EXEC_BINDING_ROOT_NOT_FOUND";
+/// The binding must explicitly choose a folder or declare the root outside this drive.
+pub const EXEC_BINDING_TARGET: &str = "INTAKE_EXEC_BINDING_TARGET";
+/// There are too few cataloged files to verify the binding.
+pub const EXEC_BINDING_SAMPLE_INSUFFICIENT: &str = "INTAKE_EXEC_BINDING_SAMPLE_INSUFFICIENT";
+/// The catalog sample did not match the proposed Drive folder.
+pub const EXEC_BINDING_SAMPLE_MISMATCH: &str = "INTAKE_EXEC_BINDING_SAMPLE_MISMATCH";
+/// At least one catalog sample matched a file in the shared drive.
+pub const EXEC_BINDING_PRESENT_ON_DRIVE: &str = "INTAKE_EXEC_BINDING_PRESENT_ON_DRIVE";
+/// The archive path has a forbidden or invalid component.
+pub const EXEC_DISCARD_PATH_INVALID: &str = "INTAKE_EXEC_DISCARD_PATH_INVALID";
+/// The local custom recycle bin cannot be located by Drive ID.
+pub const EXEC_DISCARD_RECYCLE_UNPROVED: &str = "INTAKE_EXEC_DISCARD_RECYCLE_UNPROVED";
 /// The destination has no resolvable existing anchor.
 pub const EXEC_DESTINATION_MISSING: &str = "INTAKE_EXEC_DESTINATION_MISSING";
 /// A distinct, live and stationary equal file could not be proved.
@@ -156,6 +170,34 @@ pub const EXEC_PAUSE_REQUESTED: &str = "INTAKE_EXEC_PAUSE_REQUESTED";
 pub const EXEC_CANCEL_REQUESTED: &str = "INTAKE_EXEC_CANCEL_REQUESTED";
 
 pub const ALL: &[(&str, &str)] = &[
+    (
+        EXEC_DISCARD_PATH_INVALID,
+        "Enter a relative Drive path outside the recycle bin.",
+    ),
+    (
+        EXEC_DISCARD_RECYCLE_UNPROVED,
+        "The custom recycle bin could not be located on the drive.",
+    ),
+    (
+        EXEC_BINDING_ROOT_NOT_FOUND,
+        "The library root was not found.",
+    ),
+    (
+        EXEC_BINDING_TARGET,
+        "Choose a folder or declare the library root outside this drive.",
+    ),
+    (
+        EXEC_BINDING_SAMPLE_INSUFFICIENT,
+        "There are too few cataloged files to verify the library root.",
+    ),
+    (
+        EXEC_BINDING_SAMPLE_MISMATCH,
+        "The cataloged files did not match the selected Drive folder.",
+    ),
+    (
+        EXEC_BINDING_PRESENT_ON_DRIVE,
+        "Cataloged files from this library root were found in the drive.",
+    ),
     (EXEC_VERSION_CHANGED, "The execution version has changed."),
     (
         EXEC_STATE,
@@ -239,7 +281,7 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (
         EXEC_ROOT_BINDING_REQUIRED,
-        "Publication requires a verified library root.",
+        "Verify the library roots before continuing.",
     ),
     (
         EXEC_DESTINATION_MISSING,
@@ -256,7 +298,7 @@ pub const ALL: &[(&str, &str)] = &[
     (EXEC_DRIVE_READ, "The Drive evidence could not be verified."),
     (
         EXEC_ENTRY_ARCHIVE_ANCESTOR,
-        "The entry folder includes Downloads/Descartados.",
+        "The entry folder includes the archive area.",
     ),
     (
         EXEC_CATALOG_SURVIVOR_UNPROVED,
@@ -412,11 +454,36 @@ pub fn refused(
     AppError::validation_refused_with_facts(code, message(code), facts)
 }
 
+pub(super) fn execution_boundary(code: &'static str) -> AppError {
+    if let Some((_, sentence)) = ALL.iter().find(|(known, _)| *known == code) {
+        AppError::validation_refused(code, *sentence)
+    } else {
+        crate::drive_connections::refusal::refused(code)
+    }
+}
+
 pub fn execution_already_approved(id: String) -> AppError {
     AppError::validation_refused_with_facts(
         EXEC_ALREADY_APPROVED,
         message(EXEC_ALREADY_APPROVED),
         vec![RefusalFact::new("executionId", id)],
+    )
+}
+
+pub(super) fn binding_proof(
+    code: &'static str,
+    sampled: usize,
+    matched: usize,
+    minimum: usize,
+) -> AppError {
+    AppError::validation_refused_with_facts(
+        code,
+        message(code),
+        vec![
+            RefusalFact::new("sampleCount", sampled.to_string()),
+            RefusalFact::new("matchedCount", matched.to_string()),
+            RefusalFact::new("minimumSampleCount", minimum.to_string()),
+        ],
     )
 }
 

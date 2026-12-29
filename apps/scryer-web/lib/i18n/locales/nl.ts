@@ -17612,7 +17612,20 @@ const nl: LocaleDictionary = {
     "Sommige groepen kunnen niet worden geselecteerd.",
   "intake.refusal.execCrossDrive": "De bestemming staat op een andere Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifieer de bibliotheekhoofdmap om te publiceren.",
+    "Controleer de hoofdmappen van de bibliotheken voordat je doorgaat.",
+  "intake.refusal.execBindingRootNotFound": "De hoofdmap van de bibliotheek is niet gevonden.",
+  "intake.refusal.execBindingTarget":
+    "Kies een map of geef aan dat de hoofdmap van de bibliotheek buiten deze schijf ligt.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Er zijn te weinig gecatalogiseerde bestanden om de hoofdmap van de bibliotheek te controleren.",
+  "intake.refusal.execBindingSampleMismatch":
+    "De gecatalogiseerde bestanden kwamen niet overeen met de geselecteerde Drive-map.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Op de schijf zijn gecatalogiseerde bestanden uit deze hoofdmap van de bibliotheek gevonden.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Voer een relatief Drive-pad buiten de prullenbak in.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "De aangepaste prullenbak kon niet worden gevonden op de schijf.",
   "intake.refusal.execDestinationMissing":
     "De bestemmingsmap kon niet worden bepaald.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17622,7 +17635,7 @@ const nl: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "De gegevens van Drive konden niet worden geverifieerd.",
   "intake.refusal.execEntryArchiveAncestor":
-    "De invoermap omvat Downloads/Descartados.",
+    "De invoermap bevat het archiefgebied.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "De cataloguskopie heeft geen geverifieerde Drive-bestands-ID.",
   "intake.refusal.execReviewFailed":

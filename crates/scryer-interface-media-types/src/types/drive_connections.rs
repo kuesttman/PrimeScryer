@@ -10,11 +10,105 @@ use scryer_application::drive_connections::{
     DriveRoot, DriveRootCapabilities, DriveRootDiagnostic, KeyUploadOutcome, OAuthStart,
     SharedDriveSummary, SharedDrives,
 };
+use scryer_application::intake::{
+    InventoryList,
+    archive_scope::{DiscardPath, LibraryDriveBinding},
+};
 
 use super::Long;
 
 /// How much of a key id identifies it on screen.
 const KEY_ID_SHOWN: usize = 8;
+
+/// The configured archive path within a connected shared drive.
+#[derive(SimpleObject)]
+pub struct IntakeDiscardPathPayload {
+    /// The path relative to the shared drive root.
+    pub path: String,
+    /// The version to pass back when saving the path.
+    pub version: Long,
+}
+
+impl From<DiscardPath> for IntakeDiscardPathPayload {
+    fn from(value: DiscardPath) -> Self {
+        Self {
+            path: value.path,
+            version: Long(value.version),
+        }
+    }
+}
+
+/// Whether a library root has been verified against a shared drive.
+#[derive(Clone, Copy, PartialEq, Eq, Enum)]
+pub enum IntakeLibraryDriveBindingState {
+    /// There is no binding for this library root in the drive.
+    Missing,
+    /// A sample from the catalog matched files under the bound folder.
+    Folder,
+    /// The catalog sample had no matching files in this drive.
+    OutsideDrive,
+    /// The saved binding needs a new proof before it may authorize writes.
+    ReproofRequired,
+}
+
+/// The binding of one library root to the selected shared drive.
+#[derive(SimpleObject)]
+pub struct IntakeLibraryDriveBindingPayload {
+    /// The library root ID.
+    pub library_root_id: ID,
+    /// The library that owns the root.
+    pub library_id: ID,
+    /// The local root path from the catalog.
+    pub path: String,
+    /// The chosen Drive folder, when the operator saved one.
+    pub folder_id: Option<ID>,
+    /// The current verification state.
+    pub state: IntakeLibraryDriveBindingState,
+    /// The version to pass back when saving, or zero for a missing binding.
+    pub version: Long,
+}
+
+impl From<LibraryDriveBinding> for IntakeLibraryDriveBindingPayload {
+    fn from(binding: LibraryDriveBinding) -> Self {
+        use IntakeLibraryDriveBindingState::*;
+        let state = match (
+            binding.version,
+            binding.verified,
+            binding.folder_id.is_some(),
+        ) {
+            (0, _, _) => Missing,
+            (_, false, _) => ReproofRequired,
+            (_, true, true) => Folder,
+            (_, true, false) => OutsideDrive,
+        };
+        Self {
+            library_root_id: ID(binding.root_id),
+            library_id: ID(binding.library_id),
+            path: binding.path,
+            folder_id: binding.folder_id.map(ID),
+            state,
+            version: Long(binding.version),
+        }
+    }
+}
+
+/// A page of library roots and their binding states.
+#[derive(SimpleObject)]
+pub struct IntakeLibraryDriveBindingsPayload {
+    /// The library roots in this page, including any without a binding.
+    pub items: Vec<IntakeLibraryDriveBindingPayload>,
+    /// The cursor for the next page, if there is one.
+    pub next_cursor: Option<String>,
+}
+
+impl From<InventoryList<LibraryDriveBinding>> for IntakeLibraryDriveBindingsPayload {
+    fn from(page: InventoryList<LibraryDriveBinding>) -> Self {
+        Self {
+            items: page.items.into_iter().map(Into::into).collect(),
+            next_cursor: page.next_cursor,
+        }
+    }
+}
 
 /// How an account is connected.
 #[derive(Clone, Copy, PartialEq, Eq, Enum)]

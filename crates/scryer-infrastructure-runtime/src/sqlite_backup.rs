@@ -285,6 +285,21 @@ async fn restore_bundle_parts_into_sqlite_pool(
             }
         }
 
+        if row_counts.contains_key("ps_intake_library_drive_bindings")
+            || table_set.preserves("ps_intake_library_drive_bindings")
+        {
+            sqlx::query(
+                "UPDATE ps_intake_library_drive_bindings SET verified = 0 WHERE verified = 1",
+            )
+            .execute(&mut *conn)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to invalidate restored library bindings: {error}"
+                ))
+            })?;
+        }
+
         if row_counts.contains_key("ps_intake_exec_runs") {
             // Imported journals can attest what was recorded in the backup.
             // They cannot authorize a new write after restoration.

@@ -1,5 +1,170 @@
 use super::*;
 
+#[tokio::test]
+async fn discard_path_is_resolved_by_id_and_refuses_protected_areas() {
+    use super::super::discard_path::{parse_discard_path, prove_discard_path};
+
+    let path = parse_discard_path("Downloads/Quarentena/Descartados").unwrap();
+    for invalid in [
+        "/Downloads/Descartados",
+        "Downloads/../Descartados",
+        "Downloads/.scryer-recycle",
+        "Downloads//Descartados",
+    ] {
+        assert_eq!(
+            parse_discard_path(invalid).unwrap_err().validation_reason(),
+            Some(refusal::EXEC_DISCARD_PATH_INVALID)
+        );
+    }
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let drive = FakeDrive {
+            files: vec![
+                item("drive", "", "Shared", true),
+                item("downloads", "drive", "Downloads", true),
+                item("quarantine", "downloads", "Quarentena", true),
+                item("entry", "downloads", "Incoming", true),
+                item("archive", "quarantine", "Descartados", true),
+                item("library", "archive", "Filmes", true),
+            ],
+            calls: Default::default(),
+            item_error: None,
+            list_error: None,
+            long_listing: false,
+        };
+        assert!(
+            prove_discard_path(&drive, "drive", "downloads", &path, &[], &["entry".into()])
+                .await
+                .is_ok()
+        );
+        for (libraries, entries) in [
+            (vec!["library".into()], vec![]),
+            (vec!["quarantine".into()], vec![]),
+            (vec![], vec!["quarantine".into()]),
+            (vec![], vec!["library".into()]),
+        ] {
+            let error =
+                prove_discard_path(&drive, "drive", "downloads", &path, &libraries, &entries)
+                    .await
+                    .unwrap_err();
+            assert_eq!(error.validation_reason(), Some(refusal::EXEC_AREA_OVERLAP));
+        }
+        assert_eq!(drive.files[4].parents, ["quarantine"]);
+        assert_eq!(drive.files[5].parents, ["archive"]);
+        assert!(
+            drive
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|(verb, _)| matches!(*verb, "GET" | "LIST"))
+        );
+    })
+    .await
+    .expect("discard path proof fixture finishes");
+}
+
+#[tokio::test]
+async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
+    use super::super::archive_scope::{
+        ArchiveScope, CatalogSample, prove_binding, verify_live_folders,
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        let mut drive = FakeDrive {
+            files: vec![
+                item("drive", "", "Shared", true),
+                item("library", "drive", "Library", true),
+                item("show", "library", "Show", true),
+                item("a", "show", "A.mkv", false),
+                item("b", "show", "B.mkv", false),
+                item("neighbor", "drive", "B.mkv", false),
+            ],
+            calls: Default::default(),
+            item_error: None,
+            list_error: None,
+            long_listing: false,
+        };
+        let samples = [
+            CatalogSample {
+                path: "Show/A.mkv".into(),
+                size: 10,
+            },
+            CatalogSample {
+                path: "Show/B.mkv".into(),
+                size: 10,
+            },
+        ];
+        let proved = prove_binding(&drive, "drive", Some("library"), &samples)
+            .await
+            .unwrap()
+            .unwrap();
+        for (folder, sample, reason) in [
+            (
+                Some("library"),
+                &samples[..1],
+                refusal::EXEC_BINDING_SAMPLE_INSUFFICIENT,
+            ),
+            (
+                Some("drive"),
+                &samples[..],
+                refusal::EXEC_BINDING_SAMPLE_MISMATCH,
+            ),
+            (None, &samples[..], refusal::EXEC_BINDING_PRESENT_ON_DRIVE),
+        ] {
+            let error = prove_binding(&drive, "drive", folder, sample)
+                .await
+                .unwrap_err();
+            assert_eq!(error.validation_reason(), Some(reason));
+        }
+        assert_eq!(
+            drive
+                .files
+                .iter()
+                .map(|file| (file.id.as_str(), file.parents[0].as_str()))
+                .collect::<Vec<_>>(),
+            [
+                ("drive", ""),
+                ("library", "drive"),
+                ("show", "library"),
+                ("a", "show"),
+                ("b", "show"),
+                ("neighbor", "drive")
+            ]
+        );
+        let scope = ArchiveScope {
+            fingerprint: "fixture".into(),
+            complete: true,
+            protected_folders: [(proved.id, proved.ancestry)].into(),
+            discard: Default::default(),
+        };
+        verify_live_folders(&drive, "drive", &scope).await.unwrap();
+        drive.item_error = Some(("library", drive_refusal::UNAVAILABLE));
+        let unavailable = verify_live_folders(&drive, "drive", &scope)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            unavailable.validation_reason(),
+            Some(drive_refusal::UNAVAILABLE)
+        );
+        drive.item_error = None;
+        drive.files[1].name = "Relocated library".into();
+        let moved = verify_live_folders(&drive, "drive", &scope)
+            .await
+            .unwrap_err();
+        assert_eq!(moved.validation_reason(), Some(refusal::EXEC_REVIEW_STALE));
+        assert!(
+            drive
+                .calls
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|(verb, _)| matches!(*verb, "GET" | "LIST" | "SEARCH"))
+        );
+    })
+    .await
+    .expect("binding proof fixture finishes");
+}
+
 fn item(id: &str, parent: &str, name: &str, folder: bool) -> DriveItem {
     serde_json::from_value(serde_json::json!({
         "id": id, "parents": [parent], "name": name, "driveId": "drive",
@@ -19,6 +184,19 @@ struct FakeDrive {
 
 #[async_trait]
 impl ReviewDrive for FakeDrive {
+    async fn named(&self, drive: &str, name: &str, after: Option<&str>) -> DriveResult<FolderPage> {
+        assert!(after.is_none());
+        self.calls.lock().unwrap().push(("SEARCH", name.into()));
+        serde_json::from_value(serde_json::json!({"files": self.files.iter()
+            .filter(|file| file.drive_id.as_deref() == Some(drive) && file.name == name)
+            .map(|file| serde_json::json!({
+                "id": file.id, "name": file.name, "parents": file.parents,
+                "driveId": file.drive_id, "mimeType": file.mime_type,
+            })).collect::<Vec<_>>()
+        }))
+        .map_err(|_| drive_refusal::LISTING_INCOMPLETE)
+    }
+
     async fn item(&self, id: &str) -> DriveResult<DriveItem> {
         self.calls.lock().unwrap().push(("GET", id.into()));
         if let Some((target, code)) = self.item_error
@@ -92,6 +270,7 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
                 rules: vec![],
             },
             routes: vec![],
+            archive_scope: None,
         };
         let snapshot = Snapshot {
             format: 1,
@@ -210,6 +389,7 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
                 rules: vec![],
             },
             routes: vec![],
+            archive_scope: None,
         };
         let mut candidate = Candidate {
             group: PlanGroup {
@@ -241,9 +421,10 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
             candidate: &Candidate,
         ) -> Result<Snapshot, Block> {
             let mut snapshot = Snapshot::new(candidate);
-            let (segments, survivor) = archive_inputs(candidate)?;
+            let (segments, survivor) = archive_inputs(context, candidate)?;
             inspect(
-                &mut Reads::new(drive, context),
+                &mut Reads::new(drive, &context.inventory.source.drive_id),
+                context,
                 candidate,
                 &mut snapshot,
                 &segments,
@@ -323,7 +504,9 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
             refusal::EXEC_AREA_OVERLAP
         );
         drive.files[2].parents = vec!["downloads".into()];
-        drive.files.retain(|row| !matches!(row.id.as_str(), "title1" | "title2"));
+        drive
+            .files
+            .retain(|row| !matches!(row.id.as_str(), "title1" | "title2"));
         let mut overlapping = context.clone();
         overlapping.inventory.source.folder_id = "downloads".into();
         assert_eq!(
@@ -380,31 +563,42 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
             refusal::EXEC_SURVIVOR_UNSAFE
         );
         let mut published_context = context.clone();
-        published_context.routes.push(serde_json::from_value(serde_json::json!({
-            "selection": {"kind": "Series", "library_id": "lib", "root_id": "lib-root", "drive_id": "drive"},
-            "root_path": "/fixtures/library",
-            "drive_folder_id": "published",
-            "naming": {
-                "template": "{title} {episode_code}", "folder_template": "{title}",
-                "season_template": "Season {season}", "specials_template": "Specials",
-                "colon_replacement": "remove", "missing_metadata": "skip"
-            }
-        })).unwrap());
-        let copy = review(&drive, &published_context, &candidate).await.unwrap().survivor.unwrap();
+        published_context.archive_scope = Some(super::super::archive_scope::ArchiveScope {
+            fingerprint: "fixture".into(),
+            complete: true,
+            protected_folders: [("published".into(), "fixture".into())].into(),
+            discard: Default::default(),
+        });
+        let copy = review(&drive, &published_context, &candidate)
+            .await
+            .unwrap()
+            .survivor
+            .unwrap();
         assert_eq!(copy.path, "Library/Title/B.mkv");
-        drive.files.iter_mut().find(|row| row.id == "published").unwrap().parents = vec!["archive".into()];
+        drive
+            .files
+            .iter_mut()
+            .find(|row| row.id == "published")
+            .unwrap()
+            .parents = vec!["archive".into()];
         assert_eq!(
-            review(&drive, &published_context, &candidate).await.unwrap_err().0,
+            review(&drive, &published_context, &candidate)
+                .await
+                .unwrap_err()
+                .0,
             refusal::EXEC_SURVIVOR_UNSAFE
         );
 
-
         drive.long_listing = true;
         drive.calls.lock().unwrap().clear();
-        let mut reads = Reads::new(&drive, &context);
+        let mut reads = Reads::new(&drive, &context.inventory.source.drive_id);
         for _ in 0..2 {
             assert_eq!(
-                reads.child(&drive.files[0], DOWNLOADS).await.unwrap_err().0,
+                reads
+                    .child(&drive.files[0], "Downloads")
+                    .await
+                    .unwrap_err()
+                    .0,
                 refusal::EXEC_DRIVE_READ
             );
         }

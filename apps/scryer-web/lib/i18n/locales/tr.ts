@@ -17240,14 +17240,27 @@ const tr: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Bazı gruplar seçilemiyor.",
   "intake.refusal.execCrossDrive": "Hedef başka bir Drive’da.",
   "intake.refusal.execRootBindingRequired":
-    "Yayımlamak için kitaplığın kök klasörünü doğrulayın.",
+    "Devam etmeden önce kitaplıkların kök klasörlerini doğrulayın.",
+  "intake.refusal.execBindingRootNotFound": "Kitaplığın kök klasörü bulunamadı.",
+  "intake.refusal.execBindingTarget":
+    "Bir klasör seçin veya kitaplığın kök klasörünün bu sürücünün dışında olduğunu belirtin.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Kitaplığın kök klasörünü doğrulamak için katalogda yeterli dosya yok.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Katalogdaki dosyalar seçilen Drive klasöründeki dosyalarla eşleşmedi.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Bu kitaplık köküne ait kataloglanmış dosyalar sürücüde bulundu.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Çöp kutusunun dışında, göreli bir Drive yolu girin.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Özel çöp kutusunun sürücüdeki konumu bulunamadı.",
   "intake.refusal.execDestinationMissing": "Hedef klasör belirlenemedi.",
   "intake.refusal.execSurvivorUnsafe": "Korunacak kopya doğrulanamadı.",
   "intake.refusal.execAreaOverlap":
     "Kaynak veya hedef, korunan bir alanla çakışıyor.",
   "intake.refusal.execDriveRead": "Drive verileri doğrulanamadı.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Giriş klasörü Downloads/Descartados klasörünü kapsıyor.",
+    "Giriş klasörü arşiv alanını içeriyor.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Katalogdaki kopyanın doğrulanmış bir Drive dosya kimliği yok.",
   "intake.refusal.execReviewFailed": "Yürütme incelemesi hazırlanamadı.",
