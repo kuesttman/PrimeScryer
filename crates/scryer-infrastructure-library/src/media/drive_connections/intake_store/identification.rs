@@ -65,7 +65,8 @@ impl IdentificationRepository for IntakeStore {
             Box::pin(async move {
                 lock(tx).await?;
                 let now = Utc::now();
-                let row = owned_batch(SqlExec::Tx(tx), &owner, &id, tx_time(tx, now), "state, revision").await?;
+                let at = tx_time(tx, now);
+                let row = owned_batch(SqlExec::Tx(tx), &owner, &id, at, "state, revision").await?;
                 if row.text("state")? != "READY" {
                     return Err(refusal(refusal::BATCH_STATE));
                 }
@@ -144,7 +145,8 @@ impl IdentificationRepository for IntakeStore {
             Box::pin(async move {
                 lock(tx).await?;
                 let now = Utc::now();
-                let inventory = owned_batch(SqlExec::Tx(tx), &owner, &batch, tx_time(tx, now), "state").await?;
+                let at = tx_time(tx, now);
+                let inventory = owned_batch(SqlExec::Tx(tx), &owner, &batch, at, "state").await?;
                 if inventory.text("state")? != "READY" {
                     return Err(refusal(refusal::BATCH_STATE));
                 }
@@ -193,7 +195,8 @@ impl IdentificationRepository for IntakeStore {
             Box::pin(async move {
                 lock(tx).await?;
                 let now = Utc::now();
-                owned_batch(SqlExec::Tx(tx), &owner, &batch, tx_time(tx, now), "id").await?;
+                let at = tx_time(tx, now);
+                owned_batch(SqlExec::Tx(tx), &owner, &batch, at, "id").await?;
                 let row = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
                     "SELECT g.version, g.title_id, g.resolution, p.state, p.version AS plan_version FROM ps_intake_groups g JOIN ps_intake_plans p

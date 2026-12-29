@@ -711,8 +711,10 @@ impl RetryDelay {
 
 fn definitive_refusal(error: &AppError) -> Option<&'static str> {
     match error {
+        // Lost access stops the plan under the one reason that can be resumed
+        // once the owner's permission is back.
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. } => {
-            Some(error.reason().unwrap_or(refusal::PLAN_ROUTE))
+            Some(refusal::PLAN_ROUTE)
         }
         AppError::ValidationRefused { reason, .. } if *reason == refusal::PLAN_ROUTE => {
             Some(refusal::PLAN_ROUTE)

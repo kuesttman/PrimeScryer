@@ -154,4 +154,12 @@ async fn intake_identification_isolates_retries_and_stops_after_eight_failures()
         definitive_refusal(&refused(refusal::PLAN_ROUTE)),
         Some(refusal::PLAN_ROUTE)
     );
+    // A revoked permission has its own code, but the plan must stay resumable.
+    assert_eq!(
+        definitive_refusal(&AppError::UnauthorizedReason {
+            message: "fixture".into(),
+            reason: crate::error_reasons::authorization::ACTION_PERMISSION_DENIED,
+        }),
+        Some(refusal::PLAN_ROUTE)
+    );
 }
