@@ -3,10 +3,13 @@
 // with `Content-Disposition: attachment` and neither can use a plain link,
 // because the request carries an Authorization header.
 
+type SaveFileHandle = {
+  createWritable: () => Promise<WritableStream<Uint8Array>>;
+};
 type SaveFilePickerWindow = Window & {
-  showSaveFilePicker?: (options: { suggestedName: string }) => Promise<{
-    createWritable: () => Promise<WritableStream<Uint8Array>>;
-  }>;
+  showSaveFilePicker?: (options: {
+    suggestedName: string;
+  }) => Promise<SaveFileHandle>;
 };
 
 /**
@@ -93,6 +96,53 @@ export async function saveDownloadResponse(
     }
   }
 
+  await saveWithAnchor(response, filename);
+}
+
+/**
+ * Reserve the filename during the click. The request can handle an HTTP
+ * refusal by returning undefined, before any file is opened for writing.
+ */
+export async function saveDownloadFromRequest(
+  suggestedName: string,
+  request: () => Promise<Response | undefined>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const windowWithPicker = window as SaveFilePickerWindow;
+  let handle: SaveFileHandle | undefined;
+  if (typeof windowWithPicker.showSaveFilePicker === "function") {
+    try {
+      handle = await windowWithPicker.showSaveFilePicker({ suggestedName });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
+      throw error;
+    }
+  }
+  if (signal?.aborted) return;
+  const response = await request();
+  if (!response) return;
+  if (handle) {
+    signal?.throwIfAborted();
+    const body = response.body ?? (await response.blob()).stream();
+    const writable = await handle.createWritable();
+    await body.pipeTo(writable, { signal });
+  } else {
+    await saveWithAnchor(
+      response,
+      filenameFromContentDisposition(
+        response.headers.get("content-disposition"),
+        suggestedName,
+      ),
+    );
+  }
+}
+
+async function saveWithAnchor(
+  response: Response,
+  filename: string,
+): Promise<void> {
   const blob = await response.blob();
   const downloadUrl = window.URL.createObjectURL(blob);
   const link = document.createElement("a");

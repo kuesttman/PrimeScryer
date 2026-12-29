@@ -11,6 +11,10 @@ use super::media_file_store::live_media_file_predicate_for;
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
 
+#[path = "missing_inventory_export.rs"]
+mod export;
+pub(crate) use export::export;
+
 #[cfg(test)]
 #[path = "missing_inventory_tests.rs"]
 mod tests;
@@ -19,23 +23,29 @@ const ACTIVE: &str = "t.status = 'active' AND t.deleted_at IS NULL";
 const YEAR_NULL: &str = "(CASE WHEN t.year IS NULL THEN 1 ELSE 0 END)";
 
 struct InventorySql {
-    movie_missing: String,
+    movie_file: String,
     episode_missing: String,
     aired: String,
     collation: &'static str,
     episodes: &'static str,
+    per_row: &'static str,
 }
 
 impl InventorySql {
     fn new(datastore: &StoreDatastore) -> Self {
         let live = live_media_file_predicate_for(datastore, "mf");
+        // PostgreSQL can otherwise answer a page's existence checks by
+        // hashing every episode and file of the catalog, once per page.
+        // An OFFSET keeps each check a probe of the row at hand.
+        let per_row = match datastore {
+            StoreDatastore::Sqlite { .. } => "",
+            StoreDatastore::Postgres { .. } => "OFFSET 0",
+        };
         Self {
-            movie_missing: format!(
-                "NOT EXISTS (SELECT 1 FROM media_files mf WHERE mf.title_id = t.id AND {live})"
-            ),
+            movie_file: format!("mf.title_id = t.id AND {live}"),
             episode_missing: format!(
                 "NOT EXISTS (SELECT 1 FROM file_episode_map m JOIN media_files mf ON mf.id = m.file_id
-                    WHERE m.episode_id = e.id AND {live})"
+                    WHERE m.episode_id = e.id AND {live} {per_row})"
             ),
             aired: episode_aired_by_sql("e", "{}"),
             // SQLite can otherwise build an automatic index over all episodes
@@ -44,6 +54,7 @@ impl InventorySql {
                 StoreDatastore::Sqlite { .. } => "episodes e INDEXED BY idx_episodes_collection",
                 StoreDatastore::Postgres { .. } => "episodes e",
             },
+            per_row,
             collation: match datastore {
                 StoreDatastore::Sqlite { .. } => "BINARY",
                 StoreDatastore::Postgres { .. } => "\"C\"",
@@ -58,10 +69,11 @@ impl InventorySql {
 
     fn title_matches(&self, gap: Gap) -> String {
         let Self {
-            movie_missing,
+            movie_file,
             episode_missing,
             aired,
             episodes,
+            per_row,
             ..
         } = self;
         let episodic = match gap {
@@ -75,10 +87,13 @@ impl InventorySql {
             "t.facet IN ('series', 'anime') AND EXISTS (
                 SELECT 1 FROM collections c
                 CROSS JOIN {episodes}
-                WHERE c.title_id = t.id AND e.collection_id = c.id AND e.title_id = c.title_id AND {aired} {episodic})"
+                WHERE c.title_id = t.id AND e.collection_id = c.id AND e.title_id = c.title_id AND {aired} {episodic} {per_row})"
         );
         match gap {
-            Gap::AnyGap => format!("((t.facet = 'movie' AND {movie_missing}) OR ({series}))"),
+            Gap::AnyGap => format!(
+                "((t.facet = 'movie' AND NOT EXISTS (
+                    SELECT 1 FROM media_files mf WHERE {movie_file} {per_row})) OR ({series}))"
+            ),
             _ => series,
         }
     }
@@ -122,26 +137,25 @@ fn gap_matches(gap: Gap, missing: &str, eligible: &str) -> String {
 }
 
 fn titles_scope(datastore: &StoreDatastore, query: &TitleQuery<'_>) -> (String, Vec<SqlArg>) {
-    let (predicate, arg) = if let [library_id] = query.library_ids {
-        ("t.library_id = {}", SqlArg::Text(library_id.clone()))
-    } else {
-        // The authorized set occupies one bind on either engine. PostgreSQL
-        // can apply a scalar array comparison directly to the catalog index.
-        let predicate = match datastore {
-            StoreDatastore::Sqlite { .. } => "t.library_id IN (SELECT value FROM json_each({}))",
-            StoreDatastore::Postgres { .. } => {
-                "t.library_id = ANY (ARRAY(SELECT jsonb_array_elements_text({})))"
-            }
-        };
-        (
-            predicate,
-            SqlArg::Json(serde_json::json!(query.library_ids)),
-        )
-    };
+    let (predicate, arg) = id_scope(datastore, "t.library_id", query.library_ids);
     let mut scope = format!("{ACTIVE} AND {predicate}");
     let mut args = vec![arg];
     add_facet(&mut scope, &mut args, query.filter, datastore);
     (scope, args)
+}
+
+fn id_scope(datastore: &StoreDatastore, column: &str, ids: &[String]) -> (String, SqlArg) {
+    if let [id] = ids {
+        return (format!("{column} = {{}}"), SqlArg::Text(id.clone()));
+    }
+    // The set occupies one bind on either engine.
+    let predicate = match datastore {
+        StoreDatastore::Sqlite { .. } => format!("{column} IN (SELECT value FROM json_each({{}}))"),
+        StoreDatastore::Postgres { .. } => {
+            format!("{column} = ANY (ARRAY(SELECT jsonb_array_elements_text({{}})))")
+        }
+    };
+    (predicate, SqlArg::Json(serde_json::json!(ids)))
 }
 
 fn add_facet(
@@ -176,23 +190,44 @@ fn title_page_sql(
     query: &TitleQuery<'_>,
     predicates: &InventorySql,
 ) -> (String, Vec<SqlArg>) {
+    ordered_title_page_sql(datastore, query, predicates, true, "")
+}
+
+fn ordered_title_page_sql(
+    datastore: &StoreDatastore,
+    query: &TitleQuery<'_>,
+    predicates: &InventorySql,
+    group_by_library: bool,
+    extra_columns: &str,
+) -> (String, Vec<SqlArg>) {
     let (mut scope, mut args) = titles_scope(datastore, query);
     let InventorySql { collation, .. } = predicates;
     let sort = format!("t.catalog_sort_key COLLATE {collation}");
     let tie = format!("t.catalog_name_tie_key COLLATE {collation}");
     let id = format!("t.id COLLATE {collation}");
-    let order = format!("t.library_id, {sort}, {tie}, {YEAR_NULL}, t.year, {id}");
+    let order = title_order(predicates, group_by_library);
     if let Some(after) = &query.window.after {
-        scope.push_str(&format!(
-            " AND (t.library_id, {sort}) >= ({{}}, {{}}) AND (
-                  t.library_id > {{}} OR (t.library_id = {{}} AND
-                     ({sort}, {tie}, {YEAR_NULL}, COALESCE(t.year, 0), {id}) > ({{}}, {{}}, {{}}, {{}}, {{}})))"
-        ));
+        let seek = format!(
+            "({sort}, {tie}, {YEAR_NULL}, COALESCE(t.year, 0), {id}) > ({{}}, {{}}, {{}}, {{}}, {{}})"
+        );
+        if group_by_library {
+            scope.push_str(&format!(
+                " AND (t.library_id, {sort}) >= ({{}}, {{}}) AND (
+                      t.library_id > {{}} OR (t.library_id = {{}} AND {seek}))"
+            ));
+            args.extend([
+                SqlArg::Text(after.library_id.clone()),
+                SqlArg::Text(after.sort_key.clone()),
+                SqlArg::Text(after.library_id.clone()),
+                SqlArg::Text(after.library_id.clone()),
+            ]);
+        } else {
+            // This leading range also serves engines that can't use the full
+            // tuple as an index bound because of the nullable year.
+            scope.push_str(&format!(" AND {sort} >= {{}} AND {seek}"));
+            args.push(SqlArg::Text(after.sort_key.clone()));
+        }
         args.extend([
-            SqlArg::Text(after.library_id.clone()),
-            SqlArg::Text(after.sort_key.clone()),
-            SqlArg::Text(after.library_id.clone()),
-            SqlArg::Text(after.library_id.clone()),
             SqlArg::Text(after.sort_key.clone()),
             SqlArg::Text(after.tie_key.clone()),
             SqlArg::I32(i32::from(after.year.is_none())),
@@ -203,9 +238,15 @@ fn title_page_sql(
     let matches = predicates.title_matches(query.filter.gap);
     let day = SqlArg::Text(query.window.day.to_string());
     args.extend([day.clone(), SqlArg::I64(query.window.limit)]);
+    let titles = match datastore {
+        StoreDatastore::Sqlite { .. } if !group_by_library => {
+            "titles t INDEXED BY idx_titles_catalog_order_asc"
+        }
+        _ => "titles t",
+    };
     let page = format!(
-        "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name
-         FROM titles t WHERE {scope} AND ({matches}) ORDER BY {order} LIMIT {{}}"
+        "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name{extra_columns}
+         FROM {titles} WHERE {scope} AND ({matches}) ORDER BY {order} LIMIT {{}}"
     );
     if !query.selection.counts {
         return (page, args);
@@ -220,6 +261,28 @@ fn title_page_sql(
          FROM scope t LEFT JOIN counts ON t.id = counts.title_id ORDER BY {order}"
     );
     (sql, args)
+}
+
+fn title_order(predicates: &InventorySql, group_by_library: bool) -> String {
+    let collation = predicates.collation;
+    let library = if group_by_library {
+        "t.library_id, "
+    } else {
+        ""
+    };
+    format!(
+        "{library}t.catalog_sort_key COLLATE {collation}, t.catalog_name_tie_key COLLATE {collation}, {YEAR_NULL}, t.year, t.id COLLATE {collation}"
+    )
+}
+
+fn title_key(row: &SqlRow) -> AppResult<TitleKey> {
+    Ok(TitleKey {
+        id: row.text("id")?,
+        library_id: row.text("library_id")?,
+        sort_key: row.text("catalog_sort_key")?,
+        tie_key: row.text("catalog_name_tie_key")?,
+        year: row.opt_i32("year")?,
+    })
 }
 
 fn decode_counts(row: &SqlRow) -> AppResult<Counts> {
@@ -245,13 +308,7 @@ pub(crate) async fn titles(
             .iter()
             .map(|row| {
                 Ok(MissingTitle {
-                    key: TitleKey {
-                        id: row.text("id")?,
-                        library_id: row.text("library_id")?,
-                        sort_key: row.text("catalog_sort_key")?,
-                        tie_key: row.text("catalog_name_tie_key")?,
-                        year: row.opt_i32("year")?,
-                    },
+                    key: title_key(row)?,
                     name: row.text("name")?,
                     facet: MediaFacet::parse(&row.text("facet")?)
                         .ok_or_else(|| AppError::Repository("invalid inventory facet".into()))?,
@@ -293,7 +350,10 @@ fn totals_sql(
     let live = live_media_file_predicate_for(datastore, "mf");
     let matches = gap_matches(query.filter.gap, "s.missing", "s.eligible");
     let movie_filter = match query.filter.gap {
-        Gap::AnyGap => format!("t.facet = 'movie' AND {}", predicates.movie_missing),
+        Gap::AnyGap => format!(
+            "t.facet = 'movie' AND NOT EXISTS (SELECT 1 FROM media_files mf WHERE {})",
+            predicates.movie_file
+        ),
         _ => "FALSE".into(),
     };
     // Aggregate the episodes before joining the catalog. A title/collection

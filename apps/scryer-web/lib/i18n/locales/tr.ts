@@ -10230,6 +10230,13 @@ const tr: LocaleDictionary = {
   "missingInventory.firstPage": "İlk sayfa",
   "missingInventory.titles": "Başlıklar",
   "missingInventory.arc": "{{number}}. hikâye bölümü",
+  "missingInventory.export": "Dışa aktar",
+  "missingInventory.exporting": "Dışa aktarılıyor…",
+  "missingInventory.exportFormat": "Dışa aktarma biçimi",
+  "missingInventory.exportBusy":
+    "Zaten iki dışa aktarma işlemi sürüyor. Biraz sonra tekrar deneyin.",
+  "missingInventory.exportFailed": "Dışa aktarma tamamlanamadı.",
+  "missingInventory.exportInvalid": "Dışa aktarma biçimi veya filtre geçersiz.",
   "missingInventory.cursorInvalid":
     "Sayfa artık geçerli değil. İlk sayfaya dönün.",
   "missingInventory.scopeNotFound": "Başlık veya koleksiyon bulunamadı.",
