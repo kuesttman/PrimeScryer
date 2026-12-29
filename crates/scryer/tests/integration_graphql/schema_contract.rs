@@ -481,6 +481,12 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
           intakeStatus: __type(name: "IntakePlanStatusPayload") {
             fields { name type { kind ofType { name } } }
           }
+          taggedFileFilter: __type(name: "TaggedMediaFileFilterInput") {
+            inputFields { name type { kind ofType { kind ofType { name } } } }
+          }
+          taggedFile: __type(name: "TaggedMediaFilePayload") {
+            fields { name type { kind ofType { kind ofType { kind ofType { name } } } } }
+          }
         }
         "#,
         json!({}),
@@ -495,6 +501,26 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         field["name"] == "readOnly"
             && field["type"]["kind"] == "NON_NULL"
             && field["type"]["ofType"]["name"] == "Boolean"
+    }));
+    let filter_fields = body["data"]["taggedFileFilter"]["inputFields"]
+        .as_array()
+        .expect("tagged file filter fields");
+    assert!(!filter_fields.iter().any(|field| field["name"] == "facet"));
+    assert!(filter_fields.iter().any(|field| {
+        field["name"] == "facets"
+            && field["type"]["kind"] == "LIST"
+            && field["type"]["ofType"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["ofType"]["name"] == "MediaFacetValue"
+    }));
+    let tagged_file_fields = body["data"]["taggedFile"]["fields"]
+        .as_array()
+        .expect("tagged file fields");
+    assert!(tagged_file_fields.iter().any(|field| {
+        field["name"] == "tags"
+            && field["type"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["kind"] == "LIST"
+            && field["type"]["ofType"]["ofType"]["kind"] == "NON_NULL"
+            && field["type"]["ofType"]["ofType"]["ofType"]["name"] == "FileTagAssignmentPayload"
     }));
 
     let query_field_count = body["data"]["__schema"]["queryType"]["fields"]
@@ -1065,9 +1091,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     // The missing library lists add three queries (277->280) and the intake
-    // inventory adds four: 280->284. Identification adds four: 284->288.
+    // inventory adds four: 280->284. Tagged media files add one: 284->285.
+    // Identification adds four: 285->289.
+    assert!(query_field_names.contains(&"taggedMediaFiles"));
     assert_eq!(
-        query_field_count, 288,
+        query_field_count, 289,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2428,8 +2456,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake filter preview adds three objects, two inputs and three enums: 1435->1443.
         // Missing library inventory adds ten objects, one input and one enum: 1443->1455.
         // The intake inventory adds seven objects, one input and two enums: 1455->1465.
-        // Intake identification adds nine objects, three inputs and three enums: 1465->1480.
-        1480,
+        // Tagged media files add seven objects and one input: 1465->1473.
+        // Intake identification adds nine objects, three inputs and three enums: 1473->1488.
+        1488,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2613,8 +2642,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Intake filter preview adds three payloads: 760->763.
     // Missing library inventory adds ten payloads: 763->773.
     // The intake inventory adds seven payloads: 773->780.
-    // Intake identification: 780->789.
-    assert_eq!(kind_count("OBJECT"), 789);
+    // Tagged media files add seven payloads: 780->787.
+    // Intake identification: 787->796.
+    assert_eq!(kind_count("OBJECT"), 796);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2666,8 +2696,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // UndoEpisodeMergeInput: 320->321.
     // Missing library inventory adds its filter: 325->326.
     // The intake inventory adds one input: 326->327.
-    // Intake identification: 327->330.
-    assert_eq!(kind_count("INPUT_OBJECT"), 330);
+    // Tagged media files add one input: 327->328.
+    // Intake identification: 328->331.
+    assert_eq!(kind_count("INPUT_OBJECT"), 331);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

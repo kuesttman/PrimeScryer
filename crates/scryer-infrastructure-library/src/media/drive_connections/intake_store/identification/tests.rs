@@ -1675,6 +1675,82 @@ async fn explain_replay(datastore: &StoreDatastore, batch: &str, version: i64) {
             }
         }
     }
+    // Without statistics, and for a full page of keys, each key is looked up:
+    // none of these may start from the items of the batch.
+    if let Some(tx) = pg_tx.as_mut() {
+        SqlRuntime::execute(SqlExec::Tx(tx), "SET LOCAL enable_seqscan = off", &[])
+            .await
+            .unwrap();
+    }
+    let page = BLOCK as usize;
+    let keys = |md5: Option<&str>| {
+        let mut args: Vec<_> = (0..page)
+            .flat_map(|key| {
+                [
+                    text(format!("key-{key}")),
+                    SqlArg::OptText(md5.map(str::to_owned)),
+                ]
+            })
+            .collect();
+        args.extend([text(batch), text(batch), SqlArg::I64(1)]);
+        args
+    };
+    let mut paths: Vec<_> = (0..page).map(|path| text(format!("path-{path}"))).collect();
+    paths.extend([text(batch), text(batch), text(batch)]);
+    for (index, sql, args) in [
+        (
+            "ps_intake_plan_items_coverage",
+            earlier_coverage_sql(postgres, page, false),
+            keys(None),
+        ),
+        (
+            "ps_intake_plan_items_fingerprint",
+            earlier_coverage_sql(postgres, page, true),
+            keys(Some(MD5_A)),
+        ),
+        (
+            "ps_intake_items_plan_path",
+            catalog_observations_sql(postgres, page),
+            paths,
+        ),
+    ] {
+        let (rows, column) = if let Some(tx) = pg_tx.as_mut() {
+            (
+                SqlRuntime::fetch_all(SqlExec::Tx(tx), &format!("EXPLAIN {sql}"), &args)
+                    .await
+                    .unwrap(),
+                "QUERY PLAN",
+            )
+        } else {
+            (
+                SqlRuntime::fetch_all(
+                    datastore.read_exec(),
+                    &format!("EXPLAIN QUERY PLAN {sql}"),
+                    &args,
+                )
+                .await
+                .unwrap(),
+                "detail",
+            )
+        };
+        let plan = rows
+            .iter()
+            .map(|row| row.text(column).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(plan.contains(index), "{index}\n{plan}");
+        if postgres {
+            assert!(
+                plan.contains("ps_intake_items_sequence") && !plan.contains("Seq Scan on ps_"),
+                "{plan}"
+            );
+        } else {
+            assert!(
+                plan.contains("SEARCH i ") && plan.contains("(batch_id=? AND sequence=?)"),
+                "{plan}"
+            );
+        }
+    }
 }
 
 #[tokio::test]

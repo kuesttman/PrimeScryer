@@ -9285,6 +9285,16 @@ const ko: LocaleDictionary = {
     "점수를 새로 고칠 수 없습니다. 선택 항목과 권한을 확인하세요.",
   "mediaFile.primary": "기본",
   "mediaFile.additional": "추가",
+  "fileTags.title": "파일 태그",
+  "fileTags.allTags": "모든 태그",
+  "fileTags.tagUnavailable": "사용할 수 없는 태그",
+  "fileTags.libraryUnavailable": "사용할 수 없는 라이브러리",
+  "fileTags.noTaggedFiles": "태그가 지정된 파일이 없습니다",
+  "fileTags.noMatchingFiles": "이 필터에 맞는 파일이 없습니다",
+  "fileTags.moreEpisodes": "작품 페이지에서 더 많은 에피소드 보기",
+  "fileTags.clearFilters": "필터 지우기",
+  "fileTags.invalidCursor":
+    "이 페이지 링크는 현재 필터에 유효하지 않습니다. 첫 페이지로 돌아가세요.",
   "fileTags.missingMedium": "중간 해상도 없음",
   "fileTags.missingMediumDetail":
     "예상한 중간 해상도 범위에 해당하는 버전이 없습니다.",

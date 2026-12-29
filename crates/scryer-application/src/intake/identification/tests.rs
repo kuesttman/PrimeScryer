@@ -52,18 +52,29 @@ fn intake_identification_does_not_guess_an_episode_from_a_folder_or_an_absolute(
     assert!(parse_name("Example Show S02E03.pt-BR.srt").is_err());
 }
 
-#[tokio::test(start_paused = true)]
-async fn intake_identification_isolates_retries_and_stops_after_eight_failures() {
-    use std::cell::{Cell, RefCell};
+/// The worker is spawned, so its future must be `Send`.
+#[allow(dead_code)]
+fn the_worker_can_be_spawned(identification: &Identification, app: &AppUseCase) {
+    fn spawnable(_: impl Future<Output = ()> + Send) {}
+    spawnable(identification.run(app, CancellationToken::new()));
+}
 
-    let wake = Notify::new();
-    let shutdown = CancellationToken::new();
-    let start = tokio::time::Instant::now();
-    let attempts = RefCell::new(Vec::new());
-    let failed = RefCell::new(Vec::new());
-    let completed = Cell::new(false);
-    let transient_attempts = Cell::new(0);
-    let next = |batch: &str, cursor| PlanWork {
+#[derive(Default)]
+struct RetryLog {
+    attempts: Vec<(String, i64, u64)>,
+    failed: Vec<(String, &'static str, u64)>,
+    completed: bool,
+    transient_attempts: u32,
+}
+
+struct RetrySteps {
+    start: Instant,
+    shutdown: CancellationToken,
+    log: std::sync::Mutex<RetryLog>,
+}
+
+fn retry_work(batch: &str, cursor: i64) -> PlanWork {
+    PlanWork {
         batch_id: batch.into(),
         owner_id: "owner".into(),
         cursor,
@@ -78,54 +89,71 @@ async fn intake_identification_isolates_retries_and_stops_after_eight_failures()
         routes: vec![],
         group: None,
         resolution: GroupResolution::default(),
+    }
+}
+
+#[async_trait]
+impl WorkerSteps for RetrySteps {
+    async fn next_work(&self, deferred: &[String]) -> AppResult<Option<PlanWork>> {
+        let log = self.log.lock().unwrap();
+        if log.failed.is_empty() && !deferred.iter().any(|id| id == "first") {
+            return Ok(Some(retry_work("first", 0)));
+        }
+        if !log.completed && !deferred.iter().any(|id| id == "second") {
+            let cursor = i64::from(log.transient_attempts >= 2);
+            return Ok(Some(retry_work("second", cursor)));
+        }
+        if !log.failed.is_empty() && log.completed {
+            self.shutdown.cancel();
+        }
+        Ok(None)
+    }
+
+    async fn process(&self, work: &PlanWork) -> AppResult<()> {
+        let mut log = self.log.lock().unwrap();
+        log.attempts.push((
+            work.batch_id.clone(),
+            work.cursor,
+            self.start.elapsed().as_secs(),
+        ));
+        if work.batch_id == "second" {
+            log.transient_attempts += 1;
+            let count = log.transient_attempts;
+            if count == 2 || count == 4 {
+                log.completed = count == 4;
+                return Ok(());
+            }
+        }
+        Err(AppError::Repository("fixture failure".into()))
+    }
+
+    async fn fail(&self, work: &PlanWork, reason: &'static str) -> AppResult<()> {
+        self.log.lock().unwrap().failed.push((
+            work.batch_id.clone(),
+            reason,
+            self.start.elapsed().as_secs(),
+        ));
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn intake_identification_isolates_retries_and_stops_after_eight_failures() {
+    let shutdown = CancellationToken::new();
+    let steps = RetrySteps {
+        start: Instant::now(),
+        shutdown: shutdown.clone(),
+        log: Default::default(),
     };
     tokio::time::timeout(
         Duration::from_secs(200),
-        run_worker(
-            &wake,
-            shutdown.clone(),
-            async |deferred: &[String]| {
-                if failed.borrow().is_empty() && !deferred.iter().any(|id| id == "first") {
-                    return Ok(Some(next("first", 0)));
-                }
-                if !completed.get() && !deferred.iter().any(|id| id == "second") {
-                    let cursor = i64::from(transient_attempts.get() >= 2);
-                    return Ok(Some(next("second", cursor)));
-                }
-                if !failed.borrow().is_empty() && completed.get() {
-                    shutdown.cancel();
-                }
-                Ok(None)
-            },
-            async |work: &PlanWork| {
-                attempts.borrow_mut().push((
-                    work.batch_id.clone(),
-                    work.cursor,
-                    start.elapsed().as_secs(),
-                ));
-                if work.batch_id == "second" {
-                    let count = transient_attempts.get() + 1;
-                    transient_attempts.set(count);
-                    if count == 2 || count == 4 {
-                        completed.set(count == 4);
-                        return Ok(());
-                    }
-                }
-                Err(AppError::Repository("fixture failure".into()))
-            },
-            async |work: &PlanWork, reason: &'static str| {
-                failed.borrow_mut().push((
-                    work.batch_id.clone(),
-                    reason,
-                    start.elapsed().as_secs(),
-                ));
-                Ok(())
-            },
-        ),
+        run_worker(&Notify::new(), shutdown, &steps),
     )
     .await
     .unwrap();
-    let attempts = attempts.into_inner();
+    let RetryLog {
+        attempts, failed, ..
+    } = steps.log.into_inner().unwrap();
     assert_eq!(
         attempts
             .iter()
@@ -142,10 +170,7 @@ async fn intake_identification_isolates_retries_and_stops_after_eight_failures()
             .collect::<Vec<_>>(),
         [(0, 0), (0, 1), (1, 1), (1, 2)]
     );
-    assert_eq!(
-        failed.into_inner(),
-        [("first".to_owned(), refusal::PLAN_FAILED, 91)]
-    );
+    assert_eq!(failed, [("first".to_owned(), refusal::PLAN_FAILED, 91)]);
     assert_eq!(
         definitive_refusal(&AppError::Repository("offline".into())),
         None

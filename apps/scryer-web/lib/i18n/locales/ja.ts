@@ -9512,6 +9512,17 @@ const ja: LocaleDictionary = {
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
   "mediaFile.additional": "追加",
+  "fileTags.title": "ファイルタグ",
+  "fileTags.allTags": "すべてのタグ",
+  "fileTags.tagUnavailable": "タグを利用できません",
+  "fileTags.libraryUnavailable": "ライブラリを利用できません",
+  "fileTags.noTaggedFiles": "タグ付きファイルはありません",
+  "fileTags.noMatchingFiles":
+    "このフィルター条件に一致するファイルはありません",
+  "fileTags.moreEpisodes": "作品ページに他のエピソードがあります",
+  "fileTags.clearFilters": "フィルターをクリア",
+  "fileTags.invalidCursor":
+    "このフィルター条件ではページへのリンクが無効です。最初のページに戻ってください。",
   "fileTags.missingMedium": "中解像度版なし",
   "fileTags.missingMediumDetail":
     "想定される中解像度の範囲に該当するバージョンがありません。",

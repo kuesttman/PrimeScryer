@@ -9565,6 +9565,16 @@ const sv: LocaleDictionary = {
     "Det gick inte att uppdatera poängen. Kontrollera ditt urval och dina behörigheter.",
   "mediaFile.primary": "Primär",
   "mediaFile.additional": "Ytterligare",
+  "fileTags.title": "Filtaggar",
+  "fileTags.allTags": "Alla taggar",
+  "fileTags.tagUnavailable": "Taggen är inte tillgänglig",
+  "fileTags.libraryUnavailable": "Biblioteket är inte tillgängligt",
+  "fileTags.noTaggedFiles": "Inga taggade filer",
+  "fileTags.noMatchingFiles": "Inga filer matchar dessa filter",
+  "fileTags.moreEpisodes": "Fler avsnitt på titelsidan",
+  "fileTags.clearFilters": "Rensa filter",
+  "fileTags.invalidCursor":
+    "Sidlänken är ogiltig för dessa filter. Gå tillbaka till första sidan.",
   "fileTags.missingMedium": "Mellanversion saknas",
   "fileTags.missingMediumDetail":
     "Det finns ingen version inom det förväntade mellanintervallet för upplösning.",

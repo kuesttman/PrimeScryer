@@ -255,6 +255,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
     labelKey: "nav.group.automation",
     items: [
       { kind: "view", id: "wanted" },
+      { kind: "view", id: "file-tags" },
       { kind: "view", id: "calendar" },
       { kind: "view", id: "lists" },
       { kind: "view", id: "activity" },
@@ -978,7 +979,8 @@ function RootSidebarContent({
               canManageLists || canManageSystemSettings,
               personalListsRefused,
             )) &&
-          (item.id !== "wanted" || canViewLibraryInternals) &&
+          ((item.id !== "wanted" && item.id !== "file-tags") ||
+            canViewLibraryInternals) &&
           (item.id !== "dashboard" ||
             canAccessDashboard(canManageSystemSettings)) &&
           (item.id !== "system" || canManageSystemSettings) &&
