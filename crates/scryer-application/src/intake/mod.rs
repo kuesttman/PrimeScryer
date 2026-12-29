@@ -36,6 +36,7 @@ pub struct IntakeItem {
     pub name: String,
     pub target: FilterTarget,
     pub size_bytes: Option<i64>,
+    pub md5: Option<String>,
     pub can_list_children: bool,
 }
 

@@ -214,6 +214,7 @@ pub struct InventoryObservation {
     pub path: Option<String>,
     pub target: FilterTarget,
     pub size_bytes: Option<i64>,
+    pub md5: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -561,7 +562,7 @@ impl Inventory {
     }
 }
 
-fn check_first(first: u32) -> AppResult<()> {
+pub(super) fn check_first(first: u32) -> AppResult<()> {
     if !(1..=100).contains(&first) {
         return Err(refusal::refused(
             refusal::FILTER_LIMIT,
@@ -572,7 +573,7 @@ fn check_first(first: u32) -> AppResult<()> {
     Ok(())
 }
 
-fn check_id(id: &str, reason: &'static str) -> AppResult<()> {
+pub(super) fn check_id(id: &str, reason: &'static str) -> AppResult<()> {
     uuid::Uuid::parse_str(id)
         .map(|_| ())
         .map_err(|_| refusal::refused(reason, None, None))
@@ -738,6 +739,7 @@ impl InventoryWorker<'_> {
                         path: None,
                         rule_index: None,
                         size_bytes: None,
+                        md5: None,
                     };
                     let directory = item.target == FilterTarget::Directory;
                     let name = match preview_path(&result.name, directory) {
@@ -758,6 +760,10 @@ impl InventoryWorker<'_> {
                         result.decision = InventoryDecision::Included;
                         result.path = Some(path);
                         result.size_bytes = item.size_bytes.filter(|_| !directory);
+                        result.md5 = item
+                            .md5
+                            .filter(|md5| !directory && super::identification::valid_md5(md5))
+                            .map(|md5| md5.to_ascii_lowercase());
                     }
                     result
                 })

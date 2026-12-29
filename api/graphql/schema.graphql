@@ -13492,6 +13492,272 @@ type IntakeItemPayload {
 }
 
 """
+Count of identified files for one decision.
+"""
+type IntakePlanCountPayload {
+	"""
+	Decision counted.
+	"""
+	decision: IntakePlanDecision!
+	"""
+	Number of files with that decision.
+	"""
+	count: Long!
+}
+
+"""
+Proposed disposition of an observed file.
+"""
+enum IntakePlanDecision {
+	"""
+	The identified title is new to the catalog.
+	"""
+	NEW_TITLE
+	"""
+	The identified season is new to the catalog.
+	"""
+	NEW_SEASON
+	"""
+	The identified episode or movie has no catalogued file.
+	"""
+	NEW_EPISODE
+	"""
+	Proven different bytes can coexist with the existing file.
+	"""
+	ADDITIONAL_VERSION
+	"""
+	An existing file has the same MD5 and byte count.
+	"""
+	IDENTICAL
+	"""
+	The observed file is already the catalogued file.
+	"""
+	ALREADY_PRESENT
+	"""
+	Leave the file in the intake folder.
+	"""
+	KEEP
+}
+
+"""
+Proposed location of an intake file.
+"""
+type IntakePlanDestinationPayload {
+	"""
+	Destination library.
+	"""
+	libraryId: ID!
+	"""
+	Destination library root.
+	"""
+	rootId: ID!
+	"""
+	Destination shared drive.
+	"""
+	driveId: ID!
+	"""
+	Configured destination Drive folder.
+	"""
+	driveFolderId: ID!
+	"""
+	Directory relative to the destination root, empty for the root itself.
+	"""
+	relativePath: String!
+	"""
+	Proposed filename, including its extension.
+	"""
+	name: String!
+}
+
+"""
+Files that share a probable title identity.
+"""
+type IntakePlanGroupPayload {
+	"""
+	Stable group identifier within the batch.
+	"""
+	id: ID!
+	"""
+	Probable title or filename for an unidentified entry.
+	"""
+	label: String!
+	"""
+	Confirmed or manually selected catalog title, if present.
+	"""
+	titleId: ID
+	"""
+	Version required when submitting a correction.
+	"""
+	version: Long!
+}
+
+"""
+A page of intake title groups.
+"""
+type IntakePlanGroupsPayload {
+	"""
+	Groups ordered by the first observation in each group.
+	"""
+	groups: [IntakePlanGroupPayload!]!
+	"""
+	Cursor for the next page, if any.
+	"""
+	nextCursor: String
+}
+
+"""
+Persisted identification and proposed filename for one observed file.
+"""
+type IntakePlanItemPayload {
+	"""
+	Drive ID of the observed file.
+	"""
+	driveFileId: ID!
+	"""
+	Original filename.
+	"""
+	sourceName: String!
+	"""
+	Original path relative to the intake folder.
+	"""
+	sourcePath: String!
+	"""
+	Catalog title when confidently matched or manually selected.
+	"""
+	titleId: ID
+	"""
+	Identified or probable title.
+	"""
+	title: String
+	"""
+	Identified or probable release year.
+	"""
+	year: Int
+	"""
+	Season number, with zero denoting specials.
+	"""
+	season: Long
+	"""
+	Episode number in the season.
+	"""
+	episode: Long
+	"""
+	Matching catalog episode, when one was found.
+	"""
+	episodeId: ID
+	"""
+	Proposed disposition.
+	"""
+	decision: IntakePlanDecision!
+	"""
+	Stable code explaining the disposition.
+	"""
+	reason: String!
+	"""
+	Existing file considered by the decision.
+	"""
+	pair: IntakePlanPairPayload
+	"""
+	Proposed location and filename for a file that can be added.
+	"""
+	destination: IntakePlanDestinationPayload
+}
+
+"""
+A page of the files in one intake title group.
+"""
+type IntakePlanItemsPayload {
+	"""
+	Files ordered by observation.
+	"""
+	items: [IntakePlanItemPayload!]!
+	"""
+	Cursor for the next page, if any.
+	"""
+	nextCursor: String
+}
+
+"""
+Existing file considered when classifying an intake file.
+"""
+type IntakePlanPairPayload {
+	"""
+	Existing catalog file ID, when the catalog supplied the pair.
+	"""
+	mediaFileId: ID
+	"""
+	Observed Drive object ID, when the inventory supplied it.
+	"""
+	driveFileId: ID
+	"""
+	Catalog path or path relative to the intake folder.
+	"""
+	path: String!
+}
+
+"""
+A destination route frozen for the plan.
+"""
+type IntakePlanRoutePayload {
+	"""
+	Media category mapped by this route.
+	"""
+	kind: IntakeRouteKind!
+	"""
+	Destination library.
+	"""
+	libraryId: ID!
+	"""
+	Destination library root.
+	"""
+	rootId: ID!
+	"""
+	Shared drive containing the destination.
+	"""
+	driveId: ID!
+	"""
+	Configured folder representing the library root on that Drive.
+	"""
+	driveFolderId: ID!
+}
+
+"""
+State of a persisted intake identification.
+"""
+enum IntakePlanState {
+	"""
+	The worker is identifying files or recalculating a corrected group.
+	"""
+	RESOLVING
+	"""
+	The groups and decisions are ready to read.
+	"""
+	READY
+	"""
+	Identification stopped and can be requested again to resume.
+	"""
+	FAILED
+}
+
+"""
+Current state of a batch's identification.
+"""
+type IntakePlanStatusPayload {
+	"""
+	Current worker state.
+	"""
+	state: IntakePlanState!
+	"""
+	Stable failure reason when the worker stopped.
+	"""
+	reason: String
+	"""
+	Destination routes saved when identification was requested.
+	"""
+	routes: [IntakePlanRoutePayload!]!
+}
+
+"""
 A saved source folder and its filter rules.
 """
 type IntakeProfilePayload {
@@ -13559,6 +13825,50 @@ type IntakeProfilesPayload {
 	The cursor for the next page, when one exists.
 	"""
 	nextCursor: String
+}
+
+"""
+Maps a category to a library root and a configured Drive root.
+"""
+input IntakeRouteInput {
+	"""
+	Media category this route covers.
+	"""
+	kind: IntakeRouteKind!
+	"""
+	Library receiving the proposed files.
+	"""
+	libraryId: ID!
+	"""
+	Root of that library mapped to the selected Drive root.
+	"""
+	rootId: ID!
+	"""
+	Shared drive containing the configured Drive root.
+	"""
+	driveId: ID!
+}
+
+"""
+Destination category for an intake identification.
+"""
+enum IntakeRouteKind {
+	"""
+	Feature films.
+	"""
+	MOVIE
+	"""
+	Series with episodes.
+	"""
+	SERIES
+	"""
+	Anime films or series in an anime library.
+	"""
+	ANIME
+	"""
+	Cartoons in a series library.
+	"""
+	CARTOON
 }
 
 """
@@ -29433,6 +29743,24 @@ type MutationRoot {
 		batchId: ID!
 	): IntakeBatchPayload!
 	"""
+	Queues identification of a completed inventory or resumes its failed plan with the same routes.
+	"""
+	startIntakeIdentification(
+		"""
+		The completed inventory revision and destination routes.
+		"""
+		input: StartIntakeIdentificationInput!
+	): Boolean!
+	"""
+	Queues a correction for one title group using its current version.
+	"""
+	resolveIntakeGroup(
+		"""
+		The group, its expected version and the operator's correction.
+		"""
+		input: ResolveIntakeGroupInput!
+	): Boolean!
+	"""
 	Saves the source and rules of the caller's completed scan as a named profile.
 	"""
 	saveIntakeProfile(
@@ -36061,6 +36389,62 @@ type QueryRoot {
 		decision: IntakeInventoryDecision
 	): IntakeInventoryItemsPayload!
 	"""
+	Current identification state for the caller's inventory.
+	"""
+	intakePlan(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!
+	): IntakePlanStatusPayload
+	"""
+	Totals by decision for a completed identification.
+	"""
+	intakePlanCounts(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!
+	): [IntakePlanCountPayload!]!
+	"""
+	Title groups for a completed identification. Defaults to 50 and allows at most 100.
+	"""
+	intakePlanGroups(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!,
+		"""
+		The cursor from the previous page of this batch.
+		"""
+		after: String,
+		"""
+		The maximum number of groups to return.
+		"""
+		first: Int
+	): IntakePlanGroupsPayload!
+	"""
+	Decisions and proposed filenames for one group. Defaults to 50 and allows at most 100.
+	"""
+	intakePlanItems(
+		"""
+		The intake batch ID.
+		"""
+		batchId: ID!,
+		"""
+		The title group ID.
+		"""
+		groupId: ID!,
+		"""
+		The cursor from the previous page of this group.
+		"""
+		after: String,
+		"""
+		The maximum number of files to return.
+		"""
+		first: Int
+	): IntakePlanItemsPayload!
+	"""
 	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
 	"""
 	intakeProfiles(
@@ -38111,6 +38495,36 @@ enum RequestVoteValue {
 	The rule ran and had no opinion.
 	"""
 	ABSTAIN
+}
+
+"""
+Corrects one title group's identity or leaves its files in place.
+"""
+input ResolveIntakeGroupInput {
+	"""
+	Inventory batch that owns this group.
+	"""
+	batchId: ID!
+	"""
+	Group to recalculate.
+	"""
+	groupId: ID!
+	"""
+	Group version most recently read by the caller.
+	"""
+	expectedVersion: Long!
+	"""
+	Existing title to use instead of the automatic match.
+	"""
+	titleId: ID
+	"""
+	Season to use for episodic files. Zero means specials.
+	"""
+	season: Int
+	"""
+	Leave this group in the intake folder. Exclusive with a title or season.
+	"""
+	keep: Boolean!
 }
 
 """
@@ -41255,6 +41669,24 @@ type StartGrabPayload {
 	read its outcome with `grabJobResult`.
 	"""
 	jobRun: JobRunPayload!
+}
+
+"""
+Requests a plan for a completed inventory.
+"""
+input StartIntakeIdentificationInput {
+	"""
+	Completed inventory to identify.
+	"""
+	batchId: ID!
+	"""
+	Completed inventory revision most recently read by the caller.
+	"""
+	expectedRevision: Long!
+	"""
+	One to four destination routes, with at most one per category.
+	"""
+	routes: [IntakeRouteInput!]!
 }
 
 """

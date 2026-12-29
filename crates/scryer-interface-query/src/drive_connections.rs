@@ -8,7 +8,9 @@ use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
     CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload, DriveRootPayload,
     DriveSharedDrivePagePayload, IntakeBatchPayload, IntakeFilterRuleInput, IntakeFilterTarget,
-    IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakeProfilesPayload, Long,
+    IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakePlanCountPayload,
+    IntakePlanGroupsPayload, IntakePlanItemsPayload, IntakePlanStatusPayload,
+    IntakeProfilesPayload, Long,
 };
 
 /// Google Drive connections.
@@ -190,6 +192,96 @@ impl DriveConnectionQueries {
                 after.as_deref(),
                 u32::try_from(first.unwrap_or(50)).unwrap_or(0),
                 decision.map(Into::into),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Current identification state for the caller's inventory.
+    async fn intake_plan(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+    ) -> GqlResult<Option<IntakePlanStatusPayload>> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .map_err(to_gql_error)?
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .status(&app, &actor, &batch_id)
+            .await
+            .map(|status| status.map(Into::into))
+            .map_err(to_gql_error)
+    }
+
+    /// Totals by decision for a completed identification.
+    async fn intake_plan_counts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+    ) -> GqlResult<Vec<IntakePlanCountPayload>> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .map_err(to_gql_error)?
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .counts(&app, &actor, &batch_id)
+            .await
+            .map(|counts| counts.into_iter().map(Into::into).collect())
+            .map_err(to_gql_error)
+    }
+
+    /// Title groups for a completed identification. Defaults to 50 and allows at most 100.
+    async fn intake_plan_groups(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The cursor from the previous page of this batch.")] after: Option<String>,
+        #[graphql(desc = "The maximum number of groups to return.")] first: Option<i32>,
+    ) -> GqlResult<IntakePlanGroupsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .map_err(to_gql_error)?
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .groups(
+                &app,
+                &actor,
+                &batch_id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Decisions and proposed filenames for one group. Defaults to 50 and allows at most 100.
+    async fn intake_plan_items(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The intake batch ID.")] batch_id: ID,
+        #[graphql(desc = "The title group ID.")] group_id: ID,
+        #[graphql(desc = "The cursor from the previous page of this group.")] after: Option<String>,
+        #[graphql(desc = "The maximum number of files to return.")] first: Option<i32>,
+    ) -> GqlResult<IntakePlanItemsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .map_err(to_gql_error)?
+            .intake_identification()
+            .map_err(to_gql_error)?
+            .items(
+                &app,
+                &actor,
+                &batch_id,
+                &group_id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
             )
             .await
             .map(Into::into)

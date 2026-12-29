@@ -238,6 +238,13 @@ pub(crate) struct TitleForNaming {
     pub(super) chosen_name: Option<String>,
 }
 
+pub(crate) fn intake_naming_title(title: &Title, chosen_name: Option<String>) -> TitleForNaming {
+    TitleForNaming {
+        title: title.clone(),
+        chosen_name,
+    }
+}
+
 impl NamingTitle for TitleForNaming {
     fn metadata(&self) -> &Title {
         &self.title

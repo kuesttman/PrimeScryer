@@ -10255,3 +10255,113 @@ pub(crate) fn media_file_renamed_payload(
         episode_ids,
     })
 }
+
+/// The naming settings frozen when an intake plan is requested.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct IntakeNaming {
+    template: String,
+    folder_template: String,
+    season_template: String,
+    specials_template: String,
+    colon_replacement: ColonReplacement,
+    missing_metadata: RenameMissingMetadataPolicy,
+}
+
+impl AppUseCase {
+    pub(crate) async fn intake_naming(&self, facet: &MediaFacet) -> AppResult<IntakeNaming> {
+        let settings = self.read_rename_plan_settings(facet).await?;
+        Ok(IntakeNaming {
+            template: settings.template,
+            folder_template: settings.folder_template,
+            season_template: settings.season_folder_template,
+            specials_template: settings.specials_folder_template,
+            colon_replacement: settings.colon_replacement,
+            missing_metadata: settings.missing_metadata_policy,
+        })
+    }
+}
+
+/// Catalog fields used when rendering the name of an identified episode.
+#[derive(Debug, Default)]
+pub struct IntakeEpisodeNaming {
+    pub episode_title: Option<String>,
+    pub season_name: Option<String>,
+    pub absolute_episode: Option<String>,
+}
+
+impl IntakeNaming {
+    pub(crate) fn render(
+        &self,
+        title: &impl NamingTitle,
+        root: &str,
+        parsed: &ParsedReleaseMetadata,
+        extension: &str,
+        numbers: Option<(u32, u32)>,
+        episode_naming: Option<&IntakeEpisodeNaming>,
+    ) -> Option<(String, String)> {
+        let metadata = title.metadata();
+        let root_path = stored_path_to_path_buf(root);
+        let folder = match metadata
+            .folder_path
+            .as_deref()
+            .filter(|path| !path.is_empty())
+        {
+            Some(recorded) => stored_path_to_path_buf(recorded),
+            None => configured_title_folder_path(
+                root,
+                title,
+                &self.folder_template,
+                parsed.year,
+                self.colon_replacement,
+            ),
+        };
+        let mut relative = folder.strip_prefix(&root_path).ok()?.to_path_buf();
+        let (mut tokens, _) = title_rename_tokens(title, None, parsed, extension);
+        if let Some((season, episode)) = numbers {
+            let season_name = episode_naming.and_then(|n| n.season_name.as_deref());
+            relative.push(render_episode_folder_name(
+                title,
+                season,
+                season_name,
+                &self.season_template,
+                &self.specials_template,
+                self.colon_replacement,
+            ));
+            insert_series_rename_tokens(
+                &mut tokens,
+                SeriesRenameNumbering {
+                    season: &season.to_string(),
+                    season_order: &season.to_string(),
+                    episode: &episode.to_string(),
+                    absolute_episode: episode_naming
+                        .and_then(|n| n.absolute_episode.as_deref())
+                        .unwrap_or(""),
+                    episode_title: episode_naming
+                        .and_then(|n| n.episode_title.as_deref())
+                        .unwrap_or(""),
+                    season_name: season_name.unwrap_or(""),
+                },
+            );
+        }
+        let template =
+            FileNameTemplate::new(&self.template).with_colon_replacement(self.colon_replacement);
+        if template.reads_probe_measurements()
+            || (self.missing_metadata == RenameMissingMetadataPolicy::Skip
+                && template.render(&tokens).is_empty())
+        {
+            return None;
+        }
+        let name = template.render_filename(&tokens);
+        if name.is_empty() {
+            return None;
+        }
+        let directories: Option<Vec<_>> = relative
+            .components()
+            .map(|component| match component {
+                std::path::Component::Normal(name) => name.to_str(),
+                _ => None,
+            })
+            .collect();
+        Some((directories?.join("/"), name))
+    }
+}

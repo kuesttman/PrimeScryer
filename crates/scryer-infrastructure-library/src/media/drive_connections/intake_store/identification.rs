@@ -1,0 +1,820 @@
+use std::collections::{BTreeSet, HashMap};
+
+use scryer_application::intake::identification::*;
+use scryer_application::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
+
+use super::*;
+
+const INPUT: &str = "i.decision = 'INCLUDED' AND i.target = 'FILE'";
+const FILE: &str = "i.sequence, i.drive_file_id, i.name_json, i.path, i.size_bytes, i.md5";
+const GROUP: &str =
+    "g.id AS group_id, g.sequence AS group_sequence, g.label, g.title_id, g.version";
+const READY: &str = "p.state = 'READY'";
+const BLOCK: i64 = INVENTORY_PAGE as i64;
+
+fn filter_values(count: usize) -> String {
+    vec!["{}"; count].join(", ")
+}
+
+fn plan_group(row: &SqlRow) -> AppResult<PlanGroup> {
+    Ok(PlanGroup {
+        id: row.text("group_id")?,
+        sequence: row.i64("group_sequence")?,
+        label: row.text("label")?,
+        title_id: row.opt_text("title_id")?,
+        version: row.i64("version")?,
+    })
+}
+
+fn observed_file(row: &SqlRow) -> AppResult<ObservedFile> {
+    Ok(ObservedFile {
+        sequence: row.i64("sequence")?,
+        drive_file_id: row.text("drive_file_id")?,
+        name: deserialize(row, "name_json")?,
+        path: row.text("path")?,
+        size: row.opt_i64("size_bytes")?,
+        md5: row.opt_text("md5")?,
+    })
+}
+
+fn plan_state(value: &str) -> AppResult<PlanState> {
+    match value {
+        "RESOLVING" => Ok(PlanState::Resolving),
+        "READY" => Ok(PlanState::Ready),
+        "FAILED" => Ok(PlanState::Failed),
+        _ => Err(AppError::Repository(
+            "invalid intake identification state".into(),
+        )),
+    }
+}
+
+#[async_trait]
+impl IdentificationRepository for IntakeStore {
+    async fn start(
+        &self,
+        owner: &str,
+        batch: &str,
+        revision: i64,
+        routes: Vec<PlanRoute>,
+    ) -> AppResult<()> {
+        let (owner, id) = (owner.to_owned(), batch.to_owned());
+        SqlRuntime::run_in_transaction(&self.datastore, "start_intake_identification", move |tx| {
+            let (owner, id, routes) = (owner.clone(), id.clone(), routes.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let now = Utc::now();
+                let row = owned_batch(SqlExec::Tx(tx), &owner, &id, tx_time(tx, now), "state, revision").await?;
+                if row.text("state")? != "READY" {
+                    return Err(refusal(refusal::BATCH_STATE));
+                }
+                if row.i64("revision")? != revision {
+                    return Err(refusal(refusal::BATCH_REVISION));
+                }
+                let current = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT routes, state FROM ps_intake_plans WHERE batch_id = {}",
+                    &[text(&id)],
+                ).await?;
+                if let Some(current) = current {
+                    let previous: Vec<PlanRoute> = deserialize(&current, "routes")?;
+                    if routes.len() != previous.len() || !previous.iter().all(|prior| routes.iter().any(|route| {
+                        route.selection == prior.selection && route.root_path == prior.root_path
+                            && route.drive_folder_id == prior.drive_folder_id
+                    })) {
+                        return Err(refusal(refusal::PLAN_ROUTE));
+                    }
+                    if plan_state(&current.text("state")?)? != PlanState::Failed {
+                        return Ok(());
+                    }
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_intake_plans SET state = 'RESOLVING', reason = NULL WHERE batch_id = {}",
+                        &[text(&id)],
+                    ).await?;
+                } else {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "INSERT INTO ps_intake_plans (batch_id, routes) VALUES ({}, {})",
+                        &[text(&id), serialize(&routes)?],
+                    ).await?;
+                }
+                extend(tx, &id, now).await?;
+                Ok(())
+            })
+        }).await
+    }
+
+    async fn status(&self, owner: &str, batch: &str) -> AppResult<Option<PlanStatus>> {
+        let now = self.time(Utc::now());
+        owned_batch(self.datastore.read_exec(), owner, batch, now.clone(), "id").await?;
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT p.state, p.routes, p.reason FROM ps_intake_plans p
+             JOIN ps_intake_batches b ON b.id = p.batch_id
+             WHERE p.batch_id = {} AND b.owner_id = {} AND b.expires_at > {}",
+            &[text(batch), text(owner), now],
+        )
+        .await?;
+        row.map(|row| {
+            Ok(PlanStatus {
+                state: plan_state(&row.text("state")?)?,
+                routes: deserialize(&row, "routes")?,
+                reason: row.opt_text("reason")?,
+            })
+        })
+        .transpose()
+    }
+
+    async fn resolve(
+        &self,
+        owner: &str,
+        batch: &str,
+        group: &str,
+        version: i64,
+        resolution: GroupResolution,
+    ) -> AppResult<()> {
+        let (owner, batch, group) = (owner.to_owned(), batch.to_owned(), group.to_owned());
+        SqlRuntime::run_in_transaction(&self.datastore, "resolve_intake_group", move |tx| {
+            let (owner, batch, group, mut resolution) = (owner.clone(), batch.clone(), group.clone(), resolution.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let now = Utc::now();
+                owned_batch(SqlExec::Tx(tx), &owner, &batch, tx_time(tx, now), "id").await?;
+                let row = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT g.version, g.title_id, g.resolution, p.state FROM ps_intake_groups g JOIN ps_intake_plans p
+                       ON p.batch_id = g.batch_id WHERE g.batch_id = {} AND g.id = {}",
+                    &[text(&batch), text(&group)],
+                ).await?.ok_or_else(|| refusal(refusal::GROUP_NOT_FOUND))?;
+                if row.i64("version")? != version {
+                    return Err(refusal(refusal::GROUP_VERSION));
+                }
+                if row.text("state")? != "READY" {
+                    return Err(refusal(refusal::PLAN_STATE));
+                }
+                if !resolution.keep {
+                    if resolution.title_id.is_none() {
+                        resolution.title_id = row.opt_text("title_id")?;
+                    }
+                    if resolution.season.is_none() && row.opt_text("resolution")?.is_some() {
+                        let previous: GroupResolution = deserialize(&row, "resolution")?;
+                        resolution.season = previous.season;
+                    }
+                }
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_intake_groups SET version = version + 1, resolution = {}
+                     WHERE batch_id = {} AND id = {}",
+                    &[serialize(&resolution)?, text(&batch), text(&group)],
+                ).await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_intake_plans SET state = 'RESOLVING', cursor = 0, group_id = {}
+                     WHERE batch_id = {}",
+                    &[text(group), text(&batch)],
+                ).await?;
+                extend(tx, &batch, now).await?;
+                Ok(())
+            })
+        }).await
+    }
+
+    async fn work(&self) -> AppResult<Option<PlanWork>> {
+        let sql = format!(
+            "SELECT p.batch_id, p.routes, p.cursor, b.owner_id, b.snapshot, {GROUP}, g.resolution
+             FROM ps_intake_plans p JOIN ps_intake_batches b ON b.id = p.batch_id
+             LEFT JOIN ps_intake_groups g ON g.batch_id = p.batch_id AND g.id = p.group_id
+             WHERE p.state = 'RESOLVING' AND b.expires_at > {{}} ORDER BY p.batch_id LIMIT 1"
+        );
+        SqlRuntime::fetch_optional(self.datastore.read_exec(), &sql, &[self.time(Utc::now())])
+            .await?
+            .map(|row| {
+                let snapshot: InventorySnapshot = deserialize(&row, "snapshot")?;
+                Ok(PlanWork {
+                    batch_id: row.text("batch_id")?,
+                    owner_id: row.text("owner_id")?,
+                    cursor: row.i64("cursor")?,
+                    source: snapshot.source,
+                    routes: deserialize(&row, "routes")?,
+                    group: row
+                        .opt_text("group_id")?
+                        .map(|_| plan_group(&row))
+                        .transpose()?,
+                    resolution: if row.opt_text("resolution")?.is_some() {
+                        deserialize(&row, "resolution")?
+                    } else {
+                        GroupResolution::default()
+                    },
+                })
+            })
+            .transpose()
+    }
+
+    async fn observed(&self, work: &PlanWork) -> AppResult<Vec<ObservedFile>> {
+        let mut args = vec![text(&work.batch_id)];
+        let sql = if let Some(group) = &work.group {
+            args.push(text(&group.id));
+            format!(
+                "SELECT {FILE} FROM ps_intake_plan_items d JOIN ps_intake_items i
+                   ON i.batch_id = d.batch_id AND i.sequence = d.sequence
+                 WHERE d.batch_id = {{}} AND d.group_id = {{}} AND d.sequence > {{}}
+                 ORDER BY d.sequence LIMIT {{}}"
+            )
+        } else {
+            format!(
+                "SELECT {FILE} FROM ps_intake_items i WHERE i.batch_id = {{}} AND {INPUT}
+                 AND i.sequence > {{}} ORDER BY i.sequence LIMIT {{}}"
+            )
+        };
+        args.extend([SqlArg::I64(work.cursor), SqlArg::I64(BLOCK)]);
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(observed_file)
+            .collect()
+    }
+
+    async fn catalog_targets(&self, targets: &[CatalogTarget]) -> AppResult<Vec<TargetFacts>> {
+        if targets.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut args = Vec::with_capacity(targets.len() * 7);
+        for target in targets {
+            let season = target.season.map(|n| n.to_string());
+            args.extend([
+                SqlArg::I64(target.sequence),
+                text(&target.title_id),
+                SqlArg::OptText(season.clone()),
+                SqlArg::OptText(season.as_ref().map(|n| format!("0{n}"))),
+                SqlArg::OptText(season.map(|n| format!("00{n}"))),
+                SqlArg::OptText(target.episode_id.clone()),
+                SqlArg::I64(i64::from(target.season.is_none())),
+            ]);
+        }
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &catalog_sql(targets.len()),
+            &args,
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(TargetFacts {
+                sequence: row.i64("seq")?,
+                season_exists: row.i64("season_exists")? != 0,
+                episode_still_exists: row.opt_text("episode_found")?.is_some(),
+                multiple_files: row.i64("multiple_files")? != 0,
+                naming: IntakeEpisodeNaming {
+                    episode_title: row.opt_text("episode_title")?,
+                    season_name: row.opt_text("season_name")?,
+                    absolute_episode: row.opt_text("absolute_number")?,
+                },
+                pair: row
+                    .opt_text("file_id")?
+                    .map(|id| -> AppResult<_> {
+                        Ok(CatalogPair {
+                            id,
+                            path: row.text("file_path")?,
+                            size: row.opt_i64("size_bytes")?,
+                        })
+                    })
+                    .transpose()?,
+            })
+        })
+        .collect()
+    }
+
+    async fn save(&self, work: &PlanWork, items: Vec<PlannedItem>) -> AppResult<()> {
+        let work = work.clone();
+        SqlRuntime::run_in_transaction(&self.datastore, "save_intake_plan_page", move |tx| {
+            let (work, items) = (work.clone(), items.clone());
+            Box::pin(async move {
+                lock(tx).await?;
+                let now = Utc::now();
+                if !accepts_page(tx, &work, now).await? {
+                    return Ok(());
+                }
+                let cursor = if let Some(last) = items.last() {
+                    let cursor = last.file.sequence;
+                    save_page(tx, &work, items).await?;
+                    cursor
+                } else {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_intake_plans SET state = 'READY', group_id = NULL WHERE batch_id = {}",
+                        &[text(&work.batch_id)],
+                    ).await?;
+                    work.cursor
+                };
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_intake_plans SET cursor = {} WHERE batch_id = {}",
+                    &[SqlArg::I64(cursor), text(&work.batch_id)],
+                ).await?;
+                extend(tx, &work.batch_id, now).await?;
+                Ok(())
+            })
+        }).await
+    }
+
+    async fn fail(&self, work: &PlanWork, reason: &'static str) -> AppResult<()> {
+        let work = work.clone();
+        SqlRuntime::run_in_transaction(&self.datastore, "fail_intake_identification", move |tx| {
+            let work = work.clone();
+            Box::pin(async move {
+                lock(tx).await?;
+                if accepts_page(tx, &work, Utc::now()).await? {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_intake_plans SET state = 'FAILED', reason = {} WHERE batch_id = {}",
+                        &[text(reason), text(&work.batch_id)],
+                    ).await?;
+                }
+                Ok(())
+            })
+        }).await
+    }
+
+    async fn counts(&self, batch: &str) -> AppResult<Vec<(PlanDecision, i64)>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT d.decision, COUNT(*) AS total FROM ps_intake_plan_items d
+             JOIN ps_intake_plans p ON p.batch_id = d.batch_id
+             WHERE d.batch_id = {{}} AND {READY} GROUP BY d.decision ORDER BY d.decision"
+            ),
+            &[text(batch)],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok((
+                PlanDecision::parse(&row.text("decision")?)?,
+                row.i64("total")?,
+            ))
+        })
+        .collect()
+    }
+
+    async fn groups(&self, batch: &str, after: i64, first: u32) -> AppResult<Vec<PlanGroup>> {
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &format!(
+            "SELECT {GROUP} FROM ps_intake_groups g JOIN ps_intake_plans p ON p.batch_id = g.batch_id
+             WHERE g.batch_id = {{}} AND {READY} AND g.sequence > {{}}
+             ORDER BY g.sequence LIMIT {{}}"
+        ), &[text(batch), SqlArg::I64(after), SqlArg::I64(first.into())])
+            .await?.iter().map(plan_group).collect()
+    }
+
+    async fn items(
+        &self,
+        batch: &str,
+        group: &str,
+        after: i64,
+        first: u32,
+    ) -> AppResult<Vec<PlannedItem>> {
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &format!(
+            "SELECT {FILE}, {GROUP}, d.decision, d.reason, d.details
+             FROM ps_intake_plan_items d JOIN ps_intake_groups g ON g.batch_id = d.batch_id AND g.id = d.group_id
+             JOIN ps_intake_items i ON i.batch_id = d.batch_id AND i.sequence = d.sequence
+             JOIN ps_intake_plans p ON p.batch_id = d.batch_id
+             WHERE d.batch_id = {{}} AND d.group_id = {{}} AND {READY} AND d.sequence > {{}}
+             ORDER BY d.sequence LIMIT {{}}"
+        ), &[text(batch), text(group), SqlArg::I64(after), SqlArg::I64(first.into())])
+            .await?.iter().map(|row| Ok(PlannedItem {
+                file: observed_file(row)?,
+                group: plan_group(row)?,
+                decision: PlanDecision::parse(&row.text("decision")?)?,
+                reason: row.text("reason")?,
+                details: deserialize(row, "details")?,
+                coverage_key: None,
+                alternative: None,
+                catalog_pair: None,
+            })).collect()
+    }
+}
+
+async fn extend(tx: &mut SqlTx<'_>, batch: &str, now: DateTime<Utc>) -> AppResult<()> {
+    let expires = tx_time(tx, now + PREVIEW_TTL);
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "UPDATE ps_intake_batches SET expires_at = {} WHERE id = {}",
+        &[expires, text(batch)],
+    )
+    .await?;
+    Ok(())
+}
+
+async fn accepts_page(tx: &mut SqlTx<'_>, work: &PlanWork, now: DateTime<Utc>) -> AppResult<bool> {
+    let at = tx_time(tx, now);
+    let row = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        "SELECT p.group_id, g.version FROM ps_intake_plans p JOIN ps_intake_batches b ON b.id = p.batch_id
+         LEFT JOIN ps_intake_groups g ON g.batch_id = p.batch_id AND g.id = p.group_id
+         WHERE p.batch_id = {} AND p.state = 'RESOLVING' AND p.cursor = {} AND b.expires_at > {}",
+        &[text(&work.batch_id), SqlArg::I64(work.cursor), at],
+    ).await?;
+    let Some(row) = row else { return Ok(false) };
+    Ok(
+        row.opt_text("group_id")?.as_deref() == work.group.as_ref().map(|group| group.id.as_str())
+            && row.opt_i64("version")? == work.group.as_ref().map(|group| group.version),
+    )
+}
+
+fn catalog_sql(count: usize) -> String {
+    let values = vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS BIGINT))"; count].join(", ");
+    format!(
+        "WITH wanted(seq, title_id, s1, s2, s3, episode_id, movie) AS (VALUES {values}),
+              related AS (
+                SELECT w.seq, w.episode_id,
+                    CASE WHEN EXISTS (SELECT 1 FROM episodes e WHERE e.title_id = w.title_id
+                        AND e.season_number IN (w.s1, w.s2, w.s3)) OR EXISTS (
+                        SELECT 1 FROM collections c WHERE c.title_id = w.title_id AND c.collection_type = 'season'
+                        AND c.collection_index IN (w.s1, w.s2, w.s3)
+                    ) THEN 1 ELSE 0 END AS season_exists,
+                    CASE WHEN w.movie = 1 THEN
+                        (SELECT m.id FROM media_files m WHERE m.title_id = w.title_id ORDER BY m.file_path LIMIT 1)
+                    ELSE
+                        (SELECT l.file_id FROM file_episode_map l WHERE l.episode_id = w.episode_id LIMIT 1)
+                    END AS first_id,
+                    CASE WHEN w.movie = 1 THEN
+                        EXISTS (SELECT 1 FROM media_files m WHERE m.title_id = w.title_id LIMIT 1 OFFSET 1)
+                    ELSE
+                        EXISTS (SELECT 1 FROM file_episode_map l WHERE l.episode_id = w.episode_id LIMIT 1 OFFSET 1)
+                    END AS multiple
+                FROM wanted w
+              )
+         SELECT r.seq, CAST(r.season_exists AS BIGINT) AS season_exists,
+                CAST(CASE WHEN r.multiple THEN 1 ELSE 0 END AS BIGINT) AS multiple_files,
+                f.id AS file_id, f.file_path, f.size_bytes,
+                ep.title AS episode_title, ep.absolute_number, c.label AS season_name, ep.id AS episode_found
+         FROM related r LEFT JOIN media_files f ON f.id = CASE WHEN r.multiple THEN NULL ELSE r.first_id END
+         LEFT JOIN episodes ep ON ep.id = r.episode_id
+         LEFT JOIN collections c ON c.id = ep.collection_id"
+    )
+}
+
+fn destination_key(dest: &PlanDestination) -> String {
+    use unicode_normalization::UnicodeNormalization as _;
+    serde_json::to_string(&(
+        &dest.drive_id,
+        &dest.drive_folder_id,
+        dest.relative_path.nfc().collect::<String>().to_lowercase(),
+        dest.name.nfc().collect::<String>().to_lowercase(),
+    ))
+    .expect("intake destination encodes")
+}
+
+fn route<'a>(work: &'a PlanWork, dest: &PlanDestination) -> Option<&'a PlanRoute> {
+    work.routes.iter().find(|route| {
+        route.selection.library_id == dest.library_id
+            && route.selection.root_id == dest.root_id
+            && route.selection.drive_id == dest.drive_id
+            && route.drive_folder_id == dest.drive_folder_id
+    })
+}
+
+fn absolute_destination(work: &PlanWork, dest: &PlanDestination) -> Option<String> {
+    let route = route(work, dest)?;
+    Some(path_to_stored_string(
+        stored_path_to_path_buf(&route.root_path)
+            .join(&dest.relative_path)
+            .join(&dest.name),
+    ))
+}
+
+fn observed_catalog_path(work: &PlanWork, item: &PlannedItem) -> Option<String> {
+    let dest = item.details.destination.as_ref()?;
+    let route = route(work, dest)?;
+    // The route explicitly binds this Drive folder to the catalog root. Only
+    // a scan starting exactly at that folder can attest the catalog path.
+    if work.source.drive_id != dest.drive_id || work.source.folder_id != dest.drive_folder_id {
+        return None;
+    }
+    let file = stored_path_to_path_buf(&item.catalog_pair.as_ref()?.path);
+    let root = stored_path_to_path_buf(&route.root_path);
+    let path: Option<Vec<_>> = file
+        .strip_prefix(root)
+        .ok()?
+        .components()
+        .map(|component| match component {
+            std::path::Component::Normal(name) => name.to_str(),
+            _ => None,
+        })
+        .collect();
+    Some(path?.join("/"))
+}
+
+async fn save_page(tx: &mut SqlTx<'_>, work: &PlanWork, items: Vec<PlannedItem>) -> AppResult<()> {
+    let first_sequence = items[0].file.sequence;
+    let destinations: Vec<_> = items
+        .iter()
+        .flat_map(|item| {
+            item.details
+                .destination
+                .iter()
+                .chain(item.alternative.iter())
+        })
+        .collect();
+    let mut taken = occupied_destinations(tx, work, first_sequence, &destinations).await?;
+    let observations = catalog_observations(tx, work, &items).await?;
+    let mut earlier = earlier_coverage(tx, work, first_sequence, &items, false).await?;
+    let mut identical_hash = earlier_coverage(tx, work, first_sequence, &items, true).await?;
+
+    let mut groups = Vec::new();
+    let mut visited = HashSet::new();
+    let mut rows = Vec::with_capacity(items.len());
+    let mut corrected_title = None;
+    for mut item in items {
+        if item.details.destination.is_some() {
+            if let Some(pair) = &item.catalog_pair {
+                let proof =
+                    observed_catalog_path(work, &item).and_then(|path| observations.get(&path));
+                let same_source =
+                    proof.is_some_and(|file| file.drive_file_id == item.file.drive_file_id);
+                let md5 = proof
+                    .filter(|file| file.size == pair.size)
+                    .and_then(|file| file.md5.as_deref());
+                let existing = ExistingPair {
+                    media_file_id: Some(pair.id.clone()),
+                    drive_file_id: proof.map(|file| file.drive_file_id.clone()),
+                    path: pair.path.clone(),
+                };
+                let size = pair.size;
+                item = item.compare_existing(existing, md5, size, same_source);
+            } else if let Some(prior) = item.coverage_key.as_ref().and_then(|key| {
+                identical_hash
+                    .get(&(key.clone(), item.file.md5.clone()))
+                    .or_else(|| earlier.get(&(key.clone(), None)))
+            }) {
+                item = item.compare_existing(
+                    ExistingPair {
+                        media_file_id: None,
+                        drive_file_id: Some(prior.drive_file_id.clone()),
+                        path: prior.path.clone(),
+                    },
+                    prior.md5.as_deref(),
+                    prior.size,
+                    false,
+                );
+            }
+        }
+
+        let key = if let Some(dest) = &item.details.destination {
+            reserve_destination(&mut taken, work, dest).or_else(|| {
+                if item.decision != PlanDecision::AdditionalVersion {
+                    return None;
+                }
+                let alternative = item.alternative.take()?;
+                let key = reserve_destination(&mut taken, work, &alternative)?;
+                item.details.destination = Some(alternative);
+                Some(key)
+            })
+        } else {
+            None
+        };
+        if key.is_none() && item.details.destination.is_some() {
+            item = item.keep(refusal::PLAN_DESTINATION_CONFLICT);
+        }
+        let md5 = item.coverage_key.as_ref().and(item.file.md5.clone());
+        if let Some(coverage) = &item.coverage_key {
+            earlier
+                .entry((coverage.clone(), None))
+                .or_insert_with(|| item.file.clone());
+            if md5.is_some() {
+                identical_hash
+                    .entry((coverage.clone(), md5.clone()))
+                    .or_insert_with(|| item.file.clone());
+            }
+        }
+        if visited.insert(item.group.id.clone()) && work.group.is_none() {
+            groups.push(vec![
+                text(&work.batch_id),
+                text(&item.group.id),
+                SqlArg::I64(item.group.sequence),
+                text(&item.group.label),
+                SqlArg::OptText(item.group.title_id.clone()),
+            ]);
+        }
+        if corrected_title.is_none() && work.group.is_some() {
+            corrected_title = item
+                .group
+                .title_id
+                .as_ref()
+                .map(|id| (id.clone(), item.group.label.clone()));
+        }
+        rows.push(vec![
+            text(&work.batch_id),
+            SqlArg::I64(item.file.sequence),
+            text(item.group.id),
+            text(item.decision.as_str()),
+            text(item.reason),
+            serialize(&item.details)?,
+            SqlArg::OptText(item.coverage_key),
+            SqlArg::OptText(md5),
+            SqlArg::OptText(key),
+        ]);
+    }
+    if let (Some(group), Some((id, label))) = (&work.group, corrected_title) {
+        SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            "UPDATE ps_intake_groups SET title_id = {}, label = {} WHERE batch_id = {} AND id = {}",
+            &[text(id), text(label), text(&work.batch_id), text(&group.id)],
+        )
+        .await?;
+    }
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO ps_intake_groups (batch_id, id, sequence, label, title_id)",
+        5,
+        groups,
+        "ON CONFLICT (batch_id, id) DO NOTHING",
+    )
+    .await?;
+    SqlRuntime::execute_batch_insert(
+        tx,
+        "INSERT INTO ps_intake_plan_items
+            (batch_id, sequence, group_id, decision, reason, details, coverage_key, content_md5, destination_key)",
+        9, rows,
+        "ON CONFLICT (batch_id, sequence) DO UPDATE SET decision = excluded.decision,
+            reason = excluded.reason, details = excluded.details,
+            coverage_key = excluded.coverage_key, content_md5 = excluded.content_md5,
+            destination_key = excluded.destination_key",
+    ).await?;
+    Ok(())
+}
+
+fn reserve_destination(
+    taken: &mut HashSet<String>,
+    work: &PlanWork,
+    dest: &PlanDestination,
+) -> Option<String> {
+    let key = destination_key(dest);
+    let path = absolute_destination(work, dest)?;
+    if taken.contains(&key) || taken.contains(&path) {
+        return None;
+    }
+    taken.insert(path);
+    taken.insert(key.clone());
+    Some(key)
+}
+
+fn catalog_paths_sql(count: usize) -> String {
+    format!(
+        "SELECT file_path FROM media_files WHERE file_path IN ({})",
+        filter_values(count)
+    )
+}
+
+async fn occupied_destinations(
+    tx: &mut SqlTx<'_>,
+    work: &PlanWork,
+    first_sequence: i64,
+    destinations: &[&PlanDestination],
+) -> AppResult<HashSet<String>> {
+    if destinations.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let paths: BTreeSet<_> = destinations
+        .iter()
+        .filter_map(|dest| absolute_destination(work, dest))
+        .collect();
+    let keys: BTreeSet<_> = destinations
+        .iter()
+        .map(|dest| destination_key(dest))
+        .collect();
+    let mut args = vec![text(&work.batch_id)];
+    args.extend(keys.iter().map(text));
+    let mut sql = format!(
+        "SELECT destination_key FROM ps_intake_plan_items WHERE batch_id = {{}} AND destination_key IN ({})",
+        filter_values(keys.len())
+    );
+    if let Some(group) = &work.group {
+        // Old results of the group being recomputed must not claim a path
+        // ahead of that group's new cursor.
+        sql.push_str(" AND (group_id <> {} OR sequence < {})");
+        args.extend([text(&group.id), SqlArg::I64(first_sequence)]);
+    }
+    let mut taken: HashSet<_> = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| row.text("destination_key"))
+        .collect::<AppResult<_>>()?;
+    if !paths.is_empty() {
+        taken.extend(
+            SqlRuntime::fetch_all(
+                SqlExec::Tx(tx),
+                &catalog_paths_sql(paths.len()),
+                &paths.into_iter().map(text).collect::<Vec<_>>(),
+            )
+            .await?
+            .iter()
+            .map(|row| row.text("file_path"))
+            .collect::<AppResult<Vec<_>>>()?,
+        );
+    }
+    Ok(taken)
+}
+
+type Coverage = (String, Option<String>);
+
+async fn earlier_coverage(
+    tx: &mut SqlTx<'_>,
+    work: &PlanWork,
+    first_sequence: i64,
+    items: &[PlannedItem],
+    same_md5: bool,
+) -> AppResult<HashMap<Coverage, ObservedFile>> {
+    let keys: BTreeSet<Coverage> = items
+        .iter()
+        .filter_map(|item| {
+            let key = item.coverage_key.clone()?;
+            let md5 = if same_md5 {
+                Some(item.file.md5.clone()?)
+            } else {
+                None
+            };
+            Some((key, md5))
+        })
+        .collect();
+    if keys.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; keys.len()].join(", ");
+    let fingerprint = if same_md5 {
+        "AND d.content_md5 = w.md5"
+    } else {
+        ""
+    };
+    let sql = format!(
+        "WITH wanted(key, md5) AS (VALUES {values})
+         SELECT {FILE}, w.key AS coverage_key, w.md5 AS wanted_md5 FROM wanted w JOIN ps_intake_items i
+           ON i.batch_id = {{}} AND i.sequence = (
+               SELECT d.sequence FROM ps_intake_plan_items d
+               WHERE d.batch_id = {{}} AND d.coverage_key = w.key {fingerprint} AND d.sequence < {{}}
+               ORDER BY d.sequence LIMIT 1
+           )"
+    );
+    let mut args: Vec<_> = keys
+        .into_iter()
+        .flat_map(|(key, md5)| [text(key), SqlArg::OptText(md5)])
+        .collect();
+    args.extend([
+        text(&work.batch_id),
+        text(&work.batch_id),
+        SqlArg::I64(first_sequence),
+    ]);
+    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            let key = (row.text("coverage_key")?, row.opt_text("wanted_md5")?);
+            Ok((key, observed_file(row)?))
+        })
+        .collect()
+}
+
+async fn catalog_observations(
+    tx: &mut SqlTx<'_>,
+    work: &PlanWork,
+    items: &[PlannedItem],
+) -> AppResult<HashMap<String, ObservedFile>> {
+    let paths: BTreeSet<_> = items
+        .iter()
+        .filter_map(|item| observed_catalog_path(work, item))
+        .collect();
+    if paths.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let values = vec!["(CAST({} AS TEXT))"; paths.len()].join(", ");
+    let mut args: Vec<_> = paths.into_iter().map(text).collect();
+    args.extend([
+        text(&work.batch_id),
+        text(&work.batch_id),
+        text(&work.batch_id),
+    ]);
+    let sql = format!(
+        "WITH wanted(path) AS (VALUES {values})
+         SELECT {FILE} FROM wanted w JOIN ps_intake_items i
+           ON i.batch_id = {{}} AND i.sequence = (
+              SELECT candidate.sequence FROM ps_intake_items candidate
+              WHERE candidate.batch_id = {{}} AND candidate.path = w.path
+                AND candidate.decision = 'INCLUDED' AND candidate.target = 'FILE' LIMIT 1
+           )
+         WHERE NOT EXISTS (
+              SELECT 1 FROM ps_intake_items other
+              WHERE other.batch_id = {{}} AND other.path = w.path
+                AND other.decision = 'INCLUDED' AND other.target = 'FILE' AND other.sequence <> i.sequence LIMIT 1
+         )"
+    );
+    SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            let file = observed_file(row)?;
+            Ok((file.path.clone(), file))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

@@ -360,6 +360,7 @@ impl DriveGateway for Gateway {
                             name: "Fate/Zero".into(),
                             target: FilterTarget::Directory,
                             size_bytes: None,
+                            md5: None,
                             can_list_children: true,
                         },
                         IntakeItem {
@@ -367,6 +368,7 @@ impl DriveGateway for Gateway {
                             name: "x".repeat(4097),
                             target: FilterTarget::File,
                             size_bytes: Some(100),
+                            md5: None,
                             can_list_children: true,
                         },
                         IntakeItem {
@@ -374,6 +376,7 @@ impl DriveGateway for Gateway {
                             name: "skip".into(),
                             target: FilterTarget::Directory,
                             size_bytes: None,
+                            md5: None,
                             can_list_children: true,
                         },
                         IntakeItem {
@@ -381,6 +384,7 @@ impl DriveGateway for Gateway {
                             name: "movie.mkv".into(),
                             target: FilterTarget::File,
                             size_bytes: Some(42),
+                            md5: None,
                             can_list_children: true,
                         },
                     ],

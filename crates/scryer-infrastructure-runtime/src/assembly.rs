@@ -1355,6 +1355,12 @@ impl DatastoreAssembly {
             DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
             DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
         };
+        let store = Arc::new(infra::IntakeStore::new(self.datastore()));
+        let catalog = Arc::new(
+            scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(
+                self.datastore(),
+            ),
+        );
         Arc::new(
             scryer_application::drive_connections::DriveConnections::new(
                 Arc::new(infra::DriveConnectionStore::new(self.datastore())),
@@ -1362,9 +1368,10 @@ impl DatastoreAssembly {
                 Arc::new(infra::GoogleDriveGateway::new()),
                 Arc::new(scryer_application::drive_connections::ports::SystemDriveClock),
             )
-            .with_inventory(scryer_application::intake::Inventory::new(Arc::new(
-                infra::IntakeStore::new(self.datastore()),
-            ))),
+            .with_inventory(scryer_application::intake::Inventory::new(store.clone()))
+            .with_intake_identification(
+                scryer_application::intake::identification::Identification::new(store, catalog),
+            ),
         )
     }
 

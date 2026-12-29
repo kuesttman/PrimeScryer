@@ -97,6 +97,60 @@ async fn intake_inventory_uses_the_preview_permission_and_stable_refusals() {
     );
 }
 
+#[tokio::test]
+async fn intake_identification_requires_settings_access_and_hides_other_owners() {
+    use scryer_application::intake::{InventoryRepository, InventorySnapshot, InventorySource};
+    use std::time::Duration;
+
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let harness = Harness::new().await;
+        let store = IntakeStore::new(harness.ctx.db.datastore());
+        let batch = store
+            .start(
+                &harness.actor.id,
+                "fixture",
+                InventorySnapshot {
+                    source: InventorySource {
+                        drive_id: "drive".into(),
+                        root_id: "root".into(),
+                        folder_id: "entry".into(),
+                        folder_name: None,
+                    },
+                    account_id: "account".into(),
+                    credential_revision: 1,
+                    rules: vec![],
+                },
+                chrono::Utc::now(),
+            )
+            .await
+            .unwrap();
+        let query = "query($id: ID!) { intakePlan(batchId: $id) { state } }";
+        let vars = json!({"id": batch.id});
+        let mut viewer = User::new_admin("fixture-viewer");
+        viewer.authorization.app = AppPermissionMask::default();
+        viewer.authorization.loaded = true;
+        harness.ctx.users.create(viewer.clone()).await.unwrap();
+        let denied = harness.execute_as(viewer, query, vars.clone()).await;
+        assert_eq!(denied["errors"][0]["extensions"]["code"], "UNAUTHORIZED");
+
+        let owned = harness.execute(query, vars.clone()).await;
+        assert!(owned.get("errors").is_none(), "{owned}");
+        assert_eq!(owned["data"]["intakePlan"], Value::Null);
+
+        let mut other = User::new_admin("fixture-other-operator");
+        other.authorization.app = AppPermissionMask::ALL;
+        other.authorization.loaded = true;
+        harness.ctx.users.create(other.clone()).await.unwrap();
+        let hidden = harness.execute_as(other, query, vars).await;
+        assert_eq!(
+            hidden["errors"][0]["extensions"]["reason"],
+            "INTAKE_BATCH_NOT_FOUND"
+        );
+    })
+    .await
+    .expect("identification API authorization test completes");
+}
+
 /// The PEM of a fresh key and its base64 body, which must appear nowhere.
 fn fresh_key() -> (String, String) {
     let pair = KeyPair::generate(KeySize::Rsa2048).expect("test key");
@@ -120,6 +174,7 @@ struct Harness {
 impl Harness {
     async fn new() -> Self {
         let ctx = TestContext::new().await;
+        let intake_store = Arc::new(IntakeStore::new(ctx.db.datastore()));
         let connections = Arc::new(
             DriveConnections::new(
                 Arc::new(DriveConnectionStore::new(ctx.db.datastore())),
@@ -127,9 +182,11 @@ impl Harness {
                 Arc::new(GoogleDriveGateway::new()),
                 Arc::new(SystemDriveClock),
             )
-            .with_inventory(scryer_application::intake::Inventory::new(Arc::new(
-                IntakeStore::new(ctx.db.datastore()),
-            ))),
+            .with_inventory(scryer_application::intake::Inventory::new(intake_store.clone()))
+            .with_intake_identification(scryer_application::intake::identification::Identification::new(
+                intake_store,
+                Arc::new(scryer_infrastructure_library::catalog_local_facts::CatalogLocalFactsStore::new(ctx.db.datastore())),
+            )),
         );
         let app = ctx
             .app

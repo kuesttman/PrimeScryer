@@ -42,7 +42,114 @@ pub const PROFILE_NOT_FOUND: &str = "INTAKE_PROFILE_NOT_FOUND";
 /// An unexpected worker failure stopped the scan.
 pub const SCAN_FAILED: &str = "INTAKE_SCAN_FAILED";
 
+/// A destination route is missing, invalid or inaccessible.
+pub const PLAN_ROUTE: &str = "INTAKE_PLAN_ROUTE";
+/// The identification plan is not ready for this operation.
+pub const PLAN_STATE: &str = "INTAKE_PLAN_STATE";
+/// Identification stopped. Request identification again to resume it.
+pub const PLAN_FAILED: &str = "INTAKE_PLAN_FAILED";
+/// The requested group correction is invalid.
+pub const GROUP_RESOLUTION: &str = "INTAKE_GROUP_RESOLUTION";
+/// The group changed after it was opened.
+pub const GROUP_VERSION: &str = "INTAKE_GROUP_VERSION";
+/// The identification group was not found.
+pub const GROUP_NOT_FOUND: &str = "INTAKE_GROUP_NOT_FOUND";
+/// The entry does not have a supported video filename.
+pub const NOT_VIDEO: &str = "INTAKE_NOT_VIDEO";
+/// The available title or episode evidence is inconclusive.
+pub const IDENTITY_UNCERTAIN: &str = "INTAKE_IDENTITY_UNCERTAIN";
+/// The inventory or catalog does not have sufficient file evidence.
+pub const EVIDENCE_MISSING: &str = "INTAKE_EVIDENCE_MISSING";
+/// A proposed destination conflicts with another file or the configured name cannot be resolved.
+pub const PLAN_DESTINATION_CONFLICT: &str = "INTAKE_PLAN_DESTINATION_CONFLICT";
+/// The destination facet is disabled.
+pub const PLAN_FACET_DISABLED: &str = "INTAKE_PLAN_FACET_DISABLED";
+/// The operator chose to leave this group in place.
+pub const GROUP_KEPT: &str = "INTAKE_GROUP_KEPT";
+/// The identified title is absent from the catalog.
+pub const PLAN_NEW_TITLE: &str = "INTAKE_PLAN_NEW_TITLE";
+/// The identified season is absent from the catalog.
+pub const PLAN_NEW_SEASON: &str = "INTAKE_PLAN_NEW_SEASON";
+/// No file is linked for the identified movie or episode.
+pub const PLAN_NEW_EPISODE: &str = "INTAKE_PLAN_NEW_EPISODE";
+/// The known existing file differs in size or checksum.
+pub const PLAN_DIFFERENT_BYTES: &str = "INTAKE_PLAN_DIFFERENT_BYTES";
+/// The existing file has the same MD5 and size.
+pub const PLAN_EQUAL_BYTES: &str = "INTAKE_PLAN_EQUAL_BYTES";
+/// The source is already at its catalogued destination.
+pub const PLAN_CATALOG_PATH: &str = "INTAKE_PLAN_CATALOG_PATH";
+
+/// The file evidence contradicts itself.
+pub const PLAN_EVIDENCE_CONFLICT: &str = "INTAKE_PLAN_EVIDENCE_CONFLICT";
+
 pub const ALL: &[(&str, &str)] = &[
+    (
+        PLAN_EVIDENCE_CONFLICT,
+        "The file evidence contradicts itself.",
+    ),
+    (
+        PLAN_ROUTE,
+        "A destination route is missing, invalid or inaccessible.",
+    ),
+    (
+        PLAN_STATE,
+        "The identification plan is not ready for this operation.",
+    ),
+    (
+        PLAN_FAILED,
+        "Identification stopped. Request identification again to resume it.",
+    ),
+    (
+        GROUP_RESOLUTION,
+        "The requested group correction is invalid.",
+    ),
+    (GROUP_VERSION, "The group changed after it was opened."),
+    (GROUP_NOT_FOUND, "The identification group was not found."),
+    (
+        NOT_VIDEO,
+        "The entry does not have a supported video filename.",
+    ),
+    (
+        IDENTITY_UNCERTAIN,
+        "The available title or episode evidence is inconclusive.",
+    ),
+    (
+        EVIDENCE_MISSING,
+        "The inventory or catalog does not have sufficient file evidence.",
+    ),
+    (
+        PLAN_DESTINATION_CONFLICT,
+        "A proposed destination conflicts with another file or the configured name cannot be resolved.",
+    ),
+    (PLAN_FACET_DISABLED, "The destination facet is disabled."),
+    (
+        GROUP_KEPT,
+        "The operator chose to leave this group in place.",
+    ),
+    (
+        PLAN_NEW_TITLE,
+        "The identified title is absent from the catalog.",
+    ),
+    (
+        PLAN_NEW_SEASON,
+        "The identified season is absent from the catalog.",
+    ),
+    (
+        PLAN_NEW_EPISODE,
+        "No file is linked for the identified movie or episode.",
+    ),
+    (
+        PLAN_DIFFERENT_BYTES,
+        "The known existing file differs in size or checksum.",
+    ),
+    (
+        PLAN_EQUAL_BYTES,
+        "The existing file has the same MD5 and size.",
+    ),
+    (
+        PLAN_CATALOG_PATH,
+        "The source is already at its catalogued destination.",
+    ),
     (
         GLOB_INVALID,
         "The glob pattern is invalid or uses unsupported syntax.",
