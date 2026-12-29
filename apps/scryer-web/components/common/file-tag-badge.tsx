@@ -63,8 +63,7 @@ export function FileTagBadge({ tag }: { tag: FileTagAssignment }) {
   const detail = key ? t(`${key}Detail`) : fullName;
   const readOnly = definition.readOnly || origin === "COMPUTED";
   const readOnlyLabel = readOnly ? t("fileTags.readOnly") : null;
-  // Segments and nonstandard codecs are both seeded with purple.
-  const color = key === "fileTags.episodeSegments" ? "green" : definition.color;
+  const { color } = definition;
 
   return (
     <IconBadge

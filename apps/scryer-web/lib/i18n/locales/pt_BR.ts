@@ -9600,9 +9600,9 @@ const pt_BR: LocaleDictionary = {
   "fileTags.nonstandardCodec": "Codec atípico",
   "fileTags.nonstandardCodecDetail":
     "Este arquivo usa um codec fora do padrão esperado.",
-  "fileTags.subtitledOnly": "Só com legendas",
+  "fileTags.subtitledOnly": "Só legendado",
   "fileTags.subtitledOnlyDetail":
-    "Esta versão está disponível apenas com legendas.",
+    "Esta versão só tem o áudio original, com legendas.",
   "fileTags.unknownLanguage": "Idioma desconhecido",
   "fileTags.unknownLanguageDetail":
     "O idioma deste arquivo ainda não foi identificado.",
