@@ -123,6 +123,15 @@ impl DriveConnectionQueries {
                     size_bytes: item.size_bytes.map(Long::from),
                 })
                 .collect(),
+            unusable_items: page
+                .unusable_items
+                .into_iter()
+                .map(|item| IntakeUnusableItemPayload {
+                    id: ID(item.id),
+                    name: item.name,
+                    code: item.code.to_owned(),
+                })
+                .collect(),
             rule_matches: page.rule_matches,
             default_matches: page.default_matches,
             pruned_directories: page.pruned_directories,
@@ -168,6 +177,7 @@ struct IntakeFilterRuleInput {
     /// Pattern syntax.
     syntax: IntakeFilterSyntax,
     /// Pattern. A leading slash anchors it at the intake folder.
+    /// Directory patterns can match with or without a final slash. A match must consume part of the path before that slash.
     pattern: String,
 }
 
@@ -189,6 +199,8 @@ struct IntakeFilterPageInput {
 struct IntakeFilterPagePayload {
     /// Admitted direct children. A pruned directory is omitted.
     items: Vec<IntakeItemPayload>,
+    /// Children skipped because their paths are invalid or too long. They contribute to no counts or bytes.
+    unusable_items: Vec<IntakeUnusableItemPayload>,
     /// Matches per rule in input order, indexed from zero.
     rule_matches: Vec<u32>,
     /// Files admitted by default because no rule matched.
@@ -211,4 +223,14 @@ struct IntakeItemPayload {
     target: IntakeFilterTarget,
     /// Size when Drive reports it.
     size_bytes: Option<Long>,
+}
+
+#[derive(SimpleObject)]
+struct IntakeUnusableItemPayload {
+    /// Drive ID of the skipped item.
+    id: ID,
+    /// Name as returned by Drive.
+    name: String,
+    /// Stable reason code for skipping this item.
+    code: String,
 }

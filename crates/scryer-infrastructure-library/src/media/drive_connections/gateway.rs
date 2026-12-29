@@ -423,11 +423,14 @@ impl DriveGateway for GoogleDriveGateway {
         folder_id: &str,
         first: u32,
         page_token: Option<&str>,
+        deadline: Instant,
     ) -> DriveResult<IntakeChildren> {
         let client = self.client(credential)?;
-        let deadline = Instant::now() + ROOT_CHECKS_TIME;
         let folder = client
-            .get_item_within(folder_id, ROOT_CHECKS_TIME)
+            .get_item_within(
+                folder_id,
+                deadline.saturating_duration_since(Instant::now()),
+            )
             .await
             .map_err(|error| failed(&client, code(error)))?;
         let mut ancestor = folder.clone();

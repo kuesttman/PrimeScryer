@@ -331,11 +331,12 @@ impl DriveGateway for Gateway {
         folder_id: &str,
         first: u32,
         page_token: Option<&str>,
+        _deadline: tokio::time::Instant,
     ) -> DriveResult<crate::intake::IntakeChildren> {
         use crate::intake::{FilterTarget, IntakeChildren, IntakeItem};
         assert_eq!(
             (root.folder_id.as_str(), folder_id, first),
-            ("root", "entry", 2)
+            ("root", "entry", 4)
         );
         let mut calls = self.intake_calls.lock().unwrap();
         match page_token {
@@ -351,6 +352,18 @@ impl DriveGateway for Gateway {
                 Ok(IntakeChildren {
                     items: vec![
                         IntakeItem {
+                            id: "slash".into(),
+                            name: "Fate/Zero".into(),
+                            target: FilterTarget::Directory,
+                            size_bytes: None,
+                        },
+                        IntakeItem {
+                            id: "long".into(),
+                            name: "x".repeat(4097),
+                            target: FilterTarget::File,
+                            size_bytes: Some(100),
+                        },
+                        IntakeItem {
                             id: "skip-id".into(),
                             name: "skip".into(),
                             target: FilterTarget::Directory,
@@ -363,7 +376,7 @@ impl DriveGateway for Gateway {
                             size_bytes: Some(42),
                         },
                     ],
-                    next_page_token: None,
+                    next_page_token: Some("another".into()),
                 })
             }
             Some(_) => unreachable!("unscripted page token"),
@@ -751,7 +764,7 @@ async fn intake_filter_rejects_invalid_input_and_only_lists_the_selected_folder(
                     "root",
                     "entry",
                     vec![rule(Include, File, Regex, pattern)],
-                    2,
+                    4,
                     None,
                 )
                 .await
@@ -763,28 +776,61 @@ async fn intake_filter_rejects_invalid_input_and_only_lists_the_selected_folder(
         let rules = vec![
             rule(Exclude, Directory, Glob, "/skip/"),
             rule(Include, File, Glob, "/skip/**/wanted.mkv"),
+            rule(Exclude, Directory, Glob, "Fate/Zero/"),
+            rule(Include, File, Glob, "x*"),
         ];
         let page = service
-            .preview_intake_filter_page("root", "entry", rules.clone(), 2, None)
+            .preview_intake_filter_page("root", "entry", rules.clone(), 4, None)
             .await
             .unwrap();
         assert!(page.items.is_empty());
         let cursor = page.next_cursor.unwrap();
-        let err = service
-            .preview_intake_filter_page("root", "other", rules.clone(), 2, Some(cursor.clone()))
-            .await
-            .unwrap_err();
-        assert_eq!(err.validation_reason(), Some("INTAKE_CURSOR_INVALID"));
+        let mut tampered = cursor.clone().into_bytes();
+        tampered[0] = if tampered[0] == b'0' { b'1' } else { b'0' };
+        let tampered = String::from_utf8(tampered).unwrap();
+        for (folder, draft, first, after) in [
+            ("other", rules.clone(), 4, cursor.clone()),
+            ("entry", rules[..1].to_vec(), 4, cursor.clone()),
+            ("entry", rules.clone(), 3, cursor.clone()),
+            ("entry", rules.clone(), 4, tampered),
+        ] {
+            let err = service
+                .preview_intake_filter_page("root", folder, draft, first, Some(after))
+                .await
+                .unwrap_err();
+            assert_eq!(err.validation_reason(), Some("INTAKE_CURSOR_INVALID"));
+        }
         let page = service
-            .preview_intake_filter_page("root", "entry", rules, 2, Some(cursor))
+            .preview_intake_filter_page("root", "entry", rules.clone(), 4, Some(cursor.clone()))
             .await
             .unwrap();
         assert_eq!(page.items.len(), 1);
         assert_eq!(page.items[0].id, "movie");
-        assert_eq!(page.rule_matches, [1, 0]);
+        assert_eq!(page.rule_matches, [1, 0, 0, 0]);
         assert_eq!(page.default_matches, 1);
         assert_eq!(page.pruned_directories, 1);
         assert_eq!(page.admitted_bytes, 42);
+        assert!(page.next_cursor.is_some());
+        assert_eq!(page.unusable_items.len(), 2);
+        let slash = &page.unusable_items[0];
+        assert_eq!(slash.id, "slash");
+        assert_eq!(slash.name, "Fate/Zero");
+        assert_eq!(slash.code, "INTAKE_PATH_INVALID");
+        let long = &page.unusable_items[1];
+        assert_eq!(long.id, "long");
+        assert_eq!(long.name, "x".repeat(4097));
+        assert_eq!(long.code, "INTAKE_FILTER_LIMIT");
+
+        let id = service.accounts().await.unwrap()[0].id.clone();
+        service
+            .replace_key(&id, SecretText::new("a@x k2"))
+            .await
+            .unwrap();
+        let err = service
+            .preview_intake_filter_page("root", "entry", rules, 4, Some(cursor))
+            .await
+            .unwrap_err();
+        assert_eq!(err.validation_reason(), Some("INTAKE_CURSOR_INVALID"));
         assert_eq!(*calls.lock().unwrap(), ["list entry", "list entry more"]);
         assert_eq!(*fixture.gateway.calls.lock().unwrap(), prior_calls);
     })

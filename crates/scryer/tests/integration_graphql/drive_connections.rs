@@ -40,7 +40,7 @@ async fn intake_filter_page_checks_permission_and_exposes_rule_facts() {
         let query = "query($pattern: String!) {
             previewIntakeFilterPage(input: {rootId: \"root\", folderId: \"entry\",
                 rules: [{action: INCLUDE, target: FILE, syntax: REGEX, pattern: $pattern}]})
-            { nextCursor }
+            { nextCursor unusableItems { id name code } }
         }";
         let denied = harness
             .execute_as(viewer, query, json!({"pattern": "["}))

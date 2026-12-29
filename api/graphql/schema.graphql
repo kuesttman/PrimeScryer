@@ -13126,6 +13126,10 @@ type IntakeFilterPagePayload {
 	"""
 	items: [IntakeItemPayload!]!
 	"""
+	Children skipped because their paths are invalid or too long. They contribute to no counts or bytes.
+	"""
+	unusableItems: [IntakeUnusableItemPayload!]!
+	"""
 	Matches per rule in input order, indexed from zero.
 	"""
 	ruleMatches: [Int!]!
@@ -13162,6 +13166,7 @@ input IntakeFilterRuleInput {
 	syntax: IntakeFilterSyntax!
 	"""
 	Pattern. A leading slash anchors it at the intake folder.
+	Directory patterns can match with or without a final slash. A match must consume part of the path before that slash.
 	"""
 	pattern: String!
 }
@@ -13205,6 +13210,21 @@ type IntakeItemPayload {
 	Size when Drive reports it.
 	"""
 	sizeBytes: Long
+}
+
+type IntakeUnusableItemPayload {
+	"""
+	Drive ID of the skipped item.
+	"""
+	id: ID!
+	"""
+	Name as returned by Drive.
+	"""
+	name: String!
+	"""
+	Stable reason code for skipping this item.
+	"""
+	code: String!
 }
 
 """

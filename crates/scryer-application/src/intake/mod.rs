@@ -1,9 +1,11 @@
 //! A read-only, single-page preview of ordered intake filters.
 
 use std::sync::{Arc, LazyLock};
+use std::time::Duration;
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::Semaphore;
+use tokio::time::{Instant, timeout_at};
 use unicode_normalization::UnicodeNormalization;
 
 use crate::drive_connections::{self, refusal as drive_refusal};
@@ -15,6 +17,7 @@ pub mod refusal;
 pub use filter::{FilterAction, FilterResult, FilterRule, FilterSyntax, FilterTarget};
 
 pub const MAX_DEPTH: usize = 64;
+pub(crate) const PAGE_BUDGET: Duration = Duration::from_secs(60);
 const MAX_FIRST: u32 = 100;
 const MAX_PATH_BYTES: usize = 4096;
 const MAX_TOKEN_BYTES: usize = 4096;
@@ -40,8 +43,16 @@ pub struct IntakeChildren {
 }
 
 #[derive(Debug)]
+pub struct UnusableIntakeItem {
+    pub id: String,
+    pub name: String,
+    pub code: &'static str,
+}
+
+#[derive(Debug)]
 pub struct IntakeFilterPage {
     pub items: Vec<IntakeItem>,
+    pub unusable_items: Vec<UnusableIntakeItem>,
     pub rule_matches: Vec<u32>,
     pub default_matches: u32,
     pub pruned_directories: u32,
@@ -51,12 +62,20 @@ pub struct IntakeFilterPage {
 
 pub(crate) struct Preview {
     filter: filter::Filter,
-    permit: OwnedSemaphorePermit,
+    slot: Arc<Semaphore>,
     rules_hash: blake3::Hash,
 }
 
 impl Preview {
     pub(crate) async fn prepare(rules: Vec<FilterRule>, first: u32) -> AppResult<Self> {
+        Self::prepare_with_slot(rules, first, SLOT.clone()).await
+    }
+
+    async fn prepare_with_slot(
+        rules: Vec<FilterRule>,
+        first: u32,
+        slot: Arc<Semaphore>,
+    ) -> AppResult<Self> {
         if !(1..=MAX_FIRST).contains(&first) {
             return Err(refused(
                 refusal::FILTER_LIMIT,
@@ -64,16 +83,17 @@ impl Preview {
                 Some(("first", MAX_FIRST as usize)),
             ));
         }
-        let permit = SLOT
+        let permit = slot
             .clone()
             .try_acquire_owned()
             .map_err(|_| refused(refusal::FILTER_BUSY, None, None))?;
         tokio::task::spawn_blocking(move || {
+            let _permit = permit;
             let filter = filter::Filter::compile(&rules)?;
             let rules = serde_json::to_vec(&rules).expect("filter rules serialize");
             Ok(Self {
                 filter,
-                permit,
+                slot,
                 rules_hash: blake3::hash(&rules),
             })
         })
@@ -108,15 +128,24 @@ impl Preview {
         self,
         children: IntakeChildren,
         cursor: Cursor,
+        deadline: Instant,
     ) -> AppResult<IntakeFilterPage> {
+        let permit = timeout_at(deadline, self.slot.clone().acquire_owned())
+            .await
+            .map_err(|_| {
+                refused(
+                    refusal::FILTER_LIMIT,
+                    None,
+                    Some(("pageSeconds", PAGE_BUDGET.as_secs() as usize)),
+                )
+            })?
+            .map_err(|_| AppError::Repository("intake preview worker unavailable".into()))?;
         tokio::task::spawn_blocking(move || {
-            let Self {
-                filter,
-                permit: _permit,
-                ..
-            } = self;
+            let _permit = permit;
+            let filter = self.filter;
             let mut page = IntakeFilterPage {
                 items: Vec::new(),
+                unusable_items: Vec::new(),
                 rule_matches: vec![0; filter.len()],
                 default_matches: 0,
                 pruned_directories: 0,
@@ -127,28 +156,18 @@ impl Preview {
                     .transpose()?,
             };
             for item in children.items {
-                if item.name.is_empty() || item.name.contains('/') {
-                    return Err(refused(refusal::PATH_INVALID, None, None));
-                }
                 let directory = item.target == FilterTarget::Directory;
-                let suffix = directory as usize;
-                let path_limit = || {
-                    refused(
-                        refusal::FILTER_LIMIT,
-                        None,
-                        Some(("pathBytes", MAX_PATH_BYTES)),
-                    )
+                let path = match preview_path(&item.name, directory) {
+                    Ok(path) => path,
+                    Err(code) => {
+                        page.unusable_items.push(UnusableIntakeItem {
+                            id: item.id,
+                            name: item.name,
+                            code,
+                        });
+                        continue;
+                    }
                 };
-                if item.name.len() + suffix > MAX_PATH_BYTES {
-                    return Err(path_limit());
-                }
-                let mut path: String = item.name.nfc().collect();
-                if directory {
-                    path.push('/');
-                }
-                if path.len() > MAX_PATH_BYTES {
-                    return Err(path_limit());
-                }
                 let result = filter.evaluate(item.target, &path);
                 if let Some(index) = result.rule_index {
                     page.rule_matches[index] += 1;
@@ -172,6 +191,24 @@ impl Preview {
         .await
         .map_err(worker_failed)?
     }
+}
+
+fn preview_path(name: &str, directory: bool) -> Result<String, &'static str> {
+    if name.is_empty() || name.contains('/') {
+        return Err(refusal::PATH_INVALID);
+    }
+    let max_name_bytes = MAX_PATH_BYTES - usize::from(directory);
+    if name.len() > max_name_bytes {
+        return Err(refusal::FILTER_LIMIT);
+    }
+    let mut path: String = name.nfc().collect();
+    if path.len() > max_name_bytes {
+        return Err(refusal::FILTER_LIMIT);
+    }
+    if directory {
+        path.push('/');
+    }
+    Ok(path)
 }
 
 fn worker_failed(_: tokio::task::JoinError) -> AppError {
@@ -206,5 +243,62 @@ impl Cursor {
             return Err(invalid());
         }
         String::from_utf8(token).map_err(|_| invalid())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::future::Future;
+    use std::task::{Context, Poll, Waker};
+
+    use super::*;
+
+    #[tokio::test]
+    async fn intake_filter_slot_is_released_after_compiling_and_waits_for_evaluation() {
+        let slot = Arc::new(Semaphore::new(1));
+        let occupied = slot.clone().try_acquire_owned().unwrap();
+        let busy = std::pin::pin!(Preview::prepare_with_slot(vec![], 1, slot.clone()));
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(busy.poll(&mut cx), Poll::Ready(Err(error))
+            if error.validation_reason() == Some(refusal::FILTER_BUSY)));
+        drop(occupied);
+
+        tokio::time::timeout(Duration::from_secs(30), async {
+            let preview = Preview::prepare_with_slot(vec![], 1, slot.clone())
+                .await
+                .unwrap();
+            let occupied = slot
+                .clone()
+                .try_acquire_owned()
+                .expect("compile released the slot");
+            let cursor = || Cursor(blake3::hash(b"fixture scope"));
+            let children = || IntakeChildren {
+                items: vec![],
+                next_page_token: None,
+            };
+            let waiting =
+                std::pin::pin!(preview.finish(children(), cursor(), Instant::now() + PAGE_BUDGET));
+            assert!(
+                waiting
+                    .as_mut()
+                    .poll(&mut Context::from_waker(Waker::noop()))
+                    .is_pending()
+            );
+            drop(occupied);
+            waiting.await.unwrap();
+
+            let preview = Preview::prepare_with_slot(vec![], 1, slot.clone())
+                .await
+                .unwrap();
+            let _occupied = slot.try_acquire_owned().unwrap();
+            let expired = Instant::now() - Duration::from_secs(1);
+            let error = preview
+                .finish(children(), cursor(), expired)
+                .await
+                .unwrap_err();
+            assert_eq!(error.validation_reason(), Some(refusal::FILTER_LIMIT));
+        })
+        .await
+        .expect("intake worker test completes");
     }
 }

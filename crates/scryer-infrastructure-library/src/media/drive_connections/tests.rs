@@ -18,6 +18,7 @@ use scryer_application::drive_connections::{
     DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
     DriveFolders, DriveRoot, SealedSecret, SecretText, SharedDrives, refusal,
 };
+use scryer_application::intake::{MAX_DEPTH, refusal as intake};
 use scryer_application::{AppError, AppResult};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot, watch};
@@ -493,6 +494,7 @@ impl DriveGateway for PausedGateway {
         _folder_id: &str,
         _first: u32,
         _page_token: Option<&str>,
+        _deadline: tokio::time::Instant,
     ) -> DriveResult<scryer_application::intake::IntakeChildren> {
         unreachable!("not part of saving a folder")
     }
@@ -792,16 +794,7 @@ async fn fake_drive(held: bool) -> FakeDrive {
                             "list unexpected folder"
                         };
                         seen.lock().unwrap().push(list.into());
-                        let body = if head.contains("pageToken=incomplete") {
-                            serde_json::json!({"incompleteSearch": true})
-                        } else {
-                            serde_json::json!({"files": [{
-                                "id": "intake-pruned", "name": "skip",
-                                "mimeType": "application/vnd.google-apps.folder",
-                                "driveId": "intake-drive", "parents": ["intake-entry"],
-                            }]})
-                        };
-                        ("200 OK", body)
+                        ("200 OK", fake_intake_list(&head))
                     }
                     None => (
                         "200 OK",
@@ -844,17 +837,7 @@ fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
         )
     };
     match id {
-        "intake-outside" | "intake-entry" | "intake-root" => (
-            "200 OK",
-            serde_json::json!({
-                "id": id,
-                "name": id,
-                "mimeType": "application/vnd.google-apps.folder",
-                "driveId": "intake-drive",
-                "parents": if id == "intake-entry" { vec!["intake-root"] } else { vec![] },
-                "capabilities": {"canListChildren": true},
-            }),
-        ),
+        id if id.starts_with("intake-") => ("200 OK", fake_intake_folder(id)),
         "gone" => refused("404 Not Found", "notFound"),
         "spent" => refused("403 Forbidden", "dailyLimitExceeded"),
         _ => (
@@ -870,6 +853,64 @@ fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
     }
 }
 
+fn fake_intake_folder(id: &str) -> serde_json::Value {
+    use serde_json::json;
+
+    let mut folder = json!({
+        "id": id, "name": id, "mimeType": "application/vnd.google-apps.folder",
+        "driveId": "intake-drive", "parents": ["intake-root"],
+        "capabilities": {"canListChildren": true},
+    });
+    if let Some(kind) = id.strip_prefix("intake-via-") {
+        folder["parents"] = json!([format!("intake-{kind}")]);
+    } else if let Some(depth) = id.strip_prefix("intake-depth-") {
+        let depth: usize = depth.parse().unwrap();
+        folder["parents"] = json!([format!("intake-depth-{}", depth + 1)]);
+    } else {
+        match id {
+            "intake-root" | "intake-outside" => folder["parents"] = json!([]),
+            "intake-trashed" => folder["trashed"] = json!(true),
+            "intake-shortcut" => folder["mimeType"] = json!("application/vnd.google-apps.shortcut"),
+            "intake-foreign" => folder["driveId"] = json!("another-drive"),
+            "intake-wrong-id" => folder["id"] = json!("intake-other"),
+            "intake-two-parents" => folder["parents"] = json!(["intake-root", "intake-other"]),
+            "intake-cycle" => folder["parents"] = json!([id]),
+            _ => {}
+        }
+    }
+    folder
+}
+
+fn fake_intake_list(head: &str) -> serde_json::Value {
+    use serde_json::json;
+
+    let kept = json!({
+        "id": "intake-pruned", "name": "skip", "mimeType": "application/vnd.google-apps.folder",
+        "driveId": "intake-drive", "parents": ["intake-entry"],
+    });
+    let mut child = json!({
+        "id": "intake-child", "name": "child", "mimeType": "video/mp4",
+        "driveId": "intake-drive", "parents": ["intake-entry"],
+    });
+    let token = head
+        .split_once("pageToken=")
+        .map(|(_, rest)| rest.split(['&', ' ']).next().unwrap());
+    match token {
+        None => return json!({"files": [kept]}),
+        Some("incomplete") => return json!({"incompleteSearch": true}),
+        Some("shortcut") => child["mimeType"] = json!("application/vnd.google-apps.shortcut"),
+        Some("trashed") => child["trashed"] = json!(true),
+        Some("foreign") => child["driveId"] = json!("another-drive"),
+        Some("wrong-parent") => child["parents"] = json!(["intake-other"]),
+        Some("no-parent") => child["parents"] = json!([]),
+        Some("two-parents") => child["parents"] = json!(["intake-entry", "intake-other"]),
+        Some("overflow") => child["size"] = json!("9223372036854775808"),
+        Some("oversized") => {}
+        Some(token) => panic!("unscripted page token {token}"),
+    }
+    json!({"files": [kept, child], "nextPageToken": "more"})
+}
+
 impl FakeDrive {
     fn gateway(&self) -> GoogleDriveGateway {
         let mut gateway = GoogleDriveGateway::new();
@@ -879,7 +920,7 @@ impl FakeDrive {
 }
 
 #[tokio::test]
-async fn intake_filter_page_checks_the_chain_before_listing_and_refuses_incomplete_search() {
+async fn intake_filter_page_checks_confinement_before_listing_and_validates_children() {
     let drive = fake_drive(false).await;
     let gateway = drive.gateway();
     let key = DriveCredential {
@@ -894,32 +935,60 @@ async fn intake_filter_page_checks_the_chain_before_listing_and_refuses_incomple
         folder_id: "intake-root".into(),
         folder_name: "Root".into(),
     };
-    for (folder, expected) in [
-        ("intake-outside", "INTAKE_FOLDER_OUTSIDE_ROOT"),
-        ("intake-entry", "DRIVE_LISTING_INCOMPLETE"),
-    ] {
-        let error = within(gateway.intake_page(&key, &root, folder, 2, Some("incomplete")))
+    let deadline = || tokio::time::Instant::now() + ROOT_CHECKS_TIME;
+    let mut bad_chains = vec![];
+    for kind in ["trashed", "shortcut", "foreign"] {
+        let bad = format!("intake-{kind}");
+        let entry = format!("intake-via-{kind}");
+        bad_chains.push((vec![bad.clone()], intake::FOLDER_OUTSIDE_ROOT));
+        bad_chains.push((vec![entry, bad], intake::FOLDER_OUTSIDE_ROOT));
+    }
+    for folder in ["intake-outside", "intake-wrong-id", "intake-two-parents"] {
+        bad_chains.push((vec![folder.to_owned()], intake::FOLDER_OUTSIDE_ROOT));
+    }
+    bad_chains.push((vec!["intake-cycle".into(); 2], intake::FOLDER_OUTSIDE_ROOT));
+    bad_chains.push((
+        (0..=MAX_DEPTH)
+            .map(|depth| format!("intake-depth-{depth}"))
+            .collect(),
+        intake::FILTER_LIMIT,
+    ));
+    for (reads, expected) in bad_chains {
+        let error = within(gateway.intake_page(&key, &root, &reads[0], 2, None, deadline()))
             .await
             .unwrap_err();
-        assert_eq!(error, expected);
+        assert_eq!(error, expected, "{}", reads[0]);
+        assert_eq!(std::mem::take(&mut *drive.asked.lock().unwrap()), reads);
     }
-    let children = within(gateway.intake_page(&key, &root, "intake-entry", 2, None))
-        .await
-        .unwrap();
-    assert_eq!(children.items.len(), 1);
-    assert_eq!(children.items[0].id, "intake-pruned");
-    assert_eq!(
-        *drive.asked.lock().unwrap(),
-        [
-            "intake-outside",
-            "intake-entry",
-            "intake-root",
-            "list intake-entry",
-            "intake-entry",
-            "intake-root",
-            "list intake-entry",
-        ]
-    );
+    for (token, first, accepted) in [
+        (None, 2, true),
+        (Some("shortcut"), 2, true),
+        (Some("trashed"), 2, false),
+        (Some("foreign"), 2, false),
+        (Some("wrong-parent"), 2, false),
+        (Some("no-parent"), 2, false),
+        (Some("two-parents"), 2, false),
+        (Some("oversized"), 1, false),
+        (Some("overflow"), 2, false),
+        (Some("incomplete"), 2, false),
+    ] {
+        let page =
+            within(gateway.intake_page(&key, &root, "intake-entry", first, token, deadline()))
+                .await;
+        if accepted {
+            let children = page.unwrap();
+            assert_eq!(children.items.len(), 1, "{token:?}");
+            assert_eq!(children.items[0].id, "intake-pruned");
+            assert_eq!(children.next_page_token.as_deref(), token.map(|_| "more"));
+        } else {
+            assert_eq!(page.unwrap_err(), refusal::LISTING_INCOMPLETE, "{token:?}");
+        }
+        assert_eq!(
+            std::mem::take(&mut *drive.asked.lock().unwrap()),
+            ["intake-entry", "intake-root", "list intake-entry"],
+            "{token:?}"
+        );
+    }
 }
 
 #[tokio::test]

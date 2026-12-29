@@ -61,8 +61,21 @@ impl Filter {
 
     /// The caller supplies a normalized relative path with a trailing slash for a directory.
     pub(super) fn evaluate(&self, target: FilterTarget, path: &str) -> FilterResult {
+        let directory_path = if target == FilterTarget::Directory {
+            path.strip_suffix('/')
+        } else {
+            None
+        };
+        let bare_path = directory_path.unwrap_or(path);
         for (index, &(action, rule_target, ref matcher)) in self.0.iter().enumerate() {
-            if rule_target == target && matcher.is_match(path) {
+            if rule_target != target {
+                continue;
+            }
+            let matches = matcher.find(bare_path).is_some_and(|m| !m.is_empty())
+                // A match on the directory spelling must consume more than its final slash.
+                || (directory_path.is_some()
+                    && matcher.find(path).is_some_and(|m| m.start() < bare_path.len()));
+            if matches {
                 return FilterResult {
                     action,
                     rule_index: Some(index),
@@ -91,12 +104,15 @@ fn compile_rule(index: usize, rule: &FilterRule) -> AppResult<Regex> {
     let normalized: String = rule.pattern.nfc().collect();
     let (anchor, pattern) = normalized
         .strip_prefix('/')
-        .map_or(("(?:^|/)", normalized.as_str()), |body| ("^", body));
+        .map_or((r"(?:\A|/)", normalized.as_str()), |body| (r"\A", body));
     let body = match rule.syntax {
         FilterSyntax::Glob => {
             glob(pattern).ok_or_else(|| refused(refusal::GLOB_INVALID, Some(index), None))?
         }
         FilterSyntax::Regex => {
+            if pattern.is_empty() {
+                return Err(refused(refusal::REGEX_INVALID, Some(index), None));
+            }
             // Parse the user's expression on its own so a group cannot escape the wrapper.
             // An x-mode comment that runs to EOF needs a newline before the closing group.
             let parsed = regex_syntax::ast::parse::ParserBuilder::new()
@@ -123,7 +139,7 @@ fn compile_rule(index: usize, rule: &FilterRule) -> AppResult<Regex> {
             }
         }
     };
-    RegexBuilder::new(&format!("{anchor}(?:{body})$"))
+    RegexBuilder::new(&format!(r"{anchor}(?:{body})\z"))
         .nest_limit(NEST_LIMIT)
         .size_limit(PROGRAM_BYTES)
         .dfa_size_limit(PROGRAM_BYTES)
@@ -173,6 +189,7 @@ fn glob(pattern: &str) -> Option<String> {
                         '[' | '/' | '\\' => return None,
                         '-' if chars.peek() == Some(&'-') => return None,
                         '-' => out.push('-'),
+                        ':' => out.push_str(r"\x3A"),
                         member => out.push_str(&regex::escape(member.encode_utf8(&mut [0; 4]))),
                     }
                     first = false;
@@ -233,11 +250,74 @@ mod tests {
     }
 
     #[test]
+    fn intake_filter_directory_patterns_accept_a_trailing_slash_and_require_a_name_match() {
+        for (syntax, pattern, path, matched) in [
+            (Glob, "cache", "parent/cache/", true),
+            (Glob, "cache/", "parent/cache/", true),
+            (Regex, "cache", "parent/cache/", true),
+            (Regex, "cache/", "parent/cache/", true),
+            (Regex, "(?:cache|temp)/$", "parent/temp/", true),
+            (Glob, "[0-9]*", "parent/cache/", false),
+            (Regex, "[0-9]*", "parent/cache/", false),
+            (Regex, "(temp)?", "parent/cache/", false),
+            (Regex, "(temp)?", "parent/temp/", true),
+            (Regex, "[/]", "parent/cache/", false),
+        ] {
+            let filter = Filter::compile(&[FilterRule {
+                action: Exclude,
+                target: Directory,
+                syntax,
+                pattern: pattern.into(),
+            }])
+            .unwrap();
+            assert_eq!(
+                filter.evaluate(Directory, path).rule_index.is_some(),
+                matched,
+                "{syntax:?} {pattern:?} on {path:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn intake_filter_preserves_regex_anchors_and_glob_class_literals() {
+        for (syntax, pattern, matches, misses) in [
+            (Regex, "/a|b", ["a", "b"], ["sub/b", "ax"]),
+            (Regex, "a|b", ["sub/a", "sub/b"], ["xa", "bx"]),
+            (Regex, "/a(?i)b", ["ab", "aB"], ["Ab", "sub/ab"]),
+            (Regex, "/(?m)a|b", ["a", "b"], ["x\nb", "a\nx"]),
+            (Glob, "/a[!0-9]b", ["axb", "a-b"], ["a/b", "a0b"]),
+            (Glob, "[:alpha:]", [":", "a"], ["z", "alpha"]),
+        ] {
+            let filter = Filter::compile(&[FilterRule {
+                action: Exclude,
+                target: File,
+                syntax,
+                pattern: pattern.into(),
+            }])
+            .unwrap();
+            for (path, matched) in matches
+                .into_iter()
+                .map(|p| (p, true))
+                .chain(misses.into_iter().map(|p| (p, false)))
+            {
+                assert_eq!(
+                    filter.evaluate(File, path).rule_index.is_some(),
+                    matched,
+                    "{pattern:?} on {path:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn intake_filter_refuses_unsupported_globs_and_unbalanced_regex() {
         for (syntax, pattern, reason) in [
+            (Glob, "", refusal::GLOB_INVALID),
             (Glob, "{a,b}", refusal::GLOB_INVALID),
             (Glob, "[a/b]", refusal::GLOB_INVALID),
             (Glob, "[z-a]", refusal::GLOB_INVALID),
+            (Regex, "", refusal::REGEX_INVALID),
+            (Regex, "/", refusal::REGEX_INVALID),
             (Regex, "a)|(b", refusal::REGEX_INVALID),
         ] {
             let result = Filter::compile(&[FilterRule {

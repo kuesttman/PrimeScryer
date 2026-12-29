@@ -2,6 +2,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use tokio::time::Instant;
 
 use super::domain::{
     DriveAccount, DriveAccountKind, DriveCredential, DriveFolder, DriveFolders, DriveRoot,
@@ -164,6 +165,7 @@ pub trait DriveGateway: Send + Sync {
         folder_id: &str,
         first: u32,
         page_token: Option<&str>,
+        deadline: Instant,
     ) -> DriveResult<crate::intake::IntakeChildren>;
     /// Fails unless Google issues a token to this key, which may not be
     /// stored yet: nothing of it is kept.

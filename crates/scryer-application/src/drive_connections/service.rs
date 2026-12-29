@@ -292,7 +292,7 @@ impl DriveConnections {
         first: u32,
         after: Option<String>,
     ) -> AppResult<crate::intake::IntakeFilterPage> {
-        use crate::intake::{MAX_DEPTH, Preview, refusal as intake};
+        use crate::intake::{MAX_DEPTH, PAGE_BUDGET, Preview, refusal as intake};
         checked_id(root_id)?;
         checked_id(folder_id)?;
         let preview = Preview::prepare(rules, first).await?;
@@ -308,9 +308,17 @@ impl DriveConnections {
             .as_deref()
             .map(|after| cursor.decode(after))
             .transpose()?;
+        let deadline = tokio::time::Instant::now() + PAGE_BUDGET;
         let result = self
             .gateway
-            .intake_page(&credential, &root, folder_id, first, token.as_deref())
+            .intake_page(
+                &credential,
+                &root,
+                folder_id,
+                first,
+                token.as_deref(),
+                deadline,
+            )
             .await;
         let children = match result {
             Err(intake::FILTER_LIMIT) => {
@@ -325,7 +333,7 @@ impl DriveConnections {
             }
             result => self.used(&credential, result).await?,
         };
-        preview.finish(children, cursor).await
+        preview.finish(children, cursor, deadline).await
     }
 
     /// Chooses the folder to work in for one shared drive, after checking
