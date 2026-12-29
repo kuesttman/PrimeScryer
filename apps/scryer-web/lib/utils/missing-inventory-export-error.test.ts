@@ -48,3 +48,16 @@ test("falls back to an unknown coded refusal's message or a translated generic e
     "translated:missingInventory.exportFailed",
   );
 });
+
+test("translates an export refused because both slots are busy", async () => {
+  assert.equal(
+    await missingInventoryExportErrorMessage(
+      Response.json(
+        { reason: "HTTP_MISSING_EXPORT_BUSY", error: "Server message" },
+        { status: 429 },
+      ),
+      t,
+    ),
+    "translated:missingInventory.exportBusy",
+  );
+});

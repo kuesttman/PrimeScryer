@@ -179,23 +179,43 @@ fn title_page_sql(
     query: &TitleQuery<'_>,
     predicates: &InventorySql,
 ) -> (String, Vec<SqlArg>) {
+    ordered_title_page_sql(datastore, query, predicates, true)
+}
+
+fn ordered_title_page_sql(
+    datastore: &StoreDatastore,
+    query: &TitleQuery<'_>,
+    predicates: &InventorySql,
+    group_by_library: bool,
+) -> (String, Vec<SqlArg>) {
     let (mut scope, mut args) = titles_scope(datastore, query);
     let InventorySql { collation, .. } = predicates;
     let sort = format!("t.catalog_sort_key COLLATE {collation}");
     let tie = format!("t.catalog_name_tie_key COLLATE {collation}");
     let id = format!("t.id COLLATE {collation}");
-    let order = title_order(predicates);
+    let order = title_order(predicates, group_by_library);
     if let Some(after) = &query.window.after {
-        scope.push_str(&format!(
-            " AND (t.library_id, {sort}) >= ({{}}, {{}}) AND (
-                  t.library_id > {{}} OR (t.library_id = {{}} AND
-                     ({sort}, {tie}, {YEAR_NULL}, COALESCE(t.year, 0), {id}) > ({{}}, {{}}, {{}}, {{}}, {{}})))"
-        ));
+        let seek = format!(
+            "({sort}, {tie}, {YEAR_NULL}, COALESCE(t.year, 0), {id}) > ({{}}, {{}}, {{}}, {{}}, {{}})"
+        );
+        if group_by_library {
+            scope.push_str(&format!(
+                " AND (t.library_id, {sort}) >= ({{}}, {{}}) AND (
+                      t.library_id > {{}} OR (t.library_id = {{}} AND {seek}))"
+            ));
+            args.extend([
+                SqlArg::Text(after.library_id.clone()),
+                SqlArg::Text(after.sort_key.clone()),
+                SqlArg::Text(after.library_id.clone()),
+                SqlArg::Text(after.library_id.clone()),
+            ]);
+        } else {
+            // This leading range also serves engines that can't use the full
+            // tuple as an index bound because of the nullable year.
+            scope.push_str(&format!(" AND {sort} >= {{}} AND {seek}"));
+            args.push(SqlArg::Text(after.sort_key.clone()));
+        }
         args.extend([
-            SqlArg::Text(after.library_id.clone()),
-            SqlArg::Text(after.sort_key.clone()),
-            SqlArg::Text(after.library_id.clone()),
-            SqlArg::Text(after.library_id.clone()),
             SqlArg::Text(after.sort_key.clone()),
             SqlArg::Text(after.tie_key.clone()),
             SqlArg::I32(i32::from(after.year.is_none())),
@@ -206,9 +226,15 @@ fn title_page_sql(
     let matches = predicates.title_matches(query.filter.gap);
     let day = SqlArg::Text(query.window.day.to_string());
     args.extend([day.clone(), SqlArg::I64(query.window.limit)]);
+    let titles = match datastore {
+        StoreDatastore::Sqlite { .. } if !group_by_library => {
+            "titles t INDEXED BY idx_titles_catalog_order_asc"
+        }
+        _ => "titles t",
+    };
     let page = format!(
         "SELECT t.id, t.library_id, t.catalog_sort_key, t.catalog_name_tie_key, t.year, t.facet, t.name
-         FROM titles t WHERE {scope} AND ({matches}) ORDER BY {order} LIMIT {{}}"
+         FROM {titles} WHERE {scope} AND ({matches}) ORDER BY {order} LIMIT {{}}"
     );
     if !query.selection.counts {
         return (page, args);
@@ -225,10 +251,15 @@ fn title_page_sql(
     (sql, args)
 }
 
-fn title_order(predicates: &InventorySql) -> String {
+fn title_order(predicates: &InventorySql, group_by_library: bool) -> String {
     let collation = predicates.collation;
+    let library = if group_by_library {
+        "t.library_id, "
+    } else {
+        ""
+    };
     format!(
-        "t.library_id, t.catalog_sort_key COLLATE {collation}, t.catalog_name_tie_key COLLATE {collation}, {YEAR_NULL}, t.year, t.id COLLATE {collation}"
+        "{library}t.catalog_sort_key COLLATE {collation}, t.catalog_name_tie_key COLLATE {collation}, {YEAR_NULL}, t.year, t.id COLLATE {collation}"
     )
 }
 

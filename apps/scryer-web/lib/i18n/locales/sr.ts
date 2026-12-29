@@ -10376,6 +10376,8 @@ const sr: LocaleDictionary = {
   "missingInventory.export": "Извези",
   "missingInventory.exporting": "Извоз је у току…",
   "missingInventory.exportFormat": "Формат извоза",
+  "missingInventory.exportBusy":
+    "Два извоза су већ у току. Покушајте поново за који тренутак.",
   "missingInventory.exportFailed": "Извоз није могао да се заврши.",
   "missingInventory.exportInvalid": "Формат извоза или филтер није важећи.",
   "missingInventory.cursorInvalid":

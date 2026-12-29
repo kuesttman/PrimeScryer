@@ -10345,6 +10345,8 @@ const nl: LocaleDictionary = {
   "missingInventory.export": "Exporteren",
   "missingInventory.exporting": "Bezig met exporteren…",
   "missingInventory.exportFormat": "Exportindeling",
+  "missingInventory.exportBusy":
+    "Er zijn al twee exports bezig. Probeer het zo nog eens.",
   "missingInventory.exportFailed": "De export kon niet worden voltooid.",
   "missingInventory.exportInvalid":
     "De exportindeling of het filter is ongeldig.",

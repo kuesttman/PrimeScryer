@@ -1,11 +1,14 @@
+use std::collections::VecDeque;
+
 use scryer_application::missing_inventory::{
-    ExportEntry, ExportEpisode, ExportFormat, ExportReader, Paging, TitleSelection, Window,
+    EpisodeKey, ExportEntry, ExportEpisode, ExportFormat, ExportReader, Paging, SeasonKey,
+    TitleSelection, Window,
 };
 use scryer_domain::ExternalId;
 
 use super::{
     AppResult, Filter, Gap, InventorySql, SqlArg, SqlRow, SqlRuntime, StoreDatastore, TitleKey,
-    TitleQuery, id_scope, title_key, title_order, title_page_sql,
+    TitleQuery, numeric_order, ordered_title_page_sql, title_key, title_order,
 };
 use crate::queries::sql_runtime::{SqlExec, SqlTx, repo_err};
 
@@ -31,10 +34,12 @@ struct Reader {
     csv: bool,
     titles: Window<TitleKey>,
     titles_exhausted: bool,
-    title_ids: Vec<String>,
-    collections_after: Option<[String; 3]>,
-    collection_ids: Vec<String>,
-    episodes_after: Option<[String; 2]>,
+    series: Vec<(usize, String)>,
+    movies: VecDeque<(usize, ExportEntry)>,
+    collections_after: Option<(usize, SeasonKey)>,
+    collections: Vec<(usize, String)>,
+    episodes_after: Option<(usize, EpisodeKey)>,
+    entries: VecDeque<ExportEntry>,
 }
 
 impl Reader {
@@ -69,10 +74,12 @@ impl Reader {
             csv: matches!(format, ExportFormat::Csv),
             titles,
             titles_exhausted: false,
-            title_ids: Vec::new(),
+            series: Vec::new(),
+            movies: VecDeque::new(),
             collections_after: None,
-            collection_ids: Vec::new(),
+            collections: Vec::new(),
             episodes_after: None,
+            entries: VecDeque::new(),
         })
     }
 
@@ -81,31 +88,20 @@ impl Reader {
         SqlRuntime::fetch_all(SqlExec::Tx(tx), sql, args).await
     }
 
-    async fn next_titles(&mut self) -> AppResult<Vec<ExportEntry>> {
+    async fn next_titles(&mut self) -> AppResult<()> {
         let query = TitleQuery {
             library_ids: &self.library_ids,
             filter: &self.filter,
             window: &self.titles,
             selection: TitleSelection::default(),
         };
-        let (mut sql, args) = title_page_sql(&self.datastore, &query, &self.predicates);
-        if self.csv && matches!(self.filter.gap, Gap::AnyGap) {
-            let order = title_order(&self.predicates);
-            sql = format!(
-                "WITH page AS MATERIALIZED ({sql})
-                 SELECT t.*, COALESCE(l.name, m.library_id) AS library_name,
-                        m.external_ids, m.imdb_id, m.first_aired AS air_date
-                 FROM page t LEFT JOIN titles m ON m.id = t.id AND t.facet = 'movie'
-                 LEFT JOIN libraries l ON l.id = m.library_id ORDER BY {order}"
-            );
-        }
+        let (sql, args) = titles_sql(&self.datastore, &query, &self.predicates, self.csv);
         let rows = self.fetch(&sql, &args).await?;
         self.titles_exhausted = (rows.len() as i64) < self.titles.limit;
         self.titles.after = rows.last().map(title_key).transpose()?;
         self.collections_after = None;
 
-        let mut movies = Vec::new();
-        for row in &rows {
+        for (position, row) in rows.iter().enumerate() {
             if row.text("facet")? == "movie" {
                 let mut entry = ExportEntry {
                     id: row.text("id")?,
@@ -116,169 +112,357 @@ impl Reader {
                 if self.csv {
                     csv_metadata(row, &mut entry)?;
                 }
-                movies.push(entry);
+                self.movies.push_back((position, entry));
             } else {
-                self.title_ids.push(row.text("id")?);
+                self.series.push((position, row.text("id")?));
             }
         }
-        Ok(movies)
+        Ok(())
     }
 
     async fn next_collections(&mut self) -> AppResult<()> {
-        let (mut scope, arg) = id_scope(&self.datastore, "c.title_id", &self.title_ids);
-        let mut args = vec![arg];
-        let order = "c.title_id, c.collection_type, c.id";
-        if let Some(key) = &self.collections_after {
-            scope.push_str(&format!(" AND ({order}) > ({{}}, {{}}, {{}})"));
-            args.extend(key.iter().cloned().map(SqlArg::Text));
-        }
-        // For a gap restriction, evaluate the collection once here. Episode
-        // pages can then seek without recounting the collection for each row.
-        let qualified = if matches!(self.filter.gap, Gap::AnyGap) {
-            String::new()
-        } else {
-            let InventorySql {
-                episodes, aired, ..
-            } = &self.predicates;
-            let matches = self.predicates.season_matches(self.filter.gap);
-            args.push(SqlArg::Text(self.titles.day.to_string()));
-            format!(
-                " AND EXISTS (SELECT 1 FROM {episodes}
-                   WHERE e.collection_id = c.id AND e.title_id = c.title_id AND {aired}
-                   GROUP BY e.collection_id HAVING {matches})"
-            )
-        };
-        args.push(SqlArg::I64(self.titles.limit));
-        let sql = format!(
-            "SELECT c.id, c.title_id, c.collection_type FROM collections c
-             WHERE {scope}{qualified} ORDER BY {order} LIMIT {{}}"
+        let (sql, args) = collections_sql(
+            &self.datastore,
+            &self.predicates,
+            &self.titles,
+            self.filter.gap,
+            &self.series,
+            self.collections_after.as_ref(),
         );
         let rows = self.fetch(&sql, &args).await?;
         if (rows.len() as i64) < self.titles.limit {
-            self.title_ids.clear();
+            self.series.clear();
         } else if let Some(last) = rows.last() {
-            self.collections_after = Some([
-                last.text("title_id")?,
-                last.text("collection_type")?,
-                last.text("id")?,
-            ]);
+            self.collections_after = Some((
+                last.i64("title_position")? as usize,
+                SeasonKey {
+                    collection_type: last.text("collection_type")?,
+                    number: last.opt_f64("number_key")?,
+                    id: last.text("id")?,
+                },
+            ));
         }
-        self.collection_ids = rows
+        self.collections = rows
             .iter()
-            .map(|row| row.text("id"))
+            .map(|row| Ok((row.i64("title_position")? as usize, row.text("id")?)))
             .collect::<AppResult<_>>()?;
         Ok(())
     }
 
-    async fn next_episodes(&mut self) -> AppResult<Vec<ExportEntry>> {
-        let InventorySql {
-            episodes,
-            aired,
-            episode_missing,
-            ..
-        } = &self.predicates;
-        let (scope, arg) = id_scope(&self.datastore, "c.id", &self.collection_ids);
-        let mut args = vec![arg, SqlArg::Text(self.titles.day.to_string())];
-        let seek = if let Some([collection_id, episode_id]) = &self.episodes_after {
-            args.extend([
-                SqlArg::Text(collection_id.clone()),
-                SqlArg::Text(collection_id.clone()),
-                SqlArg::Text(episode_id.clone()),
-            ]);
-            "AND c.id >= {} AND (c.id, e.id) > ({}, {})"
-        } else {
-            ""
-        };
-        args.push(SqlArg::I64(self.titles.limit));
-        let mut sql = format!(
-            "SELECT e.id, c.id AS collection_id, c.title_id, c.collection_index,
-                    COALESCE(e.episode_number, e.absolute_number) AS episode_number,
-                    e.title AS episode_title
-             FROM collections c CROSS JOIN {episodes}
-             WHERE {scope} AND e.collection_id = c.id AND e.title_id = c.title_id
-               AND {aired} AND {episode_missing} {seek}
-             ORDER BY c.id, e.id LIMIT {{}}"
-        );
-        let (extra_columns, extra_joins) = if self.csv {
-            let aggregate = match &self.datastore {
-                StoreDatastore::Sqlite { .. } => {
-                    "json_group_array(json_object('source', x.source, 'value', x.external_id))"
-                }
-                StoreDatastore::Postgres { .. } => {
-                    "jsonb_agg(jsonb_build_object('source', x.source, 'value', x.external_id))"
-                }
-            };
-            (
-                format!(
-                    ", COALESCE(l.name, t.library_id) AS library_name,
-                       t.external_ids, t.imdb_id, e.air_date, e.tvdb_id, e.tmdb_id,
-                       (SELECT {aggregate} FROM episode_external_ids x WHERE x.episode_id = p.id) AS episode_external_ids"
-                ),
-                "LEFT JOIN libraries l ON l.id = t.library_id JOIN episodes e ON e.id = p.id",
-            )
-        } else {
-            (String::new(), "")
-        };
-        sql = format!(
-            "WITH page AS MATERIALIZED ({sql})
-             SELECT p.*, t.name, t.year{extra_columns}
-             FROM page p JOIN titles t ON t.id = p.title_id {extra_joins}
-             ORDER BY p.collection_id, p.id"
+    async fn next_episodes(&mut self) -> AppResult<()> {
+        let (sql, args) = episodes_sql(
+            &self.datastore,
+            &self.predicates,
+            &self.titles,
+            &self.collections,
+            self.episodes_after.as_ref(),
+            self.csv,
         );
         let rows = self.fetch(&sql, &args).await?;
+        for row in &rows {
+            let title_position = self.collections[row.i64("collection_position")? as usize].0;
+            // Both streams belong to the same bounded title page. Emit each
+            // film before the next series in title order without querying
+            // collections and episodes once per title.
+            while self
+                .movies
+                .front()
+                .is_some_and(|(position, _)| *position < title_position)
+            {
+                let (_, movie) = self.movies.pop_front().expect("preceding movie");
+                self.entries.push_back(movie);
+            }
+            let mut entry = ExportEntry {
+                id: row.text("id")?,
+                title: row.text("name")?,
+                year: row.opt_i32("year")?,
+                episode: Some(ExportEpisode {
+                    season: row.text("collection_index")?,
+                    number: row.opt_text("episode_number")?,
+                    title: row.opt_text("episode_title")?,
+                }),
+                ..ExportEntry::default()
+            };
+            if self.csv {
+                csv_metadata(row, &mut entry)?;
+            }
+            self.entries.push_back(entry);
+        }
         if (rows.len() as i64) < self.titles.limit {
-            self.collection_ids.clear();
+            self.collections.clear();
             self.episodes_after = None;
         } else if let Some(last) = rows.last() {
-            self.episodes_after = Some([last.text("collection_id")?, last.text("id")?]);
+            self.episodes_after = Some((
+                last.i64("collection_position")? as usize,
+                EpisodeKey {
+                    number: last.opt_f64("number_key")?,
+                    id: last.text("id")?,
+                },
+            ));
         }
-        rows.iter()
-            .map(|row| {
-                let mut entry = ExportEntry {
-                    id: row.text("id")?,
-                    title: row.text("name")?,
-                    year: row.opt_i32("year")?,
-                    episode: Some(ExportEpisode {
-                        season: row.text("collection_index")?,
-                        number: row.opt_text("episode_number")?,
-                        title: row.opt_text("episode_title")?,
-                    }),
-                    ..ExportEntry::default()
-                };
-                if self.csv {
-                    csv_metadata(row, &mut entry)?;
-                }
-                Ok(entry)
-            })
-            .collect()
+        Ok(())
     }
 }
 
 #[async_trait::async_trait]
 impl ExportReader for Reader {
     async fn next_page(&mut self) -> AppResult<Vec<ExportEntry>> {
-        while self.tx.is_some() {
-            let entries = if !self.collection_ids.is_empty() {
-                self.next_episodes().await?
-            } else if !self.title_ids.is_empty() {
+        while self.entries.is_empty() && self.tx.is_some() {
+            if !self.collections.is_empty() {
+                self.next_episodes().await?;
+            } else if !self.series.is_empty() {
                 self.next_collections().await?;
-                continue;
+            } else if !self.movies.is_empty() {
+                self.entries
+                    .extend(self.movies.drain(..).map(|(_, entry)| entry));
             } else if !self.titles_exhausted {
-                self.next_titles().await?
+                self.next_titles().await?;
             } else {
                 self.tx
                     .take()
                     .expect("open export snapshot")
                     .commit()
                     .await?;
-                break;
-            };
-            if !entries.is_empty() {
-                return Ok(entries);
             }
         }
-        Ok(Vec::new())
+        let count = self.entries.len().min(PAGE_SIZE as usize);
+        Ok(self.entries.drain(..count).collect())
     }
+}
+
+fn titles_sql(
+    datastore: &StoreDatastore,
+    query: &TitleQuery<'_>,
+    predicates: &InventorySql,
+    csv: bool,
+) -> (String, Vec<SqlArg>) {
+    // A single library can use its more selective catalog index.
+    let one_library = query.library_ids.len() == 1;
+    let (mut sql, args) = ordered_title_page_sql(datastore, query, predicates, one_library);
+    if csv && matches!(query.filter.gap, Gap::AnyGap) {
+        let order = title_order(predicates, one_library);
+        sql = format!(
+            "WITH page AS MATERIALIZED ({sql})
+             SELECT t.*, COALESCE(l.name, m.library_id) AS library_name,
+                    m.external_ids, m.imdb_id, m.first_aired AS air_date
+             FROM page t LEFT JOIN titles m ON m.id = t.id AND t.facet = 'movie'
+             LEFT JOIN libraries l ON l.id = m.library_id ORDER BY {order}"
+        );
+    }
+    (sql, args)
+}
+
+// The ordinal is the parent's full sort key within its bounded page. Keep
+// it stable across child seeks and exclude parents already passed.
+fn batch_values<'a>(ids: impl Iterator<Item = (usize, &'a str)>) -> (String, Vec<SqlArg>) {
+    let mut values = Vec::new();
+    let mut args = Vec::new();
+    for (position, id) in ids {
+        values.push(format!("({position}, CAST({{}} AS TEXT))"));
+        args.push(SqlArg::Text(id.into()));
+    }
+    (values.join(", "), args)
+}
+
+fn collections_sql(
+    datastore: &StoreDatastore,
+    predicates: &InventorySql,
+    window: &Window<TitleKey>,
+    gap: Gap,
+    series: &[(usize, String)],
+    after: Option<&(usize, SeasonKey)>,
+) -> (String, Vec<SqlArg>) {
+    let (values, mut args) = batch_values(
+        series
+            .iter()
+            .skip_while(|(position, _)| after.is_some_and(|(start, _)| position < start))
+            .map(|(position, id)| (*position, id.as_str())),
+    );
+    let collation = predicates.collation;
+    let kind = format!("c.collection_type COLLATE {collation}");
+    let number = numeric_order(datastore, "c.collection_index");
+    let id = format!("c.id COLLATE {collation}");
+    let seek = if let Some((position, key)) = after {
+        args.extend([
+            SqlArg::I32(*position as i32),
+            SqlArg::Text(key.collection_type.clone()),
+            SqlArg::Bool(key.number.is_none()),
+            SqlArg::F64(key.number.unwrap_or_default()),
+            SqlArg::Text(key.id.clone()),
+        ]);
+        format!(
+            "AND (b.position, {kind}, {number} IS NULL, COALESCE({number}, 0), {id})
+                 > ({{}}, {{}}, {{}}, {{}}, {{}})"
+        )
+    } else {
+        String::new()
+    };
+    // A restricted gap applies to the whole collection before paging its
+    // missing episodes. Reuse the same eligibility and coverage predicates.
+    let qualified = if matches!(gap, Gap::AnyGap) {
+        String::new()
+    } else {
+        let InventorySql {
+            episodes, aired, ..
+        } = predicates;
+        let matches = predicates.season_matches(gap);
+        args.push(SqlArg::Text(window.day.to_string()));
+        format!(
+            "AND EXISTS (SELECT 1 FROM {episodes}
+               WHERE e.collection_id = c.id AND e.title_id = c.title_id AND {aired}
+               GROUP BY e.collection_id HAVING {matches})"
+        )
+    };
+    args.push(SqlArg::I64(window.limit));
+    let sql = format!(
+        "WITH batch(position, id) AS (VALUES {values})
+         SELECT c.id, b.position AS title_position, c.collection_type, {number} AS number_key
+         FROM batch b CROSS JOIN collections c
+         WHERE c.title_id = b.id {seek} {qualified}
+         ORDER BY b.position, {kind}, {number} IS NULL, number_key, {id} LIMIT {{}}"
+    );
+    (sql, args)
+}
+
+fn episodes_sql(
+    datastore: &StoreDatastore,
+    predicates: &InventorySql,
+    window: &Window<TitleKey>,
+    collections: &[(usize, String)],
+    after: Option<&(usize, EpisodeKey)>,
+    csv: bool,
+) -> (String, Vec<SqlArg>) {
+    let InventorySql {
+        episodes,
+        aired,
+        episode_missing,
+        collation,
+        ..
+    } = predicates;
+    let start = after.map_or(0, |(position, _)| *position);
+    let (values, mut args) = batch_values(
+        collections
+            .iter()
+            .enumerate()
+            .skip(start)
+            .map(|(position, (_, id))| (position, id.as_str())),
+    );
+    args.push(SqlArg::Text(window.day.to_string()));
+    let number = numeric_order(datastore, "e.episode_number");
+    let id = format!("e.id COLLATE {collation}");
+    let seek = if let Some((position, key)) = after {
+        args.extend([
+            SqlArg::I32(*position as i32),
+            SqlArg::Bool(key.number.is_none()),
+            SqlArg::F64(key.number.unwrap_or_default()),
+            SqlArg::Text(key.id.clone()),
+        ]);
+        format!(
+            "AND (b.position, {number} IS NULL, COALESCE({number}, 0), {id})
+                 > ({{}}, {{}}, {{}}, {{}})"
+        )
+    } else {
+        String::new()
+    };
+    args.push(SqlArg::I64(window.limit));
+    let (extra_columns, extra_joins) = if csv {
+        let aggregate = match datastore {
+            StoreDatastore::Sqlite { .. } => {
+                "json_group_array(json_object('source', x.source, 'value', x.external_id))"
+            }
+            StoreDatastore::Postgres { .. } => {
+                "jsonb_agg(jsonb_build_object('source', x.source, 'value', x.external_id))"
+            }
+        };
+        (
+            format!(
+                ", COALESCE(l.name, t.library_id) AS library_name,
+                   t.external_ids, t.imdb_id, e.air_date, e.tvdb_id, e.tmdb_id,
+                   (SELECT {aggregate} FROM episode_external_ids x WHERE x.episode_id = p.id) AS episode_external_ids"
+            ),
+            "LEFT JOIN libraries l ON l.id = t.library_id JOIN episodes e ON e.id = p.id",
+        )
+    } else {
+        (String::new(), "")
+    };
+    let sql = format!(
+        "WITH batch(position, id) AS (VALUES {values}), page AS MATERIALIZED (
+             SELECT e.id, b.position AS collection_position, c.title_id, c.collection_index,
+                    COALESCE(e.episode_number, e.absolute_number) AS episode_number,
+                    e.title AS episode_title, {number} AS number_key
+             FROM batch b CROSS JOIN collections c CROSS JOIN {episodes}
+             WHERE c.id = b.id AND e.collection_id = c.id AND e.title_id = c.title_id
+               AND {aired} AND {episode_missing} {seek}
+             ORDER BY b.position, {number} IS NULL, number_key, {id} LIMIT {{}}
+         )
+         SELECT p.*, t.name, t.year{extra_columns}
+         FROM page p JOIN titles t ON t.id = p.title_id {extra_joins}
+         ORDER BY p.collection_position, p.number_key IS NULL, p.number_key, p.id COLLATE {collation}"
+    );
+    (sql, args)
+}
+
+#[cfg(test)]
+pub(super) fn cursor_queries(datastore: &StoreDatastore) -> [(String, Vec<SqlArg>); 3] {
+    let predicates = InventorySql::new(datastore);
+    let mut window = Window::new((), Paging::default()).unwrap();
+    window.limit = PAGE_SIZE;
+    window.after = Some(TitleKey {
+        library_id: "series_default_library".into(),
+        sort_key: "series 4000".into(),
+        tie_key: "Series 4000".into(),
+        year: None,
+        id: "series-4000".into(),
+    });
+    let filter = Filter::default();
+    let query = TitleQuery {
+        library_ids: &[
+            "series_default_library".into(),
+            "anime_default_library".into(),
+        ],
+        filter: &filter,
+        window: &window,
+        selection: TitleSelection::default(),
+    };
+    let series = [(0, "series-4000".into()), (1, "series-4001".into())];
+    let season = (
+        0,
+        SeasonKey {
+            id: "season-series-4000".into(),
+            collection_type: "season".into(),
+            number: Some(1.0),
+        },
+    );
+    let collections = [
+        (0, "season-series-4000".into()),
+        (1, "season-series-4001".into()),
+    ];
+    let episode = (
+        0,
+        EpisodeKey {
+            id: "season-series-4000-5".into(),
+            number: Some(5.0),
+        },
+    );
+    [
+        titles_sql(datastore, &query, &predicates, true),
+        collections_sql(
+            datastore,
+            &predicates,
+            &window,
+            Gap::ExactlyOneEpisodeMissing,
+            &series,
+            Some(&season),
+        ),
+        episodes_sql(
+            datastore,
+            &predicates,
+            &window,
+            &collections,
+            Some(&episode),
+            true,
+        ),
+    ]
 }
 
 fn csv_metadata(row: &SqlRow, entry: &mut ExportEntry) -> AppResult<()> {

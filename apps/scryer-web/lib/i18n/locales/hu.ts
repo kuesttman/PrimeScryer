@@ -10427,6 +10427,8 @@ const hu: LocaleDictionary = {
   "missingInventory.export": "Exportálás",
   "missingInventory.exporting": "Exportálás folyamatban…",
   "missingInventory.exportFormat": "Exportálási formátum",
+  "missingInventory.exportBusy":
+    "Már két exportálás van folyamatban. Próbálja újra egy kis idő múlva.",
   "missingInventory.exportFailed": "Nem sikerült befejezni az exportálást.",
   "missingInventory.exportInvalid":
     "Az exportálási formátum vagy a szűrő érvénytelen.",

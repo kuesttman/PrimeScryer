@@ -10298,6 +10298,8 @@ const ja: LocaleDictionary = {
   "missingInventory.export": "エクスポート",
   "missingInventory.exporting": "エクスポート中…",
   "missingInventory.exportFormat": "エクスポート形式",
+  "missingInventory.exportBusy":
+    "すでに2件のエクスポートが進行中です。しばらくしてからもう一度お試しください。",
   "missingInventory.exportFailed": "エクスポートを完了できませんでした。",
   "missingInventory.exportInvalid":
     "エクスポート形式またはフィルターが無効です。",

@@ -10398,6 +10398,8 @@ const uk: LocaleDictionary = {
   "missingInventory.export": "Експортувати",
   "missingInventory.exporting": "Триває експорт…",
   "missingInventory.exportFormat": "Формат експорту",
+  "missingInventory.exportBusy":
+    "Уже тривають два експорти. Спробуйте ще раз за мить.",
   "missingInventory.exportFailed": "Не вдалося завершити експорт.",
   "missingInventory.exportInvalid": "Неприпустимий формат експорту або фільтр.",
   "missingInventory.cursorInvalid":

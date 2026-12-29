@@ -10413,6 +10413,8 @@ const da: LocaleDictionary = {
   "missingInventory.export": "Eksportér",
   "missingInventory.exporting": "Eksporterer…",
   "missingInventory.exportFormat": "Eksportformat",
+  "missingInventory.exportBusy":
+    "Der er allerede to eksporter i gang. Prøv igen om lidt.",
   "missingInventory.exportFailed": "Eksporten kunne ikke fuldføres.",
   "missingInventory.exportInvalid":
     "Eksportformatet eller filteret er ugyldigt.",

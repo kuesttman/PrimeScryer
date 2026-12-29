@@ -46,54 +46,180 @@ fn missing_inventory_export_escapes_playlist_lines_and_csv_formulas() {
     assert_eq!(output, "\"A,\"\"B\"\"\r\nC \"");
 }
 
+struct SuspendedRead {
+    started: Option<tokio::sync::oneshot::Sender<()>>,
+    dropped: Option<tokio::sync::oneshot::Sender<()>>,
+}
+
+impl Drop for SuspendedRead {
+    fn drop(&mut self) {
+        let _ = self.dropped.take().unwrap().send(());
+    }
+}
+
+#[async_trait::async_trait]
+impl ExportReader for SuspendedRead {
+    async fn next_page(&mut self) -> scryer_application::AppResult<Vec<ExportEntry>> {
+        assert!(self.started.take().unwrap().send(()).is_ok());
+        std::future::pending().await
+    }
+}
+
 #[tokio::test]
 async fn missing_inventory_export_dropping_body_drops_pending_catalog_read() {
-    struct SuspendedRead {
+    let (started, entered) = tokio::sync::oneshot::channel();
+    let (dropped, finished) = tokio::sync::oneshot::channel();
+    let reader = SuspendedRead {
+        started: Some(started),
+        dropped: Some(dropped),
+    };
+    let slots = export_slots();
+    let body = export_body(
+        ExportFormat::M3u,
+        vec![ExportEntry::default()],
+        Box::new(reader),
+        slots.clone().try_acquire_owned().unwrap(),
+        Instant::now() + EXPORT_TIMEOUT,
+    );
+    tokio::time::timeout(Duration::from_secs(30), entered)
+        .await
+        .unwrap()
+        .unwrap();
+    drop(body);
+    tokio::time::timeout(Duration::from_secs(30), finished)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(slots.available_permits(), 2);
+}
+
+#[tokio::test]
+async fn missing_inventory_export_total_deadline_drops_pending_catalog_read() {
+    tokio::time::pause();
+    let (started, entered) = tokio::sync::oneshot::channel();
+    let (dropped, mut finished) = tokio::sync::oneshot::channel();
+    let slots = export_slots();
+    let mut body = export_body(
+        ExportFormat::M3u,
+        vec![ExportEntry::default()],
+        Box::new(SuspendedRead {
+            started: Some(started),
+            dropped: Some(dropped),
+        }),
+        slots.clone().try_acquire_owned().unwrap(),
+        Instant::now() + EXPORT_TIMEOUT,
+    )
+    .into_data_stream();
+    timeout(Duration::from_secs(5), entered)
+        .await
+        .unwrap()
+        .unwrap();
+    tokio::time::advance(Duration::from_secs(299)).await;
+    assert!(matches!(
+        finished.try_recv(),
+        Err(tokio::sync::oneshot::error::TryRecvError::Empty)
+    ));
+    tokio::time::advance(Duration::from_secs(1)).await;
+    timeout(Duration::from_secs(5), finished)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(slots.available_permits(), 2);
+    assert!(
+        timeout(Duration::from_secs(5), body.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .is_ok()
+    );
+    assert!(
+        timeout(Duration::from_secs(5), body.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn missing_inventory_export_unread_body_times_out_and_releases_slot() {
+    tokio::time::pause();
+    struct ReadyPage {
         started: Option<tokio::sync::oneshot::Sender<()>>,
         dropped: Option<tokio::sync::oneshot::Sender<()>>,
     }
 
-    impl Drop for SuspendedRead {
+    impl Drop for ReadyPage {
         fn drop(&mut self) {
             let _ = self.dropped.take().unwrap().send(());
         }
     }
 
     #[async_trait::async_trait]
-    impl ExportReader for SuspendedRead {
+    impl ExportReader for ReadyPage {
         async fn next_page(&mut self) -> scryer_application::AppResult<Vec<ExportEntry>> {
-            assert!(self.started.take().unwrap().send(()).is_ok());
-            std::future::pending().await
+            self.started
+                .take()
+                .expect("one pending page")
+                .send(())
+                .unwrap();
+            Ok(vec![ExportEntry::default()])
         }
     }
 
-    let (started, mut entered) = tokio::sync::oneshot::channel();
+    let (started, entered) = tokio::sync::oneshot::channel();
     let (dropped, mut finished) = tokio::sync::oneshot::channel();
-    let reader = SuspendedRead {
-        started: Some(started),
-        dropped: Some(dropped),
-    };
-    let mut body = export_body(ExportFormat::M3u, &[], Box::new(reader)).into_data_stream();
-    let first = tokio::time::timeout(Duration::from_secs(30), body.next())
+    let slots = export_slots();
+    let mut body = export_body(
+        ExportFormat::M3u,
+        vec![ExportEntry::default()],
+        Box::new(ReadyPage {
+            started: Some(started),
+            dropped: Some(dropped),
+        }),
+        slots.clone().try_acquire_owned().unwrap(),
+        Instant::now() + EXPORT_TIMEOUT,
+    )
+    .into_data_stream();
+    tokio::time::timeout(Duration::from_secs(5), entered)
         .await
         .unwrap()
-        .unwrap()
         .unwrap();
-    assert_eq!(first.as_ref(), b"#EXTM3U\n");
-    // Poll the next read once to start it, then drop the body as Hyper does.
-    assert!(futures_util::FutureExt::now_or_never(body.next()).is_none());
-    assert!(entered.try_recv().is_ok());
+    tokio::time::advance(Duration::from_secs(29)).await;
     assert!(matches!(
         finished.try_recv(),
         Err(tokio::sync::oneshot::error::TryRecvError::Empty)
     ));
-    drop(body);
-    assert!(finished.try_recv().is_ok());
+    assert_eq!(slots.available_permits(), 1);
+    tokio::time::advance(Duration::from_secs(1)).await;
+    tokio::time::timeout(Duration::from_secs(5), finished)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(slots.available_permits(), 2);
+    assert!(
+        timeout(Duration::from_secs(5), body.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .is_ok()
+    );
+    assert!(
+        timeout(Duration::from_secs(5), body.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .is_err()
+    );
 }
 
 #[tokio::test]
-async fn missing_inventory_export_http_requires_privileged_library_access() {
-    let ctx = integration_test_common::TestContext::new().await;
+async fn missing_inventory_export_http_authorizes_and_limits_concurrent_exports() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("inventory.sqlite");
+    let ctx =
+        integration_test_common::TestContext::new_with_database_path(database.to_str().unwrap())
+            .await;
     sqlx::query(
         "INSERT INTO titles
         (id, name, facet, library_id, root_folder_id, monitored, status, created_at)
@@ -137,7 +263,10 @@ async fn missing_inventory_export_http_requires_privileged_library_access() {
         list_account_origin_policy: Default::default(),
         authless_web_client_proof: AuthlessWebClientProofState::new(),
     };
-    let router = Router::new().route(PATH, post(handler)).with_state(auth);
+    let slots = export_slots();
+    let router = Router::new()
+        .route(PATH, post(handler))
+        .with_state((auth, slots.clone()));
     for (token, body, status, reason) in [
         (
             None,
@@ -222,4 +351,52 @@ async fn missing_inventory_export_http_requires_privileged_library_access() {
             );
         }
     }
+
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 205)
+         INSERT INTO titles
+         (id, name, facet, library_id, root_folder_id, monitored, status, created_at)
+         SELECT 'film-' || i, 'Film ' || i, 'movie', 'movie_default_library',
+                'canonical_root_for_movie_default_library', FALSE, 'active', '2020-01-01'
+         FROM n",
+    )
+    .execute(ctx.db.pool())
+    .await
+    .unwrap();
+    let request = || {
+        let mut request = Request::post(PATH)
+            .header(header::AUTHORIZATION, format!("Bearer {admin_token}"))
+            .body(Body::from(r#"{"format":"csv"}"#))
+            .unwrap();
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))));
+        request
+    };
+    let first = tokio::time::timeout(Duration::from_secs(30), router.clone().oneshot(request()))
+        .await
+        .unwrap()
+        .unwrap();
+    let second = tokio::time::timeout(Duration::from_secs(30), router.clone().oneshot(request()))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.status(), StatusCode::OK);
+    assert_eq!(second.status(), StatusCode::OK);
+    assert_eq!(slots.available_permits(), 0);
+    let busy = tokio::time::timeout(Duration::from_secs(30), router.oneshot(request()))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(busy.status(), StatusCode::TOO_MANY_REQUESTS);
+    let bytes = tokio::time::timeout(
+        Duration::from_secs(30),
+        axum::body::to_bytes(busy.into_body(), 4096),
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(body["reason"], "HTTP_MISSING_EXPORT_BUSY");
+    drop((first, second));
 }

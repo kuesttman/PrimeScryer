@@ -4,6 +4,7 @@ const EXPORT_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   AUTHORIZATION_LIBRARY_ACCESS_DENIED: "status.permissionDenied",
   HTTP_MISSING_EXPORT_AUTHENTICATION_REQUIRED: "error.authenticationRequired",
   HTTP_MISSING_EXPORT_REQUEST_INVALID: "missingInventory.exportInvalid",
+  HTTP_MISSING_EXPORT_BUSY: "missingInventory.exportBusy",
   HTTP_MISSING_EXPORT_FAILED: "missingInventory.exportFailed",
 };
 

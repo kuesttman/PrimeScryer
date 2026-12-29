@@ -23,10 +23,7 @@ import { getAuthToken } from "@/lib/hooks/use-auth";
 import { buildAppUrl } from "@/lib/runtime-config";
 import type { Facet, LibraryRecord } from "@/lib/types/titles";
 import { missingInventoryExportErrorMessage } from "@/lib/utils/missing-inventory-export-error";
-import {
-  filenameFromContentDisposition,
-  saveDownloadResponse,
-} from "@/lib/utils/save-download-response";
+import { saveDownloadFromRequest } from "@/lib/utils/save-download-response";
 
 const GAP_OPTIONS = {
   ANY_GAP: "missingInventory.anyGap",
@@ -377,43 +374,45 @@ function InventoryExport({ filter }: { filter: InventoryFilter }) {
     setExporting(true);
     setError(null);
     try {
-      const token = getAuthToken();
-      const response = await scryerFetch(
-        buildAppUrl("/api/missing-inventory/export"),
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
-          body: JSON.stringify({
-            format,
-            filter: {
-              ...filter,
-              facets: filter.facets.map((facet) => facet.toLowerCase()),
+      await saveDownloadFromRequest(
+        `primescryer-missing.${format}`,
+        async () => {
+          const token = getAuthToken();
+          const response = await scryerFetch(
+            buildAppUrl("/api/missing-inventory/export"),
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              },
+              body: JSON.stringify({
+                format,
+                filter: {
+                  ...filter,
+                  facets: filter.facets.map((facet) => facet.toLowerCase()),
+                },
+              }),
+              signal: controller.signal,
             },
-          }),
-          signal: controller.signal,
+          );
+          if (!response.ok) {
+            const message = await missingInventoryExportErrorMessage(
+              response,
+              t,
+            );
+            if (!controller.signal.aborted) setError(message);
+            return;
+          }
+          return response;
         },
-      );
-      if (!response.ok) {
-        const message = await missingInventoryExportErrorMessage(response, t);
-        if (!controller.signal.aborted) setError(message);
-        return;
-      }
-      await saveDownloadResponse(
-        response,
-        filenameFromContentDisposition(
-          response.headers.get("content-disposition"),
-          `primescryer-missing.${format}`,
-        ),
+        controller.signal,
       );
     } catch {
       if (!controller.signal.aborted)
         setError(t("missingInventory.exportFailed"));
     } finally {
       if (!controller.signal.aborted) setExporting(false);
-      // Also drops an unread response if the operator dismissed the save picker.
       controller.abort();
       active.current = null;
     }

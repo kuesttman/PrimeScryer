@@ -9164,6 +9164,7 @@ const zh_CN: LocaleDictionary = {
   "missingInventory.export": "导出",
   "missingInventory.exporting": "正在导出…",
   "missingInventory.exportFormat": "导出格式",
+  "missingInventory.exportBusy": "已有两个导出任务正在进行。请稍后重试。",
   "missingInventory.exportFailed": "无法完成导出。",
   "missingInventory.exportInvalid": "导出格式或筛选条件无效。",
   "missingInventory.cursorInvalid": "此页已失效，请返回第一页。",

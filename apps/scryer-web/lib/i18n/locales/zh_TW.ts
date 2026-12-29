@@ -6857,6 +6857,7 @@ const zh_TW: LocaleDictionary = {
   "missingInventory.export": "匯出",
   "missingInventory.exporting": "正在匯出…",
   "missingInventory.exportFormat": "匯出格式",
+  "missingInventory.exportBusy": "已有兩項匯出作業正在進行，請稍後再試一次。",
   "missingInventory.exportFailed": "無法完成匯出。",
   "missingInventory.exportInvalid": "匯出格式或篩選條件無效。",
   "missingInventory.cursorInvalid": "此頁已失效，請返回第一頁。",

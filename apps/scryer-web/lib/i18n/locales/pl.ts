@@ -10492,6 +10492,8 @@ const pl: LocaleDictionary = {
   "missingInventory.export": "Eksportuj",
   "missingInventory.exporting": "Eksportowanie…",
   "missingInventory.exportFormat": "Format eksportu",
+  "missingInventory.exportBusy":
+    "Dwa eksporty są już w toku. Spróbuj ponownie za chwilę.",
   "missingInventory.exportFailed": "Nie udało się ukończyć eksportu.",
   "missingInventory.exportInvalid":
     "Format eksportu lub filtr jest nieprawidłowy.",

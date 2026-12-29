@@ -4238,6 +4238,8 @@ const ru: LocaleDictionary = {
   "missingInventory.export": "Экспортировать",
   "missingInventory.exporting": "Выполняется экспорт…",
   "missingInventory.exportFormat": "Формат экспорта",
+  "missingInventory.exportBusy":
+    "Уже выполняются два экспорта. Повторите попытку чуть позже.",
   "missingInventory.exportFailed": "Не удалось завершить экспорт.",
   "missingInventory.exportInvalid": "Недопустимый формат экспорта или фильтр.",
   "missingInventory.cursorInvalid":

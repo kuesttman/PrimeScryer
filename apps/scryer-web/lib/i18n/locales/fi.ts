@@ -10367,6 +10367,8 @@ const fi: LocaleDictionary = {
   "missingInventory.export": "Vie",
   "missingInventory.exporting": "Viedään…",
   "missingInventory.exportFormat": "Vientimuoto",
+  "missingInventory.exportBusy":
+    "Kaksi vientiä on jo käynnissä. Yritä hetken kuluttua uudelleen.",
   "missingInventory.exportFailed": "Vientiä ei voitu viimeistellä.",
   "missingInventory.exportInvalid": "Vientimuoto tai suodatin ei kelpaa.",
   "missingInventory.cursorInvalid":

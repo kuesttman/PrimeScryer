@@ -14,7 +14,6 @@ use scryer_infrastructure_library::drive_connections::{
     DriveConnectionStore, KeyedDriveSecretCipher,
 };
 use std::{
-    collections::HashSet,
     future::{Future, poll_fn},
     sync::{
         Arc,
@@ -527,9 +526,12 @@ async fn assert_export_pagination(app: &AppUseCase, actor: &scryer_domain::User)
 }
 
 const EXPORT_CURSOR_CATALOG: &str = "
+    UPDATE titles SET catalog_sort_key = 'show', catalog_name_tie_key = 'Show' WHERE id = 'show';
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 105)
-    INSERT INTO titles (id, name, facet, library_id, root_folder_id, monitored, status, created_at)
-    SELECT 'export-film-' || CAST(i AS TEXT), 'Same name', 'movie', 'movie_default_library',
+    INSERT INTO titles (id, name, catalog_sort_key, catalog_name_tie_key, facet,
+                        library_id, root_folder_id, monitored, status, created_at)
+    SELECT 'export-film-' || CAST(i AS TEXT), 'Same name', 'same name', 'Same name',
+           'movie', 'movie_default_library',
            'canonical_root_for_movie_default_library', FALSE, 'active', '2020-01-01' FROM n;
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 105)
     INSERT INTO collections (id, title_id, collection_type, collection_index, monitored, created_at)
@@ -545,6 +547,133 @@ const EXPORT_CURSOR_CATALOG: &str = "
     UNION ALL
     SELECT 'export-big-' || CAST(i AS TEXT), 'show', 'export-season-big', 'standard',
            CAST(i AS TEXT), '2020-01-02', FALSE, '2020-01-01' FROM n;";
+
+const EXPORT_ORDER_CATALOG: &str = "
+    INSERT INTO titles (id, name, catalog_sort_key, catalog_name_tie_key, facet, library_id,
+                        root_folder_id, monitored, status, created_at)
+    VALUES
+        ('order-z', 'Alpha', 'alpha', 'Alpha', 'series', 'series_default_library',
+         'canonical_root_for_series_default_library', FALSE, 'active', '2020-01-01'),
+        ('order-movie', 'Beta', 'beta', 'Beta', 'movie', 'movie_default_library',
+         'canonical_root_for_movie_default_library', FALSE, 'active', '2020-01-01'),
+        ('order-a', 'Charlie', 'charlie', 'Charlie', 'series', 'series_default_library',
+         'canonical_root_for_series_default_library', FALSE, 'active', '2020-01-01');
+    INSERT INTO collections (id, title_id, collection_type, collection_index, monitored, created_at)
+    VALUES
+        ('order-a10', 'order-z', 'season', '10', FALSE, '2020-01-01'),
+        ('order-b2', 'order-z', 'season', '2', FALSE, '2020-01-01'),
+        ('order-x0', 'order-z', 'specials', '0', FALSE, '2020-01-01'),
+        ('order-c1', 'order-a', 'season', '1', FALSE, '2020-01-01');
+    INSERT INTO episodes (id, title_id, collection_id, episode_type, episode_number,
+                          air_date, monitored, created_at)
+    VALUES
+        ('order-a-s10', 'order-z', 'order-a10', 'standard', '1', '2020-01-01', FALSE, '2020-01-01'),
+        ('order-b-e10', 'order-z', 'order-b2', 'standard', '10', '2020-01-01', FALSE, '2020-01-01'),
+        ('order-c-e9', 'order-z', 'order-b2', 'standard', '9', '2020-01-01', FALSE, '2020-01-01'),
+        ('order-d-e9', 'order-z', 'order-b2', 'standard', '9', '2020-01-01', FALSE, '2020-01-01'),
+        ('order-special', 'order-z', 'order-x0', 'special', '1', '2020-01-01', FALSE, '2020-01-01'),
+        ('order-last', 'order-a', 'order-c1', 'standard', '1', '2020-01-01', FALSE, '2020-01-01');";
+
+async fn assert_export_order(app: &AppUseCase, actor: &User) {
+    let mut reader = app
+        .missing_inventory_export(actor, Filter::default(), ExportFormat::Csv)
+        .await
+        .unwrap();
+    let mut ids = Vec::new();
+    for _ in 0..10 {
+        let page = tokio::time::timeout(Duration::from_secs(30), reader.next_page())
+            .await
+            .unwrap()
+            .unwrap();
+        if page.is_empty() {
+            assert_eq!(
+                ids,
+                [
+                    "order-c-e9",
+                    "order-d-e9",
+                    "order-b-e10",
+                    "order-a-s10",
+                    "order-special",
+                    "order-movie",
+                    "order-last",
+                ]
+            );
+            return;
+        }
+        ids.extend(
+            page.into_iter()
+                .map(|item| item.id)
+                .filter(|id| id.starts_with("order-")),
+        );
+    }
+    panic!("ordered export did not end");
+}
+
+const CHANGE_EXPORT_CATALOG: &str = "
+    UPDATE titles SET deleted_at = '2020-01-02' WHERE id = 'export-film-99';
+    INSERT INTO titles (id, name, catalog_sort_key, catalog_name_tie_key, facet, library_id,
+                        root_folder_id, monitored, status, created_at)
+    VALUES ('snapshot-new', 'ZZZ', 'zzz', 'ZZZ', 'movie', 'movie_default_library',
+            'canonical_root_for_movie_default_library', FALSE, 'active', '2020-01-01');";
+
+async fn assert_export_snapshot(app: &AppUseCase, actor: &User, change: impl Future<Output = ()>) {
+    let open = || {
+        app.missing_inventory_export(
+            actor,
+            Filter {
+                library_ids: vec!["movie_default_library".into()],
+                ..Filter::default()
+            },
+            ExportFormat::M3u,
+        )
+    };
+    let mut reader = tokio::time::timeout(Duration::from_secs(30), open())
+        .await
+        .unwrap()
+        .unwrap();
+    let first = tokio::time::timeout(Duration::from_secs(30), reader.next_page())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.len(), 100);
+    assert!(!first.iter().any(|row| row.id == "export-film-99"));
+    tokio::time::timeout(Duration::from_secs(30), change)
+        .await
+        .unwrap();
+    let second = tokio::time::timeout(Duration::from_secs(30), reader.next_page())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(second.iter().any(|row| row.id == "export-film-99"));
+    assert!(!second.iter().any(|row| row.id == "snapshot-new"));
+    assert!(
+        tokio::time::timeout(Duration::from_secs(30), reader.next_page())
+            .await
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
+
+    let mut fresh = tokio::time::timeout(Duration::from_secs(30), open())
+        .await
+        .unwrap()
+        .unwrap();
+    let first = tokio::time::timeout(Duration::from_secs(30), fresh.next_page())
+        .await
+        .unwrap()
+        .unwrap();
+    let second = tokio::time::timeout(Duration::from_secs(30), fresh.next_page())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        !first
+            .iter()
+            .chain(&second)
+            .any(|row| row.id == "export-film-99")
+    );
+    assert!(second.iter().any(|row| row.id == "snapshot-new"));
+}
 
 async fn assert_export_cursor(app: &AppUseCase, actor: &scryer_domain::User) {
     for (gap, prefixes) in [
@@ -569,10 +698,17 @@ async fn assert_export_cursor(app: &AppUseCase, actor: &scryer_domain::User) {
             )
             .await
             .unwrap();
-        let mut expected: HashSet<_> = prefixes
-            .into_iter()
-            .flat_map(|prefix| (1..=105).map(move |number| format!("{prefix}{number}")))
-            .collect();
+        let mut expected = Vec::new();
+        for prefix in prefixes {
+            let mut ids: Vec<_> = (1..=105)
+                .map(|number| format!("{prefix}{number}"))
+                .collect();
+            if prefix == "export-film-" {
+                ids.sort_unstable();
+            }
+            expected.extend(ids);
+        }
+        let mut actual = Vec::new();
         // The fixture has fewer than ten pages even with separate film and episode batches.
         let mut ended = false;
         for _ in 0..10 {
@@ -582,7 +718,7 @@ async fn assert_export_cursor(app: &AppUseCase, actor: &scryer_domain::User) {
                 .unwrap();
             assert!(page.len() <= 100);
             if page.is_empty() {
-                assert!(expected.is_empty(), "missing export rows: {expected:?}");
+                assert_eq!(actual, expected);
                 ended = true;
                 break;
             }
@@ -590,11 +726,7 @@ async fn assert_export_cursor(app: &AppUseCase, actor: &scryer_domain::User) {
                 .into_iter()
                 .filter(|item| item.id.starts_with("export-"))
             {
-                assert!(
-                    expected.remove(&item.id),
-                    "duplicate or extra export row: {}",
-                    item.id
-                );
+                actual.push(item.id);
             }
         }
         assert!(ended, "export did not finish after all cursor pages");
@@ -612,6 +744,32 @@ async fn missing_inventory_export_sqlite_crosses_title_collection_and_episode_cu
         .await
         .unwrap();
     assert_export_cursor(&ctx.app, &actor).await;
+    sqlx::raw_sql(EXPORT_ORDER_CATALOG)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_export_order(&ctx.app, &actor).await;
+}
+
+#[tokio::test]
+async fn missing_inventory_export_sqlite_keeps_one_snapshot() {
+    let directory = tempfile::tempdir().unwrap();
+    let database = directory.path().join("inventory.sqlite");
+    let ctx = TestContext::new_with_database_path(database.to_str().unwrap()).await;
+    let actor = ctx.app.find_or_create_default_user().await.unwrap();
+    let pool = ctx.db.pool();
+    sqlx::raw_sql(CATALOG).execute(pool).await.unwrap();
+    sqlx::raw_sql(EXPORT_CURSOR_CATALOG)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_export_snapshot(&ctx.app, &actor, async {
+        sqlx::raw_sql(CHANGE_EXPORT_CATALOG)
+            .execute(pool)
+            .await
+            .unwrap();
+    })
+    .await;
 }
 
 // Equal names and years, a null year, reverse-ordered IDs, decimal and null
@@ -890,6 +1048,18 @@ async fn missing_inventory_postgres_matches_catalog_semantics() {
         .await
         .unwrap();
     assert_export_cursor(&app, &actor).await;
+    assert_export_snapshot(&app, &actor, async {
+        sqlx::raw_sql(CHANGE_EXPORT_CATALOG)
+            .execute(&pool)
+            .await
+            .unwrap();
+    })
+    .await;
+    sqlx::raw_sql(EXPORT_ORDER_CATALOG)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_export_order(&app, &actor).await;
 
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(

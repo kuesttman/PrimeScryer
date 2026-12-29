@@ -3016,7 +3016,8 @@ async fn bootstrap_application(
         )
         .route(
             missing_inventory_export::PATH,
-            post(missing_inventory_export::handler).with_state(auth_state.clone()),
+            post(missing_inventory_export::handler)
+                .with_state((auth_state.clone(), missing_inventory_export::export_slots())),
         )
         .route(
             "/images/titles/{title_id}/{kind}/{variant}",

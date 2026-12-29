@@ -10595,6 +10595,8 @@ const ro: LocaleDictionary = {
   "missingInventory.export": "Exportă",
   "missingInventory.exporting": "Se exportă…",
   "missingInventory.exportFormat": "Format de export",
+  "missingInventory.exportBusy":
+    "Sunt deja în desfășurare două exporturi. Încercați din nou peste puțin timp.",
   "missingInventory.exportFailed": "Exportul nu a putut fi finalizat.",
   "missingInventory.exportInvalid":
     "Formatul de export sau filtrul nu este valid.",

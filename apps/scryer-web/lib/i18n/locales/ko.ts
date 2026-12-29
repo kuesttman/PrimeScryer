@@ -10049,6 +10049,8 @@ const ko: LocaleDictionary = {
   "missingInventory.export": "내보내기",
   "missingInventory.exporting": "내보내는 중…",
   "missingInventory.exportFormat": "내보내기 형식",
+  "missingInventory.exportBusy":
+    "이미 두 건의 내보내기가 진행 중입니다. 잠시 후 다시 시도하세요.",
   "missingInventory.exportFailed": "내보내기를 완료하지 못했습니다.",
   "missingInventory.exportInvalid":
     "내보내기 형식 또는 필터가 올바르지 않습니다.",

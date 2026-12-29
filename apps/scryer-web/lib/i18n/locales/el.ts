@@ -10621,6 +10621,8 @@ const el: LocaleDictionary = {
   "missingInventory.export": "Εξαγωγή",
   "missingInventory.exporting": "Εξαγωγή σε εξέλιξη…",
   "missingInventory.exportFormat": "Μορφή εξαγωγής",
+  "missingInventory.exportBusy":
+    "Βρίσκονται ήδη σε εξέλιξη δύο εξαγωγές. Δοκιμάστε ξανά σε λίγο.",
   "missingInventory.exportFailed": "Δεν ήταν δυνατή η ολοκλήρωση της εξαγωγής.",
   "missingInventory.exportInvalid":
     "Η μορφή εξαγωγής ή το φίλτρο δεν είναι έγκυρο.",

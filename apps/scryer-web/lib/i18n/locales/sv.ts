@@ -10431,6 +10431,8 @@ const sv: LocaleDictionary = {
   "missingInventory.export": "Exportera",
   "missingInventory.exporting": "Exporterar…",
   "missingInventory.exportFormat": "Exportformat",
+  "missingInventory.exportBusy":
+    "Två exporter pågår redan. Försök igen om en stund.",
   "missingInventory.exportFailed": "Exporten kunde inte slutföras.",
   "missingInventory.exportInvalid": "Exportformatet eller filtret är ogiltigt.",
   "missingInventory.cursorInvalid":

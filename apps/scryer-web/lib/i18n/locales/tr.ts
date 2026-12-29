@@ -10222,6 +10222,8 @@ const tr: LocaleDictionary = {
   "missingInventory.export": "Dışa aktar",
   "missingInventory.exporting": "Dışa aktarılıyor…",
   "missingInventory.exportFormat": "Dışa aktarma biçimi",
+  "missingInventory.exportBusy":
+    "Zaten iki dışa aktarma işlemi sürüyor. Biraz sonra tekrar deneyin.",
   "missingInventory.exportFailed": "Dışa aktarma tamamlanamadı.",
   "missingInventory.exportInvalid": "Dışa aktarma biçimi veya filtre geçersiz.",
   "missingInventory.cursorInvalid":
