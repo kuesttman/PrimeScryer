@@ -7,7 +7,6 @@ use super::*;
 use crate::disk::{Disk, DiskError, EntryKind, PathReading, Visited};
 use crate::filesystem_walk::FilesystemWalker;
 use crate::library::linked_adoption::{self, LinkedFolder};
-use crate::library_scan_helpers::library_scan_root_unavailable;
 #[cfg(test)]
 use crate::library_filename_parser::library_title_walk;
 #[cfg(test)]
@@ -17,6 +16,7 @@ use crate::library_filename_parser::{
 pub(crate) use crate::library_filename_parser::{
     LibraryTitleWalk, normalize_folder_name, strip_year_suffix,
 };
+use crate::library_scan_helpers::library_scan_root_unavailable;
 use crate::stored_paths::{path_to_stored_string, stored_path_to_path_buf};
 use scryer_domain::is_standalone_video_file as is_video_file;
 use unicode_normalization::UnicodeNormalization;
@@ -1225,15 +1225,13 @@ impl BoundaryFrame {
         // Depth zero in a title-boundary verification is just a title folder.
         let library_root = depth == 0 && settle;
         note_boundary_probe(&path, BoundaryProbe::ReadDir);
-        let mut listing = tokio::fs::read_dir(&path)
-            .await
-            .map_err(|error| {
-                if library_root {
-                    library_scan_root_unavailable(&path, Some(error))
-                } else {
-                    AppError::Repository(error.to_string())
-                }
-            })?;
+        let mut listing = tokio::fs::read_dir(&path).await.map_err(|error| {
+            if library_root {
+                library_scan_root_unavailable(&path, Some(error))
+            } else {
+                AppError::Repository(error.to_string())
+            }
+        })?;
         let sidecar_names = boundary_sidecar_names(episodic);
         let mut listed = [ListedSidecar::Absent; 2];
         let listed = &mut listed[..sidecar_names.len()];
@@ -2936,7 +2934,8 @@ where
 {
     let pending = match compute_library_probe_signature(path).await? {
         Some(signature) => {
-            let Some(pending) = begin_background_refresh_probe(app, title_id, path, signature).await?
+            let Some(pending) =
+                begin_background_refresh_probe(app, title_id, path, signature).await?
             else {
                 return Ok(BackgroundRefreshProbeOutcome::Unchanged);
             };
