@@ -9523,6 +9523,16 @@ const fi: LocaleDictionary = {
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
   "mediaFile.additional": "Lisätiedosto",
+  "fileTags.title": "Tiedostotunnisteet",
+  "fileTags.allTags": "Kaikki tunnisteet",
+  "fileTags.tagUnavailable": "Tunniste ei ole käytettävissä",
+  "fileTags.libraryUnavailable": "Kirjasto ei ole käytettävissä",
+  "fileTags.noTaggedFiles": "Ei merkittyjä tiedostoja",
+  "fileTags.noMatchingFiles": "Mikään tiedosto ei vastaa näitä suodattimia",
+  "fileTags.moreEpisodes": "Lisää jaksoja nimikkeen sivulla",
+  "fileTags.clearFilters": "Tyhjennä suodattimet",
+  "fileTags.invalidCursor":
+    "Sivulinkki ei kelpaa näille suodattimille. Palaa ensimmäiselle sivulle.",
   "fileTags.missingMedium": "Keskitasoinen versio puuttuu",
   "fileTags.missingMediumDetail":
     "Odotetulla keskitasoisella tarkkuusalueella ei ole saatavilla versiota.",

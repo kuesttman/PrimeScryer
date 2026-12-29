@@ -23,6 +23,7 @@ import {
   Settings,
   CircleFadingArrowUp,
   Sparkles,
+  Tag,
   WifiOff,
   X,
 } from "lucide-react";
@@ -405,6 +406,12 @@ const ApiExplorerContainer = lazy(
   () => import("@/components/containers/api-explorer-container"),
 );
 
+const FileTagsView = lazy(() =>
+  import("@/components/views/file-tags-view").then((m) => ({
+    default: m.FileTagsView,
+  })),
+);
+
 function MainContent({
   view,
   overviewTitleId,
@@ -563,6 +570,16 @@ function MainContent({
       return <ViewLoadingFallback />;
     }
     return <RequestsContainer key="requests" facet={null} />;
+  }
+  if (view === "file-tags") {
+    if (!canViewLibraryInternals) {
+      return (
+        <p role="status" className="p-8 text-muted-foreground">
+          {t("status.permissionDenied")}
+        </p>
+      );
+    }
+    return <FileTagsView key={discoveryAuthorizationSignature} />;
   }
   if (view === "wanted") {
     if (!canViewLibraryInternals) {
@@ -1375,6 +1392,7 @@ function AuthenticatedHomePage({
       },
       { id: "lists" as ViewId, label: t("nav.lists"), icon: ListPlus },
       { id: "wanted" as ViewId, label: t("nav.wanted"), icon: ListChecks },
+      { id: "file-tags" as ViewId, label: t("fileTags.title"), icon: Tag },
       { id: "system" as ViewId, label: t("system.title"), icon: Monitor },
       { id: "settings" as ViewId, label: t("nav.settings"), icon: Settings },
     ],

@@ -6376,6 +6376,16 @@ const cs: LocaleDictionary = {
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
   "mediaFile.additional": "Doplňkové",
+  "fileTags.title": "Štítky souborů",
+  "fileTags.allTags": "Všechny štítky",
+  "fileTags.tagUnavailable": "Štítek není dostupný",
+  "fileTags.libraryUnavailable": "Knihovna není dostupná",
+  "fileTags.noTaggedFiles": "Žádné označené soubory",
+  "fileTags.noMatchingFiles": "Žádné soubory neodpovídají těmto filtrům",
+  "fileTags.moreEpisodes": "Další epizody na stránce titulu",
+  "fileTags.clearFilters": "Vymazat filtry",
+  "fileTags.invalidCursor":
+    "Odkaz na stránku pro tyto filtry neplatí. Vraťte se na první stránku.",
   "fileTags.missingMedium": "Chybí střední verze",
   "fileTags.missingMediumDetail":
     "V očekávaném středním rozsahu rozlišení není žádná verze.",

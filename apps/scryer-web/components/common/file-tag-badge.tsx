@@ -12,7 +12,11 @@ import {
 import { IconBadge } from "@/components/common/icon-badge";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
-import type { FileTagAssignment } from "@/lib/types/file-tags";
+import {
+  fileTagLabel,
+  systemFileTagKey,
+  type FileTagAssignment,
+} from "@/lib/types/file-tags";
 
 const COLORS: Readonly<Record<string, string>> = {
   gray: "border-slate-300 bg-slate-100 text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200",
@@ -37,24 +41,12 @@ const SYMBOLS: Readonly<Record<string, LucideIcon>> = {
   language: Languages,
 };
 
-const SYSTEM_TAG_KEYS: Readonly<Record<string, string>> = {
-  MISSING_MEDIUM: "fileTags.missingMedium",
-  LOW_QUALITY: "fileTags.lowQuality",
-  NONSTANDARD_CODEC: "fileTags.nonstandardCodec",
-  SUBTITLED_ONLY: "fileTags.subtitledOnly",
-  UNKNOWN_LANGUAGE: "fileTags.unknownLanguage",
-  EPISODE_SEGMENTS: "fileTags.episodeSegments",
-};
-
 export function FileTagBadge({ tag }: { tag: FileTagAssignment }) {
   const t = useTranslate();
   const { definition } = tag;
-  const { code, name, symbol } = definition;
-  const key =
-    name === null && Object.hasOwn(SYSTEM_TAG_KEYS, code)
-      ? SYSTEM_TAG_KEYS[code]
-      : null;
-  const label = key ? t(key) : (name ?? code);
+  const { symbol } = definition;
+  const key = systemFileTagKey(definition);
+  const label = fileTagLabel(definition, t);
   const detail = key ? t(`${key}Detail`) : undefined;
   const readOnlyLabel = definition.readOnly ? t("fileTags.readOnly") : null;
   const { color } = definition;
