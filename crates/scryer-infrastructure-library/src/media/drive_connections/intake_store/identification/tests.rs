@@ -2503,7 +2503,13 @@ async fn execution_review_repairs(harness: &Harness) {
             assert_eq!(pending.attempts, 0);
             assert_eq!(pending.review.state, State::Building);
             assert_eq!(pending.review.reason.as_deref(), Some(drive::RATE_LIMITED));
-            assert!(store.next_due(now).await.unwrap().unwrap() > now);
+            assert!(
+                review_port::ReviewRepository::next_due(&*store, now)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    > now
+            );
             let independent =
                 execution_review_plan(&store, "review-independent", &[], true, "drive").await;
             let version = store
@@ -2855,7 +2861,10 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
         assert_eq!(proved[1].action, Action::ArchiveIdentical);
         assert_eq!(proved[1].reason, None);
 
-        now = store.next_due(now).await.unwrap().unwrap();
+        now = review_port::ReviewRepository::next_due(store, now)
+            .await
+            .unwrap()
+            .unwrap();
         fixture.set_time(now);
         *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::DAILY_LIMIT_EXCEEDED));
         assert!(fixture.worker.step(&fixture.drive).await.unwrap());
@@ -2883,7 +2892,10 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
             .outage
             .store(true, std::sync::atomic::Ordering::SeqCst);
         for _ in 0..4 {
-            now = store.next_due(now).await.unwrap().unwrap();
+            now = review_port::ReviewRepository::next_due(store, now)
+                .await
+                .unwrap()
+                .unwrap();
             fixture.set_time(now);
             assert!(fixture.worker.step(&fixture.drive).await.unwrap());
             let down = review_port::ReviewRepository::get(store, "owner", &review.id, now)
@@ -2898,7 +2910,10 @@ async fn execution_review_persists_prefix_and_limits_item_attempts(harness: &Har
             .store(false, std::sync::atomic::Ordering::SeqCst);
 
         for expected_attempts in [2, 0] {
-            now = store.next_due(now).await.unwrap().unwrap();
+            now = review_port::ReviewRepository::next_due(store, now)
+                .await
+                .unwrap()
+                .unwrap();
             fixture.set_time(now);
             *fixture.gateway.next_error.lock().unwrap() = Some(("file-3", drive::UNAVAILABLE));
             assert!(fixture.worker.step(&fixture.drive).await.unwrap());
