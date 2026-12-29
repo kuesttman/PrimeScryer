@@ -1094,10 +1094,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The missing library lists add three queries (277->280) and the intake
     // inventory adds four: 280->284. Tagged media files add one: 284->285.
     // Identification adds four: 285->289. Movie file reviews add one: 289->290.
+    // Acquisition sources add one: 290->291.
     assert!(query_field_names.contains(&"taggedMediaFiles"));
     assert!(query_field_names.contains(&"acquisitionSources"));
     assert_eq!(
-        query_field_count, 290,
+        query_field_count, 291,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
