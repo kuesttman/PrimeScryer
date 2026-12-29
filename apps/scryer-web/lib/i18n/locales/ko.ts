@@ -3507,6 +3507,8 @@ const ko: LocaleDictionary = {
     "파일 또는 폴더 소유가 변경되었습니다. 적용하기 전에 미리보기를 새로고침하세요.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "계속하기 전에 표시된 영구 삭제를 확인하세요.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "자동으로 계산된 파일 태그와 해당 정의는 변경할 수 없습니다.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "동일한 파일의 에피소드 연결 또는 세그먼트 기록이 서로 충돌합니다. 두 파일을 모두 보존했습니다.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

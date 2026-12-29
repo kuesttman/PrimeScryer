@@ -137,6 +137,10 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   in playback order, with the last known file ID and path. Request `fileExists`
   to check whether the title still catalogs that file, including for an
   `ENDED` or `REVERTED` record.
+- `FILE_TAG_COMPUTED_IMMUTABLE`: `EPISODE_SEGMENTS` comes from an active
+  episode segment record. It appears in the file's `tags` with origin
+  `COMPUTED`. To change it, confirm segments, undo the decision or end
+  protection through the segment operations. The tag definition is read-only.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
 - `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path

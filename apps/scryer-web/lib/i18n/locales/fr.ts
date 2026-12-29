@@ -3440,6 +3440,8 @@ const fr: LocaleDictionary = {
     "Des fichiers ou la propriété d'un dossier ont changé. Actualisez l'aperçu avant d'appliquer.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Confirmez les suppressions définitives listées avant de continuer.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Les étiquettes calculées des fichiers et leurs définitions ne peuvent pas être modifiées.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Les fichiers identiques ont des liens vers des épisodes ou des enregistrements de segments incompatibles. Les deux fichiers ont été conservés.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

@@ -3566,6 +3566,8 @@ const de: LocaleDictionary = {
     "Dateien oder Ordnerzuordnung haben sich geändert. Aktualisiere die Vorschau vor dem Anwenden.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Bestätige die aufgeführten endgültigen Löschungen, bevor du fortfährst.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Berechnete Datei-Tags und ihre Definitionen können nicht geändert werden.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Die identischen Dateien haben widersprüchliche Episodenzuordnungen oder Segmenteinträge. Beide Dateien wurden behalten.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

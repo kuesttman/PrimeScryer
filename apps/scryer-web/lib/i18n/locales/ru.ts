@@ -14730,6 +14730,8 @@ const ru: LocaleDictionary = {
     "Файлы или принадлежность папок изменились. Обновите предпросмотр перед применением.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Подтвердите перечисленные безвозвратные удаления, чтобы продолжить.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Вычисляемые теги файлов и их определения нельзя изменять.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "У одинаковых файлов несовместимые связи с эпизодами или записи сегментов. Оба файла сохранены.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

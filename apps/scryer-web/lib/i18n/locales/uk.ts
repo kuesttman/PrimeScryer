@@ -54,6 +54,8 @@ const uk: LocaleDictionary = {
     "Файли або власник папки змінилися. Оновіть попередній перегляд перед застосуванням.",
   "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
     "Підтвердьте перелічені остаточні видалення, перш ніж продовжити.",
+  "error.reason.FILE_TAG_COMPUTED_IMMUTABLE":
+    "Обчислювані мітки файлів та їхні визначення не можна змінювати.",
   "error.reason.EPISODE_SEGMENTS_IDENTICAL_COPY_CONFLICT":
     "Однакові файли мають несумісні зв’язки з епізодами або записи сегментів. Обидва файли збережено.",
   "error.reason.LOCATION_CONFLICT_FILE_CHANGED":

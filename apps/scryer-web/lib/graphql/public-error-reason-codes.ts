@@ -103,6 +103,7 @@ const GROUPS: readonly {
     ],
   },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(MEDIA_REFUSAL_KEYS) },
+  { codes: ["VALIDATION_ERROR"], reasons: ["FILE_TAG_COMPUTED_IMMUTABLE"] },
   { codes: ["VALIDATION_ERROR"], reasons: Object.keys(FILM_LINK_REFUSAL_KEYS) },
   {
     codes: ["VALIDATION_ERROR"],
