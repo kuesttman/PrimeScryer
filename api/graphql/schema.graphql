@@ -13156,6 +13156,9 @@ type IntConfigValuePayload {
 	value: Int!
 }
 
+"""
+What an intake filter rule does with the items it matches.
+"""
 enum IntakeFilterAction {
 	"""
 	Admit the file or directory.
@@ -13167,6 +13170,9 @@ enum IntakeFilterAction {
 	EXCLUDE
 }
 
+"""
+The folder, rules and page to test.
+"""
 input IntakeFilterPageInput {
 	"""
 	The folder ID of a configured Drive root.
@@ -13190,6 +13196,9 @@ input IntakeFilterPageInput {
 	after: String
 }
 
+"""
+What the intake filters admit on one page of a Drive folder.
+"""
 type IntakeFilterPagePayload {
 	"""
 	Admitted direct children. A pruned directory is omitted.
@@ -13221,6 +13230,9 @@ type IntakeFilterPagePayload {
 	nextCursor: String
 }
 
+"""
+One ordered intake filter rule. The first applicable rule decides.
+"""
 input IntakeFilterRuleInput {
 	"""
 	Decision when this is the first applicable rule.
@@ -13241,6 +13253,9 @@ input IntakeFilterRuleInput {
 	pattern: String!
 }
 
+"""
+How an intake filter pattern is written.
+"""
 enum IntakeFilterSyntax {
 	"""
 	A glob with *, ?, ** and character classes.
@@ -13252,6 +13267,9 @@ enum IntakeFilterSyntax {
 	REGEX
 }
 
+"""
+Kind of Drive item an intake filter rule applies to.
+"""
 enum IntakeFilterTarget {
 	"""
 	A file other than a shortcut.
@@ -13263,6 +13281,9 @@ enum IntakeFilterTarget {
 	DIRECTORY
 }
 
+"""
+A direct child of the tested folder that the filters admit.
+"""
 type IntakeItemPayload {
 	"""
 	Drive ID of the admitted item.
@@ -13282,6 +13303,9 @@ type IntakeItemPayload {
 	sizeBytes: Long
 }
 
+"""
+A direct child of the tested folder that cannot be used.
+"""
 type IntakeUnusableItemPayload {
 	"""
 	Drive ID of the skipped item.
@@ -35544,7 +35568,12 @@ type QueryRoot {
 	Tests ordered intake filters on one page of a Drive folder. Requires system settings permission.
 	Paths are relative to the selected folder. Counts describe this page only.
 	"""
-	previewIntakeFilterPage(input: IntakeFilterPageInput!): IntakeFilterPagePayload!
+	previewIntakeFilterPage(
+		"""
+		The folder, rules and page to test.
+		"""
+		input: IntakeFilterPageInput!
+	): IntakeFilterPagePayload!
 	"""
 	Overlay settings, libraries, templates and progress. Only the parts
 	selected are read. Requires catalog or library settings access.
