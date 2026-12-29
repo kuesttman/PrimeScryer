@@ -53,10 +53,38 @@ pub struct LibraryScanSummary {
     pub(crate) unavailable_roots: Vec<String>,
     /// Missing roots without catalogued media that a multi-root run skipped.
     pub(crate) skipped_missing_roots: Vec<String>,
-    /// The refresh encountered incomplete title inventories.
-    pub(crate) incomplete_inventory: bool,
+    /// Incomplete title or folder inventories found during refresh.
+    pub(crate) incomplete_inventory: IncompleteInventory,
     /// A scheduled job skipped its only unused missing root before opening a session.
     pub(crate) sole_missing_root: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct IncompleteInventory {
+    pub(crate) count: usize,
+    pub(crate) paths: Vec<String>,
+}
+
+impl IncompleteInventory {
+    const MAX_PATHS: usize = 10;
+
+    pub(crate) fn record(&mut self, path: &str) {
+        self.count += 1;
+        if self.paths.len() < Self::MAX_PATHS {
+            self.paths.push(path.to_owned());
+        }
+    }
+
+    pub(crate) fn absorb(&mut self, other: &Self) {
+        self.count = self.count.saturating_add(other.count);
+        self.paths.extend(
+            other
+                .paths
+                .iter()
+                .take(Self::MAX_PATHS - self.paths.len())
+                .cloned(),
+        );
+    }
 }
 
 impl LibraryScanSummary {
@@ -78,7 +106,8 @@ impl LibraryScanSummary {
             .extend_from_slice(&delta.unavailable_roots);
         self.skipped_missing_roots
             .extend_from_slice(&delta.skipped_missing_roots);
-        self.incomplete_inventory |= delta.incomplete_inventory;
+        self.incomplete_inventory
+            .absorb(&delta.incomplete_inventory);
     }
 }
 

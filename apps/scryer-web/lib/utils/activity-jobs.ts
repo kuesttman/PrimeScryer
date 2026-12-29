@@ -580,6 +580,8 @@ export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_ABANDONED: "activity.jobs.outcome.abandoned",
   LIBRARY_SCAN_ROOT_SKIPPED: "error.reason.LIBRARY_SCAN_ROOT_SKIPPED",
   LIBRARY_SCAN_ROOT_UNAVAILABLE: "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE",
+  LIBRARY_SCAN_INVENTORY_INCOMPLETE:
+    "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE",
 };
 
 /**
@@ -793,12 +795,34 @@ export function jobRunOutcomeText(
   const facts = run.outcomeFacts ?? [];
   if (
     reason === "LIBRARY_SCAN_ROOT_UNAVAILABLE" ||
-    reason === "LIBRARY_SCAN_ROOT_SKIPPED"
+    reason === "LIBRARY_SCAN_ROOT_SKIPPED" ||
+    reason === "LIBRARY_SCAN_INVENTORY_INCOMPLETE"
   ) {
+    const withPaths = (message: string, paths: string) =>
+      paths ? `${message} (${paths})` : message;
+    const pathsFor = (name: string) =>
+      (facts.find((fact) => fact.key === name)?.values ?? []).join(", ");
     const path = facts.find((fact) => fact.key === "path")?.value;
-    const paths = facts.find((fact) => fact.key === "paths")?.values ?? [];
-    const roots = path || paths.join(", ");
-    return roots ? `${t(key)} (${roots})` : t(key);
+    const messages = [withPaths(t(key), path || pathsFor("paths"))];
+    const incompletePaths = pathsFor("incompletePaths");
+    if (incompletePaths) {
+      messages.push(
+        withPaths(
+          t(JOB_RUN_OUTCOME_KEYS.LIBRARY_SCAN_INVENTORY_INCOMPLETE),
+          incompletePaths,
+        ),
+      );
+    }
+    const skippedPaths = pathsFor("skippedPaths");
+    if (skippedPaths) {
+      messages.push(
+        withPaths(
+          t(JOB_RUN_OUTCOME_KEYS.LIBRARY_SCAN_ROOT_SKIPPED),
+          skippedPaths,
+        ),
+      );
+    }
+    return messages.join(" · ");
   }
   return (
     (Object.hasOwn(TRANSCODE_JOB_REASON_KEYS, reason)

@@ -1705,6 +1705,8 @@ const de: LocaleDictionary = {
     "Die Bibliotheksscan-Sitzung kann nicht abgebrochen werden.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Der Ordner ist keine gültige Titelgrenze für den Scan.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Einige Ordner konnten nicht vollständig gelesen werden. Bestehende Einträge wurden beibehalten. Lösche den leeren Ordner oder scanne den Titel erneut.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Fehlende Stammordner der Bibliothek wurden übersprungen",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

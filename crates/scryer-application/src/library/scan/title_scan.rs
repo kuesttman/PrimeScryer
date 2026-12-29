@@ -1657,6 +1657,7 @@ async fn reconcile_scan_path_changes(
     cancel_token: Option<&CancellationToken>,
     actor: DomainEventActor,
     require_verified_inventory: bool,
+    partial_inventory: bool,
     source_reads: TitleScanSourceReads,
     destinations_reserved: bool,
     eligible_pair: impl Fn(&TitleMediaFile, &LibraryFile) -> Option<(PathBuf, Vec<String>)>,
@@ -1822,7 +1823,7 @@ async fn reconcile_scan_path_changes(
         .await;
     let permits_per_pair = if destinations_reserved { 1 } else { 2 };
     let mut confirmed = Vec::new();
-    for ((record, file, volume, anchor, episodes), (paths, permits)) in pairs.into_iter().zip(
+    for ((record, file, mut volume, anchor, episodes), (paths, permits)) in pairs.into_iter().zip(
         locked_paths
             .as_chunks::<2>()
             .0
@@ -1845,10 +1846,31 @@ async fn reconcile_scan_path_changes(
         {
             continue;
         }
-        if stale
-            .rename_source_confirmed_missing(&record.id, &paths[0], &anchor)
-            .await
-        {
+        let missing = if partial_inventory {
+            let Some(expected_volume) = stale.seen_on.get(&record.id) else {
+                continue;
+            };
+            // Only list-provided snapshots may still need a read for the volume.
+            if volume.is_none() && !changes.source_reads.contains_key(&file.path) {
+                let Ok((snapshot, observed_volume)) =
+                    file_source_snapshot_and_volume_from_path(&paths[1]).await
+                else {
+                    continue;
+                };
+                if !title_media_file_source_matches_snapshot(record, &snapshot) {
+                    continue;
+                }
+                volume = observed_volume;
+            }
+            // One lstat of the origin, only after a unique identity and volume match.
+            volume.as_ref() == Some(expected_volume)
+                && Disk::process().uncached(&paths[0]).await.exists() == Some(false)
+        } else {
+            stale
+                .rename_source_confirmed_missing(&record.id, &paths[0], &anchor)
+                .await
+        };
+        if missing {
             confirmed.push((record, file, paths[1].clone(), volume, episodes));
         }
     }
@@ -2141,7 +2163,7 @@ impl LibraryScanWorkCoverage {
                 scoped_paths: files.iter().map(|file| file.path.clone()).collect(),
             },
             LibraryScanTitleWorkScope::ScopedFiles(files)
-            | LibraryScanTitleWorkScope::CompleteEpisodicInventory { files, .. } => Self {
+            | LibraryScanTitleWorkScope::ReconcileEpisodicInventory { files, .. } => Self {
                 full_folder: false,
                 scoped_paths: files.iter().map(|file| file.path.clone()).collect(),
             },
@@ -2467,9 +2489,9 @@ impl LibraryScanMediaAnalysisPool {
         }
 
         let has_full_folder_coverage = work.has_full_folder_coverage();
-        let complete_inventory = matches!(
+        let refresh_inventory = matches!(
             work.scope,
-            LibraryScanTitleWorkScope::CompleteEpisodicInventory { .. }
+            LibraryScanTitleWorkScope::ReconcileEpisodicInventory { .. }
         );
         if let Some(files) = work.discovered_files_mut() {
             let original_count = files.len();
@@ -2478,7 +2500,7 @@ impl LibraryScanMediaAnalysisPool {
                 return false;
             }
             if files.len() != original_count {
-                if complete_inventory {
+                if refresh_inventory {
                     work.scope = LibraryScanTitleWorkScope::ScopedFiles(std::mem::take(files));
                 }
                 // A different walk may still fail on the omitted paths.
@@ -4484,10 +4506,12 @@ impl AppUseCase {
             linked_folders,
             pending_probe_signature,
         } = work;
-        let (pre_scanned_files, refresh_inventory_folder) = match scope {
-            LibraryScanTitleWorkScope::CompleteEpisodicInventory { folder, files } => {
-                (Some(files), Some(folder))
-            }
+        let (pre_scanned_files, refresh_inventory) = match scope {
+            LibraryScanTitleWorkScope::ReconcileEpisodicInventory {
+                folder,
+                files,
+                partial,
+            } => (Some(files), Some((folder, partial))),
             scope => (scope.into_discovered_files(), None),
         };
         match facet_plan {
@@ -4551,7 +4575,9 @@ impl AppUseCase {
                         actor,
                         title,
                         options,
-                        refresh_inventory_folder.as_deref(),
+                        refresh_inventory
+                            .as_ref()
+                            .map(|(folder, partial)| (folder.as_path(), *partial)),
                         &mut cleared_unmatched,
                         &mut pending_progress,
                     )
@@ -4863,7 +4889,7 @@ impl AppUseCase {
         actor: &User,
         title: Title,
         options: LibraryScanTitleWalkOptions<'_>,
-        refresh_inventory_folder: Option<&Path>,
+        refresh_inventory: Option<(&Path, bool)>,
         cleared_unmatched: &mut ClearedLibraryScanUnmatchedItems,
         pending_progress: &mut TitleScanProgressDelta,
     ) -> AppResult<LibraryTitleWalkResult> {
@@ -5396,7 +5422,9 @@ impl AppUseCase {
         };
         let arr_episodes = (!arr_files.is_empty()).then(|| ArrEpisodeLookup::new(&title_episodes));
         let mut arr_adoptions = ScannedArrAdoptions::default();
-        let refresh_rename_anchor = refresh_inventory_folder
+        let partial_inventory = refresh_inventory.is_some_and(|(_, partial)| partial);
+        let refresh_rename_anchor = refresh_inventory
+            .map(|(folder, _)| folder)
             .filter(|folder| title_has_recorded_folder(&title) && *folder == title_dir.as_path());
         let mut path_changes = if let Some(anchor) =
             stale_cleanup_anchor.as_deref().or(refresh_rename_anchor)
@@ -5411,6 +5439,7 @@ impl AppUseCase {
                 cancel_token.as_ref(),
                 actor_event.clone(),
                 refresh_rename_anchor.is_some(),
+                partial_inventory,
                 source_reads,
                 holds_reconciliation_locks,
                 |record, file| {
@@ -5460,7 +5489,8 @@ impl AppUseCase {
                                 || matches!(episodes, [episode] if confirmed_segments.get(&record.id)
                                        .and_then(|ids| ids.first()) == Some(&episode.id))
                         })
-                            || parsed.unmatched_reason() == Some("episode_identity_missing")
+                            || (!partial_inventory
+                                && parsed.unmatched_reason() == Some("episode_identity_missing"))
                     };
                     if !same_target {
                         return None;
@@ -6767,9 +6797,10 @@ mod tests {
         let listed = "/library/show/s01e01.mkv";
         let partial = "/library/show/s01e02.mkv";
         let complete_work = || LibraryScanTitleWork {
-            scope: LibraryScanTitleWorkScope::CompleteEpisodicInventory {
+            scope: LibraryScanTitleWorkScope::ReconcileEpisodicInventory {
                 folder: PathBuf::from("/library/show"),
                 files: vec![ready_queue_test_file(listed)],
+                partial: false,
             },
             ..ready_queue_test_work("title", None).work
         };

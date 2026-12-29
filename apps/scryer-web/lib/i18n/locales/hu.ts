@@ -2235,6 +2235,8 @@ const hu: LocaleDictionary = {
     "A könyvtár-átvizsgálási munkamenet nem szakítható meg.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "A mappa nem érvényes címhatár az átvizsgáláshoz.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Néhány mappát nem sikerült teljesen beolvasni. A meglévő bejegyzések megmaradtak. Törölje az üres mappát, vagy olvassa be újra a címet.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "A könyvtár hiányzó gyökérmappái kimaradtak",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

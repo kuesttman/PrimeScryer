@@ -2,7 +2,7 @@ use super::*;
 use crate::library::linked_adoption::{
     LinkedFolder, ResolvedRoots, adopt_pending, adopting, convert_adopted,
 };
-use crate::library_discovery::{PendingProbeSignature, RefreshInventory};
+use crate::library_discovery::{PendingProbeSignature, RefreshInventory, TitleFolderBoundaryError};
 use crate::library_scan_helpers::{library_scan_root_unavailable, read_library_scan_root};
 use crate::stored_paths::path_to_stored_string;
 
@@ -102,12 +102,19 @@ async fn recheck_refresh_root(root: &Path) -> AppResult<()> {
     }
 }
 
+#[derive(Clone, Copy)]
+enum RefreshReconciliation {
+    Complete,
+    ConfirmedMoves,
+    None,
+}
+
 async fn settle_refresh_probe<T>(
     outcome: BackgroundRefreshProbeOutcome<T>,
     root: &Path,
     title_path: &Path,
     summary: &mut LibraryScanSummary,
-) -> AppResult<Option<(T, Option<PendingProbeSignature>, bool)>> {
+) -> AppResult<Option<(T, Option<PendingProbeSignature>, RefreshReconciliation)>> {
     match outcome {
         BackgroundRefreshProbeOutcome::Unchanged => {
             summary.skipped += 1;
@@ -117,15 +124,35 @@ async fn settle_refresh_probe<T>(
             payload,
             signature,
             reconcile,
-        } => Ok(Some((payload, Some(signature), reconcile))),
-        BackgroundRefreshProbeOutcome::Incomplete(payload) => {
+        } => Ok(Some((
+            payload,
+            Some(signature),
+            if reconcile {
+                RefreshReconciliation::Complete
+            } else {
+                RefreshReconciliation::None
+            },
+        ))),
+        BackgroundRefreshProbeOutcome::Incomplete {
+            payload,
+            can_repoint,
+        } => {
             recheck_refresh_root(root).await?;
             warn!(path = %title_path.display(), "background refresh found an incomplete title inventory");
-            summary.incomplete_inventory = true;
+            summary
+                .incomplete_inventory
+                .record(&path_to_stored_string(title_path));
             if payload.is_none() {
                 summary.skipped += 1;
             }
-            Ok(payload.map(|payload| (payload, None, false)))
+            Ok(payload.map(|payload| {
+                let reconciliation = if can_repoint {
+                    RefreshReconciliation::ConfirmedMoves
+                } else {
+                    RefreshReconciliation::None
+                };
+                (payload, None, reconciliation)
+            }))
         }
     }
 }
@@ -195,13 +222,15 @@ pub(super) async fn maybe_probe_existing_series_title_for_background_refresh(
     if let Some((files, signature, reconcile)) =
         settle_refresh_probe(probe_outcome, root, folder_path, summary).await?
     {
-        let scope = if reconcile {
-            LibraryScanTitleWorkScope::CompleteEpisodicInventory {
-                folder: folder_path.to_path_buf(),
-                files,
+        let scope = match reconcile {
+            RefreshReconciliation::None => LibraryScanTitleWorkScope::ScopedFiles(files),
+            RefreshReconciliation::Complete | RefreshReconciliation::ConfirmedMoves => {
+                LibraryScanTitleWorkScope::ReconcileEpisodicInventory {
+                    folder: folder_path.to_path_buf(),
+                    files,
+                    partial: matches!(reconcile, RefreshReconciliation::ConfirmedMoves),
+                }
             }
-        } else {
-            LibraryScanTitleWorkScope::ScopedFiles(files)
         };
         let mut work = super::scan_candidates::episodic_title_work(
             title.clone(),
@@ -294,7 +323,7 @@ async fn maybe_probe_existing_movie_title_for_background_refresh(
                 .map(ToString::to_string)
                 .or_else(|| scan_folder_path.clone()),
             scan_folder_path,
-            folder_partly_unread: !reconcile,
+            folder_partly_unread: !matches!(reconcile, RefreshReconciliation::Complete),
         };
         let mut work = super::scan_candidates::movie_title_work(
             title.clone(),
@@ -356,7 +385,7 @@ async fn refresh_title_boundaries(
     let policy =
         crate::library_discovery::TitleFolderBoundaryPolicy::load(app, facet, library_id, root)
             .await?;
-    let mut receiver = crate::library_discovery::stream_title_folder_boundaries(
+    let mut receiver = crate::library_discovery::stream_title_folder_boundaries_with_error(
         root.into(),
         policy,
         64,
@@ -374,14 +403,16 @@ async fn refresh_title_boundaries(
         let batch = match batch {
             Ok(batch) => batch,
             // The boundary stream has already emitted the readable folders.
-            // Repository errors here are its terminal report of unreadable branches.
-            Err(AppError::Repository(error)) => {
+            Err(TitleFolderBoundaryError::Unreadable {
+                inventory,
+                first_error,
+            }) => {
                 recheck_refresh_root(root).await?;
-                warn!(path = %root.display(), %error, "background refresh left unreadable boundaries");
-                summary.incomplete_inventory = true;
+                warn!(path = %root.display(), error = %first_error, "background refresh left unreadable boundaries");
+                summary.incomplete_inventory.absorb(&inventory);
                 break;
             }
-            Err(error) => return Err(error),
+            Err(TitleFolderBoundaryError::Failed(error)) => return Err(error),
         };
         if *facet != MediaFacet::Movie {
             crate::library_scan_unmatched::retire_recovered_series_boundary_rows(

@@ -833,7 +833,7 @@ impl AppUseCase {
                                 "kind": check.source,
                                 "severity": check.status.as_str(),
                                 "reason": check.reason,
-                                "facts": check.facts.iter().copied().collect::<std::collections::BTreeMap<_, _>>(),
+                                "facts": check.facts.iter().cloned().collect::<std::collections::BTreeMap<_, _>>(),
                             })
                         })
                         .collect(),

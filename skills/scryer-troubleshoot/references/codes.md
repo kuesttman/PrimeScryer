@@ -368,9 +368,16 @@ proceed after skipping missing roots without catalogued media reports
 `LIBRARY_SCAN_ROOT_SKIPPED`, with the same `path` or `paths` facts.
 An empty, readable, unused root contributes zero items. If the only root
 is missing and unused, scheduled runs skip it and manual runs refuse it.
-A background refresh warns when it could read only part of a title's inventory.
-That title can still get new files. Existing file records are kept and the
-refresh tries the inventory again on its next run.
+`LIBRARY_SCAN_INVENTORY_INCOMPLETE` means the refresh could only read part of
+the inventory. The `count` fact gives the number of affected titles or folders.
+The `paths` fact lists up to ten affected paths. The refresh keeps existing file
+records and reads the inventory again on the next run. If a folder is empty,
+remove it or rescan the title.
+
+When several warnings occur, `outcomeReason` reports the first applicable
+reason in this order: unavailable root, incomplete inventory, skipped root.
+Read `path` or `paths` for the main reason, `incompletePaths` for secondary
+incomplete inventories, and `skippedPaths` for secondary skipped roots.
 `LIBRARY_ROOTS_NOT_CONFIGURED` is reserved for a library with no configured root.
 
 | source | status | condition |

@@ -210,10 +210,11 @@ enum LibraryScanTitleWorkScope {
     FullFolder,
     PreEnumeratedFullFolder(Vec<LibraryFile>),
     ScopedFiles(Vec<LibraryFile>),
-    /// A single refresh inventory can reconcile paths without retiring files.
-    CompleteEpisodicInventory {
+    /// A refresh can reconcile paths without retiring files.
+    ReconcileEpisodicInventory {
         folder: PathBuf,
         files: Vec<LibraryFile>,
+        partial: bool,
     },
 }
 
@@ -227,7 +228,7 @@ impl LibraryScanTitleWorkScope {
             Self::FullFolder => None,
             Self::PreEnumeratedFullFolder(files)
             | Self::ScopedFiles(files)
-            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
+            | Self::ReconcileEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -236,7 +237,7 @@ impl LibraryScanTitleWorkScope {
             Self::FullFolder => None,
             Self::PreEnumeratedFullFolder(files)
             | Self::ScopedFiles(files)
-            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
+            | Self::ReconcileEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -249,7 +250,7 @@ impl LibraryScanTitleWorkScope {
             Self::FullFolder => None,
             Self::PreEnumeratedFullFolder(files)
             | Self::ScopedFiles(files)
-            | Self::CompleteEpisodicInventory { files, .. } => Some(files),
+            | Self::ReconcileEpisodicInventory { files, .. } => Some(files),
         }
     }
 
@@ -2269,7 +2270,7 @@ impl AppUseCase {
         {
             return Err(error);
         }
-        if summary.incomplete_inventory {
+        if summary.incomplete_inventory.count > 0 {
             coordinator.add_metadata_total(1).await;
             coordinator.mark_metadata_failed(1).await;
         }

@@ -2216,6 +2216,8 @@ const nb: LocaleDictionary = {
     "Økten for bibliotekskanning kan ikke avbrytes.",
   "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
     "Mappen er ikke en gyldig tittelgrense for skanning.",
+  "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE":
+    "Noen mapper kunne ikke leses fullstendig. Eksisterende oppføringer ble beholdt. Slett den tomme mappen eller skann tittelen på nytt.",
   "error.reason.LIBRARY_SCAN_ROOT_SKIPPED":
     "Manglende rotmapper i biblioteket ble hoppet over",
   "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE":

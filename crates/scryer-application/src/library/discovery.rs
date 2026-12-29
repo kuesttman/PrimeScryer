@@ -16,6 +16,7 @@ use crate::library_filename_parser::{
 pub(crate) use crate::library_filename_parser::{
     LibraryTitleWalk, normalize_folder_name, strip_year_suffix,
 };
+use crate::library_scan::IncompleteInventory;
 use crate::library_scan_helpers::library_scan_root_unavailable;
 use crate::stored_paths::{
     folder_path_identity_key, path_to_stored_string, stored_path_to_path_buf,
@@ -1200,7 +1201,7 @@ impl BoundaryFrame {
         settle: bool,
         episode_parent: Option<&EpisodeBoundaryTitle>,
         cancel: &tokio_util::sync::CancellationToken,
-    ) -> AppResult<Self> {
+    ) -> std::io::Result<Self> {
         #[cfg(test)]
         let titles = titles || BOUNDARY_ALL_TITLES.with(std::cell::Cell::get);
         let folded = season || part;
@@ -1227,13 +1228,7 @@ impl BoundaryFrame {
         // Depth zero in a title-boundary verification is just a title folder.
         let library_root = depth == 0 && settle;
         note_boundary_probe(&path, BoundaryProbe::ReadDir);
-        let mut listing = tokio::fs::read_dir(&path).await.map_err(|error| {
-            if library_root {
-                library_scan_root_unavailable(&path, Some(error))
-            } else {
-                AppError::Repository(error.to_string())
-            }
-        })?;
+        let mut listing = tokio::fs::read_dir(&path).await?;
         let sidecar_names = boundary_sidecar_names(episodic);
         let mut listed = [ListedSidecar::Absent; 2];
         let listed = &mut listed[..sidecar_names.len()];
@@ -1295,7 +1290,7 @@ impl BoundaryFrame {
                     break;
                 }
                 Err(error) if library_root => {
-                    return Err(library_scan_root_unavailable(&path, Some(error)));
+                    return Err(error);
                 }
                 Err(error) => {
                     let error = error.to_string();
@@ -1420,7 +1415,7 @@ impl BoundaryFrame {
         }
         drop(listing);
         if library_root && listing_complete && !has_entries {
-            return Err(library_scan_root_unavailable(&path, None));
+            return Err(std::io::Error::other("the folder is empty"));
         }
         if !leftovers.is_empty() && !cancel.is_cancelled() {
             // A linked folder conversion cut short here is settled by the
@@ -1571,6 +1566,30 @@ async fn linked_child_is_folder(folder: &Path, child: &Path) -> bool {
     }
 }
 
+/// A terminal boundary walk result. Readable batches have already been sent
+/// when the walker reports unreadable branches.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum TitleFolderBoundaryError {
+    #[error("{first_error}")]
+    Unreadable {
+        inventory: IncompleteInventory,
+        first_error: String,
+    },
+    #[error(transparent)]
+    Failed(#[from] AppError),
+}
+
+impl From<TitleFolderBoundaryError> for AppError {
+    fn from(error: TitleFolderBoundaryError) -> Self {
+        match error {
+            TitleFolderBoundaryError::Unreadable { first_error, .. } => {
+                Self::Repository(first_error)
+            }
+            TitleFolderBoundaryError::Failed(error) => error,
+        }
+    }
+}
+
 /// Discover existing title boundaries independently of future naming settings.
 /// The active DFS path holds directory summaries and the folded folder paths
 /// needed to reconcile each emitted boundary.
@@ -1580,12 +1599,23 @@ pub(crate) fn stream_title_folder_boundaries(
     batch_size: usize,
     cancel: tokio_util::sync::CancellationToken,
 ) -> tokio::sync::mpsc::Receiver<AppResult<Vec<TitleFolderBoundary>>> {
+    stream_title_folder_boundaries_with_error(root, policy, batch_size, cancel)
+}
+
+pub(crate) fn stream_title_folder_boundaries_with_error<
+    E: From<TitleFolderBoundaryError> + Send + 'static,
+>(
+    root: PathBuf,
+    policy: TitleFolderBoundaryPolicy,
+    batch_size: usize,
+    cancel: tokio_util::sync::CancellationToken,
+) -> tokio::sync::mpsc::Receiver<Result<Vec<TitleFolderBoundary>, E>> {
     let (sender, receiver) = tokio::sync::mpsc::channel(LIBRARY_SCAN_DISCOVERY_WORK_QUEUE_CAPACITY);
     tokio::spawn(async move {
         let result =
             discover_title_folder_boundaries(root, policy, batch_size, &cancel, &sender).await;
         if let Err(error) = result {
-            tokio::select! { _ = cancel.cancelled() => {}, _ = sender.send(Err(error)) => {} }
+            tokio::select! { _ = cancel.cancelled() => {}, _ = sender.send(Err(error.into())) => {} }
         }
     });
     receiver
@@ -1596,13 +1626,14 @@ async fn discover_title_folder_boundaries(
     policy: TitleFolderBoundaryPolicy,
     batch_size: usize,
     cancel: &tokio_util::sync::CancellationToken,
-    sender: &tokio::sync::mpsc::Sender<AppResult<Vec<TitleFolderBoundary>>>,
-) -> AppResult<()> {
+    sender: &tokio::sync::mpsc::Sender<Result<Vec<TitleFolderBoundary>, impl Send>>,
+) -> Result<(), TitleFolderBoundaryError> {
     if batch_size == 0 {
         return Err(AppError::validation_refused(
             crate::error_reasons::library::BATCH_SIZE_OUT_OF_RANGE,
             "batch size must be positive",
-        ));
+        )
+        .into());
     }
     let resolved_root = Disk::process()
         .canonicalize(&root)
@@ -1611,9 +1642,20 @@ async fn discover_title_folder_boundaries(
     let episodic = policy.facet != MediaFacet::Movie;
     let ownership_index = FolderOwnershipIndex::new(&policy);
     let mut root_frame = BoundaryFrame::open(
-        root, 0, false, false, false, episodic, false, false, true, None, cancel,
+        root.clone(),
+        0,
+        false,
+        false,
+        false,
+        episodic,
+        false,
+        false,
+        true,
+        None,
+        cancel,
     )
-    .await?;
+    .await
+    .map_err(|error| library_scan_root_unavailable(&root, Some(error)))?;
     root_frame.resolved = Some(resolved_root.clone());
     let mut stack = vec![root_frame];
     // The library roots as resolved, read when the walk first meets a link.
@@ -1624,12 +1666,17 @@ async fn discover_title_folder_boundaries(
     let mut walked_links: Vec<PathBuf> = Vec::new();
     let mut batch = Vec::with_capacity(batch_size.min(256));
     let mut first_io_error = None;
+    let mut inventory = IncompleteInventory::default();
+    let mut report_unreadable = |path: &Path, error: &dyn std::fmt::Display| {
+        first_io_error.get_or_insert_with(|| format!("{}: {error}", path.display()));
+        inventory.record(&path_to_stored_string(path));
+    };
     while let Some(frame) = stack.last_mut() {
         if cancel.is_cancelled() || sender.is_closed() {
             return Ok(());
         }
         if let Some(error) = frame.inspection_error.take() {
-            first_io_error.get_or_insert_with(|| format!("{}: {error}", frame.path.display()));
+            report_unreadable(&frame.path, &error);
             frame.rejection_emitted = true;
             batch.push(TitleFolderBoundary {
                 evidence: None,
@@ -1647,8 +1694,8 @@ async fn discover_title_folder_boundaries(
             Ok(entry) => entry,
             Err(error) => {
                 frame.blocked = true;
-                first_io_error.get_or_insert_with(|| format!("{}: {error}", frame.path.display()));
                 if !frame.rejection_emitted {
+                    report_unreadable(&frame.path, &error);
                     frame.rejection_emitted = true;
                     batch.push(TitleFolderBoundary {
                         evidence: None,
@@ -1668,7 +1715,7 @@ async fn discover_title_folder_boundaries(
                 Ok(kind) => kind,
                 Err(error) => {
                     frame.blocked = true;
-                    first_io_error.get_or_insert_with(|| format!("{}: {error}", path.display()));
+                    report_unreadable(&path, &error);
                     batch.push(TitleFolderBoundary {
                         evidence: None,
                         path,
@@ -1780,8 +1827,7 @@ async fn discover_title_folder_boundaries(
                     Ok(_) => Some("folder resolves outside its library root".to_owned()),
                     Err(error) => {
                         let error = error.words();
-                        first_io_error
-                            .get_or_insert_with(|| format!("{}: {error}", path.display()));
+                        report_unreadable(&path, &error);
                         Some(format!("cannot inspect title boundary: {error}"))
                     }
                 }
@@ -1951,8 +1997,7 @@ async fn discover_title_folder_boundaries(
                     }
                     Err(error) => {
                         stack.last_mut().unwrap().blocked = true;
-                        first_io_error
-                            .get_or_insert_with(|| format!("{}: {error}", path.display()));
+                        report_unreadable(&path, &error);
                         batch.push(TitleFolderBoundary {
                             evidence: None,
                             path,
@@ -2048,7 +2093,10 @@ async fn discover_title_folder_boundaries(
         tokio::select! { _ = cancel.cancelled() => return Ok(()), result = sender.send(Ok(batch)) => if result.is_err() { return Ok(()); } }
     }
     match first_io_error {
-        Some(error) => Err(AppError::Repository(error)),
+        Some(first_error) => Err(TitleFolderBoundaryError::Unreadable {
+            inventory,
+            first_error,
+        }),
         None => Ok(()),
     }
 }
@@ -2370,7 +2418,8 @@ async fn verify_scan_boundary(
             None,
             &cancel,
         )
-        .await?,
+        .await
+        .map_err(|error| AppError::Repository(error.to_string()))?,
     ];
     while let Some(frame) = stack.last_mut() {
         if let Some(error) = frame.inspection_error.take() {
@@ -2454,7 +2503,8 @@ async fn verify_scan_boundary(
                 frame.episode_title.as_ref(),
                 &cancel,
             )
-            .await?;
+            .await
+            .map_err(|error| AppError::Repository(error.to_string()))?;
             stack.push(child);
         } else {
             let child = stack.pop().unwrap();
@@ -2836,7 +2886,7 @@ async fn compute_library_probe_signature(path: &Path) -> AppResult<Option<Librar
         move || match compute_library_probe_signature_blocking(&path) {
             Ok(reading) => reading,
             Err(error) => {
-                warn!(path = %path.display(), %error, "could not read the title probe");
+                tracing::warn!(path = %path.display(), %error, "could not read the title probe");
                 None
             }
         },
@@ -2867,7 +2917,10 @@ pub(crate) enum BackgroundRefreshProbeOutcome<T> {
         signature: PendingProbeSignature,
         reconcile: bool,
     },
-    Incomplete(Option<T>),
+    Incomplete {
+        payload: Option<T>,
+        can_repoint: bool,
+    },
 }
 
 /// A folder signature a walk has still to record, and the row it was taken
@@ -3014,7 +3067,10 @@ where
     };
 
     let Some(inventory) = scan_and_diff(catalogued_paths).await? else {
-        return Ok(Incomplete(None));
+        return Ok(Incomplete {
+            payload: None,
+            can_repoint: false,
+        });
     };
     let RefreshInventory {
         payload,
@@ -3033,17 +3089,18 @@ where
             }
             _ => false,
         });
-    let Some((mut probe, unsigned)) = pending.filter(|_| complete && agrees) else {
-        // An incomplete read can reveal new paths but cannot prove any
-        // disappeared. Leave the stored signature for the next refresh.
-        return Ok(Incomplete(
-            (!discovered_paths.is_subset(&existing_paths)).then_some(payload),
-        ));
-    };
-
     let reconcile = reading
         .as_ref()
         .is_some_and(|reading| !reading.reconciliation_limited);
+    let Some((mut probe, unsigned)) = pending.filter(|_| complete && agrees) else {
+        // An incomplete read can reveal new paths but cannot prove any
+        // disappeared. Leave the stored signature for the next refresh.
+        return Ok(Incomplete {
+            payload: (!discovered_paths.is_subset(&existing_paths)).then_some(payload),
+            can_repoint: catalogued_in_empty_directory && complete && agrees && reconcile,
+        });
+    };
+
     let has_additions = !discovered_paths.is_subset(&existing_paths);
     let paths_changed = has_additions || (reconcile && discovered_paths != existing_paths);
     if paths_changed {
@@ -4350,12 +4407,15 @@ mod tests {
                 })
                 .await
                 .unwrap();
-            assert!(
-                terminal_error
-                    .expect("discovery must retain its first I/O error")
-                    .to_string()
-                    .contains("injected entry metadata failure")
-            );
+            let Some(TitleFolderBoundaryError::Unreadable {
+                inventory,
+                first_error,
+            }) = terminal_error
+            else {
+                panic!("discovery must report unreadable branches");
+            };
+            assert!(first_error.contains("injected entry metadata failure"));
+            assert!(inventory.paths.contains(&path_to_stored_string(&affected)));
             assert_eq!(
                 entries
                     .iter()

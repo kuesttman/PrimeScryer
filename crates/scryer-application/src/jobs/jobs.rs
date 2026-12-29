@@ -666,6 +666,11 @@ impl JobExecutionOutcome {
     }
 
     fn from_library_scan(summary: &LibraryScanSummary) -> Self {
+        use crate::RefusalFact;
+        use crate::error_reasons::library::{
+            SCAN_INVENTORY_INCOMPLETE, SCAN_ROOT_SKIPPED, SCAN_ROOT_UNAVAILABLE,
+        };
+
         let mut outcome = Self::new(
             Some(summary_text_from_library_scan(summary)),
             serde_json::to_string(&LibraryScanRunSummary {
@@ -680,27 +685,46 @@ impl JobExecutionOutcome {
         if let Some(path) = &summary.sole_missing_root {
             outcome.summary_text = Some(format!("Skipped: library folder {path} does not exist"));
         }
-        if summary.incomplete_inventory {
-            outcome.status_override = Some(JobRunStatus::Warning);
-        }
-        let (reason, paths) = if !summary.unavailable_roots.is_empty() {
-            (
-                crate::error_reasons::library::SCAN_ROOT_UNAVAILABLE,
-                &summary.unavailable_roots,
-            )
+        let incomplete = &summary.incomplete_inventory;
+        let reason = if !summary.unavailable_roots.is_empty() {
+            SCAN_ROOT_UNAVAILABLE
+        } else if incomplete.count > 0 {
+            SCAN_INVENTORY_INCOMPLETE
+        } else if !summary.skipped_missing_roots.is_empty() {
+            SCAN_ROOT_SKIPPED
         } else {
-            (
-                crate::error_reasons::library::SCAN_ROOT_SKIPPED,
-                &summary.skipped_missing_roots,
-            )
+            return outcome;
         };
-        if !paths.is_empty() {
-            outcome.status_override = Some(JobRunStatus::Warning);
-            outcome.outcome_reason = Some(reason);
-            outcome.outcome_facts = vec![match paths.as_slice() {
-                [path] => crate::RefusalFact::new("path", path.as_str()),
-                paths => crate::RefusalFact::list("paths", paths.to_vec()),
-            }];
+        outcome.status_override = Some(JobRunStatus::Warning);
+        outcome.outcome_reason = Some(reason);
+        let root_paths = match reason {
+            SCAN_ROOT_UNAVAILABLE => &summary.unavailable_roots,
+            _ => &summary.skipped_missing_roots,
+        };
+        if reason != SCAN_INVENTORY_INCOMPLETE {
+            outcome.outcome_facts.push(match root_paths.as_slice() {
+                [path] => RefusalFact::new("path", path.as_str()),
+                paths => RefusalFact::list("paths", paths.to_vec()),
+            });
+        }
+        if incomplete.count > 0 {
+            outcome
+                .outcome_facts
+                .push(RefusalFact::new("count", incomplete.count.to_string()));
+            let key = if reason == SCAN_INVENTORY_INCOMPLETE {
+                "paths"
+            } else {
+                "incompletePaths"
+            };
+            outcome
+                .outcome_facts
+                .push(RefusalFact::list(key, incomplete.paths.clone()));
+        }
+        if reason != SCAN_ROOT_SKIPPED && !summary.skipped_missing_roots.is_empty() {
+            outcome.outcome_facts.push(RefusalFact::list(
+                "skippedPaths",
+                summary.skipped_missing_roots.clone(),
+            ));
         }
         outcome
     }
@@ -4932,6 +4956,54 @@ mod tests {
         PluginAutoUpdateFailure, PluginAutoUpdateReport, PluginAutoUpdateUpgrade,
     };
     use chrono::TimeZone;
+
+    #[test]
+    fn library_scan_outcome_keeps_secondary_warnings_and_caps_inventory_paths() {
+        let unavailable = "/library/offline".to_string();
+        let skipped = "/library/unused".to_string();
+        let folders: Vec<_> = (0..12).map(|i| format!("/library/title-{i}")).collect();
+        let mut summary = LibraryScanSummary {
+            unavailable_roots: vec![unavailable.clone()],
+            skipped_missing_roots: vec![skipped.clone()],
+            ..Default::default()
+        };
+        for path in &folders {
+            let mut delta = LibraryScanSummary::default();
+            delta.incomplete_inventory.record(path);
+            summary.absorb(&delta);
+        }
+
+        let outcome = JobExecutionOutcome::from_library_scan(&summary);
+        assert_eq!(outcome.status_override, Some(JobRunStatus::Warning));
+        assert_eq!(
+            outcome.outcome_reason,
+            Some("LIBRARY_SCAN_ROOT_UNAVAILABLE")
+        );
+        assert_eq!(
+            outcome.outcome_facts,
+            vec![
+                crate::RefusalFact::new("path", unavailable),
+                crate::RefusalFact::new("count", "12"),
+                crate::RefusalFact::list("incompletePaths", folders[..10].to_vec()),
+                crate::RefusalFact::list("skippedPaths", vec![skipped.clone()]),
+            ],
+        );
+
+        summary.unavailable_roots.clear();
+        let outcome = JobExecutionOutcome::from_library_scan(&summary);
+        assert_eq!(
+            outcome.outcome_reason,
+            Some("LIBRARY_SCAN_INVENTORY_INCOMPLETE")
+        );
+        assert_eq!(
+            outcome.outcome_facts,
+            vec![
+                crate::RefusalFact::new("count", "12"),
+                crate::RefusalFact::list("paths", folders[..10].to_vec()),
+                crate::RefusalFact::list("skippedPaths", vec![skipped]),
+            ],
+        );
+    }
 
     #[test]
     fn plugin_catalog_refresh_outcome_is_unchanged_when_automation_does_nothing() {

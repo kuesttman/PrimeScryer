@@ -177,6 +177,8 @@ pub mod library {
     pub const SCAN_ROOT_UNAVAILABLE: &str = "LIBRARY_SCAN_ROOT_UNAVAILABLE";
     /// A scan skipped a missing root with no catalogued media and could proceed.
     pub const SCAN_ROOT_SKIPPED: &str = "LIBRARY_SCAN_ROOT_SKIPPED";
+    /// A refresh could not read an entire title or folder inventory and kept existing records.
+    pub const SCAN_INVENTORY_INCOMPLETE: &str = "LIBRARY_SCAN_INVENTORY_INCOMPLETE";
     /// Default  library was not found.
     pub const DEFAULT_LIBRARY_NOT_FOUND: &str = "LIBRARY_DEFAULT_LIBRARY_NOT_FOUND";
     /// Requested facet does not match title facet.
@@ -447,6 +449,7 @@ pub mod library {
         PATH_NOT_DIRECTORY,
         SCAN_ROOT_UNAVAILABLE,
         SCAN_ROOT_SKIPPED,
+        SCAN_INVENTORY_INCOMPLETE,
         DEFAULT_LIBRARY_NOT_FOUND,
         REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET,
         RENAMER_DISABLED,
