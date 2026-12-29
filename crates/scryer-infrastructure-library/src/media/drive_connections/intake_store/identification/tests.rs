@@ -1,5 +1,6 @@
 use super::*;
 use crate::media::catalog_sources::tests::Harness;
+use scryer_application::intake::InventorySource;
 
 const MD5_A: &str = "0123456789abcdef0123456789abcdef";
 const MD5_B: &str = "fedcba9876543210fedcba9876543210";
