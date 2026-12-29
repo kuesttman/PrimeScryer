@@ -2657,6 +2657,7 @@ mod tests {
             None,
             None,
             "",
+            false,
         );
         let imported_name = imported
             .file_name()
@@ -2682,6 +2683,7 @@ mod tests {
             Vec::new(),
             episodes.clone(),
             vec![media_file],
+            &Default::default(),
             "/library",
             "{title}",
             "Season {season:2}",
@@ -4003,6 +4005,7 @@ mod tests {
             Vec::new(),
             episodes.to_vec(),
             media_files,
+            &Default::default(),
             "/library",
             "{title}",
             season_folder,
@@ -4119,6 +4122,7 @@ mod tests {
             None,
             placement.season_name,
             "",
+            false,
         );
         assert_eq!(
             imported,

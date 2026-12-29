@@ -176,11 +176,9 @@ async fn execute_resolved_episode_import(
     // A Community title names and places the file by the library layout when
     // every target episode has one; matching above still used the official
     // numbers.
+    let numbering = scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
     let layout_targets = target_episodes.iter().collect::<Vec<_>>();
-    let layout = scryer_domain::layout_placement(
-        scryer_domain::LibraryNumbering::from_title_tags(&title.tags),
-        &layout_targets,
-    );
+    let layout = scryer_domain::layout_placement(numbering, &layout_targets);
     let layout_episode_token = layout
         .as_ref()
         .map(crate::library::rename::layout_episode_token);
@@ -249,6 +247,64 @@ async fn execute_resolved_episode_import(
         .iter()
         .map(|incumbent| incumbent.media_file.clone())
         .collect::<Vec<_>>();
+    let manual_replacement = matches!(
+        runtime_sample_mode,
+        crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
+    );
+    let confirmed_name = if rename_enabled
+        && manual_replacement
+        && !additional_import
+        && !retain_offer_files
+        && !existing_files.is_empty()
+    {
+        let file_ids = existing_files
+            .iter()
+            .map(|file| file.id.clone())
+            .collect::<Vec<_>>();
+        let registered = app
+            .services
+            .library
+            .media_files
+            .ordered_active_segment_episodes(&file_ids)
+            .await?;
+        if let [ordered] = registered.values().collect::<Vec<_>>().as_slice()
+            && ordered.len() == target_episode_ids.len()
+            && crate::upgrade::replaced_file_policy(app, title).await?
+                == crate::upgrade::ReplacedFile::Retire
+        {
+            let episodes = target_episodes
+                .iter()
+                .map(|episode| (episode.id.clone(), episode.clone()))
+                .collect();
+            crate::library::rename::confirmed_segment_name(ordered, &episodes, numbering)
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    let rename_season = confirmed_name
+        .as_ref()
+        .and_then(|name| name.season.parse().ok())
+        .unwrap_or(rename_season);
+    let rename_episode_number = confirmed_name
+        .as_ref()
+        .map_or(rename_episode_number, |name| name.episode.as_str());
+    let rename_absolute_number = confirmed_name
+        .as_ref()
+        .map_or(rename_absolute_number, |name| {
+            Some(name.absolute_episode.as_str())
+        });
+    let rename_episode_title = confirmed_name
+        .as_ref()
+        .map_or(rename_episode_title, |name| {
+            Some(name.episode_title.as_str())
+        });
+    let rename_season_name = confirmed_name
+        .as_ref()
+        .map_or(rename_season_name, |name| {
+            Some(name.season_name.as_str()).filter(|name| !name.is_empty())
+        });
     if additional_import {
         if target_episode_ids.len() != 1 {
             return Ok(EpisodeImportOutcome::Rejected {
@@ -333,6 +389,7 @@ async fn execute_resolved_episode_import(
             effective_quality_label.as_deref(),
             rename_season_name,
             &quality_profile_token,
+            false,
         );
         // Same guard as the movie additional path: a retried import of a
         // source this title already holds as an additional copy must resolve
@@ -683,6 +740,7 @@ async fn execute_resolved_episode_import(
                 quality_label.as_deref(),
                 rename_season_name,
                 &quality_profile_token,
+                confirmed_name.is_some(),
             );
             (destination, effective_parsed)
         };
@@ -928,10 +986,6 @@ async fn execute_resolved_episode_import(
         None => parsed.clone(),
     };
 
-    let manual_replacement = matches!(
-        runtime_sample_mode,
-        crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck
-    );
     let needs_offer_promotion = retained_incumbent.as_ref().is_some_and(|incumbent| {
         !incumbent.media_file.role.is_primary()
             || incumbent.primary_episode_ids.len() != target_episode_ids.len()
