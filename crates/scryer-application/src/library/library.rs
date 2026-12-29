@@ -2320,7 +2320,7 @@ impl AppUseCase {
         library_paths: &[String],
         session_id: Option<&str>,
     ) -> AppResult<Option<LibraryScanRootState>> {
-        let ([_], Some(session_id)) = (library_paths, session_id) else {
+        let ([path], Some(session_id)) = (library_paths, session_id) else {
             return Ok(None);
         };
         let scheduled = self
@@ -2333,11 +2333,26 @@ impl AppUseCase {
         if !scheduled {
             return Ok(None);
         }
-        Ok(self
+        let state = self
             .read_scan_roots(library_id, library_paths, None)
             .await?
             .pop()
-            .map(|(_, state)| state))
+            .map(|(_, state)| state);
+        // A file in place of an unused root is skipped like a missing one. With
+        // cataloged media under the path, the run has to report it.
+        if let Some(LibraryScanRootState::Unavailable(Some(error))) = &state
+            && error.kind() == std::io::ErrorKind::NotADirectory
+            && self
+                .services
+                .catalog
+                .libraries
+                .catalogued_scan_roots(&[(library_id, path.as_str())])
+                .await?
+                .is_empty()
+        {
+            return Ok(Some(LibraryScanRootState::Missing));
+        }
+        Ok(state)
     }
 
     async fn finalize_started_library_scan_session(
@@ -2468,15 +2483,9 @@ fn scheduled_library_job_skip(
     checked_root: &Option<LibraryScanRootState>,
     library_paths: &[String],
 ) -> Option<LibraryScanSummary> {
-    let [path] = library_paths else {
+    let (Some(LibraryScanRootState::Missing), [path]) = (checked_root, library_paths) else {
         return None;
     };
-    match checked_root {
-        Some(LibraryScanRootState::Missing) => {}
-        Some(LibraryScanRootState::Unavailable(Some(error)))
-            if error.kind() == std::io::ErrorKind::NotADirectory => {}
-        _ => return None,
-    }
     tracing::info!(
         library_path = %path,
         "skipping scheduled library job: the only root is not an existing folder"

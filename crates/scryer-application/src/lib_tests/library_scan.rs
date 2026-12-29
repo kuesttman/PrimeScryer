@@ -9649,10 +9649,24 @@ async fn unavailable_library_roots_are_recorded_on_scan_refresh_and_health() {
                     .await
                     .unwrap();
                 let run_id = handle.id().to_owned();
-                let error = app
+                let result = app
                     .run_job_run_with_auto_backup_outcome(handle, Some(user.clone()))
-                    .await
-                    .expect_err("an unavailable root should fail the run");
+                    .await;
+                if root.is_file()
+                    && !catalogued
+                    && trigger == crate::JobTriggerSource::ScheduledInterval
+                {
+                    result.expect("a scheduled job skips a file in place of an unused root");
+                    let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
+                    assert_eq!(run.status, crate::JobRunStatus::Completed);
+                    assert!(run.activity.outcome_reason.is_none());
+                    assert!(
+                        run.summary_text
+                            .is_some_and(|text| text.contains(root.to_str().unwrap()))
+                    );
+                    continue;
+                }
+                let error = result.expect_err("an unavailable root should fail the run");
                 assert_eq!(error.validation_reason(), Some(reason));
                 let run = jobs.get_job_run(&run_id).await.unwrap().unwrap();
                 assert_eq!(run.status, crate::JobRunStatus::Failed);
