@@ -917,6 +917,322 @@ async fn lifecycle_rule_preview_separates_match_from_no_match() {
     );
 }
 
+const FILE_TAG_SOURCE: &str = r#"mark_file_tags contains {
+    "file_id": file.id, "tag_code": "LOW_QUALITY",
+    "measure": "video_height", "threshold": "720",
+} if { some file in input.facts.files }"#;
+
+const FILE_TAG_PREVIEW: &str = r#"mutation($input: PreviewLifecycleRuleInput!) {
+    previewLifecycleRule(input: $input) {
+        titles { subjectId excluded outcome errorCode }
+        fileTags {
+            fileId titleId fileName subjectIds
+            tags { definition { code } status evidence { measure measuredValue threshold } }
+        }
+    }
+}"#;
+
+async fn preview_file_tags(ctx: &TestContext, input: Value) -> Value {
+    let body = gql(ctx, FILE_TAG_PREVIEW, json!({"input": input})).await;
+    assert_no_errors(&body);
+    body["data"]["previewLifecycleRule"].clone()
+}
+
+/// Rows in every table a rule run writes. A preview must leave them as they were;
+/// background work elsewhere in the database is not its doing.
+async fn persisted_rule_rows(ctx: &TestContext) -> Vec<(&'static str, i64)> {
+    let mut rows = Vec::new();
+    for table in [
+        "lifecycle_rule_sets",
+        "lifecycle_rule_revisions",
+        "lifecycle_evaluation_runs",
+        "lifecycle_candidates",
+        "lifecycle_action_runs",
+        "ps_file_tag_definitions",
+        "ps_file_tag_assignments",
+    ] {
+        let count =
+            sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+                .fetch_one(&ctx.db.pool)
+                .await
+                .unwrap();
+        rows.push((table, count));
+    }
+    rows
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_preview_keeps_all_evidence_and_refuses_non_live_or_foreign_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("file-tag-preview.db");
+    let ctx = TestContext::new_with_database_path(path.to_str().unwrap()).await;
+    seed_title(&ctx, "tag-title", "Synthetic Title", true).await;
+    seed_title(&ctx, "other-title", "Other Synthetic Title", true).await;
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, scan_status, video_height, video_bitrate_kbps)
+         VALUES ('low', 'tag-title', '/synthetic/low.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 719, 2499),
+                ('edge', 'tag-title', '/synthetic/edge.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 720, 2500),
+                ('pending', 'tag-title', '/synthetic/pending.mkv', 1, '2026-01-01T00:00:00Z', 'pending', 719, 2499),
+                ('partial-low', 'tag-title', '/synthetic/partial-low.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 719, NULL),
+                ('partial-edge', 'tag-title', '/synthetic/partial-edge.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 720, NULL),
+                ('recycled', 'tag-title', '/synthetic/.scryer-recycle/recycled.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 719, 2499),
+                ('foreign', 'other-title', '/synthetic/foreign.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 719, 2499)",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let before = persisted_rule_rows(&ctx).await;
+    let bitrate_source = FILE_TAG_SOURCE
+        .replace("video_height", "video_bitrate_kbps")
+        .replace("720", "2500");
+    let preview = preview_file_tags(
+        &ctx,
+        json!({"titleIds": ["tag-title"], "regoSource": format!("{FILE_TAG_SOURCE}\n{bitrate_source}")}),
+    )
+    .await;
+    let files = preview["fileTags"].as_array().unwrap();
+    assert_eq!(files.len(), 5);
+    for (file, status, height, bitrate) in [
+        ("low", "MARKED", Some("719"), Some("2499")),
+        ("edge", "CLEAR", Some("720"), Some("2500")),
+        ("pending", "INDETERMINATE", None, None),
+        ("partial-low", "MARKED", Some("719"), None),
+        ("partial-edge", "INDETERMINATE", Some("720"), None),
+    ] {
+        let entry = files.iter().find(|entry| entry["fileId"] == file).unwrap();
+        assert_eq!(
+            *entry,
+            json!({
+                "fileId": file, "titleId": "tag-title", "fileName": format!("{file}.mkv"),
+                "subjectIds": ["tag-title"],
+                "tags": [{
+                    "definition": {"code": "LOW_QUALITY"}, "status": status,
+                    "evidence": [
+                        {"measure": "video_bitrate_kbps", "measuredValue": bitrate, "threshold": "2500"},
+                        {"measure": "video_height", "measuredValue": height, "threshold": "720"},
+                    ],
+                }],
+            })
+        );
+    }
+    assert_eq!(persisted_rule_rows(&ctx).await, before);
+
+    for file in ["foreign", "recycled"] {
+        let source = FILE_TAG_SOURCE.replace("file.id", &format!("\"{file}\""));
+        let preview = preview_file_tags(
+            &ctx,
+            json!({"titleIds": ["tag-title"], "regoSource": source}),
+        )
+        .await;
+        assert_eq!(
+            preview["titles"],
+            json!([{"subjectId": "tag-title", "excluded": false, "outcome": null,
+                "errorCode": "LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT"}]),
+            "{file}"
+        );
+        assert_eq!(preview["fileTags"], json!([]), "{file}");
+    }
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_rules_refuse_scheduling_and_edits_to_active_rules() {
+    let ctx = TestContext::new().await;
+    let tags_rule = create_rule(&ctx, "File tags", FILE_TAG_SOURCE).await;
+    let tag_id = tags_rule["ruleSet"]["id"].as_str().unwrap();
+    let other_rule = create_rule(&ctx, "Scheduled unmonitor", MONITORED_UNMONITOR).await;
+    let other_id = other_rule["ruleSet"]["id"].as_str().unwrap();
+    for state in ["DRY_RUN", "ENABLED"] {
+        let refused = gql(
+            &ctx,
+            SET_STATE_MUTATION,
+            json!({"ruleSetId": tag_id, "state": state}),
+        )
+        .await;
+        assert_eq!(
+            error_reason(&refused),
+            "LIFECYCLE_FILE_TAG_PREVIEW_ONLY",
+            "{state}"
+        );
+        let tagged = gql(&ctx, &get_query(), json!({"id": tag_id})).await;
+        assert_no_errors(&tagged);
+        assert_eq!(
+            tagged["data"]["lifecycleRuleSet"]["ruleSet"]["state"],
+            "DISABLED"
+        );
+
+        set_rule_state(&ctx, other_id, state, Value::Null).await;
+        let refused = gql(
+            &ctx,
+            &update_source_mutation(),
+            json!({"input": {"id": other_id, "regoSource": FILE_TAG_SOURCE}}),
+        )
+        .await;
+        assert_eq!(
+            error_reason(&refused),
+            "LIFECYCLE_FILE_TAG_PREVIEW_ONLY",
+            "{state}"
+        );
+        let fetched = gql(&ctx, &get_query(), json!({"id": other_id})).await;
+        assert_no_errors(&fetched);
+        let unchanged = &fetched["data"]["lifecycleRuleSet"];
+        assert_eq!(unchanged["ruleSet"]["state"], state);
+        assert_eq!(unchanged["ruleSet"]["currentRevisionNumber"], 1);
+    }
+
+    let computed = FILE_TAG_SOURCE.replace("LOW_QUALITY", "EPISODE_SEGMENTS");
+    let validation = gql(
+        &ctx,
+        VALIDATE_MUTATION,
+        json!({"input": {"regoSource": computed}}),
+    )
+    .await;
+    assert_no_errors(&validation);
+    let validation = &validation["data"]["validateLifecycleRule"];
+    assert_eq!(validation["valid"], false);
+    assert_eq!(
+        validation["diagnostics"][0]["code"],
+        "FILE_TAG_COMPUTED_IMMUTABLE"
+    );
+    let save = gql(
+        &ctx,
+        &create_mutation(),
+        json!({
+            "input": {"name": "Computed tag", "regoSource": computed},
+        }),
+    )
+    .await;
+    assert_eq!(error_reason(&save), "FILE_TAG_COMPUTED_IMMUTABLE");
+}
+
+#[tokio::test]
+async fn lifecycle_episode_tag_checks_group_a_shared_file_once() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "tag-show", "Synthetic Show", true).await;
+    sqlx::query("UPDATE titles SET facet = 'series', library_id = ? WHERE id = 'tag-show'")
+        .bind(scryer_domain::default_library_id_for_facet(
+            &MediaFacet::Series,
+        ))
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+         VALUES ('tag-e1', 'tag-show', 'standard', '1', '1', '2026-01-01T00:00:00Z'),
+                ('tag-e2', 'tag-show', 'standard', '1', '2', '2026-01-01T00:00:00Z'),
+                ('tag-e3', 'tag-show', 'standard', '1', '3', '2026-01-01T00:00:00Z');
+         INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, scan_status, video_codec, video_bitrate_kbps)
+         VALUES ('tag-shared', 'tag-show', '/synthetic/shared.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 'hevc', 2499),
+                ('tag-other-episode', 'tag-show', '/synthetic/other.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 'hevc', 2499);
+         INSERT INTO file_episode_map (file_id, episode_id)
+         VALUES ('tag-shared', 'tag-e1'), ('tag-shared', 'tag-e2'), ('tag-shared', 'tag-e3'),
+                ('tag-other-episode', 'tag-e3')",
+    ).execute(&ctx.db.pool).await.unwrap();
+    let rego = r#"
+        mark_file_tags_episode contains {
+            "file_id": file.id, "tag_code": "LOW_QUALITY", "measure": "video_bitrate_kbps", "threshold": "2500",
+        } if {
+            input.episode.id != "tag-e3"
+            some file in input.episode.facts.files
+        }
+        mark_file_tags_episode contains {
+            "file_id": file.id, "tag_code": "NONSTANDARD_CODEC", "measure": "video_codec", "threshold": "x265",
+        } if {
+            input.episode.id != "tag-e3"
+            some file in input.episode.facts.files
+        }
+    "#;
+    let preview =
+        preview_file_tags(&ctx, json!({"titleIds": ["tag-show"], "regoSource": rego})).await;
+    assert_eq!(preview["titles"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        preview["fileTags"],
+        json!([{"fileId": "tag-shared", "titleId": "tag-show", "fileName": "shared.mkv",
+            "subjectIds": ["tag-e1", "tag-e2", "tag-e3"], "tags": [
+            {"definition": {"code": "LOW_QUALITY"}, "status": "MARKED", "evidence": [
+                {"measure": "video_bitrate_kbps", "measuredValue": "2499", "threshold": "2500"}
+            ]},
+            {"definition": {"code": "NONSTANDARD_CODEC"}, "status": "CLEAR", "evidence": [
+                {"measure": "video_codec", "measuredValue": "H.265", "threshold": "H.265"}
+            ]},
+        ]}])
+    );
+
+    let wrong_episode = rego.replace("file.id", "\"tag-other-episode\"");
+    let preview = preview_file_tags(
+        &ctx,
+        json!({"titleIds": ["tag-show"], "subjectIds": ["tag-e1"], "regoSource": wrong_episode}),
+    )
+    .await;
+    assert_eq!(
+        preview["titles"],
+        json!([{"subjectId": "tag-e1", "excluded": false, "outcome": null,
+            "errorCode": "LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT"}])
+    );
+    assert_eq!(preview["fileTags"], json!([]));
+}
+
+#[tokio::test]
+async fn lifecycle_file_tag_preview_respects_rule_exclusions_and_disabled_facets() {
+    use scryer_infrastructure_sql::types::SettingDefinitionSeed;
+
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "tag-title", "Synthetic Title", true).await;
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, scan_status, video_height)
+         VALUES ('tag-file', 'tag-title', '/synthetic/low.mkv', 1, '2026-01-01T00:00:00Z', 'scanned', 719)",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let rule = create_rule(&ctx, "File tags", FILE_TAG_SOURCE).await;
+    let id = &rule["ruleSet"]["id"];
+    let stored = json!({"ruleSetId": id, "titleIds": ["tag-title"]});
+    let draft = json!({"regoSource": FILE_TAG_SOURCE, "titleIds": ["tag-title"]});
+    let before = preview_file_tags(&ctx, stored.clone()).await;
+    assert_eq!(before["fileTags"][0]["tags"][0]["status"], "MARKED");
+
+    let excluded = gql(
+        &ctx,
+        &exclude_mutation(),
+        json!({"input": {"ruleSetId": id, "titleId": "tag-title", "reason": "Fixture exclusion"}}),
+    )
+    .await;
+    assert_no_errors(&excluded);
+    let preview = preview_file_tags(&ctx, stored).await;
+    assert_eq!(preview["titles"][0]["excluded"], true);
+    assert_eq!(preview["fileTags"], json!([]));
+
+    // The rule-scoped exclusion does not apply to this draft.
+    let before = preview_file_tags(&ctx, draft.clone()).await;
+    assert_eq!(before["fileTags"][0]["tags"][0]["status"], "MARKED");
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![SettingDefinitionSeed {
+            category: "general".into(),
+            scope: "system".into(),
+            key_name: "ui.disabled_facets".into(),
+            data_type: "json".into(),
+            default_value_json: "[]".into(),
+            is_sensitive: false,
+            validation_json: None,
+        }])
+        .await
+        .unwrap();
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            "ui.disabled_facets",
+            None,
+            r#"["movie"]"#.to_string(),
+            "test",
+            None,
+        )
+        .await
+        .unwrap();
+    let preview = preview_file_tags(&ctx, draft).await;
+    assert_eq!(preview["titles"], json!([]));
+    assert_eq!(preview["fileTags"], json!([]));
+}
+
 #[tokio::test]
 async fn lifecycle_rule_preview_holds_a_title_on_an_unobservable_fact() {
     let ctx = TestContext::new().await;

@@ -1,7 +1,7 @@
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
 
-use super::{ScriptScheduleInput, ScriptSchedulePayload};
+use super::{FileTagDefinitionPayload, ScriptScheduleInput, ScriptSchedulePayload};
 
 // ── Enums ──────────────────────────────────────────────────────────────────
 
@@ -134,6 +134,10 @@ pub enum LifecycleActionHead {
     TranscodeEpisodeKeep,
     /// `transcode_episode_replace`: encode one episode's files and replace the originals.
     TranscodeEpisodeReplace,
+    /// `mark_file_tags`: preview checks for files of a title.
+    MarkFileTags,
+    /// `mark_file_tags_episode`: preview checks for files of an episode.
+    MarkFileTagsEpisode,
 }
 
 /// What a matcher decided for one subject.
@@ -457,6 +461,56 @@ pub struct LifecyclePreviewPayload {
     pub evaluated_at: DateTime<Utc>,
     /// One entry per evaluated subject, including its owning title.
     pub titles: Vec<LifecyclePreviewTitle>,
+    /// File tag checks, grouped once per live file across the evaluated subjects.
+    pub file_tags: Vec<LifecyclePreviewFileTags>,
+}
+
+/// File tag checks for one live file in the preview.
+#[derive(SimpleObject, Clone)]
+pub struct LifecyclePreviewFileTags {
+    /// Stable ID of the media file evaluated by the rule.
+    pub file_id: ID,
+    /// ID of the title that owns the file.
+    pub title_id: ID,
+    /// Base name of the file.
+    pub file_name: String,
+    /// IDs of included subjects evaluated with this file, such as episode IDs.
+    pub subject_ids: Vec<ID>,
+    /// One result per tag definition.
+    pub tags: Vec<LifecyclePreviewFileTag>,
+}
+
+/// Result and evidence from checking a file for one tag.
+#[derive(SimpleObject, Clone)]
+pub struct LifecyclePreviewFileTag {
+    /// Definition of the file tag under consideration.
+    pub definition: FileTagDefinitionPayload,
+    /// Final result across checks: marked wins over indeterminate, then clear.
+    pub status: LifecyclePreviewFileTagStatus,
+    /// Distinct evidence from the checks for this tag and file.
+    pub evidence: Vec<LifecyclePreviewFileTagEvidence>,
+}
+
+/// Evidence from one check for a file tag.
+#[derive(SimpleObject, Clone)]
+pub struct LifecyclePreviewFileTagEvidence {
+    /// Measure used by the check.
+    pub measure: String,
+    /// Observed value, in the measure's format, or null when indeterminate.
+    pub measured_value: Option<String>,
+    /// Threshold used for the measure.
+    pub threshold: String,
+}
+
+/// Whether preview evidence supports a file tag.
+#[derive(Enum, Copy, Clone, Debug, Eq, PartialEq)]
+pub enum LifecyclePreviewFileTagStatus {
+    /// The observed value meets the rule's tagging condition.
+    Marked,
+    /// The observed value does not meet the rule's tagging condition.
+    Clear,
+    /// The available facts do not establish the measured value.
+    Indeterminate,
 }
 
 /// A conflicting action one rule decided for a title and a season or episode

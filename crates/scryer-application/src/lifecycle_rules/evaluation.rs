@@ -1509,6 +1509,9 @@ impl AppUseCase {
                 reason,
             ));
         }
+        if detail.declared_actions.marks_file_tags() {
+            return Err(super::file_tags::preview_only());
+        }
 
         let mut run = LifecycleEvaluationRun {
             id: Id::new().0,

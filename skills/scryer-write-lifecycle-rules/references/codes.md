@@ -32,6 +32,7 @@ Saving and validating:
 | `LIFECYCLE_RULE_MAX_TITLES_PER_RUN_INVALID` | At least 1. |
 | `LIFECYCLE_QUALITY_PROFILE_NOT_FOUND`, `LIFECYCLE_MOVE_LIBRARY_NOT_FOUND`, `LIFECYCLE_MOVE_LIBRARY_FACET_MISMATCH`, `LIFECYCLE_MOVE_ROOT_NOT_FOUND`, `LIFECYCLE_TRANSCODE_PROFILE_NOT_FOUND` | A name in a valued head matches nothing usable. |
 | `LIFECYCLE_RULE_REVISION_CONFLICT` | Someone saved in between; read the rule again. |
+| `FILE_TAG_COMPUTED_IMMUTABLE`, `FILE_TAG_DEFINITION_NOT_FOUND` | Use an existing file tag that rules may assign. These codes also appear in validation diagnostics. |
 | `LIFECYCLE_RULE_SET_NOT_FOUND` | Wrong rule id. |
 | `LIFECYCLE_SYSTEM_RULE_READ_ONLY`, `LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED`, `LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED` | The built-in rule's name and source are fixed. |
 | `LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY`, `LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES` | Disable the rule instead. |
@@ -43,6 +44,7 @@ Preview:
 | `LIFECYCLE_PREVIEW_TITLE_LIMIT_EXCEEDED`, `LIFECYCLE_PREVIEW_SUBJECT_COUNT_OUT_OF_RANGE` | At most 50 titles per preview. |
 | `LIFECYCLE_PREVIEW_SUBJECT_OUTSIDE_LIBRARIES` | A title is outside the rule's libraries. |
 | `LIFECYCLE_PREVIEW_NO_DECISION` | A subject got neither a decision nor an error from the rule. |
+| `LIFECYCLE_FILE_TAG_FILE_OUTSIDE_SUBJECT` | The subject's `errorCode` names a file tag check outside its live files. Use the file IDs in the subject's facts. |
 | `LIFECYCLE_SUBJECT_NOT_FOUND`, `LIFECYCLE_SUBJECT_ID_REQUIRED`, `LIFECYCLE_SUBJECT_KIND_INVALID`, `LIFECYCLE_MOVIE_HAS_NO_EPISODES` | A subject in the selection or exclusion is wrong. |
 | `LIFECYCLE_EXCLUSION_SUBJECT_CHANGED` | The subject disappeared or changed titles before the exclusion was saved. Refresh the candidates and ask the operator to select the subject again. |
 
@@ -52,6 +54,7 @@ State changes:
 | --- | --- |
 | `LIFECYCLE_ARM_CONFIRMATION_STALE`, `LIFECYCLE_ARM_COUNT_MISMATCH` (extension `currentCount`), `LIFECYCLE_RULE_CHANGED_WHILE_CONFIRMING` | Arming a deleting rule needs a fresh confirmation; the operator re-reviews in the web UI. |
 | `LIFECYCLE_RULE_HAS_NO_EFFECT` | The rule's actions never change anything; it can only run as a dry run. |
+| `LIFECYCLE_FILE_TAG_PREVIEW_ONLY` | Keep file tag rules disabled and run on-demand previews. |
 | `LIFECYCLE_RULE_ACTIONS_UNREADABLE` | Saved before rules declared actions; save the source again. |
 | `LIFECYCLE_ACTION_RUN_RULE_REQUIRED` | Acting now needs a rule; this skill never acts now. |
 
