@@ -554,9 +554,10 @@ impl Identification {
         run_worker(
             &self.wake,
             shutdown,
-            async |deferred: &[String]| self.store.work(deferred).await,
-            async |work: &PlanWork| self.process(app, work).await,
-            async |work: &PlanWork, reason: &'static str| self.store.fail(work, reason).await,
+            &PlanSteps {
+                identification: self,
+                app,
+            },
         )
         .await;
     }
@@ -595,13 +596,36 @@ impl Identification {
 
 const MAX_CHECKPOINT_FAILURES: u8 = 8;
 
-async fn run_worker(
-    wake: &Notify,
-    shutdown: CancellationToken,
-    next_work: impl AsyncFn(&[String]) -> AppResult<Option<PlanWork>>,
-    process: impl AsyncFn(&PlanWork) -> AppResult<()>,
-    fail: impl AsyncFn(&PlanWork, &'static str) -> AppResult<()>,
-) {
+/// What the worker loop drives. A trait rather than async closures, whose
+/// futures cannot be shown to be `Send` for the spawned worker.
+#[async_trait]
+trait WorkerSteps: Sync {
+    async fn next_work(&self, deferred: &[String]) -> AppResult<Option<PlanWork>>;
+    async fn process(&self, work: &PlanWork) -> AppResult<()>;
+    async fn fail(&self, work: &PlanWork, reason: &'static str) -> AppResult<()>;
+}
+
+struct PlanSteps<'a> {
+    identification: &'a Identification,
+    app: &'a AppUseCase,
+}
+
+#[async_trait]
+impl WorkerSteps for PlanSteps<'_> {
+    async fn next_work(&self, deferred: &[String]) -> AppResult<Option<PlanWork>> {
+        self.identification.store.work(deferred).await
+    }
+
+    async fn process(&self, work: &PlanWork) -> AppResult<()> {
+        self.identification.process(self.app, work).await
+    }
+
+    async fn fail(&self, work: &PlanWork, reason: &'static str) -> AppResult<()> {
+        self.identification.store.fail(work, reason).await
+    }
+}
+
+async fn run_worker(wake: &Notify, shutdown: CancellationToken, steps: &impl WorkerSteps) {
     let mut retrying: HashMap<String, CheckpointRetry> = HashMap::new();
     let mut queue_retry = RetryDelay::default();
     loop {
@@ -613,7 +637,7 @@ async fn run_worker(
             .collect();
         let result = tokio::select! {
             _ = shutdown.cancelled() => return,
-            result = next_work(&deferred) => result,
+            result = steps.next_work(&deferred) => result,
         };
         let work = match result {
             Ok(work) => {
@@ -657,7 +681,7 @@ async fn run_worker(
         if retry.terminal.is_none() {
             let result = tokio::select! {
                 _ = shutdown.cancelled() => return,
-                result = process(&work) => result,
+                result = steps.process(&work) => result,
             };
             let Err(error) = result else {
                 continue;
@@ -670,7 +694,7 @@ async fn run_worker(
         if let Some(reason) = retry.terminal {
             let result = tokio::select! {
                 _ = shutdown.cancelled() => return,
-                result = fail(&work, reason) => result,
+                result = steps.fail(&work, reason) => result,
             };
             if result.is_ok() {
                 tracing::warn!(reason, batch = %work.batch_id, "intake identification stopped");
