@@ -276,7 +276,7 @@ mod tests {
                 items: vec![],
                 next_page_token: None,
             };
-            let waiting =
+            let mut waiting =
                 std::pin::pin!(preview.finish(children(), cursor(), Instant::now() + PAGE_BUDGET));
             assert!(
                 waiting
