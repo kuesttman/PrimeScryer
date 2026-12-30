@@ -286,7 +286,7 @@ impl Service {
             Ok(_) => return Err(refused(refusal::CONTRACT)),
             // The service was never called, so this says nothing about it.
             Err(Failure::Local(code @ (refusal::BUSY | refusal::VAULT))) => {
-                return Err(refused(*code));
+                return Err(refused(code));
             }
             Err(error) => error.code(),
         };
