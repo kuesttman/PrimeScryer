@@ -12,31 +12,22 @@ pub(super) async fn binding_sample(
     let base = root.path.trim_end_matches('/');
     let lower = format!("{base}/");
     let upper = format!("{base}0");
-    let read = |sql: String, start: String| {
-        let upper = &upper;
-        async move {
-            SqlRuntime::fetch_all(
-                store.datastore.read_exec(),
-                &sql,
-                &[
-                    text(start),
-                    text(upper),
-                    SqlArg::I64(BINDING_SAMPLE_LIMIT as i64),
-                ],
-            )
-            .await
-        }
+    let postgres = matches!(store.datastore, StoreDatastore::Postgres { .. });
+    let read = |last: bool, start: &str| {
+        let sql = sample_window_sql(postgres, last);
+        let args = sample_window_args(postgres, start, &upper, &lower);
+        async move { SqlRuntime::fetch_all(store.datastore.read_exec(), &sql, &args).await }
     };
-    let first = read(sample_window_sql(false), lower.clone()).await?;
+    let first = read(false, &lower).await?;
     if first.len() < 2 {
         return first.iter().map(|row| sample(row, &lower)).collect();
     }
-    let last = read(sample_window_sql(true), lower.clone()).await?;
+    let last = read(true, &lower).await?;
     let begin = first[0].text("file_path")?;
     let end = last[0].text("file_path")?;
     // Seek by path at both ends and within the lexical range. An exact
     // median by row number would require walking the preceding files.
-    let middle = read(sample_window_sql(false), middle_path(&begin, &end)).await?;
+    let middle = read(false, &middle_path(&begin, &end)).await?;
     let mut windows = [first.iter(), middle.iter(), last.iter()];
     let mut titles = HashSet::new();
     let mut chosen = Vec::new();
@@ -69,13 +60,22 @@ pub(super) async fn binding_sample(
     Ok(chosen)
 }
 
-fn sample_window_sql(last: bool) -> String {
+fn sample_window_sql(postgres: bool, last: bool) -> String {
     let direction = if last { "DESC" } else { "ASC" };
+    let files = under_root_sql(postgres, "{}", "{}", "{}");
     format!(
-        "SELECT title_id, file_path, size_bytes FROM media_files
-         WHERE file_path >= {{}} AND file_path < {{}}
+        "SELECT title_id, file_path, size_bytes FROM media_files WHERE {files}
          ORDER BY file_path {direction} LIMIT {{}}"
     )
+}
+
+fn sample_window_args(postgres: bool, start: &str, upper: &str, prefix: &str) -> Vec<SqlArg> {
+    let mut args = vec![text(start), text(upper)];
+    if postgres {
+        args.push(text(prefix));
+    }
+    args.push(SqlArg::I64(BINDING_SAMPLE_LIMIT as i64));
+    args
 }
 
 fn sample(row: &SqlRow, lower: &str) -> AppResult<CatalogSample> {
@@ -112,9 +112,9 @@ pub(super) async fn path_matches(
     drive_id: &str,
     inputs: &[(i64, &Proof)],
 ) -> AppResult<HashMap<i64, Vec<CatalogPathMatch>>> {
-    // Four binds per suffix keeps the largest chunk within SQLite's budget,
-    // including the drive and result limit.
-    const INPUT_CHUNK: usize = 100;
+    // Three binds per spelling, with two spellings per suffix, keep the largest
+    // chunk within SQLite's budget, including the drive and result limit.
+    const INPUT_CHUNK: usize = 80;
     const MAX_COMPONENTS: usize = MAX_DEPTH + 1;
     const MAX_MATCHES: usize = INPUT_CHUNK * MAX_COMPONENTS;
     let mut matches: HashMap<i64, Vec<CatalogPathMatch>> = HashMap::new();
@@ -137,18 +137,15 @@ pub(super) async fn path_matches(
                 let nfc: String = suffix.nfc().collect();
                 let nfd: String = suffix.nfd().collect();
                 let nfd = (nfd != nfc).then_some(nfd);
-                args.extend([
-                    SqlArg::I64(*sequence),
-                    text(nfc),
-                    SqlArg::OptText(nfd),
-                    SqlArg::I64(size),
-                ]);
+                for spelling in std::iter::once(nfc).chain(nfd) {
+                    args.extend([SqlArg::I64(*sequence), text(spelling), SqlArg::I64(size)]);
+                }
             }
         }
         if args.is_empty() {
             continue;
         }
-        let sql = path_matches_sql(args.len() / 4);
+        let sql = path_matches_sql(args.len() / 3);
         args.extend([text(drive_id), SqlArg::I64(MAX_MATCHES as i64 + 1)]);
         let rows = SqlRuntime::fetch_all(store.datastore.read_exec(), &sql, &args).await?;
         if rows.len() > MAX_MATCHES {
@@ -168,14 +165,14 @@ pub(super) async fn path_matches(
 }
 
 fn path_matches_sql(keys: usize) -> String {
-    let placeholders =
-        vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS BIGINT))"; keys];
+    // One row per spelling leaves a plain equality, which the path index serves
+    // in both engines. Postgres needs a bitmap for an OR of two paths.
+    let placeholders = vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS BIGINT))"; keys];
     format!(
-        "WITH wanted(sequence, nfc, nfd, file_size) AS (VALUES {})
+        "WITH wanted(sequence, path, file_size) AS (VALUES {})
          SELECT w.sequence, substr(m.file_path, length(rtrim(r.path, '/')) + 2) AS suffix, b.folder_id
          FROM wanted w CROSS JOIN library_roots r
-         JOIN media_files m ON m.file_path IN (rtrim(r.path, '/') || '/' || w.nfc,
-                                              rtrim(r.path, '/') || '/' || w.nfd)
+         JOIN media_files m ON m.file_path = rtrim(r.path, '/') || '/' || w.path
                            AND m.size_bytes = w.file_size
          LEFT JOIN ps_intake_library_drive_bindings b ON b.drive_id = {{}} AND b.root_id = r.id
          LIMIT {{}}",
@@ -194,10 +191,25 @@ mod tests {
     async fn catalog_archive_queries_use_media_path_index(harness: &Harness) {
         tokio::time::timeout(std::time::Duration::from_secs(20), async {
             let datastore = &harness.datastore;
-            let range = || vec![text("/fixtures/"), text("/fixtures0"), SqlArg::I64(20)];
+            let postgres = harness.postgres_engine();
+            let range = || sample_window_args(postgres, "/fixtures/", "/fixtures0", "/fixtures/");
             let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
                 let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
+                // An empty table makes every plan cost the same. Give the
+                // planner a catalog where only the path index is cheap.
                 for setting in [
+                    "INSERT INTO library_roots (id, library_id, path, normalized_path,
+                        is_default, created_at, updated_at)
+                     VALUES ('plan-root', 'movie_default_library', '/fixtures', '/fixtures',
+                        false, now(), now())",
+                    "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                     VALUES ('plan-title', 'movie_default_library', 'plan-root', 'Plan', 'movie',
+                        now())",
+                    "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                     SELECT 'plan-' || n, 'plan-title', '/fixtures/' || n || '.mkv', 10, now()
+                     FROM generate_series(1, 5000) n",
+                    "ANALYZE media_files",
+                    "ANALYZE library_roots",
                     "SET LOCAL enable_seqscan = off",
                     "SET LOCAL enable_bitmapscan = off",
                     "SET LOCAL enable_sort = off",
@@ -212,21 +224,23 @@ mod tests {
             };
             for (sql, args, sqlite_condition) in [
                 (
-                    sample_window_sql(false),
+                    sample_window_sql(postgres, false),
                     range(),
                     "(file_path>? AND file_path<?)",
                 ),
                 (
-                    sample_window_sql(true),
+                    sample_window_sql(postgres, true),
                     range(),
                     "(file_path>? AND file_path<?)",
                 ),
                 (
-                    path_matches_sql(1),
+                    path_matches_sql(2),
                     vec![
                         SqlArg::I64(1),
                         text("Title/Épisode.mkv"),
-                        SqlArg::OptText(Some("Title/E\u{301}pisode.mkv".into())),
+                        SqlArg::I64(10),
+                        SqlArg::I64(1),
+                        text("Title/E\u{301}pisode.mkv"),
                         SqlArg::I64(10),
                         text("drive"),
                         SqlArg::I64(20),

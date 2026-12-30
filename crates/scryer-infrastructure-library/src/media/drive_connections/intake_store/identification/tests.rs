@@ -3190,28 +3190,35 @@ async fn approval_review_with_folders(
 on_both_engines_with_catalog!(execution_copies_one_folder_intent_before_all_dependents);
 
 async fn fail_intake_run_checkpoint(harness: &Harness, enabled: bool) {
-    let statements: &[&str] = match (&harness.datastore, enabled) {
-        (StoreDatastore::Sqlite { .. }, true) => &[
-            "CREATE TRIGGER reject_intake_checkpoint BEFORE UPDATE ON ps_intake_exec_runs
-             BEGIN SELECT RAISE(ABORT, 'synthetic intake checkpoint failure'); END",
+    reject_intake_write(harness, "UPDATE", "ps_intake_exec_runs", enabled).await;
+}
+
+async fn reject_intake_write(harness: &Harness, event: &str, table: &str, enabled: bool) {
+    let statements = match (&harness.datastore, enabled) {
+        (StoreDatastore::Sqlite { .. }, true) => vec![format!(
+            "CREATE TRIGGER reject_intake_write BEFORE {event} ON {table}
+             BEGIN SELECT RAISE(ABORT, 'synthetic intake write failure'); END"
+        )],
+        (StoreDatastore::Sqlite { .. }, false) => vec!["DROP TRIGGER reject_intake_write".into()],
+        (StoreDatastore::Postgres { .. }, true) => vec![
+            "CREATE FUNCTION reject_intake_write() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN RAISE EXCEPTION 'synthetic intake write failure'; END; $$"
+                .into(),
+            format!(
+                "CREATE TRIGGER reject_intake_write BEFORE {event} ON {table}
+                 FOR EACH ROW EXECUTE FUNCTION reject_intake_write()"
+            ),
         ],
-        (StoreDatastore::Sqlite { .. }, false) => &["DROP TRIGGER reject_intake_checkpoint"],
-        (StoreDatastore::Postgres { .. }, true) => &[
-            "CREATE FUNCTION reject_intake_checkpoint() RETURNS trigger LANGUAGE plpgsql AS $$
-             BEGIN RAISE EXCEPTION 'synthetic intake checkpoint failure'; END; $$",
-            "CREATE TRIGGER reject_intake_checkpoint BEFORE UPDATE ON ps_intake_exec_runs
-             FOR EACH ROW EXECUTE FUNCTION reject_intake_checkpoint()",
-        ],
-        (StoreDatastore::Postgres { .. }, false) => &[
-            "DROP TRIGGER reject_intake_checkpoint ON ps_intake_exec_runs",
-            "DROP FUNCTION reject_intake_checkpoint()",
+        (StoreDatastore::Postgres { .. }, false) => vec![
+            format!("DROP TRIGGER reject_intake_write ON {table}"),
+            "DROP FUNCTION reject_intake_write()".into(),
         ],
     };
     for statement in statements {
         SqlRuntime::execute_write(
             &harness.datastore,
-            "fixture_fail_intake_checkpoint",
-            statement,
+            "fixture_reject_intake_write",
+            &statement,
             vec![],
         )
         .await
@@ -3447,16 +3454,8 @@ async fn execution_approval_recovery(harness: &Harness, race: bool) {
             assert_eq!(reopened.seal("owner", winner, &library_ids, later).await.unwrap().effect_count, 200);
             assert!(!worker.step(&fixture.drive).await.unwrap());
         } else {
-            // A duplicate journal key makes the next SQL insert fail on either engine.
-            SqlRuntime::execute_write(
-                &harness.datastore,
-                "fixture_intake_approval_conflict",
-                "INSERT INTO ps_intake_exec_effects
-                    (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
-                 SELECT run_id, 400, group_id, drive_id, drive_file_id, state, intent
-                 FROM ps_intake_exec_effects WHERE run_id = {} AND sequence = 1",
-                vec![text(&run.id)],
-            ).await.unwrap();
+            // The journal insert of the next page fails on either engine.
+            reject_intake_write(harness, "INSERT", "ps_intake_exec_effects", true).await;
             let mut attempt_at = later;
             for delay in [5, 10, 20, 40, 80, 160, 300, 300] {
                 fixture.set_time(attempt_at);
@@ -3470,12 +3469,7 @@ async fn execution_approval_recovery(harness: &Harness, race: bool) {
                 assert!(!worker.step(&fixture.drive).await.unwrap());
                 attempt_at = due;
             }
-            SqlRuntime::execute_write(
-                &harness.datastore,
-                "fixture_intake_approval_clear_conflict",
-                "DELETE FROM ps_intake_exec_effects WHERE run_id = {} AND sequence = 400",
-                vec![text(&run.id)],
-            ).await.unwrap();
+            reject_intake_write(harness, "INSERT", "ps_intake_exec_effects", false).await;
             let row = SqlRuntime::fetch_optional(
                 harness.datastore.read_exec(),
                 "SELECT attempts, cursor FROM ps_intake_exec_runs WHERE id = {}",
@@ -3922,7 +3916,7 @@ async fn explain_archive_totals(datastore: &StoreDatastore, review_id: &str) {
             },
         ),
         (
-            archive_scope::binding_summary_sql(),
+            archive_scope::binding_summary_sql(postgres),
             vec![
                 text("scope"),
                 text("account"),
@@ -4743,10 +4737,10 @@ async fn journal_prune_expires_undo_before_removing_its_first_page(harness: &Har
         harness.exec(
             "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, parent_run_id, request_id,
                 request_body, library_ids, binding, state, created_at, next_run_at)
-             SELECT 'active-inverse', owner_id, batch_id, id, 'active-inverse', '{}',
+             SELECT 'active-inverse', owner_id, batch_id, id, 'active-inverse', {},
                 library_ids, binding, 'COPYING', created_at, created_at
              FROM ps_intake_exec_runs WHERE id = {}",
-            vec![text(&run.id)],
+            vec![text("{}"), text(&run.id)],
         ).await;
 
         let cutoff = now + chrono::TimeDelta::seconds(1);
