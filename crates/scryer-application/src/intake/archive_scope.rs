@@ -1,8 +1,10 @@
 //! Verified links between the catalog's roots and a connected shared drive.
 
 use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
 
 use async_trait::async_trait;
+use scryer_disk::stored_paths::path_to_stored_string;
 use scryer_domain::{AppPermission, User};
 use scryer_google_drive::{DriveItem, DriveItemKind};
 use serde::{Deserialize, Serialize};
@@ -25,12 +27,32 @@ pub struct ArchiveScope {
     #[serde(default)]
     pub sparse_reproof_required: bool,
     pub protected_folders: BTreeMap<String, String>,
+    /// Includes unproved roots so a path inside one cannot inherit a broader binding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_roots: Option<BTreeMap<String, CatalogRoot>>,
     pub discard: DiscardPath,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct CatalogRoot {
+    pub library_id: String,
+    /// Only a current FOLDER binding can locate a surviving catalog file.
+    pub folder_id: Option<String>,
+    pub outside_drive: bool,
 }
 
 impl ArchiveScope {
     pub(super) fn protects(&self, folder: &str) -> bool {
         self.protected_folders.contains_key(folder)
+    }
+
+    pub(super) fn catalog_root<'a>(&self, path: &'a Path) -> Option<(&'a Path, &CatalogRoot)> {
+        let roots = self.catalog_roots.as_ref()?;
+        path.ancestors().find_map(|ancestor| {
+            roots
+                .get(&path_to_stored_string(ancestor))
+                .map(|root| (ancestor, root))
+        })
     }
 }
 
@@ -379,7 +401,7 @@ pub(super) async fn prove_binding(
     }
 }
 
-fn folder_ancestry(chain: &[DriveItem]) -> String {
+pub(super) fn folder_ancestry(chain: &[DriveItem]) -> String {
     let mut fingerprint = blake3::Hasher::new();
     for folder in chain {
         for part in [&folder.id, &folder.name] {
@@ -411,47 +433,45 @@ async fn matches_under(
     components: &[&str],
     size: u64,
 ) -> AppResult<bool> {
+    Ok(file_under(reads, anchor, components)
+        .await
+        .map_err(|block| refused(block.0))?
+        .is_some_and(|file| file.size == Some(size)))
+}
+
+pub(super) async fn file_under(
+    reads: &mut Reads<'_>,
+    anchor: &DriveItem,
+    components: &[&str],
+) -> Result<Option<DriveItem>, Block> {
     let Some((basename, directories)) = components.split_last() else {
-        return Ok(false);
+        return Ok(None);
     };
     let mut parent = anchor.clone();
     for &directory in directories {
-        let Some(listed) = reads
-            .child(&parent, directory)
-            .await
-            .map_err(|block| refused(block.0))?
-        else {
-            return Ok(false);
+        let Some(listed) = reads.child(&parent, directory).await? else {
+            return Ok(None);
         };
         if listed.kind() != DriveItemKind::Folder {
-            return Ok(false);
+            return Ok(None);
         }
-        let current = reads
-            .folder(&listed.id)
-            .await
-            .map_err(|block| refused(block.0))?;
+        let current = reads.folder(&listed.id).await?;
         if current.name != directory || single_parent(&current) != Some(parent.id.as_str()) {
-            return Ok(false);
+            return Ok(None);
         }
         parent = current;
     }
-    let Some(listed) = reads
-        .child(&parent, basename)
-        .await
-        .map_err(|block| refused(block.0))?
-    else {
-        return Ok(false);
+    let Some(listed) = reads.child(&parent, basename).await? else {
+        return Ok(None);
     };
     if listed.kind() != DriveItemKind::File {
-        return Ok(false);
+        return Ok(None);
     }
-    let file = reads
-        .file(&listed.id)
-        .await
-        .map_err(|block| refused(block.0))?;
-    Ok(file.name == *basename
-        && single_parent(&file) == Some(parent.id.as_str())
-        && file.size == Some(size))
+    let file = reads.file(&listed.id).await?;
+    Ok(
+        (file.name == *basename && single_parent(&file) == Some(parent.id.as_str()))
+            .then_some(file),
+    )
 }
 
 async fn matches_in_drive(
