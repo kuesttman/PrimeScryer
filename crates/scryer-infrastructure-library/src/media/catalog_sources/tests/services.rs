@@ -3224,9 +3224,9 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
         .source_accounts(std::slice::from_ref(&source.id))
         .await
         .unwrap();
-    let expires_at = later(120);
+    let provider_expiry = later(120);
     let expiration = Some(AccountExpiration {
-        at: expires_at,
+        at: provider_expiry,
         origin: ExpirationOrigin::Provider,
     });
     accounts[0].expiration = expiration;
@@ -3257,7 +3257,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
         accounts
     );
     let original = &accounts[0];
-    for expires_at in [None, Some(Some(expires_at))] {
+    for expires_at in [None, Some(Some(provider_expiry))] {
         area.runtime
             .sources
             .edit_accounts(
@@ -3285,7 +3285,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
         assert_eq!(
             edited[0].expiration,
             Some(AccountExpiration {
-                at: expiration.unwrap().at,
+                at: provider_expiry,
                 origin: if expires_at.is_some() {
                     ExpirationOrigin::Manual
                 } else {
@@ -3586,7 +3586,7 @@ async fn busy_after_check_interrupts_without_backoff(harness: &Harness) {
             .unwrap();
         assert!(matches!(outcome, SyncRunOutcome::Stopped { .. }));
         let due = area.store.sources_due(area.clock.now(), 5).await.unwrap();
-        assert_eq!(due, [source.id.clone()]);
+        assert_eq!(due, std::slice::from_ref(&source.id));
         let interrupted = harness
             .count(
                 "SELECT COUNT(*) AS n FROM ps_catalog_source_snapshots
@@ -3681,7 +3681,7 @@ async fn busy_source_does_not_block_the_job_or_claim_a_snapshot(harness: &Harnes
         assert_eq!(active_offers(harness, &b.id).await, 2);
         assert_eq!(
             area.store.sources_due(area.clock.now(), 5).await.unwrap(),
-            [a.id.clone()]
+            std::slice::from_ref(&a.id)
         );
         area.store.clear();
         assert!(!area.runtime.job.has_work().await.unwrap());
@@ -3809,7 +3809,7 @@ async fn provider_checks_respect_manual_settings_revision_and_deadline(harness: 
         assert_eq!(failed(&early), refusal::NO_ELIGIBLE_ACCOUNT);
         assert!(!area.store.calls().contains(&"record_account_checks"));
         assert!(area.store.sources_due(area.clock.now(), 5).await.unwrap().is_empty());
-        assert_eq!(area.store.sources_due(retry, 5).await.unwrap(), [source.id.clone()]);
+        assert_eq!(area.store.sources_due(retry, 5).await.unwrap(), std::slice::from_ref(&source.id));
         *area.clock.0.lock().unwrap() = retry;
         area.fetcher.checks.lock().unwrap().push_back(Reply::Refuse(
             CatalogRefusal::new(refusal::FETCH_TIMEOUT),
@@ -3824,7 +3824,7 @@ async fn provider_checks_respect_manual_settings_revision_and_deadline(harness: 
         let renewal = retry + chrono::Duration::hours(1);
         assert!(area.store.sources_due(renewal - chrono::Duration::seconds(1), 5)
             .await.unwrap().is_empty());
-        assert_eq!(area.store.sources_due(renewal, 5).await.unwrap(), [source.id.clone()]);
+        assert_eq!(area.store.sources_due(renewal, 5).await.unwrap(), std::slice::from_ref(&source.id));
         *area.clock.0.lock().unwrap() = renewal;
         area.fetcher.checks.lock().unwrap().push_back(Reply::Body(chunked(info, 13)));
         let renewed = area.sync(&source.id, films("Check", 2), false).await;
@@ -3927,7 +3927,7 @@ async fn provider_expiration_retries_hourly_and_manual_renewal_resumes_sync(harn
         assert_eq!(resumed.next_sync_at, Some(area.clock.now()));
         assert_eq!(
             area.store.sources_due(area.clock.now(), 5).await.unwrap(),
-            [source.id.clone()]
+            std::slice::from_ref(&source.id)
         );
         area.fetcher
             .push(Reply::Body(chunked(&films("Resumed", 1), 1024)));
