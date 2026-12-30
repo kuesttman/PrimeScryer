@@ -1,10 +1,12 @@
 //! Materializes operator review pages. The Drive boundary only exposes reads.
 
 use std::collections::{HashMap, HashSet};
+use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_disk::stored_paths::stored_path_to_path_buf;
 use scryer_domain::User;
 use scryer_google_drive::{DriveItem, DriveItemKind, FolderPage};
 use serde::{Deserialize, Serialize};
@@ -12,11 +14,13 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use unicode_normalization::UnicodeNormalization;
 
-use super::archive_scope::{CatalogPathMatch, DEFAULT_DISCARD_PATH, protect_catalog_source};
+use super::archive_scope::{
+    CatalogPathMatch, DEFAULT_DISCARD_PATH, file_under, folder_ancestry, protect_catalog_source,
+};
 use super::discard_path::{extend_folder_path, parse_discard_path, resolve_discard_path};
 use super::identification::{
-    ExistingPair, PlanDecision, PlanDestination, PlanDetails, PlanGroup, PlanRoute, check_group_id,
-    check_library_access, page, page_after, valid_md5,
+    ByteComparison, ExistingPair, PlanDecision, PlanDestination, PlanDetails, PlanGroup, PlanRoute,
+    check_group_id, check_library_access, compare_bytes, page, page_after, valid_md5,
 };
 use super::{INVENTORY_PAGE, InventoryList, InventorySnapshot, MAX_DEPTH, refusal};
 use crate::drive_connections::{DriveConnections, ports::DriveResult, refusal as drive_refusal};
@@ -133,6 +137,20 @@ pub struct Candidate {
     pub details: PlanDetails,
     pub before: Proof,
     pub retained: Option<Proof>,
+    pub title_folder_path: Option<String>,
+    pub catalog_pair_current: bool,
+}
+
+impl Candidate {
+    pub fn needs_catalog_survivor(&self) -> bool {
+        self.decision == PlanDecision::Keep
+            && self.reason == refusal::EVIDENCE_MISSING
+            && self
+                .details
+                .pair
+                .as_ref()
+                .is_some_and(|pair| pair.media_file_id.is_some() && pair.drive_file_id.is_none())
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -532,10 +550,7 @@ impl ExecutionReview {
             .store
             .catalog_path_matches(&context.inventory.source.drive_id, &inputs)
             .await?;
-        let reader = if candidates
-            .iter()
-            .any(|candidate| needs_drive(context, candidate))
-        {
+        let reader = if !inputs.is_empty() {
             Some(drive.review_reader(&context.inventory).await?)
         } else {
             None
@@ -945,10 +960,8 @@ fn archive_segments(context: &ReviewContext, candidate: &Candidate) -> Result<Ve
         .as_ref()
         .ok_or(Block(refusal::EVIDENCE_MISSING))?;
     let title: String = title.nfc().collect();
-    let valid =
-        |name: &str| !name.is_empty() && !matches!(name, "." | "..") && !name.contains(['/', '\0']);
-    if !valid(&title)
-        || !valid(&candidate.before.name)
+    if !valid_archive_name(&title)
+        || !valid_archive_name(&candidate.before.name)
         || title.eq_ignore_ascii_case(crate::library::recycle_bin::RECYCLE_DIR_NAME)
     {
         return Err(Block(refusal::EVIDENCE_MISSING));
@@ -957,9 +970,36 @@ fn archive_segments(context: &ReviewContext, candidate: &Candidate) -> Result<Ve
         .details
         .season
         .map_or_else(|| "Filme".into(), |n| format!("Temporada {n}"));
+    let title = catalog_title_folder(context, candidate)
+        .as_deref()
+        .and_then(Path::file_name)
+        .and_then(|name| name.to_str())
+        .filter(|name| valid_catalog_folder_name(name))
+        .map_or(title, str::to_owned);
     let mut segments = discard_segments(context)?;
     segments.extend([title, season]);
     Ok(segments)
+}
+
+fn valid_archive_name(name: &str) -> bool {
+    !name.is_empty() && !matches!(name, "." | "..") && !name.contains(['/', '\0'])
+}
+
+fn valid_catalog_folder_name(name: &str) -> bool {
+    valid_archive_name(name)
+        && !name.chars().any(char::is_control)
+        && !name.eq_ignore_ascii_case(crate::library::recycle_bin::RECYCLE_DIR_NAME)
+}
+
+fn catalog_title_folder(context: &ReviewContext, candidate: &Candidate) -> Option<PathBuf> {
+    let folder = stored_path_to_path_buf(candidate.title_folder_path.as_deref()?);
+    let (base, root) = context.archive_scope.as_ref()?.catalog_root(&folder)?;
+    let dedicated = folder.as_path() != base
+        && context
+            .routes
+            .iter()
+            .any(|route| route.selection.library_id == root.library_id);
+    dedicated.then_some(folder)
 }
 
 impl Snapshot {
@@ -1040,7 +1080,118 @@ fn archive_inputs<'a>(
 }
 
 fn needs_drive(context: &ReviewContext, candidate: &Candidate) -> bool {
+    if candidate.needs_catalog_survivor() {
+        return catalog_target(context, candidate).is_ok();
+    }
     candidate.decision == PlanDecision::Identical && archive_inputs(context, candidate).is_ok()
+}
+
+struct CatalogTarget<'a> {
+    folder_id: &'a str,
+    ancestry: &'a str,
+    components: Vec<String>,
+    season: Option<String>,
+}
+
+fn catalog_target<'a>(
+    context: &'a ReviewContext,
+    candidate: &Candidate,
+) -> Result<CatalogTarget<'a>, Block> {
+    let unproved = Block(refusal::EXEC_CATALOG_SURVIVOR_UNPROVED);
+    if !candidate.before.is_complete() || !candidate.catalog_pair_current {
+        return Err(unproved);
+    }
+    let binding_required = Block(refusal::EXEC_ROOT_BINDING_REQUIRED);
+    let scope = context.archive_scope.as_ref().ok_or(binding_required)?;
+    let pair = candidate.details.pair.as_ref().ok_or(unproved)?;
+    let path = stored_path_to_path_buf(&pair.path);
+    let (base, root) = scope.catalog_root(&path).ok_or(binding_required)?;
+    if root.outside_drive {
+        return Err(Block(refusal::EXEC_CROSS_DRIVE));
+    }
+    if !context
+        .routes
+        .iter()
+        .any(|route| route.selection.library_id == root.library_id)
+    {
+        return Err(binding_required);
+    }
+    let folder_id = root.folder_id.as_deref().ok_or(binding_required)?;
+    let ancestry = scope
+        .protected_folders
+        .get(folder_id)
+        .ok_or(binding_required)?;
+    let relative = path.strip_prefix(base).map_err(|_| unproved)?;
+    let components: Option<Vec<_>> = relative
+        .components()
+        .map(|component| match component {
+            Component::Normal(name) => name
+                .to_str()
+                .filter(|name| valid_archive_name(name))
+                .map(str::to_owned),
+            _ => None,
+        })
+        .collect();
+    let components = components
+        .filter(|parts| !parts.is_empty() && parts.len() <= MAX_DEPTH)
+        .ok_or(unproved)?;
+    let season = candidate.details.season.and_then(|_| {
+        let title = catalog_title_folder(context, candidate)?;
+        let mut inner = path.strip_prefix(title).ok()?.components();
+        let Component::Normal(name) = inner.next()? else {
+            return None;
+        };
+        inner.next()?;
+        name.to_str()
+            .filter(|name| valid_catalog_folder_name(name))
+            .map(str::to_owned)
+    });
+    Ok(CatalogTarget {
+        folder_id,
+        ancestry,
+        components,
+        season,
+    })
+}
+
+async fn catalog_survivor(
+    reads: &mut Reads<'_>,
+    target: &CatalogTarget<'_>,
+    before: &Proof,
+) -> Result<String, Block> {
+    let unproved = Block(refusal::EXEC_CATALOG_SURVIVOR_UNPROVED);
+    let chain = reads.chain(target.folder_id).await.map_err(|block| {
+        if Block::interrupts_page(block.0) {
+            block
+        } else {
+            Block(refusal::EXEC_ROOT_BINDING_REQUIRED)
+        }
+    })?;
+    if folder_ancestry(&chain) != target.ancestry {
+        return Err(Block(refusal::EXEC_ROOT_BINDING_REQUIRED));
+    }
+    let root = chain.first().ok_or(unproved)?;
+    let components: Vec<_> = target.components.iter().map(String::as_str).collect();
+    let file = file_under(reads, root, &components)
+        .await
+        .map_err(|block| block.for_execution(unproved.0))?
+        .ok_or(unproved)?;
+    let proof = Proof::from_item(&file, String::new());
+    if proof.id == before.id {
+        return Err(Block(refusal::PLAN_CATALOG_PATH));
+    }
+    match compare_bytes(
+        before.md5.as_deref(),
+        before.size,
+        proof.md5.as_deref(),
+        proof.size,
+    ) {
+        ByteComparison::Identical if proof.is_complete() => Ok(file.id),
+        ByteComparison::Different | ByteComparison::Conflict => {
+            Err(Block(refusal::PLAN_DIFFERENT_BYTES))
+        }
+        _ => Err(unproved),
+    }
 }
 
 async fn inspect(
@@ -1455,7 +1606,7 @@ pub(super) async fn archive_collision(
 
 async fn materialize(
     context: &ReviewContext,
-    reads: Option<&mut Reads<'_>>,
+    mut reads: Option<&mut Reads<'_>>,
     candidate: Candidate,
     catalog_matches: &[CatalogPathMatch],
     retry_unavailable: bool,
@@ -1463,41 +1614,52 @@ async fn materialize(
     let mut snapshot = Snapshot::new(&candidate);
     let mut destination_key = None;
     let (action, reason) = match candidate.decision {
-        PlanDecision::Keep | PlanDecision::AlreadyPresent => {
-            let catalog_unproved = candidate.reason == refusal::EVIDENCE_MISSING
-                && candidate.details.pair.as_ref().is_some_and(|pair| {
-                    pair.media_file_id.is_some() && pair.drive_file_id.is_none()
-                });
-            let reason = if catalog_unproved {
-                refusal::EXEC_CATALOG_SURVIVOR_UNPROVED.into()
-            } else {
-                candidate.reason
-            };
-            (Action::Keep, Some(reason))
-        }
-        PlanDecision::Identical => {
-            if let Ok(segments) = archive_segments(context, &candidate) {
-                snapshot.destination_path =
-                    Some(format!("{}/{}", segments.join("/"), candidate.before.name));
-            }
-            let result = match archive_inputs(context, &candidate) {
-                Err(block) => Err(block),
-                Ok((segments, survivor)) => match reads {
-                    Some(reads) => {
-                        inspect(
-                            reads,
-                            context,
-                            &candidate,
-                            &mut snapshot,
-                            &segments,
-                            survivor,
-                            catalog_matches,
-                        )
-                        .await
+        decision if decision == PlanDecision::Identical || candidate.needs_catalog_survivor() => {
+            let mut action = Action::Keep;
+            let result = async {
+                let (recovered_id, season) = if decision == PlanDecision::Keep {
+                    let target = catalog_target(context, &candidate)?;
+                    let reads = reads
+                        .as_deref_mut()
+                        .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
+                    let survivor = catalog_survivor(reads, &target, &candidate.before).await?;
+                    (Some(survivor), target.season)
+                } else {
+                    (None, None)
+                };
+                action = Action::ArchiveIdentical;
+                let segments = archive_segments(context, &candidate).map(|mut segments| {
+                    if let Some(season) = season
+                        && let Some(last) = segments.last_mut()
+                    {
+                        *last = season;
                     }
-                    None => Err(Block(refusal::EXEC_DRIVE_READ)),
-                },
-            };
+                    snapshot.destination_path =
+                        Some(format!("{}/{}", segments.join("/"), candidate.before.name));
+                    segments
+                });
+                let survivor = recovered_id
+                    .as_deref()
+                    .map_or_else(|| survivor_id(&candidate), Ok)?;
+                let segments = segments?;
+                if !candidate.before.is_complete() {
+                    return Err(Block(refusal::EVIDENCE_MISSING));
+                }
+                let reads = reads
+                    .as_deref_mut()
+                    .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
+                inspect(
+                    reads,
+                    context,
+                    &candidate,
+                    &mut snapshot,
+                    &segments,
+                    survivor,
+                    catalog_matches,
+                )
+                .await
+            }
+            .await;
             let reason = match result {
                 Ok(()) => {
                     destination_key = snapshot
@@ -1512,8 +1674,9 @@ async fn materialize(
                 Err(block) if Block::interrupts_page(block.0) => return Err(block),
                 Err(Block(code)) => Some(code.into()),
             };
-            (Action::ArchiveIdentical, reason)
+            (action, reason)
         }
+        PlanDecision::Keep | PlanDecision::AlreadyPresent => (Action::Keep, Some(candidate.reason)),
         _ => {
             let reason = match &snapshot.proposed {
                 Some(dest) if dest.drive_id != context.inventory.source.drive_id => {

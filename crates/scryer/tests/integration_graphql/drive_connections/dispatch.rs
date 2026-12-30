@@ -17,7 +17,9 @@ use scryer_application::drive_connections::ports::{
 use scryer_application::drive_connections::{
     DriveAccount, DriveAccountKind, DriveRoot, SecretText,
 };
-use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
+use scryer_application::intake::archive_scope::{
+    ArchiveRepository, LibraryDriveProof, SetLibraryDriveBinding,
+};
 use scryer_application::intake::execution::undo::{UndoRequest, UndoScope};
 use scryer_application::intake::execution::worker::{Binding, Change, Receipt};
 use scryer_application::intake::execution::{
@@ -58,6 +60,7 @@ struct Remote {
     generated: Mutex<Vec<String>>,
     writes: Mutex<Vec<String>>,
     changed_version: AtomicU64,
+    published_version: Option<AtomicU64>,
     rate_limit_source: AtomicBool,
     lose_folder_reply: AtomicBool,
     pause_at_proof: AtomicBool,
@@ -76,6 +79,22 @@ impl Remote {
             "title" if self.preexisting_archive_folders => ("Title", "discards".into(), 1, true),
             "season" if self.preexisting_archive_folders => ("Filme", "title".into(), 1, true),
             "retained" => ("Retained.mkv", "incoming".into(), 7, false),
+            "published" if self.published_version.is_some() => {
+                ("Published", "drive".into(), 1, true)
+            }
+            "published-season" if self.published_version.is_some() => {
+                ("Season 01", "published".into(), 1, true)
+            }
+            "published-neighbor" if self.published_version.is_some() => {
+                ("Neighbor.mkv", "published-season".into(), 7, false)
+            }
+            "published-copy" => {
+                let version = self.published_version.as_ref()?.load(Ordering::SeqCst);
+                if version == 0 {
+                    return None;
+                }
+                ("Episode.mkv", "published-season".into(), version, false)
+            }
             "incoming-neighbor" => ("Neighbor.mkv", "incoming".into(), 1, false),
             "archive-neighbor" => ("Other title", "discards".into(), 1, true),
             "changed" => (
@@ -140,6 +159,10 @@ async fn children(
         "title",
         "season",
         "retained",
+        "published",
+        "published-season",
+        "published-copy",
+        "published-neighbor",
         "incoming-neighbor",
         "archive-neighbor",
         "changed",
@@ -315,14 +338,18 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
-        Self::build(true).await
+        Self::build(true, false).await
     }
 
     async fn with_missing_archive_folders() -> Self {
-        Self::build(false).await
+        Self::build(false, false).await
     }
 
-    async fn build(preexisting_archive_folders: bool) -> Self {
+    async fn with_published_survivor() -> Self {
+        Self::build(true, true).await
+    }
+
+    async fn build(preexisting_archive_folders: bool, published_survivor: bool) -> Self {
         let ctx = TestContext::new().await;
         let actor = User::new_admin("dispatch-owner");
         ctx.users.create(actor.clone()).await.unwrap();
@@ -349,6 +376,7 @@ impl Fixture {
             generated: Mutex::default(),
             writes: Mutex::default(),
             changed_version: AtomicU64::new(7),
+            published_version: published_survivor.then(|| AtomicU64::new(7)),
             rate_limit_source: AtomicBool::new(false),
             lose_folder_reply: AtomicBool::new(false),
             pause_at_proof: AtomicBool::new(false),
@@ -430,6 +458,9 @@ impl Fixture {
             .set_write_access(&actor.id, ACCOUNT, 0, true)
             .await
             .unwrap();
+        let app = ctx
+            .app
+            .with_test_overrides(|builder| builder.with_drive_connections(drive.clone()));
 
         let connected = journal.archive_drive("drive").await.unwrap();
         let library = "series_default_library";
@@ -441,23 +472,56 @@ impl Fixture {
              VALUES ('dispatch-root', {}, '/fixture/dispatch-library', '/fixture/dispatch-library', {}, {}, {})",
             vec![text(library), SqlArg::Bool(false), at.clone(), at],
         ).await.unwrap();
+        if published_survivor {
+            SqlRuntime::execute_write(&datastore, "test_intake_dispatch_catalog_title",
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 VALUES ('dispatch-show', {}, 'dispatch-root', 'Fixture Show', 'series', '2026-01-01T00:00:00Z')",
+                vec![text(library)],
+            ).await.unwrap();
+            SqlRuntime::execute_write(&datastore, "test_intake_dispatch_catalog_files",
+                "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at) VALUES
+                 ('dispatch-episode', 'dispatch-show', '/fixture/dispatch-library/Season 01/Episode.mkv', 10, '2026-01-01T00:00:00Z'),
+                 ('dispatch-neighbor', 'dispatch-show', '/fixture/dispatch-library/Season 01/Neighbor.mkv', 10, '2026-01-01T00:00:00Z')",
+                vec![],
+            ).await.unwrap();
+        }
         let mut route_root = None;
         for root in journal.binding_page(&connected, "", 100).await.unwrap() {
             if root.root_id == "dispatch-root" {
                 route_root = Some((root.root_id.clone(), root.path.clone()));
             }
-            journal
-                .save_library_drive_binding(
-                    connected.clone(),
-                    root,
-                    LibraryDriveProof::OutsideDrive,
-                )
-                .await
-                .unwrap();
+            if published_survivor && root.root_id == "dispatch-root" {
+                let binding = app
+                    .set_intake_library_drive_binding(
+                        &actor,
+                        SetLibraryDriveBinding {
+                            drive_id: "drive".into(),
+                            root_id: root.root_id,
+                            folder_id: Some("published".into()),
+                            outside_drive: false,
+                            expected_version: root.version,
+                        },
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(binding.matched_sample_count, Some(2));
+            } else {
+                journal
+                    .save_library_drive_binding(
+                        connected.clone(),
+                        root,
+                        LibraryDriveProof::OutsideDrive,
+                    )
+                    .await
+                    .unwrap();
+            }
         }
         let (root_id, root_path) = route_root.expect("default series library root");
-        let scope = journal.archive_scope(&connected).await.unwrap();
+        let mut scope = journal.archive_scope(&connected).await.unwrap();
         assert!(scope.complete);
+        if !published_survivor {
+            scope.catalog_roots = None; // Approvals written before catalog survivor lookup.
+        }
         let source = InventorySource {
             folder_id: "incoming".into(),
             ..connected.inventory.source.clone()
@@ -557,11 +621,18 @@ impl Fixture {
             &leaf_key
         };
         folders.push(json!({"name": "Filme", "id": leaf_id}));
+        let survivor = if published_survivor {
+            json!({"id": "published-copy", "name": "Episode.mkv", "path": "Published/Season 01/Episode.mkv",
+                "parent_id": "published-season", "mime_type": "video/x-matroska", "version": "7",
+                "md5": MD5, "size": 10})
+        } else {
+            evidence("retained", "Retained.mkv", "Incoming/Retained.mkv")
+        };
         let file_intent = |id, name| {
             json!({
                 "group_version": 1, "snapshot": {
                     "format": 1, "before": evidence(id, name, name),
-                    "survivor": evidence("retained", "Retained.mkv", "Incoming/Retained.mkv"),
+                    "survivor": survivor,
                     "destination_path": format!("Downloads/Descartados/Title/Filme/{name}"),
                     "destination_anchor_id": "drive", "folders": folders,
                 }
@@ -578,9 +649,6 @@ impl Fixture {
                 vec![text(RUN), SqlArg::I64(index as i64 + 1), text(id), text(intent.to_string())],
             ).await.unwrap();
         }
-        let app = ctx
-            .app
-            .with_test_overrides(|builder| builder.with_drive_connections(drive.clone()));
         Self {
             _server: server,
             ctx,
@@ -759,6 +827,95 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
     })
     .await
     .expect("intake dispatch and inverse finish");
+}
+
+#[tokio::test]
+async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::with_published_survivor().await;
+        let survivor = fixture.remote.item("published-copy").unwrap();
+        fixture.step().await;
+        fixture.step().await;
+        let run = fixture.status(RUN).await;
+        assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
+        assert_eq!(*fixture.remote.source.lock().unwrap(), ("season".into(), 8));
+        assert_eq!(fixture.remote.item("published-copy").unwrap(), survivor);
+
+        let inverse = fixture
+            .drive
+            .intake_execution()
+            .unwrap()
+            .confirm_undo(
+                &fixture.app,
+                &fixture.actor,
+                UndoRequest {
+                    scope: UndoScope {
+                        run_id: RUN.into(),
+                        group_id: None,
+                    },
+                    expected_version: run.version,
+                    request_id: "undo-published-copy".into(),
+                },
+            )
+            .await
+            .unwrap();
+        fixture.step().await;
+        fixture.step().await;
+        fixture.step().await;
+        assert_eq!(fixture.status(&inverse.id).await.state, RunState::Done);
+        assert_eq!(
+            *fixture.remote.source.lock().unwrap(),
+            ("incoming".into(), 9)
+        );
+        assert_eq!(fixture.remote.item("published-copy").unwrap(), survivor);
+        assert_eq!(
+            *fixture.remote.writes.lock().unwrap(),
+            [
+                "PATCH /drive/v3/files/source",
+                "PATCH /drive/v3/files/source"
+            ]
+        );
+    })
+    .await
+    .expect("archival with a published survivor and undo finish");
+}
+
+#[tokio::test]
+async fn intake_dispatch_skips_when_the_approved_published_survivor_changes() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        for version in [8, 0] {
+            let fixture = Fixture::with_published_survivor().await;
+            fixture
+                .remote
+                .published_version
+                .as_ref()
+                .unwrap()
+                .store(version, Ordering::SeqCst);
+            fixture.step().await;
+            let effects = fixture
+                .remote
+                .journal
+                .effects(RUN, None, 0, 1)
+                .await
+                .unwrap();
+            assert_eq!(
+                effects[0].state,
+                EffectState::Skipped,
+                "survivor version {version}"
+            );
+            assert_eq!(
+                effects[0].reason.as_deref(),
+                Some(refusal::EXEC_SURVIVOR_UNPROVED)
+            );
+            assert_eq!(
+                *fixture.remote.source.lock().unwrap(),
+                ("incoming".into(), 7)
+            );
+            assert!(fixture.remote.writes.lock().unwrap().is_empty());
+        }
+    })
+    .await
+    .expect("stale and missing published survivors prevent moves");
 }
 
 #[tokio::test]

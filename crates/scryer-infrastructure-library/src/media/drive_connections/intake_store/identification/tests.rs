@@ -2386,6 +2386,10 @@ struct ExecutionReviewFixture {
 
 impl ExecutionReviewFixture {
     async fn new(harness: &Harness) -> Self {
+        Self::with_published_survivor(harness, false).await
+    }
+
+    async fn with_published_survivor(harness: &Harness, published: bool) -> Self {
         let store = Arc::new(IntakeStore::new(harness.datastore.clone()));
         let worker = ExecutionReview::new(store.clone());
         let remote = |id: &str, parent: &str, name: &str, folder: bool| {
@@ -2396,16 +2400,26 @@ impl ExecutionReviewFixture {
                 "version": "7", "size": "10", "md5Checksum": MD5_A
             })).unwrap()
         };
+        let mut files = vec![
+            remote("drive", "", "Shared", true),
+            remote("drive-root", "drive", "Downloads", true),
+            remote("entry", "drive-root", "Incoming", true),
+            remote("file-1", "entry", "Fixture 1.mkv", false),
+            remote("file-2", "entry", "Fixture 2.mkv", false),
+            remote("file-3", "entry", "Fixture 3.mkv", false),
+            remote("file-4", "entry", "Fixture 4.mkv", false),
+        ];
+        if published {
+            files.extend([
+                remote("published", "drive", "Published", true),
+                remote("show", "published", "Fixture Show (2020) [tmdbid-42]", true),
+                remote("season", "show", "Season 01", true),
+                remote("catalog-copy", "season", "Episode.mkv", false),
+                remote("catalog-neighbor", "season", "Neighbor.mkv", false),
+            ]);
+        }
         let gateway = Arc::new(ReviewDriveFixture {
-            files: vec![
-                remote("drive", "", "Shared", true),
-                remote("drive-root", "drive", "Downloads", true),
-                remote("entry", "drive-root", "Incoming", true),
-                remote("file-1", "entry", "Fixture 1.mkv", false),
-                remote("file-2", "entry", "Fixture 2.mkv", false),
-                remote("file-3", "entry", "Fixture 3.mkv", false),
-                remote("file-4", "entry", "Fixture 4.mkv", false),
-            ],
+            files,
             next_error: Mutex::new(None),
             outage: Default::default(),
             reads: Default::default(),
@@ -2784,11 +2798,150 @@ async fn postgres_intake_execution_review_repairs() {
 }
 
 on_both_engines_with_catalog!(
+    execution_review_archives_a_copy_of_a_published_catalog_file,
     execution_review_archives_with_a_cross_drive_publication,
     execution_review_persists_prefix_and_limits_item_attempts,
     execution_review_renews_both_deadlines_until_ready,
     execution_review_fails_on_drive_authentication,
 );
+
+async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &Harness) {
+    use scryer_application::intake::archive_scope::{
+        ArchiveRepository, LibraryDriveProof, ProvenFolder,
+    };
+    use scryer_application::intake::execution::{Approval, Mode, Repository, RunState};
+    use scryer_application::intake::execution_review::ReviewRepository;
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::with_published_survivor(harness, true).await;
+        let store = &*fixture.store;
+        let library = "series_default_library";
+        let root = "catalog-review-root";
+        let title = "published-show";
+        let folder = "/fixtures/review/Fixture Show (2020) [tmdbid-42]";
+        let path = format!("{folder}/Season 01/Episode.mkv");
+        let at = *fixture.clock.0.lock().unwrap();
+        harness.exec(
+            "INSERT INTO library_roots (id, library_id, path, normalized_path, is_default, created_at, updated_at)
+             VALUES ({}, {}, '/fixtures/review', '/fixtures/review', {}, {}, {})",
+            vec![text(root), text(library), SqlArg::Bool(false), store.time(at), store.time(at)],
+        ).await;
+        harness.exec(
+            "INSERT INTO titles (id, library_id, root_folder_id, name, facet, folder_path, created_at)
+             VALUES ({}, {}, {}, 'Fixture Show', 'series', {}, '2026-01-01T00:00:00Z')",
+            vec![text(title), text(library), text(root), text(folder)],
+        ).await;
+        harness.exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('catalog-row', {}, {}, 10, '2026-01-01T00:00:00Z')",
+            vec![text(title), text(&path)],
+        ).await;
+
+        let mut route = route_fixture();
+        route.selection.library_id = library.into();
+        route.selection.root_id = root.into();
+        route.root_path = "/fixtures/review".into();
+        route.drive_folder_id = "published".into();
+        let batch = identification_fixture_with_evidence(store, "published-copy", &[(Some(MD5_A), Some(10))], route).await;
+        let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
+        let file = store.observed(&work).await.unwrap().remove(0);
+        let mut planned = candidate(file, PlanGroup {
+            title_id: Some(title.into()),
+            ..collision_group("published-group", 1)
+        });
+        let dest = planned.details.destination.as_mut().unwrap();
+        dest.library_id = library.into();
+        dest.root_id = root.into();
+        dest.drive_folder_id = "published".into();
+        planned.details.title = Some("Fixture Show".into());
+        planned.catalog_pair = Some(CatalogPair { id: "catalog-row".into(), path: path.clone(), size: Some(10) });
+        store.save(&work, vec![planned]).await.unwrap();
+        let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
+        store.save(&work, vec![]).await.unwrap();
+        let planned = IdentificationRepository::items(store, &batch, "published-group", 0, 10).await.unwrap();
+        assert_eq!(planned[0].decision, PlanDecision::Keep);
+        assert_eq!(planned[0].reason, refusal::EVIDENCE_MISSING);
+
+        let now = Utc::now();
+        fixture.set_time(now);
+        let connected = store.archive_drive("drive").await.unwrap();
+        for other in store.binding_page(&connected, "", 100).await.unwrap() {
+            if other.root_id != root {
+                store.save_library_drive_binding(connected.clone(), other, LibraryDriveProof::OutsideDrive).await.unwrap();
+            }
+        }
+        let mut ancestry = blake3::Hasher::new();
+        for part in ["published", "Published", "drive", "Shared"] {
+            ancestry.update(&(part.len() as u64).to_le_bytes());
+            ancestry.update(part.as_bytes());
+        }
+        let ancestry = ancestry.finalize().to_hex().to_string();
+        let binding = |sparse_count: Option<i64>| LibraryDriveProof::Folder(ProvenFolder {
+            id: "published".into(),
+            ancestry: ancestry.clone(),
+            sparse_count,
+            matched_sample_count: sparse_count.is_none().then_some(2),
+        });
+        for (name, proof, expected_reason) in [
+            ("missing", None, Some(refusal::EXEC_ROOT_BINDING_REQUIRED)),
+            ("protection-only", Some(binding(Some(1))), Some(refusal::EXEC_ROOT_BINDING_REQUIRED)),
+            ("expired", None, Some(refusal::EXEC_ROOT_BINDING_REQUIRED)),
+            ("outside", Some(LibraryDriveProof::OutsideDrive), Some(refusal::EXEC_CROSS_DRIVE)),
+            ("folder", Some(binding(None)), None),
+        ] {
+            if name == "expired" {
+                harness.exec(
+                    "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                     VALUES ('catalog-neighbor', {}, {}, 10, '2026-01-01T00:00:00Z')",
+                    vec![text(title), text(format!("{folder}/Season 01/Neighbor.mkv"))],
+                ).await;
+                assert!(!store.library_drive_binding(&connected, root).await.unwrap().verified);
+            }
+            if let Some(proof) = proof {
+                let current = store.library_drive_binding(&connected, root).await.unwrap();
+                store.save_library_drive_binding(connected.clone(), current, proof).await.unwrap();
+            }
+            let review = fixture.start(&batch, name, now).await;
+            assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+            assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+            let groups = ReviewRepository::groups(store, &review.id, 0, 10).await.unwrap();
+            let group = &groups[0];
+            let rows = ReviewRepository::items(store, &review.id, &group.id, 0, 10).await.unwrap();
+            let row = &rows[0];
+            assert_eq!(row.reason.as_deref(), expected_reason, "{name}");
+            assert_eq!(group.eligible, expected_reason.is_none(), "{name}");
+            if expected_reason.is_some() {
+                assert_eq!(row.action, Action::Keep, "{name}");
+                continue;
+            }
+            assert_eq!(row.action, Action::ArchiveIdentical);
+            assert_eq!(ReviewRepository::counts(store, &review.id).await.unwrap(),
+                [(Action::Keep, 0), (Action::ArchiveIdentical, 1), (Action::Publish, 0)]);
+            let survivor = row.snapshot.survivor.as_ref().unwrap();
+            assert_eq!(survivor.id, "catalog-copy");
+            assert_eq!(survivor.version.as_deref(), Some("7"));
+            assert_eq!(row.snapshot.destination_path.as_deref(), Some("Downloads/Descartados/Fixture Show (2020) [tmdbid-42]/Season 01/Fixture 1.mkv"));
+            let selected = ReviewRepository::select(store, "owner", &review.id, 1, Selection::AllEligible, true, now).await.unwrap();
+            let totals = ReviewRepository::selection_totals(store, &review.id, selected.selection_version, true, true).await.unwrap().unwrap();
+            assert_eq!(totals.file_count, 1);
+            let approval = Approval {
+                preview_id: review.id,
+                expected_plan_version: 1,
+                expected_selection_version: selected.selection_version,
+                mode: Mode::Selected,
+                request_id: "catalog-duplicate-approval".into(),
+            };
+            let run = store.seal("owner", &approval, &[library.into()], now).await.unwrap();
+            let run = store.copy_page("owner", &run.id, now).await.unwrap();
+            assert_eq!(run.state, RunState::Approved);
+            let effects = store.effects(&run.id, None, 0, 10).await.unwrap();
+            let file_effect = effects.iter().find(|row| !row.intent.create_folder).unwrap();
+            assert_eq!(file_effect.intent.snapshot.before.id, "file-1");
+            assert_eq!(file_effect.intent.snapshot.survivor.as_ref().unwrap().id, "catalog-copy");
+        }
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+    }).await.expect("catalog survivor review finishes");
+}
 
 async fn execution_review_archives_with_a_cross_drive_publication(harness: &Harness) {
     tokio::time::timeout(std::time::Duration::from_secs(60), async {

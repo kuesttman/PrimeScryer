@@ -181,6 +181,7 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
             complete: true,
             sparse_reproof_required: false,
             protected_folders: [(proved.id, proved.ancestry)].into(),
+            catalog_roots: None,
             discard: Default::default(),
         };
         verify_live_folders(&drive, "drive", &scope).await.unwrap();
@@ -237,6 +238,7 @@ fn catalog_path_may_only_match_the_proved_survivor() {
         complete: true,
         sparse_reproof_required: false,
         protected_folders: [("bound-root".into(), "proof".into())].into(),
+        catalog_roots: None,
         discard: Default::default(),
     };
     let same_path = CatalogPathMatch {
@@ -417,6 +419,7 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
                 complete: true,
                 sparse_reproof_required: false,
                 protected_folders: Default::default(),
+                catalog_roots: None,
                 discard: DiscardPath::default(),
             }),
         };
@@ -685,6 +688,8 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
                 ..Default::default()
             },
             retained: Some(Proof::from_item(&drive.files[4], "B.mkv".into())),
+            title_folder_path: None,
+            catalog_pair_current: false,
         };
         async fn review(
             drive: &FakeDrive,
@@ -840,6 +845,7 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
             complete: true,
             sparse_reproof_required: false,
             protected_folders: [("published".into(), "fixture".into())].into(),
+            catalog_roots: None,
             discard: Default::default(),
         });
         let copy = review(&drive, &published_context, &candidate)
@@ -879,6 +885,245 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
     })
     .await
     .expect("review reads complete");
+}
+
+const CATALOG_TITLE: &str = "Fixture Show (2020) [tmdbid-42]";
+const CATALOG_SEASON: &str = "Season 01";
+
+fn catalog_review_fixture() -> (FakeDrive, ReviewContext) {
+    let drive = FakeDrive {
+        files: vec![
+            item("drive", "", "Shared", true),
+            item("downloads", "drive", "Downloads", true),
+            item("entry", "downloads", "Incoming", true),
+            item("archive", "downloads", "Descartados", true),
+            item("archive-title", "archive", CATALOG_TITLE, true),
+            item("archive-season", "archive-title", CATALOG_SEASON, true),
+            item("published", "drive", "Published", true),
+            item("published-title", "published", CATALOG_TITLE, true),
+            item("published-season", "published-title", CATALOG_SEASON, true),
+        ],
+        calls: Default::default(),
+        item_error: None,
+        list_error: None,
+        long_listing: false,
+    };
+    let ancestry = folder_ancestry(&[drive.files[6].clone(), drive.files[0].clone()]);
+    let context = ReviewContext {
+        format: 1,
+        inventory: InventorySnapshot {
+            source: super::super::InventorySource {
+                drive_id: "drive".into(),
+                root_id: "downloads".into(),
+                folder_id: "entry".into(),
+                folder_name: None,
+                folder_path: None,
+            },
+            account_id: "account".into(),
+            credential_revision: 1,
+            rules: vec![],
+        },
+        routes: vec![serde_json::from_value(serde_json::json!({
+            "selection": {"kind": "Series", "library_id": "library", "root_id": "root", "drive_id": "drive"},
+            "root_path": "/media/shows", "drive_folder_id": "published",
+            "naming": {"template": "{title}", "folder_template": "{title}",
+                "season_template": "Season {season}", "specials_template": "Specials",
+                "colon_replacement": "remove", "missing_metadata": "skip"},
+        })).unwrap()],
+        archive_scope: Some(super::super::archive_scope::ArchiveScope {
+            fingerprint: "fixture".into(),
+            complete: true,
+            sparse_reproof_required: false,
+            protected_folders: [("published".into(), ancestry)].into(),
+            catalog_roots: Some([("/media/shows".into(), super::super::archive_scope::CatalogRoot {
+                library_id: "library".into(),
+                folder_id: Some("published".into()),
+                outside_drive: false,
+            })].into()),
+            discard: Default::default(),
+        }),
+    };
+    (drive, context)
+}
+
+fn catalog_candidate(drive: &mut FakeDrive, sequence: i64) -> Candidate {
+    let origin_name = format!("Copy-{sequence}.mkv");
+    let catalog_name = format!("Episode-{sequence}.mkv");
+    let before = item(&format!("copy-{sequence}"), "entry", &origin_name, false);
+    drive.files.push(before.clone());
+    drive.files.push(item(
+        &format!("episode-{sequence}"),
+        "published-season",
+        &catalog_name,
+        false,
+    ));
+    Candidate {
+        group: PlanGroup {
+            id: format!("group-{sequence}"),
+            sequence,
+            version: 1,
+            label: "Fixture Show".into(),
+            title_id: Some("fixture-show".into()),
+        },
+        sequence,
+        decision: PlanDecision::Keep,
+        reason: refusal::EVIDENCE_MISSING.into(),
+        details: PlanDetails {
+            title: Some("Fixture Show".into()),
+            season: Some(1),
+            pair: Some(ExistingPair {
+                media_file_id: Some(format!("catalog-{sequence}")),
+                drive_file_id: None,
+                path: format!("/media/shows/{CATALOG_TITLE}/{CATALOG_SEASON}/{catalog_name}"),
+            }),
+            ..Default::default()
+        },
+        before: Proof::from_item(&before, origin_name),
+        retained: None,
+        title_folder_path: Some(format!("/media/shows/{CATALOG_TITLE}")),
+        catalog_pair_current: true,
+    }
+}
+
+#[tokio::test]
+async fn catalog_survivors_share_one_season_listing_for_two_hundred_files() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut drive, context) = catalog_review_fixture();
+        let candidates: Vec<_> = (1..=200)
+            .map(|sequence| catalog_candidate(&mut drive, sequence))
+            .collect();
+        let mut reads = Reads::new(&drive, "drive");
+        for candidate in candidates {
+            let sequence = candidate.sequence;
+            let (_, row, key) = materialize(&context, Some(&mut reads), candidate, &[], true)
+                .await
+                .unwrap();
+            assert_eq!(row.action, Action::ArchiveIdentical);
+            assert_eq!(row.reason, None);
+            assert!(key.is_some());
+            let retained = row.snapshot.survivor.unwrap();
+            assert_eq!(retained.id, format!("episode-{sequence}"));
+            assert_eq!(
+                retained.path,
+                format!("Published/{CATALOG_TITLE}/{CATALOG_SEASON}/Episode-{sequence}.mkv")
+            );
+            assert_eq!(retained.version.as_deref(), Some("7"));
+        }
+        let calls = drive.calls.lock().unwrap();
+        for folder in ["published", "published-title", "published-season"] {
+            let listings = calls
+                .iter()
+                .filter(|(method, id)| *method == "LIST" && id.as_str() == folder)
+                .count();
+            assert_eq!(listings, 1, "{folder}");
+        }
+    })
+    .await
+    .expect("one page of catalog comparisons finishes");
+}
+
+#[tokio::test]
+async fn catalog_survivor_requires_unique_current_equal_evidence() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        for (case, reason) in [
+            ("md5", refusal::PLAN_DIFFERENT_BYTES),
+            ("size", refusal::PLAN_DIFFERENT_BYTES),
+            ("missing", refusal::EXEC_CATALOG_SURVIVOR_UNPROVED),
+            ("homonym", refusal::PLAN_DESTINATION_CONFLICT),
+            ("other-drive", refusal::EXEC_DRIVE_READ),
+            ("moved-root", refusal::EXEC_ROOT_BINDING_REQUIRED),
+            ("catalog-changed", refusal::EXEC_CATALOG_SURVIVOR_UNPROVED),
+        ] {
+            let (mut drive, context) = catalog_review_fixture();
+            let mut candidate = catalog_candidate(&mut drive, 1);
+            match case {
+                "md5" => drive.files.last_mut().unwrap().md5 = Some("f".repeat(32)),
+                "size" => drive.files.last_mut().unwrap().size = Some(11),
+                "missing" => {
+                    drive.files.pop();
+                }
+                "homonym" => {
+                    drive
+                        .files
+                        .push(item("homonym", "published-season", "Episode-1.mkv", false))
+                }
+                "other-drive" => {
+                    drive.files.last_mut().unwrap().drive_id = Some("different-drive".into());
+                }
+                "moved-root" => drive.files[6].name = "Renamed".into(),
+                "catalog-changed" => candidate.catalog_pair_current = false,
+                _ => unreachable!(),
+            }
+            let mut reads = Reads::new(&drive, "drive");
+            let (_, row, key) = materialize(&context, Some(&mut reads), candidate, &[], true)
+                .await
+                .unwrap();
+            assert_eq!(row.action, Action::Keep, "{case}");
+            assert_eq!(row.reason.as_deref(), Some(reason), "{case}");
+            assert!(row.snapshot.survivor.is_none());
+            assert!(key.is_none());
+        }
+    })
+    .await
+    .expect("catalog survivor refusal cases finish");
+}
+
+#[tokio::test]
+async fn archived_catalog_copy_rechecks_survivor_and_falls_back_without_title_folder() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut drive, context) = catalog_review_fixture();
+        let candidate = catalog_candidate(&mut drive, 1);
+        let (_, row, _) = materialize(
+            &context,
+            Some(&mut Reads::new(&drive, "drive")),
+            candidate,
+            &[],
+            true,
+        )
+        .await
+        .unwrap();
+        let protected = ["published".into()];
+        let (_, destination) =
+            archive_preflight(&drive, &context, &row.snapshot, &protected, &[], &[])
+                .await
+                .unwrap();
+        assert_eq!(destination.parent.id, "archive-season");
+
+        drive.files.last_mut().unwrap().version = Some(8);
+        assert_eq!(
+            archive_preflight(&drive, &context, &row.snapshot, &protected, &[], &[])
+                .await
+                .err(),
+            Some(refusal::EXEC_SURVIVOR_UNPROVED)
+        );
+        drive.files.pop();
+        assert_eq!(
+            archive_preflight(&drive, &context, &row.snapshot, &protected, &[], &[])
+                .await
+                .err(),
+            Some(refusal::EXEC_SURVIVOR_UNPROVED)
+        );
+
+        let mut candidate = catalog_candidate(&mut drive, 2);
+        candidate.title_folder_path = None;
+        let (_, row, _) = materialize(
+            &context,
+            Some(&mut Reads::new(&drive, "drive")),
+            candidate,
+            &[],
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(row.action, Action::ArchiveIdentical);
+        assert_eq!(row.reason, None);
+        assert_eq!(
+            row.snapshot.destination_path.as_deref(),
+            Some("Downloads/Descartados/Fixture Show/Temporada 1/Copy-2.mkv")
+        );
+    })
+    .await
+    .expect("frozen catalog survivor is checked at preflight");
 }
 
 #[test]

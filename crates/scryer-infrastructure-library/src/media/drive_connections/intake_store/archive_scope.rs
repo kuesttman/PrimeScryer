@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use scryer_application::drive_connections::refusal as drive_refusal;
 use scryer_application::intake::InventorySource;
 use scryer_application::intake::archive_scope::{
-    ArchiveDrive, ArchiveRepository, ArchiveScope, CatalogPathMatch, CatalogSample, DiscardPath,
-    LibraryDriveBinding, LibraryDriveBindingSummary, LibraryDriveProof,
+    ArchiveDrive, ArchiveRepository, ArchiveScope, CatalogPathMatch, CatalogRoot, CatalogSample,
+    DiscardPath, LibraryDriveBinding, LibraryDriveBindingSummary, LibraryDriveProof,
 };
 
 use scryer_application::intake::execution_review::Proof;
@@ -186,6 +186,7 @@ pub(super) async fn snapshot(
     let mut cursor = String::new();
     let mut fingerprint = blake3::Hasher::new();
     let mut protected_folders = std::collections::BTreeMap::new();
+    let mut catalog_roots = std::collections::BTreeMap::new();
     let mut complete = true;
     let mut sparse_reproof_required = false;
     add_field(&mut fingerprint, &drive.scope_id);
@@ -209,16 +210,31 @@ pub(super) async fn snapshot(
             complete &= root.verified;
             sparse_reproof_required |= root.sparse_count.is_some() && !root.verified;
             cursor = root.root_id;
+            let mut catalog_folder = None;
+            let outside_drive = root.verified && root.folder_id.is_none();
             if let Some(id) = root.folder_id.filter(|_| root.verified) {
                 if let Some(ancestry) = row.opt_text("folder_proof")? {
-                    let previous = protected_folders.insert(id, ancestry.clone());
+                    let previous = protected_folders.insert(id.clone(), ancestry.clone());
                     complete &= previous
                         .as_deref()
                         .is_none_or(|proof| proof == ancestry.as_str());
+                    if root.sparse_count.is_none() {
+                        catalog_folder = Some(id);
+                    }
                 } else {
                     complete = false;
                 }
             }
+            let path = root.path.trim_end_matches('/');
+            let path = if path.is_empty() { &root.path } else { path };
+            catalog_roots.insert(
+                path.to_owned(),
+                CatalogRoot {
+                    library_id: root.library_id,
+                    folder_id: catalog_folder,
+                    outside_drive,
+                },
+            );
         }
         if page_complete {
             break;
@@ -229,6 +245,7 @@ pub(super) async fn snapshot(
         complete,
         sparse_reproof_required,
         protected_folders,
+        catalog_roots: Some(catalog_roots),
         discard: drive.discard.clone(),
     })
 }

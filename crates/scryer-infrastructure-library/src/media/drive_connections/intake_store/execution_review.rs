@@ -77,7 +77,13 @@ async fn binding_current(mut exec: SqlExec<'_, '_>, context: &ReviewContext) -> 
     let Some(approved) = &context.archive_scope else {
         return Ok(false);
     };
-    Ok(archive_scope::snapshot(exec, &drive).await? == *approved)
+    let mut current = archive_scope::snapshot(exec, &drive).await?;
+    // Older approvals already froze an exact Drive survivor and destination.
+    // Compare their original binding evidence without requiring the new lookup index.
+    if approved.catalog_roots.is_none() {
+        current.catalog_roots = None;
+    }
+    Ok(current == *approved)
 }
 
 fn matches_drive(
@@ -326,13 +332,16 @@ impl ReviewRepository for IntakeStore {
             "SELECT d.sequence, d.decision, d.reason, d.details, g.id AS group_id,
                 g.sequence AS group_sequence, g.version, g.label, g.title_id, i.drive_file_id,
                 i.name_json, i.path, i.drive_parent_id, i.drive_mime_type, i.drive_version,
-                i.md5, i.size_bytes
+                i.md5, i.size_bytes, t.folder_path AS title_folder_path
              FROM ps_intake_plan_items d
              JOIN ps_intake_groups g ON g.batch_id = d.batch_id AND g.id = d.group_id
              JOIN ps_intake_items i ON i.batch_id = d.batch_id AND i.sequence = d.sequence
+             LEFT JOIN titles t ON t.id = g.title_id
+                AND (d.decision = 'IDENTICAL' OR (d.decision = 'KEEP' AND d.reason = {}))
              WHERE d.batch_id = {} AND d.sequence > {}
              ORDER BY d.sequence LIMIT {}",
             &[
+                text(refusal::EVIDENCE_MISSING),
                 text(&work.review.batch),
                 SqlArg::I64(work.cursor),
                 SqlArg::I64(INVENTORY_PAGE.into()),
@@ -356,10 +365,52 @@ impl ReviewRepository for IntakeStore {
                 details: deserialize(row, "details")?,
                 retained: None,
                 before: proof,
+                title_folder_path: row.opt_text("title_folder_path")?,
+                catalog_pair_current: false,
             })
         })
         .collect::<AppResult<Vec<_>>>()
         .map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))?;
+
+        // The plan may predate a catalog update. Check the known media IDs
+        // together, using the media_files primary key for this bounded page.
+        let catalog_ids: HashSet<_> = candidates
+            .iter()
+            .filter(|row| row.needs_catalog_survivor())
+            .filter_map(|row| row.details.pair.as_ref()?.media_file_id.clone())
+            .collect();
+        if !catalog_ids.is_empty() {
+            let args: Vec<_> = catalog_ids.iter().map(text).collect();
+            let catalog = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT id, title_id, file_path FROM media_files WHERE id IN ({})",
+                    placeholders(args.len())
+                ),
+                &args,
+            )
+            .await?
+            .iter()
+            .map(|row| {
+                Ok((
+                    row.text("id")?,
+                    (row.text("title_id")?, row.text("file_path")?),
+                ))
+            })
+            .collect::<AppResult<HashMap<_, _>>>()?;
+            for candidate in candidates
+                .iter_mut()
+                .filter(|row| row.needs_catalog_survivor())
+            {
+                candidate.catalog_pair_current =
+                    candidate.details.pair.as_ref().is_some_and(|pair| {
+                        let current = pair.media_file_id.as_ref().and_then(|id| catalog.get(id));
+                        current.is_some_and(|(title, path)| {
+                            pair.path == *path && candidate.group.title_id.as_ref() == Some(title)
+                        })
+                    });
+            }
+        }
 
         let survivor_id = |row: &Candidate| {
             row.details
