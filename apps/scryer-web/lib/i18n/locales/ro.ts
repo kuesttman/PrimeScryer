@@ -17783,12 +17783,19 @@ const ro: LocaleDictionary = {
     "Aprobă grupurile selectate. Nu se șterge nimic, iar mutările se pot anula din istoric.",
   "intake.archive.cancelHelp":
     "Oprește mutările noi. Mutările deja cerute vor fi verificate pe Drive.",
+  "intake.archive.approvalTotals":
+    "{{count}} fișiere, {{size}}, către {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} din {{total}} acțiuni confirmate",
+  "intake.archive.confirmedBytes": "{{confirmed}} din {{total}} confirmate",
+  "intake.archive.bindingReadiness": "{{ready}} din {{total}} dosare pregătite",
+  "intake.archive.outsideSparse": "În afara acestei unități (eșantion limitat)",
+  "intake.archive.outsideSparseHelp":
+    "Catalogul nu conține fișiere în acest dosar sau conține un singur fișier care nu a fost găsit pe această unitate. Verifică din nou dosarul dacă se schimbă catalogul.",
+  "intake.archive.matchedSample":
+    "Fișiere din eșantion care corespund · {{count}}",
   "intake.archive.closeHelp":
-    "Închide execuția și păstrează istoricul. Fișierul modificat rămâne unde este.",
-  "intake.archive.destination": "Destinație: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Numărul de fișiere și dimensiunea totală a selecției nu sunt disponibile în această revizuire.",
-  "intake.archive.pageCounts": "Totaluri pentru această pagină",
+    "Fișierul modificat va rămâne unde este. Dacă închizi execuția, nu vei mai putea anula modificările pentru celelalte elemente din același grup.",
   "intake.archive.plannedAfter": "Destinație planificată: {{value}}",
   "intake.archive.recorded": "Acțiuni înregistrate: {{count}}",
   "intake.archive.sample":

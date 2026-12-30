@@ -17491,12 +17491,18 @@ const hu: LocaleDictionary = {
     "Hagyja jóvá a kijelölt csoportokat. Semmi sem törlődik, az áthelyezések az előzményekből visszavonhatók.",
   "intake.archive.cancelHelp":
     "Leállítja az új áthelyezéseket. A már elküldött áthelyezéseket a Drive-on ellenőrizzük.",
+  "intake.archive.approvalTotals":
+    "{{count}} fájl, {{size}}, a(z) {{path}} mappába",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} / {{total}} művelet megerősítve",
+  "intake.archive.confirmedBytes": "{{confirmed}} / {{total}} megerősítve",
+  "intake.archive.bindingReadiness": "{{ready}} / {{total}} mappa kész",
+  "intake.archive.outsideSparse": "Ezen a meghajtón kívül (korlátozott minta)",
+  "intake.archive.outsideSparseHelp":
+    "A katalógusban ehhez a mappához nincs fájl, vagy csak egy van, amely nem található ezen a meghajtón. A katalógus változásakor ellenőrizze újra a mappát.",
+  "intake.archive.matchedSample": "Egyező fájlok a mintában · {{count}}",
   "intake.archive.closeHelp":
-    "Lezárja a futtatást és megőrzi az előzményeket. A módosult fájl a helyén marad.",
-  "intake.archive.destination": "Cél: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Ebben az ellenőrzésben nem érhető el a kijelölt fájlok száma és összmérete.",
-  "intake.archive.pageCounts": "Darabszám ezen az oldalon",
+    "A módosult fájl a helyén marad. A futás lezárása után a csoport többi elemén végzett módosítások nem vonhatók vissza.",
   "intake.archive.plannedAfter": "Tervezett cél: {{value}}",
   "intake.archive.recorded": "Rögzített műveletek: {{count}}",
   "intake.archive.sample": "A minta {{total}} fájljából {{matched}} egyezett.",

@@ -5,7 +5,7 @@ import {
   createExecutionAttempts,
   executionControls,
   executionLocations,
-  executionPageCounts,
+  executionProgress,
   shouldPollRun,
   undoLocations,
   type ExecutionRun,
@@ -92,21 +92,21 @@ test("only active execution states schedule a refresh", () => {
   }
 });
 
-test("counts row states independently within the current page", () => {
+test("progress uses every reported state and only credits confirmed actions", () => {
   assert.deepEqual(
-    executionPageCounts([
-      { state: "SKIPPED" },
-      { state: "ARMED" },
-      { state: "SKIPPED" },
-      { state: "SENT_UNPROVED" },
+    executionProgress([
+      { state: "DRIVE_CONFIRMED", count: 150 },
+      { state: "DIVERGED", count: 1 },
+      { state: "SKIPPED", count: 19 },
+      { state: "PENDING", count: 30 },
     ]),
-    new Map([
-      ["SKIPPED", 2],
-      ["ARMED", 1],
-      ["SENT_UNPROVED", 1],
-    ]),
+    { confirmed: 150, total: 200, percent: 75 },
   );
-  assert.equal(executionPageCounts([]).size, 0);
+  assert.deepEqual(executionProgress([]), {
+    confirmed: 0,
+    total: 0,
+    percent: 0,
+  });
 });
 
 test("distinguishes the proposed destination from observed proof", () => {

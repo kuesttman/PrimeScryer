@@ -41,6 +41,34 @@ test("the Intake documents cover the archive and undo workflow", () => {
   }
 });
 
+test("archive screens request whole-review, whole-run and per-drive totals", () => {
+  for (const [document, expected] of [
+    [
+      intake.intakeExecutionPreviewQuery,
+      /selectionTotals\s*\{\s*fileCount\s+totalBytes/,
+    ],
+    [
+      intake.setIntakeExecutionSelectionMutation,
+      /selectionTotals\s*\{\s*fileCount\s+totalBytes/,
+    ],
+    [
+      intake.intakeExecutionQuery,
+      /progress\s*\{\s*counts\s*\{\s*state\s+count/,
+    ],
+    [
+      intake.intakeExecutionHistoryQuery,
+      /progress\s*\{\s*counts\s*\{\s*state\s+count/,
+    ],
+    [
+      intake.intakeLibraryDriveBindingSummaryQuery,
+      /summary\s*\{\s*total\s+ready\s+pending/,
+    ],
+    [intake.intakeLibraryDriveBindingsQuery, /matchedSampleCount/],
+  ] as const) {
+    assert.match(document, expected);
+  }
+});
+
 for (const [name, source] of Object.entries(intake)) {
   test(`${name} validates against the Intake schema`, () => {
     assert.deepEqual(

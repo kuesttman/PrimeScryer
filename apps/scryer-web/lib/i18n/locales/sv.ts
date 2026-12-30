@@ -17496,12 +17496,17 @@ const sv: LocaleDictionary = {
     "Godkänn de valda grupperna. Ingenting raderas och du kan ångra flyttarna från historiken.",
   "intake.archive.cancelHelp":
     "Stoppar nya flyttar. Redan skickade flyttar kontrolleras på Drive.",
+  "intake.archive.approvalTotals": "{{count}} filer, {{size}}, till {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} av {{total}} åtgärder bekräftade",
+  "intake.archive.confirmedBytes": "{{confirmed}} av {{total}} bekräftade",
+  "intake.archive.bindingReadiness": "{{ready}} av {{total}} mappar klara",
+  "intake.archive.outsideSparse": "Utanför den här enheten (begränsat urval)",
+  "intake.archive.outsideSparseHelp":
+    "Katalogen har inga filer i den här mappen eller bara en fil som inte hittades på enheten. Kontrollera mappen igen om katalogen ändras.",
+  "intake.archive.matchedSample": "Matchande filer i urvalet · {{count}}",
   "intake.archive.closeHelp":
-    "Avslutar körningen och sparar historiken. Den ändrade filen blir kvar där den är.",
-  "intake.archive.destination": "Mål: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Antal filer och total storlek för urvalet är inte tillgängliga i den här granskningen.",
-  "intake.archive.pageCounts": "Antal på denna sida",
+    "Den ändrade filen ligger kvar där den är. Om du avslutar körningen kan du inte ångra ändringarna för de andra objekten i samma grupp.",
   "intake.archive.plannedAfter": "Planerat mål: {{value}}",
   "intake.archive.recorded": "Registrerade åtgärder: {{count}}",
   "intake.archive.sample":

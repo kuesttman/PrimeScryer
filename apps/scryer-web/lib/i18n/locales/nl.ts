@@ -17540,12 +17540,19 @@ const nl: LocaleDictionary = {
     "Keur de geselecteerde groepen goed. Er wordt niets verwijderd en je kunt verplaatsingen ongedaan maken via de geschiedenis.",
   "intake.archive.cancelHelp":
     "Stopt nieuwe verplaatsingen. Al verstuurde verplaatsingen worden op Drive gecontroleerd.",
+  "intake.archive.approvalTotals":
+    "{{count}} bestanden, {{size}}, naar {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} van {{total}} acties bevestigd",
+  "intake.archive.confirmedBytes": "{{confirmed}} van {{total}} bevestigd",
+  "intake.archive.bindingReadiness": "{{ready}} van {{total}} mappen gereed",
+  "intake.archive.outsideSparse": "Buiten deze schijf (beperkte steekproef)",
+  "intake.archive.outsideSparseHelp":
+    "De catalogus bevat in deze map geen bestanden of slechts één bestand dat op deze schijf niet is gevonden. Controleer de map opnieuw als de catalogus verandert.",
+  "intake.archive.matchedSample":
+    "Overeenkomende bestanden in de steekproef · {{count}}",
   "intake.archive.closeHelp":
-    "Sluit de uitvoering en bewaart de geschiedenis. Het gewijzigde bestand blijft waar het is.",
-  "intake.archive.destination": "Bestemming: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Het aantal bestanden en de totale grootte van de selectie zijn in deze beoordeling niet beschikbaar.",
-  "intake.archive.pageCounts": "Aantallen op deze pagina",
+    "Het gewijzigde bestand blijft op zijn huidige plek. Als je de uitvoering afsluit, kun je de wijzigingen aan de andere items in dezelfde groep niet meer ongedaan maken.",
   "intake.archive.plannedAfter": "Geplande bestemming: {{value}}",
   "intake.archive.recorded": "Vastgelegde acties: {{count}}",
   "intake.archive.sample":

@@ -17481,12 +17481,17 @@ const uk: LocaleDictionary = {
     "Схваліть вибрані групи. Нічого не буде видалено, а переміщення можна скасувати з історії.",
   "intake.archive.cancelHelp":
     "Зупиняє нові переміщення. Уже надіслані переміщення буде перевірено на Диску.",
+  "intake.archive.approvalTotals": "Файли ({{count}}), {{size}}, до {{path}}",
+  "intake.archive.confirmedProgress":
+    "Підтверджено дій · {{confirmed}} із {{total}}",
+  "intake.archive.confirmedBytes": "Підтверджено {{confirmed}} із {{total}}",
+  "intake.archive.bindingReadiness": "Готово папок · {{ready}} із {{total}}",
+  "intake.archive.outsideSparse": "Поза цим диском (обмежена вибірка)",
+  "intake.archive.outsideSparseHelp":
+    "У каталозі в цій папці немає файлів або є лише один файл, якого не знайдено на цьому диску. Якщо каталог зміниться, перевірте папку знову.",
+  "intake.archive.matchedSample": "Зіставлені файли у вибірці · {{count}}",
   "intake.archive.closeHelp":
-    "Завершує виконання і зберігає історію. Змінений файл залишиться на місці.",
-  "intake.archive.destination": "Призначення: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Кількість і загальний розмір вибраних файлів недоступні в цьому перегляді.",
-  "intake.archive.pageCounts": "Лічильники на цій сторінці",
+    "Змінений файл залишиться на місці. Після закриття виконання ви не зможете скасувати зміни інших елементів тієї самої групи.",
   "intake.archive.plannedAfter": "Заплановане призначення: {{value}}",
   "intake.archive.recorded": "Записано дій: {{count}}",
   "intake.archive.sample": "Збіглися {{matched}} з {{total}} файлів вибірки.",

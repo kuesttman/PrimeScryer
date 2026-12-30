@@ -17707,12 +17707,19 @@ const de: LocaleDictionary = {
     "Geben Sie die ausgewählten Gruppen frei. Es wird nichts gelöscht und Verschiebungen lassen sich über den Verlauf rückgängig machen.",
   "intake.archive.cancelHelp":
     "Stoppt weitere Verschiebungen. Bereits gesendete Aufträge werden auf Drive geprüft.",
+  "intake.archive.approvalTotals": "{{count}} Dateien, {{size}}, nach {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} von {{total}} Aktionen bestätigt",
+  "intake.archive.confirmedBytes": "{{confirmed}} von {{total}} bestätigt",
+  "intake.archive.bindingReadiness": "{{ready}} von {{total}} Ordnern bereit",
+  "intake.archive.outsideSparse":
+    "Außerhalb dieses Laufwerks (kleine Stichprobe)",
+  "intake.archive.outsideSparseHelp":
+    "Der Katalog enthält hier keine Datei oder nur eine Datei, die auf diesem Laufwerk nicht gefunden wurde. Prüfe den Ordner erneut, wenn sich der Katalog ändert.",
+  "intake.archive.matchedSample":
+    "Übereinstimmende Dateien in der Stichprobe · {{count}}",
   "intake.archive.closeHelp":
-    "Beendet die Ausführung und behält den Verlauf bei. Die geänderte Datei bleibt an ihrem Ort.",
-  "intake.archive.destination": "Ziel: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Dateianzahl und Gesamtgröße der Auswahl sind in dieser Prüfung nicht verfügbar.",
-  "intake.archive.pageCounts": "Anzahlen auf dieser Seite",
+    "Die geänderte Datei bleibt an ihrem Speicherort. Sobald du den Vorgang abschließt, kannst du die übrigen Elemente derselben Gruppe nicht mehr rückgängig machen.",
   "intake.archive.plannedAfter": "Vorgesehenes Ziel: {{value}}",
   "intake.archive.recorded": "Erfasste Aktionen: {{count}}",
   "intake.archive.sample":

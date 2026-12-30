@@ -17231,12 +17231,17 @@ const cs: LocaleDictionary = {
     "Schvalte vybrané skupiny. Nic se nesmaže a přesuny můžete vrátit z historie.",
   "intake.archive.cancelHelp":
     "Zastaví další přesuny. Už odeslané přesuny se ověří na Disku.",
+  "intake.archive.approvalTotals": "{{count}} souborů, {{size}}, do {{path}}",
+  "intake.archive.confirmedProgress":
+    "Potvrzeno {{confirmed}} z {{total}} akcí",
+  "intake.archive.confirmedBytes": "Potvrzeno {{confirmed}} z {{total}}",
+  "intake.archive.bindingReadiness": "Připraveno {{ready}} z {{total}} složek",
+  "intake.archive.outsideSparse": "Mimo tento disk (omezený vzorek)",
+  "intake.archive.outsideSparseHelp":
+    "Katalog v této složce nemá žádný soubor nebo má jen jeden, který na tomto disku nebyl nalezen. Po změně katalogu složku znovu ověřte.",
+  "intake.archive.matchedSample": "Odpovídající soubory ve vzorku · {{count}}",
   "intake.archive.closeHelp":
-    "Ukončí běh a zachová historii. Změněný soubor zůstane na místě.",
-  "intake.archive.destination": "Cíl: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Počet souborů a celková velikost výběru nejsou v této kontrole k dispozici.",
-  "intake.archive.pageCounts": "Počty na této stránce",
+    "Změněný soubor zůstane tam, kde je. Ukončením této operace znemožníte vrácení ostatních položek stejné skupiny.",
   "intake.archive.plannedAfter": "Plánovaný cíl: {{value}}",
   "intake.archive.recorded": "Zaznamenané akce: {{count}}",
   "intake.archive.sample": "Shoduje se {{matched}} z {{total}} souborů vzorku.",

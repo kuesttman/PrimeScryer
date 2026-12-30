@@ -19,6 +19,7 @@ export type ExecutionRun = {
   effectCount: number;
   reason: string | null;
   createdAt: string;
+  progress: ExecutionProgress | null;
 };
 
 export type EffectState =
@@ -30,6 +31,12 @@ export type EffectState =
   | "NOT_APPLIED"
   | "SKIPPED"
   | "DIVERGED";
+
+export type ExecutionProgress = {
+  counts: { state: EffectState; count: number }[];
+  totalBytes: number | null;
+  confirmedBytes: number | null;
+};
 
 type Evidence = { path: string };
 
@@ -107,13 +114,14 @@ export function shouldPollRun(state?: RunState, visible = true) {
   );
 }
 
-export function executionPageCounts(
-  items: readonly Pick<ExecutionEffect, "state">[],
-) {
-  const counts = new Map<EffectState, number>();
-  for (const { state } of items)
-    counts.set(state, (counts.get(state) ?? 0) + 1);
-  return counts;
+export function executionProgress(counts: ExecutionProgress["counts"]) {
+  let total = 0;
+  let confirmed = 0;
+  for (const { state, count } of counts) {
+    total += count;
+    if (state === "DRIVE_CONFIRMED") confirmed += count;
+  }
+  return { confirmed, total, percent: total ? (confirmed / total) * 100 : 0 };
 }
 
 export function executionLocations(

@@ -17477,12 +17477,17 @@ const nb: LocaleDictionary = {
     "Godkjenn de valgte gruppene. Ingenting slettes, og du kan angre flyttingene fra historikken.",
   "intake.archive.cancelHelp":
     "Stopper nye flyttinger. Flyttinger som allerede er sendt, kontrolleres på Disk.",
+  "intake.archive.approvalTotals": "{{count}} filer, {{size}}, til {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} av {{total}} handlinger bekreftet",
+  "intake.archive.confirmedBytes": "{{confirmed}} av {{total}} bekreftet",
+  "intake.archive.bindingReadiness": "{{ready}} av {{total}} mapper klare",
+  "intake.archive.outsideSparse": "Utenfor denne disken (begrenset utvalg)",
+  "intake.archive.outsideSparseHelp":
+    "Katalogen har ingen filer i denne mappen eller bare én fil som ikke ble funnet på disken. Kontroller mappen på nytt hvis katalogen endres.",
+  "intake.archive.matchedSample": "Samsvarende filer i utvalget · {{count}}",
   "intake.archive.closeHelp":
-    "Avslutter kjøringen og beholder historikken. Den endrede filen blir liggende.",
-  "intake.archive.destination": "Mål: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Antall filer og total størrelse for utvalget er ikke tilgjengelig i denne gjennomgangen.",
-  "intake.archive.pageCounts": "Antall på denne siden",
+    "Den endrede filen blir liggende der den er. Hvis du avslutter kjøringen, kan du ikke angre endringene for de andre elementene i samme gruppe.",
   "intake.archive.plannedAfter": "Planlagt mål: {{value}}",
   "intake.archive.recorded": "Registrerte handlinger: {{count}}",
   "intake.archive.sample":

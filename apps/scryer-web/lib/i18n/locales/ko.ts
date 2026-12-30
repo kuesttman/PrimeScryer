@@ -17030,12 +17030,18 @@ const ko: LocaleDictionary = {
     "선택한 그룹을 승인합니다. 파일은 삭제되지 않으며 기록에서 이동을 되돌릴 수 있습니다.",
   "intake.archive.cancelHelp":
     "새 이동을 중지합니다. 이미 요청한 이동은 Drive에서 확인합니다.",
+  "intake.archive.approvalTotals":
+    "파일 {{count}}개, {{size}}, {{path}}(으)로 이동",
+  "intake.archive.confirmedProgress":
+    "작업 {{total}}개 중 {{confirmed}}개 확인됨",
+  "intake.archive.confirmedBytes": "{{total}} 중 {{confirmed}} 확인됨",
+  "intake.archive.bindingReadiness": "폴더 {{total}}개 중 {{ready}}개 준비됨",
+  "intake.archive.outsideSparse": "이 드라이브 외부 (제한된 표본)",
+  "intake.archive.outsideSparseHelp":
+    "이 폴더에는 카탈로그에 등록된 파일이 없거나, 이 드라이브에서 찾을 수 없었던 파일이 하나만 있습니다. 카탈로그가 변경되면 다시 확인하세요.",
+  "intake.archive.matchedSample": "일치한 표본 파일 · {{count}}개",
   "intake.archive.closeHelp":
-    "기록을 보존하고 실행을 종료합니다. 변경된 파일은 현재 위치에 그대로 둡니다.",
-  "intake.archive.destination": "대상: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "이 검토에서는 선택한 파일 수와 전체 크기를 확인할 수 없습니다.",
-  "intake.archive.pageCounts": "이 페이지의 집계",
+    "변경된 파일은 현재 위치에 남습니다. 이 실행을 종료하면 같은 그룹의 다른 항목에 대한 변경을 되돌릴 수 없습니다.",
   "intake.archive.plannedAfter": "예정 대상: {{value}}",
   "intake.archive.recorded": "기록된 작업: {{count}}개",
   "intake.archive.sample":

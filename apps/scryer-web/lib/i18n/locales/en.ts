@@ -17126,12 +17126,17 @@ const en: LocaleDictionary = {
     "Approve the selected groups. Nothing is deleted, and you can undo moves from the history.",
   "intake.archive.cancelHelp":
     "Stop new moves. Drive will be checked for any move already sent.",
+  "intake.archive.approvalTotals": "{{count}} files, {{size}}, to {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} of {{total}} actions confirmed",
+  "intake.archive.confirmedBytes": "{{confirmed}} of {{total}} confirmed",
+  "intake.archive.bindingReadiness": "{{ready}} of {{total}} folders ready",
+  "intake.archive.outsideSparse": "Outside this drive (limited sample)",
+  "intake.archive.outsideSparseHelp":
+    "The catalog has no files here, or only one file that was absent from this drive. Verify again if the catalog changes.",
+  "intake.archive.matchedSample": "Sample files matched · {{count}}",
   "intake.archive.closeHelp":
-    "Close this execution and keep its history. The changed file will stay where it is.",
-  "intake.archive.destination": "Destination: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "The file count and total size of the selection are unavailable in this review.",
-  "intake.archive.pageCounts": "Counts for this page",
+    "The changed file will stay where it is. Closing this execution prevents undoing the other items in the same group.",
   "intake.archive.plannedAfter": "Planned destination: {{value}}",
   "intake.archive.recorded": "Recorded actions: {{count}}",
   "intake.archive.sample": "{{matched}} of {{total}} sample files matched.",

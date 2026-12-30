@@ -17452,12 +17452,18 @@ const ja: LocaleDictionary = {
     "選択したグループを承認します。ファイルは削除されません。履歴から移動を元に戻せます。",
   "intake.archive.cancelHelp":
     "新しい移動を停止します。送信済みの移動はドライブで確認します。",
+  "intake.archive.approvalTotals": "{{count}} 件、{{size}} を {{path}} へ",
+  "intake.archive.confirmedProgress":
+    "確認済みの操作 {{confirmed}} / {{total}} 件",
+  "intake.archive.confirmedBytes": "確認済み {{confirmed}} / {{total}}",
+  "intake.archive.bindingReadiness":
+    "準備完了 {{ready}} / {{total}} フォルダー",
+  "intake.archive.outsideSparse": "このドライブの外（サンプル少数）",
+  "intake.archive.outsideSparseHelp":
+    "このフォルダーにはカタログ上のファイルがないか、このドライブで見つからなかったファイルが 1 件だけあります。カタログが変わったら再確認してください。",
+  "intake.archive.matchedSample": "一致したサンプルファイル · {{count}} 件",
   "intake.archive.closeHelp":
-    "履歴を保持したまま実行を終了します。変更されたファイルはその場所に残ります。",
-  "intake.archive.destination": "移動先: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "このレビューでは選択したファイル数と合計サイズを取得できません。",
-  "intake.archive.pageCounts": "このページの件数",
+    "変更されたファイルは現在の場所に残ります。この実行を終了すると、同じグループ内の他の項目の変更は元に戻せません。",
   "intake.archive.plannedAfter": "予定の移動先: {{value}}",
   "intake.archive.recorded": "記録された操作: {{count}} 件",
   "intake.archive.sample":

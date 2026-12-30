@@ -17453,12 +17453,19 @@ const sr: LocaleDictionary = {
     "Одобрите изабране групе. Ништа се не брише, а премештања можете опозвати из историје.",
   "intake.archive.cancelHelp":
     "Зауставља нова премештања. Већ послата премештања биће проверена на Диску.",
+  "intake.archive.approvalTotals": "{{count}} датотека, {{size}}, у {{path}}",
+  "intake.archive.confirmedProgress":
+    "Потврђене радње · {{confirmed}} од {{total}}",
+  "intake.archive.confirmedBytes": "Потврђено {{confirmed}} од {{total}}",
+  "intake.archive.bindingReadiness":
+    "Спремне фасцикле · {{ready}} од {{total}}",
+  "intake.archive.outsideSparse": "Ван овог диска (ограничен узорак)",
+  "intake.archive.outsideSparseHelp":
+    "У каталогу нема датотека у овој фасцикли или постоји само једна која није пронађена на овом диску. Поново проверите фасциклу ако се каталог промени.",
+  "intake.archive.matchedSample":
+    "Датотеке из узорка које се подударају · {{count}}",
   "intake.archive.closeHelp":
-    "Завршава извршавање и чува историју. Измењена датотека остаје на свом месту.",
-  "intake.archive.destination": "Одредиште: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Број датотека и укупна величина избора нису доступни у овом прегледу.",
-  "intake.archive.pageCounts": "Бројеви на овој страници",
+    "Измењена датотека ће остати на свом месту. Ако затворите ово извршавање, нећете моћи да поништите измене осталих ставки из исте групе.",
   "intake.archive.plannedAfter": "Планирано одредиште: {{value}}",
   "intake.archive.recorded": "Забележене радње: {{count}}",
   "intake.archive.sample":

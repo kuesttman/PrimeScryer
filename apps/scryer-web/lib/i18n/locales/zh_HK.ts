@@ -15725,10 +15725,19 @@ const zh_HK: LocaleDictionary = {
     "批准已選取的群組。不會刪除任何檔案，你可以從記錄復原移動。",
   "intake.archive.cancelHelp":
     "停止新的移動。已送出的移動要求會在雲端硬碟上核實。",
-  "intake.archive.closeHelp": "結束執行並保留記錄。已更改的檔案會留在原處。",
-  "intake.archive.destination": "目的地：{{path}}",
-  "intake.archive.noApprovalTotals": "這次審查無法顯示選取的檔案數量和總大小。",
-  "intake.archive.pageCounts": "此頁的數量",
+  "intake.archive.approvalTotals":
+    "將 {{count}} 個檔案（{{size}}）移到 {{path}}",
+  "intake.archive.confirmedProgress":
+    "已確認 {{confirmed}} 項操作，共 {{total}} 項",
+  "intake.archive.confirmedBytes": "已確認 {{confirmed}}，共 {{total}}",
+  "intake.archive.bindingReadiness":
+    "{{ready}} 個資料夾已準備就緒，共 {{total}} 個",
+  "intake.archive.outsideSparse": "不在此雲端硬碟內（樣本有限）",
+  "intake.archive.outsideSparseHelp":
+    "媒體目錄在這個資料夾沒有檔案，或只有一個在此雲端硬碟找不到的檔案。媒體目錄有變更時，請重新驗證。",
+  "intake.archive.matchedSample": "相符的樣本檔案 · {{count}} 個",
+  "intake.archive.closeHelp":
+    "已變更的檔案會留在原位。結束這次執行後，不能復原同一群組內其他項目的變更。",
   "intake.archive.plannedAfter": "預計目的地：{{value}}",
   "intake.archive.recorded": "已記錄 {{count}} 項操作",
   "intake.archive.sample": "{{total}} 個樣本檔案中有 {{matched}} 個相符。",

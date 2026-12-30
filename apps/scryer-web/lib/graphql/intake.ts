@@ -136,7 +136,10 @@ export const intakeCorrectionTitlesQuery = `query IntakeCorrectionTitles(
   }
 }`;
 
-const executionPreviewFields = "id selectionVersion state reason expiresAt";
+const executionPreviewFields = `
+  id selectionVersion state reason expiresAt
+  selectionTotals { fileCount totalBytes }
+`;
 
 export const startIntakeExecutionPreviewMutation = `mutation StartIntakeExecutionPreview(
   $batchId: ID!, $expectedInventoryRevision: Long!, $expectedPlanVersion: Long!, $requestId: String!
@@ -184,9 +187,12 @@ export const setIntakeExecutionSelectionMutation = `mutation SetIntakeExecutionS
 }`;
 
 const discardPathFields = "path version";
-const bindingFields = "libraryRootId path state version";
-const executionRunFields =
-  "id originalExecutionId state version effectCount reason createdAt";
+const bindingFields = "libraryRootId path state version matchedSampleCount";
+const executionProgressCounts = "counts { state count }";
+const executionRunFields = `
+  id originalExecutionId state version effectCount reason createdAt
+  progress { ${executionProgressCounts} totalBytes confirmedBytes }
+`;
 
 export const intakeDiscardPathQuery = `query IntakeDiscardPath($driveId: ID!) {
   discard: intakeDiscardPath(driveId: $driveId) { ${discardPathFields} }
@@ -204,6 +210,12 @@ export const intakeLibraryDriveBindingsQuery = `query IntakeLibraryDriveBindings
   page: intakeLibraryDriveBindings(driveId: $driveId, after: $after, first: 25) {
     items { ${bindingFields} }
     nextCursor
+  }
+}`;
+
+export const intakeLibraryDriveBindingSummaryQuery = `query IntakeLibraryDriveBindingSummary($driveId: ID!) {
+  page: intakeLibraryDriveBindings(driveId: $driveId) {
+    summary { total ready pending }
   }
 }`;
 
@@ -231,7 +243,7 @@ export const intakeExecutionQuery = `query IntakeExecution($id: ID!) {
 
 export const intakeExecutionHistoryQuery = `query IntakeExecutionHistory($after: String) {
   page: intakeExecutionHistory(after: $after, first: 25) {
-    items { id originalExecutionId state createdAt }
+    items { id originalExecutionId state createdAt progress { ${executionProgressCounts} } }
     nextCursor
   }
 }`;

@@ -17590,12 +17590,17 @@ const pl: LocaleDictionary = {
     "Zatwierdź wybrane grupy. Żaden plik nie zostanie usunięty, a przeniesienia można cofnąć z historii.",
   "intake.archive.cancelHelp":
     "Zatrzymuje nowe przeniesienia. Wysłane wcześniej żądania zostaną sprawdzone na Dysku.",
+  "intake.archive.approvalTotals": "Pliki ({{count}}), {{size}}, do {{path}}",
+  "intake.archive.confirmedProgress":
+    "Potwierdzone działania · {{confirmed}} z {{total}}",
+  "intake.archive.confirmedBytes": "Potwierdzono {{confirmed}} z {{total}}",
+  "intake.archive.bindingReadiness": "Gotowe foldery · {{ready}} z {{total}}",
+  "intake.archive.outsideSparse": "Poza tym dyskiem (ograniczona próbka)",
+  "intake.archive.outsideSparseHelp":
+    "Katalog nie zawiera plików w tym folderze lub zawiera tylko jeden plik, którego nie znaleziono na tym dysku. Sprawdź folder ponownie po zmianie katalogu.",
+  "intake.archive.matchedSample": "Pasujące pliki z próbki · {{count}}",
   "intake.archive.closeHelp":
-    "Kończy wykonanie i zachowuje historię. Zmieniony plik pozostanie na miejscu.",
-  "intake.archive.destination": "Miejsce docelowe: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Liczba plików i łączny rozmiar zaznaczenia są niedostępne w tym przeglądzie.",
-  "intake.archive.pageCounts": "Liczby na tej stronie",
+    "Zmieniony plik pozostanie na swoim miejscu. Po zakończeniu tej operacji nie będzie można cofnąć zmian pozostałych pozycji w tej samej grupie.",
   "intake.archive.plannedAfter": "Planowane miejsce docelowe: {{value}}",
   "intake.archive.recorded": "Zarejestrowane działania: {{count}}",
   "intake.archive.sample":

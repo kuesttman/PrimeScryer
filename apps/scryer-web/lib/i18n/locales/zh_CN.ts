@@ -15701,11 +15701,19 @@ const zh_CN: LocaleDictionary = {
   "intake.archive.approvalHelp":
     "批准选中的分组。不会删除任何文件，您可以从历史记录撤销移动。",
   "intake.archive.cancelHelp": "停止新的移动。已发送的移动会在云端硬盘上核实。",
+  "intake.archive.approvalTotals":
+    "将 {{count}} 个文件（{{size}}）移至 {{path}}",
+  "intake.archive.confirmedProgress":
+    "已确认 {{confirmed}} 项操作，共 {{total}} 项",
+  "intake.archive.confirmedBytes": "已确认 {{confirmed}}，共 {{total}}",
+  "intake.archive.bindingReadiness":
+    "{{ready}} 个文件夹已就绪，共 {{total}} 个",
+  "intake.archive.outsideSparse": "不在此云端硬盘中（样本有限）",
+  "intake.archive.outsideSparseHelp":
+    "媒体目录在此文件夹中没有文件，或只有一个在此云端硬盘中未找到的文件。媒体目录有变化时，请重新验证。",
+  "intake.archive.matchedSample": "匹配的样本文件 · {{count}} 个",
   "intake.archive.closeHelp":
-    "结束执行并保留历史记录。已更改的文件会留在原处。",
-  "intake.archive.destination": "目标位置：{{path}}",
-  "intake.archive.noApprovalTotals": "此次审核无法显示所选文件的数量和总大小。",
-  "intake.archive.pageCounts": "本页计数",
+    "已变动的文件将留在当前位置。结束此次执行后，同一组中其他项目的改动将无法撤销。",
   "intake.archive.plannedAfter": "计划的目标位置：{{value}}",
   "intake.archive.recorded": "已记录 {{count}} 项操作",
   "intake.archive.sample": "样本中 {{matched}} 个文件匹配，共 {{total}} 个。",

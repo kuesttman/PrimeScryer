@@ -17815,12 +17815,19 @@ const fr: LocaleDictionary = {
     "Approuvez les groupes sélectionnés. Aucun fichier n’est supprimé et vous pouvez annuler les déplacements depuis l’historique.",
   "intake.archive.cancelHelp":
     "Arrête les nouveaux déplacements. Les déplacements déjà demandés seront vérifiés sur Drive.",
+  "intake.archive.approvalTotals":
+    "{{count}} fichiers, {{size}}, vers {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} actions confirmées sur {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} confirmés sur {{total}}",
+  "intake.archive.bindingReadiness": "{{ready}} dossiers prêts sur {{total}}",
+  "intake.archive.outsideSparse": "Hors de ce Drive (échantillon limité)",
+  "intake.archive.outsideSparseHelp":
+    "Le catalogue ne contient aucun fichier dans ce dossier ou un seul fichier introuvable sur ce Drive. Vérifiez à nouveau le dossier si le catalogue change.",
+  "intake.archive.matchedSample":
+    "Fichiers correspondants dans l’échantillon · {{count}}",
   "intake.archive.closeHelp":
-    "Clôt l’exécution et conserve l’historique. Le fichier modifié reste à sa place.",
-  "intake.archive.destination": "Destination : {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Le nombre de fichiers et la taille totale de la sélection sont indisponibles dans cette vérification.",
-  "intake.archive.pageCounts": "Totaux de cette page",
+    "Le fichier modifié restera à sa place. Si vous clôturez cette exécution, vous ne pourrez plus annuler les changements pour les autres éléments du même groupe.",
   "intake.archive.plannedAfter": "Destination prévue : {{value}}",
   "intake.archive.recorded": "Actions enregistrées : {{count}}",
   "intake.archive.sample":

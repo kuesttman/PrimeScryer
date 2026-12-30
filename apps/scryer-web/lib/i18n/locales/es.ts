@@ -17751,12 +17751,18 @@ const es: LocaleDictionary = {
     "Aprueba los grupos seleccionados. No se elimina nada y puedes deshacer los movimientos desde el historial.",
   "intake.archive.cancelHelp":
     "Detiene los nuevos movimientos. Se verificarán en Drive los movimientos ya enviados.",
+  "intake.archive.approvalTotals": "{{count}} archivos, {{size}}, a {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} de {{total}} acciones confirmadas",
+  "intake.archive.confirmedBytes": "{{confirmed}} de {{total}} confirmados",
+  "intake.archive.bindingReadiness": "{{ready}} de {{total}} carpetas listas",
+  "intake.archive.outsideSparse": "Fuera de esta unidad (muestra limitada)",
+  "intake.archive.outsideSparseHelp":
+    "El catálogo no tiene archivos en esta carpeta o solo tiene uno que no se encontró en esta unidad. Vuelve a verificarla si cambia el catálogo.",
+  "intake.archive.matchedSample":
+    "Archivos de la muestra que coincidieron · {{count}}",
   "intake.archive.closeHelp":
-    "Cierra la ejecución y conserva el historial. El archivo modificado se quedará donde está.",
-  "intake.archive.destination": "Destino: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "El número de archivos y el tamaño total de la selección no están disponibles en esta revisión.",
-  "intake.archive.pageCounts": "Recuento de esta página",
+    "El archivo modificado se quedará donde está. Si cierras la ejecución, no podrás deshacer los cambios en los demás elementos del mismo grupo.",
   "intake.archive.plannedAfter": "Destino previsto: {{value}}",
   "intake.archive.recorded": "Acciones registradas: {{count}}",
   "intake.archive.sample":

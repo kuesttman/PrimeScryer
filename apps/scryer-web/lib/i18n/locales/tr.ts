@@ -17173,12 +17173,18 @@ const tr: LocaleDictionary = {
     "Seçilen grupları onaylayın. Hiçbir dosya silinmez ve taşımalar geçmişten geri alınabilir.",
   "intake.archive.cancelHelp":
     "Yeni taşımaları durdurur. Gönderilmiş taşıma istekleri Drive’da denetlenir.",
+  "intake.archive.approvalTotals": "{{count}} dosya, {{size}}, hedef {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{total}} işlemin {{confirmed}} tanesi doğrulandı",
+  "intake.archive.confirmedBytes": "{{total}} içinden {{confirmed}} doğrulandı",
+  "intake.archive.bindingReadiness":
+    "{{total}} klasörün {{ready}} tanesi hazır",
+  "intake.archive.outsideSparse": "Bu sürücünün dışında (sınırlı örneklem)",
+  "intake.archive.outsideSparseHelp":
+    "Katalogda bu klasöre ait dosya yok ya da bu sürücüde bulunamayan tek bir dosya var. Katalog değişirse klasörü yeniden doğrulayın.",
+  "intake.archive.matchedSample": "Eşleşen örnek dosyalar · {{count}}",
   "intake.archive.closeHelp":
-    "Yürütmeyi kapatır ve geçmişi saklar. Değiştirilen dosya yerinde kalır.",
-  "intake.archive.destination": "Hedef: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Seçilen dosyaların sayısı ve toplam boyutu bu incelemede gösterilemiyor.",
-  "intake.archive.pageCounts": "Bu sayfadaki sayılar",
+    "Değişen dosya bulunduğu yerde kalır. Bu yürütmeyi kapatırsanız aynı gruptaki diğer öğelerin değişikliklerini geri alamazsınız.",
   "intake.archive.plannedAfter": "Planlanan hedef: {{value}}",
   "intake.archive.recorded": "Kaydedilen işlemler: {{count}}",
   "intake.archive.sample":

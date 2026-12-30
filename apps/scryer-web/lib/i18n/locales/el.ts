@@ -17850,12 +17850,18 @@ const el: LocaleDictionary = {
     "Εγκρίνετε τις επιλεγμένες ομάδες. Τίποτα δεν διαγράφεται και μπορείτε να αναιρέσετε τις μετακινήσεις από το ιστορικό.",
   "intake.archive.cancelHelp":
     "Σταματά τις νέες μετακινήσεις. Οι μετακινήσεις που έχουν ήδη σταλεί θα ελεγχθούν στο Drive.",
+  "intake.archive.approvalTotals": "{{count}} αρχεία, {{size}}, προς {{path}}",
+  "intake.archive.confirmedProgress":
+    "Επιβεβαιώθηκαν {{confirmed}} από {{total}} ενέργειες",
+  "intake.archive.confirmedBytes": "Επιβεβαιώθηκαν {{confirmed}} από {{total}}",
+  "intake.archive.bindingReadiness": "{{ready}} από {{total}} φακέλους έτοιμοι",
+  "intake.archive.outsideSparse":
+    "Εκτός αυτού του δίσκου (περιορισμένο δείγμα)",
+  "intake.archive.outsideSparseHelp":
+    "Ο κατάλογος δεν έχει αρχεία σε αυτόν τον φάκελο ή έχει μόνο ένα που δεν βρέθηκε στον δίσκο. Ελέγξτε ξανά αν αλλάξει ο κατάλογος.",
+  "intake.archive.matchedSample": "Αρχεία δείγματος που βρέθηκαν · {{count}}",
   "intake.archive.closeHelp":
-    "Κλείνει την εκτέλεση και διατηρεί το ιστορικό. Το τροποποιημένο αρχείο παραμένει στη θέση του.",
-  "intake.archive.destination": "Προορισμός: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Ο αριθμός αρχείων και το συνολικό μέγεθος της επιλογής δεν είναι διαθέσιμα σε αυτόν τον έλεγχο.",
-  "intake.archive.pageCounts": "Μετρήσεις αυτής της σελίδας",
+    "Το τροποποιημένο αρχείο θα παραμείνει στη θέση του. Αν τερματίσετε την εκτέλεση, δεν θα μπορείτε να αναιρέσετε τις αλλαγές στα άλλα στοιχεία της ίδιας ομάδας.",
   "intake.archive.plannedAfter": "Προβλεπόμενος προορισμός: {{value}}",
   "intake.archive.recorded": "Καταγεγραμμένες ενέργειες: {{count}}",
   "intake.archive.sample":

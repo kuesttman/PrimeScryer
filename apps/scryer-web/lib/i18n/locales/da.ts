@@ -17440,12 +17440,17 @@ const da: LocaleDictionary = {
     "Godkend de valgte grupper. Intet slettes, og du kan fortryde flytninger i historikken.",
   "intake.archive.cancelHelp":
     "Stopper nye flytninger. Allerede afsendte flytninger kontrolleres i Drev.",
+  "intake.archive.approvalTotals": "{{count}} filer, {{size}}, til {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} af {{total}} handlinger bekræftet",
+  "intake.archive.confirmedBytes": "{{confirmed}} af {{total}} bekræftet",
+  "intake.archive.bindingReadiness": "{{ready}} af {{total}} mapper klar",
+  "intake.archive.outsideSparse": "Uden for dette drev (begrænset stikprøve)",
+  "intake.archive.outsideSparseHelp":
+    "Kataloget har ingen filer i denne mappe eller kun én fil, som ikke blev fundet på dette drev. Bekræft mappen igen, hvis kataloget ændres.",
+  "intake.archive.matchedSample": "Matchende filer i stikprøven · {{count}}",
   "intake.archive.closeHelp":
-    "Lukker kørslen og bevarer historikken. Den ændrede fil bliver liggende.",
-  "intake.archive.destination": "Destination: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Antallet af filer og den samlede størrelse for valget er ikke tilgængelige i denne gennemgang.",
-  "intake.archive.pageCounts": "Antal på denne side",
+    "Den ændrede fil bliver liggende. Hvis du afslutter kørslen, kan du ikke fortryde de andre handlinger i samme gruppe.",
   "intake.archive.plannedAfter": "Planlagt destination: {{value}}",
   "intake.archive.recorded": "Registrerede handlinger: {{count}}",
   "intake.archive.sample":

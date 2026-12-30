@@ -411,7 +411,6 @@ export function IntakeExecutionResults({
   const approval = useIntakeRunMutation();
   const [confirming, setConfirming] = React.useState(false);
   const [approvalError, setApprovalError] = React.useState<Alert | null>(null);
-  const [selectionCleared, setSelectionCleared] = React.useState(false);
   const [syncState, setSyncState] = React.useState<"needed" | "done" | null>(
     null,
   );
@@ -466,11 +465,10 @@ export function IntakeExecutionResults({
     try {
       const next = await readPreview(preview.id);
       if (!current()) return;
-      setSelectionCleared(false);
       onPreview(next);
       if (next.state === "READY") {
         groups.reload();
-        setSyncState("done");
+        setSyncState(next.selectionTotals ? "done" : "needed");
       }
     } catch (cause) {
       if (current()) {
@@ -511,8 +509,11 @@ export function IntakeExecutionResults({
     selectionLock.current = false;
     if (!current()) return;
     if (result.ok) {
-      if (selection.selected || !selection.groupId)
-        setSelectionCleared(!selection.selected);
+      if (!result.value.selectionTotals) {
+        setSyncState("needed");
+        await sync();
+        return;
+      }
       onPreview(result.value);
       setConfirmed({
         page: groups.page,
@@ -535,14 +536,19 @@ export function IntakeExecutionResults({
     ? "intake.archive.writeHelp"
     : !discardPath
       ? "intake.archive.setupRequired"
-      : selectionCleared ||
-          (groups.number === 1 &&
-            !groups.page?.nextCursor &&
-            rows?.every((group) => !group.selected))
+      : preview.selectionTotals?.fileCount === 0
         ? "intake.refusal.execEmptySelection"
-        : null;
+        : !preview.selectionTotals
+          ? "intake.refusal.execSelectionStale"
+          : null;
   const approvalReasonId = React.useId();
-  const canApprove = !disabled && !approvalBlock && state === "READY";
+  const selected = preview.selectionTotals;
+  const numberLocale =
+    typeof document === "undefined"
+      ? undefined
+      : document.documentElement.lang || undefined;
+  const canApprove =
+    !disabled && !approvalBlock && state === "READY" && selected !== null;
 
   function approve() {
     if (!canApprove || selectionLock.current || approval.lock.current) return;
@@ -663,6 +669,17 @@ export function IntakeExecutionResults({
           >
             {t("intake.archive.approve")}
           </Button>
+          {!selected ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={busy || approval.busy}
+              onClick={() => void sync()}
+            >
+              {t("label.refresh")}
+            </Button>
+          ) : null}
           {approvalBlock ? (
             <p id={approvalReasonId} className="text-sm text-muted-foreground">
               {t(approvalBlock, {
@@ -689,12 +706,25 @@ export function IntakeExecutionResults({
         onConfirm={approve}
       >
         <div className="space-y-2 wrap-anywhere text-sm">
-          <p>
-            {t("intake.archive.destination", {
-              path: [sourceDrive, discardPath].filter(Boolean).join(" / "),
-            })}
-          </p>
-          <p>{t("intake.archive.noApprovalTotals")}</p>
+          {selected ? (
+            <p>
+              {t("intake.archive.approvalTotals", {
+                count: selected.fileCount.toLocaleString(numberLocale),
+                size:
+                  selected.totalBytes === null
+                    ? t("label.unknown")
+                    : (selected.totalBytes / 1_000_000_000).toLocaleString(
+                        numberLocale,
+                        {
+                          style: "unit",
+                          unit: "gigabyte",
+                          maximumSignificantDigits: 3,
+                        },
+                      ),
+                path: [sourceDrive, discardPath].filter(Boolean).join(" / "),
+              })}
+            </p>
+          ) : null}
           {approvalError ? (
             <ReviewError
               error={approvalError.value}

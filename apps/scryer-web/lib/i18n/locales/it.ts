@@ -17696,12 +17696,18 @@ const it: LocaleDictionary = {
     "Approva i gruppi selezionati. Non viene eliminato nulla e puoi annullare gli spostamenti dalla cronologia.",
   "intake.archive.cancelHelp":
     "Interrompe i nuovi spostamenti. Quelli già inviati verranno verificati su Drive.",
+  "intake.archive.approvalTotals": "{{count}} file, {{size}}, verso {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} azioni confermate su {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} confermati su {{total}}",
+  "intake.archive.bindingReadiness": "{{ready}} cartelle pronte su {{total}}",
+  "intake.archive.outsideSparse": "Fuori da questa unità (campione limitato)",
+  "intake.archive.outsideSparseHelp":
+    "Il catalogo non contiene file in questa cartella oppure ne contiene uno solo che non è stato trovato in questa unità. Verifica di nuovo la cartella se il catalogo cambia.",
+  "intake.archive.matchedSample":
+    "File del campione corrispondenti · {{count}}",
   "intake.archive.closeHelp":
-    "Chiude l’esecuzione e conserva la cronologia. Il file modificato resta dov’è.",
-  "intake.archive.destination": "Destinazione: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Il numero di file e le dimensioni complessive della selezione non sono disponibili in questa revisione.",
-  "intake.archive.pageCounts": "Conteggi di questa pagina",
+    "Il file modificato resterà dov’è. Se chiudi l’esecuzione, non potrai annullare le modifiche agli altri elementi dello stesso gruppo.",
   "intake.archive.plannedAfter": "Destinazione prevista: {{value}}",
   "intake.archive.recorded": "Azioni registrate: {{count}}",
   "intake.archive.sample":

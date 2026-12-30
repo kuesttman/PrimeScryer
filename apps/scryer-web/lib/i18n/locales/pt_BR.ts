@@ -17632,12 +17632,19 @@ const pt_BR: LocaleDictionary = {
     "Aprove os grupos selecionados. Nada é apagado e você pode desfazer os movimentos pelo histórico.",
   "intake.archive.cancelHelp":
     "Interrompe novos movimentos. Movimentos já enviados serão conferidos no Drive.",
+  "intake.archive.approvalTotals":
+    "{{count}} arquivos, {{size}}, para {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} de {{total}} ações confirmadas",
+  "intake.archive.confirmedBytes": "{{confirmed}} de {{total}} confirmados",
+  "intake.archive.bindingReadiness": "{{ready}} de {{total}} pastas prontas",
+  "intake.archive.outsideSparse": "Fora deste Drive (amostra limitada)",
+  "intake.archive.outsideSparseHelp":
+    "O catálogo está vazio nesta pasta ou tem um único arquivo que não foi encontrado neste Drive. Se o catálogo mudar, verifique de novo.",
+  "intake.archive.matchedSample":
+    "Arquivos da amostra que conferiram · {{count}}",
   "intake.archive.closeHelp":
-    "Encerra a execução e mantém o histórico. O arquivo alterado ficará onde está, sem ser tocado.",
-  "intake.archive.destination": "Destino: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "A quantidade de arquivos e o tamanho total da seleção não estão disponíveis nesta revisão.",
-  "intake.archive.pageCounts": "Contagem desta página",
+    "O arquivo alterado ficará onde está. Se você encerrar a execução, não poderá desfazer os outros itens do mesmo grupo.",
   "intake.archive.plannedAfter": "Destino previsto: {{value}}",
   "intake.archive.recorded": "Ações registradas: {{count}}",
   "intake.archive.sample":

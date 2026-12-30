@@ -13,6 +13,7 @@ export type ExecutionPreview = {
   state: "BUILDING" | "READY" | "SEALED" | "STALE" | "FAILED";
   reason: string | null;
   expiresAt: string;
+  selectionTotals: { fileCount: number; totalBytes: number | null } | null;
 };
 export type ExecutionGroup = {
   id: string;

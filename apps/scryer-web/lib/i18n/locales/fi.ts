@@ -17404,12 +17404,18 @@ const fi: LocaleDictionary = {
     "Hyväksy valitut ryhmät. Mitään ei poisteta, ja siirrot voi kumota historiasta.",
   "intake.archive.cancelHelp":
     "Pysäyttää uudet siirrot. Jo lähetetyt siirrot tarkistetaan Drivessa.",
+  "intake.archive.approvalTotals":
+    "{{count}} tiedostoa, {{size}}, kohteeseen {{path}}",
+  "intake.archive.confirmedProgress":
+    "{{confirmed}} / {{total}} toimintoa vahvistettu",
+  "intake.archive.confirmedBytes": "{{confirmed}} / {{total}} vahvistettu",
+  "intake.archive.bindingReadiness": "{{ready}} / {{total}} kansiota valmiina",
+  "intake.archive.outsideSparse": "Tämän aseman ulkopuolella (pieni otos)",
+  "intake.archive.outsideSparseHelp":
+    "Luettelossa ei ole tässä kansiossa tiedostoja tai siinä on vain yksi tiedosto, jota ei löytynyt tältä asemalta. Tarkista kansio uudelleen, jos luettelo muuttuu.",
+  "intake.archive.matchedSample": "Otoksen täsmäävät tiedostot · {{count}}",
   "intake.archive.closeHelp":
-    "Päättää ajon ja säilyttää historian. Muuttunut tiedosto jää paikalleen.",
-  "intake.archive.destination": "Kohde: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Valinnan tiedostomäärä ja kokonaiskoko eivät ole saatavilla tässä tarkistuksessa.",
-  "intake.archive.pageCounts": "Tämän sivun määrät",
+    "Muuttunut tiedosto jää paikalleen. Jos suljet ajon, et voi kumota saman ryhmän muiden kohteiden muutoksia.",
   "intake.archive.plannedAfter": "Suunniteltu kohde: {{value}}",
   "intake.archive.recorded": "Kirjatut toimet: {{count}}",
   "intake.archive.sample": "Otoksen {{total}} tiedostosta {{matched}} täsmäsi.",

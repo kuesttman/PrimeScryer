@@ -4,6 +4,7 @@ import { useClient } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DecisionTag } from "@/components/common/decision-tag";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   hasGraphQlErrorCode,
@@ -19,14 +20,16 @@ import {
   resumeIntakeExecutionMutation,
   startIntakeExecutionMutation,
 } from "@/lib/graphql/intake";
+import { formatBytes } from "@/lib/utils/activity-utils";
 import { settleDriveAction } from "@/lib/utils/drive";
 import {
   executionControls,
   executionLocations,
-  executionPageCounts,
+  executionProgress,
   shouldPollRun,
   type EffectState,
   type ExecutionEffect,
+  type ExecutionProgress,
   type ExecutionRun,
   type RunState,
 } from "@/lib/utils/intake-execution-run";
@@ -128,7 +131,7 @@ type ViewRun = { id: string; initial?: ExecutionRun };
 type HistoryRow = Pick<
   ExecutionRun,
   "id" | "originalExecutionId" | "state" | "createdAt"
->;
+> & { progress: Pick<ExecutionProgress, "counts"> | null };
 
 function RunTag({ state }: { state: RunState }) {
   const t = useTranslate();
@@ -140,6 +143,39 @@ function EffectTag({ state, count }: { state: EffectState; count?: number }) {
   const t = useTranslate();
   const { key, ...tag } = effectTags[state];
   return <DecisionTag {...tag} label={t(key)} count={count} />;
+}
+
+function RunProgress({
+  progress,
+}: {
+  progress: Pick<ExecutionProgress, "counts"> & Partial<ExecutionProgress>;
+}) {
+  const t = useTranslate();
+  const { counts, totalBytes, confirmedBytes } = progress;
+  const { confirmed, total, percent } = executionProgress(counts);
+  const label = t("intake.archive.confirmedProgress", {
+    confirmed: confirmed.toLocaleString(),
+    total: total.toLocaleString(),
+  });
+  return (
+    <div className="w-full min-w-0 space-y-2">
+      <p>{label}</p>
+      <Progress value={percent} aria-label={label} />
+      {totalBytes != null && confirmedBytes != null ? (
+        <p className="text-muted-foreground">
+          {t("intake.archive.confirmedBytes", {
+            confirmed: formatBytes(confirmedBytes),
+            total: formatBytes(totalBytes),
+          })}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {counts.map(({ state, count }) => (
+          <EffectTag key={state} state={state} count={count} />
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function Effects({
@@ -163,9 +199,7 @@ function Effects({
     listing.reload(intakeNetwork);
   }, [listing, run.version]);
 
-  const counted = executionPageCounts(listing.page?.items ?? []);
   const groupButtons = new Set<string>();
-  const pageCounts = Array.from(counted);
   return (
     <div className="space-y-2">
       <h4 className="font-medium">{t("intake.archive.results")}</h4>
@@ -177,18 +211,6 @@ function Effects({
         />
       ) : null}
       {listing.page?.items.length === 0 ? <p>{t("label.none")}</p> : null}
-      {pageCounts.length ? (
-        <div className="space-y-1">
-          <p className="text-muted-foreground">
-            {t("intake.archive.pageCounts")}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {pageCounts.map(([state, count]) => (
-              <EffectTag key={state} state={state} count={count} />
-            ))}
-          </div>
-        </div>
-      ) : null}
       <ul className="space-y-2">
         {listing.page?.items.map((item) => {
           const groupAction =
@@ -429,12 +451,15 @@ function ExecutionDetails({
             <time dateTime={run.createdAt}>
               {new Date(run.createdAt).toLocaleString()}
             </time>
-            <span>
-              {t("intake.archive.recorded", {
-                count: run.effectCount.toLocaleString(),
-              })}
-            </span>
+            {!run.progress ? (
+              <span>
+                {t("intake.archive.recorded", {
+                  count: run.effectCount.toLocaleString(),
+                })}
+              </span>
+            ) : null}
           </div>
+          {run.progress ? <RunProgress progress={run.progress} /> : null}
           {run.originalExecutionId ? (
             <Button
               type="button"
@@ -641,6 +666,7 @@ export function IntakeExecutionHistory({
                       : "intake.archive.execution",
                   )}
                 </Button>
+                {row.progress ? <RunProgress progress={row.progress} /> : null}
               </li>
             ))}
           </ul>

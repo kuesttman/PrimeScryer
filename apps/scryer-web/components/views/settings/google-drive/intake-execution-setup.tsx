@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useClient } from "urql";
+import { useClient, useQuery } from "urql";
 
 import { DecisionTag } from "@/components/common/decision-tag";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { useTranslate } from "@/lib/context/translate-context";
 import { graphQlErrorExtension } from "@/lib/graphql/error-message";
 import {
+  intakeLibraryDriveBindingSummaryQuery,
   intakeLibraryDriveBindingsQuery,
   setIntakeDiscardPathMutation,
   setIntakeLibraryDriveBindingMutation,
@@ -30,12 +31,18 @@ type Binding = {
   path: string;
   state: keyof typeof bindingTags;
   version: number;
+  matchedSampleCount: number | null;
 };
 
 const bindingTags = {
   FOLDER: { key: "intake.archive.proved", symbol: "link", tone: "accent" },
   OUTSIDE_DRIVE: {
     key: "intake.archive.outside",
+    symbol: "move",
+    tone: "neutral",
+  },
+  OUTSIDE_DRIVE_SPARSE: {
+    key: "intake.archive.outsideSparse",
     symbol: "move",
     tone: "neutral",
   },
@@ -89,18 +96,25 @@ export function IntakeExecutionSetup({
     intakeLibraryDriveBindingsQuery,
     { driveId: drive.driveId },
   );
-  const missing = listing.page?.items.some(
-    ({ state }) => state === "MISSING" || state === "REPROOF_REQUIRED",
-  );
+  const [summaryResult, refreshSummary] = useQuery<{
+    page: { summary: { total: number; ready: number; pending: number } };
+  }>({
+    query: intakeLibraryDriveBindingSummaryQuery,
+    variables: { driveId: drive.driveId },
+    ...intakeNetwork,
+  });
+  const summary = summaryResult.data?.page.summary;
+  const missing = (summary?.pending ?? 0) > 0;
   const unconfirmedPath = discard && (!discard.path || discard.version === 0);
-  const ready =
+  const ready = Boolean(
     writeEnabled &&
     discard &&
     !unconfirmedPath &&
-    listing.number === 1 &&
-    listing.page &&
-    !listing.page.nextCursor &&
-    !missing;
+    summary &&
+    !missing &&
+    !summaryResult.error &&
+    !discardError,
+  );
   const value = path ?? discard?.path ?? "";
   const canSavePath =
     discard &&
@@ -148,6 +162,7 @@ export function IntakeExecutionSetup({
         setPath(null);
         refreshDiscard();
         listing.reload(intakeNetwork);
+        refreshSummary(intakeNetwork);
         onChange();
       }
     }
@@ -179,12 +194,14 @@ export function IntakeExecutionSetup({
       onChange();
       setNotice("setup.saved");
       listing.reload(intakeNetwork);
+      refreshSummary(intakeNetwork);
     } else {
       setFailure({ area: "binding", error: result.error });
       if (isExecutionVersionChanged(result.error)) {
         setPicker(null);
         refreshDiscard();
         listing.reload(intakeNetwork);
+        refreshSummary(intakeNetwork);
         onChange();
       }
     }
@@ -212,6 +229,14 @@ export function IntakeExecutionSetup({
     <details open={!ready} className="min-w-0 rounded-md border">
       <summary className="cursor-pointer rounded-md p-3 font-medium focus-visible:ring-2 focus-visible:ring-ring">
         {t("intake.archive.setup")}
+        {summary ? (
+          <span className="ms-2 text-sm font-normal text-muted-foreground">
+            {t("intake.archive.bindingReadiness", {
+              ready: summary.ready.toLocaleString(),
+              total: summary.total.toLocaleString(),
+            })}
+          </span>
+        ) : null}
       </summary>
       <div className="min-w-0 space-y-3 border-t p-3 text-sm">
         {missing || unconfirmedPath ? (
@@ -226,6 +251,12 @@ export function IntakeExecutionSetup({
               action: t("drive.write.enable"),
             })}
           </p>
+        ) : null}
+        {summaryResult.error ? (
+          <IntakeExecutionError
+            error={summaryResult.error}
+            retry={() => refreshSummary(intakeNetwork)}
+          />
         ) : null}
         {discardError ? (
           <IntakeExecutionError error={discardError} retry={refreshDiscard} />
@@ -293,6 +324,18 @@ export function IntakeExecutionSetup({
                     tone={tag.tone}
                   />
                 </div>
+                {binding.state === "OUTSIDE_DRIVE_SPARSE" ? (
+                  <p className="text-muted-foreground">
+                    {t("intake.archive.outsideSparseHelp")}
+                  </p>
+                ) : null}
+                {binding.matchedSampleCount !== null ? (
+                  <p className="text-muted-foreground">
+                    {t("intake.archive.matchedSample", {
+                      count: binding.matchedSampleCount.toLocaleString(),
+                    })}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
@@ -307,7 +350,8 @@ export function IntakeExecutionSetup({
                   >
                     {t("drive.roots.add")}
                   </Button>
-                  {binding.state !== "OUTSIDE_DRIVE" ? (
+                  {binding.state !== "OUTSIDE_DRIVE" &&
+                  binding.state !== "OUTSIDE_DRIVE_SPARSE" ? (
                     <Button
                       type="button"
                       variant="outline"

@@ -17612,12 +17612,18 @@ const ru: LocaleDictionary = {
     "Утвердите выбранные группы. Ничего не удаляется, а перемещения можно отменить из истории.",
   "intake.archive.cancelHelp":
     "Останавливает новые перемещения. Уже отправленные запросы будут проверены на Диске.",
+  "intake.archive.approvalTotals":
+    "Файлы ({{count}}), {{size}}, в папку {{path}}",
+  "intake.archive.confirmedProgress":
+    "Подтверждено действий · {{confirmed}} из {{total}}",
+  "intake.archive.confirmedBytes": "Подтверждено {{confirmed}} из {{total}}",
+  "intake.archive.bindingReadiness": "Готово папок · {{ready}} из {{total}}",
+  "intake.archive.outsideSparse": "Вне этого диска (ограниченная выборка)",
+  "intake.archive.outsideSparseHelp":
+    "В этой папке по каталогу либо нет файлов, либо есть только один файл, который не найден на этом диске. При изменении каталога проверьте папку снова.",
+  "intake.archive.matchedSample": "Совпавшие файлы в выборке · {{count}}",
   "intake.archive.closeHelp":
-    "Завершает выполнение и сохраняет историю. Изменённый файл останется на месте.",
-  "intake.archive.destination": "Назначение: {{path}}",
-  "intake.archive.noApprovalTotals":
-    "Количество и общий размер выбранных файлов в этой проверке недоступны.",
-  "intake.archive.pageCounts": "Счётчики на этой странице",
+    "Изменённый файл останется на своём месте. После закрытия операции отменить изменения остальных элементов этой группы будет невозможно.",
   "intake.archive.plannedAfter": "Планируемое назначение: {{value}}",
   "intake.archive.recorded": "Записано действий: {{count}}",
   "intake.archive.sample": "Совпало {{matched}} из {{total}} файлов выборки.",
