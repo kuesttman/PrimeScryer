@@ -171,8 +171,10 @@ impl<'a> Change<'a> {
     fn desired(self, item: &DriveItem, destination: &DriveWriteDestination) -> bool {
         self.desired_state(item, destination)
             && item.version.is_some_and(|version| match self {
-                // A combined move and rename on a shared drive adds one version.
-                Self::Move(source) => source.version.checked_add(1) == Some(version),
+                // A combined move and rename adds one version, and Drive advances
+                // it again on its own seconds later. Any later version is this
+                // move: `desired_state` already pins the ID, parent and content.
+                Self::Move(source) => version > source.version,
                 // Drive can advance a new copy's version from 1 to 2 or 3.
                 // Its generated ID and metadata prove it across those revisions.
                 _ => version > 0,

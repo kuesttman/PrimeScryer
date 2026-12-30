@@ -1465,6 +1465,8 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
         let run = fixture.status(RUN).await;
         assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
         assert_eq!(*fixture.remote.source.lock().unwrap(), ("season".into(), 8));
+        // Drive advances a moved file again on its own, seconds later.
+        fixture.remote.source.lock().unwrap().1 += 1;
         fixture
             .app
             .update_library(
@@ -1549,7 +1551,7 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
         assert_move_proofs(&fixture.remote.requests.lock().unwrap(), "incoming");
         assert_eq!(
             *fixture.remote.source.lock().unwrap(),
-            ("incoming".into(), 9)
+            ("incoming".into(), 10)
         );
         assert_eq!(
             *fixture.remote.patches.lock().unwrap(),
@@ -1793,6 +1795,56 @@ async fn intake_dispatch_lost_response_waits_for_operator_to_cancel() {
     })
     .await
     .expect("intake lost-response fixture finishes");
+}
+
+#[tokio::test]
+async fn intake_dispatch_resumes_a_diverged_move_from_a_fresh_read() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        fixture.step().await;
+        *fixture.remote.source.lock().unwrap() = ("title".into(), 8);
+        fixture.step().await;
+        let paused = fixture.status(RUN).await;
+        assert_eq!(paused.state, RunState::Paused);
+        assert_eq!(
+            paused.reason.as_deref(),
+            Some(refusal::EXEC_EFFECT_DIVERGED)
+        );
+
+        // The file is where the run left it, two versions later.
+        *fixture.remote.source.lock().unwrap() = ("season".into(), 9);
+        fixture
+            .remote
+            .journal
+            .control(
+                &fixture.actor.id,
+                &fixture.libraries,
+                &Control {
+                    id: RUN.into(),
+                    expected_version: paused.version,
+                    command: Command::Resume,
+                },
+                fixture.remote.clock.now(),
+            )
+            .await
+            .unwrap();
+        fixture.step().await;
+        let run = fixture.status(RUN).await;
+        assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
+        let effect = fixture
+            .remote
+            .journal
+            .effects(RUN, None, 0, 1)
+            .await
+            .unwrap()
+            .remove(0);
+        assert_eq!(effect.state, EffectState::DriveConfirmed);
+        let proof = effect.receipt.unwrap().after.unwrap();
+        assert_eq!(proof.version.as_deref(), Some("9"));
+        assert_eq!(fixture.remote.patches.lock().unwrap().len(), 1);
+    })
+    .await
+    .expect("diverged move resumes");
 }
 
 #[tokio::test]

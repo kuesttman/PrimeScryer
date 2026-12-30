@@ -1380,7 +1380,13 @@ async fn inspect(
     if live.drive_id.as_ref() != Some(drive_id) || live.trashed || live.parents.len() != 1 {
         return Ok(Inspection::Diverged);
     }
-    if snapshot.before.matches(&live) {
+    // An inverse starts from an archived proof that Drive may have aged since.
+    let unmoved = if destination_name.is_some() {
+        snapshot.before.matches_since(&live)
+    } else {
+        snapshot.before.matches(&live)
+    };
+    if unmoved {
         return Ok(Inspection::Before);
     }
     let mut after = snapshot.before.clone();
@@ -1399,9 +1405,11 @@ async fn inspect(
         .and_then(|v| v.parse::<u64>().ok())
         .and_then(|v| v.checked_add(1))
         .map(|v| v.to_string());
-    if !after.matches(&live) {
+    if !after.matches_since(&live) {
         return Ok(Inspection::Diverged);
     }
+    // Keep the version that was proved: a later undo starts from it.
+    after.version = live.version.map(|version| version.to_string());
     let collision = archive_collision(
         reader,
         context,
@@ -1608,13 +1616,37 @@ mod tests {
                     reason: Some(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE) }
                     if proof.version.as_deref() == Some("8") && proof.parent_id.as_deref() == Some("archive")
             ));
-            drive.target = file("source", "archive", 9);
-            assert!(matches!(inspect(&drive, &context, &snapshot, &receipt, None).await, Ok(Inspection::Diverged)));
-            assert_eq!(drive.neighbor, neighbor);
             assert_eq!(*drive.reads.lock().unwrap(), [
                 "GET source", "GET source", "GET source", "GET source", "GET archive",
-                "LIST archive", "GET source",
+                "LIST archive",
             ]);
+            // Drive advances a moved file again on its own, seconds later.
+            drive.target = file("source", "archive", 10);
+            assert!(matches!(
+                inspect(&drive, &context, &snapshot, &receipt, None).await,
+                Ok(Inspection::After(proof, Some(_))) if proof.version.as_deref() == Some("10")
+            ));
+            let mut edited = file("source", "archive", 10);
+            edited.md5 = Some("ffffffffffffffffffffffffffffffff".into());
+            for target in [
+                edited,
+                file("source", "archive", 7),
+                file("source", "elsewhere", 10),
+                file("source", "entry", 9),
+            ] {
+                drive.target = target;
+                assert!(matches!(
+                    inspect(&drive, &context, &snapshot, &receipt, None).await,
+                    Ok(Inspection::Diverged)
+                ));
+            }
+            // An inverse starts from a proof that Drive may already have aged.
+            drive.target = file("source", "entry", 9);
+            assert!(matches!(
+                inspect(&drive, &context, &snapshot, &receipt, Some("Copy.mkv")).await,
+                Ok(Inspection::Before)
+            ));
+            assert_eq!(drive.neighbor, neighbor);
         }).await.expect("move inspection fixture finishes");
     }
 
