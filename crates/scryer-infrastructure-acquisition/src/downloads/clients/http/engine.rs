@@ -1315,31 +1315,29 @@ impl HttpEngine {
         }
         let mut outcome = match admission {
             Ok(Some(permit)) => {
-                let transfer_cancel = cancel.child_token();
-                let transfer = self.transfer_job(&id, &transfer_cancel, &live, Some(&permit));
-                tokio::pin!(transfer);
-                let result = tokio::select! {
-                    biased;
-                    result = &mut transfer => result,
-                    change = permit.account_changed() => {
-                        transfer_cancel.cancel();
-                        match transfer.await {
-                            Err(TransferError::Cancelled) => Err(change),
-                            result => result,
-                        }
-                    }
-                };
-                if let Err(TransferError::CatalogAccountRefused { reason, wait }) = &result {
+                let result = self.transfer_job(&id, &cancel, &live, Some(&permit)).await;
+                if matches!(
+                    result,
+                    Err(TransferError::CatalogAccountRefused { .. }
+                        | TransferError::CatalogFileAuthRefused)
+                ) {
                     let mut inner = self.inner.lock().await;
                     if !cancel.is_cancelled() {
-                        permit.refuse(
-                            *reason,
-                            *wait,
-                            inner.catalog_rounds.entry(id.clone()).or_default(),
-                        );
+                        let round = inner.catalog_rounds.entry(id.clone()).or_default();
+                        match &result {
+                            Err(TransferError::CatalogAccountRefused {
+                                reason,
+                                wait,
+                                retry_round,
+                            }) => {
+                                permit.refuse(reason, *wait, *retry_round, round);
+                            }
+                            Err(TransferError::CatalogFileAuthRefused) => {
+                                permit.skip_refused_file(round);
+                            }
+                            _ => unreachable!("matched catalog refusals"),
+                        }
                     }
-                } else if result.is_ok() {
-                    permit.succeeded();
                 }
                 result
             }
@@ -1348,7 +1346,9 @@ impl HttpEngine {
         };
         if matches!(
             outcome,
-            Err(TransferError::CatalogAccountChanged | TransferError::CatalogAccountRefused { .. })
+            Err(TransferError::CatalogAccountChanged
+                | TransferError::CatalogAccountRefused { .. }
+                | TransferError::CatalogFileAuthRefused)
         ) {
             let mut inner = self.inner.lock().await;
             if !cancel.is_cancelled() {
@@ -1598,7 +1598,8 @@ impl HttpEngine {
                     error @ (TransferError::Cancelled
                     | TransferError::DeferCatalogLink { .. }
                     | TransferError::CatalogAccountChanged
-                    | TransferError::CatalogAccountRefused { .. }),
+                    | TransferError::CatalogAccountRefused { .. }
+                    | TransferError::CatalogFileAuthRefused),
                 ) => {
                     return Err(error);
                 }
@@ -1652,6 +1653,7 @@ impl HttpEngine {
             LinkPurpose::Start
         };
         let mut refreshes = 0u32;
+        let mut refreshed_file_auth = false;
         loop {
             let link = self
                 .resolve_link(
@@ -1666,6 +1668,26 @@ impl HttpEngine {
             match transfer_file_from(context, file, Some(link.url()), catalog_permit.is_some())
                 .await
             {
+                Err(TransferError::CatalogFileAuthRefused) => {
+                    if !refreshed_file_auth {
+                        refreshed_file_auth = true;
+                        purpose = LinkPurpose::Refused;
+                        continue;
+                    }
+                    if !context.cancel.is_cancelled()
+                        && let (Some(permit), Some(offer_key)) =
+                            (catalog_permit, link.catalog_offer())
+                    {
+                        permit.file_refused(offer_key.clone());
+                    }
+                    return Err(TransferError::CatalogFileAuthRefused);
+                }
+                Ok(()) => {
+                    if let Some(permit) = catalog_permit {
+                        permit.succeeded();
+                    }
+                    return Ok(());
+                }
                 Err(error @ (TransferError::Forbidden(_) | TransferError::Rejected(_))) => {
                     drop(link);
                     refreshes += 1;
@@ -1773,8 +1795,16 @@ impl HttpEngine {
             }
             match outcome {
                 LinkOutcome::Ready(link) => return Ok(link),
-                LinkOutcome::AccountRefused { reason, wait } => {
-                    return Err(TransferError::CatalogAccountRefused { reason, wait });
+                LinkOutcome::AccountRefused {
+                    reason,
+                    wait,
+                    retry_round,
+                } => {
+                    return Err(TransferError::CatalogAccountRefused {
+                        reason,
+                        wait,
+                        retry_round,
+                    });
                 }
                 LinkOutcome::AccountChanged => return Err(TransferError::CatalogAccountChanged),
                 LinkOutcome::Refused { reason, message } => {
@@ -2266,6 +2296,7 @@ mod catalog_retry_tests {
         for index in 0..engine.queue_limits.active {
             let mut parked_job = job.clone();
             parked_job.id = format!("parked-{index}");
+            parked_job.download_id = None;
             inner.document.jobs.push(parked_job.clone());
             admissions.insert(
                 parked_job.id,
@@ -2276,7 +2307,8 @@ mod catalog_retry_tests {
             );
         }
         drop(admissions);
-        assert!(engine.check_admission(&inner, &job).is_err());
+        let refused = engine.check_admission(&inner, &job).unwrap_err();
+        assert_eq!(refused.validation_reason(), None, "{refused}");
         job.catalog_source_id = Some("source-with-a-free-account".into());
         assert!(engine.check_admission(&inner, &job).is_ok());
     }

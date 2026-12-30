@@ -442,7 +442,7 @@ impl CatalogListFetcher for HttpCatalogListFetcher {
             if !status.is_success() {
                 let mut error =
                     CatalogRefusal::new(refusal::FETCH_FAILED).with_status(status.as_u16());
-                if matches!(status.as_u16(), 408 | 429 | 500 | 502 | 503 | 504)
+                if (status.is_server_error() || matches!(status.as_u16(), 408 | 429))
                     && let Some(raw) = response
                         .headers()
                         .get(reqwest::header::RETRY_AFTER)

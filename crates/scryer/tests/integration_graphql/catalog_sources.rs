@@ -5452,6 +5452,28 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     let created = &created["downloadCatalogOffers"][0];
     assert_eq!(created["status"], "CREATED", "{created}");
     harness.list_server.wait_for_received(next_request).await;
+    let usage = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        harness.data(
+            "query($id: ID!) {
+                catalogSource(id: $id) { accounts { id transferStatus { ...Usage } } }
+                catalogSources { items { accounts { id transferStatus { ...Usage } } } }
+            }
+            fragment Usage on CatalogSourceAccountTransferStatusPayload {
+                activeTransfers cooldownUntil cooldownReason
+            }",
+            json!({ "id": source_id }),
+        ),
+    )
+    .await
+    .unwrap();
+    let accounts = &usage["catalogSource"]["accounts"];
+    assert_eq!(accounts, &usage["catalogSources"]["items"][0]["accounts"]);
+    assert_eq!(accounts.as_array().unwrap().len(), 1);
+    assert_eq!(
+        accounts[0]["transferStatus"],
+        json!({ "activeTransfers": 1, "cooldownUntil": null, "cooldownReason": null })
+    );
     let existing = harness.data(DOWNLOAD, first).await;
     let existing = &existing["downloadCatalogOffers"][0];
     assert_eq!(existing["status"], "EXISTING", "{existing}");

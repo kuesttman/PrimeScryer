@@ -11,14 +11,14 @@ use scryer_application::catalog_sources::offer_downloads::{
     OfferImportLock, OfferTransferTicket,
 };
 use scryer_application::catalog_sources::{
-    CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, refusal,
+    CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, ports::EncryptedSourceUrl, refusal,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::download_identity::DownloadId;
 
 use super::{
-    CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_narrow_int, opt_source_url,
-    time_arg, unreadable,
+    CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_narrow_int, time_arg,
+    unreadable,
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
 use scryer_infrastructure_sql::runtime::StoreDatastore;
@@ -345,8 +345,11 @@ fn decode_transfer_ticket(
     if row.i64("offer_key_version")? != KEY_VERSION {
         return Err(CatalogRefusal::new(refusal::OFFER_KEY_INVALID).into_app_error());
     }
-    let encrypted_playlist = opt_source_url(row)?
+    let stored_playlist = row
+        .opt_text("url_encrypted")?
         .ok_or_else(|| CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT).into_app_error())?;
+    let encrypted_playlist = EncryptedSourceUrl::parse(stored_playlist)
+        .map_err(|_| CatalogRefusal::new(refusal::URL_UNREADABLE).into_app_error())?;
     let account_expires_at = row.opt_timestamp("account_expires_at")?;
     if account_expires_at.is_some_and(|at| at <= now) {
         return Err(CatalogRefusal::new(refusal::ACCOUNT_EXPIRED).into_app_error());
