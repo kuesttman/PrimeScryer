@@ -22,11 +22,11 @@ use std::{collections::HashMap, path::Path};
 
 mod catalog_sources;
 mod drive_connections;
-mod telegram;
 mod duration;
 mod lists;
 mod missing_inventory;
 mod overlays;
+mod telegram;
 
 use scryer_interface_core as context;
 use scryer_interface_core::{

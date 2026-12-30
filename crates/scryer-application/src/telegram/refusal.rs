@@ -100,7 +100,9 @@ pub fn refused(code: &'static str) -> crate::AppError {
         MIGRATE => "Telegram requires another data center.",
         FLOOD_WAIT => "Telegram requires a delay before retrying.",
         CONNECTION_LIMIT => "Telegram refused additional connections.",
-        LOGOUT_UNCONFIRMED => "The login was cancelled locally but Telegram logout could not be confirmed.",
+        LOGOUT_UNCONFIRMED => {
+            "The login was cancelled locally but Telegram logout could not be confirmed."
+        }
         CANCELLED => "The operation was cancelled.",
         TIMEOUT => "The Telegram call timed out.",
         UNAVAILABLE => "Telegram could not be reached.",

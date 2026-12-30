@@ -3,21 +3,24 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use crate::drive_connections::KeyedDriveSecretCipher;
+use crate::encryption::EncryptionKey;
+use crate::queries::sql_runtime::StoreDatastore;
 use async_trait::async_trait;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use chrono::DateTime;
 use scryer_application::drive_connections::SecretText;
 use scryer_application::telegram::*;
 use scryer_telegram::{self as tg, LoginState, Secret};
-use tokio_util::sync::CancellationToken;
-use crate::drive_connections::KeyedDriveSecretCipher;
-use crate::encryption::EncryptionKey;
-use crate::queries::sql_runtime::StoreDatastore;
+use std::collections::HashMap;
+use std::sync::{Arc, RwLock};
 use store::Store;
+use tokio_util::sync::CancellationToken;
 
-pub fn service(db: StoreDatastore, key: Arc<RwLock<Option<EncryptionKey>>>) -> Arc<TelegramService> {
+pub fn service(
+    db: StoreDatastore,
+    key: Arc<RwLock<Option<EncryptionKey>>>,
+) -> Arc<TelegramService> {
     Arc::new(TelegramService::new(
         Arc::new(Store::new(db)),
         Arc::new(KeyedDriveSecretCipher::new(key)),
@@ -42,16 +45,28 @@ fn failure(error: tg::Error) -> Failure {
 }
 
 impl Gateway for TelegramGateway {
-    fn open(&self, id: i32, hash: SecretText, session: Option<SecretText>) -> Remote<Box<dyn Client>> {
-        let credentials = tg::Credentials::new(id, Secret::new(hash.expose().to_owned())).map_err(failure)?;
+    fn open(
+        &self,
+        id: i32,
+        hash: SecretText,
+        session: Option<SecretText>,
+    ) -> Remote<Box<dyn Client>> {
+        let credentials =
+            tg::Credentials::new(id, Secret::new(hash.expose().to_owned())).map_err(failure)?;
         let inner = match session {
             None => tg::Telegram::connect(credentials),
             Some(session) => {
-                let bytes = STANDARD.decode(session.expose()).map_err(|_| Failure::new(refusal::INVALID_SESSION))?;
+                let bytes = STANDARD
+                    .decode(session.expose())
+                    .map_err(|_| Failure::new(refusal::INVALID_SESSION))?;
                 tg::Telegram::restore(credentials, Secret::new(bytes)).map_err(failure)?
             }
         };
-        Ok(Box::new(ConnectionClient { inner, cursor: None, peers: HashMap::new() }))
+        Ok(Box::new(ConnectionClient {
+            inner,
+            cursor: None,
+            peers: HashMap::new(),
+        }))
     }
 }
 
@@ -65,9 +80,15 @@ impl Client for ConnectionClient {
             Step::Phone(value) => self.inner.request_code(secret(value), cancel).await,
             Step::Code(value) => self.inner.confirm(secret(value), cancel).await,
             Step::Password(value) => self.inner.password(secret(value), cancel).await,
-        }.map_err(failure)?;
+        }
+        .map_err(failure)?;
         match self.inner.state() {
-            LoginState::Qr { url, expires_at, .. } => Ok(Challenge::Qr(SecretText::new(url.expose().clone()), *expires_at)),
+            LoginState::Qr {
+                url, expires_at, ..
+            } => Ok(Challenge::Qr(
+                SecretText::new(url.expose().clone()),
+                *expires_at,
+            )),
             LoginState::Code { .. } => Ok(Challenge::Code),
             LoginState::Password => Ok(Challenge::Password),
             LoginState::Authorized => Ok(Challenge::Authorized),
@@ -82,7 +103,10 @@ impl Client for ConnectionClient {
 
     async fn close(&mut self) -> Remote<()> {
         if matches!(self.inner.state(), LoginState::Authorized) {
-            self.inner.logout(&CancellationToken::new()).await.map_err(failure)
+            self.inner
+                .logout(&CancellationToken::new())
+                .await
+                .map_err(failure)
         } else {
             self.inner.cancel().await.map_err(failure)
         }
@@ -93,7 +117,11 @@ impl Client for ConnectionClient {
     }
 
     async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page> {
-        let page = self.inner.channels(self.cursor.as_ref(), cancel).await.map_err(failure)?;
+        let page = self
+            .inner
+            .channels(self.cursor.as_ref(), cancel)
+            .await
+            .map_err(failure)?;
         self.cursor = page.next;
         self.peers.clear();
         let mut channels = Vec::with_capacity(page.channels.len());
@@ -103,27 +131,48 @@ impl Client for ConnectionClient {
                 id,
                 kind: match peer.kind {
                     tg::ChannelKind::Channel => suggest::ChannelKind::Channel,
-                    tg::ChannelKind::Group | tg::ChannelKind::Supergroup => suggest::ChannelKind::Group,
+                    tg::ChannelKind::Group | tg::ChannelKind::Supergroup => {
+                        suggest::ChannelKind::Group
+                    }
                 },
                 name: std::mem::take(&mut peer.name),
                 username: peer.username.take(),
                 description: peer.description.take(),
                 restricted: peer.restricted,
-                last_message_at: peer.last_message_at.and_then(|v| DateTime::from_timestamp(i64::from(v), 0)),
+                last_message_at: peer
+                    .last_message_at
+                    .and_then(|v| DateTime::from_timestamp(i64::from(v), 0)),
             });
             self.peers.insert(id, peer);
         }
-        Ok(Page { channels, more: self.cursor.is_some() })
+        Ok(Page {
+            channels,
+            more: self.cursor.is_some(),
+        })
     }
 
     async fn counts(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Counts> {
-        let peer = self.peers.get(&id).ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
-        let result = self.inner.media_counts(peer, cancel).await.map_err(failure)?;
-        Ok(Counts { videos: result.videos, documents: result.documents, inexact: result.inexact })
+        let peer = self
+            .peers
+            .get(&id)
+            .ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
+        let result = self
+            .inner
+            .media_counts(peer, cancel)
+            .await
+            .map_err(failure)?;
+        Ok(Counts {
+            videos: result.videos,
+            documents: result.documents,
+            inexact: result.inexact,
+        })
     }
 
     async fn sample(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Vec<String>> {
-        let peer = self.peers.get(&id).ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
+        let peer = self
+            .peers
+            .get(&id)
+            .ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
         let files = self.inner.sample(peer, cancel).await.map_err(failure)?;
         Ok(files.into_iter().map(|f| f.name).collect())
     }

@@ -1,6 +1,6 @@
 use async_graphql::{Request, Variables};
-use scryer_application::testing::AppUseCaseTestExt;
 use scryer_application::UserRepository;
+use scryer_application::testing::AppUseCaseTestExt;
 use scryer_domain::{AppPermissionMask, User};
 use scryer_interface::context::{InteractiveSession, MfaVerification};
 use serde_json::json;

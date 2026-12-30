@@ -26,6 +26,7 @@ import {
   EMPTY_ACCOUNT_ADDRESS,
   accountDraftExpiration,
   accountStatus,
+  effectiveConnections,
   expirationWithDate,
   expirationWithTime,
 } from "@/lib/utils/catalog-source-accounts";
@@ -55,6 +56,11 @@ const stateBadge = {
     tone: "negative",
     key: "catalogSources.accounts.expired",
   },
+  blocked: {
+    Icon: Lock,
+    tone: "negative",
+    key: "catalogSources.accounts.blocked",
+  },
   disabled: {
     Icon: Pause,
     tone: "neutral",
@@ -75,6 +81,8 @@ type Props = {
   row: CatalogAccountDraft;
   now: number;
   onChange: (row: CatalogAccountDraft) => void;
+  checking: boolean;
+  onCheck: (accountId: string) => void;
   onRemove: () => void;
 };
 
@@ -82,6 +90,8 @@ export function CatalogSourceAccountCard({
   row,
   now,
   onChange,
+  checking,
+  onCheck,
   onRemove,
 }: Props) {
   const t = useTranslate();
@@ -149,12 +159,25 @@ export function CatalogSourceAccountCard({
     }
   };
 
-  const expiration = accountDraftExpiration(row);
+  const saved = row.saved;
+  const provider = stored && saved?.providerStatus ? saved : null;
+  const manual = accountDraftExpiration(row);
+  const expiration = manual === null ? provider?.providerExpiresAt : manual;
+  // An answer without a date never offers to clear the one typed here.
+  const differentDate = Boolean(
+    provider?.providerExpiresAt &&
+    manual &&
+    Date.parse(manual) !== Date.parse(provider.providerExpiresAt),
+  );
+  const differentLimit =
+    provider?.providerConnections != null &&
+    provider.providerConnections !== Number(row.connections);
   const past = Boolean(expiration && Date.parse(expiration) <= now);
   const status = row.saved
     ? accountStatus(
         {
           ...row.saved,
+          providerStatus: provider?.providerStatus,
           enabled: row.enabled,
           expiresAt: expiration ?? null,
         },
@@ -190,7 +213,7 @@ export function CatalogSourceAccountCard({
                   <Plug aria-hidden="true" />
                   {t("catalogSources.accounts.inUse", {
                     used: status.activeTransfers,
-                    capacity: row.saved?.connections,
+                    capacity: saved && effectiveConnections(saved),
                   })}
                 </Badge>
               ) : null}
@@ -217,6 +240,117 @@ export function CatalogSourceAccountCard({
           ) : null}
         </div>
       </header>
+      {stored && saved && !row.removing ? (
+        <div className="space-y-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className={BUTTON_CLASS}
+              disabled={checking || row.uncertain}
+              aria-busy={checking}
+              onClick={() => onCheck(saved.id)}
+            >
+              {t(
+                checking
+                  ? "appUpgrade.phase.checking"
+                  : "catalogSources.accounts.check",
+              )}
+            </Button>
+            {saved.checkedAt ? (
+              <span className="text-xs text-muted-foreground">
+                {t("catalogSources.accounts.checkedAt", {
+                  date: formatUiDateTime(saved.checkedAt, dateTimeFormat),
+                })}
+              </span>
+            ) : null}
+          </div>
+          <div aria-live="polite" className="space-y-1 break-words">
+            {row.checkErrorKey || saved.checkReason ? (
+              <p className="text-[var(--scry-warning-text)]">
+                {row.checkErrorKey
+                  ? t(row.checkErrorKey)
+                  : catalogSourceReasonText(saved.checkReason!, t)}
+              </p>
+            ) : null}
+            {provider ? (
+              <>
+                <p className="font-medium">
+                  {t("settings.provider")} ·{" "}
+                  {t(
+                    {
+                      ACTIVE: "catalogSources.active",
+                      EXPIRED: "catalogSources.accounts.expired",
+                      BLOCKED: "catalogSources.accounts.blocked",
+                      UNKNOWN: "label.unknown",
+                    }[provider.providerStatus!],
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {provider.providerExpiresAt
+                    ? t("catalogSources.accounts.validUntil", {
+                        date: formatUiDateTime(
+                          provider.providerExpiresAt,
+                          dateTimeFormat,
+                        ),
+                      })
+                    : t("catalogSources.accounts.noExpiration")}
+                  {differentDate ? (
+                    <>
+                      <Badge tone="warning">
+                        {t("catalogSources.accounts.differs")}
+                      </Badge>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={BUTTON_CLASS}
+                        onClick={() =>
+                          patch({
+                            expiresLocal: "",
+                            expiresTime: undefined,
+                            expiresIncomplete: false,
+                          })
+                        }
+                      >
+                        {t("catalogSources.accounts.useProvider")}
+                      </Button>
+                    </>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {t("catalogSources.accounts.connections")} ·{" "}
+                  {t("catalogSources.accounts.inUse", {
+                    used: provider.providerActiveConnections ?? "—",
+                    capacity: provider.providerConnections ?? "—",
+                  })}
+                  {differentLimit && provider.providerConnections != null ? (
+                    <>
+                      <Badge tone="warning">
+                        {t("catalogSources.accounts.differs")}
+                      </Badge>
+                      {provider.providerConnections <=
+                      MAX_ACCOUNT_CONNECTIONS ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className={BUTTON_CLASS}
+                          onClick={() =>
+                            patch({
+                              connections: String(provider.providerConnections),
+                            })
+                          }
+                        >
+                          {t("catalogSources.accounts.useProvider")}
+                        </Button>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
       {row.removing ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">

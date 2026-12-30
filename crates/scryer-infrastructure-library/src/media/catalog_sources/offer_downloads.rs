@@ -528,10 +528,14 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             "SELECT s.origin, s.archived_at, s.acquisition_enabled, s.acquisition_connections,
-                    a.id AS account_id, a.url_revision, a.expires_at, a.connections, a.position
+                    a.id AS account_id, a.url_revision,
+                    COALESCE(a.expires_at, a.provider_expires_at) AS expires_at,
+                    CASE WHEN a.provider_connections < a.connections
+                         THEN a.provider_connections ELSE a.connections END AS connections, a.position
              FROM ps_catalog_sources s
              LEFT JOIN ps_catalog_source_accounts a ON a.source_id = s.id
                AND a.enabled = 1 AND a.url_encrypted IS NOT NULL
+               AND (a.provider_status IS NULL OR a.provider_status NOT IN ('expired', 'blocked'))
              WHERE s.id = {}
              ORDER BY a.position, a.id LIMIT 50",
             &[SqlArg::Text(source_id.to_owned())],
@@ -571,11 +575,13 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
             self.datastore.read_exec(),
             "SELECT d.source_id, d.offer_key, d.offer_key_version, s.origin, s.archived_at,
                     s.acquisition_enabled, a.url_encrypted,
-                    a.id AS account_id, a.expires_at AS account_expires_at, a.url_revision
+                    a.id AS account_id, COALESCE(a.expires_at, a.provider_expires_at) AS account_expires_at,
+                    a.url_revision
              FROM ps_catalog_offer_downloads d
              JOIN ps_catalog_sources s ON s.id = d.source_id
              LEFT JOIN ps_catalog_source_accounts a ON a.id = {} AND a.source_id = s.id
                  AND a.enabled = 1 AND a.url_encrypted IS NOT NULL
+               AND (a.provider_status IS NULL OR a.provider_status NOT IN ('expired', 'blocked'))
              WHERE d.download_id = {} AND d.closed_at IS NULL",
             &[
                 SqlArg::Text(account_id.to_owned()),

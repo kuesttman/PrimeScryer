@@ -16,6 +16,9 @@ pub use service::TelegramService;
 
 impl crate::AppUseCase {
     pub fn telegram(&self) -> crate::AppResult<&std::sync::Arc<TelegramService>> {
-        self.services.telegram.as_ref().ok_or_else(|| refusal::refused(refusal::UNAVAILABLE))
+        self.services
+            .telegram
+            .as_ref()
+            .ok_or_else(|| refusal::refused(refusal::UNAVAILABLE))
     }
 }

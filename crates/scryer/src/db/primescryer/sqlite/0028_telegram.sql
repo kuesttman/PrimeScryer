@@ -1,4 +1,3 @@
--- SOMA_PENDENTE_0028
 -- One instance account. Neither credential is included in portable backups.
 CREATE TABLE ps_telegram_account (
     id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),

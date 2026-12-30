@@ -225,9 +225,12 @@ impl Rpc for Grammers {
     async fn public_name(&mut self) -> Result<Option<String>> {
         // get_me asserts the response length. Reject a malformed reply
         // without panicking in the discovery task.
-        let users = self.client.invoke(&tl::functions::users::GetUsers {
-            id: vec![tl::enums::InputUser::UserSelf],
-        }).await?;
+        let users = self
+            .client
+            .invoke(&tl::functions::users::GetUsers {
+                id: vec![tl::enums::InputUser::UserSelf],
+            })
+            .await?;
         match users.as_slice() {
             [tl::enums::User::User(me)] => Ok(me.username.clone()),
             _ => Err(Error::InvalidResponse),

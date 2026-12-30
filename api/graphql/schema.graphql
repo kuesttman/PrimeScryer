@@ -3019,6 +3019,22 @@ type CatalogSourceAccountPayload {
 	"""
 	checkReason: String
 	"""
+	Last known status from the provider, or null before a successful check.
+	"""
+	providerStatus: CatalogSourceAccountProviderStatus
+	"""
+	Expiration reported by the provider, independent of any manual override.
+	"""
+	providerExpiresAt: DateTime
+	"""
+	Simultaneous connection limit reported by the provider, if known.
+	"""
+	providerConnections: Int
+	"""
+	Connections in use at the provider at the last successful check, if known.
+	"""
+	providerActiveConnections: Int
+	"""
 	When the account was created.
 	"""
 	createdAt: DateTime!
@@ -3030,6 +3046,28 @@ type CatalogSourceAccountPayload {
 	Live download usage and cooldown for this account.
 	"""
 	transferStatus: CatalogSourceAccountTransferStatusPayload!
+}
+
+"""
+Account status reported by the provider.
+"""
+enum CatalogSourceAccountProviderStatus {
+	"""
+	The provider accepts this account.
+	"""
+	ACTIVE
+	"""
+	The subscription has expired.
+	"""
+	EXPIRED
+	"""
+	The provider blocked, disabled or refused the account.
+	"""
+	BLOCKED
+	"""
+	The provider returned an unrecognized status.
+	"""
+	UNKNOWN
 }
 
 """
@@ -31064,6 +31102,19 @@ type MutationRoot {
 		New settings for the account.
 		"""
 		input: UpdateCatalogSourceAccountInput!
+	): CatalogSourcePayload!
+	"""
+	Check a saved account with its Xtream provider.
+	"""
+	checkCatalogSourceAccount(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		ID of the account to check.
+		"""
+		accountId: ID!
 	): CatalogSourcePayload!
 	"""
 	Remove an account from a catalog source.

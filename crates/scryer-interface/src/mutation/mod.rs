@@ -3,7 +3,6 @@ mod catalog_sources;
 mod collections;
 mod config;
 mod drive_connections;
-mod telegram;
 mod filesystem;
 mod interactive_search;
 mod library;
@@ -18,6 +17,7 @@ mod recycle_bin;
 mod request_rules;
 mod rules;
 mod subtitle;
+mod telegram;
 mod titles;
 mod toast_history;
 

@@ -442,6 +442,21 @@ pub struct CatalogTransferAccount {
     pub position: i32,
 }
 
+/// The selected account and its shared connection reservation. Dropping the
+/// guard releases the slot even on cancellation or a failed playlist read.
+pub struct CatalogPlaylistSlot {
+    pub account_id: String,
+    pub guard: Box<dyn Send + Sync>,
+}
+
+/// Playlist admission distinguishes a busy shared pool from an installation
+/// without native catalog transfers.
+pub enum CatalogPlaylistAdmission {
+    Unmanaged,
+    Busy,
+    Reserved(CatalogPlaylistSlot),
+}
+
 /// A source's download ceiling and its enabled accounts with stored addresses.
 pub struct CatalogTransferSettings {
     pub connection_limit: usize,

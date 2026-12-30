@@ -16955,6 +16955,17 @@ const sr: LocaleDictionary = {
     "Сервер слика више не нуди ову слику. Изаберите другу.",
   "titleArtwork.refusal.fetchFailed":
     "Слику тренутно није могуће преузети. Ништа није промењено; покушајте поново ускоро.",
+  "catalogSources.accounts.check": "Провери налог",
+  "catalogSources.accounts.checkedAt": "Последња провера {{date}}",
+  "catalogSources.accounts.blocked": "Блокиран",
+  "catalogSources.accounts.noExpiration": "Без датума истека",
+  "catalogSources.accounts.differs": "Разликује се од унете вредности",
+  "catalogSources.accounts.useProvider": "Користи вредност добављача",
+  "catalogSources.accounts.expiringSoon": "Налог истиче у наредна 3 дана",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Ова адреса не подржава проверу Xtream налога.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Добављач је вратио неисправне податке о налогу.",
   "catalogSources.accounts.required": "Додајте бар један налог.",
   "catalogSources.accounts.disabled": "Искључен",
   "catalogSources.accounts.title": "Налози",

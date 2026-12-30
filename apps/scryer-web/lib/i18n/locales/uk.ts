@@ -16976,6 +16976,18 @@ const uk: LocaleDictionary = {
     "Сервер зображень більше не надає це зображення. Виберіть інше.",
   "titleArtwork.refusal.fetchFailed":
     "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
+  "catalogSources.accounts.check": "Перевірити обліковий запис",
+  "catalogSources.accounts.checkedAt": "Остання перевірка {{date}}",
+  "catalogSources.accounts.blocked": "Заблоковано",
+  "catalogSources.accounts.noExpiration": "Без дати завершення",
+  "catalogSources.accounts.differs": "Відрізняється від заданого значення",
+  "catalogSources.accounts.useProvider": "Використати значення постачальника",
+  "catalogSources.accounts.expiringSoon":
+    "Термін дії облікового запису закінчується протягом 3 днів",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Ця адреса не підтримує перевірку облікових записів Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Постачальник повернув недійсні дані облікового запису.",
   "catalogSources.accounts.required": "Додайте принаймні один обліковий запис.",
   "catalogSources.accounts.disabled": "Вимкнено",
   "catalogSources.accounts.title": "Облікові записи",

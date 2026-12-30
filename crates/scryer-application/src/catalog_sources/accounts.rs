@@ -61,6 +61,58 @@ pub struct AccountExpiration {
     pub origin: ExpirationOrigin,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProviderStatus {
+    Active,
+    Expired,
+    Blocked,
+    Unknown,
+}
+
+impl ProviderStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Expired => "expired",
+            Self::Blocked => "blocked",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "active" => Some(Self::Active),
+            "expired" => Some(Self::Expired),
+            "blocked" => Some(Self::Blocked),
+            "unknown" => Some(Self::Unknown),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProviderInfo {
+    pub status: ProviderStatus,
+    pub expires_at: Option<DateTime<Utc>>,
+    pub connections: Option<i32>,
+    pub active: Option<i32>,
+}
+
+/// Only the fields needed to recheck a previously attempted account.
+pub struct DueAccountCheck {
+    pub id: String,
+    pub url_revision: i64,
+    pub url: EncryptedSourceUrl,
+}
+
+#[derive(Clone)]
+pub struct AccountCheck {
+    pub id: String,
+    pub url_revision: i64,
+    pub checked_at: DateTime<Utc>,
+    pub result: Result<ProviderInfo, &'static str>,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct CatalogSourceAccount {
     pub id: String,
@@ -73,15 +125,47 @@ pub struct CatalogSourceAccount {
     pub connections: i32,
     pub enabled: bool,
     pub position: i32,
+    pub provider: Option<ProviderInfo>,
     pub checked_at: Option<DateTime<Utc>>,
     pub check_reason: Option<&'static str>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
 
+pub const PROVIDER_RECHECK_SECONDS: i64 = 3_600;
+pub const PROVIDER_CHECK_SECONDS: i64 = 86_400;
+
 impl CatalogSourceAccount {
+    pub(super) fn check_due(&self, now: DateTime<Utc>) -> bool {
+        let urgent = self.provider.is_some_and(|info| {
+            matches!(
+                info.status,
+                ProviderStatus::Expired | ProviderStatus::Blocked
+            ) || info.expires_at.is_some_and(|at| at <= now)
+        });
+        let interval = if urgent {
+            PROVIDER_RECHECK_SECONDS
+        } else {
+            PROVIDER_CHECK_SECONDS
+        };
+        self.checked_at
+            .is_none_or(|at| now - at >= chrono::Duration::seconds(interval))
+    }
+
     pub fn eligible_at(&self, now: DateTime<Utc>) -> bool {
-        self.enabled && self.url.is_some() && self.expiration.is_none_or(|expiry| now < expiry.at)
+        self.enabled
+            && self.url.is_some()
+            && self.expiration.is_none_or(|expiry| now < expiry.at)
+            && !matches!(
+                self.provider.map(|info| info.status),
+                Some(ProviderStatus::Expired | ProviderStatus::Blocked)
+            )
+    }
+
+    pub fn effective_connections(&self) -> i32 {
+        self.provider
+            .and_then(|info| info.connections)
+            .map_or(self.connections, |limit| limit.min(self.connections))
     }
 }
 

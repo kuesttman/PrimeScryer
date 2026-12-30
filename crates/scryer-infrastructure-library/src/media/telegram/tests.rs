@@ -1,14 +1,17 @@
 //! Exercise the real cipher and repositories with no Telegram network or timers.
-use std::sync::{Arc, RwLock, atomic::{AtomicBool, Ordering}};
-use async_trait::async_trait;
-use chrono::{DateTime, Utc};
-use scryer_application::telegram::*;
-use scryer_application::drive_connections::SecretText;
-use tokio::sync::{Notify, watch};
-use tokio_util::sync::CancellationToken;
-use crate::media::catalog_sources::tests::Harness;
 use crate::drive_connections::KeyedDriveSecretCipher;
 use crate::encryption::EncryptionKey;
+use crate::media::catalog_sources::tests::Harness;
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use scryer_application::drive_connections::SecretText;
+use scryer_application::telegram::*;
+use std::sync::{
+    Arc, RwLock,
+    atomic::{AtomicBool, Ordering},
+};
+use tokio::sync::{Notify, watch};
+use tokio_util::sync::CancellationToken;
 
 struct Clock(watch::Sender<DateTime<Utc>>);
 
@@ -19,7 +22,11 @@ impl TelegramClock for Clock {
     }
 
     async fn until(&self, end: DateTime<Utc>) {
-        self.0.subscribe().wait_for(|now| *now >= end).await.unwrap();
+        self.0
+            .subscribe()
+            .wait_for(|now| *now >= end)
+            .await
+            .unwrap();
     }
 }
 
@@ -112,16 +119,24 @@ impl Client for Fake {
 
 async fn scenario(h: &Harness) {
     let script = Arc::new(Script::default());
-    let clock = Arc::new(Clock(watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0));
+    let clock = Arc::new(Clock(
+        watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+    ));
     let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
         EncryptionKey::generate(),
     )))));
-    let build = || Arc::new(TelegramService::new(
-        Arc::new(super::Store::new(h.datastore.clone())),
-        cipher.clone(), Arc::new(Factory(script.clone())), clock.clone(),
-    ));
+    let build = || {
+        Arc::new(TelegramService::new(
+            Arc::new(super::Store::new(h.datastore.clone())),
+            cipher.clone(),
+            Arc::new(Factory(script.clone())),
+            clock.clone(),
+        ))
+    };
     let app = build();
-    app.configure(123, SecretText::new("a".repeat(32))).await.unwrap();
+    app.configure(123, SecretText::new("a".repeat(32)))
+        .await
+        .unwrap();
     let mut progress = app.observe();
     let (first, second) = tokio::join!(app.begin("a", None), app.begin("b", None));
     let (winner, refused) = match (first, second) {
@@ -134,28 +149,65 @@ async fn scenario(h: &Harness) {
     app.begin("owner", None).await.unwrap();
     assert_eq!(app.login("owner").qr_url.unwrap().expose(), "fixture-url");
     assert!(app.login("other").qr_url.is_none());
-    assert_eq!(app.begin("other", None).await.unwrap_err().validation_reason(), Some(refusal::BUSY));
     assert_eq!(
-        app.cancel_login("other").await.unwrap_err().validation_reason(),
+        app.begin("other", None)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::BUSY)
+    );
+    assert_eq!(
+        app.cancel_login("other")
+            .await
+            .unwrap_err()
+            .validation_reason(),
         Some(refusal::INVALID_STATE)
     );
     app.cancel_login("owner").await.unwrap();
     assert!(app.login("owner").qr_url.is_none());
     app.begin("owner", None).await.unwrap();
-    clock.0.send_modify(|at| *at += chrono::Duration::minutes(10));
-    progress.wait_for(|p| p.error == Some(refusal::LOGIN_EXPIRED)).await.unwrap();
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::minutes(10));
+    progress
+        .wait_for(|p| p.error == Some(refusal::LOGIN_EXPIRED))
+        .await
+        .unwrap();
     app.begin("owner", None).await.unwrap();
     script.scan.notify_one();
-    progress.wait_for(|p| p.wait_until.is_some() && p.pages == 1).await.unwrap();
-    assert_eq!(app.refresh().await.unwrap_err().validation_reason(), Some(refusal::BUSY));
+    progress
+        .wait_for(|p| p.wait_until.is_some() && p.pages == 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        app.refresh().await.unwrap_err().validation_reason(),
+        Some(refusal::BUSY)
+    );
     assert_eq!(app.list(Filter::default()).await.unwrap().len(), 1);
-    assert_eq!(app.connection().await.unwrap().public_name.as_deref(), Some("fixture"));
-    clock.0.send_modify(|at| *at += chrono::Duration::seconds(60));
-    progress.wait_for(|p| !p.running && p.pages == 3).await.unwrap();
-    let rows = app.list(Filter { include_reasons: true, ..Default::default() }).await.unwrap();
+    assert_eq!(
+        app.connection().await.unwrap().public_name.as_deref(),
+        Some("fixture")
+    );
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    progress
+        .wait_for(|p| !p.running && p.pages == 3)
+        .await
+        .unwrap();
+    let rows = app
+        .list(Filter {
+            include_reasons: true,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
     assert_eq!(rows.len(), 3);
     assert!(rows.iter().all(|c| !c.reasons.is_empty()));
-    assert_eq!(app.connection().await.unwrap().public_name.as_deref(), Some("fixture"));
+    assert_eq!(
+        app.connection().await.unwrap().public_name.as_deref(),
+        Some("fixture")
+    );
     assert!(rows.iter().all(|r| !r.enabled));
     assert_eq!(rows[0].level, "SUGGESTED");
     assert_eq!(rows[1].level, "SUGGESTED");
@@ -163,30 +215,59 @@ async fn scenario(h: &Harness) {
     assert_eq!(app.enable_suggested(vec![1, 3]).await.unwrap(), 1);
     let rows = app.list(Filter::default()).await.unwrap();
     assert!(rows[0].enabled && !rows[1].enabled && !rows[2].enabled);
-    app.destination(1, Some("movie_default_library".into())).await.unwrap();
-    let filtered = app.list(Filter {
-        enabled: Some(false),
-        kind: Some("CHANNEL".into()),
-        level: None,
-        search: Some("FILMES".into()),
-        offset: Some(1),
-        limit: Some(1),
-        ..Default::default()
-    }).await.unwrap();
+    app.destination(1, Some("movie_default_library".into()))
+        .await
+        .unwrap();
+    let filtered = app
+        .list(Filter {
+            enabled: Some(false),
+            kind: Some("CHANNEL".into()),
+            level: None,
+            search: Some("FILMES".into()),
+            offset: Some(1),
+            limit: Some(1),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].id, 3);
-    let suggested = app.list(Filter {
-        level: Some("SUGGESTED".into()),
-        ..Default::default()
-    }).await.unwrap();
+    let suggested = app
+        .list(Filter {
+            level: Some("SUGGESTED".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
     assert_eq!(suggested.len(), 2);
     assert!(filtered[0].reasons.is_empty());
-    assert!(app.list(Filter {
-        search: Some("%".into()), ..Default::default()
-    }).await.unwrap().is_empty());
-    let stored = h.rows("SELECT api_encrypted, session_encrypted FROM ps_telegram_account", &[]).await;
-    assert!(!stored[0].text("api_encrypted").unwrap().contains(&"a".repeat(32)));
-    assert!(!stored[0].text("session_encrypted").unwrap().contains("fixture-session"));
+    assert!(
+        app.list(Filter {
+            search: Some("%".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .is_empty()
+    );
+    let stored = h
+        .rows(
+            "SELECT api_encrypted, session_encrypted FROM ps_telegram_account",
+            &[],
+        )
+        .await;
+    assert!(
+        !stored[0]
+            .text("api_encrypted")
+            .unwrap()
+            .contains(&"a".repeat(32))
+    );
+    assert!(
+        !stored[0]
+            .text("session_encrypted")
+            .unwrap()
+            .contains("fixture-session")
+    );
     let app = build();
     assert!(app.connection().await.unwrap().connected);
     assert!(!app.observe().borrow().running);
@@ -196,13 +277,26 @@ async fn scenario(h: &Harness) {
     progress.wait_for(|p| p.wait_until.is_some()).await.unwrap();
     assert!(script.restored.load(Ordering::SeqCst));
     app.cancel_discovery().await.unwrap();
-    assert_eq!(app.list(Filter::default()).await.unwrap().iter().filter(|r| r.present).count(), 3);
+    assert_eq!(
+        app.list(Filter::default())
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.present)
+            .count(),
+        3
+    );
     script.shorter.store(true, Ordering::SeqCst);
     app.refresh().await.unwrap();
     // A manual refresh must still respect the previous flood deadline.
     assert!(progress.borrow().wait_until.is_some());
-    clock.0.send_modify(|at| *at += chrono::Duration::seconds(60));
-    progress.wait_for(|p| !p.running && p.pages == 1 && p.error.is_none()).await.unwrap();
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    progress
+        .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
+        .await
+        .unwrap();
     let rows = app.list(Filter::default()).await.unwrap();
     assert!(rows[0].enabled && rows[0].present && !rows[1].present);
     assert_eq!(rows[0].library_id.as_deref(), Some("movie_default_library"));
@@ -211,13 +305,25 @@ async fn scenario(h: &Harness) {
     app.destination(1, None).await.unwrap();
     app.logout().await.unwrap();
     assert!(!app.connection().await.unwrap().connected);
-    app.begin("owner", Some(SecretText::new("fixture-phone"))).await.unwrap();
-    app.submit("owner", Step::Code(SecretText::new("fixture-code"))).await.unwrap();
-    let err = app.submit("owner", Step::Password(SecretText::new("wrong"))).await.unwrap_err();
+    app.begin("owner", Some(SecretText::new("fixture-phone")))
+        .await
+        .unwrap();
+    app.submit("owner", Step::Code(SecretText::new("fixture-code")))
+        .await
+        .unwrap();
+    let err = app
+        .submit("owner", Step::Password(SecretText::new("wrong")))
+        .await
+        .unwrap_err();
     assert_eq!(err.validation_reason(), Some(refusal::INVALID_PASSWORD));
     assert!(!err.to_string().contains("wrong"));
-    app.submit("owner", Step::Password(SecretText::new("correct"))).await.unwrap();
-    progress.wait_for(|p| !p.running && p.pages == 1 && p.error.is_none()).await.unwrap();
+    app.submit("owner", Step::Password(SecretText::new("correct")))
+        .await
+        .unwrap();
+    progress
+        .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
+        .await
+        .unwrap();
     // Include departed dialogs in the cap. A rejected page must not update
     // even the existing rows that appeared before its first new ID.
     let store = super::Store::new(h.datastore.clone());
@@ -229,24 +335,45 @@ async fn scenario(h: &Harness) {
            (id, kind, name, sort_name, level, content, reasons, generation, seen_at)
          SELECT n, 'GROUP', 'Test', 'test', 'NONE', 'MIXED', '[]', 'seed', {} FROM ids",
         vec![crate::queries::sql_runtime::SqlArg::Timestamp(clock.now())],
-    ).await;
+    )
+    .await;
     existing.name = "Changed".into();
     let mut extra = existing.clone();
     extra.id = 10_001;
-    let error = store.save_page(1, "overflow", vec![existing, extra]).await.unwrap_err();
+    let error = store
+        .save_page(1, "overflow", vec![existing, extra])
+        .await
+        .unwrap_err();
     assert_eq!(error.validation_reason(), Some(refusal::CHANNEL_LIMIT));
     assert_eq!(
-        h.count("SELECT COUNT(*) AS n FROM ps_telegram_channels WHERE generation = 'overflow'", &[]).await,
+        h.count(
+            "SELECT COUNT(*) AS n FROM ps_telegram_channels WHERE generation = 'overflow'",
+            &[]
+        )
+        .await,
         0
     );
     script.unconfirmed.store(true, Ordering::SeqCst);
-    assert_eq!(app.logout().await.unwrap_err().validation_reason(), Some(refusal::LOGOUT_UNCONFIRMED));
+    assert_eq!(
+        app.logout().await.unwrap_err().validation_reason(),
+        Some(refusal::LOGOUT_UNCONFIRMED)
+    );
     assert!(!app.connection().await.unwrap().connected);
-    let rows = app.list(Filter { search: Some("Filmes".into()), ..Default::default() }).await.unwrap();
+    let rows = app
+        .list(Filter {
+            search: Some("Filmes".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
     assert_eq!(rows.len(), 3);
     assert!(!rows[0].enabled && rows[0].library_id.is_none());
     assert_eq!(
-        h.count("SELECT COUNT(*) AS n FROM ps_telegram_account WHERE session_encrypted IS NOT NULL", &[]).await,
+        h.count(
+            "SELECT COUNT(*) AS n FROM ps_telegram_account WHERE session_encrypted IS NOT NULL",
+            &[]
+        )
+        .await,
         0
     );
 }
@@ -255,7 +382,9 @@ async fn scenario(h: &Harness) {
 async fn telegram_sqlite() {
     tokio::time::timeout(std::time::Duration::from_secs(90), async {
         scenario(&Harness::sqlite_with_catalog().await).await;
-    }).await.unwrap();
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test]
@@ -265,5 +394,7 @@ async fn telegram_postgres() {
             scenario(&h).await;
             h.finish().await;
         }
-    }).await.unwrap();
+    })
+    .await
+    .unwrap();
 }

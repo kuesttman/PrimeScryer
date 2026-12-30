@@ -16538,6 +16538,17 @@ const ko: LocaleDictionary = {
     "이미지 호스트가 더 이상 이 아트워크를 제공하지 않습니다. 다른 것을 선택하세요.",
   "titleArtwork.refusal.fetchFailed":
     "지금은 이 아트워크를 가져올 수 없습니다. 변경된 내용은 없습니다. 잠시 후 다시 시도하세요.",
+  "catalogSources.accounts.check": "계정 확인",
+  "catalogSources.accounts.checkedAt": "마지막 확인 {{date}}",
+  "catalogSources.accounts.blocked": "차단됨",
+  "catalogSources.accounts.noExpiration": "만료일 없음",
+  "catalogSources.accounts.differs": "설정한 값과 다름",
+  "catalogSources.accounts.useProvider": "제공업체 값 사용",
+  "catalogSources.accounts.expiringSoon": "3일 이내에 만료되는 계정이 있습니다",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "이 주소에서는 Xtream 계정을 확인할 수 없습니다.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "제공업체가 잘못된 계정 정보를 반환했습니다.",
   "catalogSources.accounts.required": "계정을 하나 이상 추가하세요.",
   "catalogSources.accounts.disabled": "비활성",
   "catalogSources.accounts.title": "계정",

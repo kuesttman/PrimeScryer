@@ -27,8 +27,6 @@ mod discovery_browse;
 mod downloads_housekeeping_system;
 #[path = "integration_graphql/drive_connections.rs"]
 mod drive_connections;
-#[path = "integration_graphql/telegram.rs"]
-mod telegram;
 #[path = "integration_graphql/duration_suspects.rs"]
 mod duration_suspects;
 #[path = "integration_graphql/emby_contract.rs"]
@@ -83,6 +81,8 @@ mod schema_contract;
 mod schema_core_queue_import;
 #[path = "integration_graphql/security_settings.rs"]
 mod security_settings;
+#[path = "integration_graphql/telegram.rs"]
+mod telegram;
 #[path = "integration_graphql/title_catalog.rs"]
 mod title_catalog;
 #[path = "integration_graphql/title_credits.rs"]

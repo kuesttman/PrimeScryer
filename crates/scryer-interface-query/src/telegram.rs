@@ -109,8 +109,12 @@ impl TelegramQueries {
     /// Saved Telegram connection status without contacting Telegram.
     async fn telegram_connection(&self, ctx: &Context<'_>) -> GqlResult<TelegramConnection> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        let state = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?
-            .connection().await.map_err(to_gql_error)?;
+        let state = app_from_ctx(ctx)?
+            .telegram()
+            .map_err(to_gql_error)?
+            .connection()
+            .await
+            .map_err(to_gql_error)?;
         Ok(TelegramConnection {
             configured: state.revision > 0,
             connected: state.connected,
@@ -121,15 +125,20 @@ impl TelegramQueries {
 
     /// Current login challenge for the signed-in operator.
     async fn telegram_login(&self, ctx: &Context<'_>) -> GqlResult<TelegramLogin> {
-        let actor = require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        let login = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.login(&actor.id);
+        let actor =
+            require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let login = app_from_ctx(ctx)?
+            .telegram()
+            .map_err(to_gql_error)?
+            .login(&actor.id);
         Ok(TelegramLogin {
             phase: match login.phase {
                 None => "IDLE",
                 Some(LoginPhase::Qr) => "QR",
                 Some(LoginPhase::Code) => "CODE",
                 Some(LoginPhase::Password) => "PASSWORD",
-            }.into(),
+            }
+            .into(),
             qr_url: login.qr_url.map(|url| url.expose().to_owned()),
             qr_expires_at: login.qr_expires_at,
             expires_at: login.expires_at,
@@ -139,7 +148,10 @@ impl TelegramQueries {
     /// Telegram discovery progress and rate limit deadline.
     async fn telegram_discovery(&self, ctx: &Context<'_>) -> GqlResult<TelegramDiscovery> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        let progress = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.observe();
+        let progress = app_from_ctx(ctx)?
+            .telegram()
+            .map_err(to_gql_error)?
+            .observe();
         let state = progress.borrow();
         Ok(TelegramDiscovery {
             running: state.running,
@@ -162,36 +174,50 @@ impl TelegramQueries {
         #[graphql(desc = "Number of matching rows to skip, default zero.")] offset: Option<i32>,
     ) -> GqlResult<Vec<TelegramChannel>> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        let rows = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?
+        let rows = app_from_ctx(ctx)?
+            .telegram()
+            .map_err(to_gql_error)?
             .list(Filter {
-                level, kind, enabled, search, limit, offset,
+                level,
+                kind,
+                enabled,
+                search,
+                limit,
+                offset,
                 include_reasons: ctx.look_ahead().field("reasons").exists(),
             })
             .await
             .map_err(to_gql_error)?;
-        Ok(rows.into_iter().map(|c| TelegramChannel {
-            id: ID(c.id.to_string()),
-            kind: c.kind,
-            name: c.name,
-            username: c.username,
-            restricted: c.restricted,
-            videos: c.videos.map(Long::from),
-            documents: c.documents.map(Long::from),
-            inexact: c.inexact,
-            level: c.level,
-            content: c.content,
-            score: c.score,
-            reasons: c.reasons.into_iter().map(|r| TelegramReason {
-                code: r.code,
-                count: Long::from(i64::from(r.count)),
-                total: r.total.map(|v| Long::from(i64::from(v))),
-                points: r.points,
-            }).collect(),
-            present: c.present,
-            enabled: c.enabled,
-            library_id: c.library_id.map(ID),
-            last_message_at: c.last_message_at,
-            seen_at: c.seen_at,
-        }).collect())
+        Ok(rows
+            .into_iter()
+            .map(|c| TelegramChannel {
+                id: ID(c.id.to_string()),
+                kind: c.kind,
+                name: c.name,
+                username: c.username,
+                restricted: c.restricted,
+                videos: c.videos.map(Long::from),
+                documents: c.documents.map(Long::from),
+                inexact: c.inexact,
+                level: c.level,
+                content: c.content,
+                score: c.score,
+                reasons: c
+                    .reasons
+                    .into_iter()
+                    .map(|r| TelegramReason {
+                        code: r.code,
+                        count: Long::from(i64::from(r.count)),
+                        total: r.total.map(|v| Long::from(i64::from(v))),
+                        points: r.points,
+                    })
+                    .collect(),
+                present: c.present,
+                enabled: c.enabled,
+                library_id: c.library_id.map(ID),
+                last_message_at: c.last_message_at,
+                seen_at: c.seen_at,
+            })
+            .collect())
     }
 }

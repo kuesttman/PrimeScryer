@@ -934,6 +934,9 @@ impl AppServicesBuilder {
 
     fn finish(self) -> AppAssembly {
         if let Some(catalog_sources) = &self.services.catalog_sources {
+            catalog_sources
+                .sync
+                .bind_download_client(self.services.integrations.download_client.clone());
             catalog_sources.bind_domain_events(
                 self.services.events.domain_events.clone(),
                 self.runtime.events.domain_event_broadcast.clone(),

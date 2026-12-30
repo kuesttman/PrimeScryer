@@ -99,6 +99,7 @@ impl CatalogSourceService {
                             .map_err(CatalogRefusal::into_app_error)?,
                     );
                     account.url_revision += 1;
+                    account.provider = None;
                     account.checked_at = None;
                     account.check_reason = None;
                     if account
@@ -116,9 +117,7 @@ impl CatalogSourceService {
                 }
                 account.kind = input.input.kind;
                 account.label = input.input.label;
-                if let Some(at) = input.input.expires_at
-                    && at != account.expiration.map(|expiration| expiration.at)
-                {
+                if let Some(at) = input.input.expires_at {
                     account.expiration = manual_expiration(at);
                 }
                 account.connections = input.input.connections;
@@ -201,6 +200,7 @@ impl CatalogSourceService {
             connections: input.connections,
             enabled: input.enabled,
             position: position as i32,
+            provider: None,
             checked_at: None,
             check_reason: None,
             created_at: now,

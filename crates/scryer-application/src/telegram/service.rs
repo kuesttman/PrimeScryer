@@ -1,9 +1,9 @@
-use std::sync::Arc;
 use chrono::{DateTime, Duration, Utc};
+use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
-use super::{*, refusal::*};
+use super::{refusal::*, *};
 use crate::AppResult;
 use crate::drive_connections::{SecretText, ports::DriveSecretCipher};
 
@@ -25,8 +25,7 @@ struct Attempt {
 fn accepts(phase: Option<LoginPhase>, step: &Step) -> bool {
     matches!(
         (phase, step),
-        (Some(LoginPhase::Code), Step::Code(_))
-            | (Some(LoginPhase::Password), Step::Password(_))
+        (Some(LoginPhase::Code), Step::Code(_)) | (Some(LoginPhase::Password), Step::Password(_))
     )
 }
 
@@ -62,7 +61,10 @@ impl TelegramService {
         clock: Arc<dyn TelegramClock>,
     ) -> Self {
         Self {
-            store, cipher, gateway, clock,
+            store,
+            cipher,
+            gateway,
+            clock,
             work: Mutex::new(Work::Idle),
             login: watch::channel(Default::default()).0,
             progress: watch::channel(Progress::default()).0,
@@ -104,25 +106,44 @@ impl TelegramService {
         if account.connected {
             return Err(refused(INVALID_STATE));
         }
-        let rev = account.revision.checked_add(1).ok_or_else(|| refused(INVALID_STATE))?;
+        let rev = account
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| refused(INVALID_STATE))?;
         let plain = SecretText::new(format!("{id}:{}", hash.expose()));
-        let api = self.cipher.seal(API, rev, &plain).map_err(|_| refused(KEY_UNAVAILABLE))?;
+        let api = self
+            .cipher
+            .seal(API, rev, &plain)
+            .map_err(|_| refused(KEY_UNAVAILABLE))?;
         self.store.configure(rev, api, self.clock.now()).await
     }
 
     pub(super) fn open(&self, data: &Credentials) -> AppResult<Box<dyn Client>> {
-        let api = self.cipher.open(API, data.revision, &data.api)
+        let api = self
+            .cipher
+            .open(API, data.revision, &data.api)
             .map_err(|_| refused(SECRET_UNREADABLE))?;
-        let (id, hash) = api.expose().split_once(':').ok_or_else(|| refused(SECRET_UNREADABLE))?;
+        let (id, hash) = api
+            .expose()
+            .split_once(':')
+            .ok_or_else(|| refused(SECRET_UNREADABLE))?;
         let id = id.parse().map_err(|_| refused(SECRET_UNREADABLE))?;
-        let session = data.session.as_ref()
+        let session = data
+            .session
+            .as_ref()
             .map(|s| self.cipher.open(SESSION, data.revision, s))
-            .transpose().map_err(|_| refused(SECRET_UNREADABLE))?;
-        self.gateway.open(id, SecretText::new(hash), session).map_err(|e| refused(e.code))
+            .transpose()
+            .map_err(|_| refused(SECRET_UNREADABLE))?;
+        self.gateway
+            .open(id, SecretText::new(hash), session)
+            .map_err(|e| refused(e.code))
     }
 
     pub(super) async fn credentials(&self) -> AppResult<Credentials> {
-        self.store.credentials().await?.ok_or_else(|| refused(NOT_CONFIGURED))
+        self.store
+            .credentials()
+            .await?
+            .ok_or_else(|| refused(NOT_CONFIGURED))
     }
 
     pub async fn begin(self: &Arc<Self>, actor: &str, phone: Option<SecretText>) -> AppResult<()> {
@@ -142,10 +163,20 @@ impl TelegramService {
         let cancel = CancellationToken::new();
         let done = CancellationToken::new();
         let (tx, rx) = mpsc::channel(1);
-        *work = Work::Login { owner: owner.clone(), tx, cancel: cancel.clone(), done: done.clone() };
+        *work = Work::Login {
+            owner: owner.clone(),
+            tx,
+            cancel: cancel.clone(),
+            done: done.clone(),
+        };
         let expires = self.clock.now() + Duration::minutes(10);
         let (reply, result) = oneshot::channel();
-        let mut attempt = Attempt { owner, expires, commands: rx, reply: Some(reply) };
+        let mut attempt = Attempt {
+            owner,
+            expires,
+            commands: rx,
+            reply: Some(reply),
+        };
         let step = phone.map_or(Step::Qr, Step::Phone);
         let service = self.clone();
         tokio::spawn(async move {
@@ -159,7 +190,9 @@ impl TelegramService {
             let mut work = service.work.lock().await;
             let outcome = match outcome {
                 Ok(()) if !cancel.is_cancelled() && service.clock.now() < expires => {
-                    service.persist_session(data.revision, client.as_ref()).await
+                    service
+                        .persist_session(data.revision, client.as_ref())
+                        .await
                 }
                 Ok(()) if cancel.is_cancelled() => Err(refused(CANCELLED)),
                 Ok(()) => Err(refused(LOGIN_EXPIRED)),
@@ -191,8 +224,13 @@ impl TelegramService {
 
     async fn persist_session(&self, revision: i64, client: &dyn Client) -> AppResult<()> {
         let session = client.session().map_err(|e| refused(e.code))?;
-        let sealed = self.cipher.seal(SESSION, revision, &session).map_err(|_| refused(KEY_UNAVAILABLE))?;
-        self.store.session(revision, Some(sealed), None, self.clock.now()).await
+        let sealed = self
+            .cipher
+            .seal(SESSION, revision, &session)
+            .map_err(|_| refused(KEY_UNAVAILABLE))?;
+        self.store
+            .session(revision, Some(sealed), None, self.clock.now())
+            .await
     }
 
     async fn challenge_loop(
@@ -209,15 +247,25 @@ impl TelegramService {
                 Ok(Challenge::Authorized) => return Ok(()),
                 Ok(challenge) => {
                     let (next, qr_url, qr_expires_at) = match challenge {
-                        Challenge::Qr(url, at) => (LoginPhase::Qr, Some(url), DateTime::from_timestamp(i64::from(at), 0)),
+                        Challenge::Qr(url, at) => (
+                            LoginPhase::Qr,
+                            Some(url),
+                            DateTime::from_timestamp(i64::from(at), 0),
+                        ),
                         Challenge::Code => (LoginPhase::Code, None, None),
                         Challenge::Password => (LoginPhase::Password, None, None),
                         Challenge::Authorized => unreachable!(),
                     };
                     phase = Some(next);
-                    self.login.send_replace((attempt.owner.clone(), Login {
-                        phase, qr_url, qr_expires_at, expires_at: Some(attempt.expires),
-                    }));
+                    self.login.send_replace((
+                        attempt.owner.clone(),
+                        Login {
+                            phase,
+                            qr_url,
+                            qr_expires_at,
+                            expires_at: Some(attempt.expires),
+                        },
+                    ));
                     if let Some(tx) = attempt.reply.take() {
                         let _ = tx.send(Ok(()));
                     }
@@ -226,7 +274,9 @@ impl TelegramService {
                     if let Some(seconds) = e.seconds {
                         self.flood(seconds);
                     }
-                    if phase.is_none() || !matches!(e.code, INVALID_CODE | INVALID_PASSWORD | FLOOD_WAIT) {
+                    if phase.is_none()
+                        || !matches!(e.code, INVALID_CODE | INVALID_PASSWORD | FLOOD_WAIT)
+                    {
                         return Err(refused(e.code));
                     }
                     if let Some(tx) = attempt.reply.take() {
@@ -243,7 +293,11 @@ impl TelegramService {
                 // A second submission can already be queued when the first
                 // one changes the challenge or triggers a rate limit.
                 loop {
-                    let (command, tx) = attempt.commands.recv().await.ok_or_else(|| refused(CANCELLED))?;
+                    let (command, tx) = attempt
+                        .commands
+                        .recv()
+                        .await
+                        .ok_or_else(|| refused(CANCELLED))?;
                     if self.waiting() {
                         let _ = tx.send(Err(refused(FLOOD_WAIT)));
                     } else if accepts(phase, &command) {
@@ -262,7 +316,12 @@ impl TelegramService {
         let (tx, result) = oneshot::channel();
         {
             let work = self.work.lock().await;
-            let Work::Login { owner, tx: commands, .. } = &*work else {
+            let Work::Login {
+                owner,
+                tx: commands,
+                ..
+            } = &*work
+            else {
                 return Err(refused(INVALID_STATE));
             };
             if actor != owner || !accepts(self.login(actor).phase, &step) {
@@ -279,7 +338,13 @@ impl TelegramService {
     pub async fn cancel_login(&self, actor: &str) -> AppResult<()> {
         let done = {
             let work = self.work.lock().await;
-            let Work::Login { owner, cancel, done, .. } = &*work else {
+            let Work::Login {
+                owner,
+                cancel,
+                done,
+                ..
+            } = &*work
+            else {
                 return Err(refused(INVALID_STATE));
             };
             if owner != actor {
@@ -316,7 +381,9 @@ impl TelegramService {
             Err(_) => false,
         };
         let error = (!confirmed).then_some(LOGOUT_UNCONFIRMED);
-        self.store.session(data.revision, None, error, self.clock.now()).await?;
+        self.store
+            .session(data.revision, None, error, self.clock.now())
+            .await?;
         error.map_or(Ok(()), |code| Err(refused(code)))
     }
 
@@ -324,7 +391,10 @@ impl TelegramService {
         if !(1..=200).contains(&filter.limit.unwrap_or(50))
             || !(0..=10_000).contains(&filter.offset.unwrap_or(0))
             || filter.search.as_ref().is_some_and(|q| q.len() > 512)
-            || !matches!(filter.level.as_deref(), None | Some("SUGGESTED" | "MAYBE" | "NONE"))
+            || !matches!(
+                filter.level.as_deref(),
+                None | Some("SUGGESTED" | "MAYBE" | "NONE")
+            )
             || !matches!(filter.kind.as_deref(), None | Some("CHANNEL" | "GROUP"))
         {
             return Err(refused(INVALID_REQUEST));

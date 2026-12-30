@@ -63,6 +63,8 @@ impl CatalogClock for FixedClock {
     }
 }
 
+const CHECK_FIXTURE: &str = "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
+
 struct UnusedCipher;
 
 impl SourceUrlCipher for UnusedCipher {
@@ -70,8 +72,11 @@ impl SourceUrlCipher for UnusedCipher {
         unimplemented!("cipher is unused by comparison worker tests")
     }
 
-    fn decrypt(&self, _url: &EncryptedSourceUrl) -> Result<SourceUrl, CatalogRefusal> {
-        unimplemented!("cipher is unused by comparison worker tests")
+    fn decrypt(&self, url: &EncryptedSourceUrl) -> Result<SourceUrl, CatalogRefusal> {
+        assert_eq!(url.stored(), CHECK_FIXTURE);
+        Err(CatalogRefusal::new(
+            crate::catalog_sources::refusal::URL_UNREADABLE,
+        ))
     }
 }
 
@@ -193,6 +198,8 @@ pub(super) struct FakeCatalogStore {
     /// Calls of the pruning read, which only a full pass makes while a
     /// comparison is pending.
     prune_reads: AtomicUsize,
+    check_due: AtomicBool,
+    check_reads: AtomicUsize,
     track_idle: AtomicBool,
     idle_tick_notify: Notify,
 }
@@ -220,6 +227,8 @@ impl FakeCatalogStore {
             sources: StdMutex::new(sources),
             write_calls: AtomicUsize::new(0),
             prune_reads: AtomicUsize::new(0),
+            check_due: AtomicBool::new(false),
+            check_reads: AtomicUsize::new(0),
             track_idle: AtomicBool::new(false),
             idle_tick_notify: Notify::new(),
         })
@@ -327,6 +336,41 @@ impl CatalogSourceRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
+    async fn due_account_checks(
+        &self,
+        _now: DateTime<Utc>,
+    ) -> AppResult<Vec<crate::catalog_sources::accounts::DueAccountCheck>> {
+        self.check_reads.fetch_add(1, Ordering::SeqCst);
+        if !self.check_due.load(Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
+        Ok(vec![crate::catalog_sources::accounts::DueAccountCheck {
+            id: "due-account".into(),
+            url_revision: 1,
+            url: EncryptedSourceUrl::parse(CHECK_FIXTURE.into()).unwrap(),
+        }])
+    }
+
+    async fn record_due_checks(
+        &self,
+        checks: Vec<crate::catalog_sources::accounts::AccountCheck>,
+    ) -> AppResult<Vec<String>> {
+        assert_eq!(checks.len(), 1);
+        assert_eq!(checks[0].id, "due-account");
+        assert!(self.check_due.swap(false, Ordering::SeqCst));
+        self.write_calls.fetch_add(1, Ordering::SeqCst);
+        Ok(Vec::new())
+    }
+
+    async fn record_account_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<crate::catalog_sources::accounts::AccountCheck>,
+    ) -> AppResult<Vec<crate::catalog_sources::accounts::CatalogSourceAccount>> {
+        let _ = (source_id, checks);
+        unimplemented!("unused by comparison worker tests")
+    }
+
     async fn write_source_accounts(
         &self,
         _source: &crate::catalog_sources::CatalogSource,
@@ -388,7 +432,12 @@ impl CatalogSourceRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
-    async fn sources_due(&self, _now: DateTime<Utc>, _limit: i64) -> AppResult<Vec<String>> {
+    async fn sources_due_excluding(
+        &self,
+        _now: DateTime<Utc>,
+        _limit: i64,
+        _deferred: &[String],
+    ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
 }
@@ -821,6 +870,29 @@ async fn stop_worker(token: CancellationToken, worker: tokio::task::JoinHandle<(
         .await
         .expect("worker exits on shutdown")
         .expect("worker task did not panic");
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_due_accounts_wake_one_run_with_one_check_query_per_tick() {
+    tokio::time::timeout(WAIT_BOUND, async {
+        let store = FakeCatalogStore::two_compared();
+        let (app, runs) =
+            app_with_fake_catalog_store(store.clone(), Arc::new(EmptyFactsCollector), 1000).await;
+        store.check_due.store(true, Ordering::SeqCst);
+        for tick in 1..=2 {
+            app.run_scheduled_job_now(
+                JobKey::CatalogSourceSync,
+                crate::JobTriggerSource::ScheduledInterval,
+            )
+            .await
+            .unwrap();
+            assert_eq!(store.check_reads.load(Ordering::SeqCst), tick);
+            assert_eq!(store.write_calls(), 1);
+            assert_eq!(runs.recorded_runs().await.len(), 1);
+        }
+    })
+    .await
+    .unwrap();
 }
 
 #[tokio::test(start_paused = true)]

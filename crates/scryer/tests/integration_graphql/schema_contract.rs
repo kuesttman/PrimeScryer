@@ -1203,7 +1203,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "telegramDiscovery",
         "telegramChannels",
     ] {
-        assert!(query_field_names.contains(&name), "missing Telegram field {name}");
+        assert!(
+            query_field_names.contains(&name),
+            "missing Telegram field {name}"
+        );
     }
     assert_eq!(
         query_field_count, 310,
@@ -1635,6 +1638,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"setIntakeDiscardPath"));
     assert!(query_field_names.contains(&"intakeLibraryDriveBindings"));
     assert!(query_field_names.contains(&"intakeDiscardPath"));
+    assert!(mutation_field_names.contains(&"checkCatalogSourceAccount"));
     for name in [
         "setTelegramCredentials",
         "startTelegramLogin",
@@ -1648,10 +1652,13 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "enableSuggestedTelegramChannels",
         "setTelegramChannelLibrary",
     ] {
-        assert!(mutation_field_names.contains(&name), "missing Telegram field {name}");
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing Telegram field {name}"
+        );
     }
     assert_eq!(
-        mutation_field_count, 453,
+        mutation_field_count, 454,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2673,8 +2680,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Catalog source accounts add a payload, two inputs and two enums: 1544->1549.
         // Editing a catalog source account adds its own input: 1549->1550.
         // Live transfer usage adds the account status payload.
+        // Account checks expose the closed provider status.
         // Telegram connection, login, discovery, channel and reason.
-        1556,
+        1557,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -3018,7 +3026,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Editorial decisions and connection tests add two enums each: 348->352.
     // The execution review adds its state and action enums: 352->354.
     // Improvement reasons add one: 357->358.
-    assert_eq!(kind_count("ENUM"), 361);
+    assert_eq!(kind_count("ENUM"), 362);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

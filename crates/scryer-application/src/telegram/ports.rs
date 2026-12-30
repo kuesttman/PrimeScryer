@@ -1,10 +1,10 @@
+use super::{refusal, suggest};
+use crate::AppResult;
+use crate::drive_connections::{SealedSecret, SecretText};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
-use crate::AppResult;
-use crate::drive_connections::{SealedSecret, SecretText};
-use super::{refusal, suggest};
 
 pub const MAX_CHANNELS: usize = 10_000;
 
@@ -34,11 +34,17 @@ pub struct Failure {
 
 impl Failure {
     pub fn new(code: &'static str) -> Self {
-        Self { code, seconds: None }
+        Self {
+            code,
+            seconds: None,
+        }
     }
 
     pub fn flood(seconds: u32) -> Self {
-        Self { code: refusal::FLOOD_WAIT, seconds: Some(seconds.max(1)) }
+        Self {
+            code: refusal::FLOOD_WAIT,
+            seconds: Some(seconds.max(1)),
+        }
     }
 }
 
@@ -81,7 +87,12 @@ pub struct Counts {
 }
 
 pub trait Gateway: Send + Sync {
-    fn open(&self, id: i32, hash: SecretText, session: Option<SecretText>) -> Remote<Box<dyn Client>>;
+    fn open(
+        &self,
+        id: i32,
+        hash: SecretText,
+        session: Option<SecretText>,
+    ) -> Remote<Box<dyn Client>>;
 }
 
 /// One owner, one cursor. Only peers returned by the current page can be read.
@@ -178,11 +189,37 @@ pub struct Filter {
 pub trait Repository: Send + Sync {
     async fn connection(&self) -> AppResult<Connection>;
     async fn credentials(&self) -> AppResult<Option<Credentials>>;
-    async fn configure(&self, revision: i64, api: SealedSecret, now: DateTime<Utc>) -> AppResult<()>;
-    async fn session(&self, revision: i64, value: Option<SealedSecret>, error: Option<&'static str>, now: DateTime<Utc>) -> AppResult<()>;
-    async fn record_error(&self, revision: i64, code: &'static str, now: DateTime<Utc>) -> AppResult<()>;
-    async fn save_page(&self, revision: i64, generation: &str, channels: Vec<Channel>) -> AppResult<()>;
-    async fn public_name(&self, revision: i64, name: Option<String>, now: DateTime<Utc>) -> AppResult<()>;
+    async fn configure(
+        &self,
+        revision: i64,
+        api: SealedSecret,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
+    async fn session(
+        &self,
+        revision: i64,
+        value: Option<SealedSecret>,
+        error: Option<&'static str>,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
+    async fn record_error(
+        &self,
+        revision: i64,
+        code: &'static str,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
+    async fn save_page(
+        &self,
+        revision: i64,
+        generation: &str,
+        channels: Vec<Channel>,
+    ) -> AppResult<()>;
+    async fn public_name(
+        &self,
+        revision: i64,
+        name: Option<String>,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
     async fn finish(&self, revision: i64, generation: &str, now: DateTime<Utc>) -> AppResult<()>;
     async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>>;
     async fn enable(&self, ids: Vec<i64>, enabled: bool, suggested_only: bool) -> AppResult<i32>;

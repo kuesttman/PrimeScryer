@@ -7,7 +7,7 @@ use scryer_application::catalog_sources::{
 };
 use scryer_application::{AppResult, RepositoryErrorKind};
 
-use super::super::sources::{INSERT_SOURCE_SQL, SOURCES_DUE_SQL};
+use super::super::sources::{INSERT_SOURCE_SQL, sources_due_sql};
 use super::super::{UniqueSite, execute_unique, opt_time_arg};
 use super::{Harness, key, later, new_source, now, sealed, sealed_url};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
@@ -29,6 +29,7 @@ on_both_engines!(
     archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions,
     due_sources_are_enabled_scheduled_and_oldest_first,
     due_sources_are_served_by_their_partial_index,
+    due_checks_are_served_by_their_partial_index,
 );
 
 fn written(outcome: SourceWriteOutcome) -> CatalogSource {
@@ -803,6 +804,12 @@ async fn due_sources_are_enabled_scheduled_and_oldest_first(harness: &Harness) {
     assert_eq!(due, ["src-b", "src-f", "src-a", "src-g", "src-h"]);
     let all = store.sources_due(now(), 50).await.expect("due");
     assert_eq!(all.len(), 5, "at most five per tick");
+    let available = store
+        .sources_due_excluding(now(), 5, &all)
+        .await
+        .expect("due behind busy sources");
+    assert_eq!(available, ["src-i", "src-c", "src-e"]);
+    assert_eq!(store.sources_due(now(), 5).await.unwrap(), all);
     let one = store.sources_due(now(), 0).await.expect("due");
     assert_eq!(one, ["src-b"]);
     let later_due = store.sources_due(later(1), 5).await.expect("due");
@@ -816,6 +823,26 @@ async fn due_sources_are_enabled_scheduled_and_oldest_first(harness: &Harness) {
     );
 }
 
+async fn due_checks_are_served_by_their_partial_index(harness: &Harness) {
+    let plan = harness
+        .plan(
+            super::super::sources::DUE_CHECKS_SQL,
+            vec![
+                harness.at(later(-3600)),
+                harness.at(later(-86400)),
+                harness.at(now()),
+                SqlArg::Text(refusal::ACCOUNT_CHECK_UNSUPPORTED.to_owned()),
+                SqlArg::I64(50),
+            ],
+        )
+        .await;
+    assert!(
+        plan.iter()
+            .any(|step| step.contains("ps_idx_catalog_source_accounts_due")),
+        "{plan:?}"
+    );
+}
+
 async fn due_sources_are_served_by_their_partial_index(harness: &Harness) {
     for index in 0..20 {
         let mut source = new_source(&format!("src-{index:02}"), &format!("Source {index:02}"));
@@ -826,17 +853,17 @@ async fn due_sources_are_served_by_their_partial_index(harness: &Harness) {
             .await
             .expect("created");
     }
-    let plan = harness
-        .plan(
-            SOURCES_DUE_SQL,
-            vec![harness.at(later(600)), SqlArg::I64(5)],
-        )
-        .await;
-    assert!(
-        plan.iter()
-            .any(|step| step.contains("ps_idx_catalog_sources_due")),
-        "{plan:?}"
-    );
+    for deferred in [0, 5] {
+        let mut args = vec![harness.at(later(600))];
+        args.extend((0..deferred).map(|i| SqlArg::Text(format!("src-{i:02}"))));
+        args.push(SqlArg::I64(5));
+        let plan = harness.plan(&sources_due_sql(deferred), args).await;
+        assert!(
+            plan.iter()
+                .any(|step| step.contains("ps_idx_catalog_sources_due")),
+            "{plan:?}"
+        );
+    }
 }
 
 async fn a_failed_account_insert_rolls_back_the_source(harness: &Harness) {
