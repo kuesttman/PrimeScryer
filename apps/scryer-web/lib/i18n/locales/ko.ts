@@ -16813,6 +16813,10 @@ const ko: LocaleDictionary = {
   "telegram.connected": "계정 연결됨",
   "telegram.secure": "세션은 서버에서 암호화되며 여기에 표시되지 않습니다.",
   "telegram.disconnect": "연결 해제",
+  "telegram.retryLogout": "로그아웃 다시 시도",
+  "telegram.forget": "그래도 삭제",
+  "telegram.confirmForget":
+    "이 서버에서 세션을 삭제하시겠습니까? Telegram에서는 세션이 계속 활성 상태일 수 있습니다. 휴대폰의 Telegram에서 설정 → 기기로 이동해 세션을 종료하세요.",
   "telegram.confirm":
     "Telegram 연결을 해제하시겠습니까? 채널 목록은 유지됩니다.",
   "telegram.qr": "QR 코드",
@@ -16836,6 +16840,10 @@ const ko: LocaleDictionary = {
   "telegram.wait": "Telegram에서 {{time}} 동안 일시 중지를 요청했습니다",
   "telegram.search": "채널 또는 그룹 찾기",
   "telegram.level": "추천 수준",
+  "telegram.monitored": "모니터링 중",
+  "telegram.unmonitored": "모니터링 안 함",
+  "telegram.suggestedOne": "추천",
+  "telegram.include": "활성화 대상에 {{name}} 포함",
   "telegram.suggested": "추천",
   "telegram.maybe": "후보",
   "telegram.none": "추천 없음",
@@ -16872,7 +16880,7 @@ const ko: LocaleDictionary = {
   "telegram.refusal.floodWait": "잠시 후 다시 시도하세요.",
   "telegram.refusal.connectionLimit": "Telegram 연결 한도에 도달했습니다.",
   "telegram.refusal.logoutUnconfirmed":
-    "로그아웃이 확인되지 않았습니다. Telegram에서 기기를 확인하세요.",
+    "Telegram에서 로그아웃을 확인하지 못했습니다. 세션이 아직 활성 상태일 수 있습니다.",
   "telegram.refusal.truncated":
     "목록이 불완전합니다. 찾지 못한 채널은 그대로 유지했습니다.",
   "telegram.refusal.cancelled": "작업이 취소되었습니다.",

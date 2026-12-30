@@ -17319,6 +17319,10 @@ const nl: LocaleDictionary = {
   "telegram.secure":
     "De sessie wordt op de server versleuteld en hier nooit weergegeven.",
   "telegram.disconnect": "Ontkoppelen",
+  "telegram.retryLogout": "Opnieuw proberen af te melden",
+  "telegram.forget": "Toch vergeten",
+  "telegram.confirmForget":
+    "De sessie op deze server vergeten? De sessie kan actief blijven in Telegram. Beëindig de sessie op je telefoon in Telegram onder Instellingen → Apparaten.",
   "telegram.confirm":
     "Telegram ontkoppelen? Je lijst met kanalen blijft bewaard.",
   "telegram.qr": "QR-code",
@@ -17344,6 +17348,10 @@ const nl: LocaleDictionary = {
   "telegram.wait": "Telegram heeft om een pauze van {{time}} gevraagd",
   "telegram.search": "Een kanaal of groep zoeken",
   "telegram.level": "Aanbevelingsniveau",
+  "telegram.monitored": "Gemonitord",
+  "telegram.unmonitored": "Niet gemonitord",
+  "telegram.suggestedOne": "Voorgesteld",
+  "telegram.include": "{{name}} opnemen in de activering",
   "telegram.suggested": "Voorgesteld",
   "telegram.maybe": "Misschien",
   "telegram.none": "Geen suggestie",
@@ -17381,7 +17389,7 @@ const nl: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "De verbindingslimiet van Telegram is bereikt.",
   "telegram.refusal.logoutUnconfirmed":
-    "Afmelden niet bevestigd. Controleer je apparaten in Telegram.",
+    "Telegram heeft de afmelding niet bevestigd. De sessie is mogelijk nog actief.",
   "telegram.refusal.truncated":
     "Onvolledige lijst. Niet-gevonden kanalen zijn behouden.",
   "telegram.refusal.cancelled": "Bewerking geannuleerd.",

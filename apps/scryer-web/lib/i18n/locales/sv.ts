@@ -17277,6 +17277,10 @@ const sv: LocaleDictionary = {
   "telegram.connected": "Kontot är anslutet",
   "telegram.secure": "Sessionen krypteras på servern och visas aldrig här.",
   "telegram.disconnect": "Koppla från",
+  "telegram.retryLogout": "Försök logga ut igen",
+  "telegram.forget": "Glöm ändå",
+  "telegram.confirmForget":
+    "Glöm sessionen på den här servern? Den kan förbli aktiv i Telegram. Avsluta den i Telegram på telefonen under Inställningar → Enheter.",
   "telegram.confirm": "Koppla från Telegram? Din kanallista sparas.",
   "telegram.qr": "QR-kod",
   "telegram.showQr": "Visa QR-kod",
@@ -17300,6 +17304,10 @@ const sv: LocaleDictionary = {
   "telegram.wait": "Telegram har begärt en paus på {{time}}",
   "telegram.search": "Sök efter en kanal eller grupp",
   "telegram.level": "Rekommendationsnivå",
+  "telegram.monitored": "Bevakade",
+  "telegram.unmonitored": "Obevakade",
+  "telegram.suggestedOne": "Föreslagen",
+  "telegram.include": "Ta med {{name}} i aktiveringen",
   "telegram.suggested": "Föreslagna",
   "telegram.maybe": "Kanske",
   "telegram.none": "Inga förslag",
@@ -17336,7 +17344,7 @@ const sv: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Gränsen för anslutningar till Telegram har nåtts.",
   "telegram.refusal.logoutUnconfirmed":
-    "Utloggningen har inte bekräftats. Kontrollera dina enheter i Telegram.",
+    "Telegram bekräftade inte utloggningen. Sessionen kan fortfarande vara aktiv.",
   "telegram.refusal.truncated":
     "Listan är ofullständig. Kanaler som inte hittades har behållits.",
   "telegram.refusal.cancelled": "Åtgärden avbröts.",

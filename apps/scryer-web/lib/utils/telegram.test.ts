@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { buildSchema, parse, validate } from "graphql";
+import { buildSchema, executeSync, parse, validate } from "graphql";
 import en from "../i18n/locales/en.ts";
 import * as operations from "../graphql/telegram.ts";
 import {
@@ -60,6 +60,55 @@ test("Telegram GraphQL documents validate and send secrets as variables", () => 
   }
 });
 
+test("catalog-only status never resolves login or credential fields", () => {
+  for (const canManageSystemSettings of [false, true]) {
+    let logins = 0;
+    const result = executeSync({
+      schema,
+      document: parse(operations.statusQuery),
+      variableValues: { canManageSystemSettings },
+      rootValue: {
+        telegramConnection: {
+          connected: false,
+          configured: true,
+          revocationPending: true,
+        },
+        telegramDiscovery: { running: false, processed: 0 },
+        telegramLogin() {
+          logins++;
+          return { phase: "IDLE" };
+        },
+      },
+    });
+    assert.equal(result.errors, undefined);
+    assert.equal(logins, Number(canManageSystemSettings));
+    const account = result.data?.telegramConnection as Record<string, unknown>;
+    assert.equal(account.revocationPending, true);
+    assert.equal("configured" in account, canManageSystemSettings);
+    assert.equal("publicName" in account, canManageSystemSettings);
+    assert.ok(result.data?.telegramDiscovery);
+  }
+});
+
+test("logout retains the session for retry unless forget is explicit", () => {
+  const calls: boolean[] = [];
+  for (const variableValues of [{}, { forget: false }, { forget: true }]) {
+    const result = executeSync({
+      schema,
+      document: parse(operations.logoutMutation),
+      variableValues,
+      rootValue: {
+        logoutTelegram({ forget }: { forget: boolean }) {
+          calls.push(forget);
+          return true;
+        },
+      },
+    });
+    assert.equal(result.errors, undefined);
+  }
+  assert.deepEqual(calls, [false, false, true]);
+});
+
 for (const [file, keys] of [
   ["refusal", TELEGRAM_REFUSAL_KEYS],
   ["reason", TELEGRAM_REASON_KEYS],
@@ -76,10 +125,7 @@ for (const [file, keys] of [
       ...rust.matchAll(/pub const \w+\s*:\s*&str\s*=\s*"([^"]+)"/g),
     ].map((m) => m[1]);
     assert.ok(codes.length > 0);
-    // T2 adds the incomplete-list refusal alongside the counts query.
-    const expected = new Set(codes);
-    if (file === "refusal") expected.add("TELEGRAM_TRUNCATED");
-    assert.deepEqual(Object.keys(keys).sort(), [...expected].sort());
+    assert.deepEqual(Object.keys(keys).sort(), codes.sort());
     for (const key of Object.values(keys)) assert.ok(en[key], key);
   });
 }

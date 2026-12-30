@@ -73,12 +73,13 @@ export type Login = {
 };
 export type TelegramStatus = {
   telegramConnection: {
-    configured: boolean;
+    configured?: boolean;
     connected: boolean;
-    publicName: string | null;
+    revocationPending: boolean;
+    publicName?: string | null;
     lastError: string | null;
   };
-  telegramLogin: Login;
+  telegramLogin?: Login;
   telegramDiscovery: {
     running: boolean;
     processed: number;

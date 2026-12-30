@@ -960,7 +960,11 @@ export const SettingsContainer = memo(function SettingsContainer({
                   ) : settingsSection === "catalogSources" ? (
                     <SettingsCatalogSourcesContainer />
                   ) : settingsSection === "telegram" ? (
-                    <SettingsTelegramContainer />
+                    <SettingsTelegramContainer
+                      key={String(canManageSystemSettings)}
+                      canManageSystemSettings={canManageSystemSettings}
+                      uiLanguage={uiLanguage}
+                    />
                   ) : settingsSection === "googleDrive" ? (
                     <SettingsGoogleDriveContainer />
                   ) : settingsSection === "acquisition" ? (

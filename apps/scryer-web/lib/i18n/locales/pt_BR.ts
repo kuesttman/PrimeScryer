@@ -17409,6 +17409,10 @@ const pt_BR: LocaleDictionary = {
   "telegram.secure":
     "A sessão fica cifrada no servidor e nunca aparece na tela.",
   "telegram.disconnect": "Desconectar",
+  "telegram.retryLogout": "Tentar sair de novo",
+  "telegram.forget": "Esquecer mesmo assim",
+  "telegram.confirmForget":
+    "Esquecer a sessão neste servidor? Ela pode continuar ativa no Telegram. Encerre a sessão pelo celular em Configurações → Dispositivos no Telegram.",
   "telegram.confirm":
     "Desconectar do Telegram? A lista de canais será mantida.",
   "telegram.qr": "Código QR",
@@ -17434,6 +17438,10 @@ const pt_BR: LocaleDictionary = {
   "telegram.wait": "O Telegram pediu uma pausa de {{time}}",
   "telegram.search": "Buscar canal ou grupo",
   "telegram.level": "Nível da sugestão",
+  "telegram.monitored": "Monitorados",
+  "telegram.unmonitored": "Não monitorados",
+  "telegram.suggestedOne": "Sugerido",
+  "telegram.include": "Incluir {{name}} na ativação",
   "telegram.suggested": "Sugeridos",
   "telegram.maybe": "Talvez",
   "telegram.none": "Sem sugestão",
@@ -17470,7 +17478,7 @@ const pt_BR: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Limite de conexões do Telegram atingido.",
   "telegram.refusal.logoutUnconfirmed":
-    "Saída não confirmada. Confira os dispositivos no Telegram.",
+    "O Telegram não confirmou a saída. A sessão pode continuar ativa.",
   "telegram.refusal.truncated":
     "Lista incompleta. Os canais não encontrados foram preservados.",
   "telegram.refusal.cancelled": "Operação cancelada.",

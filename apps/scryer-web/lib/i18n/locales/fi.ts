@@ -17185,6 +17185,10 @@ const fi: LocaleDictionary = {
   "telegram.secure":
     "Istunto salataan palvelimella, eikä sitä koskaan näytetä tässä.",
   "telegram.disconnect": "Katkaise yhteys",
+  "telegram.retryLogout": "Yritä kirjautua ulos uudelleen",
+  "telegram.forget": "Unohda silti",
+  "telegram.confirmForget":
+    "Unohdetaanko istunto tällä palvelimella? Se voi jäädä aktiiviseksi Telegramissa. Lopeta istunto puhelimesi Telegramissa kohdassa Asetukset → Laitteet.",
   "telegram.confirm":
     "Katkaistaanko yhteys Telegramiin? Kanavaluettelosi säilyy.",
   "telegram.qr": "QR-koodi",
@@ -17209,6 +17213,10 @@ const fi: LocaleDictionary = {
   "telegram.wait": "Telegram pyysi taukoa, jonka kesto on {{time}}",
   "telegram.search": "Etsi kanavaa tai ryhmää",
   "telegram.level": "Suositustaso",
+  "telegram.monitored": "Valvotut",
+  "telegram.unmonitored": "Ei valvontaa",
+  "telegram.suggestedOne": "Suositeltu",
+  "telegram.include": "Ota {{name}} mukaan aktivointiin",
   "telegram.suggested": "Suositellut",
   "telegram.maybe": "Ehkä",
   "telegram.none": "Ei suositusta",
@@ -17244,7 +17252,7 @@ const fi: LocaleDictionary = {
   "telegram.refusal.floodWait": "Odota ennen kuin yrität uudelleen.",
   "telegram.refusal.connectionLimit": "Telegramin yhteysraja on saavutettu.",
   "telegram.refusal.logoutUnconfirmed":
-    "Uloskirjautumista ei vahvistettu. Tarkista laitteesi Telegramissa.",
+    "Telegram ei vahvistanut uloskirjautumista. Istunto voi olla yhä aktiivinen.",
   "telegram.refusal.truncated":
     "Luettelo on puutteellinen. Löytymättä jääneet kanavat säilytettiin.",
   "telegram.refusal.cancelled": "Toiminto peruutettiin.",

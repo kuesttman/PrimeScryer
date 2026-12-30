@@ -17269,6 +17269,10 @@ const uk: LocaleDictionary = {
   "telegram.secure":
     "Сеанс зберігається на сервері в зашифрованому вигляді й тут не відображається.",
   "telegram.disconnect": "Відключити",
+  "telegram.retryLogout": "Спробувати вийти ще раз",
+  "telegram.forget": "Усе одно забути",
+  "telegram.confirmForget":
+    "Забути сеанс на цьому сервері? Він може залишитися активним у Telegram. Завершіть його в Telegram на телефоні в розділі «Налаштування» → «Пристрої».",
   "telegram.confirm": "Відключитися від Telegram? Список каналів збережеться.",
   "telegram.qr": "QR-код",
   "telegram.showQr": "Показати QR-код",
@@ -17293,6 +17297,10 @@ const uk: LocaleDictionary = {
   "telegram.wait": "Telegram запитав паузу на {{time}}",
   "telegram.search": "Знайти канал або групу",
   "telegram.level": "Рівень рекомендації",
+  "telegram.monitored": "Відстежувані",
+  "telegram.unmonitored": "Невідстежувані",
+  "telegram.suggestedOne": "Рекомендований",
+  "telegram.include": "Додати {{name}} до списку для активації",
   "telegram.suggested": "Рекомендовані",
   "telegram.maybe": "Можливо",
   "telegram.none": "Без рекомендації",
@@ -17328,7 +17336,7 @@ const uk: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Досягнуто ліміту підключень до Telegram.",
   "telegram.refusal.logoutUnconfirmed":
-    "Вихід не підтверджено. Перевірте пристрої в Telegram.",
+    "Telegram не підтвердив вихід. Сеанс може бути досі активним.",
   "telegram.refusal.truncated": "Список неповний. Незнайдені канали збережено.",
   "telegram.refusal.cancelled": "Операцію скасовано.",
   "telegram.refusal.timeout": "Час очікування відповіді від Telegram минув.",

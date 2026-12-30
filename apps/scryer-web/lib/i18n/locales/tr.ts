@@ -16958,6 +16958,10 @@ const tr: LocaleDictionary = {
   "telegram.connected": "Hesap bağlandı",
   "telegram.secure": "Oturum sunucuda şifrelenir ve burada asla gösterilmez.",
   "telegram.disconnect": "Bağlantıyı kes",
+  "telegram.retryLogout": "Çıkış yapmayı yeniden dene",
+  "telegram.forget": "Yine de unut",
+  "telegram.confirmForget":
+    "Bu sunucudaki oturum unutulsun mu? Oturum Telegram’da açık kalabilir. Telefonunuzdaki Telegram uygulamasında Ayarlar → Cihazlar bölümünden oturumu sonlandırın.",
   "telegram.confirm":
     "Telegram bağlantısı kesilsin mi? Kanal listeniz korunacak.",
   "telegram.qr": "QR kodu",
@@ -16984,6 +16988,10 @@ const tr: LocaleDictionary = {
   "telegram.wait": "Telegram {{time}} süreyle beklemenizi istedi",
   "telegram.search": "Kanal veya grup ara",
   "telegram.level": "Öneri düzeyi",
+  "telegram.monitored": "Takip edilenler",
+  "telegram.unmonitored": "Takip edilmeyenler",
+  "telegram.suggestedOne": "Önerilen",
+  "telegram.include": "{{name}} öğesini etkinleştirmeye dahil et",
   "telegram.suggested": "Önerilenler",
   "telegram.maybe": "Olabilir",
   "telegram.none": "Öneri yok",
@@ -17018,7 +17026,7 @@ const tr: LocaleDictionary = {
   "telegram.refusal.floodWait": "Tekrar denemeden önce bekleyin.",
   "telegram.refusal.connectionLimit": "Telegram bağlantı sınırına ulaşıldı.",
   "telegram.refusal.logoutUnconfirmed":
-    "Çıkış doğrulanamadı. Telegram’daki cihazlarınızı kontrol edin.",
+    "Telegram çıkışı doğrulamadı. Oturum hâlâ açık olabilir.",
   "telegram.refusal.truncated": "Liste eksik. Bulunamayan kanallar korundu.",
   "telegram.refusal.cancelled": "İşlem iptal edildi.",
   "telegram.refusal.timeout": "Telegram zamanında yanıt vermedi.",

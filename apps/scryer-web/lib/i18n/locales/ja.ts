@@ -17232,6 +17232,10 @@ const ja: LocaleDictionary = {
   "telegram.secure":
     "セッションはサーバー上で暗号化され、ここには表示されません。",
   "telegram.disconnect": "切断",
+  "telegram.retryLogout": "ログアウトを再試行",
+  "telegram.forget": "それでも削除する",
+  "telegram.confirmForget":
+    "このサーバーからセッションを削除しますか？ Telegram では引き続き有効な場合があります。スマートフォンの Telegram で「設定」→「端末」を開き、セッションを終了してください。",
   "telegram.confirm":
     "Telegram との接続を切断しますか？チャンネル一覧は保持されます。",
   "telegram.qr": "QR コード",
@@ -17257,6 +17261,10 @@ const ja: LocaleDictionary = {
   "telegram.wait": "Telegram からの要求により {{time}} 一時停止します",
   "telegram.search": "チャンネルまたはグループを検索",
   "telegram.level": "おすすめ度",
+  "telegram.monitored": "監視対象",
+  "telegram.unmonitored": "監視対象外",
+  "telegram.suggestedOne": "おすすめ",
+  "telegram.include": "{{name}} を有効化の対象に含める",
   "telegram.suggested": "おすすめ",
   "telegram.maybe": "候補",
   "telegram.none": "おすすめなし",
@@ -17293,7 +17301,7 @@ const ja: LocaleDictionary = {
   "telegram.refusal.floodWait": "しばらく待ってから再試行してください。",
   "telegram.refusal.connectionLimit": "Telegram の接続数が上限に達しました。",
   "telegram.refusal.logoutUnconfirmed":
-    "ログアウトを確認できません。Telegram で端末を確認してください。",
+    "Telegram でログアウトを確認できませんでした。セッションがまだ有効な可能性があります。",
   "telegram.refusal.truncated":
     "一覧が不完全です。見つからなかったチャンネルは保持されました。",
   "telegram.refusal.cancelled": "操作をキャンセルしました。",

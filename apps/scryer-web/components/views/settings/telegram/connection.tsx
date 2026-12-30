@@ -165,37 +165,57 @@ function QrChallenge({ uri }: { uri: string | null }) {
 
 export function TelegramConnection({ status, busy, waiting, run, now }: Props) {
   const t = useTranslate();
-  const [confirm, setConfirm] = useState(false);
+  const [confirm, setConfirm] = useState<"disconnect" | "forget" | null>(null);
   const [phone, setPhone] = useState(false);
   const { telegramConnection: account, telegramLogin: login } = status;
-  const retryLogout =
-    account.lastError === "TELEGRAM_LOGOUT_UNCONFIRMED" &&
-    login.phase === "IDLE";
+  if (!login) return null;
+  const pending = account.revocationPending;
+  const disabled = busy || status.telegramDiscovery.running;
+  const action = t(pending ? "telegram.forget" : "telegram.disconnect");
+  const choice = pending ? "forget" : "disconnect";
   const disconnect = (
     <>
-      {" "}
       <Button
         size="sm"
         variant="outline"
-        disabled={busy || status.telegramDiscovery.running}
-        onClick={() => setConfirm(true)}
+        disabled={disabled}
+        onClick={() => setConfirm(choice)}
       >
-        {t("telegram.disconnect")}
+        {action}
       </Button>
       <ConfirmDialog
-        open={confirm}
-        title={t("telegram.disconnect")}
-        description={t("telegram.confirm")}
-        confirmLabel={t("telegram.disconnect")}
+        open={confirm === choice}
+        title={action}
+        description={t(pending ? "telegram.confirmForget" : "telegram.confirm")}
+        confirmLabel={action}
         cancelLabel={t("label.cancel")}
-        onCancel={() => setConfirm(false)}
+        confirmDisabled={disabled}
+        onCancel={() => setConfirm(null)}
         onConfirm={() => {
-          setConfirm(false);
-          return run(api.logoutMutation);
+          setConfirm(null);
+          return run(api.logoutMutation, { forget: confirm === "forget" });
         }}
       />
     </>
   );
+  if (pending)
+    return (
+      <div className="space-y-3 rounded-xl border bg-muted/40 p-4">
+        <p role="alert" className="text-sm text-[var(--scry-warning-text)]">
+          {t("telegram.refusal.logoutUnconfirmed")}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            disabled={disabled}
+            onClick={() => void run(api.logoutMutation, { forget: false })}
+          >
+            {t("telegram.retryLogout")}
+          </Button>
+          {disconnect}
+        </div>
+      </div>
+    );
   if (account.connected)
     return (
       <Panel
@@ -222,10 +242,7 @@ export function TelegramConnection({ status, busy, waiting, run, now }: Props) {
   return (
     <div className="space-y-4">
       {step === "IDLE" && (
-        <Panel
-          title={t("telegram.credentials")}
-          actions={retryLogout ? disconnect : undefined}
-        >
+        <Panel title={t("telegram.credentials")}>
           {account.configured ? (
             <details>
               <summary className="cursor-pointer text-sm">

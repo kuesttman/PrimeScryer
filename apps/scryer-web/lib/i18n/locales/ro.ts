@@ -17563,6 +17563,10 @@ const ro: LocaleDictionary = {
   "telegram.secure":
     "Sesiunea este criptată pe server și nu este afișată niciodată aici.",
   "telegram.disconnect": "Deconectează",
+  "telegram.retryLogout": "Încearcă din nou deconectarea",
+  "telegram.forget": "Uită oricum",
+  "telegram.confirmForget":
+    "Uiți sesiunea de pe acest server? Poate rămâne activă în Telegram. Închide-o din Telegram pe telefon, în Setări → Dispozitive.",
   "telegram.confirm":
     "Te deconectezi de la Telegram? Lista de canale va fi păstrată.",
   "telegram.qr": "Cod QR",
@@ -17588,6 +17592,10 @@ const ro: LocaleDictionary = {
   "telegram.wait": "Telegram a solicitat o pauză de {{time}}",
   "telegram.search": "Caută un canal sau un grup",
   "telegram.level": "Nivel de recomandare",
+  "telegram.monitored": "Monitorizate",
+  "telegram.unmonitored": "Nemonitorizate",
+  "telegram.suggestedOne": "Recomandat",
+  "telegram.include": "Include {{name}} în activare",
   "telegram.suggested": "Recomandate",
   "telegram.maybe": "Poate",
   "telegram.none": "Fără recomandare",
@@ -17624,7 +17632,7 @@ const ro: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Ai atins limita de conexiuni la Telegram.",
   "telegram.refusal.logoutUnconfirmed":
-    "Deconectarea nu a fost confirmată. Verifică dispozitivele în Telegram.",
+    "Telegram nu a confirmat deconectarea. Sesiunea poate fi încă activă.",
   "telegram.refusal.truncated":
     "Listă incompletă. Canalele negăsite au fost păstrate.",
   "telegram.refusal.cancelled": "Operațiune anulată.",

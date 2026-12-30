@@ -1,7 +1,11 @@
 export const statusQuery = `
-  query TelegramStatus {
-    telegramConnection { configured connected publicName lastError }
-    telegramLogin { phase qrUrl qrExpiresAt expiresAt }
+  query TelegramStatus($canManageSystemSettings: Boolean!) {
+    telegramConnection {
+      connected revocationPending lastError
+      configured @include(if: $canManageSystemSettings)
+      publicName @include(if: $canManageSystemSettings)
+    }
+    telegramLogin @include(if: $canManageSystemSettings) { phase qrUrl qrExpiresAt expiresAt }
     telegramDiscovery { running processed waitUntil error }
   }
 `;
@@ -42,7 +46,7 @@ export const passwordMutation = `
   mutation TelegramPassword($password: String!) { submitTelegramPassword(password: $password) }
 `;
 export const cancelMutation = `mutation TelegramCancel { cancelTelegramLogin }`;
-export const logoutMutation = `mutation TelegramLogout { logoutTelegram }`;
+export const logoutMutation = `mutation TelegramLogout($forget: Boolean! = false) { logoutTelegram(forget: $forget) }`;
 export const refreshMutation = `mutation TelegramRefresh { startTelegramDiscovery }`;
 export const stopMutation = `mutation TelegramStop { cancelTelegramDiscovery }`;
 export const enableMutation = `

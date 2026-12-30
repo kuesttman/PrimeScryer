@@ -17402,6 +17402,10 @@ const ru: LocaleDictionary = {
   "telegram.secure":
     "Сеанс хранится на сервере в зашифрованном виде и здесь не отображается.",
   "telegram.disconnect": "Отключить",
+  "telegram.retryLogout": "Попробовать выйти ещё раз",
+  "telegram.forget": "Всё равно забыть",
+  "telegram.confirmForget":
+    "Забыть сеанс на этом сервере? Он может остаться активным в Telegram. Завершите его в Telegram на телефоне в разделе «Настройки» → «Устройства».",
   "telegram.confirm": "Отключиться от Telegram? Список каналов сохранится.",
   "telegram.qr": "QR-код",
   "telegram.showQr": "Показать QR-код",
@@ -17426,6 +17430,10 @@ const ru: LocaleDictionary = {
   "telegram.wait": "Telegram запросил паузу на {{time}}",
   "telegram.search": "Найти канал или группу",
   "telegram.level": "Уровень рекомендации",
+  "telegram.monitored": "Отслеживаемые",
+  "telegram.unmonitored": "Неотслеживаемые",
+  "telegram.suggestedOne": "Рекомендуемый",
+  "telegram.include": "Включить {{name}} в список для активации",
   "telegram.suggested": "Рекомендуемые",
   "telegram.maybe": "Возможно",
   "telegram.none": "Без рекомендации",
@@ -17460,7 +17468,7 @@ const ru: LocaleDictionary = {
   "telegram.refusal.floodWait": "Подождите перед повторной попыткой.",
   "telegram.refusal.connectionLimit": "Достигнут лимит подключений к Telegram.",
   "telegram.refusal.logoutUnconfirmed":
-    "Выход не подтверждён. Проверьте устройства в Telegram.",
+    "Telegram не подтвердил выход. Сеанс может быть всё ещё активен.",
   "telegram.refusal.truncated":
     "Список неполный. Ненайденные каналы сохранены.",
   "telegram.refusal.cancelled": "Операция отменена.",

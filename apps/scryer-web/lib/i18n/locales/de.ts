@@ -17480,6 +17480,10 @@ const de: LocaleDictionary = {
   "telegram.secure":
     "Die Sitzung ist auf dem Server verschlüsselt und wird hier nie angezeigt.",
   "telegram.disconnect": "Verbindung trennen",
+  "telegram.retryLogout": "Erneut abmelden",
+  "telegram.forget": "Trotzdem vergessen",
+  "telegram.confirmForget":
+    "Sitzung auf diesem Server vergessen? Sie kann bei Telegram aktiv bleiben. Beende sie auf deinem Handy in Telegram unter Einstellungen → Geräte.",
   "telegram.confirm":
     "Verbindung zu Telegram trennen? Deine Kanalliste bleibt erhalten.",
   "telegram.qr": "QR-Code",
@@ -17505,6 +17509,10 @@ const de: LocaleDictionary = {
   "telegram.wait": "Telegram hat eine Pause von {{time}} angefordert",
   "telegram.search": "Kanal oder Gruppe suchen",
   "telegram.level": "Empfehlungsstufe",
+  "telegram.monitored": "Überwacht",
+  "telegram.unmonitored": "Nicht überwacht",
+  "telegram.suggestedOne": "Vorgeschlagen",
+  "telegram.include": "{{name}} bei der Aktivierung einschließen",
   "telegram.suggested": "Vorgeschlagen",
   "telegram.maybe": "Vielleicht",
   "telegram.none": "Kein Vorschlag",
@@ -17542,7 +17550,7 @@ const de: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Das Verbindungslimit von Telegram ist erreicht.",
   "telegram.refusal.logoutUnconfirmed":
-    "Abmeldung nicht bestätigt. Prüfe deine Geräte in Telegram.",
+    "Telegram hat die Abmeldung nicht bestätigt. Die Sitzung ist möglicherweise noch aktiv.",
   "telegram.refusal.truncated":
     "Unvollständige Liste. Nicht gefundene Kanäle wurden beibehalten.",
   "telegram.refusal.cancelled": "Vorgang abgebrochen.",

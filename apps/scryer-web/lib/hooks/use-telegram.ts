@@ -51,7 +51,7 @@ export type RunAction = (
   variables?: Record<string, unknown>,
 ) => Promise<void>;
 
-export function useTelegram() {
+export function useTelegram(canManageSystemSettings: boolean) {
   const [client] = useState(createTelegramClient);
   const [visible, setVisible] = useState(
     () => typeof document !== "undefined" && !document.hidden,
@@ -87,7 +87,7 @@ export function useTelegram() {
     () =>
       status &&
       shouldPoll(
-        status.telegramLogin.phase,
+        status.telegramLogin?.phase ?? "IDLE",
         status.telegramDiscovery.running,
         !document.hidden,
       ),
@@ -98,11 +98,19 @@ export function useTelegram() {
     let timer: ReturnType<typeof setTimeout>;
     async function update() {
       try {
-        const result = await read<TelegramStatus>(client, api.statusQuery);
+        const result = await read<TelegramStatus>(client, api.statusQuery, {
+          canManageSystemSettings,
+        });
         if (stale) return;
         const { telegramDiscovery: discovery, telegramLogin: login } = result;
         acceptStatus(result);
-        if (shouldPoll(login.phase, discovery.running, !document.hidden))
+        if (
+          shouldPoll(
+            login?.phase ?? "IDLE",
+            discovery.running,
+            !document.hidden,
+          )
+        )
           timer = setTimeout(update, 2000);
       } catch (err) {
         if (stale) return;
@@ -115,7 +123,7 @@ export function useTelegram() {
       stale = true;
       clearTimeout(timer);
     };
-  }, [client, visible, changingStatus, refresh]);
+  }, [client, visible, changingStatus, refresh, canManageSystemSettings]);
 
   const run: RunAction = async (mutation, variables = {}) => {
     if (busy) return;
@@ -159,16 +167,17 @@ export function useTelegram() {
   };
 }
 
-// Keep the previous page during a discovery update, but never offer actions
-// on a response for an older filter or page.
+// The key identifies what is displayed. A new loader refreshes the same
+// selection without unmounting controls, even if the read needs a retry.
 function useRead<T>(visible: boolean, key: string, load: () => Promise<T>) {
   const [result, setResult] = useState<{
     key: string;
-    load: () => Promise<T>;
+    load?: () => Promise<T>;
     data?: T;
     error?: string;
   }>();
 
+  const data = result?.key === key ? result.data : undefined;
   useEffect(() => {
     if (!visible || (result?.key === key && result.load === load)) return;
     let stale = false;
@@ -177,17 +186,23 @@ function useRead<T>(visible: boolean, key: string, load: () => Promise<T>) {
         if (!stale) setResult({ key, load, data });
       },
       (err) => {
-        if (!stale) setResult({ key, load, error: errorKey(err) });
+        if (!stale)
+          setResult({
+            key,
+            load,
+            data,
+            error: errorKey(err),
+          });
       },
     );
     return () => {
       stale = true;
     };
-  }, [visible, key, load, result]);
+  }, [visible, key, load, result, data]);
   return {
-    data: result?.key === key ? result.data : undefined,
+    data,
     error: result?.key === key ? result.error : undefined,
-    retry: () => setResult(undefined),
+    retry: () => setResult({ key, data }),
   };
 }
 
@@ -201,7 +216,7 @@ export function useInventory(
 ) {
   const { kind, search } = filters;
   const { running, processed } = discovery;
-  const countKey = JSON.stringify([kind, search, version]);
+  const countKey = JSON.stringify([kind, search]);
   const loadCounts = useCallback(async () => {
     const result = await read<{ telegramChannelCounts: Counts }>(
       client,
@@ -220,7 +235,7 @@ export function useInventory(
 
   const loadPage = useCallback(async () => {
     if (!snapshot) return;
-    return channelPage(
+    const page = await channelPage(
       filters,
       cursor,
       async (request) => {
@@ -234,10 +249,11 @@ export function useInventory(
       },
       snapshot.counts,
     );
+    return { page, version: snapshot.version };
   }, [client, filters, cursor, snapshot]);
   const page = useRead(
-    visible && !!snapshot,
-    JSON.stringify([filters, cursor, version]),
+    visible && snapshot?.version === version,
+    JSON.stringify([filters, cursor]),
     loadPage,
   );
   const loadLibraries = useCallback(async () => {
@@ -248,14 +264,15 @@ export function useInventory(
     return result.libraries;
   }, [client]);
   const libraries = useRead(
-    visible && !!page.data?.rows.length && !page.error,
+    visible && !!page.data?.page.rows.length && !page.error,
     "libraries",
     loadLibraries,
   );
   const failure = [totals, page, libraries].find((r) => r.error);
   return {
     counts: snapshot?.counts,
-    page: page.data,
+    page: page.data?.page,
+    refreshing: !!page.data && page.data.version !== version,
     libraries: libraries.data,
     failure,
   };

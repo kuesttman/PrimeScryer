@@ -17373,6 +17373,10 @@ const pl: LocaleDictionary = {
   "telegram.secure":
     "Sesja jest szyfrowana na serwerze i nigdy nie jest tu wyświetlana.",
   "telegram.disconnect": "Rozłącz",
+  "telegram.retryLogout": "Spróbuj wylogować się ponownie",
+  "telegram.forget": "Zapomnij mimo to",
+  "telegram.confirmForget":
+    "Zapomnieć sesję na tym serwerze? Może pozostać aktywna w Telegramie. Zakończ ją w Telegramie na telefonie w sekcji Ustawienia → Urządzenia.",
   "telegram.confirm":
     "Rozłączyć z Telegramem? Lista kanałów zostanie zachowana.",
   "telegram.qr": "Kod QR",
@@ -17398,6 +17402,10 @@ const pl: LocaleDictionary = {
   "telegram.wait": "Telegram wymaga przerwy na {{time}}",
   "telegram.search": "Znajdź kanał lub grupę",
   "telegram.level": "Poziom rekomendacji",
+  "telegram.monitored": "Monitorowane",
+  "telegram.unmonitored": "Niemonitorowane",
+  "telegram.suggestedOne": "Polecany",
+  "telegram.include": "Uwzględnij {{name}} przy aktywacji",
   "telegram.suggested": "Polecane",
   "telegram.maybe": "Być może",
   "telegram.none": "Brak rekomendacji",
@@ -17435,7 +17443,7 @@ const pl: LocaleDictionary = {
   "telegram.refusal.floodWait": "Odczekaj chwilę przed ponowną próbą.",
   "telegram.refusal.connectionLimit": "Osiągnięto limit połączeń z Telegramem.",
   "telegram.refusal.logoutUnconfirmed":
-    "Nie potwierdzono wylogowania. Sprawdź urządzenia w Telegramie.",
+    "Telegram nie potwierdził wylogowania. Sesja może być nadal aktywna.",
   "telegram.refusal.truncated":
     "Lista jest niepełna. Zachowano nieodnalezione kanały.",
   "telegram.refusal.cancelled": "Anulowano operację.",

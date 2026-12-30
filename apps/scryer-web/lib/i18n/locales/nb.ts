@@ -17258,6 +17258,10 @@ const nb: LocaleDictionary = {
   "telegram.connected": "Konto tilkoblet",
   "telegram.secure": "Økten er kryptert på serveren og vises aldri her.",
   "telegram.disconnect": "Koble fra",
+  "telegram.retryLogout": "Prøv å logge ut igjen",
+  "telegram.forget": "Glem likevel",
+  "telegram.confirmForget":
+    "Glem økten på denne serveren? Den kan fortsatt være aktiv i Telegram. Avslutt den i Telegram på telefonen under Innstillinger → Enheter.",
   "telegram.confirm": "Koble fra Telegram? Du beholder kanallisten din.",
   "telegram.qr": "QR-kode",
   "telegram.showQr": "Vis QR-kode",
@@ -17282,6 +17286,10 @@ const nb: LocaleDictionary = {
   "telegram.wait": "Telegram ba om en pause på {{time}}",
   "telegram.search": "Finn en kanal eller gruppe",
   "telegram.level": "Anbefalingsnivå",
+  "telegram.monitored": "Overvåkede",
+  "telegram.unmonitored": "Ikke overvåkede",
+  "telegram.suggestedOne": "Foreslått",
+  "telegram.include": "Ta med {{name}} i aktiveringen",
   "telegram.suggested": "Foreslått",
   "telegram.maybe": "Kanskje",
   "telegram.none": "Ingen forslag",
@@ -17318,7 +17326,7 @@ const nb: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Grensen for tilkoblinger til Telegram er nådd.",
   "telegram.refusal.logoutUnconfirmed":
-    "Utloggingen ble ikke bekreftet. Sjekk enhetene dine i Telegram.",
+    "Telegram bekreftet ikke utloggingen. Økten kan fortsatt være aktiv.",
   "telegram.refusal.truncated":
     "Listen er ufullstendig. Kanaler som ikke ble funnet, er beholdt.",
   "telegram.refusal.cancelled": "Handlingen ble avbrutt.",

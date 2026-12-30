@@ -17625,6 +17625,10 @@ const el: LocaleDictionary = {
   "telegram.secure":
     "Η συνεδρία κρυπτογραφείται στον διακομιστή και δεν εμφανίζεται ποτέ εδώ.",
   "telegram.disconnect": "Αποσύνδεση",
+  "telegram.retryLogout": "Νέα προσπάθεια αποσύνδεσης",
+  "telegram.forget": "Διαγραφή ούτως ή άλλως",
+  "telegram.confirmForget":
+    "Να διαγραφεί η συνεδρία από αυτόν τον διακομιστή; Μπορεί να παραμείνει ενεργή στο Telegram. Τερματίστε την από το κινητό σας στο Telegram, στην ενότητα Ρυθμίσεις → Συσκευές.",
   "telegram.confirm":
     "Να αποσυνδεθεί το Telegram; Η λίστα καναλιών σας θα διατηρηθεί.",
   "telegram.qr": "Κωδικός QR",
@@ -17651,6 +17655,10 @@ const el: LocaleDictionary = {
   "telegram.wait": "Το Telegram ζήτησε παύση για {{time}}",
   "telegram.search": "Αναζήτηση καναλιού ή ομάδας",
   "telegram.level": "Επίπεδο πρότασης",
+  "telegram.monitored": "Υπό παρακολούθηση",
+  "telegram.unmonitored": "Χωρίς παρακολούθηση",
+  "telegram.suggestedOne": "Προτεινόμενο",
+  "telegram.include": "Συμπερίληψη του {{name}} στην ενεργοποίηση",
   "telegram.suggested": "Προτεινόμενα",
   "telegram.maybe": "Ίσως",
   "telegram.none": "Χωρίς πρόταση",
@@ -17688,7 +17696,7 @@ const el: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Συμπληρώθηκε το όριο συνδέσεων στο Telegram.",
   "telegram.refusal.logoutUnconfirmed":
-    "Η αποσύνδεση δεν επιβεβαιώθηκε. Ελέγξτε τις συσκευές σας στο Telegram.",
+    "Το Telegram δεν επιβεβαίωσε την αποσύνδεση. Η συνεδρία μπορεί να είναι ακόμα ενεργή.",
   "telegram.refusal.truncated":
     "Η λίστα είναι ελλιπής. Τα κανάλια που δεν βρέθηκαν διατηρήθηκαν.",
   "telegram.refusal.cancelled": "Η ενέργεια ακυρώθηκε.",

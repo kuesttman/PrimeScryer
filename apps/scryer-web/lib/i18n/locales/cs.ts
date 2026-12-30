@@ -17018,6 +17018,10 @@ const cs: LocaleDictionary = {
   "telegram.secure":
     "Relace je na serveru zašifrovaná a nikdy se zde nezobrazuje.",
   "telegram.disconnect": "Odpojit",
+  "telegram.retryLogout": "Zkusit se znovu odhlásit",
+  "telegram.forget": "Přesto zapomenout",
+  "telegram.confirmForget":
+    "Zapomenout relaci na tomto serveru? V Telegramu může zůstat aktivní. Ukončete ji v Telegramu na telefonu v části Nastavení → Zařízení.",
   "telegram.confirm": "Odpojit Telegram? Seznam kanálů zůstane zachován.",
   "telegram.qr": "QR kód",
   "telegram.showQr": "Zobrazit QR kód",
@@ -17042,6 +17046,10 @@ const cs: LocaleDictionary = {
   "telegram.wait": "Telegram požaduje přestávku na {{time}}",
   "telegram.search": "Najít kanál nebo skupinu",
   "telegram.level": "Úroveň doporučení",
+  "telegram.monitored": "Sledované",
+  "telegram.unmonitored": "Nesledované",
+  "telegram.suggestedOne": "Doporučený",
+  "telegram.include": "Zahrnout {{name}} do aktivace",
   "telegram.suggested": "Doporučené",
   "telegram.maybe": "Možná",
   "telegram.none": "Bez doporučení",
@@ -17077,7 +17085,7 @@ const cs: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Byl dosažen limit připojení k Telegramu.",
   "telegram.refusal.logoutUnconfirmed":
-    "Odhlášení nebylo potvrzeno. Zkontrolujte zařízení v Telegramu.",
+    "Telegram nepotvrdil odhlášení. Relace může být stále aktivní.",
   "telegram.refusal.truncated":
     "Seznam je neúplný. Nenalezené kanály byly zachovány.",
   "telegram.refusal.cancelled": "Operace zrušena.",

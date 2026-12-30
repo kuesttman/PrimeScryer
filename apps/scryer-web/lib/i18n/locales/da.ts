@@ -17221,6 +17221,10 @@ const da: LocaleDictionary = {
   "telegram.connected": "Konto tilsluttet",
   "telegram.secure": "Sessionen er krypteret på serveren og vises aldrig her.",
   "telegram.disconnect": "Afbryd forbindelsen",
+  "telegram.retryLogout": "Prøv at logge af igen",
+  "telegram.forget": "Glem alligevel",
+  "telegram.confirmForget":
+    "Glem sessionen på denne server? Den kan forblive aktiv i Telegram. Afslut den i Telegram på din telefon under Indstillinger → Enheder.",
   "telegram.confirm":
     "Afbryd forbindelsen til Telegram? Din kanalliste bevares.",
   "telegram.qr": "QR-kode",
@@ -17246,6 +17250,10 @@ const da: LocaleDictionary = {
   "telegram.wait": "Telegram har bedt om en pause på {{time}}",
   "telegram.search": "Find en kanal eller gruppe",
   "telegram.level": "Anbefalingsniveau",
+  "telegram.monitored": "Overvågede",
+  "telegram.unmonitored": "Ikke overvågede",
+  "telegram.suggestedOne": "Foreslået",
+  "telegram.include": "Medtag {{name}} i aktiveringen",
   "telegram.suggested": "Foreslået",
   "telegram.maybe": "Måske",
   "telegram.none": "Intet forslag",
@@ -17282,7 +17290,7 @@ const da: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Grænsen for forbindelser til Telegram er nået.",
   "telegram.refusal.logoutUnconfirmed":
-    "Log af blev ikke bekræftet. Tjek dine enheder i Telegram.",
+    "Telegram bekræftede ikke, at du blev logget af. Sessionen kan stadig være aktiv.",
   "telegram.refusal.truncated":
     "Listen er ufuldstændig. Kanaler, der ikke blev fundet, er bevaret.",
   "telegram.refusal.cancelled": "Handlingen blev annulleret.",

@@ -17595,6 +17595,10 @@ const fr: LocaleDictionary = {
   "telegram.secure":
     "La session est chiffrée sur le serveur et ne s’affiche jamais ici.",
   "telegram.disconnect": "Déconnecter",
+  "telegram.retryLogout": "Réessayer de se déconnecter",
+  "telegram.forget": "Oublier quand même",
+  "telegram.confirmForget":
+    "Oublier la session sur ce serveur ? Elle peut rester active sur Telegram. Fermez-la dans Telegram sur votre téléphone, sous Paramètres → Appareils.",
   "telegram.confirm":
     "Déconnecter Telegram ? Votre liste de chaînes sera conservée.",
   "telegram.qr": "Code QR",
@@ -17620,6 +17624,10 @@ const fr: LocaleDictionary = {
   "telegram.wait": "Telegram a demandé une pause de {{time}}",
   "telegram.search": "Rechercher une chaîne ou un groupe",
   "telegram.level": "Niveau de recommandation",
+  "telegram.monitored": "Surveillés",
+  "telegram.unmonitored": "Non surveillés",
+  "telegram.suggestedOne": "Suggéré",
+  "telegram.include": "Inclure {{name}} dans l’activation",
   "telegram.suggested": "Suggestions",
   "telegram.maybe": "Peut-être",
   "telegram.none": "Aucune suggestion",
@@ -17657,7 +17665,7 @@ const fr: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Limite de connexions à Telegram atteinte.",
   "telegram.refusal.logoutUnconfirmed":
-    "Déconnexion non confirmée. Vérifiez vos appareils dans Telegram.",
+    "Telegram n’a pas confirmé la déconnexion. La session est peut-être encore active.",
   "telegram.refusal.truncated":
     "Liste incomplète. Les chaînes introuvables ont été conservées.",
   "telegram.refusal.cancelled": "Opération annulée.",

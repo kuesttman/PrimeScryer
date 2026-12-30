@@ -16911,6 +16911,10 @@ const en: LocaleDictionary = {
   "telegram.secure":
     "The session is encrypted on the server and never shown here.",
   "telegram.disconnect": "Disconnect",
+  "telegram.retryLogout": "Try logging out again",
+  "telegram.forget": "Forget anyway",
+  "telegram.confirmForget":
+    "Forget the session on this server? It may remain active on Telegram. End it in Telegram on your phone under Settings → Devices.",
   "telegram.confirm":
     "Disconnect from Telegram? Your channel list will be kept.",
   "telegram.qr": "QR code",
@@ -16935,6 +16939,10 @@ const en: LocaleDictionary = {
   "telegram.wait": "Telegram requested a pause of {{time}}",
   "telegram.search": "Find a channel or group",
   "telegram.level": "Suggestion level",
+  "telegram.monitored": "Monitored",
+  "telegram.unmonitored": "Not monitored",
+  "telegram.suggestedOne": "Suggested",
+  "telegram.include": "Include {{name}} in activation",
   "telegram.suggested": "Suggested",
   "telegram.maybe": "Maybe",
   "telegram.none": "No suggestion",
@@ -16969,7 +16977,7 @@ const en: LocaleDictionary = {
   "telegram.refusal.floodWait": "Wait before trying again.",
   "telegram.refusal.connectionLimit": "Telegram connection limit reached.",
   "telegram.refusal.logoutUnconfirmed":
-    "Logout not confirmed. Check your devices in Telegram.",
+    "Telegram did not confirm logout. The session may still be active.",
   "telegram.refusal.truncated":
     "Incomplete list. Unseen channels were preserved.",
   "telegram.refusal.cancelled": "Operation cancelled.",

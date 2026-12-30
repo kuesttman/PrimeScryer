@@ -17266,6 +17266,10 @@ const hu: LocaleDictionary = {
   "telegram.secure":
     "A munkamenetet a szerver titkosítja, és itt soha nem jeleníti meg.",
   "telegram.disconnect": "Leválasztás",
+  "telegram.retryLogout": "Kijelentkezés újbóli megkísérlése",
+  "telegram.forget": "Elfelejtés mégis",
+  "telegram.confirmForget":
+    "Elfelejti a munkamenetet ezen a kiszolgálón? A Telegramban aktív maradhat. Zárja le a telefonján a Telegram Beállítások → Eszközök menüpontjában.",
   "telegram.confirm": "Leválasztja a Telegramot? A csatornalista megmarad.",
   "telegram.qr": "QR-kód",
   "telegram.showQr": "QR-kód megjelenítése",
@@ -17291,6 +17295,10 @@ const hu: LocaleDictionary = {
   "telegram.wait": "A Telegram {{time}} hosszúságú szünetet kért",
   "telegram.search": "Csatorna vagy csoport keresése",
   "telegram.level": "Ajánlási szint",
+  "telegram.monitored": "Figyeltek",
+  "telegram.unmonitored": "Nem figyeltek",
+  "telegram.suggestedOne": "Javasolt",
+  "telegram.include": "{{name}} felvétele az aktiválandók közé",
   "telegram.suggested": "Javasolt",
   "telegram.maybe": "Talán",
   "telegram.none": "Nincs javaslat",
@@ -17326,7 +17334,7 @@ const hu: LocaleDictionary = {
   "telegram.refusal.floodWait": "Várjon, mielőtt újra próbálkozik.",
   "telegram.refusal.connectionLimit": "Elérte a Telegram kapcsolati korlátját.",
   "telegram.refusal.logoutUnconfirmed":
-    "A kijelentkezés nincs megerősítve. Ellenőrizze eszközeit a Telegramban.",
+    "A Telegram nem erősítette meg a kijelentkezést. A munkamenet még aktív lehet.",
   "telegram.refusal.truncated":
     "A lista hiányos. A nem talált csatornák megmaradtak.",
   "telegram.refusal.cancelled": "Művelet megszakítva.",

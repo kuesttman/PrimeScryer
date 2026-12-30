@@ -17239,6 +17239,10 @@ const sr: LocaleDictionary = {
   "telegram.secure":
     "Сесија је шифрована на серверу и овде се никада не приказује.",
   "telegram.disconnect": "Прекини везу",
+  "telegram.retryLogout": "Покушај поново да се одјавиш",
+  "telegram.forget": "Ипак заборави",
+  "telegram.confirmForget":
+    "Заборавити сесију на овом серверу? Она може остати активна у Телеграму. Завршите је у Телеграму на телефону у одељку Подешавања → Уређаји.",
   "telegram.confirm":
     "Прекинути везу са Telegram-ом? Листа канала ће остати сачувана.",
   "telegram.qr": "QR код",
@@ -17264,6 +17268,10 @@ const sr: LocaleDictionary = {
   "telegram.wait": "Telegram је затражио паузу од {{time}}",
   "telegram.search": "Пронађи канал или групу",
   "telegram.level": "Ниво препоруке",
+  "telegram.monitored": "Праћени",
+  "telegram.unmonitored": "Непраћени",
+  "telegram.suggestedOne": "Предложен",
+  "telegram.include": "Укључи {{name}} у активацију",
   "telegram.suggested": "Предложени",
   "telegram.maybe": "Можда",
   "telegram.none": "Без предлога",
@@ -17299,7 +17307,7 @@ const sr: LocaleDictionary = {
   "telegram.refusal.connectionLimit":
     "Достигнуто је ограничење броја веза са Telegram-ом.",
   "telegram.refusal.logoutUnconfirmed":
-    "Одјава није потврђена. Проверите уређаје у Телеграму.",
+    "Телеграм није потврдио одјаву. Сесија је можда и даље активна.",
   "telegram.refusal.truncated":
     "Листа није потпуна. Канали који нису пронађени су сачувани.",
   "telegram.refusal.cancelled": "Радња је отказана.",
