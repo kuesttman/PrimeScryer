@@ -13,7 +13,11 @@ import {
   intakeExecutionItemsQuery,
   setIntakeExecutionSelectionMutation,
 } from "@/lib/graphql/intake";
-import type { ExecutionRun } from "@/lib/utils/intake-execution-run";
+import { formatByteCount } from "@/lib/utils/byte-size";
+import {
+  executionPath,
+  type ExecutionRun,
+} from "@/lib/utils/intake-execution-run";
 import { settleDriveAction, type DriveRoot } from "@/lib/utils/drive";
 import {
   applyExecutionSelection,
@@ -36,6 +40,7 @@ import {
 
 import { CatalogComparisonPager } from "../catalog-sources/catalog-comparison-parts";
 import {
+  formatIntakeCount,
   intakeDialogClass,
   isExecutionVersionChanged,
   useIntakeRunMutation,
@@ -194,7 +199,7 @@ function ActionTag({ action }: { action: ExecutionAction }) {
 function fileLocation(path: string, root?: string) {
   const slash = path.lastIndexOf("/");
   const parent = slash === 0 ? "/" : path.slice(0, Math.max(0, slash));
-  const folder = [root, parent].filter(Boolean).join("/");
+  const folder = executionPath(root, parent);
   return { name: path.slice(slash + 1), folder };
 }
 
@@ -228,7 +233,7 @@ function ReviewFile({
     {
       label: "intake.execution.sourcePath",
       path: item.sourcePath,
-      root: sourceFolder,
+      root: executionPath(sourceDrive, sourceFolder),
     },
   ];
   if (item.action !== "KEEP") {
@@ -543,10 +548,6 @@ export function IntakeExecutionResults({
           : null;
   const approvalReasonId = React.useId();
   const selected = preview.selectionTotals;
-  const numberLocale =
-    typeof document === "undefined"
-      ? undefined
-      : document.documentElement.lang || undefined;
   const canApprove =
     !disabled && !approvalBlock && state === "READY" && selected !== null;
 
@@ -707,23 +708,25 @@ export function IntakeExecutionResults({
       >
         <div className="space-y-2 wrap-anywhere text-sm">
           {selected ? (
-            <p>
-              {t("intake.archive.approvalTotals", {
-                count: selected.fileCount.toLocaleString(numberLocale),
-                size:
-                  selected.totalBytes === null
-                    ? t("label.unknown")
-                    : (selected.totalBytes / 1_000_000_000).toLocaleString(
-                        numberLocale,
-                        {
-                          style: "unit",
-                          unit: "gigabyte",
-                          maximumSignificantDigits: 3,
-                        },
-                      ),
-                path: [sourceDrive, discardPath].filter(Boolean).join(" / "),
-              })}
-            </p>
+            <>
+              <p>
+                {t("intake.archive.approvalTotals", {
+                  count: formatIntakeCount(selected.fileCount),
+                  size:
+                    selected.totalBytes === null
+                      ? t("label.unknown")
+                      : formatByteCount(selected.totalBytes),
+                  path: executionPath(sourceDrive, discardPath),
+                })}
+              </p>
+              {selected.folderCount > 0 ? (
+                <p>
+                  {t("intake.archive.newFolders", {
+                    count: formatIntakeCount(selected.folderCount),
+                  })}
+                </p>
+              ) : null}
+            </>
           ) : null}
           {approvalError ? (
             <ReviewError

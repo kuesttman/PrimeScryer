@@ -17696,27 +17696,41 @@ const de: LocaleDictionary = {
   "intake.archive.protectionOnly": "Nur Ordnerschutz",
   "intake.archive.reproof": "Erneut prüfen",
   "intake.archive.missingBinding": "Kein Ordner zugeordnet",
+  "intake.archive.startMoves": "Verschiebungen starten",
+  "intake.archive.moveFiles":
+    "{{files}} Dateien ({{size}}) nach {{path}} verschieben",
+  "intake.archive.moveFiles.one":
+    "{{files}} Datei ({{size}}) nach {{path}} verschieben",
+  "intake.archive.returnFiles":
+    "{{files}} Dateien in ihre ursprünglichen Ordner zurückverschieben.",
+  "intake.archive.returnFiles.one":
+    "{{files}} Datei in ihren ursprünglichen Ordner zurückverschieben.",
+  "intake.archive.folderProgress":
+    "Bestätigte neue Ordner · {{confirmed}} von {{total}}",
+  "intake.archive.newFolders": "Geplante neue Ordner · {{count}}",
+  "intake.archive.origin": "Eingangsquelle · {{path}}",
+  "intake.archive.skipped": "Übersprungen",
   "intake.archive.approve": "Auswahl freigeben",
   "intake.archive.checkingDrive": "Drive wird geprüft",
   "intake.archive.partial": "Teilweise abgeschlossen",
   "intake.archive.uncertain": "Ungewiss",
   "intake.archive.notMoved": "Nicht verschoben",
   "intake.archive.diverged": "Extern geändert",
-  "intake.archive.execution": "Ausführung",
+  "intake.archive.execution": "Ausführung ansehen",
   "intake.archive.history": "Ausführungsverlauf",
   "intake.archive.originalRun": "Ursprüngliche Ausführung",
   "intake.archive.results": "Dateiergebnisse",
   "intake.archive.undoBatch": "Stapel rückgängig machen",
   "intake.archive.undoGroup": "Gruppe rückgängig machen",
   "intake.archive.undoRun": "Rückgängig-Ausführung",
-  "intake.archive.closeDiverged": "Bei Abweichung beenden",
+  "intake.archive.closeDiverged": "Mit offenem Fall abschließen",
   "intake.archive.approvalHelp":
-    "Geben Sie die ausgewählten Gruppen frei. Es wird nichts gelöscht und Verschiebungen lassen sich über den Verlauf rückgängig machen.",
+    "Die Freigabe verschiebt keine Dateien. Wähle Verschiebungen starten, sobald du die Dateien verschieben möchtest.",
   "intake.archive.cancelHelp":
     "Stoppt weitere Verschiebungen. Bereits gesendete Aufträge werden auf Drive geprüft.",
   "intake.archive.approvalTotals": "{{count}} Dateien, {{size}}, nach {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} von {{total}} Aktionen bestätigt",
+    "Bestätigte Dateien · {{confirmed}} von {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} von {{total}} bestätigt",
   "intake.archive.bindingReadiness": "{{ready}} von {{total}} Ordnern bereit",
   "intake.archive.outsideSparse":
@@ -17743,7 +17757,7 @@ const de: LocaleDictionary = {
     "Wählen Sie unter {{accounts}} für das Hauptkonto die Option {{action}}.",
   "intake.execution.review": "Ausführung prüfen",
   "intake.execution.readOnly":
-    "Diese Prüfung zeigt nur die geplanten Änderungen. Es werden keine Dateien verschoben.",
+    "Bei der Vorschau und Freigabe bleiben die Dateien an ihrem Platz. Das Verschieben beginnt, sobald du die Ausführung startest.",
   "intake.execution.preparing": "Ausführungsprüfung wird vorbereitet…",
   "intake.execution.stale":
     "Diese Prüfung ist nicht mehr aktuell. Erstellen Sie sie erneut.",

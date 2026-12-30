@@ -17469,27 +17469,41 @@ const uk: LocaleDictionary = {
   "intake.archive.protectionOnly": "Захищено лише теку",
   "intake.archive.reproof": "Перевірити знову",
   "intake.archive.missingBinding": "Теку не прив’язано",
+  "intake.archive.startMoves": "Розпочати переміщення",
+  "intake.archive.moveFiles":
+    "Перемістити до {{path}} (файлів: {{files}}, розмір: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Перемістити {{files}} файл ({{size}}) до {{path}}",
+  "intake.archive.returnFiles":
+    "Повернути файли до вихідних папок (кількість: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Повернути {{files}} файл до вихідної папки.",
+  "intake.archive.folderProgress":
+    "Підтверджені нові папки · {{confirmed}} з {{total}}",
+  "intake.archive.newFolders": "Заплановані нові папки · {{count}}",
+  "intake.archive.origin": "Джерело надходження · {{path}}",
+  "intake.archive.skipped": "Пропущено",
   "intake.archive.approve": "Схвалити вибір",
   "intake.archive.checkingDrive": "Перевірка на Диску",
   "intake.archive.partial": "Завершено частково",
   "intake.archive.uncertain": "Невизначено",
   "intake.archive.notMoved": "Не переміщено",
   "intake.archive.diverged": "Змінено ззовні",
-  "intake.archive.execution": "Виконання",
+  "intake.archive.execution": "Переглянути виконання",
   "intake.archive.history": "Історія виконань",
   "intake.archive.originalRun": "Початкове виконання",
   "intake.archive.results": "Результати для файлів",
   "intake.archive.undoBatch": "Скасувати пакет",
   "intake.archive.undoGroup": "Скасувати групу",
   "intake.archive.undoRun": "Виконання скасування",
-  "intake.archive.closeDiverged": "Завершити через розбіжність",
+  "intake.archive.closeDiverged": "Завершити з невирішеним питанням",
   "intake.archive.approvalHelp":
-    "Схваліть вибрані групи. Нічого не буде видалено, а переміщення можна скасувати з історії.",
+    "Схвалення не переміщує файли. Коли будете готові перемістити їх, виберіть «Розпочати переміщення».",
   "intake.archive.cancelHelp":
     "Зупиняє нові переміщення. Уже надіслані переміщення буде перевірено на Диску.",
   "intake.archive.approvalTotals": "Файли ({{count}}), {{size}}, до {{path}}",
   "intake.archive.confirmedProgress":
-    "Підтверджено дій · {{confirmed}} із {{total}}",
+    "Підтверджені файли · {{confirmed}} з {{total}}",
   "intake.archive.confirmedBytes": "Підтверджено {{confirmed}} із {{total}}",
   "intake.archive.bindingReadiness": "Готово папок · {{ready}} із {{total}}",
   "intake.archive.outsideSparse": "Поза цим диском (обмежена вибірка)",
@@ -17513,7 +17527,7 @@ const uk: LocaleDictionary = {
     "У розділі «{{accounts}}» виберіть «{{action}}» для основного облікового запису.",
   "intake.execution.review": "Переглянути виконання",
   "intake.execution.readOnly":
-    "На цьому етапі відображаються лише запропоновані зміни. Файли не переміщуються.",
+    "Під час попереднього перегляду й схвалення файли залишаються на місці. Переміщення починається після запуску виконання.",
   "intake.execution.preparing": "Підготовка перегляду виконання…",
   "intake.execution.stale": "Цей перегляд застарів. Створіть його заново.",
   "intake.execution.expired": "Термін дії перегляду минув.",

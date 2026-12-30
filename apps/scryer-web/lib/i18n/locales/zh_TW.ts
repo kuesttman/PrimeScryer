@@ -15730,28 +15730,39 @@ const zh_TW: LocaleDictionary = {
   "intake.archive.protectionOnly": "僅保護資料夾",
   "intake.archive.reproof": "需要重新驗證",
   "intake.archive.missingBinding": "未連結資料夾",
+  "intake.archive.startMoves": "開始移動",
+  "intake.archive.moveFiles": "將 {{files}} 個檔案（{{size}}）移至 {{path}}",
+  "intake.archive.moveFiles.one":
+    "將 {{files}} 個檔案（{{size}}）移至 {{path}}",
+  "intake.archive.returnFiles": "將 {{files}} 個檔案移回原始資料夾。",
+  "intake.archive.returnFiles.one": "將 {{files}} 個檔案移回原始資料夾。",
+  "intake.archive.folderProgress":
+    "已確認的新資料夾 · {{confirmed}} / {{total}}",
+  "intake.archive.newFolders": "預計新增的資料夾 · {{count}} 個",
+  "intake.archive.origin": "接收來源 · {{path}}",
+  "intake.archive.skipped": "已略過",
   "intake.archive.approve": "核准選取項目",
   "intake.archive.checkingDrive": "正在檢查雲端硬碟",
   "intake.archive.partial": "部分完成",
   "intake.archive.uncertain": "未確定",
   "intake.archive.notMoved": "未移動",
   "intake.archive.diverged": "已由外部變更",
-  "intake.archive.execution": "執行",
+  "intake.archive.execution": "檢視執行",
   "intake.archive.history": "執行記錄",
   "intake.archive.originalRun": "原始執行",
   "intake.archive.results": "檔案處理結果",
   "intake.archive.undoBatch": "復原批次",
   "intake.archive.undoGroup": "復原群組",
   "intake.archive.undoRun": "復原作業",
-  "intake.archive.closeDiverged": "因不一致而結束",
+  "intake.archive.closeDiverged": "結束並保留未解決項目",
   "intake.archive.approvalHelp":
-    "核准已選取的群組。不會刪除任何檔案，你可以從歷史記錄復原移動。",
+    "核准不會移動檔案。準備移動時，請選取「開始移動」。",
   "intake.archive.cancelHelp":
     "停止新的移動作業。已送出的移動要求會在雲端硬碟上查證。",
   "intake.archive.approvalTotals":
     "將 {{count}} 個檔案（{{size}}）移至 {{path}}",
   "intake.archive.confirmedProgress":
-    "已確認 {{confirmed}} 項操作，共 {{total}} 項",
+    "已確認的檔案 · {{confirmed}} / {{total}}",
   "intake.archive.confirmedBytes": "已確認 {{confirmed}}，共 {{total}}",
   "intake.archive.bindingReadiness":
     "{{ready}} 個資料夾已就緒，共 {{total}} 個",
@@ -15772,7 +15783,8 @@ const zh_TW: LocaleDictionary = {
   "intake.archive.writeHelp":
     "在「{{accounts}}」中為主要帳戶選擇「{{action}}」。",
   "intake.execution.review": "檢閱執行方案",
-  "intake.execution.readOnly": "這個步驟只會顯示建議的變更，不會移動檔案。",
+  "intake.execution.readOnly":
+    "預覽及核准時，檔案會留在原處。啟動執行後才會開始移動。",
   "intake.execution.preparing": "正在準備執行檢閱…",
   "intake.execution.stale": "此檢閱已不是最新版本，請重新建立。",
   "intake.execution.expired": "此檢閱已逾期。",

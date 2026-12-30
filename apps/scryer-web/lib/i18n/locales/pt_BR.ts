@@ -17613,35 +17613,49 @@ const pt_BR: LocaleDictionary = {
     "Não há dados suficientes sobre o arquivo no inventário ou no catálogo.",
   "intake.archive.setup": "Preparar o Drive",
   "intake.archive.discardPath": "Pasta de Descartados",
-  "intake.archive.libraryFolders": "Pastas da biblioteca neste drive",
+  "intake.archive.libraryFolders": "Pastas da biblioteca neste Drive",
   "intake.archive.proved": "Provado",
-  "intake.archive.outside": "Fora deste drive",
-  "intake.archive.markOutside": "Marcar como fora do drive",
+  "intake.archive.outside": "Fora deste Drive",
+  "intake.archive.markOutside": "Marcar como fora do Drive",
   "intake.archive.protectionOnly": "Só protege a pasta",
   "intake.archive.reproof": "Precisa provar de novo",
   "intake.archive.missingBinding": "Sem vínculo",
+  "intake.archive.startMoves": "Iniciar movimentos",
+  "intake.archive.moveFiles":
+    "Mover {{files}} arquivos ({{size}}) para {{path}}",
+  "intake.archive.moveFiles.one":
+    "Mover {{files}} arquivo ({{size}}) para {{path}}",
+  "intake.archive.returnFiles":
+    "Devolver {{files}} arquivos às pastas de origem.",
+  "intake.archive.returnFiles.one":
+    "Devolver {{files}} arquivo à pasta de origem.",
+  "intake.archive.folderProgress":
+    "Pastas novas confirmadas · {{confirmed}} de {{total}}",
+  "intake.archive.newFolders": "Pastas novas previstas · {{count}}",
+  "intake.archive.origin": "Origem da entrada · {{path}}",
+  "intake.archive.skipped": "Pulado",
   "intake.archive.approve": "Aprovar seleção",
   "intake.archive.checkingDrive": "Verificando o Drive",
   "intake.archive.partial": "Concluído em parte",
   "intake.archive.uncertain": "Incerto",
   "intake.archive.notMoved": "Não movido",
   "intake.archive.diverged": "Alterado fora do Scryer",
-  "intake.archive.execution": "Execução",
+  "intake.archive.execution": "Ver execução",
   "intake.archive.history": "Histórico de execuções",
   "intake.archive.originalRun": "Execução original",
   "intake.archive.results": "Resultados dos arquivos",
   "intake.archive.undoBatch": "Desfazer lote",
   "intake.archive.undoGroup": "Desfazer grupo",
   "intake.archive.undoRun": "Execução do desfazer",
-  "intake.archive.closeDiverged": "Encerrar divergente",
+  "intake.archive.closeDiverged": "Encerrar com pendência",
   "intake.archive.approvalHelp":
-    "Aprove os grupos selecionados. Nada é apagado e você pode desfazer os movimentos pelo histórico.",
+    "A aprovação não move nenhum arquivo. Quando quiser mover os arquivos, selecione Iniciar movimentos.",
   "intake.archive.cancelHelp":
     "Interrompe novos movimentos. Movimentos já enviados serão conferidos no Drive.",
   "intake.archive.approvalTotals":
     "{{count}} arquivos, {{size}}, para {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} de {{total}} ações confirmadas",
+    "Arquivos confirmados · {{confirmed}} de {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} de {{total}} confirmados",
   "intake.archive.bindingReadiness": "{{ready}} de {{total}} pastas prontas",
   "intake.archive.outsideSparse": "Fora deste Drive (amostra limitada)",
@@ -17667,7 +17681,7 @@ const pt_BR: LocaleDictionary = {
     "Em {{accounts}}, escolha {{action}} para a conta principal.",
   "intake.execution.review": "Revisar execução",
   "intake.execution.readOnly":
-    "Esta etapa só mostra as mudanças propostas. Nenhum arquivo é movido.",
+    "A prévia e a aprovação mantêm os arquivos onde estão. Os movimentos começam quando você inicia a execução.",
   "intake.execution.preparing": "Preparando a revisão da execução…",
   "intake.execution.stale":
     "Esta revisão está desatualizada. Refaça a revisão.",
@@ -17765,7 +17779,7 @@ const pt_BR: LocaleDictionary = {
   "intake.refusal.execBindingRootNotFound":
     "A raiz da biblioteca não foi encontrada.",
   "intake.refusal.execBindingTarget":
-    "Escolha uma pasta ou declare que a raiz da biblioteca fica fora deste drive.",
+    "Escolha uma pasta ou declare que a raiz da biblioteca fica fora deste Drive.",
   "intake.refusal.execBindingSampleInsufficient":
     "Há poucos arquivos catalogados para verificar a raiz da biblioteca.",
   "intake.refusal.execBindingSampleMixed":
@@ -17773,11 +17787,11 @@ const pt_BR: LocaleDictionary = {
   "intake.refusal.execBindingSampleMismatch":
     "Os arquivos catalogados não correspondem à pasta selecionada no Drive.",
   "intake.refusal.execBindingPresentOnDrive":
-    "Foram encontrados no drive arquivos catalogados desta raiz da biblioteca.",
+    "Foram encontrados no Drive arquivos catalogados desta raiz da biblioteca.",
   "intake.refusal.execDiscardPathInvalid":
     "Informe um caminho relativo no Drive fora da lixeira.",
   "intake.refusal.execDiscardRecycleUnproved":
-    "Não foi possível localizar a lixeira personalizada no drive.",
+    "Não foi possível localizar a lixeira personalizada no Drive.",
   "intake.refusal.execDestinationMissing":
     "A pasta de destino não pôde ser localizada.",
   "intake.refusal.execSurvivorUnsafe": "Cópia sobrevivente sem comprovação.",

@@ -3720,7 +3720,7 @@ async fn archive_totals_cover_selection_and_whole_journal(harness: &Harness) {
         let fixture = ExecutionReviewFixture::new(harness).await;
         let store = &*fixture.store;
         let now = *fixture.clock.0.lock().unwrap();
-        let review = ready_approval_review(&fixture, "archive-totals", now).await;
+        let review = approval_review_with_folders(&fixture, "archive-totals", now, true).await;
         harness.exec(
             "INSERT INTO ps_intake_exec_groups
                 (review_id, group_id, sequence, source_version, label, selected, has_action, blocked)
@@ -3730,17 +3730,28 @@ async fn archive_totals_cover_selection_and_whole_journal(harness: &Harness) {
         harness.exec(
             "INSERT INTO ps_intake_exec_items (review_id, group_id, sequence, action, snapshot)
              VALUES ({}, 'excluded', 1000, 'ARCHIVE_IDENTICAL', {})",
-            vec![text(&review.id), text(r#"{"before":{"size":999}}"#)],
+            vec![text(&review.id), text(r#"{"before":{"size":999},"folders":[{"name":"Excluded","id":null}]}"#)],
         ).await;
-        let read = |version| store.selection_totals(&review.id, version, true);
+        harness.exec(
+            "UPDATE ps_intake_exec_items SET snapshot = {} WHERE review_id = {} AND sequence = 1",
+            vec![
+                text(r#"{"before":{"size":10},"folders":[{"name":"Descartados","id":"archive"},{"name":"Filmes","id":null},{"name":"Coleção","id":null}]}"#),
+                text(&review.id),
+            ],
+        ).await;
+        let read = |version| store.selection_totals(&review.id, version, true, true);
         let empty = read(review.selection_version).await.unwrap().unwrap();
-        assert_eq!((empty.file_count, empty.total_bytes), (0, Some(0)));
+        assert_eq!((empty.file_count, empty.total_bytes, empty.folder_count), (0, Some(0), Some(0)));
         let selected = store
             .select("owner", &review.id, review.selection_version, Selection::AllEligible, true, now)
             .await
             .unwrap();
         let totals = read(selected.selection_version).await.unwrap().unwrap();
-        assert_eq!((totals.file_count, totals.total_bytes), (401, Some(4010)));
+        assert_eq!((totals.file_count, totals.total_bytes, totals.folder_count), (401, Some(4010), Some(2)));
+        let without_folders = store.selection_totals(&review.id, selected.selection_version, false, false)
+            .await.unwrap().unwrap();
+        assert_eq!(without_folders.file_count, 401);
+        assert_eq!(without_folders.folder_count, None);
         assert!(read(review.selection_version).await.unwrap().is_none());
 
         for id in ["whole-a", "whole-b", "other"] {
@@ -3766,24 +3777,53 @@ async fn archive_totals_cover_selection_and_whole_journal(harness: &Harness) {
                     text(serde_json::json!({ "snapshot": { "before": { "size": size } } }).to_string())],
             ).await;
         }
-        let results = store.progress(&["whole-a", "whole-b"], true).await.unwrap();
+        let results = store.progress(&["whole-a", "whole-b"], true, true).await.unwrap();
         assert_eq!(results.len(), 2);
         let first = &results["whole-a"];
         assert_eq!(first.counts, [(EffectState::DriveConfirmed, 2), (EffectState::Pending, 1)]);
+        assert_eq!(first.total_file_count, Some(2));
+        assert_eq!(first.confirmed_file_count, Some(1));
         assert_eq!(first.total_bytes, Some(3_000_000_005));
         assert_eq!(first.confirmed_bytes, Some(3_000_000_000));
         let second = &results["whole-b"];
         assert_eq!(second.counts, [(EffectState::Skipped, 1)]);
+        assert_eq!(second.total_file_count, Some(1));
+        assert_eq!(second.confirmed_file_count, Some(0));
         assert_eq!(second.total_bytes, None);
-        let counts_only = store.progress(&["whole-a"], false).await.unwrap();
+        let file_counts_only = store.progress(&["whole-a"], false, true).await.unwrap();
+        assert_eq!(file_counts_only["whole-a"].total_file_count, Some(2));
+        assert_eq!(file_counts_only["whole-a"].confirmed_file_count, Some(1));
+        assert_eq!(file_counts_only["whole-a"].total_bytes, None);
+        let counts_only = store.progress(&["whole-a"], false, false).await.unwrap();
         assert_eq!(counts_only["whole-a"].counts, first.counts);
+        assert_eq!(counts_only["whole-a"].total_file_count, None);
+        assert_eq!(counts_only["whole-a"].confirmed_file_count, None);
         assert_eq!(counts_only["whole-a"].total_bytes, None);
         assert_eq!(counts_only["whole-a"].confirmed_bytes, None);
         harness.exec(
             "UPDATE ps_intake_exec_runs SET undo_expired = 1 WHERE id = 'whole-a'",
             vec![],
         ).await;
-        assert!(!store.progress(&["whole-a"], false).await.unwrap().contains_key("whole-a"));
+        assert!(!store.progress(&["whole-a"], false, false).await.unwrap().contains_key("whole-a"));
+
+        harness.exec(
+            "UPDATE ps_intake_exec_runs SET batch_id = {}, binding = {} WHERE id IN ('whole-a', 'whole-b')",
+            vec![text(&review.batch), text(r#"{"context":{"archive_scope":{"discard":{"path":"Frozen/Discard"}}}}"#)],
+        ).await;
+        harness.exec(
+            "UPDATE ps_intake_batches SET snapshot = {} WHERE id = {}",
+            vec![text(r#"{"source":{"drive_id":"drive","folder_name":"Inbox/Sub"}}"#), text(&review.batch)],
+        ).await;
+        let locations = store.locations(&["whole-a", "whole-b", "other"], true, true)
+            .await.unwrap();
+        assert_eq!(locations.len(), 3);
+        for id in ["whole-a", "whole-b"] {
+            assert_eq!(locations[id].source_drive_name.as_deref(), Some("Shared"));
+            assert_eq!(locations[id].source_folder_name.as_deref(), Some("Inbox/Sub"));
+            assert_eq!(locations[id].discard_path.as_deref(), Some("Frozen/Discard"));
+        }
+        assert_eq!(locations["other"].source_drive_name, None);
+        assert_eq!(locations["other"].source_folder_name, None);
 
         explain_archive_totals(&harness.datastore, &review.id).await;
     })
@@ -3812,7 +3852,7 @@ async fn explain_archive_totals(datastore: &StoreDatastore, review_id: &str) {
     let postgres = tx.is_some();
     for (sql, args, indexes) in [
         (
-            execution_review::selection_totals_sql(postgres, true),
+            execution_review::selection_totals_sql(postgres, true, true),
             vec![text(review_id), SqlArg::I64(2)],
             &[
                 "ps_intake_exec_groups_selection",
@@ -3820,7 +3860,7 @@ async fn explain_archive_totals(datastore: &StoreDatastore, review_id: &str) {
             ][..],
         ),
         (
-            execution::progress_sql(postgres, 2, true),
+            execution::progress_sql(postgres, 2, true, true),
             vec![text("whole-a"), text("whole-b")],
             &["ps_intake_exec_effects_work"][..],
         ),
@@ -4435,12 +4475,14 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         }).await.unwrap());
         let paused = store.get("owner", &run.id).await.unwrap();
         let scope = UndoScope { run_id: run.id.clone(), group_id: Some("group".into()) };
-        let preview = store.undo_page("owner", &scope, i64::MAX, 1).await.unwrap();
+        let preview = store.undo_page("owner", &scope, i64::MAX, 1, true).await.unwrap();
+        assert_eq!(preview.file_count, Some(2));
         assert_eq!(preview.items.len(), 1);
         assert_eq!(preview.items[0].sequence, 2);
         assert_eq!(preview.items[0].reason, None);
         let scope = UndoScope { run_id: run.id.clone(), group_id: None };
-        let preview = store.undo_page("owner", &scope, i64::MAX, 4).await.unwrap();
+        let preview = store.undo_page("owner", &scope, i64::MAX, 4, true).await.unwrap();
+        assert_eq!(preview.file_count, Some(2));
         assert_eq!(preview.items[0].sequence, 4);
         assert_eq!(preview.items[1].sequence, 3);
         assert!(preview.items[..2].iter().all(|item| item.reason.as_deref() == Some(refusal::UNDO_GROUP_UNCERTAIN)));
@@ -4677,7 +4719,7 @@ async fn journal_prune_expires_undo_before_removing_its_first_page(harness: &Har
         };
         assert_eq!(
             store
-                .undo_page("owner", &scope, i64::MAX, 1)
+                .undo_page("owner", &scope, i64::MAX, 1, false)
                 .await
                 .err()
                 .unwrap()

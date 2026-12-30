@@ -17441,27 +17441,41 @@ const sr: LocaleDictionary = {
   "intake.archive.protectionOnly": "Заштићена је само фасцикла",
   "intake.archive.reproof": "Провери поново",
   "intake.archive.missingBinding": "Нема повезане фасцикле",
+  "intake.archive.startMoves": "Pokreni premeštanje",
+  "intake.archive.moveFiles":
+    "Premesti u {{path}} (broj datoteka: {{files}}, veličina: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Premesti {{files}} datoteku ({{size}}) u {{path}}",
+  "intake.archive.returnFiles":
+    "Vrati datoteke u njihove izvorne fascikle (broj: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Vrati {{files}} datoteku u izvornu fasciklu.",
+  "intake.archive.folderProgress":
+    "Potvrđene nove fascikle · {{confirmed}} od {{total}}",
+  "intake.archive.newFolders": "Planirane nove fascikle · {{count}}",
+  "intake.archive.origin": "Izvor prijema · {{path}}",
+  "intake.archive.skipped": "Preskočeno",
   "intake.archive.approve": "Одобри избор",
   "intake.archive.checkingDrive": "Провера Диска",
   "intake.archive.partial": "Делимично завршено",
   "intake.archive.uncertain": "Неизвесно",
   "intake.archive.notMoved": "Није премештено",
   "intake.archive.diverged": "Измењено споља",
-  "intake.archive.execution": "Извршавање",
+  "intake.archive.execution": "Prikaži izvršavanje",
   "intake.archive.history": "Историја извршавања",
   "intake.archive.originalRun": "Првобитно извршавање",
   "intake.archive.results": "Резултати по датотекама",
   "intake.archive.undoBatch": "Опозови пакет",
   "intake.archive.undoGroup": "Опозови групу",
   "intake.archive.undoRun": "Извршавање опозива",
-  "intake.archive.closeDiverged": "Затвори због одступања",
+  "intake.archive.closeDiverged": "Završi sa nerešenom stavkom",
   "intake.archive.approvalHelp":
-    "Одобрите изабране групе. Ништа се не брише, а премештања можете опозвати из историје.",
+    "Odobravanje ne premešta datoteke. Izaberite Pokreni premeštanje kada budete spremni da ih premestite.",
   "intake.archive.cancelHelp":
     "Зауставља нова премештања. Већ послата премештања биће проверена на Диску.",
   "intake.archive.approvalTotals": "{{count}} датотека, {{size}}, у {{path}}",
   "intake.archive.confirmedProgress":
-    "Потврђене радње · {{confirmed}} од {{total}}",
+    "Potvrđene datoteke · {{confirmed}} od {{total}}",
   "intake.archive.confirmedBytes": "Потврђено {{confirmed}} од {{total}}",
   "intake.archive.bindingReadiness":
     "Спремне фасцикле · {{ready}} од {{total}}",
@@ -17488,7 +17502,7 @@ const sr: LocaleDictionary = {
     "У одељку {{accounts}} одаберите {{action}} за главни налог.",
   "intake.execution.review": "Proveri izvršavanje",
   "intake.execution.readOnly":
-    "Ovaj pregled samo prikazuje predložene izmene. Nijedna datoteka se ne premešta.",
+    "Pregled i odobravanje ostavljaju datoteke na njihovom mestu. Premeštanje počinje kada pokrenete izvršavanje.",
   "intake.execution.preparing": "Priprema pregleda izvršavanja…",
   "intake.execution.stale":
     "Ovaj pregled više nije ažuran. Pripremite ga ponovo.",

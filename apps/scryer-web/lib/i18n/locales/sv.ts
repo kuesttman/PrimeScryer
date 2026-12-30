@@ -17485,27 +17485,40 @@ const sv: LocaleDictionary = {
   "intake.archive.protectionOnly": "Bara mappskydd",
   "intake.archive.reproof": "Verifiera igen",
   "intake.archive.missingBinding": "Ingen mapp kopplad",
+  "intake.archive.startMoves": "Starta flyttning",
+  "intake.archive.moveFiles": "Flytta {{files}} filer ({{size}}) till {{path}}",
+  "intake.archive.moveFiles.one":
+    "Flytta {{files}} fil ({{size}}) till {{path}}",
+  "intake.archive.returnFiles":
+    "Flytta tillbaka {{files}} filer till sina ursprungliga mappar.",
+  "intake.archive.returnFiles.one":
+    "Flytta tillbaka {{files}} fil till sin ursprungliga mapp.",
+  "intake.archive.folderProgress":
+    "Bekräftade nya mappar · {{confirmed}} av {{total}}",
+  "intake.archive.newFolders": "Planerade nya mappar · {{count}}",
+  "intake.archive.origin": "Källa för inkommande filer · {{path}}",
+  "intake.archive.skipped": "Överhoppad",
   "intake.archive.approve": "Godkänn urval",
   "intake.archive.checkingDrive": "Kontrollerar Drive",
   "intake.archive.partial": "Delvis slutförd",
   "intake.archive.uncertain": "Osäkert",
   "intake.archive.notMoved": "Inte flyttad",
   "intake.archive.diverged": "Ändrad externt",
-  "intake.archive.execution": "Körning",
+  "intake.archive.execution": "Visa körning",
   "intake.archive.history": "Körningshistorik",
   "intake.archive.originalRun": "Ursprunglig körning",
   "intake.archive.results": "Resultat per fil",
   "intake.archive.undoBatch": "Ångra batch",
   "intake.archive.undoGroup": "Ångra grupp",
   "intake.archive.undoRun": "Ångerkörning",
-  "intake.archive.closeDiverged": "Avsluta vid avvikelse",
+  "intake.archive.closeDiverged": "Avsluta med en olöst post",
   "intake.archive.approvalHelp":
-    "Godkänn de valda grupperna. Ingenting raderas och du kan ångra flyttarna från historiken.",
+    "Godkännandet flyttar inga filer. Välj Starta flyttning när du är redo att flytta dem.",
   "intake.archive.cancelHelp":
     "Stoppar nya flyttar. Redan skickade flyttar kontrolleras på Drive.",
   "intake.archive.approvalTotals": "{{count}} filer, {{size}}, till {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} av {{total}} åtgärder bekräftade",
+    "Bekräftade filer · {{confirmed}} av {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} av {{total}} bekräftade",
   "intake.archive.bindingReadiness": "{{ready}} av {{total}} mappar klara",
   "intake.archive.outsideSparse": "Utanför den här enheten (begränsat urval)",
@@ -17530,7 +17543,7 @@ const sv: LocaleDictionary = {
     "Välj {{action}} för huvudkontot under {{accounts}}.",
   "intake.execution.review": "Granska utförandet",
   "intake.execution.readOnly":
-    "Granskningen visar bara föreslagna ändringar. Inga filer flyttas.",
+    "Förhandsvisning och godkännande lämnar filerna på plats. Flyttningen börjar när du startar körningen.",
   "intake.execution.preparing": "Förbereder granskning av utförandet…",
   "intake.execution.stale":
     "Granskningen är inte längre aktuell. Skapa den på nytt.",

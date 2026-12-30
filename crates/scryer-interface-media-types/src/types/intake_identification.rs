@@ -389,7 +389,7 @@ pub struct IntakeExecutionPreviewPayload {
     reason: Option<String>,
     /// When the review expires, as an RFC 3339 instant.
     expires_at: String,
-    /// Selected archival files and their size for this selection version, when available.
+    /// Selected archival files, their size, and planned new folders for this selection version, when available.
     selection_totals: Option<IntakeExecutionSelectionTotalsPayload>,
 }
 
@@ -414,6 +414,8 @@ impl From<Review> for IntakeExecutionPreviewPayload {
 pub struct IntakeExecutionSelectionTotalsPayload {
     /// The number of selected files that can be archived.
     file_count: Long,
+    /// The number of distinct new folders planned for selected files.
+    folder_count: Long,
     /// The sum of recorded file sizes in bytes, or null if a size is unavailable.
     total_bytes: Option<Long>,
 }
@@ -422,6 +424,7 @@ impl From<SelectionTotals> for IntakeExecutionSelectionTotalsPayload {
     fn from(totals: SelectionTotals) -> Self {
         Self {
             file_count: Long(totals.file_count),
+            folder_count: Long(totals.folder_count.unwrap_or_default()),
             total_bytes: totals.total_bytes.map(Long),
         }
     }
@@ -447,7 +450,11 @@ impl IntakeExecutionPreviewPayload {
         let totals = fields.field("selectionTotals");
         let read = if totals.exists() {
             service
-                .selection_totals(&review, totals.field("totalBytes").exists())
+                .selection_totals(
+                    &review,
+                    totals.field("totalBytes").exists(),
+                    totals.field("folderCount").exists(),
+                )
                 .await
         } else {
             Ok(None)

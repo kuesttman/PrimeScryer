@@ -17018,28 +17018,41 @@ const ko: LocaleDictionary = {
   "intake.archive.protectionOnly": "폴더만 보호됨",
   "intake.archive.reproof": "다시 확인 필요",
   "intake.archive.missingBinding": "연결된 폴더 없음",
+  "intake.archive.startMoves": "이동 시작",
+  "intake.archive.moveFiles":
+    "파일 {{files}}개({{size}})를 {{path}}(으)로 이동",
+  "intake.archive.moveFiles.one":
+    "파일 {{files}}개({{size}})를 {{path}}(으)로 이동",
+  "intake.archive.returnFiles": "파일 {{files}}개를 원래 폴더로 되돌립니다.",
+  "intake.archive.returnFiles.one":
+    "파일 {{files}}개를 원래 폴더로 되돌립니다.",
+  "intake.archive.folderProgress":
+    "확인된 새 폴더 · {{total}}개 중 {{confirmed}}개",
+  "intake.archive.newFolders": "만들 예정인 새 폴더 · {{count}}개",
+  "intake.archive.origin": "가져오기 원본 · {{path}}",
+  "intake.archive.skipped": "건너뜀",
   "intake.archive.approve": "선택 승인",
   "intake.archive.checkingDrive": "Drive 확인 중",
   "intake.archive.partial": "일부 완료",
   "intake.archive.uncertain": "불확실",
   "intake.archive.notMoved": "이동되지 않음",
   "intake.archive.diverged": "외부에서 변경됨",
-  "intake.archive.execution": "실행",
+  "intake.archive.execution": "실행 보기",
   "intake.archive.history": "실행 기록",
   "intake.archive.originalRun": "원래 실행",
   "intake.archive.results": "파일별 결과",
   "intake.archive.undoBatch": "일괄 작업 되돌리기",
   "intake.archive.undoGroup": "그룹 되돌리기",
   "intake.archive.undoRun": "되돌리기 실행",
-  "intake.archive.closeDiverged": "불일치로 종료",
+  "intake.archive.closeDiverged": "미해결 항목을 남기고 종료",
   "intake.archive.approvalHelp":
-    "선택한 그룹을 승인합니다. 파일은 삭제되지 않으며 기록에서 이동을 되돌릴 수 있습니다.",
+    "승인해도 파일은 이동하지 않습니다. 파일을 옮길 준비가 되면 ‘이동 시작’을 선택하세요.",
   "intake.archive.cancelHelp":
     "새 이동을 중지합니다. 이미 요청한 이동은 Drive에서 확인합니다.",
   "intake.archive.approvalTotals":
     "파일 {{count}}개, {{size}}, {{path}}(으)로 이동",
   "intake.archive.confirmedProgress":
-    "작업 {{total}}개 중 {{confirmed}}개 확인됨",
+    "확인된 파일 · {{total}}개 중 {{confirmed}}개",
   "intake.archive.confirmedBytes": "{{total}} 중 {{confirmed}} 확인됨",
   "intake.archive.bindingReadiness": "폴더 {{total}}개 중 {{ready}}개 준비됨",
   "intake.archive.outsideSparse": "이 드라이브 외부 (제한된 표본)",
@@ -17064,7 +17077,7 @@ const ko: LocaleDictionary = {
     "{{accounts}}에서 기본 계정의 ‘{{action}}’을 선택하세요.",
   "intake.execution.review": "실행 검토",
   "intake.execution.readOnly":
-    "이 검토에서는 제안된 변경 사항만 표시합니다. 파일은 이동하지 않습니다.",
+    "미리 보기와 승인 중에는 파일이 제자리에 있습니다. 실행을 시작하면 이동이 시작됩니다.",
   "intake.execution.preparing": "실행 검토 준비 중…",
   "intake.execution.stale": "이 검토는 최신 상태가 아닙니다. 다시 생성하세요.",
   "intake.execution.expired": "이 검토는 만료되었습니다.",

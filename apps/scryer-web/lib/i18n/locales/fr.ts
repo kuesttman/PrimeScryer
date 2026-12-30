@@ -17803,28 +17803,42 @@ const fr: LocaleDictionary = {
   "intake.archive.protectionOnly": "Dossier seulement protégé",
   "intake.archive.reproof": "Vérifier de nouveau",
   "intake.archive.missingBinding": "Aucun dossier associé",
+  "intake.archive.startMoves": "Démarrer les déplacements",
+  "intake.archive.moveFiles":
+    "Déplacer {{files}} fichiers ({{size}}) vers {{path}}",
+  "intake.archive.moveFiles.one":
+    "Déplacer {{files}} fichier ({{size}}) vers {{path}}",
+  "intake.archive.returnFiles":
+    "Renvoyer {{files}} fichiers dans leurs dossiers d’origine.",
+  "intake.archive.returnFiles.one":
+    "Renvoyer {{files}} fichier dans son dossier d’origine.",
+  "intake.archive.folderProgress":
+    "Nouveaux dossiers confirmés · {{confirmed}} sur {{total}}",
+  "intake.archive.newFolders": "Nouveaux dossiers prévus · {{count}}",
+  "intake.archive.origin": "Source de l’entrée · {{path}}",
+  "intake.archive.skipped": "Ignoré",
   "intake.archive.approve": "Approuver la sélection",
   "intake.archive.checkingDrive": "Vérification sur Drive",
   "intake.archive.partial": "Partiellement terminé",
   "intake.archive.uncertain": "Incertain",
   "intake.archive.notMoved": "Non déplacé",
   "intake.archive.diverged": "Modifié à l’extérieur",
-  "intake.archive.execution": "Exécution",
+  "intake.archive.execution": "Voir l’exécution",
   "intake.archive.history": "Historique des exécutions",
   "intake.archive.originalRun": "Exécution d’origine",
   "intake.archive.results": "Résultats par fichier",
   "intake.archive.undoBatch": "Annuler le lot",
   "intake.archive.undoGroup": "Annuler le groupe",
   "intake.archive.undoRun": "Exécution de l’annulation",
-  "intake.archive.closeDiverged": "Clore suite à un écart",
+  "intake.archive.closeDiverged": "Clôturer avec un élément en suspens",
   "intake.archive.approvalHelp":
-    "Approuvez les groupes sélectionnés. Aucun fichier n’est supprimé et vous pouvez annuler les déplacements depuis l’historique.",
+    "L’approbation ne déplace aucun fichier. Sélectionnez Démarrer les déplacements lorsque vous souhaitez les déplacer.",
   "intake.archive.cancelHelp":
     "Arrête les nouveaux déplacements. Les déplacements déjà demandés seront vérifiés sur Drive.",
   "intake.archive.approvalTotals":
     "{{count}} fichiers, {{size}}, vers {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} actions confirmées sur {{total}}",
+    "Fichiers confirmés · {{confirmed}} sur {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} confirmés sur {{total}}",
   "intake.archive.bindingReadiness": "{{ready}} dossiers prêts sur {{total}}",
   "intake.archive.outsideSparse": "Hors de ce Drive (échantillon limité)",
@@ -17850,7 +17864,7 @@ const fr: LocaleDictionary = {
     "Dans {{accounts}}, choisissez {{action}} pour le compte principal.",
   "intake.execution.review": "Examiner l’exécution",
   "intake.execution.readOnly":
-    "Cette étape affiche les changements proposés. Aucun fichier n’est déplacé.",
+    "L’aperçu et l’approbation laissent les fichiers à leur place. Les déplacements commencent quand vous lancez l’exécution.",
   "intake.execution.preparing":
     "Préparation de la vérification de l’exécution…",
   "intake.execution.stale":

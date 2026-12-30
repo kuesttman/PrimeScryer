@@ -17600,28 +17600,41 @@ const ru: LocaleDictionary = {
   "intake.archive.protectionOnly": "Защищена только папка",
   "intake.archive.reproof": "Нужна повторная проверка",
   "intake.archive.missingBinding": "Папка не привязана",
+  "intake.archive.startMoves": "Начать перемещение",
+  "intake.archive.moveFiles":
+    "Переместить в {{path}} (файлов: {{files}}, размер: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Переместить {{files}} файл ({{size}}) в {{path}}",
+  "intake.archive.returnFiles":
+    "Вернуть файлы в исходные папки (количество: {{files}}).",
+  "intake.archive.returnFiles.one": "Вернуть {{files}} файл в исходную папку.",
+  "intake.archive.folderProgress":
+    "Подтверждённые новые папки · {{confirmed}} из {{total}}",
+  "intake.archive.newFolders": "Запланированные новые папки · {{count}}",
+  "intake.archive.origin": "Источник поступления · {{path}}",
+  "intake.archive.skipped": "Пропущено",
   "intake.archive.approve": "Утвердить выбор",
   "intake.archive.checkingDrive": "Проверка на Диске",
   "intake.archive.partial": "Завершено частично",
   "intake.archive.uncertain": "Неопределённо",
   "intake.archive.notMoved": "Не перемещено",
   "intake.archive.diverged": "Изменено извне",
-  "intake.archive.execution": "Выполнение",
+  "intake.archive.execution": "Просмотреть выполнение",
   "intake.archive.history": "История выполнения",
   "intake.archive.originalRun": "Исходное выполнение",
   "intake.archive.results": "Результаты по файлам",
   "intake.archive.undoBatch": "Отменить пакет",
   "intake.archive.undoGroup": "Отменить группу",
   "intake.archive.undoRun": "Выполнение отмены",
-  "intake.archive.closeDiverged": "Завершить из-за расхождения",
+  "intake.archive.closeDiverged": "Завершить с нерешённым вопросом",
   "intake.archive.approvalHelp":
-    "Утвердите выбранные группы. Ничего не удаляется, а перемещения можно отменить из истории.",
+    "Утверждение не перемещает файлы. Когда будете готовы переместить их, выберите «Начать перемещение».",
   "intake.archive.cancelHelp":
     "Останавливает новые перемещения. Уже отправленные запросы будут проверены на Диске.",
   "intake.archive.approvalTotals":
     "Файлы ({{count}}), {{size}}, в папку {{path}}",
   "intake.archive.confirmedProgress":
-    "Подтверждено действий · {{confirmed}} из {{total}}",
+    "Подтверждённые файлы · {{confirmed}} из {{total}}",
   "intake.archive.confirmedBytes": "Подтверждено {{confirmed}} из {{total}}",
   "intake.archive.bindingReadiness": "Готово папок · {{ready}} из {{total}}",
   "intake.archive.outsideSparse": "Вне этого диска (ограниченная выборка)",
@@ -17645,7 +17658,7 @@ const ru: LocaleDictionary = {
     "В разделе «{{accounts}}» выберите «{{action}}» для основного аккаунта.",
   "intake.execution.review": "Проверить выполнение",
   "intake.execution.readOnly":
-    "На этом этапе видны только предлагаемые изменения. Файлы не перемещаются.",
+    "При предпросмотре и утверждении файлы остаются на месте. Перемещение начинается после запуска выполнения.",
   "intake.execution.preparing": "Подготовка проверки выполнения…",
   "intake.execution.stale": "Данные проверки устарели. Подготовьте её заново.",
   "intake.execution.expired": "Срок действия проверки истёк.",

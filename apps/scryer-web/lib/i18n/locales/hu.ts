@@ -17479,28 +17479,42 @@ const hu: LocaleDictionary = {
   "intake.archive.protectionOnly": "Csak a mappa védett",
   "intake.archive.reproof": "Újraellenőrzés szükséges",
   "intake.archive.missingBinding": "Nincs társított mappa",
+  "intake.archive.startMoves": "Áthelyezések indítása",
+  "intake.archive.moveFiles":
+    "{{files}} fájl ({{size}}) áthelyezése ide: {{path}}",
+  "intake.archive.moveFiles.one":
+    "{{files}} fájl ({{size}}) áthelyezése ide: {{path}}",
+  "intake.archive.returnFiles":
+    "{{files}} fájl visszahelyezése az eredeti mappájába.",
+  "intake.archive.returnFiles.one":
+    "{{files}} fájl visszahelyezése az eredeti mappájába.",
+  "intake.archive.folderProgress":
+    "Megerősített új mappák · {{confirmed}} / {{total}}",
+  "intake.archive.newFolders": "Tervezett új mappák · {{count}}",
+  "intake.archive.origin": "A beérkező fájlok forrása · {{path}}",
+  "intake.archive.skipped": "Kihagyva",
   "intake.archive.approve": "Kijelölés jóváhagyása",
   "intake.archive.checkingDrive": "Drive ellenőrzése",
   "intake.archive.partial": "Részben befejezve",
   "intake.archive.uncertain": "Bizonytalan",
   "intake.archive.notMoved": "Nem lett áthelyezve",
   "intake.archive.diverged": "Külső módosítás",
-  "intake.archive.execution": "Futtatás",
+  "intake.archive.execution": "Futtatás megtekintése",
   "intake.archive.history": "Futtatási előzmények",
   "intake.archive.originalRun": "Eredeti futtatás",
   "intake.archive.results": "Fájlonkénti eredmények",
   "intake.archive.undoBatch": "Köteg visszavonása",
   "intake.archive.undoGroup": "Csoport visszavonása",
   "intake.archive.undoRun": "Visszavonási futtatás",
-  "intake.archive.closeDiverged": "Lezárás eltérés miatt",
+  "intake.archive.closeDiverged": "Lezárás függő tétellel",
   "intake.archive.approvalHelp":
-    "Hagyja jóvá a kijelölt csoportokat. Semmi sem törlődik, az áthelyezések az előzményekből visszavonhatók.",
+    "A jóváhagyás nem helyez át fájlokat. Ha készen áll, válassza az Áthelyezések indítása lehetőséget.",
   "intake.archive.cancelHelp":
     "Leállítja az új áthelyezéseket. A már elküldött áthelyezéseket a Drive-on ellenőrizzük.",
   "intake.archive.approvalTotals":
     "{{count}} fájl, {{size}}, a(z) {{path}} mappába",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} / {{total}} művelet megerősítve",
+    "Megerősített fájlok · {{confirmed}} / {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} / {{total}} megerősítve",
   "intake.archive.bindingReadiness": "{{ready}} / {{total}} mappa kész",
   "intake.archive.outsideSparse": "Ezen a meghajtón kívül (korlátozott minta)",
@@ -17524,7 +17538,7 @@ const hu: LocaleDictionary = {
     "A(z) {{accounts}} résznél válassza a(z) {{action}} lehetőséget az elsődleges fiókhoz.",
   "intake.execution.review": "Végrehajtás áttekintése",
   "intake.execution.readOnly":
-    "Az áttekintés csak a javasolt módosításokat mutatja. Egyetlen fájl sem kerül át másik helyre.",
+    "Az előnézet és a jóváhagyás során a fájlok a helyükön maradnak. Az áthelyezések a futtatás indításakor kezdődnek.",
   "intake.execution.preparing": "A végrehajtás áttekintésének előkészítése…",
   "intake.execution.stale":
     "Az áttekintés már nem naprakész. Készítse el újra.",

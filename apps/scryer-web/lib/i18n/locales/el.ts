@@ -17838,27 +17838,41 @@ const el: LocaleDictionary = {
   "intake.archive.protectionOnly": "Προστατεύεται μόνο ο φάκελος",
   "intake.archive.reproof": "Νέα επαλήθευση",
   "intake.archive.missingBinding": "Χωρίς αντιστοίχιση",
+  "intake.archive.startMoves": "Έναρξη μετακινήσεων",
+  "intake.archive.moveFiles":
+    "Μετακίνηση {{files}} αρχείων ({{size}}) στο {{path}}",
+  "intake.archive.moveFiles.one":
+    "Μετακίνηση {{files}} αρχείου ({{size}}) στο {{path}}",
+  "intake.archive.returnFiles":
+    "Επιστροφή {{files}} αρχείων στους αρχικούς φακέλους τους.",
+  "intake.archive.returnFiles.one":
+    "Επιστροφή {{files}} αρχείου στον αρχικό του φάκελο.",
+  "intake.archive.folderProgress":
+    "Επιβεβαιωμένοι νέοι φάκελοι · {{confirmed}} από {{total}}",
+  "intake.archive.newFolders": "Προγραμματισμένοι νέοι φάκελοι · {{count}}",
+  "intake.archive.origin": "Προέλευση εισαγωγής · {{path}}",
+  "intake.archive.skipped": "Παραλείφθηκε",
   "intake.archive.approve": "Έγκριση επιλογής",
   "intake.archive.checkingDrive": "Έλεγχος του Drive",
   "intake.archive.partial": "Μερική ολοκλήρωση",
   "intake.archive.uncertain": "Αβέβαιο",
   "intake.archive.notMoved": "Δεν μετακινήθηκε",
   "intake.archive.diverged": "Άλλαξε εξωτερικά",
-  "intake.archive.execution": "Εκτέλεση",
+  "intake.archive.execution": "Προβολή εκτέλεσης",
   "intake.archive.history": "Ιστορικό εκτελέσεων",
   "intake.archive.originalRun": "Αρχική εκτέλεση",
   "intake.archive.results": "Αποτελέσματα αρχείων",
   "intake.archive.undoBatch": "Αναίρεση παρτίδας",
   "intake.archive.undoGroup": "Αναίρεση ομάδας",
   "intake.archive.undoRun": "Εκτέλεση αναίρεσης",
-  "intake.archive.closeDiverged": "Κλείσιμο λόγω απόκλισης",
+  "intake.archive.closeDiverged": "Κλείσιμο με εκκρεμότητα",
   "intake.archive.approvalHelp":
-    "Εγκρίνετε τις επιλεγμένες ομάδες. Τίποτα δεν διαγράφεται και μπορείτε να αναιρέσετε τις μετακινήσεις από το ιστορικό.",
+    "Η έγκριση δεν μετακινεί κανένα αρχείο. Όταν είστε έτοιμοι, επιλέξτε Έναρξη μετακινήσεων.",
   "intake.archive.cancelHelp":
     "Σταματά τις νέες μετακινήσεις. Οι μετακινήσεις που έχουν ήδη σταλεί θα ελεγχθούν στο Drive.",
   "intake.archive.approvalTotals": "{{count}} αρχεία, {{size}}, προς {{path}}",
   "intake.archive.confirmedProgress":
-    "Επιβεβαιώθηκαν {{confirmed}} από {{total}} ενέργειες",
+    "Επιβεβαιωμένα αρχεία · {{confirmed}} από {{total}}",
   "intake.archive.confirmedBytes": "Επιβεβαιώθηκαν {{confirmed}} από {{total}}",
   "intake.archive.bindingReadiness": "{{ready}} από {{total}} φακέλους έτοιμοι",
   "intake.archive.outsideSparse":
@@ -17884,7 +17898,7 @@ const el: LocaleDictionary = {
     "Στην ενότητα {{accounts}}, επιλέξτε {{action}} για τον κύριο λογαριασμό.",
   "intake.execution.review": "Έλεγχος εκτέλεσης",
   "intake.execution.readOnly":
-    "Ο έλεγχος δείχνει μόνο τις προτεινόμενες αλλαγές. Δεν μετακινείται κανένα αρχείο.",
+    "Η προεπισκόπηση και η έγκριση αφήνουν τα αρχεία στη θέση τους. Οι μετακινήσεις αρχίζουν όταν ξεκινήσετε την εκτέλεση.",
   "intake.execution.preparing": "Προετοιμασία ελέγχου εκτέλεσης…",
   "intake.execution.stale":
     "Ο έλεγχος δεν είναι πλέον ενημερωμένος. Δημιουργήστε τον ξανά.",

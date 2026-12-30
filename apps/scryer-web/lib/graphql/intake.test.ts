@@ -45,25 +45,31 @@ test("archive screens request whole-review, whole-run and per-drive totals", () 
   for (const [document, expected] of [
     [
       intake.intakeExecutionPreviewQuery,
-      /selectionTotals\s*\{\s*fileCount\s+totalBytes/,
+      /selectionTotals\s*\{\s*fileCount\s+folderCount\s+totalBytes/,
     ],
     [
       intake.setIntakeExecutionSelectionMutation,
-      /selectionTotals\s*\{\s*fileCount\s+totalBytes/,
+      /selectionTotals\s*\{\s*fileCount\s+folderCount\s+totalBytes/,
     ],
     [
       intake.intakeExecutionQuery,
-      /progress\s*\{\s*counts\s*\{\s*state\s+count/,
+      /progress\s*\{\s*counts\s*\{\s*state\s+count\s*\}\s+totalFileCount\s+confirmedFileCount/,
     ],
     [
       intake.intakeExecutionHistoryQuery,
-      /progress\s*\{\s*counts\s*\{\s*state\s+count/,
+      /progress\s*\{\s*counts\s*\{\s*state\s+count\s*\}\s+totalFileCount\s+confirmedFileCount/,
     ],
     [
       intake.intakeLibraryDriveBindingSummaryQuery,
       /summary\s*\{\s*total\s+ready\s+pending/,
     ],
     [intake.intakeLibraryDriveBindingsQuery, /matchedSampleCount/],
+    [
+      intake.intakeExecutionQuery,
+      /discardPath\s+sourceDriveName\s+sourceFolderName/,
+    ],
+    [intake.intakeExecutionHistoryQuery, /sourceDriveName\s+sourceFolderName/],
+    [intake.previewIntakeUndoQuery, /version\s+fileCount/],
   ] as const) {
     assert.match(document, expected);
   }

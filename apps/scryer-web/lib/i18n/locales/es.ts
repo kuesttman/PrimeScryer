@@ -17740,27 +17740,40 @@ const es: LocaleDictionary = {
   "intake.archive.protectionOnly": "Solo se protege la carpeta",
   "intake.archive.reproof": "Volver a verificar",
   "intake.archive.missingBinding": "Sin carpeta vinculada",
+  "intake.archive.startMoves": "Iniciar movimientos",
+  "intake.archive.moveFiles": "Mover {{files}} archivos ({{size}}) a {{path}}",
+  "intake.archive.moveFiles.one":
+    "Mover {{files}} archivo ({{size}}) a {{path}}",
+  "intake.archive.returnFiles":
+    "Devolver {{files}} archivos a sus carpetas de origen.",
+  "intake.archive.returnFiles.one":
+    "Devolver {{files}} archivo a su carpeta de origen.",
+  "intake.archive.folderProgress":
+    "Carpetas nuevas confirmadas · {{confirmed}} de {{total}}",
+  "intake.archive.newFolders": "Carpetas nuevas previstas · {{count}}",
+  "intake.archive.origin": "Origen de la entrada · {{path}}",
+  "intake.archive.skipped": "Omitido",
   "intake.archive.approve": "Aprobar selección",
   "intake.archive.checkingDrive": "Comprobando Drive",
   "intake.archive.partial": "Completado en parte",
   "intake.archive.uncertain": "Incierto",
   "intake.archive.notMoved": "Sin mover",
   "intake.archive.diverged": "Modificado externamente",
-  "intake.archive.execution": "Ejecución",
+  "intake.archive.execution": "Ver ejecución",
   "intake.archive.history": "Historial de ejecuciones",
   "intake.archive.originalRun": "Ejecución original",
   "intake.archive.results": "Resultados por archivo",
   "intake.archive.undoBatch": "Deshacer lote",
   "intake.archive.undoGroup": "Deshacer grupo",
   "intake.archive.undoRun": "Ejecución de reversión",
-  "intake.archive.closeDiverged": "Cerrar por discrepancia",
+  "intake.archive.closeDiverged": "Cerrar con un asunto pendiente",
   "intake.archive.approvalHelp":
-    "Aprueba los grupos seleccionados. No se elimina nada y puedes deshacer los movimientos desde el historial.",
+    "La aprobación no mueve ningún archivo. Selecciona Iniciar movimientos cuando quieras moverlos.",
   "intake.archive.cancelHelp":
     "Detiene los nuevos movimientos. Se verificarán en Drive los movimientos ya enviados.",
   "intake.archive.approvalTotals": "{{count}} archivos, {{size}}, a {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} de {{total}} acciones confirmadas",
+    "Archivos confirmados · {{confirmed}} de {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} de {{total}} confirmados",
   "intake.archive.bindingReadiness": "{{ready}} de {{total}} carpetas listas",
   "intake.archive.outsideSparse": "Fuera de esta unidad (muestra limitada)",
@@ -17786,7 +17799,7 @@ const es: LocaleDictionary = {
     "En {{accounts}}, elige {{action}} para la cuenta principal.",
   "intake.execution.review": "Revisar ejecución",
   "intake.execution.readOnly":
-    "Esta revisión solo muestra los cambios propuestos. No se mueve ningún archivo.",
+    "La vista previa y la aprobación dejan los archivos donde están. Los movimientos comienzan al iniciar la ejecución.",
   "intake.execution.preparing": "Preparando la revisión de la ejecución…",
   "intake.execution.stale":
     "Esta revisión ya no está actualizada. Vuelve a generarla.",

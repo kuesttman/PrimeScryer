@@ -17428,27 +17428,39 @@ const da: LocaleDictionary = {
   "intake.archive.protectionOnly": "Kun mappebeskyttelse",
   "intake.archive.reproof": "Bekræft igen",
   "intake.archive.missingBinding": "Ingen mappe valgt",
+  "intake.archive.startMoves": "Start flytning",
+  "intake.archive.moveFiles": "Flyt {{files}} filer ({{size}}) til {{path}}",
+  "intake.archive.moveFiles.one": "Flyt {{files}} fil ({{size}}) til {{path}}",
+  "intake.archive.returnFiles":
+    "Flyt {{files}} filer tilbage til deres oprindelige mapper.",
+  "intake.archive.returnFiles.one":
+    "Flyt {{files}} fil tilbage til dens oprindelige mappe.",
+  "intake.archive.folderProgress":
+    "Bekræftede nye mapper · {{confirmed}} af {{total}}",
+  "intake.archive.newFolders": "Planlagte nye mapper · {{count}}",
+  "intake.archive.origin": "Indgangssted · {{path}}",
+  "intake.archive.skipped": "Sprunget over",
   "intake.archive.approve": "Godkend valget",
   "intake.archive.checkingDrive": "Kontrollerer Drev",
   "intake.archive.partial": "Delvist fuldført",
   "intake.archive.uncertain": "Usikkert",
   "intake.archive.notMoved": "Ikke flyttet",
   "intake.archive.diverged": "Ændret udefra",
-  "intake.archive.execution": "Kørsel",
+  "intake.archive.execution": "Vis kørsel",
   "intake.archive.history": "Kørselshistorik",
   "intake.archive.originalRun": "Oprindelig kørsel",
   "intake.archive.results": "Filresultater",
   "intake.archive.undoBatch": "Fortryd batch",
   "intake.archive.undoGroup": "Fortryd gruppe",
   "intake.archive.undoRun": "Fortrydelseskørsel",
-  "intake.archive.closeDiverged": "Luk ved afvigelse",
+  "intake.archive.closeDiverged": "Afslut med uløst element",
   "intake.archive.approvalHelp":
-    "Godkend de valgte grupper. Intet slettes, og du kan fortryde flytninger i historikken.",
+    "Godkendelsen flytter ingen filer. Vælg Start flytning, når du er klar til at flytte dem.",
   "intake.archive.cancelHelp":
     "Stopper nye flytninger. Allerede afsendte flytninger kontrolleres i Drev.",
   "intake.archive.approvalTotals": "{{count}} filer, {{size}}, til {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} af {{total}} handlinger bekræftet",
+    "Bekræftede filer · {{confirmed}} af {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} af {{total}} bekræftet",
   "intake.archive.bindingReadiness": "{{ready}} af {{total}} mapper klar",
   "intake.archive.outsideSparse": "Uden for dette drev (begrænset stikprøve)",
@@ -17473,7 +17485,7 @@ const da: LocaleDictionary = {
     "Vælg {{action}} for hovedkontoen under {{accounts}}.",
   "intake.execution.review": "Gennemgå udførelse",
   "intake.execution.readOnly":
-    "Gennemgangen viser kun foreslåede ændringer. Ingen filer flyttes.",
+    "Ved forhåndsvisning og godkendelse bliver filerne på deres plads. Flytningen begynder, når du starter kørslen.",
   "intake.execution.preparing": "Forbereder gennemgang af udførelsen…",
   "intake.execution.stale":
     "Gennemgangen er ikke længere aktuel. Opret den igen.",

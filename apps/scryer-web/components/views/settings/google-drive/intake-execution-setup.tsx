@@ -18,6 +18,7 @@ import { DriveFolderPickerDialog } from "./drive-folder-picker-dialog";
 import {
   IntakeExecutionError,
   IntakeExecutionPager,
+  formatIntakeCount,
   intakeActionClass,
   intakeNetwork,
   isExecutionVersionChanged,
@@ -83,6 +84,8 @@ export function IntakeExecutionSetup({
   const t = useTranslate();
   const client = useClient();
   const pathId = React.useId();
+  const summaryHeading = React.useRef<HTMLElement>(null);
+  const [opened, setOpened] = React.useState<boolean | null>(null);
   const [path, setPath] = React.useState<string | null>(null);
   const [picker, setPicker] = React.useState<Binding | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -115,6 +118,13 @@ export function IntakeExecutionSetup({
     !summaryResult.error &&
     !discardError,
   );
+  if (
+    opened === null &&
+    (summary || summaryResult.error) &&
+    (discard || discardError)
+  ) {
+    setOpened(!ready);
+  }
   const value = path ?? discard?.path ?? "";
   const canSavePath =
     discard &&
@@ -190,6 +200,7 @@ export function IntakeExecutionSetup({
     lock.current = false;
     setSaving(false);
     if (result.ok) {
+      if (folderId === null) summaryHeading.current?.focus();
       setPicker(null);
       onChange();
       setNotice("setup.saved");
@@ -226,14 +237,24 @@ export function IntakeExecutionSetup({
   }
 
   return (
-    <details open={!ready} className="min-w-0 rounded-md border">
-      <summary className="cursor-pointer rounded-md p-3 font-medium focus-visible:ring-2 focus-visible:ring-ring">
+    <details
+      open={opened ?? false}
+      onToggle={(event) => {
+        if (event.currentTarget.open !== (opened ?? false))
+          setOpened(event.currentTarget.open);
+      }}
+      className="min-w-0 rounded-md border"
+    >
+      <summary
+        ref={summaryHeading}
+        className="cursor-pointer rounded-md p-3 font-medium focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {t("intake.archive.setup")}
         {summary ? (
           <span className="ms-2 text-sm font-normal text-muted-foreground">
             {t("intake.archive.bindingReadiness", {
-              ready: summary.ready.toLocaleString(),
-              total: summary.total.toLocaleString(),
+              ready: formatIntakeCount(summary.ready),
+              total: formatIntakeCount(summary.total),
             })}
           </span>
         ) : null}
@@ -332,7 +353,7 @@ export function IntakeExecutionSetup({
                 {binding.matchedSampleCount !== null ? (
                   <p className="text-muted-foreground">
                     {t("intake.archive.matchedSample", {
-                      count: binding.matchedSampleCount.toLocaleString(),
+                      count: formatIntakeCount(binding.matchedSampleCount),
                     })}
                   </p>
                 ) : null}

@@ -17466,27 +17466,39 @@ const nb: LocaleDictionary = {
   "intake.archive.protectionOnly": "Bare mappebeskyttelse",
   "intake.archive.reproof": "Bekreft på nytt",
   "intake.archive.missingBinding": "Ingen mappe koblet til",
+  "intake.archive.startMoves": "Start flytting",
+  "intake.archive.moveFiles": "Flytt {{files}} filer ({{size}}) til {{path}}",
+  "intake.archive.moveFiles.one": "Flytt {{files}} fil ({{size}}) til {{path}}",
+  "intake.archive.returnFiles":
+    "Flytt {{files}} filer tilbake til de opprinnelige mappene.",
+  "intake.archive.returnFiles.one":
+    "Flytt {{files}} fil tilbake til den opprinnelige mappen.",
+  "intake.archive.folderProgress":
+    "Bekreftede nye mapper · {{confirmed}} av {{total}}",
+  "intake.archive.newFolders": "Planlagte nye mapper · {{count}}",
+  "intake.archive.origin": "Inntakskilde · {{path}}",
+  "intake.archive.skipped": "Hoppet over",
   "intake.archive.approve": "Godkjenn utvalg",
   "intake.archive.checkingDrive": "Kontrollerer Disk",
   "intake.archive.partial": "Delvis fullført",
   "intake.archive.uncertain": "Usikkert",
   "intake.archive.notMoved": "Ikke flyttet",
   "intake.archive.diverged": "Endret utenfra",
-  "intake.archive.execution": "Kjøring",
+  "intake.archive.execution": "Vis kjøring",
   "intake.archive.history": "Kjøringshistorikk",
   "intake.archive.originalRun": "Opprinnelig kjøring",
   "intake.archive.results": "Resultater per fil",
   "intake.archive.undoBatch": "Angre parti",
   "intake.archive.undoGroup": "Angre gruppe",
   "intake.archive.undoRun": "Angrekjøring",
-  "intake.archive.closeDiverged": "Avslutt ved avvik",
+  "intake.archive.closeDiverged": "Avslutt med uløst element",
   "intake.archive.approvalHelp":
-    "Godkjenn de valgte gruppene. Ingenting slettes, og du kan angre flyttingene fra historikken.",
+    "Godkjenning flytter ingen filer. Velg Start flytting når du er klar til å flytte dem.",
   "intake.archive.cancelHelp":
     "Stopper nye flyttinger. Flyttinger som allerede er sendt, kontrolleres på Disk.",
   "intake.archive.approvalTotals": "{{count}} filer, {{size}}, til {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} av {{total}} handlinger bekreftet",
+    "Bekreftede filer · {{confirmed}} av {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} av {{total}} bekreftet",
   "intake.archive.bindingReadiness": "{{ready}} av {{total}} mapper klare",
   "intake.archive.outsideSparse": "Utenfor denne disken (begrenset utvalg)",
@@ -17511,7 +17523,7 @@ const nb: LocaleDictionary = {
     "Velg {{action}} for hovedkontoen under {{accounts}}.",
   "intake.execution.review": "Gjennomgå utførelse",
   "intake.execution.readOnly":
-    "Gjennomgangen viser bare foreslåtte endringer. Ingen filer flyttes.",
+    "Forhåndsvisning og godkjenning lar filene ligge der de er. Flyttingen begynner når du starter kjøringen.",
   "intake.execution.preparing": "Forbereder gjennomgang av utførelsen…",
   "intake.execution.stale":
     "Gjennomgangen er ikke lenger oppdatert. Opprett den på nytt.",

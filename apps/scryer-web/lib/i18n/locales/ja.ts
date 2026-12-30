@@ -17440,27 +17440,41 @@ const ja: LocaleDictionary = {
   "intake.archive.protectionOnly": "フォルダーの保護のみ",
   "intake.archive.reproof": "再確認が必要",
   "intake.archive.missingBinding": "未設定",
+  "intake.archive.startMoves": "移動を開始",
+  "intake.archive.moveFiles":
+    "{{files}} 件のファイル（{{size}}）を {{path}} に移動します",
+  "intake.archive.moveFiles.one":
+    "{{files}} 件のファイル（{{size}}）を {{path}} に移動します",
+  "intake.archive.returnFiles":
+    "{{files}} 件のファイルを元のフォルダーに戻します。",
+  "intake.archive.returnFiles.one":
+    "{{files}} 件のファイルを元のフォルダーに戻します。",
+  "intake.archive.folderProgress":
+    "確認済みの新規フォルダー · {{total}} 件中 {{confirmed}} 件",
+  "intake.archive.newFolders": "作成予定の新規フォルダー · {{count}} 件",
+  "intake.archive.origin": "取り込み元 · {{path}}",
+  "intake.archive.skipped": "スキップ済み",
   "intake.archive.approve": "選択内容を承認",
   "intake.archive.checkingDrive": "ドライブを確認中",
   "intake.archive.partial": "一部完了",
   "intake.archive.uncertain": "未確定",
   "intake.archive.notMoved": "移動なし",
   "intake.archive.diverged": "外部で変更済み",
-  "intake.archive.execution": "実行",
+  "intake.archive.execution": "実行を表示",
   "intake.archive.history": "実行履歴",
   "intake.archive.originalRun": "元の実行",
   "intake.archive.results": "ファイルごとの結果",
   "intake.archive.undoBatch": "バッチを元に戻す",
   "intake.archive.undoGroup": "グループを元に戻す",
   "intake.archive.undoRun": "取り消しの実行",
-  "intake.archive.closeDiverged": "不一致として終了",
+  "intake.archive.closeDiverged": "未解決の項目を残して終了",
   "intake.archive.approvalHelp":
-    "選択したグループを承認します。ファイルは削除されません。履歴から移動を元に戻せます。",
+    "承認してもファイルは移動しません。移動する準備ができたら「移動を開始」を選択してください。",
   "intake.archive.cancelHelp":
     "新しい移動を停止します。送信済みの移動はドライブで確認します。",
   "intake.archive.approvalTotals": "{{count}} 件、{{size}} を {{path}} へ",
   "intake.archive.confirmedProgress":
-    "確認済みの操作 {{confirmed}} / {{total}} 件",
+    "確認済みのファイル · {{total}} 件中 {{confirmed}} 件",
   "intake.archive.confirmedBytes": "確認済み {{confirmed}} / {{total}}",
   "intake.archive.bindingReadiness":
     "準備完了 {{ready}} / {{total}} フォルダー",
@@ -17486,7 +17500,7 @@ const ja: LocaleDictionary = {
     "「{{accounts}}」でメインアカウントの「{{action}}」を選択してください。",
   "intake.execution.review": "実行内容を確認",
   "intake.execution.readOnly":
-    "この画面では変更案のみを表示します。ファイルは移動されません。",
+    "プレビューと承認ではファイルは元の場所に残ります。実行を開始すると移動が始まります。",
   "intake.execution.preparing": "実行内容の確認を準備中…",
   "intake.execution.stale":
     "この確認は最新の状態ではありません。作り直してください。",

@@ -17392,28 +17392,42 @@ const fi: LocaleDictionary = {
   "intake.archive.protectionOnly": "Vain kansio suojattu",
   "intake.archive.reproof": "Tarkista uudelleen",
   "intake.archive.missingBinding": "Kansiota ei ole liitetty",
+  "intake.archive.startMoves": "Aloita siirrot",
+  "intake.archive.moveFiles":
+    "Siirrä {{files}} tiedostoa ({{size}}) kansioon {{path}}",
+  "intake.archive.moveFiles.one":
+    "Siirrä {{files}} tiedosto ({{size}}) kansioon {{path}}",
+  "intake.archive.returnFiles":
+    "Palauta {{files}} tiedostoa alkuperäisiin kansioihinsa.",
+  "intake.archive.returnFiles.one":
+    "Palauta {{files}} tiedosto alkuperäiseen kansioonsa.",
+  "intake.archive.folderProgress":
+    "Vahvistetut uudet kansiot · {{confirmed}} / {{total}}",
+  "intake.archive.newFolders": "Suunnitellut uudet kansiot · {{count}}",
+  "intake.archive.origin": "Tuonnin lähde · {{path}}",
+  "intake.archive.skipped": "Ohitettu",
   "intake.archive.approve": "Hyväksy valinta",
   "intake.archive.checkingDrive": "Tarkistetaan Drivea",
   "intake.archive.partial": "Osittain valmis",
   "intake.archive.uncertain": "Epävarma",
   "intake.archive.notMoved": "Ei siirretty",
   "intake.archive.diverged": "Muokattu muualla",
-  "intake.archive.execution": "Ajo",
+  "intake.archive.execution": "Näytä suoritus",
   "intake.archive.history": "Ajohistoria",
   "intake.archive.originalRun": "Alkuperäinen ajo",
   "intake.archive.results": "Tiedostojen tulokset",
   "intake.archive.undoBatch": "Kumoa erä",
   "intake.archive.undoGroup": "Kumoa ryhmä",
   "intake.archive.undoRun": "Kumoamisajo",
-  "intake.archive.closeDiverged": "Päätä poikkeaman vuoksi",
+  "intake.archive.closeDiverged": "Sulje avoimesta kohdasta huolimatta",
   "intake.archive.approvalHelp":
-    "Hyväksy valitut ryhmät. Mitään ei poisteta, ja siirrot voi kumota historiasta.",
+    "Hyväksyntä ei siirrä tiedostoja. Valitse Aloita siirrot, kun haluat siirtää ne.",
   "intake.archive.cancelHelp":
     "Pysäyttää uudet siirrot. Jo lähetetyt siirrot tarkistetaan Drivessa.",
   "intake.archive.approvalTotals":
     "{{count}} tiedostoa, {{size}}, kohteeseen {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} / {{total}} toimintoa vahvistettu",
+    "Vahvistetut tiedostot · {{confirmed}} / {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} / {{total}} vahvistettu",
   "intake.archive.bindingReadiness": "{{ready}} / {{total}} kansiota valmiina",
   "intake.archive.outsideSparse": "Tämän aseman ulkopuolella (pieni otos)",
@@ -17437,7 +17451,7 @@ const fi: LocaleDictionary = {
     "Valitse päätilille {{action}} kohdassa {{accounts}}.",
   "intake.execution.review": "Tarkista suoritus",
   "intake.execution.readOnly":
-    "Tarkistus näyttää vain ehdotetut muutokset. Tiedostoja ei siirretä.",
+    "Tiedostot pysyvät paikoillaan esikatselun ja hyväksynnän aikana. Siirrot alkavat, kun käynnistät suorituksen.",
   "intake.execution.preparing": "Valmistellaan suorituksen tarkistusta…",
   "intake.execution.stale":
     "Tämä tarkistus ei ole enää ajan tasalla. Luo se uudelleen.",

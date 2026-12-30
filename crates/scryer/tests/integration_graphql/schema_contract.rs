@@ -484,6 +484,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
           intakeBindingState: __type(name: "IntakeLibraryDriveBindingState") {
             enumValues { name }
           }
+          intakeRun: __type(name: "IntakeExecutionPayload") {
+            fields { name description type { kind name ofType { name } } }
+          }
+          intakeProgress: __type(name: "IntakeExecutionProgressPayload") {
+            fields { name description type { kind name ofType { name } } }
+          }
+          intakeSelection: __type(name: "IntakeExecutionSelectionTotalsPayload") {
+            fields { name description type { kind name ofType { name } } }
+          }
+          intakeUndo: __type(name: "IntakeUndoPreviewPayload") {
+            fields { name description type { kind name ofType { name } } }
+          }
           taggedFileFilter: __type(name: "TaggedMediaFileFilterInput") {
             inputFields { name type { kind ofType { kind ofType { name } } } }
           }
@@ -496,6 +508,43 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     )
     .await;
     assert_no_errors(&body);
+    // PSC-166 adds fields to existing payloads, so the type and root field counts stay the same.
+    for (alias, fields, kind, name) in [
+        (
+            "intakeRun",
+            &["sourceDriveName", "sourceFolderName", "discardPath"][..],
+            "SCALAR",
+            "String",
+        ),
+        (
+            "intakeProgress",
+            &["totalFileCount", "confirmedFileCount"][..],
+            "NON_NULL",
+            "Long",
+        ),
+        ("intakeSelection", &["folderCount"][..], "NON_NULL", "Long"),
+        ("intakeUndo", &["fileCount"][..], "NON_NULL", "Long"),
+    ] {
+        let payload = body["data"][alias]["fields"].as_array().expect(alias);
+        for field_name in fields {
+            let field = payload
+                .iter()
+                .find(|field| field["name"].as_str() == Some(*field_name))
+                .unwrap_or_else(|| panic!("missing {alias}.{field_name}"));
+            assert!(
+                field["description"]
+                    .as_str()
+                    .is_some_and(|description| !description.is_empty())
+            );
+            assert_eq!(field["type"]["kind"], kind);
+            let scalar = if kind == "NON_NULL" {
+                &field["type"]["ofType"]
+            } else {
+                &field["type"]
+            };
+            assert_eq!(scalar["name"], name);
+        }
+    }
     let binding_states: Vec<_> = body["data"]["intakeBindingState"]["enumValues"]
         .as_array()
         .expect("intake binding states")

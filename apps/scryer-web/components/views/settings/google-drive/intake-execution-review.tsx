@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useClient, useQuery } from "urql";
 
+import { DecisionTag } from "@/components/common/decision-tag";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import { graphQlErrorExtension } from "@/lib/graphql/error-message";
@@ -238,6 +239,7 @@ export function IntakeExecutionReview({
   return (
     <section aria-labelledby={id} className="min-w-0 space-y-3 border-t pt-3">
       <IntakeExecutionSetup
+        key={drive.driveId}
         drive={drive}
         writeEnabled={writeEnabled}
         discard={discard}
@@ -252,12 +254,23 @@ export function IntakeExecutionReview({
       <p className="text-sm text-muted-foreground">
         {t("intake.execution.readOnly")}
       </p>
-      <p
+      <div
         role="status"
         className={status ? "text-sm text-muted-foreground" : "sr-only"}
       >
-        {status ? t(status) : ""}
-      </p>
+        {status &&
+        (displayedState === "READY" || displayedState === "SEALED") ? (
+          <DecisionTag
+            label={t(status)}
+            symbol={displayedState === "READY" ? "folder" : "link"}
+            tone={displayedState === "READY" ? "info" : "positive"}
+          />
+        ) : status ? (
+          t(status)
+        ) : (
+          ""
+        )}
+      </div>
       {state === "FAILED" && reason ? (
         <p className="text-sm">{t(reason)}</p>
       ) : null}

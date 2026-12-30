@@ -17220,27 +17220,41 @@ const cs: LocaleDictionary = {
   "intake.archive.protectionOnly": "Pouze ochrana složky",
   "intake.archive.reproof": "Ověřit znovu",
   "intake.archive.missingBinding": "Bez přiřazené složky",
+  "intake.archive.startMoves": "Spustit přesuny",
+  "intake.archive.moveFiles":
+    "Přesunout do {{path}} (počet souborů: {{files}}, velikost: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Přesunout {{files}} soubor ({{size}}) do {{path}}",
+  "intake.archive.returnFiles":
+    "Vrátit soubory do původních složek (počet: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Vrátit {{files}} soubor do původní složky.",
+  "intake.archive.folderProgress":
+    "Potvrzené nové složky · {{confirmed}} z {{total}}",
+  "intake.archive.newFolders": "Plánované nové složky · {{count}}",
+  "intake.archive.origin": "Zdroj příjmu · {{path}}",
+  "intake.archive.skipped": "Přeskočeno",
   "intake.archive.approve": "Schválit výběr",
   "intake.archive.checkingDrive": "Kontrola Disku",
   "intake.archive.partial": "Částečně dokončeno",
   "intake.archive.uncertain": "Nejisté",
   "intake.archive.notMoved": "Nepřesunuto",
   "intake.archive.diverged": "Změněno zvenčí",
-  "intake.archive.execution": "Běh",
+  "intake.archive.execution": "Zobrazit provedení",
   "intake.archive.history": "Historie běhů",
   "intake.archive.originalRun": "Původní běh",
   "intake.archive.results": "Výsledky souborů",
   "intake.archive.undoBatch": "Vrátit dávku",
   "intake.archive.undoGroup": "Vrátit skupinu",
   "intake.archive.undoRun": "Běh vrácení",
-  "intake.archive.closeDiverged": "Ukončit po nesrovnalosti",
+  "intake.archive.closeDiverged": "Ukončit s nevyřešenou položkou",
   "intake.archive.approvalHelp":
-    "Schvalte vybrané skupiny. Nic se nesmaže a přesuny můžete vrátit z historie.",
+    "Schválením se žádný soubor nepřesune. Až budete chtít soubory přesunout, zvolte Spustit přesuny.",
   "intake.archive.cancelHelp":
     "Zastaví další přesuny. Už odeslané přesuny se ověří na Disku.",
   "intake.archive.approvalTotals": "{{count}} souborů, {{size}}, do {{path}}",
   "intake.archive.confirmedProgress":
-    "Potvrzeno {{confirmed}} z {{total}} akcí",
+    "Potvrzené soubory · {{confirmed}} z {{total}}",
   "intake.archive.confirmedBytes": "Potvrzeno {{confirmed}} z {{total}}",
   "intake.archive.bindingReadiness": "Připraveno {{ready}} z {{total}} složek",
   "intake.archive.outsideSparse": "Mimo tento disk (omezený vzorek)",
@@ -17263,7 +17277,7 @@ const cs: LocaleDictionary = {
     "V části {{accounts}} zvolte pro hlavní účet možnost {{action}}.",
   "intake.execution.review": "Zkontrolovat provedení",
   "intake.execution.readOnly":
-    "Kontrola pouze zobrazuje navrhované změny. Soubory se nepřesouvají.",
+    "Při náhledu a schválení soubory zůstávají na místě. Přesun začne po spuštění provedení.",
   "intake.execution.preparing": "Připravuje se kontrola provedení…",
   "intake.execution.stale":
     "Tato kontrola už není aktuální. Vytvořte ji znovu.",

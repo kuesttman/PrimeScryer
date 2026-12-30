@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use chrono::{SubsecRound, TimeDelta};
 use scryer_application::intake::execution::worker::{Binding, Change, Work};
 use scryer_application::intake::execution::{
-    Approval, Control, Effect, EffectState, Intent, Mode, Progress, Repository, Run, RunState,
-    approval_event, check_access,
+    Approval, Control, Effect, EffectState, Intent, Locations, Mode, Progress, Repository, Run,
+    RunState, approval_event, check_access,
 };
 use scryer_application::intake::execution_review::State;
 
@@ -39,10 +39,20 @@ pub(super) struct CopyWork {
     pub(super) due: DateTime<Utc>,
 }
 
-pub(super) fn progress_sql(postgres: bool, ids: usize, with_bytes: bool) -> String {
+pub(super) fn progress_sql(
+    postgres: bool,
+    ids: usize,
+    with_bytes: bool,
+    with_file_counts: bool,
+) -> String {
     let binds = vec!["{}"; ids].join(", ");
+    let file = "substr(drive_file_id, 1, 8) <> ':folder:'";
+    let files = if with_file_counts {
+        format!("COUNT(CASE WHEN {file} THEN 1 END)")
+    } else {
+        "CAST(NULL AS BIGINT)".into()
+    };
     let bytes = if with_bytes {
-        let file = "substr(drive_file_id, 1, 8) <> ':folder:'";
         let size = if postgres {
             "CAST(CAST(intent AS JSONB) -> 'snapshot' -> 'before' ->> 'size' AS BIGINT)"
         } else {
@@ -57,14 +67,61 @@ pub(super) fn progress_sql(postgres: bool, ids: usize, with_bytes: bool) -> Stri
         "CAST(NULL AS BIGINT)".into()
     };
     format!(
-        "SELECT grouped.run_id, grouped.state, grouped.total, grouped.bytes
+        "SELECT grouped.run_id, grouped.state, grouped.total, grouped.files, grouped.bytes
         FROM (
-            SELECT run_id, state, COUNT(*) AS total, {bytes} AS bytes
+            SELECT run_id, state, COUNT(*) AS total, {files} AS files, {bytes} AS bytes
             FROM ps_intake_exec_effects
             WHERE run_id IN ({binds})
             GROUP BY run_id, state ORDER BY run_id, state
         ) AS grouped
         JOIN ps_intake_exec_runs r ON r.id = grouped.run_id AND r.undo_expired = 0"
+    )
+}
+
+pub(super) fn locations_sql(
+    postgres: bool,
+    ids: usize,
+    with_source: bool,
+    with_discard: bool,
+) -> String {
+    let binds = vec!["{}"; ids].join(", ");
+    let (source, join) = if with_source {
+        let (drive_id, folder) = if postgres {
+            (
+                "CAST(b.snapshot AS JSONB) -> 'source' ->> 'drive_id'",
+                "CAST(b.snapshot AS JSONB) -> 'source' ->> 'folder_name'",
+            )
+        } else {
+            (
+                "json_extract(b.snapshot, '$.source.drive_id')",
+                "json_extract(b.snapshot, '$.source.folder_name')",
+            )
+        };
+        (
+            format!("d.drive_name, {folder} AS folder_name"),
+            format!(
+                "LEFT JOIN ps_intake_batches b ON b.id = r.batch_id AND b.owner_id = r.owner_id
+                     LEFT JOIN ps_drive_roots d ON d.drive_id = {drive_id}"
+            ),
+        )
+    } else {
+        (
+            "CAST(NULL AS TEXT) AS drive_name, CAST(NULL AS TEXT) AS folder_name".into(),
+            String::new(),
+        )
+    };
+    let discard = match (with_discard, postgres) {
+        (true, true) => {
+            "CAST(NULLIF(r.binding, '') AS JSONB) -> 'context' -> 'archive_scope' -> 'discard' ->> 'path'"
+        }
+        (true, false) => {
+            "json_extract(NULLIF(r.binding, ''), '$.context.archive_scope.discard.path')"
+        }
+        (false, _) => "CAST(NULL AS TEXT)",
+    };
+    format!(
+        "SELECT r.id, {source}, {discard} AS discard_path
+         {FROM_RUN} {join} WHERE r.id IN ({binds})"
     )
 }
 
@@ -631,6 +688,7 @@ impl Repository for IntakeStore {
         &self,
         ids: &[&str],
         with_bytes: bool,
+        with_file_counts: bool,
     ) -> AppResult<HashMap<String, Progress>> {
         if ids.is_empty() {
             return Ok(HashMap::new());
@@ -639,6 +697,7 @@ impl Repository for IntakeStore {
             matches!(self.datastore, StoreDatastore::Postgres { .. }),
             ids.len(),
             with_bytes,
+            with_file_counts,
         );
         let args = ids.iter().map(|id| text(*id)).collect::<Vec<_>>();
         let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
@@ -648,17 +707,25 @@ impl Repository for IntakeStore {
                 .entry(row.text("run_id")?)
                 .or_insert_with(|| Progress {
                     counts: Vec::new(),
+                    total_file_count: with_file_counts.then_some(0),
+                    confirmed_file_count: with_file_counts.then_some(0),
                     total_bytes: with_bytes.then_some(0),
                     confirmed_bytes: with_bytes.then_some(0),
                 });
             let state = EffectState::parse(&row.text("state")?)?;
             let bytes = row.opt_i64("bytes")?;
+            let files = row.opt_i64("files")?;
+            progress.total_file_count = progress
+                .total_file_count
+                .zip(files)
+                .map(|(total, files)| total + files);
             progress.counts.push((state, row.i64("total")?));
             progress.total_bytes = progress
                 .total_bytes
                 .zip(bytes)
                 .and_then(|(total, bytes)| total.checked_add(bytes));
             if state == EffectState::DriveConfirmed {
+                progress.confirmed_file_count = files;
                 progress.confirmed_bytes = bytes;
             }
         }
@@ -668,6 +735,38 @@ impl Repository for IntakeStore {
                 .sort_unstable_by_key(|(state, _)| state.token());
         }
         Ok(results)
+    }
+
+    async fn locations(
+        &self,
+        ids: &[&str],
+        with_source: bool,
+        with_discard: bool,
+    ) -> AppResult<HashMap<String, Locations>> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let sql = locations_sql(
+            matches!(self.datastore, StoreDatastore::Postgres { .. }),
+            ids.len(),
+            with_source,
+            with_discard,
+        );
+        let args = ids.iter().map(|id| text(*id)).collect::<Vec<_>>();
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| {
+                Ok((
+                    row.text("id")?,
+                    Locations {
+                        source_drive_name: row.opt_text("drive_name")?,
+                        source_folder_name: row.opt_text("folder_name")?,
+                        discard_path: row.opt_text("discard_path")?,
+                    },
+                ))
+            })
+            .collect()
     }
 
     async fn effects(
@@ -701,8 +800,9 @@ impl Repository for IntakeStore {
         scope: &undo::UndoScope,
         before: i64,
         limit: u32,
+        count_files: bool,
     ) -> AppResult<undo::UndoPage> {
-        undo::preview(self, owner, scope, before, limit).await
+        undo::preview(self, owner, scope, before, limit, count_files).await
     }
 
     async fn confirm_undo(

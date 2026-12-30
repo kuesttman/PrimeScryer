@@ -17161,27 +17161,41 @@ const tr: LocaleDictionary = {
   "intake.archive.protectionOnly": "Yalnızca klasör korunuyor",
   "intake.archive.reproof": "Yeniden doğrula",
   "intake.archive.missingBinding": "Klasör bağlı değil",
+  "intake.archive.startMoves": "Taşımayı başlat",
+  "intake.archive.moveFiles":
+    "{{files}} dosyayı ({{size}}) şu konuma taşı: {{path}}",
+  "intake.archive.moveFiles.one":
+    "{{files}} dosyayı ({{size}}) şu konuma taşı: {{path}}",
+  "intake.archive.returnFiles":
+    "{{files}} dosyayı özgün klasörlerine geri taşı.",
+  "intake.archive.returnFiles.one":
+    "{{files}} dosyayı özgün klasörüne geri taşı.",
+  "intake.archive.folderProgress":
+    "Doğrulanan yeni klasörler · {{confirmed}} / {{total}}",
+  "intake.archive.newFolders": "Planlanan yeni klasörler · {{count}}",
+  "intake.archive.origin": "Alım kaynağı · {{path}}",
+  "intake.archive.skipped": "Atlandı",
   "intake.archive.approve": "Seçimi onayla",
   "intake.archive.checkingDrive": "Drive denetleniyor",
   "intake.archive.partial": "Kısmen tamamlandı",
   "intake.archive.uncertain": "Belirsiz",
   "intake.archive.notMoved": "Taşınmadı",
   "intake.archive.diverged": "Dışarıdan değiştirildi",
-  "intake.archive.execution": "Yürütme",
+  "intake.archive.execution": "Yürütmeyi görüntüle",
   "intake.archive.history": "Yürütme geçmişi",
   "intake.archive.originalRun": "İlk yürütme",
   "intake.archive.results": "Dosya sonuçları",
   "intake.archive.undoBatch": "Toplu işlemi geri al",
   "intake.archive.undoGroup": "Grubu geri al",
   "intake.archive.undoRun": "Geri alma işlemi",
-  "intake.archive.closeDiverged": "Uyuşmazlık nedeniyle kapat",
+  "intake.archive.closeDiverged": "Çözülmemiş öğeyle kapat",
   "intake.archive.approvalHelp":
-    "Seçilen grupları onaylayın. Hiçbir dosya silinmez ve taşımalar geçmişten geri alınabilir.",
+    "Onaylama hiçbir dosyayı taşımaz. Dosyaları taşımaya hazır olduğunuzda Taşımayı başlat seçeneğini seçin.",
   "intake.archive.cancelHelp":
     "Yeni taşımaları durdurur. Gönderilmiş taşıma istekleri Drive’da denetlenir.",
   "intake.archive.approvalTotals": "{{count}} dosya, {{size}}, hedef {{path}}",
   "intake.archive.confirmedProgress":
-    "{{total}} işlemin {{confirmed}} tanesi doğrulandı",
+    "Doğrulanan dosyalar · {{confirmed}} / {{total}}",
   "intake.archive.confirmedBytes": "{{total}} içinden {{confirmed}} doğrulandı",
   "intake.archive.bindingReadiness":
     "{{total}} klasörün {{ready}} tanesi hazır",
@@ -17207,7 +17221,7 @@ const tr: LocaleDictionary = {
     "{{accounts}} bölümünde birincil hesap için {{action}} seçeneğini seçin.",
   "intake.execution.review": "Yürütmeyi incele",
   "intake.execution.readOnly":
-    "Bu inceleme yalnızca önerilen değişiklikleri gösterir. Hiçbir dosya taşınmaz.",
+    "Önizleme ve onaylama dosyaları yerinde bırakır. Yürütmeyi başlattığınızda taşıma başlar.",
   "intake.execution.preparing": "Yürütme incelemesi hazırlanıyor…",
   "intake.execution.stale": "Bu inceleme güncel değil. Yeniden oluşturun.",
   "intake.execution.expired": "Bu incelemenin süresi doldu.",

@@ -11,6 +11,9 @@ const UNCERTAIN: &str = "EXISTS (SELECT 1 FROM ps_intake_exec_effects u
     WHERE u.run_id = e.run_id AND u.group_id = e.group_id
       AND u.state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED'))";
 
+const ELIGIBLE: &str =
+    "e.state = 'DRIVE_CONFIRMED' AND e.undone_by_run_id IS NULL AND e.proof IS NOT NULL";
+
 fn can_undo(state: RunState) -> bool {
     matches!(
         state,
@@ -34,12 +37,20 @@ pub(super) async fn preview(
     scope: &UndoScope,
     before: i64,
     limit: u32,
+    count_files: bool,
 ) -> AppResult<UndoPage> {
     let row = original(store.datastore.read_exec(), owner, &scope.run_id).await?;
     let run = run(&row)?;
     let binding: Binding = deserialize(&row, "binding")?;
     let pending = active(store.datastore.read_exec(), &run.id).await?;
     let available = can_undo(run.state) && !binding.restored;
+    let file_count = if !count_files {
+        None
+    } else if available && !pending {
+        Some(eligible_count(&store.datastore, scope).await?)
+    } else {
+        Some(0)
+    };
     let rows = candidates(
         store.datastore.read_exec(),
         scope,
@@ -76,6 +87,7 @@ pub(super) async fn preview(
         run,
         binding,
         items,
+        file_count,
     })
 }
 
@@ -96,6 +108,28 @@ async fn original(exec: SqlExec<'_, '_>, owner: &str, id: &str) -> AppResult<Sql
     Ok(row)
 }
 
+async fn eligible_count(datastore: &StoreDatastore, scope: &UndoScope) -> AppResult<i64> {
+    // For a group, SQLite can otherwise pick the inverse index and read the
+    // entire run before filtering by group.
+    let index = match (datastore, scope.group_id.is_some()) {
+        (StoreDatastore::Sqlite { .. }, true) => "INDEXED BY ps_intake_exec_undo_group_page",
+        (StoreDatastore::Sqlite { .. }, false) => "INDEXED BY ps_intake_exec_undo_page",
+        (StoreDatastore::Postgres { .. }, _) => "",
+    };
+    let mut sql = format!(
+        "SELECT COUNT(*) AS total FROM ps_intake_exec_effects e {index}
+         WHERE e.run_id = {{}} AND {CANDIDATE} AND {ELIGIBLE} AND NOT {UNCERTAIN}"
+    );
+    let mut args = vec![text(&scope.run_id)];
+    if let Some(group) = &scope.group_id {
+        sql.push_str(" AND e.group_id = {}");
+        args.push(text(group));
+    }
+    SqlRuntime::fetch_optional(datastore.read_exec(), &sql, &args)
+        .await?
+        .map_or(Ok(0), |row| row.i64("total"))
+}
+
 async fn candidates(
     exec: SqlExec<'_, '_>,
     scope: &UndoScope,
@@ -113,10 +147,7 @@ async fn candidates(
         args.push(text(group));
     }
     if eligible_only {
-        sql.push_str(&format!(
-            " AND e.state = 'DRIVE_CONFIRMED' AND e.undone_by_run_id IS NULL
-            AND e.proof IS NOT NULL AND NOT {UNCERTAIN}"
-        ));
+        sql.push_str(&format!(" AND {ELIGIBLE} AND NOT {UNCERTAIN}"));
     }
     sql.push_str(" ORDER BY e.sequence DESC LIMIT {}");
     args.push(SqlArg::I64(limit));

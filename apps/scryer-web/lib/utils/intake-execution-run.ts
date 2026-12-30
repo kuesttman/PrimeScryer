@@ -11,7 +11,12 @@ export type RunState =
   | "FAILED"
   | "CANCELLED";
 
-export type ExecutionRun = {
+export type ExecutionSource = {
+  sourceDriveName: string | null;
+  sourceFolderName: string | null;
+};
+
+export type ExecutionRun = ExecutionSource & {
   id: string;
   originalExecutionId: string | null;
   state: RunState;
@@ -20,6 +25,7 @@ export type ExecutionRun = {
   reason: string | null;
   createdAt: string;
   progress: ExecutionProgress | null;
+  discardPath: string | null;
 };
 
 export type EffectState =
@@ -34,6 +40,8 @@ export type EffectState =
 
 export type ExecutionProgress = {
   counts: { state: EffectState; count: number }[];
+  totalFileCount: number;
+  confirmedFileCount: number;
   totalBytes: number | null;
   confirmedBytes: number | null;
 };
@@ -114,14 +122,35 @@ export function shouldPollRun(state?: RunState, visible = true) {
   );
 }
 
-export function executionProgress(counts: ExecutionProgress["counts"]) {
+export function executionProgress({
+  counts,
+  totalFileCount,
+  confirmedFileCount,
+}: Pick<
+  ExecutionProgress,
+  "counts" | "totalFileCount" | "confirmedFileCount"
+>) {
   let total = 0;
   let confirmed = 0;
   for (const { state, count } of counts) {
     total += count;
     if (state === "DRIVE_CONFIRMED") confirmed += count;
   }
-  return { confirmed, total, percent: total ? (confirmed / total) * 100 : 0 };
+  return {
+    files: { confirmed: confirmedFileCount, total: totalFileCount },
+    folders: {
+      confirmed: confirmed - confirmedFileCount,
+      total: total - totalFileCount,
+    },
+    percent: total ? (confirmed / total) * 100 : 0,
+  };
+}
+
+export function executionPath(...parts: (string | null | undefined)[]) {
+  return parts
+    .map((part) => part?.replace(/^\/+|\/+$/g, ""))
+    .filter(Boolean)
+    .join("/");
 }
 
 export function executionLocations(
@@ -129,26 +158,43 @@ export function executionLocations(
     ExecutionEffect,
     "before" | "after" | "destinationPath" | "createsFolder"
   >,
+  source?: ExecutionSource,
+  inverse = false,
 ) {
+  const drive = source?.sourceDriveName;
+  const folder = source?.sourceFolderName;
+  const after = effect.after?.path ?? effect.destinationPath;
   if (effect.createsFolder) {
     return {
       before: null,
       beforeMissing: true,
-      after: effect.after?.path ?? effect.destinationPath ?? effect.before.path,
+      after: executionPath(drive, after ?? effect.before.path),
       proven: effect.after !== null,
     };
   }
   return {
-    before: effect.before.path,
-    after: effect.after?.path ?? effect.destinationPath,
+    before: executionPath(drive, inverse ? null : folder, effect.before.path),
+    after:
+      after === null
+        ? null
+        : executionPath(drive, inverse ? folder : null, after),
     proven: effect.after !== null,
   };
 }
 
-export function undoLocations(effect: Pick<UndoEffect, "origin" | "archived">) {
+export function undoLocations(
+  effect: Pick<UndoEffect, "origin" | "archived">,
+  source?: ExecutionSource,
+) {
   return {
-    before: effect.archived?.path ?? null,
-    after: effect.origin.path,
+    before: effect.archived
+      ? executionPath(source?.sourceDriveName, effect.archived.path)
+      : null,
+    after: executionPath(
+      source?.sourceDriveName,
+      source?.sourceFolderName,
+      effect.origin.path,
+    ),
     proven: false,
   };
 }

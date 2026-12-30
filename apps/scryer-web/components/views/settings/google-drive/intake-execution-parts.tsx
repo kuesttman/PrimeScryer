@@ -19,6 +19,14 @@ export const intakeDialogClass =
 
 export const intakeNetwork = { requestPolicy: "network-only" } as const;
 
+export function formatIntakeCount(count: number) {
+  return count.toLocaleString(
+    typeof document === "undefined"
+      ? undefined
+      : document.documentElement.lang || undefined,
+  );
+}
+
 export function isExecutionVersionChanged(error: unknown) {
   return [
     "INTAKE_EXEC_VERSION_CHANGED",
@@ -103,7 +111,8 @@ export function useIntakeExecutionPage<
   });
   const current = result.operation?.variables?.after === after;
   const pending = !pause && (!current || result.fetching);
-  const page = current && !result.error ? result.data?.page : undefined;
+  // urql retains the last result while the same page is fetching.
+  const page = current ? result.data?.page : undefined;
   return {
     page,
     pending,
@@ -117,8 +126,7 @@ export function useIntakeExecutionPage<
     previous: () =>
       setCursors((stack) => (stack.length > 1 ? stack.slice(0, -1) : stack)),
     next: () => {
-      if (page?.nextCursor && !pending)
-        setCursors([...cursors, page.nextCursor]);
+      if (page?.nextCursor) setCursors([...cursors, page.nextCursor]);
     },
   };
 }
@@ -129,7 +137,7 @@ export function IntakeExecutionPager({
 }: {
   listing: Pick<
     ReturnType<typeof useIntakeExecutionPage<unknown>>,
-    "number" | "page" | "pending" | "previous" | "next"
+    "number" | "page" | "previous" | "next"
   >;
   disabled?: boolean;
 }) {
@@ -145,7 +153,7 @@ export function IntakeExecutionPager({
         variant="secondary"
         size="sm"
         onClick={listing.previous}
-        disabled={disabled || listing.pending || listing.number === 1}
+        disabled={disabled || listing.number === 1}
       >
         {t("pendingImports.prev")}
       </Button>
@@ -154,7 +162,7 @@ export function IntakeExecutionPager({
         variant="secondary"
         size="sm"
         onClick={listing.next}
-        disabled={disabled || listing.pending || !listing.page?.nextCursor}
+        disabled={disabled || !listing.page?.nextCursor}
       >
         {t("pendingImports.next")}
       </Button>

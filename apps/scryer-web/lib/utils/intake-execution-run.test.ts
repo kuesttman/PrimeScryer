@@ -94,19 +94,30 @@ test("only active execution states schedule a refresh", () => {
 
 test("progress uses every reported state and only credits confirmed actions", () => {
   assert.deepEqual(
-    executionProgress([
-      { state: "DRIVE_CONFIRMED", count: 150 },
-      { state: "DIVERGED", count: 1 },
-      { state: "SKIPPED", count: 19 },
-      { state: "PENDING", count: 30 },
-    ]),
-    { confirmed: 150, total: 200, percent: 75 },
+    executionProgress({
+      counts: [
+        { state: "DRIVE_CONFIRMED", count: 150 },
+        { state: "DIVERGED", count: 1 },
+        { state: "SKIPPED", count: 19 },
+        { state: "PENDING", count: 30 },
+      ],
+      totalFileCount: 190,
+      confirmedFileCount: 145,
+    }),
+    {
+      files: { confirmed: 145, total: 190 },
+      folders: { confirmed: 5, total: 10 },
+      percent: 75,
+    },
   );
-  assert.deepEqual(executionProgress([]), {
-    confirmed: 0,
-    total: 0,
-    percent: 0,
-  });
+  assert.deepEqual(
+    executionProgress({ counts: [], totalFileCount: 0, confirmedFileCount: 0 }),
+    {
+      files: { confirmed: 0, total: 0 },
+      folders: { confirmed: 0, total: 0 },
+      percent: 0,
+    },
+  );
 });
 
 test("distinguishes the proposed destination from observed proof", () => {
@@ -143,6 +154,54 @@ test("distinguishes the proposed destination from observed proof", () => {
       before: "Descartados/A",
       after: "Entrada/A",
       proven: false,
+    },
+  );
+});
+
+test("anchors only intake-relative paths to the full origin", () => {
+  const source = {
+    sourceDriveName: "Shared",
+    sourceFolderName: "Downloads/Inbox",
+  };
+  const effect = {
+    before: { path: "Show/A.mkv" },
+    after: null,
+    destinationPath: "Downloads/Discard/Show/A.mkv",
+    createsFolder: false,
+  };
+  assert.deepEqual(executionLocations(effect, source), {
+    before: "Shared/Downloads/Inbox/Show/A.mkv",
+    after: "Shared/Downloads/Discard/Show/A.mkv",
+    proven: false,
+  });
+  assert.deepEqual(
+    undoLocations(
+      {
+        origin: effect.before,
+        archived: { path: effect.destinationPath },
+      },
+      source,
+    ),
+    {
+      before: "Shared/Downloads/Discard/Show/A.mkv",
+      after: "Shared/Downloads/Inbox/Show/A.mkv",
+      proven: false,
+    },
+  );
+  assert.deepEqual(
+    executionLocations(
+      {
+        ...effect,
+        before: { path: effect.destinationPath },
+        after: { path: effect.before.path },
+      },
+      source,
+      true,
+    ),
+    {
+      before: "Shared/Downloads/Discard/Show/A.mkv",
+      after: "Shared/Downloads/Inbox/Show/A.mkv",
+      proven: true,
     },
   );
 });

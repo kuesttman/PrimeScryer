@@ -17684,27 +17684,40 @@ const it: LocaleDictionary = {
   "intake.archive.protectionOnly": "Solo protezione della cartella",
   "intake.archive.reproof": "Verifica di nuovo",
   "intake.archive.missingBinding": "Nessuna cartella associata",
+  "intake.archive.startMoves": "Avvia spostamenti",
+  "intake.archive.moveFiles": "Sposta {{files}} file ({{size}}) in {{path}}",
+  "intake.archive.moveFiles.one":
+    "Sposta {{files}} file ({{size}}) in {{path}}",
+  "intake.archive.returnFiles":
+    "Riporta {{files}} file nelle cartelle di origine.",
+  "intake.archive.returnFiles.one":
+    "Riporta {{files}} file nella sua cartella di origine.",
+  "intake.archive.folderProgress":
+    "Nuove cartelle confermate · {{confirmed}} su {{total}}",
+  "intake.archive.newFolders": "Nuove cartelle previste · {{count}}",
+  "intake.archive.origin": "Origine dei file in ingresso · {{path}}",
+  "intake.archive.skipped": "Saltato",
   "intake.archive.approve": "Approva selezione",
   "intake.archive.checkingDrive": "Verifica su Drive",
   "intake.archive.partial": "Completato in parte",
   "intake.archive.uncertain": "Incerto",
   "intake.archive.notMoved": "Non spostato",
   "intake.archive.diverged": "Modificato esternamente",
-  "intake.archive.execution": "Esecuzione",
+  "intake.archive.execution": "Visualizza esecuzione",
   "intake.archive.history": "Cronologia delle esecuzioni",
   "intake.archive.originalRun": "Esecuzione originale",
   "intake.archive.results": "Risultati per file",
   "intake.archive.undoBatch": "Annulla lotto",
   "intake.archive.undoGroup": "Annulla gruppo",
   "intake.archive.undoRun": "Esecuzione di ripristino",
-  "intake.archive.closeDiverged": "Chiudi per divergenza",
+  "intake.archive.closeDiverged": "Chiudi con un elemento in sospeso",
   "intake.archive.approvalHelp":
-    "Approva i gruppi selezionati. Non viene eliminato nulla e puoi annullare gli spostamenti dalla cronologia.",
+    "L’approvazione non sposta alcun file. Quando vuoi spostarli, seleziona Avvia spostamenti.",
   "intake.archive.cancelHelp":
     "Interrompe i nuovi spostamenti. Quelli già inviati verranno verificati su Drive.",
   "intake.archive.approvalTotals": "{{count}} file, {{size}}, verso {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} azioni confermate su {{total}}",
+    "File confermati · {{confirmed}} su {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} confermati su {{total}}",
   "intake.archive.bindingReadiness": "{{ready}} cartelle pronte su {{total}}",
   "intake.archive.outsideSparse": "Fuori da questa unità (campione limitato)",
@@ -17730,7 +17743,7 @@ const it: LocaleDictionary = {
     "In {{accounts}}, scegli {{action}} per l’account principale.",
   "intake.execution.review": "Rivedi esecuzione",
   "intake.execution.readOnly":
-    "Questa revisione mostra solo le modifiche proposte. Nessun file viene spostato.",
+    "L’anteprima e l’approvazione lasciano i file dove sono. Gli spostamenti iniziano quando avvii l’esecuzione.",
   "intake.execution.preparing": "Preparazione della revisione dell’esecuzione…",
   "intake.execution.stale": "Questa revisione non è più aggiornata. Ricreala.",
   "intake.execution.expired": "Questa revisione è scaduta.",

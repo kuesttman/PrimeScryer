@@ -17578,27 +17578,41 @@ const pl: LocaleDictionary = {
   "intake.archive.protectionOnly": "Tylko ochrona folderu",
   "intake.archive.reproof": "Sprawdź ponownie",
   "intake.archive.missingBinding": "Nie przypisano folderu",
+  "intake.archive.startMoves": "Rozpocznij przenoszenie",
+  "intake.archive.moveFiles":
+    "Przenieś do {{path}} (pliki: {{files}}, rozmiar: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Przenieś {{files}} plik ({{size}}) do {{path}}",
+  "intake.archive.returnFiles":
+    "Przywróć pliki do ich folderów źródłowych (liczba plików: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Przywróć {{files}} plik do jego folderu źródłowego.",
+  "intake.archive.folderProgress":
+    "Potwierdzone nowe foldery · {{confirmed}} z {{total}}",
+  "intake.archive.newFolders": "Planowane nowe foldery · {{count}}",
+  "intake.archive.origin": "Źródło plików wejściowych · {{path}}",
+  "intake.archive.skipped": "Pominięto",
   "intake.archive.approve": "Zatwierdź wybór",
   "intake.archive.checkingDrive": "Sprawdzanie Dysku",
   "intake.archive.partial": "Częściowo ukończono",
   "intake.archive.uncertain": "Niepewne",
   "intake.archive.notMoved": "Nie przeniesiono",
   "intake.archive.diverged": "Zmieniono z zewnątrz",
-  "intake.archive.execution": "Wykonanie",
+  "intake.archive.execution": "Wyświetl wykonanie",
   "intake.archive.history": "Historia wykonań",
   "intake.archive.originalRun": "Pierwotne wykonanie",
   "intake.archive.results": "Wyniki według pliku",
   "intake.archive.undoBatch": "Cofnij partię",
   "intake.archive.undoGroup": "Cofnij grupę",
   "intake.archive.undoRun": "Wykonanie cofnięcia",
-  "intake.archive.closeDiverged": "Zakończ z powodu rozbieżności",
+  "intake.archive.closeDiverged": "Zakończ z nierozwiązaną pozycją",
   "intake.archive.approvalHelp":
-    "Zatwierdź wybrane grupy. Żaden plik nie zostanie usunięty, a przeniesienia można cofnąć z historii.",
+    "Zatwierdzenie nie przenosi żadnych plików. Gdy zechcesz je przenieść, wybierz Rozpocznij przenoszenie.",
   "intake.archive.cancelHelp":
     "Zatrzymuje nowe przeniesienia. Wysłane wcześniej żądania zostaną sprawdzone na Dysku.",
   "intake.archive.approvalTotals": "Pliki ({{count}}), {{size}}, do {{path}}",
   "intake.archive.confirmedProgress":
-    "Potwierdzone działania · {{confirmed}} z {{total}}",
+    "Potwierdzone pliki · {{confirmed}} z {{total}}",
   "intake.archive.confirmedBytes": "Potwierdzono {{confirmed}} z {{total}}",
   "intake.archive.bindingReadiness": "Gotowe foldery · {{ready}} z {{total}}",
   "intake.archive.outsideSparse": "Poza tym dyskiem (ograniczona próbka)",
@@ -17623,7 +17637,7 @@ const pl: LocaleDictionary = {
     "W sekcji {{accounts}} wybierz opcję {{action}} dla konta głównego.",
   "intake.execution.review": "Przejrzyj wykonanie",
   "intake.execution.readOnly":
-    "Na tym etapie widać tylko proponowane zmiany. Pliki nie są przenoszone.",
+    "Podgląd i zatwierdzenie pozostawiają pliki na miejscu. Przenoszenie rozpoczyna się po uruchomieniu wykonania.",
   "intake.execution.preparing": "Przygotowywanie przeglądu wykonania…",
   "intake.execution.stale":
     "Ten przegląd jest nieaktualny. Utwórz go ponownie.",

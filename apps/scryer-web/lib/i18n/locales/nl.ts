@@ -17528,28 +17528,42 @@ const nl: LocaleDictionary = {
   "intake.archive.protectionOnly": "Alleen mapbescherming",
   "intake.archive.reproof": "Opnieuw verifiëren",
   "intake.archive.missingBinding": "Geen map gekoppeld",
+  "intake.archive.startMoves": "Verplaatsingen starten",
+  "intake.archive.moveFiles":
+    "{{files}} bestanden ({{size}}) verplaatsen naar {{path}}",
+  "intake.archive.moveFiles.one":
+    "{{files}} bestand ({{size}}) verplaatsen naar {{path}}",
+  "intake.archive.returnFiles":
+    "{{files}} bestanden terugzetten in hun oorspronkelijke mappen.",
+  "intake.archive.returnFiles.one":
+    "{{files}} bestand terugzetten in de oorspronkelijke map.",
+  "intake.archive.folderProgress":
+    "Bevestigde nieuwe mappen · {{confirmed}} van {{total}}",
+  "intake.archive.newFolders": "Geplande nieuwe mappen · {{count}}",
+  "intake.archive.origin": "Invoerlocatie · {{path}}",
+  "intake.archive.skipped": "Overgeslagen",
   "intake.archive.approve": "Selectie goedkeuren",
   "intake.archive.checkingDrive": "Drive controleren",
   "intake.archive.partial": "Gedeeltelijk voltooid",
   "intake.archive.uncertain": "Onzeker",
   "intake.archive.notMoved": "Niet verplaatst",
   "intake.archive.diverged": "Extern gewijzigd",
-  "intake.archive.execution": "Uitvoering",
+  "intake.archive.execution": "Uitvoering bekijken",
   "intake.archive.history": "Uitvoeringsgeschiedenis",
   "intake.archive.originalRun": "Oorspronkelijke uitvoering",
   "intake.archive.results": "Resultaten per bestand",
   "intake.archive.undoBatch": "Batch ongedaan maken",
   "intake.archive.undoGroup": "Groep ongedaan maken",
   "intake.archive.undoRun": "Uitvoering herstelactie",
-  "intake.archive.closeDiverged": "Sluiten wegens afwijking",
+  "intake.archive.closeDiverged": "Afsluiten met een openstaand item",
   "intake.archive.approvalHelp":
-    "Keur de geselecteerde groepen goed. Er wordt niets verwijderd en je kunt verplaatsingen ongedaan maken via de geschiedenis.",
+    "Goedkeuren verplaatst geen bestanden. Kies Verplaatsingen starten wanneer je de bestanden wilt verplaatsen.",
   "intake.archive.cancelHelp":
     "Stopt nieuwe verplaatsingen. Al verstuurde verplaatsingen worden op Drive gecontroleerd.",
   "intake.archive.approvalTotals":
     "{{count}} bestanden, {{size}}, naar {{path}}",
   "intake.archive.confirmedProgress":
-    "{{confirmed}} van {{total}} acties bevestigd",
+    "Bevestigde bestanden · {{confirmed}} van {{total}}",
   "intake.archive.confirmedBytes": "{{confirmed}} van {{total}} bevestigd",
   "intake.archive.bindingReadiness": "{{ready}} van {{total}} mappen gereed",
   "intake.archive.outsideSparse": "Buiten deze schijf (beperkte steekproef)",
@@ -17575,7 +17589,7 @@ const nl: LocaleDictionary = {
     "Kies onder {{accounts}} voor het hoofdaccount de optie {{action}}.",
   "intake.execution.review": "Uitvoering beoordelen",
   "intake.execution.readOnly":
-    "Deze beoordeling toont alleen de voorgestelde wijzigingen. Er worden geen bestanden verplaatst.",
+    "Bij het voorbeeld en de goedkeuring blijven de bestanden op hun plek. Het verplaatsen begint zodra je de uitvoering start.",
   "intake.execution.preparing": "Beoordeling van de uitvoering voorbereiden…",
   "intake.execution.stale":
     "Deze beoordeling is niet meer actueel. Maak deze opnieuw.",

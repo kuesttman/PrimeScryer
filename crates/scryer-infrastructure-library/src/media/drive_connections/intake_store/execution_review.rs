@@ -117,29 +117,76 @@ fn placeholders(len: usize) -> String {
     vec!["{}"; len].join(", ")
 }
 
-pub(super) fn selection_totals_sql(postgres: bool, with_bytes: bool) -> String {
-    let bytes = if with_bytes {
-        let size = if postgres {
-            "CAST(CAST(i.snapshot AS JSONB) -> 'before' ->> 'size' AS BIGINT)"
-        } else {
-            "CAST(json_extract(i.snapshot, '$.before.size') AS BIGINT)"
-        };
-        format!(
-            "CASE WHEN COUNT(i.review_id) = COUNT({size})
-            THEN CAST(COALESCE(SUM({size}), 0) AS BIGINT) END"
-        )
-    } else {
-        "CAST(NULL AS BIGINT)".into()
+pub(super) fn selection_totals_sql(postgres: bool, with_bytes: bool, with_folders: bool) -> String {
+    let size = match (with_bytes, postgres) {
+        (true, true) => "CAST(CAST(i.snapshot AS JSONB) -> 'before' ->> 'size' AS BIGINT)",
+        (true, false) => "CAST(json_extract(i.snapshot, '$.before.size') AS BIGINT)",
+        (false, _) => "CAST(NULL AS BIGINT)",
     };
-    format!(
-        "SELECT COUNT(i.review_id) AS file_count, {bytes} AS total_bytes
-        FROM ps_intake_exec_reviews r
+    let total_bytes = |file: &str, size: &str| {
+        if with_bytes {
+            format!(
+                "CASE WHEN COUNT({file}) = COUNT({size})
+                THEN CAST(COALESCE(SUM({size}), 0) AS BIGINT) END"
+            )
+        } else {
+            "CAST(NULL AS BIGINT)".into()
+        }
+    };
+    let selection = "FROM ps_intake_exec_reviews r
         LEFT JOIN ps_intake_exec_groups g ON g.review_id = r.id
             AND g.blocked = 0 AND g.has_action = 1 AND g.selected = 1
         LEFT JOIN ps_intake_exec_items i ON i.review_id = g.review_id AND i.group_id = g.group_id
             AND i.action = 'ARCHIVE_IDENTICAL' AND i.reason_code IS NULL
-        WHERE r.id = {{}} AND r.selection_version = {{}} AND r.state IN ('READY', 'SEALED')
-        GROUP BY r.id"
+        WHERE r.id = {} AND r.selection_version = {} AND r.state IN ('READY', 'SEALED')";
+    if !with_folders {
+        let file = "i.review_id";
+        let bytes = total_bytes(file, size);
+        return format!(
+            "SELECT COUNT({file}) AS file_count, {bytes} AS total_bytes,
+                    CAST(NULL AS BIGINT) AS folder_count
+             {selection}
+             GROUP BY r.id"
+        );
+    }
+
+    let (segments, length, name, id) = if postgres {
+        (
+            "CAST(i.snapshot AS JSONB) -> 'folders'",
+            "jsonb_array_length(segments)",
+            "segments -> depth ->> 'name'",
+            "segments -> depth ->> 'id'",
+        )
+    } else {
+        (
+            "json_extract(i.snapshot, '$.folders')",
+            "json_array_length(segments)",
+            "json_extract(segments, '$[' || depth || '].name')",
+            "json_extract(segments, '$[' || depth || '].id')",
+        )
+    };
+    let file = "item_review_id";
+    let bytes = total_bytes(file, "file_size");
+    // Walk each distinct folder chain once. Like journal copy, deduplicate
+    // missing folders by their full Drive-relative path.
+    format!(
+        "WITH RECURSIVE selected AS MATERIALIZED (
+            SELECT r.id AS review_id, i.review_id AS item_review_id,
+                   {size} AS file_size, {segments} AS segments
+            {selection}
+         ), chains AS (
+            SELECT DISTINCT segments FROM selected WHERE segments IS NOT NULL
+         ), paths(segments, depth, path, missing) AS (
+            SELECT segments, 0, CAST('' AS TEXT), 0 FROM chains
+            UNION ALL
+            SELECT segments, depth + 1,
+                   CASE WHEN path = '' THEN {name} ELSE path || '/' || ({name}) END,
+                   CASE WHEN ({id}) IS NULL THEN 1 ELSE 0 END
+            FROM paths WHERE depth < {length}
+         )
+         SELECT COUNT({file}) AS file_count, {bytes} AS total_bytes,
+                (SELECT COUNT(DISTINCT path) FROM paths WHERE missing = 1) AS folder_count
+         FROM selected GROUP BY review_id"
     )
 }
 
@@ -528,10 +575,12 @@ impl ReviewRepository for IntakeStore {
         id: &str,
         version: i64,
         with_bytes: bool,
+        with_folders: bool,
     ) -> AppResult<Option<SelectionTotals>> {
         let sql = selection_totals_sql(
             matches!(self.datastore, StoreDatastore::Postgres { .. }),
             with_bytes,
+            with_folders,
         );
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -542,6 +591,7 @@ impl ReviewRepository for IntakeStore {
         row.map(|row| {
             Ok(SelectionTotals {
                 file_count: row.i64("file_count")?,
+                folder_count: row.opt_i64("folder_count")?,
                 total_bytes: row.opt_i64("total_bytes")?,
             })
         })

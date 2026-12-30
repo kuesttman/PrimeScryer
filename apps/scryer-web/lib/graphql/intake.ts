@@ -138,7 +138,7 @@ export const intakeCorrectionTitlesQuery = `query IntakeCorrectionTitles(
 
 const executionPreviewFields = `
   id selectionVersion state reason expiresAt
-  selectionTotals { fileCount totalBytes }
+  selectionTotals { fileCount folderCount totalBytes }
 `;
 
 export const startIntakeExecutionPreviewMutation = `mutation StartIntakeExecutionPreview(
@@ -188,9 +188,12 @@ export const setIntakeExecutionSelectionMutation = `mutation SetIntakeExecutionS
 
 const discardPathFields = "path version";
 const bindingFields = "libraryRootId path state version matchedSampleCount";
-const executionProgressCounts = "counts { state count }";
+const executionSourceFields = "sourceDriveName sourceFolderName";
+const executionProgressCounts =
+  "counts { state count } totalFileCount confirmedFileCount";
 const executionRunFields = `
-  id originalExecutionId state version effectCount reason createdAt
+  id originalExecutionId state version effectCount reason createdAt discardPath
+  ${executionSourceFields}
   progress { ${executionProgressCounts} totalBytes confirmedBytes }
 `;
 
@@ -243,7 +246,7 @@ export const intakeExecutionQuery = `query IntakeExecution($id: ID!) {
 
 export const intakeExecutionHistoryQuery = `query IntakeExecutionHistory($after: String) {
   page: intakeExecutionHistory(after: $after, first: 25) {
-    items { id originalExecutionId state createdAt progress { ${executionProgressCounts} } }
+    items { id originalExecutionId state createdAt ${executionSourceFields} progress { ${executionProgressCounts} } }
     nextCursor
   }
 }`;
@@ -285,7 +288,7 @@ export const closeDivergedIntakeExecutionMutation = `mutation CloseDivergedIntak
 
 export const previewIntakeUndoQuery = `query PreviewIntakeUndo($executionId: ID!, $groupId: ID, $after: String) {
   page: previewIntakeUndo(executionId: $executionId, groupId: $groupId, after: $after, first: 25) {
-    version
+    version fileCount
     items { sequence origin { path } archived { path } reason undoneByExecutionId }
     nextCursor
   }

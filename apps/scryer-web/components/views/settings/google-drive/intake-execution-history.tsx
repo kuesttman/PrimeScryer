@@ -20,17 +20,19 @@ import {
   resumeIntakeExecutionMutation,
   startIntakeExecutionMutation,
 } from "@/lib/graphql/intake";
-import { formatBytes } from "@/lib/utils/activity-utils";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { settleDriveAction } from "@/lib/utils/drive";
 import {
   executionControls,
   executionLocations,
+  executionPath,
   executionProgress,
   shouldPollRun,
   type EffectState,
   type ExecutionEffect,
   type ExecutionProgress,
   type ExecutionRun,
+  type ExecutionSource,
   type RunState,
 } from "@/lib/utils/intake-execution-run";
 import { createIntakeRequestGuard } from "@/lib/utils/intake-identification";
@@ -41,6 +43,7 @@ import {
   IntakeExecutionPager,
   IntakeExecutionReason,
   intakeActionClass,
+  formatIntakeCount,
   intakeDialogClass,
   intakeNetwork,
   isExecutionVersionChanged,
@@ -108,7 +111,7 @@ const effectTags = {
     tone: "neutral",
   },
   SKIPPED: {
-    key: "setup.sourceImportState.skipped",
+    key: "intake.archive.skipped",
     symbol: "dash",
     tone: "warning",
   },
@@ -120,7 +123,7 @@ const effectTags = {
 } as const;
 
 const commands = {
-  start: [startIntakeExecutionMutation, "rootChange.confirm"],
+  start: [startIntakeExecutionMutation, "intake.archive.startMoves"],
   pause: [pauseIntakeExecutionMutation, "activity.jobs.pause"],
   resume: [resumeIntakeExecutionMutation, "activity.jobs.resume"],
   cancel: [cancelIntakeExecutionMutation, "activity.jobs.cancel"],
@@ -131,7 +134,13 @@ type ViewRun = { id: string; initial?: ExecutionRun };
 type HistoryRow = Pick<
   ExecutionRun,
   "id" | "originalExecutionId" | "state" | "createdAt"
-> & { progress: Pick<ExecutionProgress, "counts"> | null };
+> &
+  ExecutionSource & {
+    progress: Pick<
+      ExecutionProgress,
+      "counts" | "totalFileCount" | "confirmedFileCount"
+    > | null;
+  };
 
 function RunTag({ state }: { state: RunState }) {
   const t = useTranslate();
@@ -145,27 +154,49 @@ function EffectTag({ state, count }: { state: EffectState; count?: number }) {
   return <DecisionTag {...tag} label={t(key)} count={count} />;
 }
 
+function RunOrigin({ source }: { source: ExecutionSource }) {
+  const t = useTranslate();
+  const path = executionPath(source.sourceDriveName, source.sourceFolderName);
+  return path ? (
+    <p className="w-full wrap-anywhere">
+      {t("intake.archive.origin", { path })}
+    </p>
+  ) : null;
+}
+
 function RunProgress({
   progress,
 }: {
-  progress: Pick<ExecutionProgress, "counts"> & Partial<ExecutionProgress>;
+  progress: NonNullable<HistoryRow["progress"]> &
+    Partial<Pick<ExecutionProgress, "totalBytes" | "confirmedBytes">>;
 }) {
   const t = useTranslate();
   const { counts, totalBytes, confirmedBytes } = progress;
-  const { confirmed, total, percent } = executionProgress(counts);
-  const label = t("intake.archive.confirmedProgress", {
-    confirmed: confirmed.toLocaleString(),
-    total: total.toLocaleString(),
+  const { files, folders, percent } = executionProgress(progress);
+  const fileLabel = t("intake.archive.confirmedProgress", {
+    confirmed: formatIntakeCount(files.confirmed),
+    total: formatIntakeCount(files.total),
   });
+  const folderLabel =
+    folders.total > 0
+      ? t("intake.archive.folderProgress", {
+          confirmed: formatIntakeCount(folders.confirmed),
+          total: formatIntakeCount(folders.total),
+        })
+      : null;
   return (
     <div className="w-full min-w-0 space-y-2">
-      <p>{label}</p>
-      <Progress value={percent} aria-label={label} />
+      <p>{fileLabel}</p>
+      {folderLabel ? <p>{folderLabel}</p> : null}
+      <Progress
+        value={percent}
+        aria-label={[fileLabel, folderLabel].filter(Boolean).join(". ")}
+      />
       {totalBytes != null && confirmedBytes != null ? (
         <p className="text-muted-foreground">
           {t("intake.archive.confirmedBytes", {
-            confirmed: formatBytes(confirmedBytes),
-            total: formatBytes(totalBytes),
+            confirmed: formatByteCount(confirmedBytes),
+            total: formatByteCount(totalBytes),
           })}
         </p>
       ) : null}
@@ -203,7 +234,7 @@ function Effects({
   return (
     <div className="space-y-2">
       <h4 className="font-medium">{t("intake.archive.results")}</h4>
-      {listing.pending ? <p role="status">{t("label.loading")}</p> : null}
+      {listing.pending && !listing.page ? <p>{t("label.loading")}</p> : null}
       {listing.error ? (
         <IntakeExecutionError
           error={listing.error}
@@ -215,7 +246,6 @@ function Effects({
         {listing.page?.items.map((item) => {
           const groupAction =
             onUndo &&
-            !listing.pending &&
             !item.createsFolder &&
             !item.undoneByExecutionId &&
             item.state === "DRIVE_CONFIRMED" &&
@@ -236,7 +266,13 @@ function Effects({
                   />
                 ) : null}
               </div>
-              <IntakeExecutionLocations locations={executionLocations(item)} />
+              <IntakeExecutionLocations
+                locations={executionLocations(
+                  item,
+                  run,
+                  !!run.originalExecutionId,
+                )}
+              />
               <IntakeExecutionReason
                 code={item.reason}
                 fallback={
@@ -284,13 +320,13 @@ function ExecutionDetails({
   target,
   writeEnabled,
   onOpen,
-  onChanged,
+  onRun,
   onUndoConfirmed,
 }: {
   target: ViewRun;
   writeEnabled: boolean;
   onOpen: (id: string) => void;
-  onChanged: () => void;
+  onRun: (run: ExecutionRun) => void;
   onUndoConfirmed: (run: ExecutionRun) => void;
 }) {
   const t = useTranslate();
@@ -303,13 +339,14 @@ function ExecutionDetails({
   const [failure, setFailure] = React.useState<{ error: unknown } | null>(null);
   const [changed, setChanged] = React.useState(false);
   const [needsRefresh, setNeedsRefresh] = React.useState(false);
-  const [confirming, setConfirming] = React.useState<"cancel" | "close" | null>(
-    null,
-  );
+  const [confirming, setConfirming] = React.useState<
+    "start" | "cancel" | "close" | null
+  >(null);
   const [undo, setUndo] = React.useState<{ group: string | null } | null>(null);
   const mutation = useIntakeRunMutation();
   const reading = React.useRef<Promise<void> | null>(null);
   const heading = React.useRef<HTMLHeadingElement>(null);
+  const focusHeadingAfterStart = React.useRef(false);
 
   const read = React.useCallback(() => {
     if (reading.current) return reading.current;
@@ -325,6 +362,7 @@ function ExecutionDetails({
       if (!current()) return;
       if (result.ok) {
         setRun(result.value);
+        onRun(result.value);
         setNeedsRefresh(false);
         setReadError(null);
       } else {
@@ -335,11 +373,17 @@ function ExecutionDetails({
     });
     reading.current = pending;
     return pending;
-  }, [client, guard, target.id]);
+  }, [client, guard, onRun, target.id]);
 
   React.useEffect(() => {
     heading.current?.focus();
-    if (!target.initial) void read();
+    if (
+      !target.initial ||
+      (target.initial.state === "APPROVED" &&
+        (!target.initial.progress || !target.initial.discardPath))
+    ) {
+      void read();
+    }
     return () => {
       guard.invalidate();
       reading.current = null;
@@ -390,13 +434,32 @@ function ExecutionDetails({
   const controls = run && !inaccessible ? executionControls(run) : [];
   const mayUndo = controls.includes("undo");
   const canAct = !mutation.busy && !needsRefresh && !readError;
+  const startDescription = run?.progress
+    ? run.originalExecutionId
+      ? t("intake.archive.returnFiles", {
+          count: run.progress.totalFileCount,
+          files: formatIntakeCount(run.progress.totalFileCount),
+        })
+      : run.discardPath
+        ? t("intake.archive.moveFiles", {
+            count: run.progress.totalFileCount,
+            files: formatIntakeCount(run.progress.totalFileCount),
+            size:
+              run.progress.totalBytes == null
+                ? t("label.unknown")
+                : formatByteCount(run.progress.totalBytes),
+            path: executionPath(run.sourceDriveName, run.discardPath),
+          })
+        : null
+    : null;
   function control(command: keyof typeof commands) {
     if (
       lock.current ||
       !run ||
       !canAct ||
       !controls.includes(command) ||
-      (!writeEnabled && (command === "start" || command === "resume"))
+      (!writeEnabled && (command === "start" || command === "resume")) ||
+      (command === "start" && (confirming !== "start" || !startDescription))
     )
       return;
     guard.invalidate();
@@ -408,10 +471,12 @@ function ExecutionDetails({
       { executionId: run.id, expectedVersion: run.version },
       async (result) => {
         if (result.ok) {
+          if (command === "start") focusHeadingAfterStart.current = true;
           setRun(result.value);
+          onRun(result.value);
           setConfirming(null);
-          onChanged();
         } else if (isExecutionVersionChanged(result.error)) {
+          if (command === "start") focusHeadingAfterStart.current = true;
           setConfirming(null);
           setChanged(true);
           setNeedsRefresh(true);
@@ -437,7 +502,10 @@ function ExecutionDetails({
             : "intake.archive.execution",
         )}
       </h3>
-      {!run && !readError ? <p role="status">{t("label.loading")}</p> : null}
+      <span role="status" className="sr-only">
+        {run && !inaccessible ? t(runTags[run.state].key) : ""}
+      </span>
+      {!run && !readError ? <p>{t("label.loading")}</p> : null}
       {readError ? (
         <IntakeExecutionError
           error={readError.error}
@@ -446,7 +514,7 @@ function ExecutionDetails({
       ) : null}
       {run && !inaccessible ? (
         <>
-          <div role="status" className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <RunTag state={run.state} />
             <time dateTime={run.createdAt}>
               {new Date(run.createdAt).toLocaleString()}
@@ -454,11 +522,12 @@ function ExecutionDetails({
             {!run.progress ? (
               <span>
                 {t("intake.archive.recorded", {
-                  count: run.effectCount.toLocaleString(),
+                  count: formatIntakeCount(run.effectCount),
                 })}
               </span>
             ) : null}
           </div>
+          <RunOrigin source={run} />
           {run.progress ? <RunProgress progress={run.progress} /> : null}
           {run.originalExecutionId ? (
             <Button
@@ -518,10 +587,15 @@ function ExecutionDetails({
                   disabled={
                     !canAct ||
                     (!writeEnabled &&
-                      (command === "start" || command === "resume"))
+                      (command === "start" || command === "resume")) ||
+                    (command === "start" && !startDescription)
                   }
                   onClick={() => {
-                    if (command === "close" || command === "cancel") {
+                    if (
+                      command === "start" ||
+                      command === "close" ||
+                      command === "cancel"
+                    ) {
                       setFailure(null);
                       setConfirming(command);
                     } else control(command);
@@ -560,15 +634,29 @@ function ExecutionDetails({
           contentClassName={intakeDialogClass}
           open
           title={t(commands[confirming][1])}
-          description={t(
-            confirming === "close"
-              ? "intake.archive.closeHelp"
-              : "intake.archive.cancelHelp",
-          )}
+          description={
+            confirming === "start"
+              ? (startDescription ?? "")
+              : t(
+                  confirming === "close"
+                    ? "intake.archive.closeHelp"
+                    : "intake.archive.cancelHelp",
+                )
+          }
           confirmLabel={t(commands[confirming][1])}
           cancelLabel={t("label.close")}
           confirmButtonVariant="default"
-          confirmDisabled={!canAct || !controls.includes(confirming)}
+          confirmDisabled={
+            !canAct ||
+            !controls.includes(confirming) ||
+            (confirming === "start" && !startDescription)
+          }
+          onCloseAutoFocus={(event) => {
+            if (!focusHeadingAfterStart.current) return;
+            focusHeadingAfterStart.current = false;
+            event.preventDefault();
+            heading.current?.focus();
+          }}
           isBusy={mutation.busy}
           onConfirm={() => control(confirming)}
           onCancel={() => {
@@ -582,7 +670,7 @@ function ExecutionDetails({
       ) : null}
       {undo && run ? (
         <IntakeExecutionUndo
-          executionId={run.id}
+          run={run}
           groupId={undo.group}
           writeEnabled={writeEnabled}
           onClose={() => setUndo(null)}
@@ -604,6 +692,9 @@ export function IntakeExecutionHistory({
 }) {
   const t = useTranslate();
   const [opened, setOpened] = React.useState(false);
+  const [detailRun, setDetailRun] = React.useState<ExecutionRun>();
+  const visibleRun =
+    selected?.id === detailRun?.id ? detailRun : selected?.initial;
   const listing = useIntakeExecutionPage<HistoryRow>(
     intakeExecutionHistoryQuery,
     {},
@@ -623,7 +714,9 @@ export function IntakeExecutionHistory({
           {t("intake.archive.history")}
         </summary>
         <div className="space-y-2 p-3">
-          {listing.pending ? <p role="status">{t("label.loading")}</p> : null}
+          {listing.pending && !listing.page ? (
+            <p>{t("label.loading")}</p>
+          ) : null}
           {listing.error ? (
             <IntakeExecutionError
               error={listing.error}
@@ -636,39 +729,44 @@ export function IntakeExecutionHistory({
               type="button"
               variant="outline"
               size="sm"
-              disabled={listing.pending}
               onClick={() => reload(intakeNetwork)}
             >
               {t("label.refresh")}
             </Button>
           ) : null}
           <ul className="space-y-2">
-            {listing.page?.items.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center gap-2 rounded-md border p-2"
-              >
-                <time dateTime={row.createdAt}>
-                  {new Date(row.createdAt).toLocaleString()}
-                </time>
-                <RunTag state={row.state} />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className={intakeActionClass}
-                  aria-current={selected?.id === row.id ? "true" : undefined}
-                  onClick={() => onSelect({ id: row.id })}
+            {listing.page?.items.map((stored) => {
+              const row = visibleRun?.id === stored.id ? visibleRun : stored;
+              return (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-center gap-2 rounded-md border p-2"
                 >
-                  {t(
-                    row.originalExecutionId
-                      ? "intake.archive.undoRun"
-                      : "intake.archive.execution",
-                  )}
-                </Button>
-                {row.progress ? <RunProgress progress={row.progress} /> : null}
-              </li>
-            ))}
+                  <time dateTime={row.createdAt}>
+                    {new Date(row.createdAt).toLocaleString()}
+                  </time>
+                  <RunTag state={row.state} />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={intakeActionClass}
+                    aria-current={selected?.id === row.id ? "true" : undefined}
+                    onClick={() => onSelect({ id: row.id })}
+                  >
+                    {t(
+                      row.originalExecutionId
+                        ? "intake.archive.undoRun"
+                        : "intake.archive.execution",
+                    )}
+                  </Button>
+                  <RunOrigin source={row} />
+                  {row.progress ? (
+                    <RunProgress progress={row.progress} />
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
           <IntakeExecutionPager listing={listing} />
         </div>
@@ -679,9 +777,7 @@ export function IntakeExecutionHistory({
           target={selected}
           writeEnabled={writeEnabled}
           onOpen={(id) => onSelect({ id })}
-          onChanged={() => {
-            if (opened) reload(intakeNetwork);
-          }}
+          onRun={setDetailRun}
           onUndoConfirmed={(run) => {
             onSelect({ id: run.id, initial: run });
             if (opened) listing.first();

@@ -37,11 +37,21 @@ pub struct UndoPage {
     pub run: Run,
     pub binding: super::worker::Binding,
     pub items: Vec<UndoItem>,
+    pub file_count: Option<i64>,
 }
 
 pub struct UndoPreview {
     pub version: i64,
     pub effects: InventoryList<UndoItem>,
+    pub file_count: Option<i64>,
+}
+
+/// Optional work selected by the undo preview caller.
+pub struct PreviewFields {
+    /// Check the displayed candidate moves against live Drive metadata.
+    pub verify_live: bool,
+    /// Count eligible files across the entire journal scope.
+    pub count_files: bool,
 }
 
 fn check_scope(scope: &UndoScope) -> AppResult<()> {
@@ -115,7 +125,7 @@ impl Execution {
         scope: UndoScope,
         after: Option<&str>,
         first: u32,
-        verify_live: bool,
+        fields: PreviewFields,
     ) -> AppResult<UndoPreview> {
         check_scope(&scope)?;
         let original = self.get(app, actor, &scope.run_id).await?;
@@ -128,10 +138,10 @@ impl Execution {
         let before = journal_cursor(&prefix, after, first)?.unwrap_or(i64::MAX);
         let review = self
             .store
-            .undo_page(&actor.id, &scope, before, first + 1)
+            .undo_page(&actor.id, &scope, before, first + 1, fields.count_files)
             .await?;
         let mut effects = page(review.items, first, &prefix, |item| item.sequence);
-        if verify_live && effects.items.iter().any(|item| item.reason.is_none()) {
+        if fields.verify_live && effects.items.iter().any(|item| item.reason.is_none()) {
             let drive = app.drive_connections()?;
             let store = &drive.intake_execution_review()?.store;
             let connected = store.archive_drive(&review.binding.source.drive_id).await?;
@@ -190,6 +200,7 @@ impl Execution {
         Ok(UndoPreview {
             version: original.version,
             effects,
+            file_count: review.file_count,
         })
     }
 

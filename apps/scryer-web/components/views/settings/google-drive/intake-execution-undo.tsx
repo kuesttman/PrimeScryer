@@ -4,11 +4,13 @@ import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DecisionTag } from "@/components/common/decision-tag";
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
+import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
 import {
   confirmIntakeUndoMutation,
   previewIntakeUndoQuery,
 } from "@/lib/graphql/intake";
 import {
+  executionPath,
   undoLocations,
   type ExecutionRun,
   type UndoEffect,
@@ -20,6 +22,7 @@ import {
   IntakeExecutionLocations,
   IntakeExecutionPager,
   IntakeExecutionReason,
+  formatIntakeCount,
   intakeDialogClass,
   intakeNetwork,
   isExecutionVersionChanged,
@@ -27,57 +30,46 @@ import {
   useIntakeRunMutation,
 } from "./intake-execution-parts";
 
-type UndoPage = IntakePage<UndoEffect> & { version: number };
+type UndoPage = IntakePage<UndoEffect> & { version: number; fileCount: number };
 
 export function IntakeExecutionUndo({
-  executionId,
+  run,
   groupId,
   writeEnabled,
   onClose,
   onConfirmed,
 }: {
-  executionId: string;
+  run: ExecutionRun;
   groupId: string | null;
   writeEnabled: boolean;
   onClose: () => void;
   onConfirmed: (run: ExecutionRun) => void;
 }) {
   const t = useTranslate();
+  const executionId = run.id;
   const listing = useIntakeExecutionPage<UndoEffect, UndoPage>(
     previewIntakeUndoQuery,
     { executionId, groupId },
   );
   const mutation = useIntakeRunMutation();
-  const [review, setReview] = React.useState<{
-    version: number;
-    hasCandidate: boolean;
-  }>();
+  const [version, setVersion] = React.useState<number>();
   const [failure, setFailure] = React.useState<{ error: unknown } | null>(null);
   const [changed, setChanged] = React.useState(false);
   const page = listing.page;
-  const availableHere = page?.items.some(
-    (item) => item.archived && !item.reason && !item.undoneByExecutionId,
+  const versionMismatch =
+    version !== undefined && page && version !== page.version;
+  const expired = [listing.error, failure?.error].some((error) =>
+    hasGraphQlErrorReason(error, "INTAKE_UNDO_EXPIRED", "VALIDATION_ERROR"),
   );
-  const versionMismatch = review && page && review.version !== page.version;
+  const sourcePath = executionPath(run.sourceDriveName, run.sourceFolderName);
 
   React.useEffect(() => {
     if (!page || listing.pending) return;
-    setReview((current) => {
-      if (!current)
-        return { version: page.version, hasCandidate: Boolean(availableHere) };
-      if (
-        availableHere &&
-        current.version === page.version &&
-        !current.hasCandidate
-      ) {
-        return { ...current, hasCandidate: true };
-      }
-      return current;
-    });
-  }, [availableHere, listing.pending, page]);
+    setVersion((current) => current ?? page.version);
+  }, [listing.pending, page]);
 
   function reset() {
-    setReview(undefined);
+    setVersion(undefined);
     setFailure(null);
     setChanged(true);
     listing.first();
@@ -85,15 +77,16 @@ export function IntakeExecutionUndo({
 
   const canConfirm =
     writeEnabled &&
+    !expired &&
+    !listing.error &&
     !listing.pending &&
     !versionMismatch &&
-    page &&
-    review &&
-    (review.hasCandidate || availableHere || page.nextCursor);
+    version !== undefined &&
+    !!page?.fileCount;
 
   function confirm() {
     if (!canConfirm) return;
-    const expectedVersion = review.version;
+    const expectedVersion = version;
     setFailure(null);
     void mutation.send(
       confirmIntakeUndoMutation,
@@ -115,7 +108,7 @@ export function IntakeExecutionUndo({
         groupId ? "intake.archive.undoGroup" : "intake.archive.undoBatch",
       )}
       description={t("intake.archive.undoHelp")}
-      confirmLabel={t("catalogComparison.undo")}
+      confirmLabel={t("intake.archive.startMoves")}
       cancelLabel={t("label.close")}
       confirmButtonVariant="default"
       isBusy={mutation.busy}
@@ -139,12 +132,12 @@ export function IntakeExecutionUndo({
             {t("intake.archive.versionChanged")}
           </p>
         ) : null}
-        {versionMismatch ? (
+        {versionMismatch && !expired ? (
           <Button type="button" variant="outline" size="sm" onClick={reset}>
             {t("label.refresh")}
           </Button>
         ) : null}
-        {listing.pending || mutation.busy ? (
+        {(listing.pending && !page) || mutation.busy ? (
           <p role="status">
             {t(listing.pending ? "label.loading" : "label.saving")}
           </p>
@@ -152,18 +145,29 @@ export function IntakeExecutionUndo({
         {listing.error ? (
           <IntakeExecutionError
             error={listing.error}
-            retry={() => listing.reload(intakeNetwork)}
+            retry={expired ? undefined : () => listing.reload(intakeNetwork)}
           />
         ) : null}
         {failure ? (
           <IntakeExecutionError error={failure.error} mutation />
         ) : null}
-        {page?.items.length === 0 ||
-        (review &&
-          !review.hasCandidate &&
-          !availableHere &&
-          !page?.nextCursor) ? (
-          <p>{t("intake.refusal.undoNotAvailable")}</p>
+        {sourcePath ? (
+          <p className="wrap-anywhere">
+            {t("intake.archive.origin", { path: sourcePath })}
+          </p>
+        ) : null}
+        {page && !expired ? (
+          <p>
+            {t(
+              page.fileCount > 0
+                ? "intake.archive.returnFiles"
+                : "intake.refusal.undoNotAvailable",
+              {
+                count: page.fileCount,
+                files: formatIntakeCount(page.fileCount),
+              },
+            )}
+          </p>
         ) : null}
         <ul className="space-y-2">
           {page?.items.map((item) => {
@@ -176,13 +180,13 @@ export function IntakeExecutionUndo({
                 className="space-y-2 rounded-md border p-2"
               >
                 <DecisionTag
-                  label={t(
-                    reason ? "setup.sourceImportState.skipped" : "label.ready",
-                  )}
+                  label={t(reason ? "intake.archive.skipped" : "label.ready")}
                   symbol={reason ? "dash" : "move"}
                   tone={reason ? "warning" : "info"}
                 />
-                <IntakeExecutionLocations locations={undoLocations(item)} />
+                <IntakeExecutionLocations
+                  locations={undoLocations(item, run)}
+                />
                 <IntakeExecutionReason code={reason} />
               </li>
             );
