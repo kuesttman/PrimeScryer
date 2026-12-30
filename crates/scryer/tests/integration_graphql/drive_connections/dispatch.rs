@@ -700,6 +700,7 @@ impl Fixture {
             }],
         })).unwrap();
         let binding = Binding {
+            control_version: 0,
             account_id: ACCOUNT.into(),
             credential_revision: 1,
             source,
@@ -2010,9 +2011,16 @@ async fn intake_dispatch_restored_armed_effect_is_read_only() {
         let store = &fixture.remote.journal;
         let now = fixture.remote.clock.now();
         let pending = store.next_dispatch(now).await.unwrap().unwrap();
-        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        assert!(
+            store
+                .checkpoint(&pending, pending.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
         let prepared = store.next_dispatch(now).await.unwrap().unwrap();
         let receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
             armed_at: now,
             parent_id: "season".into(),
             parent_name: "Filme".into(),
@@ -2023,7 +2031,7 @@ async fn intake_dispatch_restored_armed_effect_is_read_only() {
         };
         assert!(
             store
-                .checkpoint(&prepared, Change::Arm(receipt))
+                .checkpoint(&prepared, prepared.effects.first(), Change::Arm(receipt))
                 .await
                 .unwrap()
         );

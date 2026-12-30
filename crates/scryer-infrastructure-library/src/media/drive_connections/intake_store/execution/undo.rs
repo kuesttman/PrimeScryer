@@ -221,6 +221,7 @@ pub(super) async fn confirm(
             let grant = write_revision(tx, &inventory.account_id, inventory.credential_revision)
                 .await?.ok_or_else(|| refusal(refusal::EXEC_WRITE_GRANT_CHANGED))?;
             let binding = Binding {
+                control_version: 0,
                 account_id: inventory.account_id.clone(),
                 credential_revision: inventory.credential_revision,
                 source: inventory.source.clone(),
