@@ -189,10 +189,28 @@ impl CatalogSourceQueries {
         } else {
             Vec::new()
         };
+        let mut accounts = std::collections::HashMap::<_, Vec<_>>::new();
+        if ctx.look_ahead().field("items").field("accounts").exists() {
+            let ids = sources
+                .iter()
+                .map(|source| source.id.clone())
+                .collect::<Vec<_>>();
+            for account in runtime.sources.accounts(&ids).await.map_err(to_gql_error)? {
+                accounts
+                    .entry(account.source_id.clone())
+                    .or_default()
+                    .push(account.into());
+            }
+        }
         Ok(CatalogSourcePagePayload {
             items: sources
                 .into_iter()
-                .map(CatalogSourcePayload::from_domain)
+                .map(|source| {
+                    let selected = accounts.remove(&source.id).unwrap_or_default();
+                    let mut payload = CatalogSourcePayload::from_domain(source);
+                    payload.accounts = selected;
+                    payload
+                })
                 .collect(),
             next_cursor,
             comparisons,
@@ -213,7 +231,21 @@ impl CatalogSourceQueries {
             .get(id.as_str())
             .await
             .map_err(to_gql_error)?;
-        Ok(CatalogSourcePayload::from_domain(source))
+        let accounts = if ctx.look_ahead().field("accounts").exists() {
+            runtime
+                .sources
+                .accounts(std::slice::from_ref(&source.id))
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .map(Into::into)
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut payload = CatalogSourcePayload::from_domain(source);
+        payload.accounts = accounts;
+        Ok(payload)
     }
 
     /// A catalog source's snapshots, newest first.

@@ -225,9 +225,33 @@ pub const EVIDENCE_SERIES_EPISODE: &str = "CATALOG_SOURCE_EVIDENCE_SERIES_EPISOD
 /// A series under the lookup form that does not have the offer's episode.
 pub const EVIDENCE_SERIES_WITHOUT_EPISODE: &str = "CATALOG_SOURCE_EVIDENCE_SERIES_WITHOUT_EPISODE";
 
+/// The account label, address or credentials are invalid.
+pub const ACCOUNT_INPUT_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_INPUT_INVALID";
+
+/// An account must allow between 1 and 50 connections.
+pub const ACCOUNT_CONNECTIONS_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_CONNECTIONS_INVALID";
+
+/// A catalog source can have at most 50 accounts.
+pub const ACCOUNT_LIMIT_REACHED: &str = "CATALOG_SOURCE_ACCOUNT_LIMIT_REACHED";
+
+/// The account does not belong to this catalog source.
+pub const ACCOUNT_NOT_FOUND: &str = "CATALOG_SOURCE_ACCOUNT_NOT_FOUND";
+
+/// Provide each account ID exactly once, in the desired order.
+pub const ACCOUNT_ORDER_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_ORDER_INVALID";
+
+/// No enabled account with a saved, unexpired address is available.
+pub const NO_ELIGIBLE_ACCOUNT: &str = "CATALOG_SOURCE_NO_ELIGIBLE_ACCOUNT";
+
 /// Every reason the area can name. Clients key translations on these, so
 /// adding, renaming, or removing one must be deliberate.
 pub const ALL: &[&str] = &[
+    ACCOUNT_INPUT_INVALID,
+    ACCOUNT_CONNECTIONS_INVALID,
+    ACCOUNT_LIMIT_REACHED,
+    ACCOUNT_NOT_FOUND,
+    ACCOUNT_ORDER_INVALID,
+    NO_ELIGIBLE_ACCOUNT,
     NAME_REQUIRED,
     NAME_INVALID,
     NAME_TAKEN,
@@ -484,6 +508,12 @@ pub fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
 /// repeats input.
 pub fn describe(reason: &str) -> &'static str {
     match reason {
+        ACCOUNT_INPUT_INVALID => "The account label, address or credentials are invalid.",
+        ACCOUNT_CONNECTIONS_INVALID => "An account must allow between 1 and 50 connections.",
+        ACCOUNT_LIMIT_REACHED => "A catalog source can have at most 50 accounts.",
+        ACCOUNT_NOT_FOUND => "The account does not belong to this catalog source.",
+        ACCOUNT_ORDER_INVALID => "Provide each account ID exactly once, in the desired order.",
+        NO_ELIGIBLE_ACCOUNT => "No enabled account with a saved, unexpired address is available.",
         NAME_REQUIRED => "the catalog source needs a name",
         NAME_INVALID => "the catalog source name is too long or contains a control character",
         NAME_TAKEN => "another catalog source already has this name",

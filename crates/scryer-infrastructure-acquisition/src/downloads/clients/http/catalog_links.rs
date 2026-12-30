@@ -4,6 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
 
 use async_trait::async_trait;
+use chrono::Utc;
 use scryer_application::catalog_sources::offer_downloads::{
     CatalogOfferDownloadRepository, parse_offer_download_link_key,
 };
@@ -149,7 +150,7 @@ impl LinkSource for CatalogLinks {
             )
         })?;
         for attempt in 0..=super::engine::MAX_LINK_WAITS {
-            match self.repository.offer_transfer_ticket(id).await {
+            match self.repository.offer_transfer_ticket(id, Utc::now()).await {
                 Ok(Some(ticket)) => {
                     return Ok(Some(
                         self.source(ticket.source_id, ticket.connection_limit)
@@ -181,7 +182,11 @@ impl LinkSource for CatalogLinks {
                 message: "the catalog transfer key is not valid".into(),
             };
         };
-        let ticket = match self.repository.offer_transfer_ticket(download_id).await {
+        let ticket = match self
+            .repository
+            .offer_transfer_ticket(download_id, Utc::now())
+            .await
+        {
             Ok(Some(ticket)) => ticket,
             Ok(None) => return unavailable(),
             Err(error) => {
@@ -204,6 +209,7 @@ impl LinkSource for CatalogLinks {
             .resolver
             .resolve(OfferUrlRequest {
                 source_id: ticket.source_id,
+                account_id: ticket.account_id,
                 revision: ticket.revision,
                 encrypted_playlist: ticket.encrypted_playlist,
                 requested_key: ticket.offer_key,
@@ -326,6 +332,7 @@ mod tests {
         async fn offer_transfer_ticket(
             &self,
             id: DownloadId,
+            _now: DateTime<Utc>,
         ) -> AppResult<Option<OfferTransferTicket>> {
             assert_eq!(id, self.id);
             if !self.allowed.load(Ordering::Relaxed) {
@@ -336,6 +343,7 @@ mod tests {
             }
             Ok(Some(OfferTransferTicket {
                 source_id: "fixture-source".into(),
+                account_id: "fixture-account".into(),
                 revision: 1,
                 encrypted_playlist: EncryptedSourceUrl::parse(
                     "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==".into(),

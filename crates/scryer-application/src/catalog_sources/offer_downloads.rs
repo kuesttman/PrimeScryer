@@ -425,6 +425,7 @@ pub enum OfferDownloadAdmission {
 /// The source and identity needed to start one reserved transfer.
 pub struct OfferTransferTicket {
     pub source_id: String,
+    pub account_id: String,
     pub revision: i64,
     pub encrypted_playlist: EncryptedSourceUrl,
     pub offer_key: OfferKey,
@@ -499,6 +500,7 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
     async fn offer_transfer_ticket(
         &self,
         download_id: DownloadId,
+        now: DateTime<Utc>,
     ) -> AppResult<Option<OfferTransferTicket>>;
 
     /// Reads the original import target even after the transfer reservation closes.

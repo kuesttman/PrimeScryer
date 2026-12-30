@@ -467,16 +467,26 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
     async fn offer_transfer_ticket(
         &self,
         download_id: DownloadId,
+        now: DateTime<Utc>,
     ) -> AppResult<Option<OfferTransferTicket>> {
         let Some(row) = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT d.source_id, d.offer_key, d.offer_key_version,
-                    s.origin, s.url_encrypted, s.url_revision, s.archived_at,
+                    s.origin, a.url_encrypted, a.id AS account_id, s.url_revision, s.archived_at,
                     s.acquisition_enabled, s.acquisition_connections
              FROM ps_catalog_offer_downloads d
              JOIN ps_catalog_sources s ON s.id = d.source_id
+             LEFT JOIN ps_catalog_source_accounts a ON a.id = (
+                 SELECT id FROM ps_catalog_source_accounts
+                 WHERE source_id = s.id AND enabled = 1 AND url_encrypted IS NOT NULL
+                   AND (expires_at IS NULL OR expires_at > {})
+                 ORDER BY position, id LIMIT 1
+             )
              WHERE d.download_id = {} AND d.closed_at IS NULL",
-            &[SqlArg::Text(download_id.as_str())],
+            &[
+                time_arg(self.postgres(), now),
+                SqlArg::Text(download_id.as_str()),
+            ],
         )
         .await?
         else {
@@ -497,13 +507,14 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
             return Err(CatalogRefusal::new(refusal::OFFER_KEY_INVALID).into_app_error());
         }
         let encrypted_playlist = opt_source_url(&row)?
-            .ok_or_else(|| CatalogRefusal::new(refusal::URL_REQUIRED).into_app_error())?;
+            .ok_or_else(|| CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT).into_app_error())?;
         let offer_key =
             OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))?;
         let connection_limit = usize::try_from(narrow_int(&row, "acquisition_connections")?)
             .map_err(|_| unreadable("acquisition_connections"))?;
         Ok(Some(OfferTransferTicket {
             source_id: row.text("source_id")?,
+            account_id: row.text("account_id")?,
             revision: row.i64("url_revision")?,
             encrypted_playlist,
             offer_key,

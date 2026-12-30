@@ -51,6 +51,7 @@ type ResolveResult = Result<OfferUrl, CatalogRefusal>;
 /// durable requests for the same source in one query.
 pub struct OfferUrlRequest {
     pub source_id: String,
+    pub account_id: String,
     pub revision: i64,
     pub encrypted_playlist: EncryptedSourceUrl,
     pub requested_key: OfferKey,
@@ -59,21 +60,27 @@ pub struct OfferUrlRequest {
     pub fresh: bool,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct ReadVersion {
+    source_revision: i64,
+    account_id: String,
+}
+
 struct PendingRead {
-    revision: i64,
+    version: ReadVersion,
     encrypted_playlist: EncryptedSourceUrl,
     keys: HashSet<OfferKey>,
     waiting: Vec<(OfferKey, oneshot::Sender<ResolveResult>)>,
 }
 
 struct ActiveRead {
-    revision: i64,
+    version: ReadVersion,
     keys: HashSet<OfferKey>,
     waiting: Vec<(OfferKey, oneshot::Sender<ResolveResult>)>,
 }
 
 struct CachedRead {
-    revision: i64,
+    version: ReadVersion,
     missing_expires_at: Instant,
     urls: OfferUrls,
 }
@@ -84,7 +91,7 @@ struct SourceReadState {
     pending: Option<PendingRead>,
     active: Option<ActiveRead>,
     running: bool,
-    revision: Option<i64>,
+    version: Option<ReadVersion>,
 }
 
 #[derive(Default)]
@@ -131,7 +138,7 @@ impl OfferUrlResolver {
                 .unwrap_or_else(|error| error.into_inner());
             state.cache = None;
             state.pending = None;
-            state.revision = None;
+            state.version = None;
         }
     }
 
@@ -192,6 +199,10 @@ impl OfferUrlResolver {
     /// Resolves one worker's key and warms the cache for the pending batch.
     pub async fn resolve(self: &Arc<Self>, request: OfferUrlRequest) -> ResolveResult {
         let source_id = request.source_id;
+        let version = ReadVersion {
+            source_revision: request.revision,
+            account_id: request.account_id,
+        };
         let queue = {
             let mut queues = self
                 .queues
@@ -206,17 +217,18 @@ impl OfferUrlResolver {
                 .lock()
                 .unwrap_or_else(|error| error.into_inner());
             if state
-                .revision
-                .is_some_and(|current| current > request.revision)
+                .version
+                .as_ref()
+                .is_some_and(|current| current.source_revision > version.source_revision)
             {
                 return Err(CatalogRefusal::new(refusal::EDIT_CONFLICT));
             }
-            state.revision = Some(request.revision);
+            state.version = Some(version.clone());
             if request.fresh
                 || state
                     .cache
                     .as_ref()
-                    .is_some_and(|cache| cache.revision != request.revision)
+                    .is_some_and(|cache| cache.version != version)
             {
                 state.cache = None;
             }
@@ -242,7 +254,7 @@ impl OfferUrlResolver {
             if state
                 .pending
                 .as_ref()
-                .is_some_and(|current| current.revision < request.revision)
+                .is_some_and(|current| current.version != version)
                 && let Some(stale) = state.pending.take()
             {
                 for (_, waiter) in stale.waiting {
@@ -252,14 +264,14 @@ impl OfferUrlResolver {
             if !request.fresh
                 && state.pending.is_none()
                 && let Some(active) = &mut state.active
-                && active.revision == request.revision
+                && active.version == version
                 && active.keys.contains(&request.requested_key)
             {
                 active.waiting.push((request.requested_key, send));
             } else {
                 state.cache = None;
                 let next = state.pending.get_or_insert_with(|| PendingRead {
-                    revision: request.revision,
+                    version,
                     encrypted_playlist: request.encrypted_playlist,
                     keys: HashSet::new(),
                     waiting: Vec::new(),
@@ -279,7 +291,7 @@ impl OfferUrlResolver {
 
     async fn drain(self: Arc<Self>, source_id: String, queue: Arc<SourceReadQueue>) {
         loop {
-            let (revision, encrypted_playlist, keys) = {
+            let (version, encrypted_playlist, keys) = {
                 let mut state = queue
                     .state
                     .lock()
@@ -306,11 +318,11 @@ impl OfferUrlResolver {
                     return;
                 };
                 state.active = Some(ActiveRead {
-                    revision: pending.revision,
+                    version: pending.version.clone(),
                     keys: pending.keys.clone(),
                     waiting: pending.waiting,
                 });
-                (pending.revision, pending.encrypted_playlist, pending.keys)
+                (pending.version, pending.encrypted_playlist, pending.keys)
             };
             let result = match self.cipher.decrypt(&encrypted_playlist) {
                 Ok(url) => read_offer_urls(self.fetcher.as_ref(), url, self.limits, keys).await,
@@ -324,14 +336,14 @@ impl OfferUrlResolver {
                 .active
                 .take()
                 .expect("the source read owns its active batch");
-            let changed_revision = state.revision != Some(revision);
+            let changed_version = state.version.as_ref() != Some(&version);
             let served = active
                 .waiting
                 .iter()
                 .map(|(key, _)| key.clone())
                 .collect::<HashSet<_>>();
             for (key, sender) in active.waiting {
-                let outcome = if changed_revision {
+                let outcome = if changed_version {
                     Err(CatalogRefusal::new(refusal::EDIT_CONFLICT))
                 } else {
                     match &result {
@@ -344,12 +356,12 @@ impl OfferUrlResolver {
                 };
                 let _ = sender.send(outcome);
             }
-            if !changed_revision
+            if !changed_version
                 && state.pending.is_none()
                 && let Ok(urls) = result
             {
                 state.cache = Some(CachedRead {
-                    revision,
+                    version,
                     missing_expires_at: Instant::now() + MISSING_CACHE_VALIDITY,
                     urls: urls
                         .into_iter()
@@ -602,6 +614,7 @@ mod tests {
             let missing_key = fixture_key(&SINGLE.replace("Example Film", "Missing Film"));
             let request = |requested_key, fresh| OfferUrlRequest {
                 source_id: "source-a".into(),
+                account_id: "fixture-account".into(),
                 revision: 1,
                 encrypted_playlist: encrypted_playlist.clone(),
                 requested_key,
@@ -673,6 +686,17 @@ mod tests {
             assert_eq!(starts.recv().await, Some(()));
             fetcher.release.add_permits(1);
             evicted.await.unwrap();
+
+            // Expiration can select a new account without a configuration edit.
+            let switched = resolver.resolve(OfferUrlRequest {
+                account_id: "renewed-account".into(),
+                ..request(third_key.clone(), false)
+            });
+            tokio::pin!(switched);
+            assert!(poll!(&mut switched).is_pending());
+            assert_eq!(starts.recv().await, Some(()));
+            fetcher.release.add_permits(1);
+            switched.await.unwrap();
 
             resolver.invalidate_source("source-a");
             let resumed = resolver.resolve(request(missing_key.clone(), false));

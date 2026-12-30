@@ -58,6 +58,7 @@ use super::refusal::{self, CatalogRefusal};
 use super::runtime_ports::{
     CatalogClock, CatalogSourceEvent, CatalogSourceEvents, SourceUrlCipher,
 };
+use super::secrets::SourceUrl;
 use super::write::CatalogOfferWrite;
 use crate::{AppError, AppResult};
 
@@ -605,6 +606,44 @@ impl SyncWork {
         }
     }
 
+    async fn open_account_list(
+        &self,
+        claimed: &ClaimedSnapshot,
+        stop: Option<&CancellationToken>,
+    ) -> Result<(SourceUrl, Box<dyn CatalogListBody>), CatalogRefusal> {
+        let mut last_refusal = CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT);
+        for account in &claimed.accounts {
+            if !account.eligible_at(self.ports.clock.now()) {
+                continue;
+            }
+            let Some(sealed) = &account.url else {
+                continue;
+            };
+            let url = self.ports.cipher.decrypt(sealed)?;
+            let opened = match stop {
+                Some(stop) => tokio::select! {
+                    biased;
+                    _ = stop.cancelled() => {
+                        return Err(CatalogRefusal::new(refusal::SYNC_INTERRUPTED));
+                    }
+                    opened = self.ports.fetcher.open(&url) => opened,
+                },
+                None => self.ports.fetcher.open(&url).await,
+            };
+            match opened {
+                Ok(body) => return Ok((url, body)),
+                Err(error)
+                    if error.reason() == refusal::FETCH_FAILED
+                        && matches!(error.status(), Some(401 | 403)) =>
+                {
+                    last_refusal = error;
+                }
+                Err(error) => return Err(error),
+            }
+        }
+        Err(last_refusal)
+    }
+
     /// Step 3: opens the list and reads it to its end on the blocking pool,
     /// writing each batch as it fills.
     async fn read_list(
@@ -613,39 +652,14 @@ impl SyncWork {
         upload: Option<UploadedBytes>,
         stop: Option<CancellationToken>,
     ) -> Result<Built, BuildStop> {
-        let config_url = claimed
-            .url
-            .as_ref()
-            .map(|sealed| self.ports.cipher.decrypt(sealed))
-            .transpose()
-            .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?;
-        let body: Box<dyn CatalogListBody> = match (upload, &config_url) {
-            (Some(bytes), _) => Box::new(UploadedListBody::new(bytes)),
-            (None, Some(url)) => match &stop {
-                Some(stop) => tokio::select! {
-                    biased;
-                    _ = stop.cancelled() => {
-                        return Err(BuildStop::Refused(
-                            CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
-                            no_counts(),
-                        ));
-                    }
-                    opened = self.ports.fetcher.open(url) => {
-                        opened.map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?
-                    }
-                },
-                None => self
-                    .ports
-                    .fetcher
-                    .open(url)
+        let (config_url, body): (Option<SourceUrl>, Box<dyn CatalogListBody>) = match upload {
+            Some(bytes) => (None, Box::new(UploadedListBody::new(bytes))),
+            None => {
+                let (url, body) = self
+                    .open_account_list(claimed, stop.as_ref())
                     .await
-                    .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?,
-            },
-            (None, None) => {
-                return Err(BuildStop::Refused(
-                    CatalogRefusal::new(refusal::URL_REQUIRED),
-                    no_counts(),
-                ));
+                    .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?;
+                (Some(url), body)
             }
         };
         // The configured URL joins the sanitizer's needles; it stays in
