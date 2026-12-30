@@ -17461,6 +17461,7 @@ const ja: LocaleDictionary = {
   "intake.archive.notMoved": "移動なし",
   "intake.archive.diverged": "外部で変更済み",
   "intake.archive.execution": "実行を表示",
+  "intake.archive.executionTitle": "実行",
   "intake.archive.history": "実行履歴",
   "intake.archive.originalRun": "元の実行",
   "intake.archive.results": "ファイルごとの結果",
@@ -17490,6 +17491,7 @@ const ja: LocaleDictionary = {
     "サンプル {{total}} 件のうち {{matched}} 件が一致しました。",
   "intake.archive.setupRequired":
     "除外フォルダーを確認し、ライブラリフォルダーを検証してください。",
+  "intake.archive.statusItems": "状態別の項目数（フォルダーを含む）",
   "intake.archive.skippedHelp":
     "移動のリクエストが送信される前に、このファイルはスキップされました。",
   "intake.archive.undoHelp":

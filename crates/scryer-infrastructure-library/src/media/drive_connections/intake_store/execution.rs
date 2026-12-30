@@ -1,6 +1,8 @@
 mod dispatch;
 mod folders;
 mod undo;
+#[cfg(test)]
+pub(super) use undo::eligible_count_sql;
 
 use std::collections::HashMap;
 
@@ -86,19 +88,26 @@ pub(super) fn locations_sql(
 ) -> String {
     let binds = vec!["{}"; ids].join(", ");
     let (source, join) = if with_source {
-        let (drive_id, folder) = if postgres {
+        let (drive_id, folder_id, folder_name, folder_path) = if postgres {
             (
                 "CAST(b.snapshot AS JSONB) -> 'source' ->> 'drive_id'",
+                "CAST(b.snapshot AS JSONB) -> 'source' ->> 'folder_id'",
                 "CAST(b.snapshot AS JSONB) -> 'source' ->> 'folder_name'",
+                "CAST(b.snapshot AS JSONB) -> 'source' ->> 'folder_path'",
             )
         } else {
             (
                 "json_extract(b.snapshot, '$.source.drive_id')",
+                "json_extract(b.snapshot, '$.source.folder_id')",
                 "json_extract(b.snapshot, '$.source.folder_name')",
+                "json_extract(b.snapshot, '$.source.folder_path')",
             )
         };
         (
-            format!("d.drive_name, {folder} AS folder_name"),
+            format!(
+                "d.drive_name, {folder_name} AS folder_name,
+                 CASE WHEN ({folder_id}) = ({drive_id}) THEN '' ELSE {folder_path} END AS folder_path"
+            ),
             format!(
                 "LEFT JOIN ps_intake_batches b ON b.id = r.batch_id AND b.owner_id = r.owner_id
                      LEFT JOIN ps_drive_roots d ON d.drive_id = {drive_id}"
@@ -106,7 +115,9 @@ pub(super) fn locations_sql(
         )
     } else {
         (
-            "CAST(NULL AS TEXT) AS drive_name, CAST(NULL AS TEXT) AS folder_name".into(),
+            "CAST(NULL AS TEXT) AS drive_name, CAST(NULL AS TEXT) AS folder_name,
+             CAST(NULL AS TEXT) AS folder_path"
+                .into(),
             String::new(),
         )
     };
@@ -762,6 +773,7 @@ impl Repository for IntakeStore {
                     Locations {
                         source_drive_name: row.opt_text("drive_name")?,
                         source_folder_name: row.opt_text("folder_name")?,
+                        source_folder_path: row.opt_text("folder_path")?,
                         discard_path: row.opt_text("discard_path")?,
                     },
                 ))

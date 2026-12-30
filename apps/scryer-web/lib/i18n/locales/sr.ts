@@ -17462,6 +17462,7 @@ const sr: LocaleDictionary = {
   "intake.archive.notMoved": "Није премештено",
   "intake.archive.diverged": "Измењено споља",
   "intake.archive.execution": "Prikaži izvršavanje",
+  "intake.archive.executionTitle": "Извршавање",
   "intake.archive.history": "Историја извршавања",
   "intake.archive.originalRun": "Првобитно извршавање",
   "intake.archive.results": "Резултати по датотекама",
@@ -17492,6 +17493,7 @@ const sr: LocaleDictionary = {
     "Подудара се {{matched}} од {{total}} датотека из узорка.",
   "intake.archive.setupRequired":
     "Проверите фасциклу одбачених датотека и потврдите фасцикле библиотеке.",
+  "intake.archive.statusItems": "Ставке по статусу, укључујући фасцикле",
   "intake.archive.skippedHelp":
     "Датотека је прескочена пре слања захтева за премештање.",
   "intake.archive.undoHelp":

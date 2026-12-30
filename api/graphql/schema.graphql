@@ -4429,6 +4429,10 @@ type CurrentIntakeBatchPayload {
 	"""
 	folderName: String
 	"""
+	The Drive-relative display path recorded at scan start, empty at the Drive root and null when unknown.
+	"""
+	folderPath: String
+	"""
 	The rules used to start the scan, in evaluation order.
 	"""
 	rules: [IntakeProfileRulePayload!]!
@@ -13969,6 +13973,10 @@ type IntakeExecutionPayload {
 	"""
 	sourceFolderName: String
 	"""
+	Drive-relative display path of the intake folder, empty at the Drive root and null when unknown.
+	"""
+	sourceFolderPath: String
+	"""
 	Drive-relative path to the discard folder frozen in the archival approval.
 	"""
 	discardPath: String
@@ -14800,6 +14808,10 @@ type IntakeProfilePayload {
 	The saved display name of the intake folder, when provided.
 	"""
 	folderName: String
+	"""
+	The saved Drive-relative display path, empty at the Drive root and null when unknown.
+	"""
+	folderPath: String
 	"""
 	The saved rules in evaluation order.
 	"""
@@ -43726,6 +43738,10 @@ input StartIntakePreviewInput {
 	Optional display name for the intake folder, up to 255 bytes and without control characters.
 	"""
 	folderName: String
+	"""
+	Optional Drive-relative display path, empty at the Drive root. At most 4096 bytes, with no control characters or empty, "." or ".." segments.
+	"""
+	folderPath: String
 	"""
 	Rules in evaluation order, up to 32.
 	"""

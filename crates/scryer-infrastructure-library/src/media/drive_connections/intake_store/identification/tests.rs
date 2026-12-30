@@ -93,6 +93,7 @@ async fn durable_identification(harness: &Harness) {
             root_id: "drive-root".into(),
             folder_id: "entry".into(),
             folder_name: None,
+            folder_path: None,
         },
         account_id: "catalogue-account".into(),
         credential_revision: 1,
@@ -523,6 +524,7 @@ async fn replay_destination_conflict(harness: &Harness, same_bytes: bool) {
                 root_id: "drive-root".into(),
                 folder_id: "entry".into(),
                 folder_name: None,
+                folder_path: None,
             },
             account_id: "catalogue-account".into(),
             credential_revision: 1,
@@ -846,6 +848,7 @@ async fn identification_fixture_with_evidence(
                 root_id: "drive-root".into(),
                 folder_id: "entry".into(),
                 folder_name: None,
+                folder_path: None,
             },
             account_id: "catalogue-account".into(),
             credential_revision: 1,
@@ -3810,20 +3813,29 @@ async fn archive_totals_cover_selection_and_whole_journal(harness: &Harness) {
             "UPDATE ps_intake_exec_runs SET batch_id = {}, binding = {} WHERE id IN ('whole-a', 'whole-b')",
             vec![text(&review.batch), text(r#"{"context":{"archive_scope":{"discard":{"path":"Frozen/Discard"}}}}"#)],
         ).await;
-        harness.exec(
-            "UPDATE ps_intake_batches SET snapshot = {} WHERE id = {}",
-            vec![text(r#"{"source":{"drive_id":"drive","folder_name":"Inbox/Sub"}}"#), text(&review.batch)],
-        ).await;
-        let locations = store.locations(&["whole-a", "whole-b", "other"], true, true)
-            .await.unwrap();
-        assert_eq!(locations.len(), 3);
-        for id in ["whole-a", "whole-b"] {
-            assert_eq!(locations[id].source_drive_name.as_deref(), Some("Shared"));
-            assert_eq!(locations[id].source_folder_name.as_deref(), Some("Inbox/Sub"));
-            assert_eq!(locations[id].discard_path.as_deref(), Some("Frozen/Discard"));
+        for (snapshot, name, path) in [
+            (r#"{"source":{"drive_id":"drive","folder_id":"entry","folder_name":"Outros","folder_path":"Downloads/Outros"}}"#, "Outros", Some("Downloads/Outros")),
+            (r#"{"source":{"drive_id":"drive","folder_id":"drive","folder_name":"Shared","folder_path":""}}"#, "Shared", Some("")),
+            (r#"{"source":{"drive_id":"drive","folder_id":"entry","folder_name":"Outros"}}"#, "Outros", None),
+            (r#"{"source":{"drive_id":"drive","folder_id":"drive","folder_name":"Shared"}}"#, "Shared", Some("")),
+        ] {
+            harness.exec(
+                "UPDATE ps_intake_batches SET snapshot = {} WHERE id = {}",
+                vec![text(snapshot), text(&review.batch)],
+            ).await;
+            let locations = store.locations(&["whole-a", "whole-b", "other"], true, true)
+                .await.unwrap();
+            assert_eq!(locations.len(), 3);
+            for id in ["whole-a", "whole-b"] {
+                assert_eq!(locations[id].source_drive_name.as_deref(), Some("Shared"));
+                assert_eq!(locations[id].source_folder_name.as_deref(), Some(name));
+                assert_eq!(locations[id].source_folder_path.as_deref(), path);
+                assert_eq!(locations[id].discard_path.as_deref(), Some("Frozen/Discard"));
+            }
+            assert_eq!(locations["other"].source_drive_name, None);
+            assert_eq!(locations["other"].source_folder_name, None);
+            assert_eq!(locations["other"].source_folder_path, None);
         }
-        assert_eq!(locations["other"].source_drive_name, None);
-        assert_eq!(locations["other"].source_folder_name, None);
 
         explain_archive_totals(&harness.datastore, &review.id).await;
     })
@@ -3863,6 +3875,51 @@ async fn explain_archive_totals(datastore: &StoreDatastore, review_id: &str) {
             execution::progress_sql(postgres, 2, true, true),
             vec![text("whole-a"), text("whole-b")],
             &["ps_intake_exec_effects_work"][..],
+        ),
+        (
+            execution::locations_sql(postgres, 2, true, true),
+            vec![text("whole-a"), text("whole-b")],
+            if postgres {
+                &[
+                    "ps_intake_exec_runs_pkey",
+                    "ps_intake_batches_pkey",
+                    "ps_drive_roots_pkey",
+                ][..]
+            } else {
+                &["SEARCH r USING", "SEARCH b USING", "SEARCH d USING"][..]
+            },
+        ),
+        (
+            execution::eligible_count_sql(postgres, false),
+            vec![text("whole-a")],
+            if postgres {
+                &[
+                    "Index Cond:",
+                    "ps_intake_exec_effects e",
+                    "ps_intake_exec_effects u",
+                ][..]
+            } else {
+                &[
+                    "SEARCH e USING INDEX ps_intake_exec_undo_page",
+                    "SEARCH u USING INDEX ps_intake_exec_undo_group_uncertain",
+                ][..]
+            },
+        ),
+        (
+            execution::eligible_count_sql(postgres, true),
+            vec![text("whole-a"), text("group")],
+            if postgres {
+                &[
+                    "Index Cond:",
+                    "ps_intake_exec_effects e",
+                    "ps_intake_exec_effects u",
+                ][..]
+            } else {
+                &[
+                    "SEARCH e USING INDEX ps_intake_exec_undo_group_page",
+                    "SEARCH u USING INDEX ps_intake_exec_undo_group_uncertain",
+                ][..]
+            },
         ),
         (
             archive_scope::binding_summary_sql(),

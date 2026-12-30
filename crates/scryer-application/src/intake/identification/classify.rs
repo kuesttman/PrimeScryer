@@ -734,6 +734,7 @@ mod tests {
                 root_id: "drive-root".into(),
                 folder_id: "intake".into(),
                 folder_name: None,
+                folder_path: None,
             },
             routes,
             group: None,

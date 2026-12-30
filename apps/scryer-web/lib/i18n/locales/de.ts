@@ -17717,6 +17717,7 @@ const de: LocaleDictionary = {
   "intake.archive.notMoved": "Nicht verschoben",
   "intake.archive.diverged": "Extern geändert",
   "intake.archive.execution": "Ausführung ansehen",
+  "intake.archive.executionTitle": "Ausführung",
   "intake.archive.history": "Ausführungsverlauf",
   "intake.archive.originalRun": "Ursprüngliche Ausführung",
   "intake.archive.results": "Dateiergebnisse",
@@ -17747,6 +17748,7 @@ const de: LocaleDictionary = {
     "{{matched}} von {{total}} Stichprobendateien stimmen überein.",
   "intake.archive.setupRequired":
     "Prüfen Sie den Ablageordner und verifizieren Sie die Bibliotheksordner.",
+  "intake.archive.statusItems": "Elemente nach Status, einschließlich Ordnern",
   "intake.archive.skippedHelp":
     "Die Datei wurde übersprungen, bevor eine Verschiebung gesendet wurde.",
   "intake.archive.undoHelp":

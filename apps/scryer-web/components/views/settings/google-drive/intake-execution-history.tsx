@@ -26,6 +26,7 @@ import {
   executionControls,
   executionLocations,
   executionPath,
+  executionSourcePath,
   executionProgress,
   shouldPollRun,
   type EffectState,
@@ -156,7 +157,7 @@ function EffectTag({ state, count }: { state: EffectState; count?: number }) {
 
 function RunOrigin({ source }: { source: ExecutionSource }) {
   const t = useTranslate();
-  const path = executionPath(source.sourceDriveName, source.sourceFolderName);
+  const path = executionSourcePath(source);
   return path ? (
     <p className="w-full wrap-anywhere">
       {t("intake.archive.origin", { path })}
@@ -200,6 +201,7 @@ function RunProgress({
           })}
         </p>
       ) : null}
+      <p className="text-muted-foreground">{t("intake.archive.statusItems")}</p>
       <div className="flex flex-wrap gap-2">
         {counts.map(({ state, count }) => (
           <EffectTag key={state} state={state} count={count} />
@@ -499,7 +501,7 @@ function ExecutionDetails({
         {t(
           run?.originalExecutionId
             ? "intake.archive.undoRun"
-            : "intake.archive.execution",
+            : "intake.archive.executionTitle",
         )}
       </h3>
       <span role="status" className="sr-only">

@@ -98,6 +98,26 @@ async fn intake_inventory_uses_the_preview_permission_and_stable_refusals() {
         missing["errors"][0]["extensions"]["reason"],
         "INTAKE_BATCH_NOT_FOUND"
     );
+
+    let invalid_path = r#"mutation($path: String!) {
+        startIntakePreview(input: {rootId: "root", folderId: "entry", requestId: "path",
+            folderPath: $path, rules: []}) { id }
+    }"#;
+    for path in [
+        "/Outros".to_owned(),
+        "Downloads//Outros".to_owned(),
+        "Downloads/Outros/".to_owned(),
+        "Downloads/.".to_owned(),
+        "Downloads/../Outros".to_owned(),
+        "Downloads/Outros\n".to_owned(),
+        "é".repeat(2049),
+    ] {
+        let invalid = harness.execute(invalid_path, json!({"path": path})).await;
+        assert_eq!(
+            invalid["errors"][0]["extensions"]["reason"], "DRIVE_REQUEST_INVALID",
+            "{invalid}"
+        );
+    }
 }
 
 #[tokio::test]
@@ -118,6 +138,7 @@ async fn intake_identification_requires_settings_access_and_hides_other_owners()
                         root_id: "root".into(),
                         folder_id: "entry".into(),
                         folder_name: None,
+                        folder_path: None,
                     },
                     account_id: "account".into(),
                     credential_revision: 1,
@@ -179,6 +200,7 @@ async fn intake_identification_resumes_a_failed_route_when_permission_returns() 
                     root_id: "root".into(),
                     folder_id: "entry".into(),
                     folder_name: None,
+                    folder_path: None,
                 },
                 account_id: "synthetic-account".into(),
                 credential_revision: 1,
@@ -338,6 +360,7 @@ async fn intake_identification_classifies_routes_and_refuses_a_disabled_facet() 
                     root_id: "root".into(),
                     folder_id: "intake".into(),
                     folder_name: None,
+                    folder_path: None,
                 },
                 account_id: "synthetic-account".into(),
                 credential_revision: 1,
@@ -906,6 +929,7 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
                 root_id: "root".into(),
                 folder_id: "samples".into(),
                 folder_name: None,
+                folder_path: None,
             },
             account_id: "account".into(),
             credential_revision: 1,
@@ -913,13 +937,23 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
         };
         let now = chrono::Utc::now();
         let mut ids = Vec::new();
-        for (actor, folder_name) in [(&harness.actor, Some("Samples")), (&other, None)] {
+        for (actor, folder_name, folder_path) in [
+            (&harness.actor, Some("Samples"), Some("Downloads/Samples")),
+            (&other, Some("Samples"), None),
+        ] {
             let mut snapshot = snapshot.clone();
             snapshot.source.folder_name = folder_name.map(str::to_owned);
+            snapshot.source.folder_path = folder_path.map(str::to_owned);
             let batch = store
+                .start(&actor.id, "request", snapshot.clone(), now)
+                .await
+                .unwrap();
+            snapshot.source.folder_path = Some("Changed/Samples".into());
+            let repeated = store
                 .start(&actor.id, "request", snapshot, now)
                 .await
                 .unwrap();
+            assert_eq!(repeated.id, batch.id);
             let work = store.work(now).await.unwrap().unwrap();
             store
                 .finish(&work, InventoryState::Ready, None, now)
@@ -933,11 +967,11 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
             ids.push(ready.id);
         }
         let query = "{
-            currentIntakeBatch { batch { id unusable } rootId folderId folderName rules { pattern } }
-            intakeProfiles { items { folderName } }
+            currentIntakeBatch { batch { id unusable } rootId folderId folderName folderPath rules { pattern } }
+            intakeProfiles { items { folderName folderPath } }
         }";
-        for (actor, id, folder_name) in [
-            (&harness.actor, &ids[0], Some("Samples")),
+        for (actor, id, folder_path) in [
+            (&harness.actor, &ids[0], Some("Downloads/Samples")),
             (&other, &ids[1], None),
         ] {
             let response = harness.execute_as(actor.clone(), query, json!({})).await;
@@ -945,12 +979,13 @@ async fn current_intake_batch_is_owned_and_deleting_user_clears_only_their_profi
                 response["data"]["currentIntakeBatch"],
                 json!({
                     "batch": {"id": id, "unusable": 0},
-                    "rootId": "root", "folderId": "samples", "folderName": folder_name, "rules": [],
+                    "rootId": "root", "folderId": "samples", "folderName": "Samples",
+                    "folderPath": folder_path, "rules": [],
                 })
             );
             assert_eq!(
                 response["data"]["intakeProfiles"]["items"],
-                json!([{ "folderName": folder_name }])
+                json!([{ "folderName": "Samples", "folderPath": folder_path }])
             );
         }
         harness.ctx.users.delete(&other.id).await.unwrap();

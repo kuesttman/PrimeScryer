@@ -14,6 +14,7 @@ export type RunState =
 export type ExecutionSource = {
   sourceDriveName: string | null;
   sourceFolderName: string | null;
+  sourceFolderPath: string | null;
 };
 
 export type ExecutionRun = ExecutionSource & {
@@ -153,6 +154,23 @@ export function executionPath(...parts: (string | null | undefined)[]) {
     .join("/");
 }
 
+export function executionSourcePath(source?: ExecutionSource) {
+  if (!source) return "";
+  const { sourceDriveName, sourceFolderName, sourceFolderPath } = source;
+  if (
+    sourceDriveName === null &&
+    sourceFolderName === null &&
+    sourceFolderPath === null
+  ) {
+    return "";
+  }
+  return executionPath(
+    sourceDriveName,
+    sourceFolderPath ??
+      (sourceFolderName ? executionPath("…", sourceFolderName) : "…"),
+  );
+}
+
 export function executionLocations(
   effect: Pick<
     ExecutionEffect,
@@ -162,7 +180,7 @@ export function executionLocations(
   inverse = false,
 ) {
   const drive = source?.sourceDriveName;
-  const folder = source?.sourceFolderName;
+  const origin = executionSourcePath(source);
   const after = effect.after?.path ?? effect.destinationPath;
   if (effect.createsFolder) {
     return {
@@ -173,11 +191,9 @@ export function executionLocations(
     };
   }
   return {
-    before: executionPath(drive, inverse ? null : folder, effect.before.path),
+    before: executionPath(inverse ? drive : origin, effect.before.path),
     after:
-      after === null
-        ? null
-        : executionPath(drive, inverse ? folder : null, after),
+      after === null ? null : executionPath(inverse ? origin : drive, after),
     proven: effect.after !== null,
   };
 }
@@ -190,11 +206,7 @@ export function undoLocations(
     before: effect.archived
       ? executionPath(source?.sourceDriveName, effect.archived.path)
       : null,
-    after: executionPath(
-      source?.sourceDriveName,
-      source?.sourceFolderName,
-      effect.origin.path,
-    ),
+    after: executionPath(executionSourcePath(source), effect.origin.path),
     proven: false,
   };
 }

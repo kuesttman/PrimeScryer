@@ -17641,6 +17641,7 @@ const pt_BR: LocaleDictionary = {
   "intake.archive.notMoved": "Não movido",
   "intake.archive.diverged": "Alterado fora do Scryer",
   "intake.archive.execution": "Ver execução",
+  "intake.archive.executionTitle": "Execução",
   "intake.archive.history": "Histórico de execuções",
   "intake.archive.originalRun": "Execução original",
   "intake.archive.results": "Resultados dos arquivos",
@@ -17671,6 +17672,7 @@ const pt_BR: LocaleDictionary = {
     "{{matched}} de {{total}} arquivos da amostra conferiram.",
   "intake.archive.setupRequired":
     "Confira a pasta de Descartados e verifique as pastas da biblioteca.",
+  "intake.archive.statusItems": "Itens por estado, incluindo pastas",
   "intake.archive.skippedHelp":
     "Este arquivo foi pulado antes de qualquer movimento ser enviado.",
   "intake.archive.undoHelp":

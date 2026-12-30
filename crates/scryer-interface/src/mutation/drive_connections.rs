@@ -310,6 +310,7 @@ impl DriveConnectionMutations {
                 &input.root_id,
                 &input.folder_id,
                 input.folder_name,
+                input.folder_path,
                 input.rules.into_iter().map(Into::into).collect(),
                 &input.request_id,
             )

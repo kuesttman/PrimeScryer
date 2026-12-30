@@ -10,7 +10,7 @@ import {
   previewIntakeUndoQuery,
 } from "@/lib/graphql/intake";
 import {
-  executionPath,
+  executionSourcePath,
   undoLocations,
   type ExecutionRun,
   type UndoEffect,
@@ -61,7 +61,7 @@ export function IntakeExecutionUndo({
   const expired = [listing.error, failure?.error].some((error) =>
     hasGraphQlErrorReason(error, "INTAKE_UNDO_EXPIRED", "VALIDATION_ERROR"),
   );
-  const sourcePath = executionPath(run.sourceDriveName, run.sourceFolderName);
+  const sourcePath = executionSourcePath(run);
 
   React.useEffect(() => {
     if (!page || listing.pending) return;

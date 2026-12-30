@@ -17133,6 +17133,7 @@ const en: LocaleDictionary = {
   "intake.archive.notMoved": "Not moved",
   "intake.archive.diverged": "Changed externally",
   "intake.archive.execution": "View execution",
+  "intake.archive.executionTitle": "Execution",
   "intake.archive.history": "Execution history",
   "intake.archive.originalRun": "Original execution",
   "intake.archive.results": "File results",
@@ -17160,6 +17161,7 @@ const en: LocaleDictionary = {
   "intake.archive.sample": "{{matched}} of {{total}} sample files matched.",
   "intake.archive.setupRequired":
     "Check the discard folder and verify the library folders.",
+  "intake.archive.statusItems": "Items by status, including folders",
   "intake.archive.skippedHelp":
     "This file was skipped before any move was sent.",
   "intake.archive.undoHelp":

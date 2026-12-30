@@ -8,6 +8,7 @@ import { graphQlErrorExtension } from "@/lib/graphql/error-message";
 import {
   intakeDiscardPathQuery,
   intakeExecutionPreviewQuery,
+  intakeLibraryDriveBindingSummaryQuery,
   startIntakeExecutionPreviewMutation,
 } from "@/lib/graphql/intake";
 import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
@@ -29,6 +30,7 @@ import { intakeNetwork } from "./intake-execution-parts";
 import {
   IntakeExecutionSetup,
   type DiscardPath,
+  type LibraryBindingSummary,
 } from "./intake-execution-setup";
 import { IntakeExecutionResults } from "./intake-execution-results";
 
@@ -39,6 +41,7 @@ export function IntakeExecutionReview({
   revision,
   planVersion,
   sourceFolder,
+  sourceFolderPath,
   drive,
   writeEnabled,
   onApproved,
@@ -49,6 +52,7 @@ export function IntakeExecutionReview({
   revision: number;
   planVersion: number;
   sourceFolder: string;
+  sourceFolderPath: string | null;
   drive: DriveRoot;
   writeEnabled: boolean;
   onApproved: (run: ExecutionRun) => void;
@@ -58,6 +62,19 @@ export function IntakeExecutionReview({
   const t = useTranslate();
   const client = useClient();
   const id = React.useId();
+  const setupId = React.useId();
+  const [summaryResult, refreshSummary] = useQuery<{
+    page: { summary: LibraryBindingSummary };
+  }>({
+    query: intakeLibraryDriveBindingSummaryQuery,
+    variables: { driveId: drive.driveId },
+    ...intakeNetwork,
+  });
+  const summary = summaryResult.error
+    ? undefined
+    : summaryResult.data?.page.summary;
+  const pendingBindings =
+    !summaryResult.fetching && (summary?.pending ?? 0) > 0;
   const [discardResult, refreshDiscard] = useQuery<{ discard: DiscardPath }>({
     query: intakeDiscardPathQuery,
     variables: { driveId: drive.driveId },
@@ -240,7 +257,11 @@ export function IntakeExecutionReview({
     <section aria-labelledby={id} className="min-w-0 space-y-3 border-t pt-3">
       <IntakeExecutionSetup
         key={drive.driveId}
+        id={setupId}
         drive={drive}
+        summary={summary}
+        summaryError={summaryResult.error}
+        refreshSummary={() => refreshSummary(intakeNetwork)}
         writeEnabled={writeEnabled}
         discard={discard}
         discardError={discardResult.error}
@@ -299,7 +320,10 @@ export function IntakeExecutionReview({
           onUnavailable={acceptUnavailable}
           onPageChange={focusHeadingFromResults}
           sourceFolder={sourceFolder}
+          sourceFolderPath={sourceFolderPath}
           sourceDrive={drive.driveName}
+          setupId={setupId}
+          pendingBindings={pendingBindings}
           discardPath={discard?.path}
           planVersion={planVersion}
           writeEnabled={writeEnabled}

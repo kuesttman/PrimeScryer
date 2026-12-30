@@ -17824,6 +17824,7 @@ const fr: LocaleDictionary = {
   "intake.archive.notMoved": "Non déplacé",
   "intake.archive.diverged": "Modifié à l’extérieur",
   "intake.archive.execution": "Voir l’exécution",
+  "intake.archive.executionTitle": "Exécution",
   "intake.archive.history": "Historique des exécutions",
   "intake.archive.originalRun": "Exécution d’origine",
   "intake.archive.results": "Résultats par fichier",
@@ -17854,6 +17855,7 @@ const fr: LocaleDictionary = {
     "{{matched}} fichiers sur {{total}} correspondent dans l’échantillon.",
   "intake.archive.setupRequired":
     "Vérifiez le dossier des fichiers écartés et confirmez les dossiers de la bibliothèque.",
+  "intake.archive.statusItems": "Éléments par état, dossiers compris",
   "intake.archive.skippedHelp":
     "Ce fichier a été ignoré avant l’envoi d’une demande de déplacement.",
   "intake.archive.undoHelp":

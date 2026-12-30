@@ -16,7 +16,9 @@ import {
 import { formatByteCount } from "@/lib/utils/byte-size";
 import {
   executionPath,
+  executionSourcePath,
   type ExecutionRun,
+  type ExecutionSource,
 } from "@/lib/utils/intake-execution-run";
 import { settleDriveAction, type DriveRoot } from "@/lib/utils/drive";
 import {
@@ -204,8 +206,7 @@ function fileLocation(path: string, root?: string) {
 }
 
 type Locations = {
-  sourceFolder: string;
-  sourceDrive?: string;
+  source: ExecutionSource;
   rootsById: ReadonlyMap<string, DriveRoot>;
 };
 
@@ -215,13 +216,13 @@ type ReviewScope = Locations & {
   onPageChange: () => void;
 };
 
-function ReviewFile({
+export function IntakeExecutionReviewFile({
   item,
-  sourceFolder,
-  sourceDrive,
+  source,
   rootsById,
 }: Locations & { item: ExecutionItem }) {
   const t = useTranslate();
+  const sourceDrive = source.sourceDriveName ?? undefined;
   const { key, blocked } = executionItemReason(item.action, item.reason);
   const root =
     item.proposedDestination &&
@@ -233,7 +234,7 @@ function ReviewFile({
     {
       label: "intake.execution.sourcePath",
       path: item.sourcePath,
-      root: executionPath(sourceDrive, sourceFolder),
+      root: executionSourcePath(source),
     },
   ];
   if (item.action !== "KEEP") {
@@ -367,7 +368,11 @@ function ReviewGroup({
             {items.page?.items.length === 0 ? <p>{t("label.none")}</p> : null}
             <ul className="space-y-2">
               {items.page?.items.map((item) => (
-                <ReviewFile key={item.id} item={item} {...scope} />
+                <IntakeExecutionReviewFile
+                  key={item.id}
+                  item={item}
+                  {...scope}
+                />
               ))}
             </ul>
             <ReviewPages listing={items} />
@@ -391,7 +396,10 @@ export function IntakeExecutionResults({
   onPageChange,
   roots,
   sourceFolder,
+  sourceFolderPath,
   sourceDrive,
+  setupId,
+  pendingBindings,
 }: {
   ref: React.Ref<HTMLDivElement>;
   discardPath?: string;
@@ -405,7 +413,10 @@ export function IntakeExecutionResults({
   onPageChange: () => void;
   roots: DriveRoot[];
   sourceFolder: string;
-  sourceDrive?: string;
+  sourceFolderPath: string | null;
+  sourceDrive: string;
+  setupId: string;
+  pendingBindings: boolean;
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -426,13 +437,24 @@ export function IntakeExecutionResults({
   const scope = React.useMemo(
     () => ({
       previewId: preview.id,
-      sourceFolder,
-      sourceDrive,
+      source: {
+        sourceDriveName: sourceDrive,
+        sourceFolderName: sourceFolder,
+        sourceFolderPath,
+      },
       onUnavailable,
       onPageChange,
       rootsById: new Map(roots.map((root) => [root.folderId, root])),
     }),
-    [onPageChange, onUnavailable, preview.id, roots, sourceDrive, sourceFolder],
+    [
+      onPageChange,
+      onUnavailable,
+      preview.id,
+      roots,
+      sourceDrive,
+      sourceFolder,
+      sourceFolderPath,
+    ],
   );
   const groups = useReviewPage<ExecutionGroup>(
     intakeExecutionGroupsQuery,
@@ -539,7 +561,7 @@ export function IntakeExecutionResults({
     busy || approval.busy || needsSync || groups.loading || !groups.page;
   const approvalBlock = !writeEnabled
     ? "intake.archive.writeHelp"
-    : !discardPath
+    : !discardPath || pendingBindings
       ? "intake.archive.setupRequired"
       : preview.selectionTotals?.fileCount === 0
         ? "intake.refusal.execEmptySelection"
@@ -547,6 +569,12 @@ export function IntakeExecutionResults({
           ? "intake.refusal.execSelectionStale"
           : null;
   const approvalReasonId = React.useId();
+  const approvalMessage = approvalBlock
+    ? t(approvalBlock, {
+        accounts: t("drive.accounts.title"),
+        action: t("drive.write.enable"),
+      })
+    : null;
   const selected = preview.selectionTotals;
   const canApprove =
     !disabled && !approvalBlock && state === "READY" && selected !== null;
@@ -683,10 +711,15 @@ export function IntakeExecutionResults({
           ) : null}
           {approvalBlock ? (
             <p id={approvalReasonId} className="text-sm text-muted-foreground">
-              {t(approvalBlock, {
-                accounts: t("drive.accounts.title"),
-                action: t("drive.write.enable"),
-              })}
+              {approvalMessage}
+              {approvalBlock === "intake.archive.setupRequired" ? (
+                <>
+                  {" "}
+                  <a className="underline" href={`#${setupId}`}>
+                    {t("intake.archive.setup")}
+                  </a>
+                </>
+              ) : null}
             </p>
           ) : null}
         </>
@@ -707,6 +740,7 @@ export function IntakeExecutionResults({
         onConfirm={approve}
       >
         <div className="space-y-2 wrap-anywhere text-sm">
+          {approvalMessage ? <p role="status">{approvalMessage}</p> : null}
           {selected ? (
             <>
               <p>

@@ -17500,6 +17500,7 @@ const hu: LocaleDictionary = {
   "intake.archive.notMoved": "Nem lett áthelyezve",
   "intake.archive.diverged": "Külső módosítás",
   "intake.archive.execution": "Futtatás megtekintése",
+  "intake.archive.executionTitle": "Futtatás",
   "intake.archive.history": "Futtatási előzmények",
   "intake.archive.originalRun": "Eredeti futtatás",
   "intake.archive.results": "Fájlonkénti eredmények",
@@ -17528,6 +17529,8 @@ const hu: LocaleDictionary = {
   "intake.archive.sample": "A minta {{total}} fájljából {{matched}} egyezett.",
   "intake.archive.setupRequired":
     "Ellenőrizze a félretett fájlok mappáját és a médiatár mappáit.",
+  "intake.archive.statusItems":
+    "Elemek állapot szerint, a mappákat is beleértve",
   "intake.archive.skippedHelp":
     "A fájlt már az áthelyezési kérés elküldése előtt kihagytuk.",
   "intake.archive.undoHelp":

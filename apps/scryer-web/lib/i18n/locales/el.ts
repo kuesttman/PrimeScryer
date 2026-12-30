@@ -17859,6 +17859,7 @@ const el: LocaleDictionary = {
   "intake.archive.notMoved": "Δεν μετακινήθηκε",
   "intake.archive.diverged": "Άλλαξε εξωτερικά",
   "intake.archive.execution": "Προβολή εκτέλεσης",
+  "intake.archive.executionTitle": "Εκτέλεση",
   "intake.archive.history": "Ιστορικό εκτελέσεων",
   "intake.archive.originalRun": "Αρχική εκτέλεση",
   "intake.archive.results": "Αποτελέσματα αρχείων",
@@ -17888,6 +17889,7 @@ const el: LocaleDictionary = {
     "Ταίριαξαν {{matched}} από τα {{total}} αρχεία του δείγματος.",
   "intake.archive.setupRequired":
     "Ελέγξτε τον φάκελο απορριφθέντων και επαληθεύστε τους φακέλους της βιβλιοθήκης.",
+  "intake.archive.statusItems": "Στοιχεία ανά κατάσταση, μαζί με τους φακέλους",
   "intake.archive.skippedHelp":
     "Το αρχείο παραλείφθηκε πριν σταλεί εντολή μετακίνησης.",
   "intake.archive.undoHelp":

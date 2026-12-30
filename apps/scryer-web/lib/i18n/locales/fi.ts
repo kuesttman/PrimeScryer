@@ -17413,6 +17413,7 @@ const fi: LocaleDictionary = {
   "intake.archive.notMoved": "Ei siirretty",
   "intake.archive.diverged": "Muokattu muualla",
   "intake.archive.execution": "Näytä suoritus",
+  "intake.archive.executionTitle": "Suoritus",
   "intake.archive.history": "Ajohistoria",
   "intake.archive.originalRun": "Alkuperäinen ajo",
   "intake.archive.results": "Tiedostojen tulokset",
@@ -17441,6 +17442,7 @@ const fi: LocaleDictionary = {
   "intake.archive.sample": "Otoksen {{total}} tiedostosta {{matched}} täsmäsi.",
   "intake.archive.setupRequired":
     "Tarkista hylättyjen kansio ja vahvista kirjastokansiot.",
+  "intake.archive.statusItems": "Kohteet tilan mukaan, kansiot mukaan lukien",
   "intake.archive.skippedHelp":
     "Tiedosto ohitettiin ennen siirtopyynnön lähettämistä.",
   "intake.archive.undoHelp":

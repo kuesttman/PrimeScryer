@@ -17038,6 +17038,7 @@ const ko: LocaleDictionary = {
   "intake.archive.notMoved": "이동되지 않음",
   "intake.archive.diverged": "외부에서 변경됨",
   "intake.archive.execution": "실행 보기",
+  "intake.archive.executionTitle": "실행",
   "intake.archive.history": "실행 기록",
   "intake.archive.originalRun": "원래 실행",
   "intake.archive.results": "파일별 결과",
@@ -17067,6 +17068,7 @@ const ko: LocaleDictionary = {
     "샘플 파일 {{total}}개 중 {{matched}}개가 일치했습니다.",
   "intake.archive.setupRequired":
     "제외 파일 보관 폴더를 확인하고 라이브러리 폴더를 검증하세요.",
+  "intake.archive.statusItems": "상태별 항목 수(폴더 포함)",
   "intake.archive.skippedHelp":
     "이동 요청을 보내기 전에 이 파일을 건너뛰었습니다.",
   "intake.archive.undoHelp":

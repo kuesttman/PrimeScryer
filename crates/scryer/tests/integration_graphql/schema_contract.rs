@@ -487,6 +487,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
           intakeRun: __type(name: "IntakeExecutionPayload") {
             fields { name description type { kind name ofType { name } } }
           }
+          intakeStart: __type(name: "StartIntakePreviewInput") {
+            fields: inputFields { name description type { kind name ofType { name } } }
+          }
+          intakeCurrent: __type(name: "CurrentIntakeBatchPayload") {
+            fields { name description type { kind name ofType { name } } }
+          }
+          intakeProfile: __type(name: "IntakeProfilePayload") {
+            fields { name description type { kind name ofType { name } } }
+          }
           intakeProgress: __type(name: "IntakeExecutionProgressPayload") {
             fields { name description type { kind name ofType { name } } }
           }
@@ -512,10 +521,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for (alias, fields, kind, name) in [
         (
             "intakeRun",
-            &["sourceDriveName", "sourceFolderName", "discardPath"][..],
+            &[
+                "sourceDriveName",
+                "sourceFolderName",
+                "sourceFolderPath",
+                "discardPath",
+            ][..],
             "SCALAR",
             "String",
         ),
+        ("intakeStart", &["folderPath"][..], "SCALAR", "String"),
+        ("intakeCurrent", &["folderPath"][..], "SCALAR", "String"),
+        ("intakeProfile", &["folderPath"][..], "SCALAR", "String"),
         (
             "intakeProgress",
             &["totalFileCount", "confirmedFileCount"][..],

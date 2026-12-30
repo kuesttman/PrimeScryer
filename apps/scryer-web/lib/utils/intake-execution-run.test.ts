@@ -161,7 +161,8 @@ test("distinguishes the proposed destination from observed proof", () => {
 test("anchors only intake-relative paths to the full origin", () => {
   const source = {
     sourceDriveName: "Shared",
-    sourceFolderName: "Downloads/Inbox",
+    sourceFolderName: "Inbox",
+    sourceFolderPath: "Downloads/Inbox",
   };
   const effect = {
     before: { path: "Show/A.mkv" },
@@ -204,6 +205,30 @@ test("anchors only intake-relative paths to the full origin", () => {
       proven: true,
     },
   );
+});
+
+test("uses the drive once for root intake and marks the unknown prefix for old batches", () => {
+  const effect = {
+    before: { path: "Show/A.mkv" },
+    after: null,
+    destinationPath: "Discard/A.mkv",
+    createsFolder: false,
+  };
+  for (const [sourceFolderName, sourceFolderPath, expected] of [
+    ["Shared", "", "Shared/Show/A.mkv"],
+    ["Outros", null, "Shared/…/Outros/Show/A.mkv"],
+  ] as const) {
+    const source = {
+      sourceDriveName: "Shared",
+      sourceFolderName,
+      sourceFolderPath,
+    };
+    assert.equal(executionLocations(effect, source).before, expected);
+    assert.equal(
+      undoLocations({ origin: effect.before, archived: null }, source).after,
+      expected,
+    );
+  }
 });
 
 test("shows a new folder as a destination with no previous location", () => {

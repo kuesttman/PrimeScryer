@@ -17549,6 +17549,7 @@ const nl: LocaleDictionary = {
   "intake.archive.notMoved": "Niet verplaatst",
   "intake.archive.diverged": "Extern gewijzigd",
   "intake.archive.execution": "Uitvoering bekijken",
+  "intake.archive.executionTitle": "Uitvoering",
   "intake.archive.history": "Uitvoeringsgeschiedenis",
   "intake.archive.originalRun": "Oorspronkelijke uitvoering",
   "intake.archive.results": "Resultaten per bestand",
@@ -17579,6 +17580,7 @@ const nl: LocaleDictionary = {
     "{{matched}} van de {{total}} bestanden in de steekproef kwamen overeen.",
   "intake.archive.setupRequired":
     "Controleer de map voor afgedankte bestanden en verifieer de bibliotheekmappen.",
+  "intake.archive.statusItems": "Items per status, inclusief mappen",
   "intake.archive.skippedHelp":
     "Het bestand is overgeslagen voordat een verplaatsing werd aangevraagd.",
   "intake.archive.undoHelp":

@@ -15748,6 +15748,7 @@ const zh_TW: LocaleDictionary = {
   "intake.archive.notMoved": "未移動",
   "intake.archive.diverged": "已由外部變更",
   "intake.archive.execution": "檢視執行",
+  "intake.archive.executionTitle": "執行",
   "intake.archive.history": "執行記錄",
   "intake.archive.originalRun": "原始執行",
   "intake.archive.results": "檔案處理結果",
@@ -15776,6 +15777,7 @@ const zh_TW: LocaleDictionary = {
   "intake.archive.recorded": "已記錄 {{count}} 項操作",
   "intake.archive.sample": "{{total}} 個樣本檔案中有 {{matched}} 個相符。",
   "intake.archive.setupRequired": "檢查棄用資料夾，並驗證媒體庫資料夾。",
+  "intake.archive.statusItems": "依狀態統計的項目數（含資料夾）",
   "intake.archive.skippedHelp": "此檔案在送出移動要求前已略過。",
   "intake.archive.undoHelp": "確認後，可復原的檔案將排入佇列以移回原始資料夾。",
   "intake.archive.versionChanged":

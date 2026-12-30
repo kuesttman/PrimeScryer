@@ -108,21 +108,31 @@ async fn original(exec: SqlExec<'_, '_>, owner: &str, id: &str) -> AppResult<Sql
     Ok(row)
 }
 
-async fn eligible_count(datastore: &StoreDatastore, scope: &UndoScope) -> AppResult<i64> {
+pub(in super::super) fn eligible_count_sql(postgres: bool, grouped: bool) -> String {
     // For a group, SQLite can otherwise pick the inverse index and read the
     // entire run before filtering by group.
-    let index = match (datastore, scope.group_id.is_some()) {
-        (StoreDatastore::Sqlite { .. }, true) => "INDEXED BY ps_intake_exec_undo_group_page",
-        (StoreDatastore::Sqlite { .. }, false) => "INDEXED BY ps_intake_exec_undo_page",
-        (StoreDatastore::Postgres { .. }, _) => "",
+    let index = match (postgres, grouped) {
+        (false, true) => "INDEXED BY ps_intake_exec_undo_group_page",
+        (false, false) => "INDEXED BY ps_intake_exec_undo_page",
+        (true, _) => "",
     };
     let mut sql = format!(
         "SELECT COUNT(*) AS total FROM ps_intake_exec_effects e {index}
          WHERE e.run_id = {{}} AND {CANDIDATE} AND {ELIGIBLE} AND NOT {UNCERTAIN}"
     );
+    if grouped {
+        sql.push_str(" AND e.group_id = {}");
+    }
+    sql
+}
+
+async fn eligible_count(datastore: &StoreDatastore, scope: &UndoScope) -> AppResult<i64> {
+    let sql = eligible_count_sql(
+        matches!(datastore, StoreDatastore::Postgres { .. }),
+        scope.group_id.is_some(),
+    );
     let mut args = vec![text(&scope.run_id)];
     if let Some(group) = &scope.group_id {
-        sql.push_str(" AND e.group_id = {}");
         args.push(text(group));
     }
     SqlRuntime::fetch_optional(datastore.read_exec(), &sql, &args)

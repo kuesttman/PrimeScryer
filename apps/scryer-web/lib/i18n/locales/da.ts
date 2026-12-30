@@ -17447,6 +17447,7 @@ const da: LocaleDictionary = {
   "intake.archive.notMoved": "Ikke flyttet",
   "intake.archive.diverged": "Ændret udefra",
   "intake.archive.execution": "Vis kørsel",
+  "intake.archive.executionTitle": "Kørsel",
   "intake.archive.history": "Kørselshistorik",
   "intake.archive.originalRun": "Oprindelig kørsel",
   "intake.archive.results": "Filresultater",
@@ -17475,6 +17476,7 @@ const da: LocaleDictionary = {
     "{{matched}} af {{total}} filer i stikprøven matchede.",
   "intake.archive.setupRequired":
     "Kontrollér mappen til frasorterede filer og bekræft biblioteksmapperne.",
+  "intake.archive.statusItems": "Elementer efter status, inklusive mapper",
   "intake.archive.skippedHelp":
     "Filen blev sprunget over, før en flytning blev sendt.",
   "intake.archive.undoHelp":

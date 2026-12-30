@@ -75,6 +75,8 @@ pub struct IntakeExecutionPayload {
     source_drive_name: Option<String>,
     /// Name of the intake folder recorded on the batch, if still available.
     source_folder_name: Option<String>,
+    /// Drive-relative display path of the intake folder, empty at the Drive root and null when unknown.
+    source_folder_path: Option<String>,
     /// Drive-relative path to the discard folder frozen in the archival approval.
     discard_path: Option<String>,
 }
@@ -94,6 +96,7 @@ impl From<Run> for IntakeExecutionPayload {
             progress: None,
             source_drive_name: None,
             source_folder_name: None,
+            source_folder_path: None,
             discard_path: None,
         }
     }
@@ -184,6 +187,7 @@ impl IntakeExecutionPayload {
         if let Some(locations) = locations {
             self.source_drive_name = locations.source_drive_name;
             self.source_folder_name = locations.source_folder_name;
+            self.source_folder_path = locations.source_folder_path;
             self.discard_path = locations.discard_path;
         }
     }
@@ -210,8 +214,9 @@ async fn selected_locations(
     runs: &[Run],
     fields: &Lookahead<'_>,
 ) -> scryer_application::AppResult<HashMap<String, Locations>> {
-    let with_source =
-        fields.field("sourceDriveName").exists() || fields.field("sourceFolderName").exists();
+    let with_source = fields.field("sourceDriveName").exists()
+        || fields.field("sourceFolderName").exists()
+        || fields.field("sourceFolderPath").exists();
     let with_discard = fields.field("discardPath").exists();
     if !with_source && !with_discard {
         return Ok(HashMap::new());

@@ -17241,6 +17241,7 @@ const cs: LocaleDictionary = {
   "intake.archive.notMoved": "Nepřesunuto",
   "intake.archive.diverged": "Změněno zvenčí",
   "intake.archive.execution": "Zobrazit provedení",
+  "intake.archive.executionTitle": "Provedení",
   "intake.archive.history": "Historie běhů",
   "intake.archive.originalRun": "Původní běh",
   "intake.archive.results": "Výsledky souborů",
@@ -17268,6 +17269,7 @@ const cs: LocaleDictionary = {
   "intake.archive.sample": "Shoduje se {{matched}} z {{total}} souborů vzorku.",
   "intake.archive.setupRequired":
     "Zkontrolujte složku odložených souborů a ověřte složky knihovny.",
+  "intake.archive.statusItems": "Položky podle stavu včetně složek",
   "intake.archive.skippedHelp": "Soubor byl přeskočen před odesláním přesunu.",
   "intake.archive.undoHelp":
     "Potvrzením zařadíte do fronty návrat souborů, které lze vrátit do původních složek.",

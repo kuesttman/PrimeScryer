@@ -33,6 +33,7 @@ export const currentIntakeBatchQuery = `query CurrentIntakeBatch {
     rootId
     folderId
     folderName
+    folderPath
     rules { action target syntax pattern }
   }
 }`;
@@ -72,6 +73,7 @@ export const intakeProfilesQuery = `query IntakeProfiles($after: String) {
       rootId
       folderId
       folderName
+      folderPath
       rules { action target syntax pattern }
     }
     nextCursor
@@ -188,7 +190,8 @@ export const setIntakeExecutionSelectionMutation = `mutation SetIntakeExecutionS
 
 const discardPathFields = "path version";
 const bindingFields = "libraryRootId path state version matchedSampleCount";
-const executionSourceFields = "sourceDriveName sourceFolderName";
+const executionSourceFields =
+  "sourceDriveName sourceFolderName sourceFolderPath";
 const executionProgressCounts =
   "counts { state count } totalFileCount confirmedFileCount";
 const executionRunFields = `

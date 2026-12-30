@@ -66,9 +66,14 @@ test("archive screens request whole-review, whole-run and per-drive totals", () 
     [intake.intakeLibraryDriveBindingsQuery, /matchedSampleCount/],
     [
       intake.intakeExecutionQuery,
-      /discardPath\s+sourceDriveName\s+sourceFolderName/,
+      /discardPath\s+sourceDriveName\s+sourceFolderName\s+sourceFolderPath/,
     ],
-    [intake.intakeExecutionHistoryQuery, /sourceDriveName\s+sourceFolderName/],
+    [
+      intake.intakeExecutionHistoryQuery,
+      /sourceDriveName\s+sourceFolderName\s+sourceFolderPath/,
+    ],
+    [intake.currentIntakeBatchQuery, /folderName\s+folderPath/],
+    [intake.intakeProfilesQuery, /folderName\s+folderPath/],
     [intake.previewIntakeUndoQuery, /version\s+fileCount/],
   ] as const) {
     assert.match(document, expected);

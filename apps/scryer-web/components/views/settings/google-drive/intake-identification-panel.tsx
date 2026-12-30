@@ -127,6 +127,7 @@ export function IntakeIdentificationPanel({
   batchId,
   revision,
   sourceFolder,
+  sourceFolderPath,
   drive,
   writeEnabled,
   onApproved,
@@ -135,6 +136,7 @@ export function IntakeIdentificationPanel({
   batchId: string;
   revision: number;
   sourceFolder: string;
+  sourceFolderPath: string | null;
   drive: DriveRoot;
   writeEnabled: boolean;
   onApproved: (run: ExecutionRun) => void;
@@ -369,6 +371,7 @@ export function IntakeIdentificationPanel({
           revision={revision}
           planVersion={plan.version}
           sourceFolder={sourceFolder}
+          sourceFolderPath={sourceFolderPath}
           drive={drive}
           writeEnabled={writeEnabled}
           onApproved={onApproved}

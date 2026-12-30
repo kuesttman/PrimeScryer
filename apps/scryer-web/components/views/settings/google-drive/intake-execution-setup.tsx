@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useClient, useQuery } from "urql";
+import { useClient } from "urql";
 
 import { DecisionTag } from "@/components/common/decision-tag";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { useTranslate } from "@/lib/context/translate-context";
 import { graphQlErrorExtension } from "@/lib/graphql/error-message";
 import {
-  intakeLibraryDriveBindingSummaryQuery,
   intakeLibraryDriveBindingsQuery,
   setIntakeDiscardPathMutation,
   setIntakeLibraryDriveBindingMutation,
@@ -27,6 +26,11 @@ import {
 import { executionErrorMessage } from "@/lib/utils/intake-execution-review";
 
 export type DiscardPath = { path: string; version: number };
+export type LibraryBindingSummary = {
+  total: number;
+  ready: number;
+  pending: number;
+};
 type Binding = {
   libraryRootId: string;
   path: string;
@@ -65,7 +69,11 @@ const bindingTags = {
 } as const;
 
 export function IntakeExecutionSetup({
+  id,
   drive,
+  summary,
+  summaryError,
+  refreshSummary,
   writeEnabled,
   discard,
   discardError,
@@ -73,7 +81,11 @@ export function IntakeExecutionSetup({
   onDiscard,
   onChange,
 }: {
+  id: string;
   drive: DriveRoot;
+  summary?: LibraryBindingSummary;
+  summaryError?: unknown;
+  refreshSummary: () => void;
   writeEnabled: boolean;
   discard?: DiscardPath;
   discardError?: unknown;
@@ -99,14 +111,6 @@ export function IntakeExecutionSetup({
     intakeLibraryDriveBindingsQuery,
     { driveId: drive.driveId },
   );
-  const [summaryResult, refreshSummary] = useQuery<{
-    page: { summary: { total: number; ready: number; pending: number } };
-  }>({
-    query: intakeLibraryDriveBindingSummaryQuery,
-    variables: { driveId: drive.driveId },
-    ...intakeNetwork,
-  });
-  const summary = summaryResult.data?.page.summary;
   const missing = (summary?.pending ?? 0) > 0;
   const unconfirmedPath = discard && (!discard.path || discard.version === 0);
   const ready = Boolean(
@@ -115,12 +119,11 @@ export function IntakeExecutionSetup({
     !unconfirmedPath &&
     summary &&
     !missing &&
-    !summaryResult.error &&
     !discardError,
   );
   if (
     opened === null &&
-    (summary || summaryResult.error) &&
+    (summary || summaryError) &&
     (discard || discardError)
   ) {
     setOpened(!ready);
@@ -172,7 +175,7 @@ export function IntakeExecutionSetup({
         setPath(null);
         refreshDiscard();
         listing.reload(intakeNetwork);
-        refreshSummary(intakeNetwork);
+        refreshSummary();
         onChange();
       }
     }
@@ -205,14 +208,14 @@ export function IntakeExecutionSetup({
       onChange();
       setNotice("setup.saved");
       listing.reload(intakeNetwork);
-      refreshSummary(intakeNetwork);
+      refreshSummary();
     } else {
       setFailure({ area: "binding", error: result.error });
       if (isExecutionVersionChanged(result.error)) {
         setPicker(null);
         refreshDiscard();
         listing.reload(intakeNetwork);
-        refreshSummary(intakeNetwork);
+        refreshSummary();
         onChange();
       }
     }
@@ -246,6 +249,7 @@ export function IntakeExecutionSetup({
       className="min-w-0 rounded-md border"
     >
       <summary
+        id={id}
         ref={summaryHeading}
         className="cursor-pointer rounded-md p-3 font-medium focus-visible:ring-2 focus-visible:ring-ring"
       >
@@ -273,11 +277,8 @@ export function IntakeExecutionSetup({
             })}
           </p>
         ) : null}
-        {summaryResult.error ? (
-          <IntakeExecutionError
-            error={summaryResult.error}
-            retry={() => refreshSummary(intakeNetwork)}
-          />
+        {summaryError ? (
+          <IntakeExecutionError error={summaryError} retry={refreshSummary} />
         ) : null}
         {discardError ? (
           <IntakeExecutionError error={discardError} retry={refreshDiscard} />

@@ -17182,6 +17182,7 @@ const tr: LocaleDictionary = {
   "intake.archive.notMoved": "Taşınmadı",
   "intake.archive.diverged": "Dışarıdan değiştirildi",
   "intake.archive.execution": "Yürütmeyi görüntüle",
+  "intake.archive.executionTitle": "Yürütme",
   "intake.archive.history": "Yürütme geçmişi",
   "intake.archive.originalRun": "İlk yürütme",
   "intake.archive.results": "Dosya sonuçları",
@@ -17211,6 +17212,7 @@ const tr: LocaleDictionary = {
     "Örneklenen {{total}} dosyadan {{matched}} tanesi eşleşti.",
   "intake.archive.setupRequired":
     "Ayrılan dosyalar klasörünü kontrol edin ve kitaplık klasörlerini doğrulayın.",
+  "intake.archive.statusItems": "Duruma göre öğeler, klasörler dahil",
   "intake.archive.skippedHelp":
     "Bu dosya, hiçbir taşıma isteği gönderilmeden atlandı.",
   "intake.archive.undoHelp":

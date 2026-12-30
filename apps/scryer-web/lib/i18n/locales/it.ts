@@ -17704,6 +17704,7 @@ const it: LocaleDictionary = {
   "intake.archive.notMoved": "Non spostato",
   "intake.archive.diverged": "Modificato esternamente",
   "intake.archive.execution": "Visualizza esecuzione",
+  "intake.archive.executionTitle": "Esecuzione",
   "intake.archive.history": "Cronologia delle esecuzioni",
   "intake.archive.originalRun": "Esecuzione originale",
   "intake.archive.results": "Risultati per file",
@@ -17733,6 +17734,7 @@ const it: LocaleDictionary = {
     "{{matched}} file su {{total}} del campione corrispondono.",
   "intake.archive.setupRequired":
     "Controlla la cartella degli scarti e verifica le cartelle della libreria.",
+  "intake.archive.statusItems": "Elementi per stato, cartelle incluse",
   "intake.archive.skippedHelp":
     "Il file è stato saltato prima dell’invio di qualsiasi richiesta di spostamento.",
   "intake.archive.undoHelp":

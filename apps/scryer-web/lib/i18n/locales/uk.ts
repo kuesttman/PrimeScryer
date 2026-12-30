@@ -17490,6 +17490,7 @@ const uk: LocaleDictionary = {
   "intake.archive.notMoved": "Не переміщено",
   "intake.archive.diverged": "Змінено ззовні",
   "intake.archive.execution": "Переглянути виконання",
+  "intake.archive.executionTitle": "Виконання",
   "intake.archive.history": "Історія виконань",
   "intake.archive.originalRun": "Початкове виконання",
   "intake.archive.results": "Результати для файлів",
@@ -17517,6 +17518,7 @@ const uk: LocaleDictionary = {
   "intake.archive.sample": "Збіглися {{matched}} з {{total}} файлів вибірки.",
   "intake.archive.setupRequired":
     "Перевірте теку відкладених файлів і підтвердьте теки бібліотеки.",
+  "intake.archive.statusItems": "Елементи за станом, включно з папками",
   "intake.archive.skippedHelp":
     "Цей файл пропущено до надсилання запиту на переміщення.",
   "intake.archive.undoHelp":

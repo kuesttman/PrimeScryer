@@ -17599,6 +17599,7 @@ const pl: LocaleDictionary = {
   "intake.archive.notMoved": "Nie przeniesiono",
   "intake.archive.diverged": "Zmieniono z zewnątrz",
   "intake.archive.execution": "Wyświetl wykonanie",
+  "intake.archive.executionTitle": "Wykonanie",
   "intake.archive.history": "Historia wykonań",
   "intake.archive.originalRun": "Pierwotne wykonanie",
   "intake.archive.results": "Wyniki według pliku",
@@ -17627,6 +17628,8 @@ const pl: LocaleDictionary = {
     "Zgodnych jest {{matched}} z {{total}} plików w próbce.",
   "intake.archive.setupRequired":
     "Sprawdź folder odrzuconych plików i zweryfikuj foldery biblioteki.",
+  "intake.archive.statusItems":
+    "Pozycje według stanu, z uwzględnieniem folderów",
   "intake.archive.skippedHelp":
     "Pominięto plik przed wysłaniem jakiegokolwiek żądania przeniesienia.",
   "intake.archive.undoHelp":

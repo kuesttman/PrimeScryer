@@ -25,10 +25,20 @@ export type DrivePlace = { id: string; name: string };
 type DriveFolderPickerDialogProps = {
   /** Where to start: empty for the list of shared drives. */
   initialPath: DrivePlace[];
-  scope?: { driveId: string; title: string; description: string };
+  scope?: {
+    driveId: string;
+    title: string;
+    description: string;
+    withinFolderId?: string;
+  };
   saving: boolean;
   error: string | null;
-  onChoose: (driveId: string, folderId: string, name: string) => void;
+  onChoose: (
+    driveId: string,
+    folderId: string,
+    name: string,
+    folderPath: string | null,
+  ) => void;
   onRevoked: () => void;
   onClose: () => void;
 };
@@ -175,6 +185,10 @@ export function DriveFolderPickerDialog({
   const t = useTranslate();
   const [path, setPath] = React.useState(initialPath);
   const current = path.at(-1) ?? null;
+  const withinFolderId = scope?.withinFolderId;
+  const canChoose =
+    current !== null &&
+    (!withinFolderId || path.some((place) => place.id === withinFolderId));
   const [navigated, setNavigated] = React.useState(false);
   // What opened the picker, to give the focus back to it on close.
   const [opener] = React.useState(() => document.activeElement);
@@ -282,13 +296,28 @@ export function DriveFolderPickerDialog({
             id="settings-drive-picker-choose"
             type="button"
             className="h-auto max-w-full whitespace-normal"
-            disabled={current === null || saving}
-            onClick={() =>
-              current &&
-              onChoose(scope?.driveId ?? path[0].id, current.id, current.name)
-            }
+            disabled={!canChoose || saving}
+            onClick={() => {
+              if (!current || !canChoose) return;
+              const parts = path.slice(1).map((place) => place.name);
+              const folderPath = parts.join("/");
+              onChoose(
+                scope?.driveId ?? path[0].id,
+                current.id,
+                current.name,
+                parts.every(
+                  (name) =>
+                    name &&
+                    !/[/\p{Cc}]/u.test(name) &&
+                    name !== "." &&
+                    name !== "..",
+                ) && new TextEncoder().encode(folderPath).length <= 4096
+                  ? folderPath
+                  : null,
+              );
+            }}
           >
-            {current
+            {current && canChoose
               ? t("drive.picker.choose", { folder: current.name })
               : t("drive.picker.chooseNone")}
           </Button>

@@ -17793,6 +17793,7 @@ const ro: LocaleDictionary = {
   "intake.archive.notMoved": "Nemutat",
   "intake.archive.diverged": "Modificat din exterior",
   "intake.archive.execution": "Vezi execuția",
+  "intake.archive.executionTitle": "Execuție",
   "intake.archive.history": "Istoricul execuțiilor",
   "intake.archive.originalRun": "Execuția inițială",
   "intake.archive.results": "Rezultate pentru fișiere",
@@ -17823,6 +17824,7 @@ const ro: LocaleDictionary = {
     "S-au potrivit {{matched}} din {{total}} fișiere din eșantion.",
   "intake.archive.setupRequired":
     "Controlează dosarul pentru fișiere puse deoparte și verifică dosarele bibliotecii.",
+  "intake.archive.statusItems": "Elemente după stare, inclusiv dosarele",
   "intake.archive.skippedHelp":
     "Fișierul a fost omis înainte de trimiterea vreunei cereri de mutare.",
   "intake.archive.undoHelp":

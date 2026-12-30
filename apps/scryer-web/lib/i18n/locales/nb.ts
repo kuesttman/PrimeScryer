@@ -17485,6 +17485,7 @@ const nb: LocaleDictionary = {
   "intake.archive.notMoved": "Ikke flyttet",
   "intake.archive.diverged": "Endret utenfra",
   "intake.archive.execution": "Vis kjøring",
+  "intake.archive.executionTitle": "Kjøring",
   "intake.archive.history": "Kjøringshistorikk",
   "intake.archive.originalRun": "Opprinnelig kjøring",
   "intake.archive.results": "Resultater per fil",
@@ -17513,6 +17514,7 @@ const nb: LocaleDictionary = {
     "{{matched}} av {{total}} filer i utvalget stemte overens.",
   "intake.archive.setupRequired":
     "Kontroller mappen for utsorterte filer og bekreft bibliotekmappene.",
+  "intake.archive.statusItems": "Elementer etter status, inkludert mapper",
   "intake.archive.skippedHelp":
     "Filen ble hoppet over før noen flytting ble sendt.",
   "intake.archive.undoHelp":

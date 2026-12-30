@@ -17760,6 +17760,7 @@ const es: LocaleDictionary = {
   "intake.archive.notMoved": "Sin mover",
   "intake.archive.diverged": "Modificado externamente",
   "intake.archive.execution": "Ver ejecución",
+  "intake.archive.executionTitle": "Ejecución",
   "intake.archive.history": "Historial de ejecuciones",
   "intake.archive.originalRun": "Ejecución original",
   "intake.archive.results": "Resultados por archivo",
@@ -17789,6 +17790,7 @@ const es: LocaleDictionary = {
     "Coincidieron {{matched}} de {{total}} archivos de la muestra.",
   "intake.archive.setupRequired":
     "Comprueba la carpeta de descartados y verifica las carpetas de la biblioteca.",
+  "intake.archive.statusItems": "Elementos por estado, incluidas las carpetas",
   "intake.archive.skippedHelp":
     "Este archivo se omitió antes de solicitar su traslado.",
   "intake.archive.undoHelp":

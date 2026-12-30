@@ -17505,6 +17505,7 @@ const sv: LocaleDictionary = {
   "intake.archive.notMoved": "Inte flyttad",
   "intake.archive.diverged": "Ändrad externt",
   "intake.archive.execution": "Visa körning",
+  "intake.archive.executionTitle": "Körning",
   "intake.archive.history": "Körningshistorik",
   "intake.archive.originalRun": "Ursprunglig körning",
   "intake.archive.results": "Resultat per fil",
@@ -17533,6 +17534,7 @@ const sv: LocaleDictionary = {
     "{{matched}} av {{total}} filer i stickprovet stämde överens.",
   "intake.archive.setupRequired":
     "Kontrollera mappen för bortvalda filer och verifiera biblioteksmapparna.",
+  "intake.archive.statusItems": "Objekt efter status, inklusive mappar",
   "intake.archive.skippedHelp":
     "Filen hoppades över innan någon flytt begärdes.",
   "intake.archive.undoHelp":

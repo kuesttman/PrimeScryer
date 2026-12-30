@@ -188,6 +188,8 @@ pub struct Locations {
     pub source_drive_name: Option<String>,
     /// Name of the intake folder recorded on the retained batch.
     pub source_folder_name: Option<String>,
+    /// Drive-relative display path of the intake folder, when known.
+    pub source_folder_path: Option<String>,
     /// Drive-relative discard path frozen in the approval.
     pub discard_path: Option<String>,
 }

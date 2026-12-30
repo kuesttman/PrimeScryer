@@ -17620,6 +17620,7 @@ const ru: LocaleDictionary = {
   "intake.archive.notMoved": "Не перемещено",
   "intake.archive.diverged": "Изменено извне",
   "intake.archive.execution": "Просмотреть выполнение",
+  "intake.archive.executionTitle": "Выполнение",
   "intake.archive.history": "История выполнения",
   "intake.archive.originalRun": "Исходное выполнение",
   "intake.archive.results": "Результаты по файлам",
@@ -17648,6 +17649,7 @@ const ru: LocaleDictionary = {
   "intake.archive.sample": "Совпало {{matched}} из {{total}} файлов выборки.",
   "intake.archive.setupRequired":
     "Проверьте папку отбракованных файлов и подтвердите папки библиотеки.",
+  "intake.archive.statusItems": "Элементы по состояниям, включая папки",
   "intake.archive.skippedHelp":
     "Файл пропущен до отправки запроса на перемещение.",
   "intake.archive.undoHelp":
