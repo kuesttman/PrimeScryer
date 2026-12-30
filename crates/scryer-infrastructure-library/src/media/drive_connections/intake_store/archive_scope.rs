@@ -13,38 +13,65 @@ use scryer_application::intake::execution_review::Proof;
 
 use super::*;
 
-const LIVE_SPARSE_COUNT: &str = "(
-    SELECT COUNT(*) FROM (
-        SELECT 1 FROM media_files m
-        WHERE m.file_path >= rtrim(r.path, '/') || '/'
-          AND m.file_path < rtrim(r.path, '/') || '0'
-        LIMIT 2
-    ) AS bounded_sparse_sample
-)";
+/// The files under a library root, as a range the path index can serve.
+///
+/// A Postgres language collation can ignore punctuation, so `/lib/A` may sort
+/// after `/lib0` and the upper bound would hide files. The constant comparison
+/// drops that bound there, and the exact prefix keeps the result the same.
+fn under_root_sql(postgres: bool, lower: &str, upper: &str, prefix: &str) -> String {
+    if postgres {
+        format!(
+            "file_path >= {lower} AND ('/a' >= '0' OR file_path < {upper})
+             AND starts_with(file_path, {prefix})"
+        )
+    } else {
+        format!("file_path >= {lower} AND file_path < {upper}")
+    }
+}
+
+fn live_sparse_count(postgres: bool) -> String {
+    let lower = "rtrim(r.path, '/') || '/'";
+    let files = under_root_sql(postgres, lower, "rtrim(r.path, '/') || '0'", lower);
+    format!(
+        "(SELECT COUNT(*) FROM (
+            SELECT 1 FROM media_files WHERE {files} LIMIT 2
+        ) AS bounded_sparse_sample)"
+    )
+}
+
 const OUTSIDE_FILE_CURRENT: &str = "(b.outside_file_path IS NULL OR EXISTS (
     SELECT 1 FROM media_files m
     WHERE m.file_path = b.outside_file_path AND m.size_bytes = b.outside_file_size
 ))";
 
-fn root_columns() -> String {
+fn is_postgres(exec: &SqlExec<'_, '_>) -> bool {
+    matches!(
+        exec,
+        SqlExec::Target(SqlTarget::Postgres(_)) | SqlExec::Tx(SqlTx::Postgres(_))
+    )
+}
+
+fn root_columns(postgres: bool) -> String {
+    let live_sparse_count = live_sparse_count(postgres);
     format!(
         "r.id, r.library_id, r.path,
         b.version, b.folder_id, b.verified, b.scope_id, b.account_id, b.credential_revision,
         b.root_revision, b.proof_id, b.folder_proof, b.sparse_file_count, b.matched_sample_count,
-        CASE WHEN b.sparse_file_count IS NOT NULL THEN {LIVE_SPARSE_COUNT}
+        CASE WHEN b.sparse_file_count IS NOT NULL THEN {live_sparse_count}
              ELSE NULL END AS live_sparse_file_count,
         CASE WHEN {OUTSIDE_FILE_CURRENT} THEN 1 ELSE 0 END AS outside_file_current"
     )
 }
 
-pub(super) fn binding_summary_sql() -> String {
+pub(super) fn binding_summary_sql(postgres: bool) -> String {
+    let live_sparse_count = live_sparse_count(postgres);
     // The root identity is written together with its fingerprint. Compare the
     // identity directly so SQL can evaluate the same evidence as binding().
     format!("SELECT COUNT(*) AS total, COUNT(CASE
         WHEN b.verified = 1 AND b.scope_id = {{}} AND b.account_id = {{}}
          AND b.credential_revision = {{}} AND b.root_library_id = r.library_id AND b.root_path = r.path
          AND CASE WHEN b.sparse_file_count IS NOT NULL
-                  THEN b.sparse_file_count = {LIVE_SPARSE_COUNT} AND {OUTSIDE_FILE_CURRENT}
+                  THEN b.sparse_file_count = {live_sparse_count} AND {OUTSIDE_FILE_CURRENT}
                   ELSE 1 = 1 END
         THEN 1 END) AS ready {ROOTS}")
 }
@@ -137,12 +164,10 @@ async fn page(
     after: &str,
     limit: i64,
 ) -> AppResult<Vec<SqlRow>> {
+    let columns = root_columns(is_postgres(&exec));
     SqlRuntime::fetch_all(
         exec,
-        &format!(
-            "SELECT {} {ROOTS} WHERE r.id > {{}} ORDER BY r.id LIMIT {{}}",
-            root_columns()
-        ),
+        &format!("SELECT {columns} {ROOTS} WHERE r.id > {{}} ORDER BY r.id LIMIT {{}}"),
         &[
             text(&drive.inventory.source.drive_id),
             text(after),
@@ -211,9 +236,10 @@ async fn one(
     drive: &ArchiveDrive,
     root: &str,
 ) -> AppResult<LibraryDriveBinding> {
+    let columns = root_columns(is_postgres(&exec));
     let row = SqlRuntime::fetch_optional(
         exec,
-        &format!("SELECT {} {ROOTS} WHERE r.id = {{}}", root_columns()),
+        &format!("SELECT {columns} {ROOTS} WHERE r.id = {{}}"),
         &[text(&drive.inventory.source.drive_id), text(root)],
     )
     .await?
@@ -284,7 +310,7 @@ impl ArchiveRepository for IntakeStore {
     async fn binding_summary(&self, drive: &ArchiveDrive) -> AppResult<LibraryDriveBindingSummary> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            &binding_summary_sql(),
+            &binding_summary_sql(matches!(self.datastore, StoreDatastore::Postgres { .. })),
             &[
                 text(&drive.scope_id),
                 text(&drive.inventory.account_id),

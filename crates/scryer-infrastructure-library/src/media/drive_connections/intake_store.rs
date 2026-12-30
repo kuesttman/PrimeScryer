@@ -16,7 +16,9 @@ use scryer_application::intake::{
 };
 use scryer_application::{AppError, AppResult};
 
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
+use crate::queries::sql_runtime::{
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx, StoreDatastore,
+};
 
 const BATCH: &str = "id, state, revision, observed, summary, reason, expires_at";
 const SCANNING: &str = "state = 'SCANNING'";
