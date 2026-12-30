@@ -16945,6 +16945,18 @@ const ja: LocaleDictionary = {
     "画像ホストはこのアートワークを提供しなくなりました。別のものを選択してください。",
   "titleArtwork.refusal.fetchFailed":
     "現在このアートワークを取得できません。何も変更されていません。しばらくしてからもう一度お試しください。",
+  "catalogSources.accounts.check": "アカウントを確認",
+  "catalogSources.accounts.checkedAt": "最終確認 {{date}}",
+  "catalogSources.accounts.blocked": "ブロック中",
+  "catalogSources.accounts.noExpiration": "有効期限なし",
+  "catalogSources.accounts.differs": "設定値と異なります",
+  "catalogSources.accounts.useProvider": "プロバイダーの値を使用",
+  "catalogSources.accounts.expiringSoon":
+    "3日以内に期限が切れるアカウントがあります",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "このアドレスではXtreamアカウントを確認できません。",
+  "catalogSources.refusal.accountResponseInvalid":
+    "プロバイダーから無効なアカウント情報が返されました。",
   "catalogSources.accounts.required": "アカウントを1件以上追加してください。",
   "catalogSources.accounts.disabled": "無効",
   "catalogSources.accounts.title": "アカウント",

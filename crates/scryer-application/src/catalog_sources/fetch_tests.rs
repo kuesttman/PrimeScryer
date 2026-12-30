@@ -947,3 +947,72 @@ async fn a_large_upload_comes_in_bounded_chunks_and_ends() {
     let mut empty = UploadedListBody::new(Arc::new(Vec::<u8>::new()));
     assert_eq!(empty.next_chunk().await.expect("in memory"), None);
 }
+
+#[tokio::test]
+async fn player_api_uses_the_playlist_guard_and_never_returns_provider_text() {
+    use super::super::account_check::{player_url, read_info};
+    use super::super::accounts::ProviderStatus;
+    use wiremock::matchers::query_param;
+
+    tokio::time::timeout(BOUND, async {
+        let server = MockServer::start().await;
+        let fetcher = fetcher_for(&[port_of(&server)], FetchLimits::default());
+        let responses = [
+            (ResponseTemplate::new(500), refusal::FETCH_FAILED),
+            (ResponseTemplate::new(429), refusal::FETCH_FAILED),
+            (ResponseTemplate::new(200).set_body_string(r#"{"user_info":{"auth":1}}"#),
+                refusal::ACCOUNT_RESPONSE_INVALID),
+            (ResponseTemplate::new(200).set_body_string(r#"{"user_info":{"auth":1,"exp_date":"bad"}}"#),
+                refusal::ACCOUNT_RESPONSE_INVALID),
+            (ResponseTemplate::new(200).set_body_string("<html>fixture-secret</html>"),
+                refusal::ACCOUNT_RESPONSE_INVALID),
+            (ResponseTemplate::new(200).set_body_bytes(vec![b' '; 256 * 1024 + 1]),
+                refusal::BODY_TOO_LARGE),
+            (ResponseTemplate::new(302).insert_header("Location", "http://10.0.0.1/private"),
+                refusal::REDIRECT_INVALID),
+        ];
+        for (index, (response, reason)) in responses.into_iter().enumerate() {
+            let playlist = url(&format!(
+                "{}/{index}/get.php?type=m3u_plus&username=fixture%2Buser&password=fixture-secret",
+                server.uri()
+            ));
+            let api = player_url(&playlist).unwrap();
+            Mock::given(method("GET"))
+                .and(path(format!("/{index}/player_api.php")))
+                .and(query_param("username", "fixture+user"))
+                .and(query_param("password", "fixture-secret"))
+                .respond_with(response)
+                .mount(&server)
+                .await;
+            let error = read_info(&fetcher, &api).await.unwrap_err();
+            assert_eq!(error.reason(), reason);
+            let printed = format!("{api:?} {error:?} {error}");
+            assert!(!printed.contains("fixture"));
+        }
+        for (index, (info, status, expiry)) in [
+            (r#"{"auth":true,"status":"Active","exp_date":1893456000,"max_connections":3,"active_cons":"0"}"#,
+             ProviderStatus::Active, Some(1_893_456_000)),
+            (r#"{"auth":"1","status":"Banned","exp_date":null}"#, ProviderStatus::Blocked, None),
+            (r#"{"auth":1,"status":"Expired","exp_date":""}"#, ProviderStatus::Expired, None),
+            (r#"{"auth":1,"status":"Active","exp_date":"0"}"#, ProviderStatus::Active, None),
+            (r#"{"auth":0}"#, ProviderStatus::Blocked, None),
+            (r#"{"auth":1,"status":"fixture-secret"}"#, ProviderStatus::Unknown, None),
+        ].into_iter().enumerate() {
+            let api = player_url(&url(&format!(
+                "{}/ok/{index}/get.php?username=x&password=y", server.uri()
+            ))).unwrap();
+            Mock::given(path(format!("/ok/{index}/player_api.php")))
+                .respond_with(ResponseTemplate::new(200).set_body_string(
+                    format!(r#"{{"user_info":{info},"server_info":"fixture-secret"}}"#)
+                )).mount(&server).await;
+            let result = read_info(&fetcher, &api).await.unwrap();
+            assert_eq!(result.status, status);
+            assert_eq!(result.expires_at.map(|at| at.timestamp()), expiry);
+            assert!(!format!("{result:?}").contains("fixture-secret"));
+        }
+        assert_eq!(
+            player_url(&url("https://fixture.invalid/list.m3u")).unwrap_err().reason(),
+            refusal::ACCOUNT_CHECK_UNSUPPORTED
+        );
+    }).await.unwrap();
+}

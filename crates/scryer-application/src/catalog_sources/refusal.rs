@@ -252,6 +252,12 @@ pub const ACCOUNT_PROVIDER_LIMIT: &str = "CATALOG_SOURCE_ACCOUNT_PROVIDER_LIMIT"
 /// The account expired during a download attempt.
 pub const ACCOUNT_EXPIRED: &str = "CATALOG_SOURCE_ACCOUNT_EXPIRED";
 
+/// The stored address is not a credentialed Xtream playlist.
+pub const ACCOUNT_CHECK_UNSUPPORTED: &str = "CATALOG_SOURCE_ACCOUNT_CHECK_UNSUPPORTED";
+
+/// The provider did not return usable account information.
+pub const ACCOUNT_RESPONSE_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_RESPONSE_INVALID";
+
 /// Every reason the area can name. Clients key translations on these, so
 /// adding, renaming, or removing one must be deliberate.
 pub const ALL: &[&str] = &[
@@ -264,6 +270,8 @@ pub const ALL: &[&str] = &[
     ACCOUNT_AUTH_REFUSED,
     ACCOUNT_PROVIDER_LIMIT,
     ACCOUNT_EXPIRED,
+    ACCOUNT_CHECK_UNSUPPORTED,
+    ACCOUNT_RESPONSE_INVALID,
     NAME_REQUIRED,
     NAME_INVALID,
     NAME_TAKEN,
@@ -529,6 +537,8 @@ pub fn describe(reason: &str) -> &'static str {
         ACCOUNT_AUTH_REFUSED => "The provider refused this account’s credentials.",
         ACCOUNT_PROVIDER_LIMIT => "The provider limited this account’s connections.",
         ACCOUNT_EXPIRED => "The account expired during the download.",
+        ACCOUNT_CHECK_UNSUPPORTED => "This address does not support Xtream account checks.",
+        ACCOUNT_RESPONSE_INVALID => "The provider returned invalid account information.",
         NAME_REQUIRED => "the catalog source needs a name",
         NAME_INVALID => "the catalog source name is too long or contains a control character",
         NAME_TAKEN => "another catalog source already has this name",

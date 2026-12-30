@@ -226,11 +226,6 @@ export function CatalogSourcesSection({
                             t("catalogSources.accounts.activeCount", {
                               count: summary.active,
                             }),
-                            summary.expired > 0
-                              ? t("catalogSources.accounts.expiredCount", {
-                                  count: summary.expired,
-                                })
-                              : null,
                             t("catalogSources.accounts.inUse", {
                               used: summary.inUse,
                               capacity: summary.capacity,
@@ -239,6 +234,18 @@ export function CatalogSourcesSection({
                             .filter(Boolean)
                             .join(" · ")}
                         </div>
+                      ) : null}
+                      {summary && summary.expired > 0 ? (
+                        <Badge tone="negative" className="whitespace-normal">
+                          {t("catalogSources.accounts.expiredCount", {
+                            count: summary.expired,
+                          })}
+                        </Badge>
+                      ) : null}
+                      {summary && summary.expiring > 0 ? (
+                        <Badge tone="warning" className="whitespace-normal">
+                          {t("catalogSources.accounts.expiringSoon")}
+                        </Badge>
                       ) : null}
                       {source.origin === "URL" && !archived ? (
                         <div>

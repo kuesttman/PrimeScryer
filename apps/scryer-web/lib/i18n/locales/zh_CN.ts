@@ -15262,6 +15262,16 @@ const zh_CN: LocaleDictionary = {
     "图片服务器已不再提供此图片。请选择其他图片。",
   "titleArtwork.refusal.fetchFailed":
     "暂时无法获取此图片。未做任何更改，请稍后重试。",
+  "catalogSources.accounts.check": "验证账号",
+  "catalogSources.accounts.checkedAt": "上次验证时间 {{date}}",
+  "catalogSources.accounts.blocked": "已封禁",
+  "catalogSources.accounts.noExpiration": "无到期日期",
+  "catalogSources.accounts.differs": "与设置值不同",
+  "catalogSources.accounts.useProvider": "使用服务商的值",
+  "catalogSources.accounts.expiringSoon": "有账号将在 3 天内到期",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "此地址不支持验证 Xtream 账号。",
+  "catalogSources.refusal.accountResponseInvalid": "服务商返回的账号信息无效。",
   "catalogSources.accounts.required": "请至少添加一个账号。",
   "catalogSources.accounts.disabled": "已停用",
   "catalogSources.accounts.title": "账号",

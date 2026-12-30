@@ -471,6 +471,13 @@ pub trait CatalogSourceRepository: Send + Sync {
     /// Accounts grouped by source and ordered by position, in one read.
     async fn source_accounts(&self, source_ids: &[String]) -> AppResult<Vec<CatalogSourceAccount>>;
 
+    /// Apply a bounded batch to matching URL revisions and return the current accounts.
+    async fn record_account_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<super::accounts::AccountCheck>,
+    ) -> AppResult<Vec<CatalogSourceAccount>>;
+
     /// Replaces the ordered account set if the source name and revision
     /// still match the values used to validate the account settings.
     async fn write_source_accounts(

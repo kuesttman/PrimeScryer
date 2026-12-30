@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::catalog_sources::accounts::CatalogSourceAccount;
+use scryer_application::catalog_sources::accounts::{AccountCheck, CatalogSourceAccount};
 use scryer_application::catalog_sources::domain::{MAX_SOURCES, check_id};
 use scryer_application::catalog_sources::ports::{
     CatalogSourceEdit, CatalogSourceRepository, MAX_DUE_SOURCES, NewCatalogSource, SourceUrlChange,
@@ -238,6 +238,49 @@ impl CatalogSourceRepository for CatalogSourceStore {
 
     async fn source_accounts(&self, source_ids: &[String]) -> AppResult<Vec<CatalogSourceAccount>> {
         read_accounts(self.datastore.read_exec(), source_ids).await
+    }
+
+    async fn record_account_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<AccountCheck>,
+    ) -> AppResult<Vec<CatalogSourceAccount>> {
+        let source_id = source_id.to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "catalog_account_checks", move |tx| {
+            let source_id = source_id.clone();
+            let checks = checks.clone();
+            Box::pin(async move {
+                let row = lock_source(tx, &source_id, "archived_at, enabled, next_sync_at")
+                    .await?
+                    .ok_or_else(source_missing)?;
+                if row.opt_timestamp("archived_at")?.is_some() {
+                    return Err(CatalogRefusal::new(refusal::ARCHIVED).into_app_error());
+                }
+                super::accounts::apply_checks(tx, &source_id, &checks).await?;
+                let accounts = super::accounts::accounts_in_tx(tx, &source_id).await?;
+                // A successful manual check can resume a paused source.
+                if narrow_int(&row, "enabled")? != 0
+                    && row.opt_timestamp("next_sync_at")?.is_none()
+                    && let [check] = checks.as_slice()
+                    && check.result.is_ok()
+                    && accounts.iter().any(|account| {
+                        account.id == check.id
+                            && account.url_revision == check.url_revision
+                            && account.eligible_at(check.checked_at)
+                    })
+                {
+                    let stamp = time_arg(is_postgres_tx(tx), check.checked_at);
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_catalog_sources SET next_sync_at = {} WHERE id = {}",
+                        &[stamp, SqlArg::Text(source_id)],
+                    )
+                    .await?;
+                }
+                Ok(accounts)
+            })
+        })
+        .await
     }
 
     async fn write_source_accounts(

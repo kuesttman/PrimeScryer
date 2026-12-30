@@ -17129,6 +17129,17 @@ const pt_BR: LocaleDictionary = {
     "O servidor de imagens não fornece mais essa imagem. Escolha outra.",
   "titleArtwork.refusal.fetchFailed":
     "Não foi possível buscar essa imagem agora. Nada foi alterado; tente novamente em instantes.",
+  "catalogSources.accounts.check": "Verificar conta",
+  "catalogSources.accounts.checkedAt": "Última verificação em {{date}}",
+  "catalogSources.accounts.blocked": "Bloqueada",
+  "catalogSources.accounts.noExpiration": "Sem data de vencimento",
+  "catalogSources.accounts.differs": "Difere do valor informado",
+  "catalogSources.accounts.useProvider": "Usar valor do provedor",
+  "catalogSources.accounts.expiringSoon": "Uma conta vence em até 3 dias",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Este endereço não permite verificar contas Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "O provedor retornou dados inválidos da conta.",
   "catalogSources.accounts.required": "Adicione pelo menos uma conta.",
   "catalogSources.accounts.disabled": "Desligada",
   "catalogSources.accounts.title": "Contas",

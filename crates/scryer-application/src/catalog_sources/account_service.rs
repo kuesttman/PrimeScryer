@@ -99,6 +99,7 @@ impl CatalogSourceService {
                             .map_err(CatalogRefusal::into_app_error)?,
                     );
                     account.url_revision += 1;
+                    account.provider = None;
                     account.checked_at = None;
                     account.check_reason = None;
                     if account
@@ -201,6 +202,7 @@ impl CatalogSourceService {
             connections: input.connections,
             enabled: input.enabled,
             position: position as i32,
+            provider: None,
             checked_at: None,
             check_reason: None,
             created_at: now,

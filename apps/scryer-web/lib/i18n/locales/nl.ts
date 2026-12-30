@@ -17032,6 +17032,17 @@ const nl: LocaleDictionary = {
     "De afbeeldingshost levert dit artwork niet meer. Kies een ander.",
   "titleArtwork.refusal.fetchFailed":
     "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
+  "catalogSources.accounts.check": "Account controleren",
+  "catalogSources.accounts.checkedAt": "Laatste controle op {{date}}",
+  "catalogSources.accounts.blocked": "Geblokkeerd",
+  "catalogSources.accounts.noExpiration": "Geen vervaldatum",
+  "catalogSources.accounts.differs": "Wijkt af van je instelling",
+  "catalogSources.accounts.useProvider": "Waarde van de aanbieder gebruiken",
+  "catalogSources.accounts.expiringSoon": "Een account verloopt binnen 3 dagen",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Dit adres ondersteunt geen controle van Xtream-accounts.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "De aanbieder heeft ongeldige accountgegevens teruggestuurd.",
   "catalogSources.accounts.required": "Voeg minstens één account toe.",
   "catalogSources.accounts.disabled": "Uitgeschakeld",
   "catalogSources.accounts.title": "Accounts",

@@ -598,7 +598,20 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                     && source.enabled
                     && source.url_revision == snapshot.url_revision;
                 let wait_for_account_change = schedule && reason == refusal::NO_ELIGIBLE_ACCOUNT;
-                let next_sync_at = if schedule && !wait_for_account_change {
+                let next_sync_at = if wait_for_account_change {
+                    // A provider suspension or expiry can be lifted without an
+                    // operator edit. Reuse the existing schedule for the next check.
+                    let earliest = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT MIN(checked_at) AS last_check FROM ps_catalog_source_accounts
+                         WHERE source_id = {} AND enabled = 1 AND url_encrypted IS NOT NULL
+                           AND provider_status IS NOT NULL
+                           AND (expires_origin IS NULL OR expires_origin <> 'manual' OR expires_at > {})",
+                        &[source_id.clone(), time_arg(postgres, now)],
+                    ).await?;
+                    earliest.map(|row| row.opt_timestamp("last_check")).transpose()?.flatten()
+                        .map(|at| add_seconds(at, 86_400)).transpose()?
+                } else if schedule {
                     let previous = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
                         PREVIOUS_STATUSES_SQL,

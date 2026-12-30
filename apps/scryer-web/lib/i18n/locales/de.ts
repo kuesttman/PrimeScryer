@@ -17183,6 +17183,18 @@ const de: LocaleDictionary = {
     "Der Bildserver liefert dieses Artwork nicht mehr aus. Wähle ein anderes.",
   "titleArtwork.refusal.fetchFailed":
     "Das Artwork konnte gerade nicht abgerufen werden. Nichts wurde geändert; versuche es gleich noch einmal.",
+  "catalogSources.accounts.check": "Konto prüfen",
+  "catalogSources.accounts.checkedAt": "Letzte Prüfung am {{date}}",
+  "catalogSources.accounts.blocked": "Gesperrt",
+  "catalogSources.accounts.noExpiration": "Kein Ablaufdatum",
+  "catalogSources.accounts.differs": "Weicht von deiner Einstellung ab",
+  "catalogSources.accounts.useProvider": "Wert des Anbieters übernehmen",
+  "catalogSources.accounts.expiringSoon":
+    "Ein Konto läuft innerhalb von 3 Tagen ab",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Diese Adresse unterstützt keine Prüfung von Xtream-Konten.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Der Anbieter hat ungültige Kontodaten zurückgegeben.",
   "catalogSources.accounts.required": "Füge mindestens ein Konto hinzu.",
   "catalogSources.accounts.disabled": "Deaktiviert",
   "catalogSources.accounts.title": "Konten",

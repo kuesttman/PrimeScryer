@@ -2501,6 +2501,22 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
     }
 
+    async fn reserve_catalog_playlist(
+        &self,
+        source_id: &str,
+        limit: usize,
+        accounts: &[scryer_application::catalog_sources::offer_downloads::CatalogTransferAccount],
+    ) -> AppResult<Option<scryer_application::catalog_sources::offer_downloads::CatalogPlaylistSlot>>
+    {
+        match &self.catalog_offer_links {
+            Some(links) => links
+                .reserve_playlist(source_id, limit, accounts)
+                .await
+                .map(Some),
+            None => Ok(None),
+        }
+    }
+
     fn catalog_account_transfer_status(
         &self,
         source_ids: &[String],

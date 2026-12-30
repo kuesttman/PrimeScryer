@@ -156,6 +156,7 @@ test("the summary counts active nonexpired accounts and their slots, plus every 
     total: 5,
     active: 2,
     expired: 1,
+    expiring: 3,
     inUse: 3,
     capacity: 8,
   });
@@ -312,4 +313,51 @@ test("a write that breaks keeps the accounts already saved and is not replayed",
   assert.equal(result.changed, true);
   assert.equal(result.rows[0].saved?.id, "saved-a");
   assert.equal(result.rows[1].uncertain, true);
+});
+
+test("provider limits constrain capacity and blocked or expired accounts cannot be active", () => {
+  const account = { ...saved, providerConnections: 1, expiresAt: null };
+  assert.equal(accountSummary([account], now).capacity, 1);
+  assert.equal(
+    accountSummary([{ ...account, providerConnections: 9 }], now).capacity,
+    2,
+  );
+  assert.equal(
+    accountStatus({ ...account, providerStatus: "BLOCKED" }, now).state,
+    "blocked",
+  );
+  assert.equal(
+    accountSummary([{ ...account, providerStatus: "EXPIRED" }], now).expired,
+    1,
+  );
+});
+
+test("provider expiration warns at three days without becoming a manual override", () => {
+  const account = {
+    ...saved,
+    expiresAt: "2030-01-05T12:00:00Z",
+    expiresOrigin: "PROVIDER" as const,
+    providerExpiresAt: "2030-01-05T12:00:00Z",
+  };
+  assert.equal(accountSummary([account], now).expiring, 1);
+  assert.equal(accountSummary([account], now - 1).expiring, 0);
+  const row = draftFromAccount(account);
+  assert.equal(row.expiresLocal, "");
+  assert.deepEqual(accountChange(row), { kind: "unchanged" });
+});
+
+test("using the provider date clears only the manual override and keeps the configured limit", () => {
+  const manual = draftFromAccount({
+    ...saved,
+    expiresOrigin: "MANUAL",
+    providerExpiresAt: "2030-02-05T12:00:00Z",
+    providerConnections: 1,
+  });
+  const change = accountChange({ ...manual, expiresLocal: "" });
+  assert.equal(change.kind, "update");
+  if (change.kind === "update") {
+    assert.equal(change.input.expiresAt, null);
+    assert.equal(change.input.connections, saved.connections);
+    assert.equal(change.input.xtream, undefined);
+  }
 });

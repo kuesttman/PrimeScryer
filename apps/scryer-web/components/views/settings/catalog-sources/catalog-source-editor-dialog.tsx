@@ -45,6 +45,8 @@ type CatalogSourceEditorDialogProps = {
   error: string | null;
   onChange: (draft: CatalogSourceDraft) => void;
   onAccountsChange: (accounts: CatalogAccountDraft[]) => void;
+  checking: string | null;
+  onCheck: (accountId: string) => void;
   onRetryAccounts: () => void;
   onSubmit: () => void;
   onClose: () => void;
@@ -60,6 +62,8 @@ export function CatalogSourceEditorDialog({
   error,
   onChange,
   onAccountsChange,
+  checking,
+  onCheck,
   onRetryAccounts,
   onSubmit,
   onClose,
@@ -98,7 +102,7 @@ export function CatalogSourceEditorDialog({
   };
 
   const close = () => {
-    if (saving) return;
+    if (saving || checking) return;
     if (dirty) setConfirmation("discard");
     else onClose();
   };
@@ -192,7 +196,12 @@ export function CatalogSourceEditorDialog({
             id="settings-catalog-source-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!saving && !saveBlocked && (!isUrlSource || accounts)) {
+              if (
+                !saving &&
+                !checking &&
+                !saveBlocked &&
+                (!isUrlSource || accounts)
+              ) {
                 onSubmit();
               }
             }}
@@ -200,7 +209,10 @@ export function CatalogSourceEditorDialog({
             className="min-h-0 min-w-0 overflow-y-auto overscroll-contain px-1 pb-1"
             onFocusCapture={() => setNow(Date.now())}
           >
-            <fieldset disabled={saving} className="min-w-0 space-y-4">
+            <fieldset
+              disabled={saving || !!checking}
+              className="min-w-0 space-y-4"
+            >
               <div className="space-y-1.5">
                 <Label htmlFor="settings-catalog-source-name">
                   {t("label.name")}
@@ -239,7 +251,7 @@ export function CatalogSourceEditorDialog({
                     },
                   ]}
                   triggerClassName="min-h-11"
-                  disabled={saving}
+                  disabled={saving || !!checking}
                 />
               )}
 
@@ -315,6 +327,8 @@ export function CatalogSourceEditorDialog({
                       <>
                         {accounts.map((row) => (
                           <CatalogSourceAccountCard
+                            onCheck={onCheck}
+                            checking={checking === row.saved?.id}
                             key={row.key}
                             row={row}
                             now={now}
@@ -383,7 +397,7 @@ export function CatalogSourceEditorDialog({
             variant="outline"
             className="min-h-11 whitespace-normal"
             onClick={close}
-            disabled={saving}
+            disabled={saving || !!checking}
           >
             {t("label.cancel")}
           </Button>
@@ -393,7 +407,10 @@ export function CatalogSourceEditorDialog({
             form="settings-catalog-source-form"
             className="min-h-11 whitespace-normal"
             disabled={
-              saving || saveBlocked || (isUrlSource && accounts === null)
+              saving ||
+              !!checking ||
+              saveBlocked ||
+              (isUrlSource && accounts === null)
             }
           >
             {t(

@@ -30,6 +30,10 @@ import {
  * keeps the code alone and these translations never need the facts.
  */
 export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  CATALOG_SOURCE_ACCOUNT_CHECK_UNSUPPORTED:
+    "catalogSources.refusal.accountCheckUnsupported",
+  CATALOG_SOURCE_ACCOUNT_RESPONSE_INVALID:
+    "catalogSources.refusal.accountResponseInvalid",
   CATALOG_SOURCE_ACCOUNT_CONNECTIONS_INVALID:
     "catalogSources.refusal.accountConnectionsInvalid",
   CATALOG_SOURCE_ACCOUNT_INPUT_INVALID:

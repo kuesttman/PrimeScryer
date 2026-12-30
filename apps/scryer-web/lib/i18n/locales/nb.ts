@@ -16974,6 +16974,17 @@ const nb: LocaleDictionary = {
     "Bildeverten leverer ikke lenger dette bildet. Velg et annet.",
   "titleArtwork.refusal.fetchFailed":
     "Bildet kunne ikke hentes akkurat nå. Ingenting ble endret; prøv igjen om litt.",
+  "catalogSources.accounts.check": "Kontroller konto",
+  "catalogSources.accounts.checkedAt": "Sist kontrollert {{date}}",
+  "catalogSources.accounts.blocked": "Blokkert",
+  "catalogSources.accounts.noExpiration": "Ingen utløpsdato",
+  "catalogSources.accounts.differs": "Avviker fra innstillingen din",
+  "catalogSources.accounts.useProvider": "Bruk leverandørens verdi",
+  "catalogSources.accounts.expiringSoon": "En konto utløper innen 3 dager",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Denne adressen støtter ikke kontroll av Xtream-kontoer.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Leverandøren returnerte ugyldige kontoopplysninger.",
   "catalogSources.accounts.required": "Legg til minst én konto.",
   "catalogSources.accounts.disabled": "Deaktivert",
   "catalogSources.accounts.title": "Kontoer",

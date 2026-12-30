@@ -78,6 +78,14 @@ pub trait CatalogListFetcher: Send + Sync {
     /// Contacts the source and returns its body once a success status is
     /// answered. Every refusal names a code of the area.
     async fn open(&self, url: &SourceUrl) -> Result<Box<dyn CatalogListBody>, CatalogRefusal>;
+
+    /// The same egress policy with the smaller account response budget.
+    async fn open_check(
+        &self,
+        url: &SourceUrl,
+    ) -> Result<Box<dyn CatalogListBody>, CatalogRefusal> {
+        self.open(url).await
+    }
 }
 
 /// The body of a list, read chunk by chunk.
@@ -402,7 +410,27 @@ fn remaining(deadline: Instant) -> Result<Duration, CatalogRefusal> {
 #[async_trait]
 impl CatalogListFetcher for HttpCatalogListFetcher {
     async fn open(&self, url: &SourceUrl) -> Result<Box<dyn CatalogListBody>, CatalogRefusal> {
-        let deadline = Instant::now() + self.limits.total_timeout;
+        self.open_bounded(url, self.limits.max_body_bytes).await
+    }
+
+    async fn open_check(
+        &self,
+        url: &SourceUrl,
+    ) -> Result<Box<dyn CatalogListBody>, CatalogRefusal> {
+        self.open_bounded(url, super::account_check::CHECK_BYTES as u64)
+            .await
+    }
+}
+
+impl HttpCatalogListFetcher {
+    async fn open_bounded(
+        &self,
+        url: &SourceUrl,
+        max_bytes: u64,
+    ) -> Result<Box<dyn CatalogListBody>, CatalogRefusal> {
+        let mut limits = self.limits;
+        limits.max_body_bytes = limits.max_body_bytes.min(max_bytes);
+        let deadline = Instant::now() + limits.total_timeout;
         let mut current =
             scryer_outbound_http::validate_untrusted_public_http_url(url.expose_raw(), LABEL)
                 .map_err(|error| destination_refusal(&error, Hop::First))?;
@@ -455,14 +483,14 @@ impl CatalogListFetcher for HttpCatalogListFetcher {
             }
             if response
                 .content_length()
-                .is_some_and(|length| length > self.limits.max_body_bytes)
+                .is_some_and(|length| length > limits.max_body_bytes)
             {
                 return Err(CatalogRefusal::new(refusal::BODY_TOO_LARGE));
             }
             return Ok(Box::new(HttpListBody {
                 response,
                 read: 0,
-                limits: self.limits,
+                limits,
                 deadline,
             }));
         }

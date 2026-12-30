@@ -113,6 +113,7 @@ enum Reply {
 /// A fetcher that replays scripted replies; with none left, `default`.
 #[derive(Default)]
 struct ScriptedFetcher {
+    checks: Mutex<VecDeque<Reply>>,
     replies: Mutex<VecDeque<Reply>>,
     default: Mutex<Option<Vec<u8>>>,
     opened_urls: Mutex<Vec<String>>,
@@ -160,6 +161,20 @@ impl CatalogListBody for ScriptedBody {
 
 #[async_trait]
 impl CatalogListFetcher for ScriptedFetcher {
+    async fn open_check(
+        &self,
+        url: &SourceUrl,
+    ) -> Result<Box<dyn CatalogListBody>, CatalogRefusal> {
+        let reply = self
+            .checks
+            .lock()
+            .unwrap()
+            .pop_front()
+            .ok_or_else(|| CatalogRefusal::new(refusal::FETCH_FAILED))?;
+        self.replies.lock().unwrap().push_front(reply);
+        self.open(url).await
+    }
+
     async fn open(&self, url: &SourceUrl) -> Result<Box<dyn CatalogListBody>, CatalogRefusal> {
         self.opened_urls
             .lock()
@@ -273,6 +288,7 @@ pub(super) struct RecordingStore {
 }
 
 const WRITES: &[&str] = &[
+    "record_account_checks",
     "create_source",
     "edit_source",
     "archive_source",
@@ -377,6 +393,15 @@ impl CatalogSourceRepository for RecordingStore {
         source_ids: &[String],
     ) -> AppResult<Vec<scryer_application::catalog_sources::accounts::CatalogSourceAccount>> {
         self.inner.source_accounts(source_ids).await
+    }
+
+    async fn record_account_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<scryer_application::catalog_sources::accounts::AccountCheck>,
+    ) -> AppResult<Vec<scryer_application::catalog_sources::accounts::CatalogSourceAccount>> {
+        self.note("record_account_checks");
+        self.inner.record_account_checks(source_id, checks).await
     }
 
     async fn write_source_accounts(
@@ -955,6 +980,7 @@ on_both_engines!(
     account_edits_preserve_provider_expiration_and_refuse_a_stale_write,
     replacing_an_account_address_clears_only_provider_expiration,
     legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed,
+    provider_checks_respect_manual_settings_revision_and_deadline,
     sync_pauses_when_all_accounts_are_expired,
     source_accounts_accept_fifty_and_refuse_a_fifty_first,
     transfer_uses_the_next_account_at_the_expiration_boundary,
@@ -2108,6 +2134,10 @@ async fn http_sync_keeps_secrets_out_of_logs(harness: &Harness) {
             .await
             .expect("the sync runs");
         assert_eq!(activated(&good).0, 1, "the list came through the redirect");
+        let checked = runtime.sources.accounts(&ids).await.unwrap();
+        assert!(checked.iter().any(|account| account.source_id == ids[0]
+            && account.check_reason == Some(refusal::FETCH_FAILED)));
+        let _ = write!(seen, "{checked:?}");
         let _ = write!(seen, "{good:?}");
         let broken = runtime
             .sync
@@ -3345,6 +3375,95 @@ async fn legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_
         }
     }
     assert!(harness.store.source_accounts(ids).await.unwrap().is_empty());
+}
+
+async fn provider_checks_respect_manual_settings_revision_and_deadline(harness: &Harness) {
+    use scryer_application::catalog_sources::accounts::{AccountCheck, ProviderStatus};
+
+    bounded("provider check and address replacement", async {
+        let area = Area::new(harness).recovered().await;
+        let mut input = fixture_account("Fixture", &source_url(), Some(later(200_000)));
+        input.connections = 4;
+        let source = source_with_accounts(&area, vec![input]).await;
+        let ids = std::slice::from_ref(&source.id);
+        let now = area.clock.now();
+        let info = br#"{"user_info":{"auth":"1","status":"Active","max_connections":"2","active_cons":1,"exp_date":"1893456000"}}"#;
+        area.fetcher.checks.lock().unwrap().push_back(Reply::Body(chunked(info, 13)));
+        let result = area.sync(&source.id, films("Check", 2), false).await;
+        assert_eq!(activated(&result).1, 2);
+        let original = harness.store.source_accounts(ids).await.unwrap().remove(0);
+        assert_eq!(original.checked_at, Some(now));
+        assert_eq!(original.expiration.unwrap().origin, ExpirationOrigin::Manual);
+        assert_eq!(original.connections, 4);
+        assert_eq!(original.effective_connections(), 2);
+        let provider = original.provider.unwrap();
+        assert_eq!(provider.status, ProviderStatus::Active);
+        assert_eq!(provider.expires_at.unwrap().timestamp(), 1_893_456_000);
+        assert_eq!(provider.active, Some(1));
+        area.runtime.sources.configure_acquisition(&source.id, true, 5).await.unwrap();
+        let settings = harness.store.catalog_transfer_settings(&source.id).await.unwrap();
+        assert_eq!(settings.accounts[0].connections, 2);
+        assert_eq!(settings.accounts[0].expires_at, Some(later(200_000)));
+
+        *area.clock.0.lock().unwrap() = now + chrono::Duration::seconds(86_399);
+        area.store.clear();
+        let result = area.sync(&source.id, films("Check", 2), false).await;
+        assert_eq!(activated(&result).1, 2);
+        assert!(!area.store.calls().contains(&"record_account_checks"));
+        *area.clock.0.lock().unwrap() = now + chrono::Duration::hours(24);
+        area.fetcher.checks.lock().unwrap().push_back(Reply::Refuse(
+            CatalogRefusal::new(refusal::FETCH_FAILED).with_status(429),
+        ));
+        let result = area.sync(&source.id, films("Check", 2), false).await;
+        assert_eq!(activated(&result).1, 2);
+        let attempt = harness.store.source_accounts(ids).await.unwrap().remove(0);
+        assert_eq!(attempt.check_reason, Some(refusal::FETCH_FAILED));
+        assert_eq!(attempt.checked_at, Some(area.clock.now()));
+        assert_eq!(attempt.provider, original.provider);
+
+        area.fetcher.checks.lock().unwrap().push_back(Reply::Body(chunked(br#"{"user_info":{"auth":0}}"#, 16)));
+        area.runtime.sync.check_account(&source.id, &original.id).await.unwrap();
+        let blocked = harness.store.source_accounts(ids).await.unwrap().remove(0);
+        assert!(!blocked.eligible_at(area.clock.now()));
+        assert_eq!(blocked.provider.unwrap().status, ProviderStatus::Blocked);
+        assert!(harness.store.catalog_transfer_settings(&source.id).await.unwrap()
+            .accounts.is_empty());
+        let stopped = area.runtime.sync.run(
+            &source.id, SyncTrigger::Schedule, SyncInput::scheduled(),
+        ).await.unwrap();
+        assert_eq!(failed(&stopped), refusal::NO_ELIGIBLE_ACCOUNT);
+        let renewal = area.clock.now() + chrono::Duration::hours(24);
+        assert!(area.store.sources_due(renewal - chrono::Duration::seconds(1), 5)
+            .await.unwrap().is_empty());
+        assert_eq!(area.store.sources_due(renewal, 5).await.unwrap(), [source.id.clone()]);
+        *area.clock.0.lock().unwrap() = renewal;
+        area.fetcher.checks.lock().unwrap().push_back(Reply::Body(chunked(info, 13)));
+        let renewed = area.sync(&source.id, films("Check", 2), false).await;
+        assert_eq!(activated(&renewed).1, 2);
+        let resumed = harness.store.catalog_transfer_settings(&source.id).await.unwrap();
+        assert_eq!(resumed.accounts[0].connections, 2);
+        area.runtime.sources.edit_accounts(&source.id, AccountEdit::Update(
+            original.id.clone(), AccountInput {
+                label: original.label.clone(),
+                kind: original.kind,
+                address: Some(AccountAddress::M3uUrl("https://fixture.invalid/list.m3u".into())),
+                expires_at: None,
+                connections: 4,
+                enabled: true,
+            },
+        )).await.unwrap();
+        let stale = AccountCheck {
+            id: original.id.clone(),
+            url_revision: original.url_revision,
+            checked_at: area.clock.now(),
+            result: Ok(provider),
+        };
+        let saved = harness.store.record_account_checks(&source.id, vec![stale]).await.unwrap();
+        assert!(saved[0].provider.is_none());
+        assert!(saved[0].checked_at.is_none());
+        assert_eq!(saved[0].expiration, original.expiration);
+        assert!(saved[0].eligible_at(area.clock.now()));
+    }).await;
 }
 
 async fn sync_pauses_when_all_accounts_are_expired(harness: &Harness) {

@@ -327,6 +327,15 @@ impl CatalogSourceRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
+    async fn record_account_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<crate::catalog_sources::accounts::AccountCheck>,
+    ) -> AppResult<Vec<crate::catalog_sources::accounts::CatalogSourceAccount>> {
+        let _ = (source_id, checks);
+        unimplemented!("unused by comparison worker tests")
+    }
+
     async fn write_source_accounts(
         &self,
         _source: &crate::catalog_sources::CatalogSource,

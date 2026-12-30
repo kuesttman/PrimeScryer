@@ -657,6 +657,7 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
             input: {label: "Fixture", kind: M3U_URL, url: "https://example.invalid/list"}) { id } }"#,
         r#"mutation($id: ID!) { updateCatalogSourceAccount(sourceId: $id, accountId: "account",
             input: {label: "Fixture", kind: M3U_URL, connections: 1, enabled: false}) { id } }"#,
+        r#"mutation($id: ID!) { checkCatalogSourceAccount(sourceId: $id, accountId: "account") { id } }"#,
         r#"mutation($id: ID!) { removeCatalogSourceAccount(sourceId: $id, accountId: "account") { id } }"#,
         r#"mutation($id: ID!) { reorderCatalogSourceAccounts(sourceId: $id, accountIds: []) { id } }"#,
     ];
@@ -5647,6 +5648,78 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
 }
 
 #[tokio::test]
+async fn a_provider_answer_in_flight_cannot_follow_a_replaced_address() {
+    tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+        let body = json!({
+            "user_info": { "auth": 1, "status": "Active", "exp_date": "1893456000",
+                           "max_connections": "2", "active_cons": 1, "message": PASS }
+        });
+        let harness = Harness::new(body.to_string(), true).await;
+        let created = harness
+            .data(
+                "mutation($input: CreateCatalogSourceInput!) {
+                createCatalogSource(input: $input) { id accounts { id } }
+            }",
+                json!({"input": {"name":"Fixture", "origin":"URL", "url": harness.source_url()}}),
+            )
+            .await;
+        let source = &created["createCatalogSource"];
+        let ids = json!({"s":source["id"], "a":source["accounts"][0]["id"]});
+        let check = "mutation($s: ID!, $a: ID!) {
+            checkCatalogSourceAccount(sourceId: $s, accountId: $a) {
+                accounts { providerStatus expiresAt expiresOrigin providerExpiresAt
+                           providerConnections providerActiveConnections checkReason }
+            }
+        }";
+        let checked = harness.data(check, ids.clone()).await;
+        let account = &checked["checkCatalogSourceAccount"]["accounts"][0];
+        assert_eq!(account["providerStatus"], "ACTIVE");
+        assert_eq!(account["expiresOrigin"], "PROVIDER");
+        assert_eq!(account["expiresAt"], account["providerExpiresAt"]);
+        assert_eq!(account["providerConnections"], 2);
+        assert_eq!(account["providerActiveConnections"], 1);
+        assert!(account["checkReason"].is_null());
+
+        harness.list_server.set_open(false);
+        let next_request = harness.list_server.received() + 1;
+        let (error, ()) = tokio::join!(harness.refusal(check, ids.clone()), async {
+            harness.list_server.wait_for_received(next_request).await;
+            harness
+                .data(
+                    r#"mutation($s: ID!, $a: ID!) {
+                        updateCatalogSourceAccount(sourceId: $s, accountId: $a, input: {
+                            label: "Fixture", kind: M3U_URL, connections: 1, enabled: true,
+                            url: "https://fixture.invalid/new.m3u"
+                        }) { id }
+                    }"#,
+                    ids.clone(),
+                )
+                .await;
+            harness.list_server.set_open(true);
+        });
+        assert_eq!(error["reason"], refusal::EDIT_CONFLICT);
+        let current = harness
+            .data(
+                "query($s: ID!) {
+                catalogSource(id: $s) { accounts { checkedAt providerStatus expiresAt } }
+            }",
+                json!({"s":source["id"]}),
+            )
+            .await;
+        assert_eq!(
+            current["catalogSource"]["accounts"][0],
+            json!({"checkedAt":null, "providerStatus":null, "expiresAt":null})
+        );
+        let transcript = harness.transcript.lock().unwrap();
+        for secret in [USER, PASS, "player_api.php"] {
+            assert!(!transcript.contains(secret));
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn catalog_source_accounts_are_atomic_ordered_and_secret() {
     let harness = Harness::new(films(2), true).await;
     let create = "mutation($input: CreateCatalogSourceInput!) {
@@ -5705,6 +5778,21 @@ async fn catalog_source_accounts_are_atomic_ordered_and_secret() {
     assert_eq!(source["hasUrl"], true);
     assert_eq!(first["kind"], "XTREAM");
     assert_eq!(first["position"], 0);
+    let checked = harness.data(
+        "mutation($s: ID!, $a: ID!) {
+            checkCatalogSourceAccount(sourceId: $s, accountId: $a) {
+                accounts { checkedAt checkReason providerStatus providerExpiresAt providerConnections providerActiveConnections }
+            }
+        }",
+        json!({"s": source["id"], "a": second["id"]}),
+    ).await;
+    let result = &checked["checkCatalogSourceAccount"]["accounts"][1];
+    assert_eq!(
+        result["checkReason"],
+        "CATALOG_SOURCE_ACCOUNT_CHECK_UNSUPPORTED"
+    );
+    assert!(result["checkedAt"].is_string());
+    assert!(result["providerStatus"].is_null());
     assert_eq!(second["position"], 1);
     let usage = harness
         .data(

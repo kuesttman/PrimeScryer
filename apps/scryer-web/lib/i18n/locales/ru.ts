@@ -17109,6 +17109,18 @@ const ru: LocaleDictionary = {
     "Сервер изображений больше не отдаёт это изображение. Выберите другое.",
   "titleArtwork.refusal.fetchFailed":
     "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
+  "catalogSources.accounts.check": "Проверить учётную запись",
+  "catalogSources.accounts.checkedAt": "Последняя проверка {{date}}",
+  "catalogSources.accounts.blocked": "Заблокирована",
+  "catalogSources.accounts.noExpiration": "Без срока действия",
+  "catalogSources.accounts.differs": "Отличается от заданного значения",
+  "catalogSources.accounts.useProvider": "Использовать значение поставщика",
+  "catalogSources.accounts.expiringSoon":
+    "Срок действия учётной записи истекает в течение 3 дней",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Этот адрес не поддерживает проверку учётных записей Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Поставщик вернул неверные данные учётной записи.",
   "catalogSources.accounts.required": "Добавьте хотя бы одну учётную запись.",
   "catalogSources.accounts.disabled": "Отключена",
   "catalogSources.accounts.title": "Учётные записи",

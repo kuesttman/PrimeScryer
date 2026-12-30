@@ -16684,6 +16684,18 @@ const tr: LocaleDictionary = {
     "Görsel sunucusu artık bu görseli sunmuyor. Başka birini seçin.",
   "titleArtwork.refusal.fetchFailed":
     "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
+  "catalogSources.accounts.check": "Hesabı kontrol et",
+  "catalogSources.accounts.checkedAt": "Son kontrol {{date}}",
+  "catalogSources.accounts.blocked": "Engellendi",
+  "catalogSources.accounts.noExpiration": "Son kullanma tarihi yok",
+  "catalogSources.accounts.differs": "Girdiğiniz değerden farklı",
+  "catalogSources.accounts.useProvider": "Sağlayıcının değerini kullan",
+  "catalogSources.accounts.expiringSoon":
+    "Bir hesabın süresi 3 gün içinde dolacak",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Bu adres Xtream hesaplarının kontrolünü desteklemiyor.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Sağlayıcı geçersiz hesap bilgileri döndürdü.",
   "catalogSources.accounts.required": "En az bir hesap ekleyin.",
   "catalogSources.accounts.disabled": "Devre dışı",
   "catalogSources.accounts.title": "Hesaplar",

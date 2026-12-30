@@ -8,8 +8,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogAccountTransferStatus, CatalogOfferDownloadRepository, CatalogTransferAccount,
-    CatalogTransferSettings, OfferTransferTicket, parse_offer_download_link_key,
+    CatalogAccountTransferStatus, CatalogOfferDownloadRepository, CatalogPlaylistSlot,
+    CatalogTransferAccount, CatalogTransferSettings, OfferTransferTicket,
+    parse_offer_download_link_key,
 };
 use scryer_application::catalog_sources::offer_resolution::{OfferUrlRequest, OfferUrlResolver};
 use scryer_application::catalog_sources::{OfferKey, refusal};
@@ -90,6 +91,22 @@ impl CatalogLinks {
             // saved revisions to invalidate only the changed account's settings.
             self.refresh_settings(source_id, &source).await;
         }
+    }
+
+    pub(crate) async fn reserve_playlist(
+        &self,
+        source_id: &str,
+        limit: usize,
+        accounts: &[CatalogTransferAccount],
+    ) -> AppResult<CatalogPlaylistSlot> {
+        let source = Arc::clone(self.sources().entry(source_id.to_owned()).or_default());
+        let permit = source
+            .reserve_playlist(source_id, limit, accounts, || self.resolver.now())
+            .await?;
+        Ok(CatalogPlaylistSlot {
+            account_id: permit.account.id.clone(),
+            guard: Box::new(permit),
+        })
     }
 
     pub(crate) fn transfer_status(
@@ -267,7 +284,7 @@ struct AccountAttempt {
     reason: &'static str,
     order: u64,
     retry_at: Option<Instant>,
-    // Only a first provider-limit refusal can be reconsidered in the same round.
+    // Only a first retryable refusal can be reconsidered in the same round.
     reconsider: bool,
 }
 
@@ -383,6 +400,70 @@ impl CatalogConnections {
                 )
             })
             .collect()
+    }
+
+    async fn reserve_playlist(
+        self: &Arc<Self>,
+        source_id: &str,
+        limit: usize,
+        accounts: &[CatalogTransferAccount],
+        clock: impl Fn() -> DateTime<Utc> + Send,
+    ) -> AppResult<Arc<CatalogTransferPermit>> {
+        let generation = self.state().generation;
+        loop {
+            let changed = self.changed.notified();
+            tokio::pin!(changed);
+            changed.as_mut().enable();
+            let now = clock();
+            let wake_at = {
+                let mut state = self.state();
+                if state.generation != generation {
+                    return Err(scryer_application::catalog_sources::CatalogRefusal::new(
+                        refusal::SYNC_SUPERSEDED,
+                    )
+                    .into_app_error());
+                }
+                let expiry = accounts
+                    .iter()
+                    .filter_map(|account| account.expires_at)
+                    .max();
+                if accounts
+                    .iter()
+                    .all(|a| a.expires_at.is_some_and(|at| at <= now))
+                {
+                    return Err(scryer_application::catalog_sources::CatalogRefusal::new(
+                        refusal::NO_ELIGIBLE_ACCOUNT,
+                    )
+                    .into_app_error());
+                }
+                match self.reserve(
+                    &mut state,
+                    source_id,
+                    limit,
+                    accounts,
+                    now,
+                    &CatalogRound::default(),
+                ) {
+                    Selection::Reserved(permit) => return Ok(permit),
+                    Selection::Waiting(cooldown) => {
+                        let last_expiry = expiry
+                            .filter(|_| accounts.iter().all(|a| a.expires_at.is_some()))
+                            .and_then(|at| (at - now).to_std().ok())
+                            .and_then(|delay| Instant::now().checked_add(delay));
+                        cooldown.into_iter().chain(last_expiry).min()
+                    }
+                    Selection::Exhausted { .. } => unreachable!("a new round has no attempts"),
+                }
+            };
+            if let Some(deadline) = wake_at {
+                tokio::select! {
+                    _ = &mut changed => {}
+                    _ = tokio::time::sleep_until(deadline) => {}
+                }
+            } else {
+                changed.await;
+            }
+        }
     }
 
     #[cfg(test)]
@@ -509,9 +590,8 @@ impl CatalogTransferPermit {
             return;
         }
         let until = runtime.cool_down(self.failures, reason, wait);
-        let provider_limit = reason == refusal::ACCOUNT_PROVIDER_LIMIT;
         let retry_at = retry_round.then_some(until);
-        let reconsider = provider_limit && round.attempt(&self.account.id).is_none();
+        let reconsider = retry_round && round.attempt(&self.account.id).is_none();
         round.tried_account(self, reason, retry_at, reconsider);
         self.source.changed.notify_waiters();
     }
@@ -1023,6 +1103,41 @@ mod tests {
         assert_eq!(next.account.id, accounts[1].id);
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn sync_and_download_share_the_same_slot_and_wait_is_cancellable() {
+        let source = Arc::new(CatalogConnections::default());
+        let accounts = [account(0, 1)];
+        let now = Utc::now();
+        let Selection::Reserved(held) =
+            source.select("source", 2, &accounts, now, &CatalogRound::default())
+        else {
+            panic!("download must hold the slot");
+        };
+        {
+            let waiting = source.reserve_playlist("source", 2, &accounts, || now);
+            tokio::pin!(waiting);
+            tokio::select! {
+                biased;
+                _ = &mut waiting => panic!("no spare slot"),
+                _ = std::future::ready(()) => {}
+            }
+        }
+        drop(held);
+        let permit = tokio::time::timeout(
+            Duration::from_secs(60),
+            source.reserve_playlist("source", 2, &accounts, || now),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(matches!(
+            source.select("source", 2, &accounts, now, &CatalogRound::default()),
+            Selection::Waiting(_)
+        ));
+        drop(permit);
+        assert_eq!(source.state().active, 0);
+    }
+
     struct FixtureTicket {
         id: DownloadId,
         allowed: AtomicBool,
@@ -1334,7 +1449,7 @@ mod tests {
                 Mock::given(method("GET"))
                     .and(path("/playlist/A"))
                     .respond_with(ResponseTemplate::new(503).insert_header("Retry-After", "120"))
-                    .expect(1)
+                    .expect(2)
                     .mount(&server)
                     .await;
                 let playlist = format!(
@@ -1397,6 +1512,25 @@ mod tests {
 
         tokio::time::pause();
         let deadline = std::time::Instant::now() + BOUND;
+        // Let the one reconsideration of A finish before checking the parked
+        // job. A settings read alone can precede the second HTTP response.
+        tokio::time::advance(Duration::from_mins(6)).await;
+        loop {
+            let job = engine.job(&id).await.unwrap().unwrap();
+            let refused_twice = held
+                .source
+                .state()
+                .accounts
+                .get(&fixture_account_id(0))
+                .is_some_and(|account| account.failures == 2 && account.active == 0);
+            assert!(job.catalog_retry.is_none());
+            assert!(!job.state.is_terminal());
+            if refused_twice && job.state == HttpJobState::Queued {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "second refusal of A");
+            tokio::task::yield_now().await;
+        }
         // Observe each admission check across 25 wakes and 150 virtual minutes.
         for _ in 0..25 {
             let reads = repository.settings_reads.load(Ordering::Relaxed);

@@ -12,7 +12,7 @@ use async_graphql::{
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::accounts::{
     AccountAddress, AccountInput, AccountKind, AccountUpdate, CatalogSourceAccount,
-    ExpirationOrigin,
+    ExpirationOrigin, ProviderStatus,
 };
 use scryer_application::catalog_sources::comparison_ports::{
     ClearOutcome, ComparisonPage, ComparisonPageWarning, ComparisonRow, ComparisonState,
@@ -189,6 +189,19 @@ pub enum CatalogSourceExpirationOrigin {
     Provider,
 }
 
+/// Account status reported by the provider.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum CatalogSourceAccountProviderStatus {
+    /// The provider accepts this account.
+    Active,
+    /// The subscription has expired.
+    Expired,
+    /// The provider blocked, disabled or refused the account.
+    Blocked,
+    /// The provider returned an unrecognized status.
+    Unknown,
+}
+
 /// Current download usage and provider cooldown for one catalog source account.
 #[derive(SimpleObject, Default, Clone)]
 pub struct CatalogSourceAccountTransferStatusPayload {
@@ -235,6 +248,14 @@ pub struct CatalogSourceAccountPayload {
     pub checked_at: Option<DateTime<Utc>>,
     /// Reason code of the last account check, or null.
     pub check_reason: Option<String>,
+    /// Last known status from the provider, or null before a successful check.
+    pub provider_status: Option<CatalogSourceAccountProviderStatus>,
+    /// Expiration reported by the provider, independent of any manual override.
+    pub provider_expires_at: Option<DateTime<Utc>>,
+    /// Simultaneous connection limit reported by the provider, if known.
+    pub provider_connections: Option<i32>,
+    /// Connections in use at the provider at the last successful check, if known.
+    pub provider_active_connections: Option<i32>,
     /// When the account was created.
     pub created_at: DateTime<Utc>,
     /// When the account was last updated.
@@ -260,6 +281,15 @@ impl From<CatalogSourceAccount> for CatalogSourceAccountPayload {
             position: account.position,
             checked_at: account.checked_at,
             check_reason: account.check_reason.map(str::to_owned),
+            provider_status: account.provider.map(|info| match info.status {
+                ProviderStatus::Active => CatalogSourceAccountProviderStatus::Active,
+                ProviderStatus::Expired => CatalogSourceAccountProviderStatus::Expired,
+                ProviderStatus::Blocked => CatalogSourceAccountProviderStatus::Blocked,
+                ProviderStatus::Unknown => CatalogSourceAccountProviderStatus::Unknown,
+            }),
+            provider_expires_at: account.provider.and_then(|info| info.expires_at),
+            provider_connections: account.provider.and_then(|info| info.connections),
+            provider_active_connections: account.provider.and_then(|info| info.active),
             created_at: account.created_at,
             updated_at: account.updated_at,
             transfer_status: CatalogSourceAccountTransferStatusPayload::default(),

@@ -17299,6 +17299,18 @@ const fr: LocaleDictionary = {
     "L'hébergeur d'images ne fournit plus cette illustration. Choisissez-en une autre.",
   "titleArtwork.refusal.fetchFailed":
     "Impossible de récupérer cette illustration pour le moment. Rien n'a été modifié ; réessayez dans un instant.",
+  "catalogSources.accounts.check": "Vérifier le compte",
+  "catalogSources.accounts.checkedAt": "Dernière vérification le {{date}}",
+  "catalogSources.accounts.blocked": "Bloqué",
+  "catalogSources.accounts.noExpiration": "Sans date d’expiration",
+  "catalogSources.accounts.differs": "Diffère de la valeur saisie",
+  "catalogSources.accounts.useProvider": "Utiliser la valeur du fournisseur",
+  "catalogSources.accounts.expiringSoon":
+    "Un compte expire dans 3 jours ou moins",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Cette adresse ne permet pas de vérifier les comptes Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Le fournisseur a renvoyé des informations de compte non valides.",
   "catalogSources.accounts.required": "Ajoutez au moins un compte.",
   "catalogSources.accounts.disabled": "Désactivé",
   "catalogSources.accounts.title": "Comptes",

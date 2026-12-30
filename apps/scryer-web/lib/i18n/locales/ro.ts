@@ -17276,6 +17276,17 @@ const ro: LocaleDictionary = {
     "Serverul de imagini nu mai oferă această imagine. Alege alta.",
   "titleArtwork.refusal.fetchFailed":
     "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
+  "catalogSources.accounts.check": "Verifică contul",
+  "catalogSources.accounts.checkedAt": "Ultima verificare la {{date}}",
+  "catalogSources.accounts.blocked": "Blocat",
+  "catalogSources.accounts.noExpiration": "Fără dată de expirare",
+  "catalogSources.accounts.differs": "Diferă de valoarea introdusă",
+  "catalogSources.accounts.useProvider": "Folosește valoarea furnizorului",
+  "catalogSources.accounts.expiringSoon": "Un cont expiră în cel mult 3 zile",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Această adresă nu permite verificarea conturilor Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Furnizorul a returnat date nevalide despre cont.",
   "catalogSources.accounts.required": "Adaugă cel puțin un cont.",
   "catalogSources.accounts.disabled": "Dezactivat",
   "catalogSources.accounts.title": "Conturi",

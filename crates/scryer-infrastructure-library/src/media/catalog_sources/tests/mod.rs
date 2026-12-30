@@ -609,6 +609,7 @@ pub(super) fn new_source(id: &str, name: &str) -> NewCatalogSource {
                 connections: 1,
                 enabled: true,
                 position: 0,
+                provider: None,
                 checked_at: None,
                 check_reason: None,
                 created_at: now(),

@@ -16994,6 +16994,17 @@ const sv: LocaleDictionary = {
     "Bildvärden levererar inte längre den bilden. Välj en annan.",
   "titleArtwork.refusal.fetchFailed":
     "Det gick inte att hämta bilden just nu. Inget ändrades; försök igen om en stund.",
+  "catalogSources.accounts.check": "Kontrollera konto",
+  "catalogSources.accounts.checkedAt": "Senaste kontroll {{date}}",
+  "catalogSources.accounts.blocked": "Blockerat",
+  "catalogSources.accounts.noExpiration": "Inget utgångsdatum",
+  "catalogSources.accounts.differs": "Skiljer sig från din inställning",
+  "catalogSources.accounts.useProvider": "Använd leverantörens värde",
+  "catalogSources.accounts.expiringSoon": "Ett konto löper ut inom 3 dagar",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Den här adressen stöder inte kontroll av Xtream-konton.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Leverantören returnerade ogiltiga kontouppgifter.",
   "catalogSources.accounts.required": "Lägg till minst ett konto.",
   "catalogSources.accounts.disabled": "Inaktiverat",
   "catalogSources.accounts.title": "Konton",

@@ -15,11 +15,18 @@ export type CatalogAccountSummaryItem = {
   hasUrl: boolean;
   enabled: boolean;
   expiresAt: string | null;
+  providerStatus?: "ACTIVE" | "BLOCKED" | "EXPIRED" | "UNKNOWN" | null;
+  providerConnections?: number | null;
   connections: number;
   transferStatus?: CatalogAccountTransferStatus;
 };
 
 export type CatalogAccount = CatalogAccountSummaryItem & {
+  expiresOrigin?: "MANUAL" | "PROVIDER" | null;
+  providerExpiresAt?: string | null;
+  providerActiveConnections?: number | null;
+  checkedAt?: string | null;
+  checkReason?: string | null;
   id: string;
   label: string;
   kind: CatalogAccountKind;
@@ -44,6 +51,7 @@ export type CatalogAccountDraft = {
   enabled: boolean;
   replacing: boolean;
   removing: boolean;
+  checkErrorKey?: string;
   errorKey?: string;
   uncertain?: boolean;
 };
@@ -95,6 +103,19 @@ export function accountDraftBlank(row: CatalogAccountDraft): boolean {
   );
 }
 
+function manualExpiration(account?: CatalogAccount | null) {
+  return account?.expiresOrigin === "PROVIDER"
+    ? null
+    : (account?.expiresAt ?? null);
+}
+
+export function effectiveConnections(account: CatalogAccountSummaryItem) {
+  return Math.min(
+    account.connections,
+    account.providerConnections ?? account.connections,
+  );
+}
+
 export function draftFromAccount(
   account: CatalogAccount,
   defaultLabel = account.label,
@@ -104,7 +125,7 @@ export function draftFromAccount(
     saved: account,
     label: account.label,
     kind: account.kind,
-    expiresLocal: utcToLocalExpiration(account.expiresAt),
+    expiresLocal: utcToLocalExpiration(manualExpiration(account)),
     connections: String(account.connections),
     enabled: account.enabled,
   };
@@ -159,7 +180,7 @@ export function expirationWithTime(current: string, time: string): string {
 
 export function accountDraftExpiration(row: CatalogAccountDraft) {
   if (row.expiresIncomplete) return undefined;
-  const saved = row.saved?.expiresAt ?? null;
+  const saved = manualExpiration(row.saved);
   return row.expiresLocal === utcToLocalExpiration(saved)
     ? saved
     : localExpirationToUtc(row.expiresLocal);
@@ -172,13 +193,15 @@ export function accountStatus(account: CatalogAccountSummaryItem, now: number) {
   const days = Math.ceil(remaining / DAY_MS);
   const state = !account.enabled
     ? "disabled"
-    : remaining <= 0
-      ? "expired"
-      : !account.hasUrl
-        ? "missing"
-        : days <= 3
-          ? "expiring"
-          : "active";
+    : account.providerStatus === "BLOCKED"
+      ? "blocked"
+      : account.providerStatus === "EXPIRED" || remaining <= 0
+        ? "expired"
+        : !account.hasUrl
+          ? "missing"
+          : days <= 3
+            ? "expiring"
+            : "active";
   const cooldownUntil = account.transferStatus?.cooldownUntil;
   return {
     state,
@@ -198,17 +221,21 @@ export function accountSummary(
     total: accounts.length,
     active: 0,
     expired: 0,
+    expiring: 0,
     inUse: 0,
     capacity: 0,
   };
   for (const account of accounts) {
-    const { state, activeTransfers } = accountStatus(account, now);
+    const { state, days, activeTransfers } = accountStatus(account, now);
     if (state === "active" || state === "expiring") {
       summary.active += 1;
-      summary.capacity += account.connections;
+      summary.capacity += effectiveConnections(account);
     }
-    if (account.expiresAt && Date.parse(account.expiresAt) <= now) {
+    // The source warning covers every saved subscription, even when disabled.
+    if (account.providerStatus === "EXPIRED" || days <= 0) {
       summary.expired += 1;
+    } else if (days <= 3) {
+      summary.expiring += 1;
     }
     summary.inUse += activeTransfers;
   }
@@ -261,7 +288,7 @@ export function accountChange(row: CatalogAccountDraft): AccountChange {
     connections,
     enabled: row.enabled,
   };
-  if (expiresAt !== (saved?.expiresAt ?? null)) input.expiresAt = expiresAt;
+  if (expiresAt !== manualExpiration(saved)) input.expiresAt = expiresAt;
   const addressEntered =
     row.kind === "M3U_URL"
       ? row.url !== ""

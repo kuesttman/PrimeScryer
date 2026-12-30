@@ -16981,6 +16981,17 @@ const hu: LocaleDictionary = {
     "A képkiszolgáló már nem szolgálja ki ezt a képet. Válasszon másikat.",
   "titleArtwork.refusal.fetchFailed":
     "A képet most nem sikerült letölteni. Semmi sem változott; próbálja újra kicsit később.",
+  "catalogSources.accounts.check": "Fiók ellenőrzése",
+  "catalogSources.accounts.checkedAt": "Legutóbbi ellenőrzés {{date}}",
+  "catalogSources.accounts.blocked": "Letiltva",
+  "catalogSources.accounts.noExpiration": "Nincs lejárati dátum",
+  "catalogSources.accounts.differs": "Eltér a megadott értéktől",
+  "catalogSources.accounts.useProvider": "A szolgáltató értékének használata",
+  "catalogSources.accounts.expiringSoon": "Egy fiók 3 napon belül lejár",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Ez a cím nem támogatja az Xtream-fiókok ellenőrzését.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "A szolgáltató érvénytelen fiókadatokat küldött.",
   "catalogSources.accounts.required": "Adj hozzá legalább egy fiókot.",
   "catalogSources.accounts.disabled": "Kikapcsolva",
   "catalogSources.accounts.title": "Fiókok",

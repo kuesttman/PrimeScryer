@@ -17346,6 +17346,16 @@ pub trait DownloadClient: Send + Sync {
     /// Wakes transfers to pick up source settings and invalidates a changed account, if given.
     async fn refresh_catalog_offer_accounts(&self, _source_id: &str, _account_id: Option<&str>) {}
 
+    /// Shares playlist admission with native catalog transfers when installed.
+    async fn reserve_catalog_playlist(
+        &self,
+        _source_id: &str,
+        _limit: usize,
+        _accounts: &[crate::catalog_sources::offer_downloads::CatalogTransferAccount],
+    ) -> AppResult<Option<crate::catalog_sources::offer_downloads::CatalogPlaylistSlot>> {
+        Ok(None)
+    }
+
     /// Reports download usage and provider cooldowns for the requested sources.
     fn catalog_account_transfer_status(
         &self,

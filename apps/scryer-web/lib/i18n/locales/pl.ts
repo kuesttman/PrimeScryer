@@ -17085,6 +17085,17 @@ const pl: LocaleDictionary = {
     "Serwer obrazów nie udostępnia już tej grafiki. Wybierz inną.",
   "titleArtwork.refusal.fetchFailed":
     "Nie udało się teraz pobrać tej grafiki. Nic nie zostało zmienione; spróbuj ponownie za chwilę.",
+  "catalogSources.accounts.check": "Sprawdź konto",
+  "catalogSources.accounts.checkedAt": "Ostatnie sprawdzenie {{date}}",
+  "catalogSources.accounts.blocked": "Zablokowane",
+  "catalogSources.accounts.noExpiration": "Bez daty wygaśnięcia",
+  "catalogSources.accounts.differs": "Różni się od ustawionej wartości",
+  "catalogSources.accounts.useProvider": "Użyj wartości dostawcy",
+  "catalogSources.accounts.expiringSoon": "Konto wygaśnie w ciągu 3 dni",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Ten adres nie obsługuje sprawdzania kont Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Dostawca zwrócił nieprawidłowe dane konta.",
   "catalogSources.accounts.required": "Dodaj co najmniej jedno konto.",
   "catalogSources.accounts.disabled": "Wyłączone",
   "catalogSources.accounts.title": "Konta",
