@@ -375,11 +375,7 @@ impl DriveWriter {
         Self::service_account_in(
             credential,
             roots,
-            Environment {
-                token_url,
-                api_base_url,
-                ..Environment::official()
-            },
+            Environment::local(token_url, api_base_url),
         )
     }
 

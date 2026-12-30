@@ -49,6 +49,8 @@ pub enum IntakeLibraryDriveBindingState {
     FolderProtectionOnly,
     /// The catalog sample had no matching files in this drive.
     OutsideDrive,
+    /// This root has zero catalog files or one file absent from this drive. Changes to that evidence require a new proof.
+    OutsideDriveSparse,
     /// The saved binding needs a new proof before it may authorize writes.
     ReproofRequired,
 }
@@ -83,7 +85,8 @@ impl From<LibraryDriveBinding> for IntakeLibraryDriveBindingPayload {
             (_, false, _, _) => ReproofRequired,
             (_, true, true, false) => Folder,
             (_, true, true, true) => FolderProtectionOnly,
-            (_, true, false, _) => OutsideDrive,
+            (_, true, false, false) => OutsideDrive,
+            (_, true, false, true) => OutsideDriveSparse,
         };
         Self {
             library_root_id: ID(binding.root_id),

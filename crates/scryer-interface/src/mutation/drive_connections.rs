@@ -447,7 +447,9 @@ impl DriveConnectionMutations {
         expected_version: Long,
         #[graphql(desc = "The Drive folder ID when binding the root to a folder.")]
         folder_id: Option<ID>,
-        #[graphql(desc = "Whether the operator declares the root outside this drive.")]
+        #[graphql(
+            desc = "Whether the root is outside this drive. An empty catalog needs no file search, and a single catalog file must be absent from the drive."
+        )]
         outside_drive: bool,
     ) -> GqlResult<IntakeLibraryDriveBindingPayload> {
         let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;

@@ -1519,9 +1519,10 @@ async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
             assert_eq!(counts[table], rows);
         }
 
-        let reverse = BackupBundleStaging::new().unwrap();
+        assert_sqlite_intake_restore(&counts, &staging).await;
+
         let scratch = Scratch::create("intake_drive_journal_round_trip").await;
-        let (counts, bundle) = if let Some(scratch) = &scratch {
+        if let Some(scratch) = scratch {
             let postgres = scratch.pool();
             restore_parts(postgres, &counts, &staging).await.unwrap();
             let store = IntakeStore::new(StoreDatastore::Postgres { pool: postgres.clone() });
@@ -1536,38 +1537,53 @@ async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
                 ("run-inverse".into(), None),
                 ("run-queued".into(), None),
             ]);
-            (export_parts(postgres, BACKUP_TABLE_CATALOG, &[], &reverse).await, &reverse)
-        } else {
-            (counts, &staging)
-        };
-        let temp = tempfile::tempdir().unwrap();
-        let target = sqlite_side::migrated_pool(&temp).await;
-        sqlite_side::restore_parts(&target, &counts, bundle).await.unwrap();
-        let store = IntakeStore::new(StoreDatastore::sqlite(target.clone(), Default::default()));
-        assert_restored_intake_dispatch(&store).await;
-        let restored: (String, String, Option<String>, i64, String) = sqlx::query_as(
-            "SELECT p.id, p.created_at, r.next_run_at, e.sequence, c.resource_key
-             FROM ps_intake_exec_runs r JOIN ps_intake_exec_runs p ON p.id = r.parent_run_id
-             JOIN ps_intake_exec_effects e ON e.run_id = p.id
-             JOIN ps_intake_exec_claims c ON c.run_id = e.run_id AND c.sequence = e.sequence",
-        )
-        .fetch_one(&target)
-        .await
-        .unwrap();
-        assert_eq!(
-            restored,
-            ("run-armed".into(), "2026-01-01T00:03:00.000Z".into(), None, 2, "file".into()),
-        );
-        let paused_due: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM ps_intake_exec_runs WHERE state = 'PAUSED' AND next_run_at IS NOT NULL",
-        ).fetch_one(&target).await.unwrap();
-        assert_eq!(paused_due, 0);
-        source.close().await;
-        target.close().await;
-        if let Some(scratch) = scratch {
+            let reverse = BackupBundleStaging::new().unwrap();
+            let counts = export_parts(postgres, BACKUP_TABLE_CATALOG, &[], &reverse).await;
+            assert_sqlite_intake_restore(&counts, &reverse).await;
             scratch.finish().await;
         }
+        source.close().await;
     })
     .await
     .expect("intake journal round trip completes");
+}
+
+async fn assert_sqlite_intake_restore(
+    counts: &BTreeMap<String, u64>,
+    bundle: &BackupBundleStaging,
+) {
+    use scryer_infrastructure_library::drive_connections::IntakeStore;
+    use scryer_infrastructure_sql::runtime::StoreDatastore;
+
+    let temp = tempfile::tempdir().unwrap();
+    let target = sqlite_side::migrated_pool(&temp).await;
+    sqlite_side::restore_parts(&target, counts, bundle)
+        .await
+        .unwrap();
+    let store = IntakeStore::new(StoreDatastore::sqlite(target.clone(), Default::default()));
+    assert_restored_intake_dispatch(&store).await;
+    let restored: (String, String, Option<String>, i64, String) = sqlx::query_as(
+        "SELECT p.id, p.created_at, r.next_run_at, e.sequence, c.resource_key
+             FROM ps_intake_exec_runs r JOIN ps_intake_exec_runs p ON p.id = r.parent_run_id
+             JOIN ps_intake_exec_effects e ON e.run_id = p.id
+             JOIN ps_intake_exec_claims c ON c.run_id = e.run_id AND c.sequence = e.sequence",
+    )
+    .fetch_one(&target)
+    .await
+    .unwrap();
+    assert_eq!(
+        restored,
+        (
+            "run-armed".into(),
+            "2026-01-01T00:03:00.000Z".into(),
+            None,
+            2,
+            "file".into()
+        ),
+    );
+    let paused_due: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ps_intake_exec_runs WHERE state = 'PAUSED' AND next_run_at IS NOT NULL",
+        ).fetch_one(&target).await.unwrap();
+    assert_eq!(paused_due, 0);
+    target.close().await;
 }
