@@ -41,7 +41,7 @@ const CATALOG_TITLE_NFC: &str = "Série";
 const CATALOG_SEASON_NFC: &str = "Época 01";
 const COPY_NAME: &str = "Cópia.mkv";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum ReadKind {
     Review,
     Destination,
@@ -89,6 +89,8 @@ struct Remote {
     retained_version: AtomicU64,
     published_version: Option<AtomicU64>,
     rate_limit_source: AtomicBool,
+    rate_limit_survivor: AtomicBool,
+    delay_survivor: AtomicBool,
     lose_folder_reply: AtomicBool,
     pause_at_proof: AtomicBool,
     pause_at_destination: AtomicBool,
@@ -215,7 +217,16 @@ async fn item(
     if let Some(barrier) = barrier {
         barrier.wait().await;
     }
-    if id == "source" && remote.rate_limit_source.load(Ordering::SeqCst) {
+    if id == "retained" && remote.delay_survivor.swap(false, Ordering::SeqCst) {
+        // The endpoint clock skips backoff. Model a late reply on the
+        // dispatcher's own clock independently of the HTTP retry budget.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(16)).await;
+        tokio::time::resume();
+    }
+    if (id == "source" && remote.rate_limit_source.load(Ordering::SeqCst))
+        || (id == "retained" && remote.rate_limit_survivor.load(Ordering::SeqCst))
+    {
         return (
             StatusCode::TOO_MANY_REQUESTS,
             Json(json!({"error":{"code":429}})),
@@ -506,6 +517,8 @@ impl Fixture {
             retained_version: AtomicU64::new(7),
             published_version: published_survivor.then(|| AtomicU64::new(7)),
             rate_limit_source: AtomicBool::new(false),
+            rate_limit_survivor: AtomicBool::new(false),
+            delay_survivor: AtomicBool::new(false),
             lose_folder_reply: AtomicBool::new(false),
             pause_at_proof: AtomicBool::new(false),
             pause_at_destination: AtomicBool::new(false),
@@ -1098,6 +1111,56 @@ fn text(value: impl Into<String>) -> SqlArg {
     SqlArg::Text(value.into())
 }
 
+fn assert_move_proofs(requests: &[DriveRequest], destination: &str) {
+    use ReadKind::{Ancestor, Destination, FinalSource, Review};
+
+    // The writer lists the name only after both ancestry branches finish.
+    let mut gets = HashMap::new();
+    let mut remaining = requests;
+    while let Some((DriveRequest::Get(kind, id), rest)) = remaining.split_first() {
+        *gets.entry((*kind, id.as_str())).or_insert(0) += 1;
+        remaining = rest;
+    }
+    let archive = destination == "season";
+    let other = if archive { "incoming" } else { "season" };
+    let mut expected = HashMap::from([
+        ((Review, "source"), 1),
+        ((Destination, destination), 1),
+        ((Ancestor, other), 1),
+    ]);
+    for id in ["drive", "downloads", "discards", "title"] {
+        expected.insert((Ancestor, id), 1);
+        expected.insert((Review, id), 1);
+    }
+    for id in ["season", "incoming"] {
+        expected.insert((Review, id), 1);
+    }
+    if archive {
+        // The survivor has its own proof even when its ancestry is shared.
+        expected.insert((Review, "retained"), 1);
+        expected.insert((Review, "incoming"), 2);
+        expected.insert((Review, "drive"), 2);
+    }
+    assert_eq!(gets, expected);
+
+    // These steps are serial. In particular the fresh survivor read must
+    // follow the writer's final source GET and precede the PATCH.
+    let mut tail = vec![
+        DriveRequest::List(destination.into(), false),
+        DriveRequest::Get(FinalSource, "source".into()),
+    ];
+    if archive {
+        tail.push(DriveRequest::Get(Review, "retained".into()));
+    }
+    tail.extend([
+        DriveRequest::Patch,
+        DriveRequest::Get(Review, "source".into()),
+        DriveRequest::Get(Review, destination.into()),
+        DriveRequest::List(destination.into(), false),
+    ]);
+    assert_eq!(remaining, tail.as_slice());
+}
+
 #[tokio::test]
 async fn intake_dispatch_shares_reads_only_within_their_proof() {
     tokio::time::timeout(Duration::from_secs(60), async {
@@ -1107,53 +1170,7 @@ async fn intake_dispatch_shares_reads_only_within_their_proof() {
         fixture.step().await;
         assert_eq!(fixture.status(RUN).await.state, RunState::Done);
 
-        let requests = fixture.remote.requests.lock().unwrap();
-        let writer = requests
-            .iter()
-            .position(|request| *request == DriveRequest::Get(ReadKind::Destination, "season".into()))
-            .unwrap();
-        let last_source = requests
-            .iter()
-            .position(|request| *request == DriveRequest::Get(ReadKind::FinalSource, "source".into()))
-            .unwrap();
-        let patch = requests.iter().position(|request| *request == DriveRequest::Patch).unwrap();
-        let preflight = &requests[..writer];
-        // The serial fixture uses ten GETs in preflight, including independent
-        // observations of the survivor's ancestry. Keep both of those reads.
-        assert_eq!(preflight.len(), 10);
-        for id in ["incoming", "drive"] {
-            assert_eq!(
-                preflight.iter().filter(|request| **request == DriveRequest::Get(ReadKind::Review, id.into())).count(),
-                2,
-                "{id} must be observed on both sides of the proof",
-            );
-        }
-        // The serial writer uses eight GETs and one LIST, including two GETs
-        // for the shared Drive root. The concurrent writer shares that GET.
-        assert_eq!(last_source - writer + 1, 8);
-        assert_eq!(
-            requests[last_source - 1],
-            DriveRequest::List("season".into(), false),
-        );
-        assert_eq!(
-            requests[writer..last_source]
-                .iter()
-                .filter(|request| **request == DriveRequest::Get(ReadKind::Ancestor, "drive".into()))
-                .count(),
-            1,
-        );
-        assert_eq!(
-            &requests[last_source + 1..patch],
-            [DriveRequest::Get(ReadKind::Review, "retained".into())],
-        );
-        assert_eq!(
-            &requests[patch + 1..],
-            [
-                DriveRequest::Get(ReadKind::Review, "source".into()),
-                DriveRequest::Get(ReadKind::Review, "season".into()),
-                DriveRequest::List("season".into(), false),
-            ],
-        );
+        assert_move_proofs(&fixture.remote.requests.lock().unwrap(), "season");
     })
     .await
     .expect("dispatch must finish with separately counted proofs");
@@ -1255,6 +1272,60 @@ async fn intake_dispatch_rechecks_ancestor_and_survivor_before_sending() {
     })
     .await
     .expect("changed evidence before Arm prevents PATCH");
+}
+
+#[tokio::test]
+async fn intake_dispatch_defers_a_late_survivor_recheck_without_arming() {
+    use scryer_application::drive_connections::refusal as drive_refusal;
+
+    for reason in [drive_refusal::RATE_LIMITED, drive_refusal::UNAVAILABLE] {
+        tokio::time::timeout(Duration::from_secs(60), async {
+            let fixture = Fixture::new().await;
+            let remote = &fixture.remote;
+            let quota = reason == drive_refusal::RATE_LIMITED;
+            remote.pause_at_proof.store(true, Ordering::SeqCst);
+            tokio::join!(fixture.step(), async {
+                remote.proof_requested.notified().await;
+                remote.requests.lock().unwrap().clear();
+                remote.rate_limit_survivor.store(quota, Ordering::SeqCst);
+                remote.delay_survivor.store(!quota, Ordering::SeqCst);
+                remote.release_proof.notify_one();
+            });
+            {
+                let requests = remote.requests.lock().unwrap();
+                assert!(!requests.is_empty());
+                assert!(requests.iter().all(|request| {
+                    *request == DriveRequest::Get(ReadKind::Review, "retained".into())
+                }));
+                if quota {
+                    // A fifth GET would require at least 1 + 2 + 4 + 8 seconds
+                    // on the endpoint clock, even without jitter.
+                    assert!((2..=4).contains(&requests.len()), "{requests:?}");
+                }
+            }
+            let effects = remote.journal.effects(RUN, None, 0, 1).await.unwrap();
+            assert_eq!(effects[0].state, EffectState::Prepared);
+            assert!(effects[0].receipt.is_none());
+            assert!(remote.writes.lock().unwrap().is_empty());
+            let run = fixture.status(RUN).await;
+            assert_eq!(run.state, RunState::Running);
+            assert_eq!(run.reason.as_deref(), Some(reason));
+            let due = fixture.next_run_at().await;
+            assert!(due > remote.clock.now());
+            remote.rate_limit_survivor.store(false, Ordering::SeqCst);
+            assert_eq!(
+                fixture.step().await,
+                Some((due - remote.clock.now()).to_std().unwrap())
+            );
+            remote.clock.set(due);
+            fixture.step().await;
+            fixture.step().await;
+            assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+            assert_eq!(remote.patches.lock().unwrap().len(), 1);
+        })
+        .await
+        .expect("the survivor recheck retries without operator intervention");
+    }
 }
 
 #[tokio::test]
@@ -1370,29 +1441,7 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
         fixture.step().await; // Dispatches the second PATCH.
         fixture.step().await; // Closes without another PATCH.
         assert_eq!(fixture.status(&inverse.id).await.state, RunState::Done);
-        {
-            let requests = fixture.remote.requests.lock().unwrap();
-            let writer = requests
-                .iter()
-                .position(|request| {
-                    *request == DriveRequest::Get(ReadKind::Destination, "incoming".into())
-                })
-                .unwrap();
-            let patch = requests
-                .iter()
-                .position(|request| *request == DriveRequest::Patch)
-                .unwrap();
-            assert_eq!(writer, 7); // Same preflight as the serial inverse.
-            assert_eq!(patch - writer, 8); // Nine serial calls minus the repeated root GET.
-            assert_eq!(
-                &requests[patch + 1..],
-                [
-                    DriveRequest::Get(ReadKind::Review, "source".into()),
-                    DriveRequest::Get(ReadKind::Review, "incoming".into()),
-                    DriveRequest::List("incoming".into(), false),
-                ],
-            );
-        }
+        assert_move_proofs(&fixture.remote.requests.lock().unwrap(), "incoming");
         assert_eq!(
             *fixture.remote.source.lock().unwrap(),
             ("incoming".into(), 9)

@@ -1783,20 +1783,22 @@ async fn archive_parent(
     created_parents: &[String],
 ) -> Result<scryer_google_drive::DriveWriteParent, &'static str> {
     let source = &context.inventory.source;
-    let reads = Reads::new(drive, &source.drive_id);
+    let reads = &Reads::new(drive, &source.drive_id);
     // IDs are already in the plan. Fetch the folder records concurrently and
-    // check the edges and collisions in the original refusal order.
+    // finish all GETs before any LIST. Keep errors in their original positions.
     let ids = std::iter::once(Some(source.drive_id.as_str()))
         .chain(snapshot.folders.iter().map(|segment| segment.id.as_deref()));
     let mut folders = stream::iter(ids)
-        .map(|id| async {
+        .map(|id| async move {
             let id = id.ok_or(Block(refusal::EXEC_DESTINATION_MISSING))?;
             reads.get(id, DriveItemKind::Folder).await
         })
-        .buffered(MAX_CONCURRENT_READS_PER_ACCOUNT);
+        .buffered(MAX_CONCURRENT_READS_PER_ACCOUNT)
+        .collect::<Vec<_>>()
+        .await
+        .into_iter();
     let mut destination = folders
         .next()
-        .await
         .ok_or(refusal::EXEC_DESTINATION_MISSING)?
         .map_err(|block| block.0)?;
     let mut inside_root = destination.id == source.root_id;
@@ -1806,7 +1808,6 @@ async fn archive_parent(
     for segment in &snapshot.folders {
         let folder = folders
             .next()
-            .await
             .ok_or(refusal::EXEC_DESTINATION_MISSING)?
             .map_err(|block| block.for_execution(refusal::EXEC_DESTINATION_MISSING))?;
         if folder.name.nfc().ne(segment.name.nfc())

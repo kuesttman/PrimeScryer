@@ -295,7 +295,7 @@ impl Execution {
             let access = page_authority
                 .as_ref()
                 .ok_or_else(|| refused(refusal::EXEC_PERMISSION_CHANGED))?;
-            let reader = drive.review_reader(&context.inventory).await?;
+            let mut reader = drive.review_reader(&context.inventory).await?;
             if first {
                 let scope = context
                     .archive_scope
@@ -393,18 +393,24 @@ impl Execution {
                 .map_err(before_dispatch)?;
                 (prepared, destination, None)
             };
-            let survivor =
-                if !effect.intent.create_folder && effect.intent.undo_destination.is_none() {
-                    // This read follows the writer's proof. A survivor that changed
-                    // while preparing the request must not authorize an archive.
-                    measure_proof_phase(
-                        "survivor_recheck",
+            let recheck = !effect.intent.create_folder && effect.intent.undo_destination.is_none();
+            let survivor = if recheck {
+                // Let the client report quota before its next backoff would run
+                // past the receipt. Also bound token renewal and queueing.
+                let deadline = prepared.recheck_deadline();
+                reader.limit_deadline(deadline);
+                measure_proof_phase(
+                    "survivor_recheck",
+                    tokio::time::timeout_at(
+                        deadline,
                         recheck_archive_survivor(&reader, context, snapshot),
-                    )
-                    .await
-                } else {
-                    Ok(())
-                };
+                    ),
+                )
+                .await
+                .unwrap_or(Err(drive_refusal::UNAVAILABLE))
+            } else {
+                Ok(())
+            };
 
             // A permission change retires this page before the next dispatch.
             // Root and account changes retire receipt holders at the transport.
@@ -420,6 +426,10 @@ impl Execution {
                 return Err(refused(refusal::EXEC_PERMISSION_CHANGED));
             }
             survivor.map_err(refused)?;
+            // A late success or a delayed permission guard can also use up the margin.
+            if recheck && tokio::time::Instant::now() >= prepared.recheck_deadline() {
+                return Err(refused(drive_refusal::UNAVAILABLE));
+            }
             let armed_at = drive.intake_now();
             if armed_at - now > TimeDelta::seconds(60) {
                 return Err(refused(refusal::EXEC_DRIVE_READ));

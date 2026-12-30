@@ -519,19 +519,6 @@ impl DriveClient {
         url: Url,
         deadline: Option<Instant>,
     ) -> Result<T, DriveError> {
-        let queue_time = deadline.map_or(REQUEST_TIMEOUT, |deadline| {
-            deadline
-                .saturating_duration_since(self.environment.clock.now())
-                .min(REQUEST_TIMEOUT)
-        });
-        let waiting = self.while_in_use(self.read_budget.0.acquire());
-        // Hold the slot through backoff so a quota-limited read continues to
-        // count against the account budget until it succeeds or gives up.
-        let _permit = tokio::time::timeout(queue_time, waiting)
-            .await
-            .map_err(|_| DriveError::Unavailable { attempts: 0 })?
-            .ok_or(DriveError::CredentialInvalid)?
-            .expect("the account read semaphore is never closed");
         let source = if url.path().ends_with("/files")
             && url.query_pairs().any(|(key, _)| key == "pageToken")
         {
@@ -548,13 +535,28 @@ impl DriveClient {
         };
         let mut renewed = false;
         let mut refused_generation = None;
-        loop {
-            let (token, generation) = self.access_token(refused_generation).await?;
-            let timeout = deadline.map_or(REQUEST_TIMEOUT, |deadline| {
+        let remaining = || {
+            deadline.map_or(REQUEST_TIMEOUT, |deadline| {
                 deadline
                     .saturating_duration_since(self.environment.clock.now())
                     .min(REQUEST_TIMEOUT)
-            });
+            })
+        };
+        loop {
+            // Only an HTTP read occupies a slot. Token renewal and retry waits
+            // must not block other clients sharing this account's budget.
+            let (token, generation) = self.access_token(refused_generation).await?;
+            let queue_time = remaining();
+            if queue_time.is_zero() {
+                return Err(ended(DriveError::Unavailable { attempts }, limited));
+            }
+            let waiting = self.while_in_use(self.read_budget.0.acquire());
+            let permit = tokio::time::timeout(queue_time, waiting)
+                .await
+                .map_err(|_| DriveError::RateLimited { attempts })?
+                .ok_or(DriveError::CredentialInvalid)?
+                .expect("the account read semaphore is never closed");
+            let timeout = remaining();
             if timeout.is_zero() {
                 return Err(ended(DriveError::Unavailable { attempts }, limited));
             }
@@ -564,6 +566,7 @@ impl DriveClient {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
+            drop(permit);
             match self.judge(source, failed) {
                 Failure::TokenRefused if !renewed => {
                     renewed = true;
@@ -909,9 +912,103 @@ pub(crate) fn checked_id(id: &str) -> Result<(), DriveError> {
 #[cfg(test)]
 mod read_budget_tests {
     use super::*;
-    use crate::tests::{Fake, item, key_file};
+    use crate::tests::{Fake, google_error, item, key_file};
+    use tokio::sync::Barrier;
     use wiremock::matchers::path;
     use wiremock::{Mock, ResponseTemplate};
+
+    #[tokio::test]
+    async fn eight_reads_in_backoff_leave_room_for_a_ninth() {
+        struct Backoff(Barrier);
+
+        #[async_trait::async_trait]
+        impl Clock for Backoff {
+            fn now(&self) -> Instant {
+                Instant::now()
+            }
+
+            fn unix_seconds(&self) -> u64 {
+                SystemClock.unix_seconds()
+            }
+
+            async fn sleep(&self, _: Duration) {
+                self.0.wait().await;
+                self.0.wait().await;
+            }
+        }
+
+        tokio::time::timeout(Duration::from_secs(20), async {
+            let fake = Fake::start().await;
+            fake.tokens(1).await;
+            let slots = MAX_CONCURRENT_READS_PER_ACCOUNT;
+            Mock::given(path("/drive/v3/files/busy"))
+                .respond_with(google_error(429, "rateLimitExceeded"))
+                .up_to_n_times(slots as u64)
+                .expect(slots as u64)
+                .mount(&fake.server)
+                .await;
+            for (id, count) in [("busy", slots as u64), ("free", 1)] {
+                Mock::given(path(format!("/drive/v3/files/{id}")))
+                    .respond_with(ResponseTemplate::new(200).set_body_json(item(id, id, "file")))
+                    .expect(count)
+                    .mount(&fake.server)
+                    .await;
+            }
+            let backoff = Arc::new(Backoff(Barrier::new(slots + 1)));
+            let mut client = fake.client();
+            client.environment.clock = backoff.clone();
+            let client = Arc::new(client);
+            let mut reads = tokio::task::JoinSet::new();
+            for _ in 0..slots {
+                let client = client.clone();
+                reads.spawn(async move { client.get_item("busy").await.unwrap().id });
+            }
+            backoff.0.wait().await;
+            assert_eq!(client.read_budget.0.available_permits(), slots);
+            assert_eq!(client.get_item("free").await.unwrap().id, "free");
+            backoff.0.wait().await;
+            while let Some(read) = reads.join_next().await {
+                assert_eq!(read.unwrap(), "busy");
+            }
+        })
+        .await
+        .expect("the ninth read finishes before the other eight retry");
+    }
+
+    #[tokio::test]
+    async fn token_wait_uses_no_read_slot_and_queue_expiry_reports_the_limit() {
+        tokio::time::timeout(Duration::from_secs(60), async {
+            let fake = Fake::start().await;
+            fake.tokens(1).await;
+            let client = fake.client();
+            client.authenticate().await.unwrap();
+            {
+                let _token = client.token.lock().await;
+                let mut read = pin!(client.get_item("blocked"));
+                poll_fn(|cx| {
+                    assert!(read.as_mut().poll(cx).is_pending());
+                    Poll::Ready(())
+                })
+                .await;
+                assert_eq!(
+                    client.read_budget.0.available_permits(),
+                    MAX_CONCURRENT_READS_PER_ACCOUNT
+                );
+            }
+            let _full = client
+                .read_budget
+                .0
+                .try_acquire_many(MAX_CONCURRENT_READS_PER_ACCOUNT as u32)
+                .unwrap();
+            tokio::time::pause();
+            let error = client.get_item("queued").await.unwrap_err();
+            tokio::time::resume();
+            assert_eq!(error, DriveError::RateLimited { attempts: 0 });
+            assert!(fake.requests_to("/drive/v3/files/queued").await.is_empty());
+        })
+        .await
+        .expect("the account queue has a bounded wait");
+    }
 
     #[tokio::test]
     async fn clients_for_one_account_share_eight_read_slots() {

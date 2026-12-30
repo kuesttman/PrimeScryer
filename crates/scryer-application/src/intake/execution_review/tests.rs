@@ -575,6 +575,27 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
             .unwrap();
         assert_eq!(destination.parent.id, "season");
 
+        // Drain even a second window of GETs before listing a created parent.
+        // The earlier LIST refusal still takes precedence over missing descendants.
+        let mut deep = snapshot.clone();
+        deep.folders
+            .extend((0..MAX_CONCURRENT_READS_PER_ACCOUNT).map(|i| Segment {
+                id: Some(format!("missing-{i}")),
+                name: format!("Missing {i}"),
+            }));
+        drive.calls.lock().unwrap().clear();
+        drive.list_error = Some(drive_refusal::RATE_LIMITED);
+        assert_eq!(
+            archive_parent(&drive, &context, &deep, &[], &["downloads".into()])
+                .await
+                .err(),
+            Some(drive_refusal::RATE_LIMITED)
+        );
+        let calls = drive.calls.lock().unwrap().clone();
+        assert_eq!(calls.len(), deep.folders.len() + 2);
+        assert_eq!(calls.last(), Some(&("LIST", "drive".into())));
+        drive.list_error = None;
+
         drive.files[7].version = Some(8);
         assert_eq!(
             archive_preflight(&drive, &context, &snapshot, &[], &[], &[])

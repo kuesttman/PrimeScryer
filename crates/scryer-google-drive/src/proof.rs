@@ -61,7 +61,21 @@ struct Phase {
     started: Instant,
     gets: Cell<u32>,
     lists: Cell<u32>,
+    posts: Cell<u32>,
     patches: Cell<u32>,
+}
+
+impl Phase {
+    fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            started: Instant::now(),
+            gets: Cell::default(),
+            lists: Cell::default(),
+            posts: Cell::default(),
+            patches: Cell::default(),
+        }
+    }
 }
 
 impl Drop for Phase {
@@ -71,6 +85,7 @@ impl Drop for Phase {
             duration_ms = self.started.elapsed().as_millis() as u64,
             gets = self.gets.get(),
             lists = self.lists.get(),
+            posts = self.posts.get(),
             patches = self.patches.get(),
             "Drive intake effect phase"
         );
@@ -83,18 +98,7 @@ pub async fn measure_proof_phase<T>(name: &'static str, call: impl Future<Output
     if !tracing::enabled!(tracing::Level::DEBUG) {
         return call.await;
     }
-    PHASE
-        .scope(
-            Phase {
-                name,
-                started: Instant::now(),
-                gets: Cell::default(),
-                lists: Cell::default(),
-                patches: Cell::default(),
-            },
-            call,
-        )
-        .await
+    PHASE.scope(Phase::new(name), call).await
 }
 
 pub(crate) fn record_request(request: &Request) {
@@ -102,6 +106,7 @@ pub(crate) fn record_request(request: &Request) {
         let counter = match *request.method() {
             Method::GET if request.url().path().ends_with("/files") => &phase.lists,
             Method::GET => &phase.gets,
+            Method::POST if request.url().path().ends_with("/files") => &phase.posts,
             Method::PATCH => &phase.patches,
             _ => return,
         };
@@ -119,6 +124,23 @@ mod tests {
     use tokio::sync::oneshot;
 
     use super::ProofReads;
+
+    #[test]
+    fn phase_counts_only_folder_creation_posts() {
+        use super::{Method, PHASE, Phase, Request, record_request};
+
+        PHASE.sync_scope(Phase::new("dispatch"), || {
+            for (path, posts) in [
+                ("token", 0),
+                ("drive/v3/files/id/copy", 0),
+                ("drive/v3/files", 1),
+            ] {
+                let url = format!("https://example.invalid/{path}").parse().unwrap();
+                record_request(&Request::new(Method::POST, url));
+                PHASE.with(|phase| assert_eq!(phase.posts.get(), posts));
+            }
+        });
+    }
 
     #[tokio::test]
     async fn concurrent_reads_share_one_failure_and_later_reads_start_afresh() {

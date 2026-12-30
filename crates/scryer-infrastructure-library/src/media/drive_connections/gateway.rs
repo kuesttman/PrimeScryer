@@ -54,6 +54,34 @@ pub(super) struct Clients {
     retired_order: VecDeque<String>,
 }
 
+impl Clients {
+    fn check_revision(&self, credential: &DriveCredential) -> DriveResult<()> {
+        let id = &credential.account_id;
+        if self
+            .first_live
+            .get(id)
+            .is_some_and(|first| credential.revision < *first)
+            || self
+                .held
+                .get(id)
+                .is_some_and(|(revision, _)| *revision > credential.revision)
+        {
+            return Err(refusal::CREDENTIAL_CHANGED);
+        }
+        Ok(())
+    }
+
+    fn read_budget(&mut self, id: &str) -> Arc<DriveReadBudget> {
+        if let Some(budget) = self.budgets.get(id).and_then(Weak::upgrade) {
+            return budget;
+        }
+        self.budgets.retain(|_, budget| budget.strong_count() > 0);
+        let budget = Arc::new(DriveReadBudget::default());
+        self.budgets.insert(id.to_owned(), Arc::downgrade(&budget));
+        budget
+    }
+}
+
 /// One client per account, at the revision it was built for, so its access
 /// token is reused while browsing. Never more than the accounts there can be.
 #[derive(Default)]
@@ -85,34 +113,13 @@ impl GoogleDriveGateway {
     pub(super) fn client(&self, credential: &DriveCredential) -> DriveResult<Arc<DriveClient>> {
         let id = &credential.account_id;
         let mut clients = self.clients();
-        if clients
-            .first_live
-            .get(id)
-            .is_some_and(|first| credential.revision < *first)
+        clients.check_revision(credential)?;
+        if let Some((revision, client)) = clients.held.get(id)
+            && *revision == credential.revision
         {
-            return Err(refusal::CREDENTIAL_CHANGED);
+            return Ok(client.clone());
         }
-        match clients.held.get(id) {
-            Some((revision, client)) if *revision == credential.revision => {
-                return Ok(client.clone());
-            }
-            Some((revision, _)) if *revision > credential.revision => {
-                return Err(refusal::CREDENTIAL_CHANGED);
-            }
-            _ => {}
-        }
-        let budget = clients
-            .budgets
-            .get(id)
-            .and_then(Weak::upgrade)
-            .unwrap_or_else(|| {
-                clients
-                    .budgets
-                    .retain(|_, budget| budget.strong_count() > 0);
-                let budget = Arc::new(DriveReadBudget::default());
-                clients.budgets.insert(id.clone(), Arc::downgrade(&budget));
-                budget
-            });
+        let budget = clients.read_budget(id);
         let client = Arc::new(
             self.new_client(credential.kind, &credential.key)?
                 .with_read_budget(budget),
@@ -564,7 +571,11 @@ impl DriveGateway for GoogleDriveGateway {
 
     fn build_writer(&self, approval: AuthorizedDriveWrite) -> DriveResult<DriveWriter> {
         let (credential, roots) = approval.into_parts();
-        let account = self.client(&credential)?;
+        let budget = {
+            let mut clients = self.clients();
+            clients.check_revision(&credential)?;
+            clients.read_budget(&credential.account_id)
+        };
         let roots = roots
             .into_iter()
             .map(|root| DriveWriteRoot {
@@ -584,7 +595,7 @@ impl DriveGateway for GoogleDriveGateway {
                         token_url,
                         api_base_url,
                     )
-                    .map(|writer| writer.with_account_read_limit(&account))
+                    .map(|writer| writer.with_read_budget(budget))
                     .map_err(code);
                 }
                 DriveWriter::for_service_account(key, roots)
@@ -594,7 +605,7 @@ impl DriveGateway for GoogleDriveGateway {
                 DriveWriter::for_oauth(key, roots)
             }
         }
-        .map(|writer| writer.with_account_read_limit(&account))
+        .map(|writer| writer.with_read_budget(budget))
         .map_err(code)
     }
 

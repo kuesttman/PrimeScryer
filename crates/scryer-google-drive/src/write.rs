@@ -1,6 +1,7 @@
 //! Restricted metadata writes using persisted IDs and independently read proofs.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use reqwest::{Method, header};
@@ -8,8 +9,8 @@ use serde_json::json;
 use unicode_normalization::UnicodeNormalization;
 
 use super::{
-    Attempt, DriveClient, DriveClientConfig, DriveScope, Environment, MAX_PAGE_SIZE,
-    REQUEST_TIMEOUT, checked_id,
+    Attempt, DriveClient, DriveClientConfig, DriveReadBudget, DriveScope, Environment,
+    MAX_PAGE_SIZE, REQUEST_TIMEOUT, checked_id,
 };
 use crate::ServiceAccountCredential;
 use crate::error::{DriveError, Failure, Source, codes, write_codes};
@@ -321,6 +322,11 @@ pub enum DriveMoveInspection {
 }
 
 impl PreparedDriveMove<'_> {
+    /// Reserve the last third of the receipt for the journal and dispatch.
+    pub fn recheck_deadline(&self) -> tokio::time::Instant {
+        self.expires_at - MOVE_RECEIPT_LIFETIME / 3
+    }
+
     /// Sends once after the caller commits its checkpoint. The receipt is
     /// single-use. A successful response still requires independent proof.
     pub async fn dispatch(self) -> DriveMoveDispatch {
@@ -374,9 +380,14 @@ impl DriveClient {
 impl DriveWriter {
     /// Use the same limit as the account's regular reads. Keep the writer's
     /// proof client independent so it can confirm an already submitted write.
-    pub fn with_account_read_limit(mut self, account: &DriveClient) -> Self {
-        self.reader.share_read_limit(account);
-        self.writer.share_read_limit(account);
+    pub fn with_account_read_limit(self, account: &DriveClient) -> Self {
+        self.with_read_budget(account.read_budget.clone())
+    }
+
+    /// Share the account's slots even if no regular reader is cached.
+    pub fn with_read_budget(mut self, budget: Arc<DriveReadBudget>) -> Self {
+        self.reader = self.reader.with_read_budget(budget.clone());
+        self.writer = self.writer.with_read_budget(budget);
         self
     }
 
