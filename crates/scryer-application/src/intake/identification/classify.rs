@@ -52,7 +52,8 @@ pub(super) fn parse_name(name: &str) -> Result<NameFacts, &'static str> {
                     && ep.air_date.is_none()
                     && ep.special_absolute_episode_numbers.is_empty()
                     && (rest.is_empty()
-                        || (ep.season_part.is_none()
+                        || (rest.len() < MAX_SPAN_EPISODES
+                            && ep.season_part.is_none()
                             && (parsed.disposition == ParseDisposition::Parsed
                                 || readings_name_the_same_episodes(&analysis)))) =>
             {
@@ -72,6 +73,9 @@ pub(super) fn parse_name(name: &str) -> Result<NameFacts, &'static str> {
         unsupported,
     })
 }
+
+/// Files hold a few episodes; `S10E19-720` is a misread name, not a span.
+const MAX_SPAN_EPISODES: usize = 10;
 
 /// The parser calls a reading ambiguous when a rival scores this close.
 const RIVAL_MARGIN: i32 = 8;
@@ -931,10 +935,35 @@ mod tests {
     }
 
     #[test]
-    fn a_spaced_second_number_does_not_prove_an_episode_span() {
-        let name = parse_name("Example Show (2020) S10E19 - 20.mkv").unwrap();
-        assert!(name.additional_episodes.is_empty());
-        assert!(!name.can_match_catalog(None));
+    fn a_spaced_second_number_or_a_long_range_does_not_prove_an_episode_span() {
+        for raw in [
+            "Example Show (2020) S10E19 - 20.mkv",
+            "Example Show (2020) S10E19-29.mkv",
+            "Example Show S10E19-720.mkv",
+        ] {
+            let name = parse_name(raw).unwrap();
+            assert!(name.additional_episodes.is_empty(), "{raw}");
+            assert!(!name.can_match_catalog(None), "{raw}");
+        }
+    }
+
+    #[test]
+    fn close_readings_must_name_the_same_episodes() {
+        let analysis = neutral_release_analysis("Example Show (2020) S10E19-20.mkv");
+        assert!(readings_name_the_same_episodes(&analysis));
+        let best = analysis.best_candidate_index.unwrap();
+        let rival = (0..analysis.candidates.len())
+            .find(|index| *index != best)
+            .unwrap();
+        let score = analysis.candidates[best].raw_score;
+        for (gap, agrees) in [(RIVAL_MARGIN - 1, false), (RIVAL_MARGIN, true)] {
+            let mut analysis = analysis.clone();
+            let candidate = &mut analysis.candidates[rival];
+            candidate.raw_score = score - gap;
+            let episode = candidate.projected.episode.as_mut().unwrap();
+            episode.episode_numbers = vec![19];
+            assert_eq!(readings_name_the_same_episodes(&analysis), agrees, "{gap}");
+        }
     }
 
     #[derive(Default)]
