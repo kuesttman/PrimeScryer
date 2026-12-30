@@ -12,15 +12,34 @@ const schema = buildSchema(
 );
 
 for (const [name, query] of Object.entries(queries)) {
-  test(`${name} is a read-only operation supported by the schema`, () => {
+  test(`${name} is supported by the schema`, () => {
     const document = parse(query);
     assert.ok(
       document.definitions.every(
         (definition) =>
           definition.kind === "OperationDefinition" &&
-          definition.operation === "query",
+          definition.operation ===
+            (name.endsWith("Mutation") ? "mutation" : "query"),
       ),
     );
     assert.deepEqual(validate(schema, document), []);
   });
 }
+
+test("improvements list title counts and load totals and episodes separately", () => {
+  const operations = [
+    queries.missingLibraryImprovementsQuery,
+    Reflect.get(queries, "missingLibraryImprovementTotalQuery"),
+    Reflect.get(queries, "missingLibraryImprovementEpisodesQuery"),
+  ];
+  assert.deepEqual(
+    operations.map((query) => typeof query),
+    ["string", "string", "string"],
+  );
+  const [page, total, episodes] = operations;
+  assert.match(page, /reasons\s*\{\s*reason\s+count\s*\}/);
+  assert.doesNotMatch(page, /episodeNumber|\btotal\b/);
+  assert.match(total, /\{\s*count\s+truncated\s*\}/);
+  assert.match(episodes, /titleId:\s*\$titleId/);
+  assert.match(episodes, /episodeNumber/);
+});

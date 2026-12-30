@@ -10485,6 +10485,13 @@ const de: LocaleDictionary = {
   "missingInventory.wholeSeasons": "Ganze Staffeln fehlen",
   "missingInventory.singleGap": "Genau eine Folge fehlt",
   "missingInventory.empty": "Es wurden keine fehlenden Inhalte gefunden.",
+  "missingInventory.improvements": "Verbesserungsfähige Versionen",
+  "missingInventory.improvementsEmpty":
+    "Keine verbesserungsfähigen Versionen gefunden.",
+  "missingInventory.mediumProfile": "Profil für mittlere Qualität",
+  "missingInventory.cutConfirmed": "Gekürzte Fassung bestätigt",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ Titel",
+  "missingInventory.mediumPresent": "Kopie in mittlerer Qualität vorhanden",
   "missingInventory.firstPage": "Erste Seite",
   "missingInventory.titles": "Titel",
   "missingInventory.arc": "Handlungsbogen {{number}}",

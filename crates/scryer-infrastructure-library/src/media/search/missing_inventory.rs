@@ -18,6 +18,9 @@ pub(crate) use export::export;
 #[path = "missing_inventory_editorial.rs"]
 pub(crate) mod editorial;
 
+#[path = "missing_inventory_improvements.rs"]
+pub(crate) mod improvements;
+
 #[cfg(test)]
 #[path = "missing_inventory_tests.rs"]
 mod tests;

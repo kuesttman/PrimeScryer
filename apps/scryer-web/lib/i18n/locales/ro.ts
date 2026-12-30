@@ -10687,6 +10687,13 @@ const ro: LocaleDictionary = {
   "missingInventory.wholeSeasons": "Sezoane întregi lipsă",
   "missingInventory.singleGap": "Lipsește exact un episod",
   "missingInventory.empty": "Nu s-a găsit conținut lipsă.",
+  "missingInventory.improvements": "Versiuni de îmbunătățit",
+  "missingInventory.improvementsEmpty":
+    "Nu s-au găsit versiuni de îmbunătățit.",
+  "missingInventory.mediumProfile": "Profil de calitate medie",
+  "missingInventory.cutConfirmed": "Versiune scurtată confirmată",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titluri",
+  "missingInventory.mediumPresent": "Există o copie de calitate medie",
   "missingInventory.firstPage": "Prima pagină",
   "missingInventory.titles": "Titluri",
   "missingInventory.arc": "Arc narativ {{number}}",
