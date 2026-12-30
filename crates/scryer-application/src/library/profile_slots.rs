@@ -128,7 +128,10 @@ fn parse_added_key(key: &str) -> AppResult<ProfileSlot> {
 }
 
 impl AppUseCase {
-    async fn profile_slot_library(&self, library_id: &str) -> AppResult<scryer_domain::Library> {
+    pub(crate) async fn profile_slot_library(
+        &self,
+        library_id: &str,
+    ) -> AppResult<scryer_domain::Library> {
         self.services
             .catalog
             .libraries

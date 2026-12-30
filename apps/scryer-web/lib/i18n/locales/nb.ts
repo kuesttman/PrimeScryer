@@ -10510,6 +10510,13 @@ const nb: LocaleDictionary = {
   "missingInventory.wholeSeasons": "Hele sesonger mangler",
   "missingInventory.singleGap": "Nøyaktig én episode mangler",
   "missingInventory.empty": "Fant ikke noe manglende innhold.",
+  "missingInventory.improvements": "Versjoner som kan forbedres",
+  "missingInventory.improvementsEmpty":
+    "Fant ingen versjoner som kan forbedres.",
+  "missingInventory.mediumProfile": "Profil for middels kvalitet",
+  "missingInventory.cutConfirmed": "Forkortet utgave bekreftet",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titler",
+  "missingInventory.mediumPresent": "Kopi i middels kvalitet finnes",
   "missingInventory.firstPage": "Første side",
   "missingInventory.titles": "Titler",
   "missingInventory.arc": "Historiebue {{number}}",

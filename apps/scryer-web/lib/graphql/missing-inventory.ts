@@ -22,3 +22,41 @@ export const missingInventoryEpisodesQuery = `query MissingInventoryEpisodes($ti
 }`;
 export const missingInventoryLibrariesQuery =
   "query MissingInventoryLibraries { missingLibraryTitles { libraries { id name facet } } }";
+
+const IMPROVEMENT_FILTER = `
+  $facets: [MediaFacetValue!], $libraryIds: [ID!], $reason: MissingLibraryImprovementReason
+`;
+export const missingLibraryImprovementsQuery = `query MissingLibraryImprovements(
+  ${IMPROVEMENT_FILTER}, $after: String
+) {
+  page: missingLibraryImprovements(facets: $facets, libraryIds: $libraryIds, reason: $reason, after: $after) {
+    items { id name year libraryId facet reasons { reason count } }
+    ${PAGE_INFO}
+  }
+}`;
+
+export const missingLibraryImprovementTotalQuery = `query MissingLibraryImprovementTotal(${IMPROVEMENT_FILTER}) {
+  missingLibraryImprovementTotal(facets: $facets, libraryIds: $libraryIds, reason: $reason) {
+    count truncated
+  }
+}`;
+
+export const missingLibraryImprovementEpisodesQuery = `query MissingLibraryImprovementEpisodes(
+  $titleId: ID!, $facets: [MediaFacetValue!], $reason: MissingLibraryImprovementReason, $after: String
+) {
+  page: missingLibraryImprovementEpisodes(titleId: $titleId, facets: $facets, reason: $reason, after: $after) {
+    items { id seasonNumber episodeNumber episodeName reasons mediumPresent }
+    ${PAGE_INFO}
+  }
+}`;
+
+export const missingLibraryMediumProfileQuery = `query MissingLibraryMediumProfile($libraryId: ID!) {
+  missingLibraryMediumProfile(libraryId: $libraryId)
+  libraryAddedQualityProfiles(libraryId: $libraryId) { key qualityProfileName }
+}`;
+
+export const setMissingLibraryMediumProfileMutation = `mutation SetMissingLibraryMediumProfile(
+  $libraryId: ID!, $profileSlot: String
+) {
+  setMissingLibraryMediumProfile(libraryId: $libraryId, profileSlot: $profileSlot)
+}`;
