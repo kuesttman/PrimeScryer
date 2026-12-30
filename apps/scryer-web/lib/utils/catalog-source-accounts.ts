@@ -32,12 +32,26 @@ export type CatalogAccount = CatalogAccountSummaryItem & {
   kind: CatalogAccountKind;
 };
 
+/** Only the opaque, single-use ID can cross back into GraphQL. */
+export type CatalogFileAnalysis = {
+  movies: number;
+  episodes: number;
+  live: number;
+  rejected: number;
+  servers: number;
+  serversCapped: boolean;
+  convertible: boolean;
+  analysisId: string | null;
+  reason: string | null;
+};
+
 export type CatalogAccountDraft = {
   key: string;
   saved: CatalogAccount | null;
   defaultLabel: string;
   label: string;
-  kind: CatalogAccountKind;
+  kind: CatalogAccountKind | "M3U_FILE";
+  fileAnalysis?: CatalogFileAnalysis;
   url: string;
   server: string;
   username: string;
@@ -57,11 +71,33 @@ export type CatalogAccountDraft = {
 };
 
 export const EMPTY_ACCOUNT_ADDRESS = {
+  fileAnalysis: undefined,
   url: "",
   server: "",
   username: "",
   password: "",
 };
+
+/** Keep typed addresses, but discard the single-use ID on every switch. */
+export function accountKindPatch(
+  row: CatalogAccountDraft,
+  kind: CatalogAccountDraft["kind"],
+) {
+  return {
+    kind,
+    fileAnalysis: undefined,
+    replacing: Boolean(row.saved?.hasUrl),
+  };
+}
+
+export function accountFilePending(row: CatalogAccountDraft) {
+  return (
+    !row.removing &&
+    !row.uncertain &&
+    row.kind === "M3U_FILE" &&
+    (!row.fileAnalysis?.convertible || !row.fileAnalysis.analysisId)
+  );
+}
 
 export function newAccountDraft(
   key: string,
@@ -89,6 +125,7 @@ export function newAccountDraft(
 export function accountDraftBlank(row: CatalogAccountDraft): boolean {
   return (
     !row.saved &&
+    !row.fileAnalysis &&
     !row.expiresIncomplete &&
     row.enabled &&
     row.connections === "1" &&
@@ -249,6 +286,7 @@ export type CatalogAccountInput = {
   enabled: boolean;
   expiresAt?: string | null;
   url?: string;
+  analysisId?: string;
   xtream?: { server: string; username: string; password: string };
 };
 
@@ -284,7 +322,7 @@ export function accountChange(row: CatalogAccountDraft): AccountChange {
   }
   const input: CatalogAccountInput = {
     label: row.label.trim() || row.defaultLabel,
-    kind: row.kind,
+    kind: row.kind === "M3U_FILE" ? "XTREAM" : row.kind,
     connections,
     enabled: row.enabled,
   };
@@ -293,7 +331,20 @@ export function accountChange(row: CatalogAccountDraft): AccountChange {
     row.kind === "M3U_URL"
       ? row.url !== ""
       : row.server !== "" || row.username !== "" || row.password !== "";
-  if (!saved || row.replacing || input.kind !== saved.kind || addressEntered) {
+  if (row.kind === "M3U_FILE") {
+    if (!row.fileAnalysis?.convertible || !row.fileAnalysis.analysisId) {
+      return {
+        kind: "invalid",
+        errorKey: "catalogSources.accounts.fileRequired",
+      };
+    }
+    input.analysisId = row.fileAnalysis.analysisId;
+  } else if (
+    !saved ||
+    row.replacing ||
+    input.kind !== saved.kind ||
+    addressEntered
+  ) {
     if (row.kind === "M3U_URL") {
       if (!row.url.trim()) {
         return {
@@ -321,7 +372,8 @@ export function accountChange(row: CatalogAccountDraft): AccountChange {
     input.connections === saved.connections &&
     input.expiresAt === undefined &&
     !input.url &&
-    !input.xtream
+    !input.xtream &&
+    !input.analysisId
   ) {
     return { kind: "unchanged" };
   }
@@ -332,7 +384,7 @@ export type AccountWriteResult =
   | { kind: "saved"; account: CatalogAccount }
   | { kind: "removed" }
   | { kind: "failed"; errorKey: string; uncertain?: boolean }
-  | { kind: "stop" };
+  | { kind: "stop"; errorKey?: string | null };
 
 export async function saveAccountChanges(
   rows: readonly CatalogAccountDraft[],
@@ -369,10 +421,17 @@ export async function saveAccountChanges(
             errorKey: "catalogSources.accounts.unconfirmed",
             uncertain: true,
           }));
-    if (result.kind === "stop") break;
-    if (result.kind === "failed") {
+    if (result.kind === "stop" || result.kind === "failed") {
+      const draft =
+        result.errorKey === "catalogSources.refusal.fileAnalysisInvalid"
+          ? { ...row, fileAnalysis: undefined }
+          : row;
+      if (result.kind === "stop") {
+        results[index] = draft;
+        break;
+      }
       results[index] = {
-        ...row,
+        ...draft,
         errorKey: result.errorKey,
         uncertain: result.uncertain,
       };

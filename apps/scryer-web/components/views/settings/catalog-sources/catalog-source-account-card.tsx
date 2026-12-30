@@ -22,9 +22,10 @@ import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import {
   MAX_ACCOUNT_CONNECTIONS,
   type CatalogAccountDraft,
-  type CatalogAccountKind,
   EMPTY_ACCOUNT_ADDRESS,
   accountDraftExpiration,
+  accountFilePending,
+  accountKindPatch,
   accountStatus,
   effectiveConnections,
   expirationWithDate,
@@ -32,6 +33,8 @@ import {
 } from "@/lib/utils/catalog-source-accounts";
 import { catalogSourceReasonText } from "@/lib/utils/catalog-source-error-message";
 import { formatUiDateTime } from "@/lib/utils/date-format";
+
+import { CatalogFilePicker } from "./catalog-file-picker";
 
 const FIELD_CLASS = "min-h-11 min-w-0";
 const BUTTON_CLASS = "min-h-11 whitespace-normal";
@@ -80,7 +83,7 @@ export function accountNameFieldId(key: string): string {
 type Props = {
   row: CatalogAccountDraft;
   now: number;
-  onChange: (row: CatalogAccountDraft) => void;
+  onChange: (changes: Partial<CatalogAccountDraft>) => void;
   checking: boolean;
   onCheck: (accountId: string) => void;
   onRemove: () => void;
@@ -135,19 +138,14 @@ export function CatalogSourceAccountCard({
 
   const patch = (changes: Partial<CatalogAccountDraft>) =>
     onChange({
-      ...row,
       errorKey: row.uncertain ? row.errorKey : undefined,
       ...changes,
     });
 
-  const chooseKind = (kind: CatalogAccountKind) => {
+  const chooseKind = (kind: CatalogAccountDraft["kind"]) => {
     if (kind === row.kind) return;
     setUrlShown(false);
-    // Both addresses stay in the draft; only the chosen kind is sent.
-    patch({
-      kind,
-      replacing: Boolean(row.saved?.hasUrl),
-    });
+    patch(accountKindPatch(row, kind));
   };
 
   const noteIncompleteDate = (
@@ -186,8 +184,12 @@ export function CatalogSourceAccountCard({
     : null;
   const badge = status ? stateBadge[status.state] : null;
   const cooldownReason = row.saved?.transferStatus?.cooldownReason;
-  const kindLabel = (kind: CatalogAccountKind) =>
-    kind === "M3U_URL" ? t("catalogSources.accounts.m3u") : "Xtream Codes";
+  const kindLabel = (kind: CatalogAccountDraft["kind"]) =>
+    kind === "M3U_FILE"
+      ? t("catalogSources.accounts.file")
+      : kind === "M3U_URL"
+        ? t("catalogSources.accounts.m3u")
+        : "Xtream Codes";
 
   return (
     <section
@@ -373,7 +375,7 @@ export function CatalogSourceAccountCard({
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 flex-1 text-sm break-words text-muted-foreground">
             {[
-              kindLabel(row.kind),
+              kindLabel(row.fileAnalysis?.convertible ? "XTREAM" : row.kind),
               expiration
                 ? t("catalogSources.accounts.validUntil", {
                     date: formatUiDateTime(expiration, dateTimeFormat),
@@ -419,9 +421,9 @@ export function CatalogSourceAccountCard({
           <div
             role="group"
             aria-label={t("catalogSources.columnOrigin")}
-            className="grid grid-cols-2 gap-2"
+            className="grid grid-cols-1 gap-2 sm:grid-cols-3"
           >
-            {(["M3U_URL", "XTREAM"] as const).map((kind) => (
+            {(["M3U_URL", "XTREAM", "M3U_FILE"] as const).map((kind) => (
               <Button
                 key={kind}
                 type="button"
@@ -456,7 +458,12 @@ export function CatalogSourceAccountCard({
             </div>
           ) : (
             <div className="space-y-3">
-              {row.kind === "M3U_URL" ? (
+              {row.kind === "M3U_FILE" ? (
+                <CatalogFilePicker
+                  analysis={row.fileAnalysis}
+                  onAnalysis={(fileAnalysis) => patch({ fileAnalysis })}
+                />
+              ) : row.kind === "M3U_URL" ? (
                 <div className="space-y-1.5">
                   <Label htmlFor={`${prefix}-url`}>
                     {t("catalogSources.accounts.m3u")}
@@ -667,7 +674,7 @@ export function CatalogSourceAccountCard({
               {t("label.enabled")}
             </Label>
             <div className="flex flex-wrap gap-2">
-              {row.saved && !row.errorKey ? (
+              {row.saved && !row.errorKey && !accountFilePending(row) ? (
                 <Button
                   type="button"
                   variant="outline"

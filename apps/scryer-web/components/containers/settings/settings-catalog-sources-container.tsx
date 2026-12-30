@@ -717,8 +717,15 @@ export function SettingsCatalogSourcesContainer() {
     }
   };
 
-  const changeAccounts = (accounts: CatalogAccountDraft[]) => {
-    setEditor((current) => (current ? { ...current, accounts } : current));
+  const changeAccounts = (
+    update: React.SetStateAction<CatalogAccountDraft[]>,
+  ) => {
+    setEditor((current) => {
+      if (!current) return current;
+      const accounts =
+        typeof update === "function" ? update(current.accounts) : update;
+      return { ...current, accounts };
+    });
     if (!sourceUnconfirmed) setEditorError(null);
   };
 

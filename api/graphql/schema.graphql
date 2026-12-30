@@ -2943,6 +2943,10 @@ input CatalogSourceAccountInput {
 	"""
 	xtream: CatalogSourceXtreamInput
 	"""
+	Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+	"""
+	analysisId: String
+	"""
 	Expiration instant. Expired accounts are not used.
 	"""
 	expiresAt: DateTime
@@ -52609,13 +52613,17 @@ input UpdateCatalogSourceAccountInput {
 	"""
 	kind: CatalogSourceAccountKind!
 	"""
-	Replacement playlist URL for M3U_URL. Omit both address fields to keep the saved address.
+	Replacement playlist URL for M3U_URL. Omit all address fields to keep the saved address.
 	"""
 	url: String
 	"""
-	Replacement Xtream server and credentials. Omit both address fields to keep the saved address.
+	Replacement Xtream server and credentials. Omit all address fields to keep the saved address.
 	"""
 	xtream: CatalogSourceXtreamInput
+	"""
+	Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+	"""
+	analysisId: String
 	"""
 	Expiration instant. Omit to keep it, except for provider expiration when replacing the address. Pass null to clear it.
 	"""

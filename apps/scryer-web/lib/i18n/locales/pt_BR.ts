@@ -17147,6 +17147,31 @@ const pt_BR: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Conta {{number}}",
   "catalogSources.accounts.name": "Nome curto (opcional)",
   "catalogSources.accounts.m3u": "Endereço M3U",
+  "catalogSources.accounts.file": "Arquivo M3U",
+  "catalogSources.accounts.chooseFile":
+    "Escolha ou arraste para cá um arquivo .m3u, .m3u8 ou .gz de até 512 MiB",
+  "catalogSources.accounts.fileProgress": "Enviando arquivo…",
+  "catalogSources.accounts.analyzingFile": "Analisando arquivo…",
+  "catalogSources.accounts.fileSummary":
+    "Filmes: {{movies}} · Episódios: {{episodes}} · Canais ao vivo ignorados: {{live}} · Entradas recusadas: {{rejected}} · Servidores: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Salve em até 10 minutos para converter a lista em uma conta Xtream. O arquivo não será guardado.",
+  "catalogSources.accounts.fileRequired":
+    "Envie um arquivo M3U e aguarde a análise antes de salvar.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Esta lista só contém canais ao vivo. Não há filmes nem séries.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "O envio foi interrompido ou demorou demais. Tente novamente.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Esta lista mistura contas ou não segue o padrão Xtream. A próxima versão permitirá guardar arquivos.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "A análise expirou ou é inválida. Envie o arquivo novamente.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Aguarde o fim da análise em andamento antes de tentar de novo.",
+  "catalogSources.refusal.fileInvalid":
+    "Não foi possível analisar este arquivo. Confira o formato e tente novamente.",
+  "catalogSources.refusal.fileTooLarge":
+    "O limite é de 512 MiB, inclusive após a descompactação.",
   "catalogSources.accounts.server": "Servidor Xtream",
   "catalogSources.accounts.expiration": "Validade (opcional)",
   "catalogSources.accounts.validUntil": "Válida até {{date}}",
