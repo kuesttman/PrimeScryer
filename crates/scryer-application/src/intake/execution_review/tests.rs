@@ -1029,7 +1029,8 @@ async fn catalog_survivor_requires_unique_current_equal_evidence() {
             ("md5", refusal::PLAN_DIFFERENT_BYTES),
             ("size", refusal::PLAN_DIFFERENT_BYTES),
             ("missing", refusal::EXEC_CATALOG_SURVIVOR_UNPROVED),
-            ("homonym", refusal::PLAN_DESTINATION_CONFLICT),
+            ("homonym", refusal::EXEC_CATALOG_SURVIVOR_UNPROVED),
+            ("folder-homonym", refusal::EXEC_CATALOG_SURVIVOR_UNPROVED),
             ("other-drive", refusal::EXEC_DRIVE_READ),
             ("moved-root", refusal::EXEC_ROOT_BINDING_REQUIRED),
             ("catalog-changed", refusal::EXEC_CATALOG_SURVIVOR_UNPROVED),
@@ -1047,6 +1048,12 @@ async fn catalog_survivor_requires_unique_current_equal_evidence() {
                         .files
                         .push(item("homonym", "published-season", "Episode-1.mkv", false))
                 }
+                "folder-homonym" => drive.files.push(item(
+                    "folder-homonym",
+                    "published-title",
+                    CATALOG_SEASON,
+                    true,
+                )),
                 "other-drive" => {
                     drive.files.last_mut().unwrap().drive_id = Some("different-drive".into());
                 }
@@ -1066,6 +1073,226 @@ async fn catalog_survivor_requires_unique_current_equal_evidence() {
     })
     .await
     .expect("catalog survivor refusal cases finish");
+}
+
+#[tokio::test]
+async fn catalog_review_freezes_nfc_folders_and_preflights_the_created_destination() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut drive, context) = catalog_review_fixture();
+        let mut candidate = catalog_candidate(&mut drive, 1);
+        let title = "Se\u{301}rie";
+        let season = "E\u{301}poca 01";
+        drive.files.retain(|file| !file.id.starts_with("archive-"));
+        for file in &mut drive.files {
+            match file.id.as_str() {
+                "published-title" => file.name = title.into(),
+                "published-season" => file.name = season.into(),
+                _ => {}
+            }
+        }
+        candidate.title_folder_path = Some(format!("/media/shows/{title}"));
+        candidate.details.pair.as_mut().unwrap().path =
+            format!("/media/shows/{title}/{season}/Episode-1.mkv");
+
+        let (_, mut row, key) = materialize(
+            &context,
+            Some(&mut Reads::new(&drive, "drive")),
+            candidate,
+            &[],
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(row.action, Action::ArchiveIdentical);
+        assert_eq!(row.reason, None);
+        let path = "Downloads/Descartados/Série/Época 01/Copy-1.mkv";
+        assert_eq!(key.as_deref(), Some(path));
+        assert_eq!(row.snapshot.destination_path.as_deref(), Some(path));
+
+        let protected = ["published".into()];
+        let mut created = Vec::new();
+        for (index, id, parent, name) in [
+            (2, "created-title", "archive", "Série"),
+            (3, "created-season", "created-title", "Época 01"),
+        ] {
+            let segment = &row.snapshot.folders[index];
+            assert_eq!(segment.id, None);
+            let mut folder = row.snapshot.clone();
+            folder.before.name = segment.name.clone();
+            folder.folders.truncate(index);
+            let destination = folder_preflight(&drive, &context, &folder, &protected, &created)
+                .await
+                .unwrap();
+            assert_eq!(destination.name, name);
+            assert_eq!(destination.parent.id, parent);
+            drive.files.push(item(id, parent, name, true));
+            row.snapshot.folders[index].id = Some(id.into());
+            created.push(id.into());
+        }
+        let (before, destination) =
+            archive_preflight(&drive, &context, &row.snapshot, &protected, &created, &[])
+                .await
+                .unwrap();
+        assert_eq!(before.id, "copy-1");
+        assert_eq!(destination.parent.id, "created-season");
+
+        // Reviews already approved may have frozen the original spellings.
+        row.snapshot.folders[2].name = title.into();
+        row.snapshot.folders[3].name = season.into();
+        let (_, destination) =
+            archive_preflight(&drive, &context, &row.snapshot, &protected, &created, &[])
+                .await
+                .unwrap();
+        assert_eq!(destination.parent.id, "created-season");
+    })
+    .await
+    .expect("normalized catalog folders pass review and execution preflight");
+}
+
+#[tokio::test]
+async fn catalog_review_uses_only_the_nearest_root_binding() {
+    use super::super::archive_scope::CatalogRoot;
+
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut drive, mut context) = catalog_review_fixture();
+        let mut candidate = catalog_candidate(&mut drive, 1);
+        candidate.details.pair.as_mut().unwrap().path =
+            format!("/media/shows/Nested/{CATALOG_TITLE}/{CATALOG_SEASON}/Episode-1.mkv");
+        candidate.title_folder_path = Some(format!("/media/shows/Nested/{CATALOG_TITLE}"));
+        // The outer binding could otherwise resolve this exact relative path.
+        drive
+            .files
+            .push(item("nested", "published", "Nested", true));
+        drive.files[7].parents = vec!["nested".into()];
+        let scope = context.archive_scope.as_mut().unwrap();
+        scope.protected_folders.insert(
+            "nested".into(),
+            folder_ancestry(&[
+                drive.files.last().unwrap().clone(),
+                drive.files[6].clone(),
+                drive.files[0].clone(),
+            ]),
+        );
+        scope.catalog_roots.as_mut().unwrap().insert(
+            "/media/shows/Nested".into(),
+            CatalogRoot {
+                library_id: "library".into(),
+                folder_id: Some("nested".into()),
+                outside_drive: false,
+            },
+        );
+        let target = catalog_target(&context, &candidate).ok().unwrap();
+        assert_eq!(target.folder_id, "nested");
+        assert_eq!(
+            target.components,
+            [CATALOG_TITLE, CATALOG_SEASON, "Episode-1.mkv"]
+        );
+        assert_eq!(
+            catalog_survivor(&mut Reads::new(&drive, "drive"), &target, &candidate.before)
+                .await
+                .unwrap(),
+            "episode-1"
+        );
+
+        let scope = context.archive_scope.as_mut().unwrap();
+        scope
+            .catalog_roots
+            .as_mut()
+            .unwrap()
+            .get_mut("/media/shows/Nested")
+            .unwrap()
+            .folder_id = None;
+        scope.protected_folders.remove("nested");
+        drive.calls.lock().unwrap().clear();
+        let (_, row, key) = materialize(
+            &context,
+            Some(&mut Reads::new(&drive, "drive")),
+            candidate,
+            &[],
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(row.action, Action::Keep);
+        assert_eq!(
+            row.reason.as_deref(),
+            Some(refusal::EXEC_ROOT_BINDING_REQUIRED)
+        );
+        assert!(key.is_none());
+        assert!(drive.calls.lock().unwrap().is_empty());
+    })
+    .await
+    .expect("nested catalog root review finishes");
+}
+
+#[tokio::test]
+async fn catalog_review_keeps_the_published_file_inside_the_entry() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut drive, mut context) = catalog_review_fixture();
+        let mut candidate = catalog_candidate(&mut drive, 1);
+        drive.files[6].parents = vec!["entry".into()];
+        context
+            .archive_scope
+            .as_mut()
+            .unwrap()
+            .protected_folders
+            .insert(
+                "published".into(),
+                folder_ancestry(&[6, 2, 1, 0].map(|index| drive.files[index].clone())),
+            );
+        candidate.before = Proof::from_item(
+            drive.files.last().unwrap(),
+            format!("Published/{CATALOG_TITLE}/{CATALOG_SEASON}/Episode-1.mkv"),
+        );
+        let (_, published, key) = materialize(
+            &context,
+            Some(&mut Reads::new(&drive, "drive")),
+            candidate,
+            &[],
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(published.action, Action::Keep);
+        assert_eq!(
+            published.reason.as_deref(),
+            Some(refusal::PLAN_CATALOG_PATH)
+        );
+        assert!(key.is_none());
+    })
+    .await
+    .expect("review preserves the published file inside the entry");
+}
+
+#[tokio::test]
+async fn catalog_review_keeps_only_the_copy_with_an_occupied_discard_destination() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut drive, context) = catalog_review_fixture();
+        let occupied = catalog_candidate(&mut drive, 1);
+        let mut available = catalog_candidate(&mut drive, 2);
+        available.group = occupied.group.clone();
+        drive
+            .files
+            .push(item("existing", "archive-season", "Copy-1.mkv", false));
+        let mut reads = Reads::new(&drive, "drive");
+        let (_, row, key) = materialize(&context, Some(&mut reads), occupied, &[], true)
+            .await
+            .unwrap();
+        assert_eq!(row.action, Action::Keep);
+        assert_eq!(
+            row.reason.as_deref(),
+            Some(refusal::PLAN_DESTINATION_CONFLICT)
+        );
+        assert!(key.is_none());
+        let (_, row, key) = materialize(&context, Some(&mut reads), available, &[], true)
+            .await
+            .unwrap();
+        assert_eq!(row.action, Action::ArchiveIdentical);
+        assert_eq!(row.reason, None);
+        assert!(key.is_some());
+    })
+    .await
+    .expect("occupied discard destination leaves its sibling eligible");
 }
 
 #[tokio::test]

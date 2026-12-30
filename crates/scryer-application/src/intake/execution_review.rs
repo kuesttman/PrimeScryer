@@ -975,7 +975,8 @@ fn archive_segments(context: &ReviewContext, candidate: &Candidate) -> Result<Ve
         .and_then(Path::file_name)
         .and_then(|name| name.to_str())
         .filter(|name| valid_catalog_folder_name(name))
-        .map_or(title, str::to_owned);
+        .map(|name| name.nfc().collect())
+        .unwrap_or(title);
     let mut segments = discard_segments(context)?;
     segments.extend([title, season]);
     Ok(segments)
@@ -1144,7 +1145,7 @@ fn catalog_target<'a>(
         inner.next()?;
         name.to_str()
             .filter(|name| valid_catalog_folder_name(name))
-            .map(str::to_owned)
+            .map(|name| name.nfc().collect())
     });
     Ok(CatalogTarget {
         folder_id,
@@ -1174,7 +1175,13 @@ async fn catalog_survivor(
     let components: Vec<_> = target.components.iter().map(String::as_str).collect();
     let file = file_under(reads, root, &components)
         .await
-        .map_err(|block| block.for_execution(unproved.0))?
+        .map_err(|block| {
+            if block.0 == refusal::PLAN_DESTINATION_CONFLICT {
+                unproved
+            } else {
+                Block(block.for_execution(unproved.0))
+            }
+        })?
         .ok_or(unproved)?;
     let proof = Proof::from_item(&file, String::new());
     if proof.id == before.id {
@@ -1194,6 +1201,7 @@ async fn catalog_survivor(
     }
 }
 
+/// Validates the frozen evidence and returns whether the destination name is free.
 async fn inspect(
     reads: &mut Reads<'_>,
     context: &ReviewContext,
@@ -1202,7 +1210,7 @@ async fn inspect(
     segments: &[String],
     survivor_id: &str,
     catalog_matches: &[CatalogPathMatch],
-) -> Result<(), Block> {
+) -> Result<bool, Block> {
     let source = &context.inventory.source;
     if source.folder_id == source.drive_id {
         return Err(Block(refusal::EXEC_ENTRY_ARCHIVE_ANCESTOR));
@@ -1316,12 +1324,14 @@ async fn inspect(
             id: destination.get(index + 1).map(|folder| folder.id.clone()),
         })
         .collect();
-    if let Some(parent) = destination.get(segments.len())
-        && reads.child(parent, &candidate.before.name).await?.is_some()
-    {
-        return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
+    if let Some(parent) = destination.get(segments.len()) {
+        return match reads.child(parent, &candidate.before.name).await {
+            Ok(None) => Ok(true),
+            Ok(Some(_)) | Err(Block(refusal::PLAN_DESTINATION_CONFLICT)) => Ok(false),
+            Err(block) => Err(block),
+        };
     }
-    Ok(())
+    Ok(true)
 }
 
 /// Re-read the approved identities and ancestry without reusing evidence from
@@ -1551,7 +1561,7 @@ async fn archive_parent(
             .folder(id)
             .await
             .map_err(|block| block.for_execution(refusal::EXEC_DESTINATION_MISSING))?;
-        if folder.name.nfc().ne(segment.name.chars())
+        if folder.name.nfc().ne(segment.name.nfc())
             || single_parent(&folder) != Some(destination.id.as_str())
         {
             return Err(refusal::EXEC_DESTINATION_MISSING);
@@ -1661,12 +1671,16 @@ async fn materialize(
             }
             .await;
             let reason = match result {
-                Ok(()) => {
+                Ok(true) => {
                     destination_key = snapshot
                         .destination_path
                         .as_ref()
                         .map(|path| path.nfc().collect());
                     None
+                }
+                Ok(false) => {
+                    action = Action::Keep;
+                    Some(refusal::PLAN_DESTINATION_CONFLICT.into())
                 }
                 Err(Block(drive_refusal::UNAVAILABLE)) if !retry_unavailable => {
                     Some(refusal::EXEC_DRIVE_READ.into())

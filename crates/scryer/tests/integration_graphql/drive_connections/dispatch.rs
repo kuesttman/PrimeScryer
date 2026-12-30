@@ -35,6 +35,10 @@ const ACCOUNT: &str = "writer-account";
 const OTHER: &str = "other-account";
 const RUN: &str = "6f0c2f0e-5d3b-4c57-9a3e-1b7d0f4c8a21";
 const MD5: &str = "0123456789abcdef0123456789abcdef";
+const CATALOG_TITLE_NFD: &str = "Se\u{301}rie";
+const CATALOG_SEASON_NFD: &str = "E\u{301}poca 01";
+const CATALOG_TITLE_NFC: &str = "Série";
+const CATALOG_SEASON_NFC: &str = "Época 01";
 
 struct Clock(Mutex<DateTime<Utc>>);
 
@@ -70,6 +74,10 @@ struct Remote {
 }
 
 impl Remote {
+    fn creates_catalog_folders(&self) -> bool {
+        !self.preexisting_archive_folders && self.published_version.is_some()
+    }
+
     fn item(&self, id: &str) -> Option<Value> {
         let (name, parent, version, folder) = match id {
             "drive" => ("Shared", String::new(), 1, true),
@@ -81,6 +89,12 @@ impl Remote {
             "retained" => ("Retained.mkv", "incoming".into(), 7, false),
             "published" if self.published_version.is_some() => {
                 ("Published", "drive".into(), 1, true)
+            }
+            "published-title" if self.creates_catalog_folders() => {
+                (CATALOG_TITLE_NFD, "published".into(), 1, true)
+            }
+            "published-season" if self.creates_catalog_folders() => {
+                (CATALOG_SEASON_NFD, "published-title".into(), 1, true)
             }
             "published-season" if self.published_version.is_some() => {
                 ("Season 01", "published".into(), 1, true)
@@ -160,6 +174,7 @@ async fn children(
         "season",
         "retained",
         "published",
+        "published-title",
         "published-season",
         "published-copy",
         "published-neighbor",
@@ -224,6 +239,8 @@ async fn generate_ids(
 async fn create_folder(State(remote): State<Arc<Remote>>, Json(body): Json<Value>) -> Response {
     let id = body["id"].as_str().unwrap();
     let (name, parent) = match id {
+        "generated-1" if remote.creates_catalog_folders() => (CATALOG_TITLE_NFC, "discards"),
+        "generated-2" if remote.creates_catalog_folders() => (CATALOG_SEASON_NFC, "generated-1"),
         "generated-1" => ("Title", "discards"),
         "generated-2" => ("Filme", "generated-1"),
         _ => panic!("unexpected folder ID {id}"),
@@ -478,12 +495,28 @@ impl Fixture {
                  VALUES ('dispatch-show', {}, 'dispatch-root', 'Fixture Show', 'series', '2026-01-01T00:00:00Z')",
                 vec![text(library)],
             ).await.unwrap();
-            SqlRuntime::execute_write(&datastore, "test_intake_dispatch_catalog_files",
+            let catalog_folder = if remote.creates_catalog_folders() {
+                format!("{CATALOG_TITLE_NFD}/{CATALOG_SEASON_NFD}")
+            } else {
+                "Season 01".into()
+            };
+            SqlRuntime::execute_write(
+                &datastore,
+                "test_intake_dispatch_catalog_files",
                 "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at) VALUES
-                 ('dispatch-episode', 'dispatch-show', '/fixture/dispatch-library/Season 01/Episode.mkv', 10, '2026-01-01T00:00:00Z'),
-                 ('dispatch-neighbor', 'dispatch-show', '/fixture/dispatch-library/Season 01/Neighbor.mkv', 10, '2026-01-01T00:00:00Z')",
-                vec![],
-            ).await.unwrap();
+                 ('dispatch-episode', 'dispatch-show', {}, 10, '2026-01-01T00:00:00Z'),
+                 ('dispatch-neighbor', 'dispatch-show', {}, 10, '2026-01-01T00:00:00Z')",
+                vec![
+                    text(format!(
+                        "/fixture/dispatch-library/{catalog_folder}/Episode.mkv"
+                    )),
+                    text(format!(
+                        "/fixture/dispatch-library/{catalog_folder}/Neighbor.mkv"
+                    )),
+                ],
+            )
+            .await
+            .unwrap();
         }
         let mut route_root = None;
         for root in journal.binding_page(&connected, "", 100).await.unwrap() {
@@ -564,7 +597,13 @@ impl Fixture {
                 text("{}"),
                 text(json!(libraries).to_string()),
                 text(serde_json::to_string(&binding).unwrap()),
-                SqlArg::I64(if preexisting_archive_folders { 1 } else { 4 }),
+                SqlArg::I64(if preexisting_archive_folders {
+                    1
+                } else if published_survivor {
+                    3
+                } else {
+                    4
+                }),
                 time.clone(),
                 time,
             ],
@@ -579,6 +618,13 @@ impl Fixture {
         };
         let title_key = format!("{FOLDER_KEY_PREFIX}title");
         let leaf_key = format!("{FOLDER_KEY_PREFIX}leaf");
+        let (title_name, season_name) = if remote.creates_catalog_folders() {
+            (CATALOG_TITLE_NFC, CATALOG_SEASON_NFC)
+        } else {
+            ("Title", "Filme")
+        };
+        let title_path = format!("Downloads/Descartados/{title_name}");
+        let season_path = format!("{title_path}/{season_name}");
         let mut folders = vec![
             json!({"name": "Downloads", "id": "downloads"}),
             json!({"name": "Descartados", "id": "discards"}),
@@ -595,7 +641,7 @@ impl Fixture {
         if !preexisting_archive_folders {
             effects.push((
                 title_key.as_str(),
-                folder_intent(&title_key, "Title", "Downloads/Descartados/Title", &folders),
+                folder_intent(&title_key, title_name, &title_path, &folders),
             ));
         }
         let title_id = if preexisting_archive_folders {
@@ -603,16 +649,11 @@ impl Fixture {
         } else {
             &title_key
         };
-        folders.push(json!({"name": "Title", "id": title_id}));
+        folders.push(json!({"name": title_name, "id": title_id}));
         if !preexisting_archive_folders {
             effects.push((
                 leaf_key.as_str(),
-                folder_intent(
-                    &leaf_key,
-                    "Filme",
-                    "Downloads/Descartados/Title/Filme",
-                    &folders,
-                ),
+                folder_intent(&leaf_key, season_name, &season_path, &folders),
             ));
         }
         let leaf_id = if preexisting_archive_folders {
@@ -620,9 +661,14 @@ impl Fixture {
         } else {
             &leaf_key
         };
-        folders.push(json!({"name": "Filme", "id": leaf_id}));
+        folders.push(json!({"name": season_name, "id": leaf_id}));
         let survivor = if published_survivor {
-            json!({"id": "published-copy", "name": "Episode.mkv", "path": "Published/Season 01/Episode.mkv",
+            let path = if remote.creates_catalog_folders() {
+                format!("Published/{CATALOG_TITLE_NFD}/{CATALOG_SEASON_NFD}/Episode.mkv")
+            } else {
+                "Published/Season 01/Episode.mkv".into()
+            };
+            json!({"id": "published-copy", "name": "Episode.mkv", "path": path,
                 "parent_id": "published-season", "mime_type": "video/x-matroska", "version": "7",
                 "md5": MD5, "size": 10})
         } else {
@@ -633,12 +679,12 @@ impl Fixture {
                 "group_version": 1, "snapshot": {
                     "format": 1, "before": evidence(id, name, name),
                     "survivor": survivor,
-                    "destination_path": format!("Downloads/Descartados/Title/Filme/{name}"),
+                    "destination_path": format!("{season_path}/{name}"),
                     "destination_anchor_id": "drive", "folders": folders,
                 }
             })
         };
-        if !preexisting_archive_folders {
+        if !preexisting_archive_folders && !published_survivor {
             effects.push(("changed", file_intent("changed", "Changed.mkv")));
         }
         effects.push(("source", file_intent("source", "Copy.mkv")));
@@ -878,6 +924,66 @@ async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
     })
     .await
     .expect("archival with a published survivor and undo finish");
+}
+
+#[tokio::test]
+async fn intake_dispatch_creates_nfc_folders_and_undoes_a_copy_from_an_nfd_library() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::build(false, true).await;
+        let remote = &fixture.remote;
+        let survivor = remote.item("published-copy").unwrap();
+
+        fixture.step().await;
+        let title = remote.item("generated-1").unwrap();
+        assert_eq!(title["name"], CATALOG_TITLE_NFC);
+        fixture.step().await;
+        let season = remote.item("generated-2").unwrap();
+        assert_eq!(season["name"], CATALOG_SEASON_NFC);
+        fixture.step().await;
+        fixture.step().await;
+        let run = fixture.status(RUN).await;
+        assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
+        assert_eq!(*remote.source.lock().unwrap(), ("generated-2".into(), 8));
+        assert_eq!(remote.item("published-copy").unwrap(), survivor);
+
+        let inverse = fixture
+            .drive
+            .intake_execution()
+            .unwrap()
+            .confirm_undo(
+                &fixture.app,
+                &fixture.actor,
+                UndoRequest {
+                    scope: UndoScope {
+                        run_id: RUN.into(),
+                        group_id: None,
+                    },
+                    expected_version: run.version,
+                    request_id: "undo-nfd-library-copy".into(),
+                },
+            )
+            .await
+            .unwrap();
+        fixture.step().await;
+        fixture.step().await;
+        fixture.step().await;
+        assert_eq!(fixture.status(&inverse.id).await.state, RunState::Done);
+        assert_eq!(*remote.source.lock().unwrap(), ("incoming".into(), 9));
+        assert_eq!(remote.item("generated-1").unwrap(), title);
+        assert_eq!(remote.item("generated-2").unwrap(), season);
+        assert_eq!(remote.item("published-copy").unwrap(), survivor);
+        assert_eq!(
+            *remote.writes.lock().unwrap(),
+            [
+                "POST /drive/v3/files",
+                "POST /drive/v3/files",
+                "PATCH /drive/v3/files/source",
+                "PATCH /drive/v3/files/source",
+            ]
+        );
+    })
+    .await
+    .expect("NFC folder creation, archive and undo finish");
 }
 
 #[tokio::test]

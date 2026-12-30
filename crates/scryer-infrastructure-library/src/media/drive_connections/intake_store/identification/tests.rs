@@ -2799,11 +2799,272 @@ async fn postgres_intake_execution_review_repairs() {
 
 on_both_engines_with_catalog!(
     execution_review_archives_a_copy_of_a_published_catalog_file,
+    execution_review_resolves_only_identical_archive_collisions,
     execution_review_archives_with_a_cross_drive_publication,
     execution_review_persists_prefix_and_limits_item_attempts,
     execution_review_renews_both_deadlines_until_ready,
     execution_review_fails_on_drive_authentication,
 );
+
+async fn execution_review_resolves_only_identical_archive_collisions(harness: &Harness) {
+    use review_port::{Checkpoint, Item, Proof, ReviewRepository, Snapshot};
+    use scryer_application::intake::execution::{Approval, Mode, Repository, RunState};
+
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let batch =
+            execution_review_plan(store, "archive-collision-plan", &[], true, "drive").await;
+        let now = Utc::now();
+        fixture.set_time(now);
+
+        for (
+            case,
+            second_name,
+            second_md5,
+            second_size,
+            second_group,
+            second_action,
+            kept,
+            selected_count,
+        ) in [
+            (
+                "same-name",
+                "ep01.mkv",
+                MD5_A,
+                10,
+                "group-1",
+                Action::ArchiveIdentical,
+                true,
+                1,
+            ),
+            (
+                "different-names",
+                "ep01-copy.mkv",
+                MD5_A,
+                10,
+                "group-1",
+                Action::ArchiveIdentical,
+                false,
+                2,
+            ),
+            (
+                "another-group",
+                "ep01.mkv",
+                MD5_A,
+                10,
+                "group-2",
+                Action::ArchiveIdentical,
+                true,
+                1,
+            ),
+            (
+                "different-md5",
+                "ep01.mkv",
+                MD5_B,
+                10,
+                "group-1",
+                Action::ArchiveIdentical,
+                false,
+                0,
+            ),
+            (
+                "different-size",
+                "ep01.mkv",
+                MD5_A,
+                11,
+                "group-1",
+                Action::ArchiveIdentical,
+                false,
+                0,
+            ),
+            (
+                "publish",
+                "ep01.mkv",
+                MD5_A,
+                10,
+                "group-1",
+                Action::Publish,
+                false,
+                0,
+            ),
+        ] {
+            let review = fixture.start(&batch, case, now).await;
+            let page_row =
+                |sequence, group: &str, subdir: &str, name: &str, md5: &str, size, action| {
+                    let destination =
+                        format!("Downloads/Descartados/Fixture Show/Season 01/{name}");
+                    let before = Proof {
+                        id: format!("file-{sequence}"),
+                        name: name.into(),
+                        path: format!("{subdir}/{name}"),
+                        parent_id: Some(subdir.into()),
+                        mime_type: Some("video/x-matroska".into()),
+                        version: Some("7".into()),
+                        md5: Some(md5.into()),
+                        size: Some(size),
+                    };
+                    let survivor = Proof {
+                        id: "catalog-copy".into(),
+                        name: "Episode.mkv".into(),
+                        path: "Published/Fixture Show/Season 01/Episode.mkv".into(),
+                        parent_id: Some("published-season".into()),
+                        ..before.clone()
+                    };
+                    let snapshot = Snapshot {
+                        format: 1,
+                        before,
+                        destination_path: Some(destination.clone()),
+                        destination_anchor_id: Some("drive".into()),
+                        proposed: None,
+                        folders: Vec::new(),
+                        survivor: Some(survivor),
+                        proposed_survivor: None,
+                    };
+                    (
+                        collision_group(group, if group == "group-1" { 1 } else { 2 }),
+                        Item {
+                            sequence,
+                            action,
+                            snapshot,
+                            reason: None,
+                        },
+                        Some(destination),
+                    )
+                };
+            // Persist the two paths on different pages to exercise the sequence across checkpoints.
+            for items in [
+                vec![page_row(
+                    1,
+                    "group-1",
+                    "A",
+                    "ep01.mkv",
+                    MD5_A,
+                    10,
+                    Action::ArchiveIdentical,
+                )],
+                vec![page_row(
+                    2,
+                    second_group,
+                    "B",
+                    second_name,
+                    second_md5,
+                    second_size,
+                    second_action,
+                )],
+                vec![],
+            ] {
+                let pending = ReviewRepository::get(store, "owner", &review.id, now)
+                    .await
+                    .unwrap();
+                ReviewRepository::save(
+                    store,
+                    pending,
+                    Checkpoint::Progress { items, retry: None },
+                    now,
+                )
+                .await
+                .unwrap();
+            }
+            let groups = ReviewRepository::groups(store, &review.id, 0, 10)
+                .await
+                .unwrap();
+            assert_eq!(groups[0].eligible, selected_count > 0, "{case}");
+            if second_group != "group-1" {
+                assert!(!groups[1].eligible, "{case}");
+            }
+            let first = ReviewRepository::items(store, &review.id, "group-1", 0, 1)
+                .await
+                .unwrap()
+                .remove(0);
+            let second = ReviewRepository::items(store, &review.id, second_group, 1, 1)
+                .await
+                .unwrap()
+                .remove(0);
+            assert_eq!(first.snapshot.before.path, "A/ep01.mkv", "{case}");
+            assert_eq!(second.sequence, 2, "{case}");
+            assert_eq!(first.action, Action::ArchiveIdentical, "{case}");
+            let conflict = Some(refusal::PLAN_DESTINATION_CONFLICT);
+            assert_eq!(
+                first.reason.as_deref(),
+                if selected_count == 0 { conflict } else { None },
+                "{case}"
+            );
+            assert_eq!(
+                second.action,
+                if kept { Action::Keep } else { second_action },
+                "{case}"
+            );
+            assert_eq!(
+                second.reason.as_deref(),
+                if kept || selected_count == 0 {
+                    conflict
+                } else {
+                    None
+                },
+                "{case}"
+            );
+            let publish = i64::from(second_action == Action::Publish);
+            let keep = i64::from(kept);
+            assert_eq!(
+                ReviewRepository::counts(store, &review.id).await.unwrap(),
+                [
+                    (Action::Keep, keep),
+                    (Action::ArchiveIdentical, 2 - keep - publish),
+                    (Action::Publish, publish)
+                ],
+                "{case}"
+            );
+            let selected = ReviewRepository::select(
+                store,
+                "owner",
+                &review.id,
+                1,
+                Selection::AllEligible,
+                true,
+                now,
+            )
+            .await
+            .unwrap();
+            let totals = ReviewRepository::selection_totals(
+                store,
+                &review.id,
+                selected.selection_version,
+                true,
+                false,
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            assert_eq!(totals.file_count, selected_count, "{case}");
+            assert_eq!(totals.total_bytes, Some(selected_count * 10), "{case}");
+            if selected_count > 0 {
+                let approval = Approval {
+                    preview_id: review.id,
+                    expected_plan_version: 1,
+                    expected_selection_version: selected.selection_version,
+                    mode: Mode::Selected,
+                    request_id: format!("archive-collision-{case}"),
+                };
+                let run = store
+                    .seal("owner", &approval, &["library".into()], now)
+                    .await
+                    .unwrap();
+                let run = store.copy_page("owner", &run.id, now).await.unwrap();
+                assert_eq!(run.state, RunState::Approved, "{case}");
+                let effects = store.effects(&run.id, None, 0, 10).await.unwrap();
+                let files: Vec<_> = effects
+                    .iter()
+                    .map(|effect| effect.intent.snapshot.before.id.as_str())
+                    .collect();
+                let expected = &["file-1", "file-2"][..selected_count as usize];
+                assert_eq!(files, expected, "{case}");
+            }
+        }
+    })
+    .await
+    .expect("archive collision reviews finish");
+}
 
 async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &Harness) {
     use scryer_application::intake::archive_scope::{

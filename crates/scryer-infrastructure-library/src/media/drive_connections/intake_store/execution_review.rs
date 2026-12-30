@@ -533,6 +533,7 @@ impl ReviewRepository for IntakeStore {
                             }
                             let expiry = tx_time(tx, expires_at);
                             if ready {
+                                resolve_destination_conflicts(tx, id).await?;
                                 SqlRuntime::execute(
                                     SqlExec::Tx(tx),
                                     "UPDATE ps_intake_exec_reviews
@@ -737,7 +738,6 @@ async fn save_items(
 ) -> AppResult<()> {
     let mut groups = std::collections::HashMap::new();
     let mut values = Vec::with_capacity(items.len());
-    let mut keys = HashSet::new();
     for (group, item, key) in items {
         let required = item.action != Action::Keep
             && !(item.action == Action::Publish
@@ -750,7 +750,6 @@ async fn save_items(
             .or_insert((group, false, false));
         entry.1 |= required && item.reason.is_none();
         entry.2 |= required && item.reason.is_some();
-        keys.extend(key.iter().cloned());
         values.push(vec![
             text(id),
             SqlArg::I64(item.sequence),
@@ -784,23 +783,68 @@ async fn save_items(
     SqlRuntime::execute_batch_insert(tx,
         "INSERT INTO ps_intake_exec_items (review_id, sequence, group_id, action, snapshot, reason_code, destination_key)", 7, values, "",
     ).await?;
-    if !keys.is_empty() {
-        let conflict = format!("review_id = {{}} AND destination_key IN (
-                SELECT destination_key FROM ps_intake_exec_items WHERE review_id = {{}}
-                  AND destination_key IN ({}) AND destination_key IS NOT NULL GROUP BY destination_key HAVING COUNT(*) > 1
-            )", placeholders(keys.len()));
-        let mut args = vec![text(id), text(id), text(id)];
-        args.extend(keys.iter().map(text));
-        SqlRuntime::execute(SqlExec::Tx(tx), &format!("UPDATE ps_intake_exec_groups SET blocked = 1
-            WHERE review_id = {{}} AND group_id IN (SELECT group_id FROM ps_intake_exec_items WHERE {conflict})"), &args).await?;
-        args[0] = text(refusal::PLAN_DESTINATION_CONFLICT);
-        SqlRuntime::execute(
-            SqlExec::Tx(tx),
-            &format!("UPDATE ps_intake_exec_items SET reason_code = {{}} WHERE {conflict}"),
-            &args,
+    Ok(())
+}
+
+async fn resolve_destination_conflicts(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()> {
+    let (md5, size) = if matches!(tx, SqlTx::Postgres(_)) {
+        (
+            "CAST(i.snapshot AS JSONB) -> 'before' ->> 'md5'",
+            "CAST(CAST(i.snapshot AS JSONB) -> 'before' ->> 'size' AS BIGINT)",
         )
-        .await?;
-    }
+    } else {
+        (
+            "json_extract(i.snapshot, '$.before.md5')",
+            "json_extract(i.snapshot, '$.before.size')",
+        )
+    };
+    // Resolve each destination once, across all pages, before the review can be selected.
+    let reason = refusal::PLAN_DESTINATION_CONFLICT;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "WITH duplicates AS MATERIALIZED (
+                SELECT destination_key FROM ps_intake_exec_items
+                WHERE review_id = {{}} AND destination_key IS NOT NULL
+                GROUP BY destination_key HAVING COUNT(*) > 1
+             ), collisions AS MATERIALIZED (
+                SELECT i.destination_key, MIN(i.sequence) AS first_sequence,
+                       COUNT(CASE WHEN i.action = 'ARCHIVE_IDENTICAL' AND i.reason_code IS NULL THEN 1 END) = COUNT(*)
+                           AND COUNT({md5}) = COUNT(*) AND MIN({md5}) = MAX({md5})
+                           AND COUNT({size}) = COUNT(*) AND MIN({size}) = MAX({size}) AS keep_first
+                FROM duplicates d JOIN ps_intake_exec_items i ON i.destination_key = d.destination_key
+                WHERE i.review_id = {{}} AND i.destination_key IS NOT NULL
+                GROUP BY i.destination_key
+             )
+             UPDATE ps_intake_exec_items AS i
+             SET action = CASE WHEN c.keep_first THEN 'KEEP' ELSE i.action END, reason_code = {{}}
+             FROM collisions c
+             WHERE i.review_id = {{}} AND i.destination_key = c.destination_key
+               AND (NOT c.keep_first OR i.sequence <> c.first_sequence)"
+        ),
+        &[text(id), text(id), text(reason), text(id)],
+    )
+    .await?;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "WITH affected AS MATERIALIZED (
+             SELECT group_id, MAX(CASE WHEN action <> 'KEEP' THEN 1 ELSE 0 END) AS has_blocker
+             FROM ps_intake_exec_items
+             WHERE review_id = {} AND destination_key IS NOT NULL AND reason_code = {}
+             GROUP BY group_id
+         )
+         UPDATE ps_intake_exec_groups AS g SET
+             has_action = CASE WHEN EXISTS (
+                 SELECT 1 FROM ps_intake_exec_items i
+                 WHERE i.review_id = g.review_id AND i.group_id = g.group_id
+                   AND i.action <> 'KEEP' AND i.reason_code IS NULL
+             ) THEN 1 ELSE 0 END,
+             blocked = CASE WHEN a.has_blocker = 1 THEN 1 ELSE g.blocked END
+         FROM affected a
+         WHERE g.review_id = {} AND g.group_id = a.group_id",
+        &[text(id), text(reason), text(id)],
+    )
+    .await?;
     Ok(())
 }
 
