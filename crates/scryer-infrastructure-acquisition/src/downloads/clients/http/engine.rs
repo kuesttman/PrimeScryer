@@ -2383,6 +2383,71 @@ mod catalog_retry_tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn no_eligible_account_restarts_the_catalog_retry_budget() {
+        use scryer_application::catalog_sources::refusal::NO_ELIGIBLE_ACCOUNT;
+
+        struct NoEligibleAccount;
+
+        #[async_trait]
+        impl LinkSource for NoEligibleAccount {
+            async fn resolve(&self, _: &LinkRequest<'_>) -> LinkOutcome {
+                LinkOutcome::RetryAfter {
+                    wait: Some(Duration::from_secs(30)),
+                    message: "fixture account expired".into(),
+                    reason: Some(NO_ELIGIBLE_ACCOUNT),
+                }
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+        let (id, file) = add_catalog_fixture(&engine).await;
+        let key = file.link_key.unwrap();
+        let cancel = CancellationToken::new();
+
+        tokio::time::timeout(Duration::from_mins(1), async {
+            {
+                let mut inner = engine.inner.lock().await;
+                let mut retry = CatalogLinkRetry::new(tokio::time::Instant::now());
+                retry.spent = MAX_CATALOG_RETRY_TIME - Duration::from_secs(1);
+                retry.waits = MAX_CATALOG_RETRY_WAITS;
+                inner.catalog_retries.insert(id.clone(), retry);
+                find_job_mut(&mut inner.document, &id).unwrap().state = HttpJobState::Downloading;
+            }
+
+            let result = engine
+                .resolve_link(&NoEligibleAccount, &cancel, &id, &key, LinkPurpose::Start)
+                .await;
+            let Err(TransferError::DeferCatalogLink { delay, work }) = result else {
+                panic!("expected the catalog download to defer for account renewal");
+            };
+            assert_eq!(delay, Some(Duration::from_secs(30)));
+            let deadline = engine
+                .defer_catalog_job(&id, &cancel, delay, work)
+                .await
+                .unwrap();
+            {
+                let inner = engine.inner.lock().await;
+                let retry = inner.catalog_retries[&id].checkpoint();
+                assert_eq!(retry.spent, Duration::ZERO);
+                assert_eq!(retry.waits, 1);
+                assert_eq!(retry.cooldown, Duration::from_secs(30));
+            }
+
+            tokio::time::advance(deadline - tokio::time::Instant::now()).await;
+            let renewed = LinkAnswers(AtomicU64::new(1));
+            assert!(
+                engine
+                    .resolve_link(&renewed, &cancel, &id, &key, LinkPurpose::Start)
+                    .await
+                    .is_ok()
+            );
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn catalog_link_refresh_after_long_transfer_gets_a_fresh_retry_budget() {
         let dir = tempfile::tempdir().unwrap();
         let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;

@@ -483,6 +483,10 @@ pub trait CatalogSourceRepository: Send + Sync {
     /// One source.
     async fn get_source(&self, id: &str) -> AppResult<Option<CatalogSource>>;
 
+    /// The current URL revision of an unarchived source. Account edits
+    /// update the account set and this revision in the same transaction.
+    async fn unarchived_source_revision(&self, id: &str) -> AppResult<Option<i64>>;
+
     /// Updates the acquisition authorization and transfer limit on an active source.
     async fn configure_source_acquisition(
         &self,

@@ -52194,7 +52194,7 @@ input UpdateCatalogSourceAccountInput {
 	"""
 	xtream: CatalogSourceXtreamInput
 	"""
-	Expiration instant. Omit to keep it or pass null to clear it.
+	Expiration instant. Omit to keep it, except for provider expiration when replacing the address. Pass null to clear it.
 	"""
 	expiresAt: DateTime
 	"""

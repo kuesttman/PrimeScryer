@@ -303,6 +303,16 @@ impl CatalogSourceRepository for CatalogSourceStore {
         row.as_ref().map(source_from_row).transpose()
     }
 
+    async fn unarchived_source_revision(&self, id: &str) -> AppResult<Option<i64>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT url_revision FROM ps_catalog_sources WHERE id = {} AND archived_at IS NULL",
+            &[SqlArg::Text(id.to_owned())],
+        )
+        .await?;
+        row.as_ref().map(|row| row.i64("url_revision")).transpose()
+    }
+
     async fn configure_source_acquisition(
         &self,
         id: &str,

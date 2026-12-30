@@ -101,6 +101,12 @@ impl CatalogSourceService {
                     account.url_revision += 1;
                     account.checked_at = None;
                     account.check_reason = None;
+                    if account
+                        .expiration
+                        .is_some_and(|expiration| expiration.origin == ExpirationOrigin::Provider)
+                    {
+                        account.expiration = None;
+                    }
                 } else {
                     if input.input.kind != account.kind {
                         return Err(refused(refusal::ACCOUNT_INPUT_INVALID));

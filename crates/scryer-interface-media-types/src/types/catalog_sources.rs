@@ -305,7 +305,7 @@ pub struct UpdateCatalogSourceAccountInput {
     /// Replacement Xtream server and credentials. Omit both address fields to keep the saved address.
     #[graphql(secret)]
     pub xtream: Option<CatalogSourceXtreamInput>,
-    /// Expiration instant. Omit to keep it or pass null to clear it.
+    /// Expiration instant. Omit to keep it, except for provider expiration when replacing the address. Pass null to clear it.
     pub expires_at: MaybeUndefined<DateTime<Utc>>,
     /// Configured simultaneous connection limit, from 1 to 50.
     pub connections: i32,

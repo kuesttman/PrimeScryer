@@ -620,7 +620,7 @@ impl SyncWork {
                 .read_body(claimed, None, Box::new(UploadedListBody::new(bytes)), stop)
                 .await;
         }
-        let mut first_refusal = None;
+        let mut first_refusal: Option<(CatalogRefusal, SnapshotCounts)> = None;
         for account in &claimed.accounts {
             if stop.as_ref().is_some_and(CancellationToken::is_cancelled) {
                 return Err(BuildStop::Refused(
@@ -630,6 +630,27 @@ impl SyncWork {
             }
             if !account.eligible_at(self.ports.clock.now()) {
                 continue;
+            }
+            if let Some((_, counts)) = &first_refusal {
+                // An account change bumps the source revision. While the
+                // revision matches, the claimed settings still apply, but
+                // time may have made the account ineligible.
+                let revision = self
+                    .ports
+                    .sources
+                    .unarchived_source_revision(&claimed.source_id)
+                    .await
+                    .map_err(|_| BuildStop::Aborted(counts.clone()))?
+                    .ok_or(BuildStop::NotBuilding)?;
+                if revision != claimed.url_revision {
+                    return Err(BuildStop::Refused(
+                        CatalogRefusal::new(refusal::SYNC_SUPERSEDED),
+                        counts.clone(),
+                    ));
+                }
+                if !account.eligible_at(self.ports.clock.now()) {
+                    continue;
+                }
             }
             let Some(sealed) = &account.url else {
                 continue;

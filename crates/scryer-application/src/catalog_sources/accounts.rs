@@ -164,8 +164,9 @@ impl<Expiration> fmt::Debug for AccountInput<Expiration> {
     }
 }
 
-/// Account settings on edit. An absent expiration keeps the stored value,
-/// an explicit null clears it, and a timestamp sets it.
+/// Account settings on edit. An absent expiration keeps the stored value
+/// unless it came from the provider and the address is replaced. An explicit
+/// null clears it, and a timestamp sets it.
 pub type AccountUpdate = AccountInput<Option<Option<DateTime<Utc>>>>;
 
 /// One operator change to the ordered accounts of a source.

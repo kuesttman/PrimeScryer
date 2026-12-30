@@ -340,6 +340,10 @@ impl CatalogSourceRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
+    async fn unarchived_source_revision(&self, _id: &str) -> AppResult<Option<i64>> {
+        unimplemented!("unused by comparison worker tests")
+    }
+
     async fn configure_source_acquisition(
         &self,
         _id: &str,

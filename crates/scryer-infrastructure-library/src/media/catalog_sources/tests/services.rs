@@ -395,6 +395,11 @@ impl CatalogSourceRepository for RecordingStore {
         self.inner.get_source(id).await
     }
 
+    async fn unarchived_source_revision(&self, id: &str) -> AppResult<Option<i64>> {
+        self.note("unarchived_source_revision");
+        self.inner.unarchived_source_revision(id).await
+    }
+
     async fn configure_source_acquisition(
         &self,
         id: &str,
@@ -946,7 +951,9 @@ on_both_engines!(
     migrated_account_still_fetches_with_the_original_ciphertext,
     sync_skips_expired_accounts_and_tries_the_next_after_auth_refusal,
     sync_tries_the_next_account_after_an_unreadable_or_useless_playlist,
+    sync_does_not_contact_an_account_disabled_during_the_first_read,
     account_edits_preserve_provider_expiration_and_refuse_a_stale_write,
+    replacing_an_account_address_clears_only_provider_expiration,
     legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed,
     sync_pauses_when_all_accounts_are_expired,
     source_accounts_accept_fifty_and_refuse_a_fifty_first,
@@ -3039,15 +3046,18 @@ async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(har
         1
     );
 
-    area.fetcher.push(Reply::Body(chunked(b"#EXTM3U\n", 4096)));
     area.fetcher
         .push(Reply::Body(chunked(b"<html>Sign in</html>\n", 4096)));
+    area.fetcher.push(Reply::Refuse(
+        CatalogRefusal::new(refusal::FETCH_FAILED).with_status(403),
+    ));
     let outcome = bounded(
         "all accounts fail",
         area.sync(&source.id, b"#EXTM3U\n".to_vec(), false),
     )
     .await;
-    assert_eq!(failed(&outcome), refusal::EMPTY);
+    assert_eq!(failed(&outcome), refusal::NOT_M3U);
+    assert_eq!(&area.fetcher.opened_urls()[3..], [first, third, last]);
     assert_eq!(
         area.store
             .active_entries_accepted(&source.id)
@@ -3056,6 +3066,7 @@ async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(har
         Some(4)
     );
 
+    area.store.clear();
     let outcome = bounded(
         "mass withdrawal",
         area.sync(&source.id, films("Fixture", 1), false),
@@ -3063,6 +3074,7 @@ async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(har
     .await;
     assert_eq!(failed(&outcome), refusal::MASS_WITHDRAWAL);
     assert_eq!(&area.fetcher.opened_urls()[6..], [first]);
+    assert!(!area.store.calls().contains(&"unarchived_source_revision"));
     assert_eq!(
         area.store
             .active_entries_accepted(&source.id)
@@ -3070,6 +3082,69 @@ async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(har
             .unwrap(),
         Some(4)
     );
+}
+
+async fn sync_does_not_contact_an_account_disabled_during_the_first_read(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let first = "https://example.com/first.m3u";
+    let second = "https://example.com/second.m3u";
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("First", first, None),
+            fixture_account("Second", second, None),
+        ],
+    )
+    .await;
+    let accounts = harness
+        .store
+        .source_accounts(std::slice::from_ref(&source.id))
+        .await
+        .unwrap();
+    let release = Arc::new(tokio::sync::Notify::new());
+    area.fetcher
+        .push(Reply::Held(chunked(b"#EXTM3U\n", 4_096), release.clone()));
+    area.fetcher
+        .push(Reply::Body(chunked(&films("Fixture", 2), 4_096)));
+    let started = bounded(
+        "claim the snapshot",
+        area.runtime
+            .sync
+            .start(&source.id, SyncTrigger::Manual, SyncInput::fetch(false)),
+    )
+    .await
+    .unwrap();
+    let SyncStart::Started(started) = started else {
+        panic!("expected a started sync");
+    };
+    bounded("the first playlist opens", area.fetcher.opened.notified()).await;
+    bounded(
+        "disable the second account",
+        area.runtime.sources.edit_accounts(
+            &source.id,
+            AccountEdit::Update(
+                accounts[1].id.clone(),
+                AccountInput {
+                    label: accounts[1].label.clone(),
+                    kind: accounts[1].kind,
+                    address: None,
+                    expires_at: None,
+                    enabled: false,
+                    connections: accounts[1].connections,
+                },
+            ),
+        ),
+    )
+    .await
+    .unwrap();
+    release.notify_one();
+
+    let outcome = bounded("the superseded sync completes", started.outcome())
+        .await
+        .unwrap();
+    assert_eq!(area.fetcher.opened_urls(), [first]);
+    assert_eq!(failed(&outcome), refusal::SYNC_SUPERSEDED);
+    assert!(!area.store.writes().contains(&"write_offer_batch"));
 }
 
 async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(harness: &Harness) {
@@ -3150,6 +3225,67 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
         assert_eq!(edited[0].url, original.url);
         assert!(!edited[0].enabled);
     }
+}
+
+async fn replacing_an_account_address_clears_only_provider_expiration(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let expires_at = later(120);
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("Provider", "https://example.com/provider.m3u", None),
+            fixture_account("Manual", "https://example.com/manual.m3u", Some(expires_at)),
+        ],
+    )
+    .await;
+    let ids = std::slice::from_ref(&source.id);
+    let mut accounts = harness.store.source_accounts(ids).await.unwrap();
+    accounts[0].expiration = Some(AccountExpiration {
+        at: expires_at,
+        origin: ExpirationOrigin::Provider,
+    });
+    assert!(matches!(
+        harness
+            .store
+            .write_source_accounts(&source, accounts.clone(), area.clock.now())
+            .await
+            .unwrap(),
+        SourceWriteOutcome::Written(_)
+    ));
+
+    for account in &accounts {
+        bounded(
+            "replace the account address",
+            area.runtime.sources.edit_accounts(
+                &source.id,
+                AccountEdit::Update(
+                    account.id.clone(),
+                    AccountInput {
+                        label: account.label.clone(),
+                        kind: account.kind,
+                        address: Some(AccountAddress::M3uUrl(
+                            "https://example.com/replacement.m3u".into(),
+                        )),
+                        expires_at: None,
+                        enabled: account.enabled,
+                        connections: account.connections,
+                    },
+                ),
+            ),
+        )
+        .await
+        .unwrap();
+    }
+
+    let edited = harness.store.source_accounts(ids).await.unwrap();
+    assert_eq!(edited[0].expiration, None);
+    assert_eq!(
+        edited[1].expiration,
+        Some(AccountExpiration {
+            at: expires_at,
+            origin: ExpirationOrigin::Manual,
+        })
+    );
 }
 
 async fn legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed(
