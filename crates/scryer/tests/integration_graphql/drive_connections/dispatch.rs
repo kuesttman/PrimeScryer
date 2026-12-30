@@ -1877,6 +1877,8 @@ async fn intake_dispatch_resumes_a_diverged_move_from_a_fresh_read() {
             )
             .await
             .unwrap();
+        // One pass confirms the move, the next one finds nothing left and closes.
+        fixture.step().await;
         fixture.step().await;
         let run = fixture.status(RUN).await;
         assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
