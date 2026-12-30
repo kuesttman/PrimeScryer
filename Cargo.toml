@@ -10,6 +10,7 @@ members = [
     "crates/scryer-webauthn",
     "crates/scryer-outbound-http",
     "crates/scryer-google-drive",
+    "crates/scryer-telegram",
     "crates/scryer-release-parser",
     "crates/primescryer-m3u",
     "crates/scryer-image-processing",

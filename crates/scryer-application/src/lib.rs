@@ -227,6 +227,7 @@ mod services;
 mod settings;
 pub mod stored_paths;
 pub mod subtitles;
+pub mod telegram;
 pub mod testing;
 pub mod title_folder_keys;
 pub mod title_folder_repair;
