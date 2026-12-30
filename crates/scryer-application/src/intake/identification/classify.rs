@@ -82,7 +82,8 @@ const RIVAL_MARGIN: i32 = 8;
 
 /// `S10E19-20` always has two close readings, a multi-episode file and a range
 /// pack, so the parser reports it as ambiguous. When every close reading has the
-/// same title, year, season and episodes, that label is the only doubt left.
+/// same title, year, season and episodes, that label is the only doubt left. The
+/// label also shapes `raw`, which each reading spells its own way.
 fn readings_name_the_same_episodes(analysis: &ReleaseParseAnalysis) -> bool {
     let Some(best) = analysis.best_candidate() else {
         return false;
@@ -94,6 +95,7 @@ fn readings_name_the_same_episodes(analysis: &ReleaseParseAnalysis) -> bool {
             .map(|episode| ParsedEpisodeMetadata {
                 release_type: ParsedEpisodeReleaseType::default(),
                 is_split_episode: false,
+                raw: None,
                 ..episode.clone()
             })
     };
