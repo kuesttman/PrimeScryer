@@ -4349,7 +4349,7 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         assert_eq!(work.binding.write_revision, Some(2));
         assert_eq!(work.binding.undo_discard.as_deref(), Some("Downloads/Descartados"));
         let current = work.binding.context.unwrap();
-        assert!(store.binding_current(&current).await.unwrap());
+        assert!(scryer_application::intake::execution_review::ReviewRepository::binding_current(store, &current).await.unwrap());
         assert_eq!(current.archive_scope.unwrap().discard, new_discard);
         let effects = restarted.effects(&queued.id, None, 0, 3).await.unwrap();
         assert_eq!(effects.len(), 2);
