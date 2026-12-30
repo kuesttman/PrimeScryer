@@ -874,7 +874,7 @@ impl DriveGateway for GoogleDriveGateway {
         key: &SecretText,
         roots: &[DriveRoot],
     ) -> DriveResult<()> {
-        check_roots(self.new_client(kind, key)?, roots).await
+        check_roots(Arc::new(self.new_client(kind, key)?), roots).await
     }
 
     async fn open_stored_folders(
