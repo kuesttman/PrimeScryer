@@ -16635,6 +16635,38 @@ const en: LocaleDictionary = {
     "The image host no longer serves that artwork. Pick another one.",
   "titleArtwork.refusal.fetchFailed":
     "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
+  "catalogSources.accounts.required": "Add at least one account.",
+  "catalogSources.accounts.disabled": "Disabled",
+  "catalogSources.accounts.title": "Accounts",
+  "catalogSources.accounts.add": "Add account",
+  "catalogSources.accounts.defaultName": "Account {{number}}",
+  "catalogSources.accounts.name": "Short name (optional)",
+  "catalogSources.accounts.m3u": "M3U address",
+  "catalogSources.accounts.server": "Xtream server",
+  "catalogSources.accounts.expiration": "Expiration (optional)",
+  "catalogSources.accounts.validUntil": "Valid until {{date}}",
+  "catalogSources.accounts.clearExpiration": "Clear expiration",
+  "catalogSources.accounts.invalidExpiration":
+    "Enter a valid local date and time.",
+  "catalogSources.accounts.alreadyExpired": "This account has already expired.",
+  "catalogSources.accounts.connections": "Simultaneous connections",
+  "catalogSources.accounts.stored": "Stored",
+  "catalogSources.accounts.replace": "Replace",
+  "catalogSources.accounts.expired": "Expired",
+  "catalogSources.accounts.expiring": "Expires in {{count}} days",
+  "catalogSources.accounts.waiting": "Waiting",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} in use",
+  "catalogSources.accounts.total": "{{count}} accounts",
+  "catalogSources.accounts.activeCount": "{{count}} active",
+  "catalogSources.accounts.expiredCount": "{{count}} expired",
+  "catalogSources.accounts.removeTitle": "Remove this account?",
+  "catalogSources.accounts.removeDescription":
+    "This account will be removed when you save.",
+  "catalogSources.accounts.saveError": "Could not save this account.",
+  "catalogSources.accounts.unconfirmed":
+    "The save could not be confirmed. Reopen the source to check before trying again.",
+  "catalogSources.accounts.expiring.one": "Expires in {{count}} day",
+  "catalogSources.accounts.total.one": "{{count}} account",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Allow 1 to 50 connections per account.",
   "catalogSources.refusal.accountInputInvalid":

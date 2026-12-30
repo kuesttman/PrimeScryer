@@ -13,12 +13,16 @@ import {
   archiveCatalogSourceMutation,
   catalogSourceLatestSnapshotQuery,
   catalogSourcesQuery,
-  createCatalogSourceMutation,
+  catalogSourceAccountsQuery,
   syncCatalogSourceMutation,
   unarchiveCatalogSourceMutation,
-  updateCatalogSourceMutation,
   uploadCatalogSourceMutation,
 } from "@/lib/graphql/catalog-sources";
+import {
+  type CatalogSourceEditor,
+  saveCatalogSourceEditor,
+  sourceSettingsChanged,
+} from "@/lib/graphql/catalog-source-editor";
 import { useBackoffPoller } from "@/lib/hooks/use-backoff-poller";
 import { useCatalogSourceSnapshots } from "@/lib/hooks/use-catalog-source-snapshots";
 import {
@@ -33,8 +37,17 @@ import {
   documentHidden,
 } from "@/lib/utils/catalog-page-refresher";
 import {
+  type CatalogAccount,
+  type CatalogAccountDraft,
+  accountChange,
+  accountDraftBlank,
+  draftFromAccount,
+  newAccountDraft,
+} from "@/lib/utils/catalog-source-accounts";
+import {
   catalogSourceErrorMessage,
   catalogSourcePageCursorRefused,
+  catalogSourceRefusalKey,
   catalogSourceReasonText,
 } from "@/lib/utils/catalog-source-error-message";
 import {
@@ -46,11 +59,11 @@ import {
   type CatalogPage,
   type CatalogSource,
   type CatalogSourceDraft,
+  type CatalogSourceListItem,
   type CatalogSyncSettlement,
   type CatalogSyncWatch,
   type CatalogTrackedSync,
   catalogPageNumber,
-  catalogSourceInputFromDraft,
   catalogSyncAnswered,
   catalogSyncEventStep,
   catalogSyncPollStep,
@@ -104,15 +117,20 @@ export function SettingsCatalogSourcesContainer() {
 
   const [includeArchived, setIncludeArchived] = React.useState(false);
   const [paging, setPaging] = React.useState(firstCatalogPage);
-  const [load, setLoad] = React.useState<CatalogListLoad<CatalogSource>>({
+  const [load, setLoad] = React.useState<
+    CatalogListLoad<CatalogSourceListItem>
+  >({
     loading: true,
     error: null,
     page: null,
   });
-  const [draft, setDraft] = React.useState<CatalogSourceDraft | null>(null);
-  const [editedSource, setEditedSource] = React.useState<CatalogSource | null>(
-    null,
-  );
+  const [editor, setEditor] = React.useState<CatalogSourceEditor | null>(null);
+  const [accountsLoading, setAccountsLoading] = React.useState(false);
+  const [accountsError, setAccountsError] = React.useState<string | null>(null);
+  const [sourceUnconfirmed, setSourceUnconfirmed] = React.useState(false);
+  const accountReadTicket = React.useRef(0);
+  const savingRef = React.useRef(false);
+  const [now, setNow] = React.useState(Date.now);
   const [saving, setSaving] = React.useState(false);
   const [editorError, setEditorError] = React.useState<string | null>(null);
   const [pendingArchive, setPendingArchive] =
@@ -146,7 +164,7 @@ export function SettingsCatalogSourcesContainer() {
       const params = paramsRef.current;
       setLoad((current) => ({ ...current, loading: true }));
       const result = await client
-        .query<{ catalogSources?: CatalogPage<CatalogSource> | null }>(
+        .query<{ catalogSources?: CatalogPage<CatalogSourceListItem> | null }>(
           catalogSourcesQuery,
           {
             limit: CATALOG_SOURCE_PAGE_SIZE,
@@ -180,6 +198,7 @@ export function SettingsCatalogSourcesContainer() {
         }));
         return;
       }
+      setNow(Date.now());
       setLoad({ loading: false, error: null, page });
     },
     [client, t],
@@ -559,84 +578,156 @@ export function SettingsCatalogSourcesContainer() {
     [client, showStatus, t, track],
   );
 
-  const openCreate = React.useCallback(() => {
-    setEditedSource(null);
-    setEditorError(null);
-    setDraft(emptyCatalogSourceDraft());
-  }, []);
-
-  const openEdit = React.useCallback((source: CatalogSource) => {
-    setEditedSource(source);
-    setEditorError(null);
-    setDraft(draftFromCatalogSource(source));
-  }, []);
+  const readEditorAccounts = React.useCallback(
+    async (sourceId: string) => {
+      const ticket = ++accountReadTicket.current;
+      setAccountsLoading(true);
+      setAccountsError(null);
+      try {
+        const result = await client
+          .query<{ catalogSource: { accounts: CatalogAccount[] } | null }>(
+            catalogSourceAccountsQuery,
+            { id: sourceId },
+            { requestPolicy: "network-only" },
+          )
+          .toPromise();
+        if (ticket !== accountReadTicket.current) return;
+        const accounts = result.data?.catalogSource?.accounts;
+        if (result.error || !accounts) {
+          setAccountsError(
+            t(
+              catalogSourceRefusalKey(result.error) ??
+                "catalogSources.loadError",
+            ),
+          );
+          return;
+        }
+        setEditor((current) =>
+          current?.draft.id === sourceId
+            ? {
+                ...current,
+                accounts: accounts.map((account, index) =>
+                  draftFromAccount(
+                    account,
+                    t("catalogSources.accounts.defaultName", {
+                      number: index + 1,
+                    }),
+                  ),
+                ),
+              }
+            : current,
+        );
+      } catch {
+        if (ticket === accountReadTicket.current)
+          setAccountsError(t("catalogSources.loadError"));
+      } finally {
+        if (ticket === accountReadTicket.current) setAccountsLoading(false);
+      }
+    },
+    [client, t],
+  );
 
   const closeEditor = React.useCallback(() => {
-    setDraft(null);
-    setEditedSource(null);
+    accountReadTicket.current += 1;
+    setEditor(null);
     setEditorError(null);
+    setAccountsLoading(false);
+    setAccountsError(null);
+    setSourceUnconfirmed(false);
   }, []);
 
+  const startEditor = React.useCallback(
+    (draft: CatalogSourceDraft, accounts: CatalogAccountDraft[] = []) => {
+      closeEditor();
+      setEditor({ draft, baseline: draft, accounts });
+    },
+    [closeEditor],
+  );
+
+  const openCreate = React.useCallback(() => {
+    startEditor(emptyCatalogSourceDraft(), [
+      newAccountDraft(
+        "new-first",
+        t("catalogSources.accounts.defaultName", { number: 1 }),
+      ),
+    ]);
+  }, [startEditor, t]);
+
+  const openEdit = React.useCallback(
+    (source: CatalogSource) => {
+      startEditor(draftFromCatalogSource(source));
+      if (source.origin === "URL") void readEditorAccounts(source.id);
+    },
+    [readEditorAccounts, startEditor],
+  );
+
+  const changeDraft = (draft: CatalogSourceDraft) => {
+    setEditor((current) => (current ? { ...current, draft } : current));
+    if (!sourceUnconfirmed) setEditorError(null);
+  };
+
+  const changeAccounts = (accounts: CatalogAccountDraft[]) => {
+    setEditor((current) => (current ? { ...current, accounts } : current));
+    if (!sourceUnconfirmed) setEditorError(null);
+  };
+
   const handleSave = React.useCallback(async () => {
-    if (!draft) return;
-    const built = catalogSourceInputFromDraft(draft);
-    if (built.kind === "invalid") {
-      setEditorError(t(built.errorKey));
+    if (
+      !editor ||
+      savingRef.current ||
+      sourceUnconfirmed ||
+      accountsLoading ||
+      accountsError
+    )
       return;
-    }
+    savingRef.current = true;
     setSaving(true);
     setEditorError(null);
     try {
       await runOwnChange(async () => {
-        const result =
-          built.kind === "create"
-            ? await client
-                .mutation<{ createCatalogSource?: SavedCatalogSource | null }>(
-                  createCatalogSourceMutation,
-                  { input: built.input },
-                )
-                .toPromise()
-            : await client
-                .mutation<{ updateCatalogSource?: SavedCatalogSource | null }>(
-                  updateCatalogSourceMutation,
-                  { input: built.input },
-                )
-                .toPromise();
-        const data = result.data as
-          | {
-              createCatalogSource?: SavedCatalogSource | null;
-              updateCatalogSource?: SavedCatalogSource | null;
-            }
-          | undefined;
-        const saved =
-          built.kind === "create"
-            ? data?.createCatalogSource
-            : data?.updateCatalogSource;
-        if (result.error || !saved) {
-          setEditorError(
-            catalogSourceErrorMessage(
-              result.error,
-              t,
-              t("catalogSources.saveError"),
-            ),
-          );
-          return false;
+        const result = await saveCatalogSourceEditor(client, editor);
+        if (
+          result.errorKey ||
+          result.editor.accounts.some((row) => row.errorKey)
+        ) {
+          setEditor(result.editor);
+          setSourceUnconfirmed(result.sourceUnconfirmed);
+          setEditorError(result.errorKey ? t(result.errorKey) : null);
+          return result.changed || result.sourceUnconfirmed;
         }
         closeEditor();
-        showStatus(
-          built.kind === "create"
-            ? t("catalogSources.created", { name: saved.name })
-            : t("catalogSources.saved", { name: saved.name }),
-          { level: "SUCCESS" },
-        );
-        return true;
+        if (result.changed) {
+          showStatus(
+            t(
+              editor.draft.id === null
+                ? "catalogSources.created"
+                : "catalogSources.saved",
+              {
+                name: result.editor.draft.name,
+              },
+            ),
+            { level: "SUCCESS" },
+          );
+        }
+        return result.changed;
       });
     } catch {
       setEditorError(t("catalogSources.saveError"));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
-  }, [client, closeEditor, draft, runOwnChange, showStatus, t]);
+  }, [
+    accountsError,
+    accountsLoading,
+    client,
+    closeEditor,
+    editor,
+    runOwnChange,
+    showStatus,
+    sourceUnconfirmed,
+    t,
+  ]);
 
   const confirmArchiveToggle = React.useCallback(async () => {
     const source = pendingArchive;
@@ -737,6 +828,7 @@ export function SettingsCatalogSourcesContainer() {
         onNextPage={() =>
           setPaging((current) => nextCatalogPage(current, nextCursor))
         }
+        now={now}
         onCreate={openCreate}
         onEdit={openEdit}
         onArchiveToggle={setPendingArchive}
@@ -754,11 +846,28 @@ export function SettingsCatalogSourcesContainer() {
         onChange={(event) => void handleUploadChosen(event)}
       />
       <CatalogSourceEditorDialog
-        draft={draft}
-        hasStoredUrl={editedSource?.hasUrl ?? false}
+        draft={editor?.draft ?? null}
+        accounts={
+          accountsLoading || accountsError ? null : (editor?.accounts ?? null)
+        }
+        accountsError={accountsError}
+        dirty={Boolean(
+          editor &&
+          (sourceSettingsChanged(editor) ||
+            editor.accounts.some(
+              (row) =>
+                !accountDraftBlank(row) &&
+                accountChange(row).kind !== "unchanged",
+            )),
+        )}
         saving={saving}
+        saveBlocked={sourceUnconfirmed}
         error={editorError}
-        onChange={setDraft}
+        onChange={changeDraft}
+        onAccountsChange={changeAccounts}
+        onRetryAccounts={() => {
+          if (editor?.draft.id) void readEditorAccounts(editor.draft.id);
+        }}
         onSubmit={() => void handleSave()}
         onClose={closeEditor}
       />

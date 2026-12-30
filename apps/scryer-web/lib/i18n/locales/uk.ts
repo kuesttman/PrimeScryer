@@ -16976,6 +16976,46 @@ const uk: LocaleDictionary = {
     "Сервер зображень більше не надає це зображення. Виберіть інше.",
   "titleArtwork.refusal.fetchFailed":
     "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
+  "catalogSources.accounts.required": "Додайте принаймні один обліковий запис.",
+  "catalogSources.accounts.disabled": "Вимкнено",
+  "catalogSources.accounts.title": "Облікові записи",
+  "catalogSources.accounts.add": "Додати обліковий запис",
+  "catalogSources.accounts.defaultName": "Обліковий запис {{number}}",
+  "catalogSources.accounts.name": "Коротка назва (необов’язково)",
+  "catalogSources.accounts.m3u": "Адреса M3U",
+  "catalogSources.accounts.server": "Сервер Xtream",
+  "catalogSources.accounts.expiration": "Строк дії (необов’язково)",
+  "catalogSources.accounts.validUntil": "Діє до {{date}}",
+  "catalogSources.accounts.clearExpiration": "Очистити строк дії",
+  "catalogSources.accounts.invalidExpiration":
+    "Вкажіть дійсну місцеву дату та час.",
+  "catalogSources.accounts.alreadyExpired":
+    "Строк дії цього облікового запису вже минув.",
+  "catalogSources.accounts.connections": "Одночасні підключення",
+  "catalogSources.accounts.stored": "Збережено",
+  "catalogSources.accounts.replace": "Замінити",
+  "catalogSources.accounts.expired": "Строк дії минув",
+  "catalogSources.accounts.expiring": "Спливає через {{count}} днів",
+  "catalogSources.accounts.waiting": "Очікує",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} використано",
+  "catalogSources.accounts.total": "{{count}} облікових записів",
+  "catalogSources.accounts.activeCount": "{{count}} активних",
+  "catalogSources.accounts.expiredCount": "{{count}} прострочених",
+  "catalogSources.accounts.removeTitle": "Видалити цей обліковий запис?",
+  "catalogSources.accounts.removeDescription":
+    "Обліковий запис буде видалено під час збереження.",
+  "catalogSources.accounts.saveError":
+    "Не вдалося зберегти цей обліковий запис.",
+  "catalogSources.accounts.unconfirmed":
+    "Не вдалося підтвердити збереження. Відкрийте джерело знову й перевірте його перед повторною спробою.",
+  "catalogSources.accounts.expiring.one": "Спливає через {{count}} день",
+  "catalogSources.accounts.total.one": "{{count}} обліковий запис",
+  "catalogSources.accounts.activeCount.one": "{{count}} активний",
+  "catalogSources.accounts.expiredCount.one": "{{count}} прострочений",
+  "catalogSources.accounts.expiring.few": "Спливає через {{count}} дні",
+  "catalogSources.accounts.total.few": "{{count}} облікові записи",
+  "catalogSources.accounts.activeCount.few": "{{count}} активні",
+  "catalogSources.accounts.expiredCount.few": "{{count}} прострочені",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Дозвольте від 1 до 50 підключень на обліковий запис.",
   "catalogSources.refusal.accountInputInvalid":
