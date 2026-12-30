@@ -99,12 +99,14 @@ function inventoryFixture() {
     "./use-telegram.ts",
   );
   const pending = new Map<string, (response: object) => void>();
+  const duplicates: string[] = [];
   const client = {
     query(query: string) {
       return {
         toPromise: () =>
           new Promise((resolve) => {
-            assert.ok(!pending.has(query));
+            // Collected here because the hook would swallow a thrown assertion.
+            if (pending.has(query)) duplicates.push(query);
             pending.set(query, resolve);
           }),
       };
@@ -112,6 +114,7 @@ function inventoryFixture() {
   } as unknown as Parameters<typeof useInventory>[0];
   const filters = {};
   return {
+    duplicates,
     render(
       version: number,
       filter: telegram.Filters = filters,
@@ -139,7 +142,7 @@ function inventoryFixture() {
 }
 
 test("inventory keeps the same counts and page until the mutation refresh replaces them", async () => {
-  const { render, respond } = inventoryFixture();
+  const { duplicates, render, respond } = inventoryFixture();
   const counts = {
     total: 1,
     suggested: 1,
@@ -180,6 +183,7 @@ test("inventory keeps the same counts and page until the mutation refresh replac
   assert.equal(updated.refreshing, false);
   assert.equal(updated.counts?.enabled, 1);
   assert.equal(updated.page?.rows[0].enabled, true);
+  assert.deepEqual(duplicates, []);
   assert.equal(render(1, { enabled: false }).page, undefined);
   const changed = render(1, { search: "other" });
   assert.equal(changed.counts, undefined);
