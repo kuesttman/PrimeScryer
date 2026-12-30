@@ -1,0 +1,262 @@
+import { Client, fetchExchange } from "@urql/core";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { getGraphqlLanguage, scryerFetch } from "@/lib/graphql/urql-client";
+import { getRuntimeGraphqlUrl } from "@/lib/runtime-config";
+import { getAuthToken } from "@/lib/hooks/use-auth";
+import * as api from "@/lib/graphql/telegram";
+import {
+  channelPage,
+  errorKey,
+  shouldPoll,
+  type Channel,
+  type Counts,
+  type Cursor,
+  type Filters,
+  type Library,
+  type TelegramStatus,
+} from "@/lib/utils/telegram";
+
+// Like the MFA client, bypass the shared document cache entirely. A QR
+// challenge belongs only to this mounted settings page.
+function createTelegramClient() {
+  return new Client({
+    url: getRuntimeGraphqlUrl(),
+    preferGetMethod: false,
+    requestPolicy: "network-only",
+    exchanges: [fetchExchange],
+    fetch: scryerFetch,
+    fetchOptions: () => {
+      const token = getAuthToken();
+      const headers: Record<string, string> = {
+        "x-scryer-language": getGraphqlLanguage(),
+      };
+      if (token) headers.authorization = "Bearer " + token;
+      return { headers, cache: "no-store" };
+    },
+  });
+}
+
+async function read<T>(
+  client: Client,
+  query: string,
+  variables: Record<string, unknown> = {},
+) {
+  const result = await client.query<T>(query, variables).toPromise();
+  if (result.error || !result.data) throw result.error;
+  return result.data;
+}
+
+export type RunAction = (
+  mutation: string,
+  variables?: Record<string, unknown>,
+) => Promise<void>;
+
+export function useTelegram() {
+  const [client] = useState(createTelegramClient);
+  const [visible, setVisible] = useState(
+    () => typeof document !== "undefined" && !document.hidden,
+  );
+  const [status, setStatus] = useState<TelegramStatus>();
+  const [tab, setTab] = useState("connection");
+  const [pending, setPending] = useState<"inventory" | "status" | null>(null);
+  const busy = pending !== null;
+  const changingStatus = pending === "status";
+  const [readError, setReadError] = useState<string>();
+  const [actionError, setActionError] = useState<string>();
+  const [refresh, setRefresh] = useState(0);
+  const [inventoryVersion, setInventoryVersion] = useState(0);
+
+  useEffect(() => {
+    const change = () => setVisible(!document.hidden);
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
+
+  const acceptStatus = useEffectEvent((result: TelegramStatus) => {
+    if (
+      result.telegramConnection.connected &&
+      status?.telegramConnection.connected === false
+    ) {
+      setTab("channels");
+      setActionError(undefined);
+    } else if (!result.telegramConnection.connected) setTab("connection");
+    setStatus(result);
+    setReadError(undefined);
+  });
+  const stillActive = useEffectEvent(
+    () =>
+      status &&
+      shouldPoll(
+        status.telegramLogin.phase,
+        status.telegramDiscovery.running,
+        !document.hidden,
+      ),
+  );
+  useEffect(() => {
+    if (!visible || changingStatus) return;
+    let stale = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function update() {
+      try {
+        const result = await read<TelegramStatus>(client, api.statusQuery);
+        if (stale) return;
+        const { telegramDiscovery: discovery, telegramLogin: login } = result;
+        acceptStatus(result);
+        if (shouldPoll(login.phase, discovery.running, !document.hidden))
+          timer = setTimeout(update, 2000);
+      } catch (err) {
+        if (stale) return;
+        setReadError(errorKey(err));
+        if (stillActive()) timer = setTimeout(update, 2000);
+      }
+    }
+    void update();
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [client, visible, changingStatus, refresh]);
+
+  const run: RunAction = async (mutation, variables = {}) => {
+    if (busy) return;
+    if (
+      mutation === api.credentialsMutation &&
+      Number(variables.apiId) > 2147483647
+    ) {
+      setActionError("telegram.refusal.invalidCredentials");
+      return;
+    }
+    const inventory = [
+      api.enableMutation,
+      api.suggestionsMutation,
+      api.libraryMutation,
+    ].includes(mutation);
+    setPending(inventory ? "inventory" : "status");
+    setActionError(undefined);
+    try {
+      const result = await client.mutation(mutation, variables).toPromise();
+      if (result.error) throw result.error;
+      if (inventory) setInventoryVersion((v) => v + 1);
+    } catch (err) {
+      setActionError(errorKey(err));
+    } finally {
+      setPending(null);
+    }
+  };
+
+  return {
+    status,
+    client,
+    visible,
+    tab,
+    setTab,
+    run,
+    busy,
+    readError,
+    actionError,
+    inventoryVersion,
+    retry: () => setRefresh((v) => v + 1),
+  };
+}
+
+// Keep the previous page during a discovery update, but never offer actions
+// on a response for an older filter or page.
+function useRead<T>(visible: boolean, key: string, load: () => Promise<T>) {
+  const [result, setResult] = useState<{
+    key: string;
+    load: () => Promise<T>;
+    data?: T;
+    error?: string;
+  }>();
+
+  useEffect(() => {
+    if (!visible || (result?.key === key && result.load === load)) return;
+    let stale = false;
+    void load().then(
+      (data) => {
+        if (!stale) setResult({ key, load, data });
+      },
+      (err) => {
+        if (!stale) setResult({ key, load, error: errorKey(err) });
+      },
+    );
+    return () => {
+      stale = true;
+    };
+  }, [visible, key, load, result]);
+  return {
+    data: result?.key === key ? result.data : undefined,
+    error: result?.key === key ? result.error : undefined,
+    retry: () => setResult(undefined),
+  };
+}
+
+export function useInventory(
+  client: Client,
+  visible: boolean,
+  discovery: TelegramStatus["telegramDiscovery"],
+  version: number,
+  filters: Filters,
+  cursor: Cursor | null,
+) {
+  const { kind, search } = filters;
+  const { running, processed } = discovery;
+  const countKey = JSON.stringify([kind, search, version]);
+  const loadCounts = useCallback(async () => {
+    const result = await read<{ telegramChannelCounts: Counts }>(
+      client,
+      api.countsQuery,
+      { kind, search },
+    );
+    return {
+      counts: result.telegramChannelCounts,
+      running,
+      processed,
+      version,
+    };
+  }, [client, kind, search, running, processed, version]);
+  const totals = useRead(visible, countKey, loadCounts);
+  const snapshot = totals.data;
+
+  const loadPage = useCallback(async () => {
+    if (!snapshot) return;
+    return channelPage(
+      filters,
+      cursor,
+      async (request) => {
+        if (document.hidden) throw new Error();
+        const result = await read<{ telegramChannels: Channel[] }>(
+          client,
+          api.channelsQuery,
+          request,
+        );
+        return result.telegramChannels;
+      },
+      snapshot.counts,
+    );
+  }, [client, filters, cursor, snapshot]);
+  const page = useRead(
+    visible && !!snapshot,
+    JSON.stringify([filters, cursor, version]),
+    loadPage,
+  );
+  const loadLibraries = useCallback(async () => {
+    const result = await read<{ libraries: Library[] }>(
+      client,
+      api.librariesQuery,
+    );
+    return result.libraries;
+  }, [client]);
+  const libraries = useRead(
+    visible && !!page.data?.rows.length && !page.error,
+    "libraries",
+    loadLibraries,
+  );
+  const failure = [totals, page, libraries].find((r) => r.error);
+  return {
+    counts: snapshot?.counts,
+    page: page.data,
+    libraries: libraries.data,
+    failure,
+  };
+}

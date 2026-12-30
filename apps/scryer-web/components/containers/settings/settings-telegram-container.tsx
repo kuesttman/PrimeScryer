@@ -1,0 +1,137 @@
+import { useEffect, useState } from "react";
+import { LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TelegramConnection } from "@/components/views/settings/telegram/connection";
+import { TelegramChannels } from "@/components/views/settings/telegram/channels";
+import { useTranslate } from "@/lib/context/translate-context";
+import { stopMutation } from "@/lib/graphql/telegram";
+import { useTelegram } from "@/lib/hooks/use-telegram";
+import { clock, errorKey, remaining } from "@/lib/utils/telegram";
+
+export function SettingsTelegramContainer() {
+  const t = useTranslate();
+  const {
+    status,
+    tab,
+    setTab,
+    visible,
+    run,
+    busy,
+    readError,
+    actionError,
+    retry,
+    client,
+    inventoryVersion,
+  } = useTelegram();
+  const [now, setNow] = useState(Date.now);
+  const login = status?.telegramLogin;
+  const discovery = status?.telegramDiscovery;
+  const waiting = remaining(discovery?.waitUntil ?? null, now);
+  const ticking = visible && (!!waiting || (!!login && login.phase !== "IDLE"));
+  useEffect(() => {
+    if (!ticking) return;
+    const tick = () => setNow(Date.now());
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [ticking, visible, discovery?.waitUntil, login?.phase]);
+  const warning = status?.telegramConnection.lastError ?? discovery?.error;
+  const error =
+    readError ??
+    actionError ??
+    (warning && login?.phase === "IDLE" && !discovery?.running
+      ? errorKey(warning)
+      : null);
+  return (
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 text-sm text-[var(--scry-danger-text)]"
+        >
+          {t(error)}
+          {readError && (
+            <Button size="sm" variant="outline" onClick={retry}>
+              {t("label.retry")}
+            </Button>
+          )}
+        </div>
+      )}
+      {!status && !error && <p role="status">{t("label.loading")}</p>}
+      {status && (
+        <>
+          {discovery?.running && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/40 p-3 text-sm">
+              <LoaderCircle
+                aria-hidden
+                className="size-4 motion-safe:animate-spin"
+              />
+              <span role="status" className="flex-1">
+                {t("telegram.progress", { count: discovery.processed })}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => void run(stopMutation)}
+              >
+                {t("label.cancel")}
+              </Button>
+            </div>
+          )}
+          {waiting > 0 && (
+            <p
+              role="timer"
+              className="text-sm tabular-nums text-[var(--scry-warning-text)]"
+            >
+              {t("telegram.wait", { time: clock(waiting) })}
+            </p>
+          )}
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList
+              aria-label={t("settings.telegram")}
+              className="mb-2 flex h-auto flex-wrap justify-start rounded-none border-b bg-transparent p-0"
+            >
+              <TabsTrigger className={tabStyle} value="connection">
+                {t("profile.linkedAccountConnection")}
+              </TabsTrigger>
+              <TabsTrigger
+                className={tabStyle}
+                value="channels"
+                disabled={!status.telegramConnection.connected}
+              >
+                {t("telegram.channels")}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="connection">
+              <TelegramConnection
+                status={status}
+                run={run}
+                busy={busy}
+                waiting={!!waiting}
+                now={now}
+              />
+            </TabsContent>
+            <TabsContent value="channels">
+              {status.telegramConnection.connected && (
+                <TelegramChannels
+                  client={client}
+                  visible={visible}
+                  discovery={status.telegramDiscovery}
+                  version={inventoryVersion}
+                  busy={busy}
+                  run={run}
+                  waiting={!!waiting}
+                />
+              )}
+            </TabsContent>
+          </Tabs>
+        </>
+      )}
+    </div>
+  );
+}
+
+const tabStyle =
+  "rounded-none border-b-2 border-transparent py-3 text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none";

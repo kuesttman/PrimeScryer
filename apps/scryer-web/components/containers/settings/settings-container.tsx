@@ -42,6 +42,7 @@ import {
   User,
   Users,
   HardDrive,
+  Send,
 } from "lucide-react";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
 import {
@@ -159,6 +160,11 @@ const SettingsCatalogSourcesContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-catalog-sources-container")
   ).SettingsCatalogSourcesContainer,
+}));
+const SettingsTelegramContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-telegram-container")
+  ).SettingsTelegramContainer,
 }));
 const SettingsGoogleDriveContainer = lazy(async () => ({
   default: (
@@ -504,15 +510,19 @@ export const SettingsContainer = memo(function SettingsContainer({
                                               : settingsSection ===
                                                   "catalogSources"
                                                 ? t("settings.catalogSources")
-                                                : settingsSection ===
-                                                    "googleDrive"
-                                                  ? t("settings.googleDrive")
+                                                : settingsSection === "telegram"
+                                                  ? t("settings.telegram")
                                                   : settingsSection ===
-                                                      "acquisition"
-                                                    ? t("settings.acquisition")
-                                                    : t(
-                                                        "settings.qualityProfiles",
-                                                      );
+                                                      "googleDrive"
+                                                    ? t("settings.googleDrive")
+                                                    : settingsSection ===
+                                                        "acquisition"
+                                                      ? t(
+                                                          "settings.acquisition",
+                                                        )
+                                                      : t(
+                                                          "settings.qualityProfiles",
+                                                        );
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -560,6 +570,12 @@ export const SettingsContainer = memo(function SettingsContainer({
       section: "catalogSources" as const,
       label: t("settings.catalogSources"),
       icon: Link2,
+      visible: canManageCatalogSettings,
+    },
+    {
+      section: "telegram" as const,
+      label: t("settings.telegram"),
+      icon: Send,
       visible: canManageCatalogSettings,
     },
     {
@@ -755,6 +771,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "delayProfiles" &&
                   settingsSection !== "titleTags" &&
                   settingsSection !== "catalogSources" &&
+                  settingsSection !== "telegram" &&
                   settingsSection !== "acquisitionSources" &&
                   settingsSection !== "googleDrive" &&
                   settingsSection !== "plugins" &&
@@ -942,6 +959,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     )
                   ) : settingsSection === "catalogSources" ? (
                     <SettingsCatalogSourcesContainer />
+                  ) : settingsSection === "telegram" ? (
+                    <SettingsTelegramContainer />
                   ) : settingsSection === "googleDrive" ? (
                     <SettingsGoogleDriveContainer />
                   ) : settingsSection === "acquisition" ? (

@@ -1,0 +1,421 @@
+import { useMemo, useState, useEffect } from "react";
+import { Search } from "lucide-react";
+import type { Client } from "@urql/core";
+import { Panel } from "@/components/common/panel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import {
+  SingleSelectField,
+  Select,
+  SelectContent,
+  SelectTrigger,
+  SelectValue,
+  SelectItem,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { useTranslate } from "@/lib/context/translate-context";
+import { useFacets } from "@/lib/facets/use-facets";
+import * as api from "@/lib/graphql/telegram";
+import { useInventory, type RunAction } from "@/lib/hooks/use-telegram";
+import {
+  destinationChoices,
+  levels,
+  canSuggest,
+  selectedSuggestions,
+  TELEGRAM_REASON_KEYS,
+  type Channel,
+  type Cursor,
+  type Filters,
+  type Library,
+  type TelegramStatus,
+} from "@/lib/utils/telegram";
+import { PANEL_INSET_CLASS } from "@/lib/utils/panel-styles";
+
+const levelKeys = {
+  SUGGESTED: "telegram.suggested",
+  MAYBE: "telegram.maybe",
+  NONE: "telegram.none",
+};
+
+function Destination({
+  channel,
+  libraries,
+  disabled,
+  run,
+}: {
+  channel: Channel;
+  libraries: Map<string, Library>;
+  disabled: boolean;
+  run: RunAction;
+}) {
+  const t = useTranslate();
+  const { isVisible } = useFacets();
+  const [open, setOpen] = useState(false);
+  const saved = channel.libraryId;
+  const label = t("move.destinationLibrary");
+  return (
+    <div className="min-w-0 flex-1 basis-44 space-y-1 sm:max-w-60">
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <Select
+        open={open}
+        onOpenChange={setOpen}
+        disabled={disabled}
+        value={saved ?? "none"}
+        onValueChange={(value) =>
+          void run(api.libraryMutation, {
+            id: channel.id,
+            libraryId: value === "none" ? null : value,
+          })
+        }
+      >
+        <SelectTrigger
+          className="w-full min-w-0"
+          aria-label={label + " · " + channel.name}
+        >
+          <SelectValue>
+            {saved ? (libraries.get(saved)?.name ?? saved) : t("label.none")}
+          </SelectValue>
+        </SelectTrigger>
+        {open && (
+          <SelectContent>
+            <SelectItem value="none">{t("label.none")}</SelectItem>
+            {destinationChoices(libraries.values(), saved, isVisible).map(
+              (lib) => (
+                <SelectItem key={lib.id} value={lib.id}>
+                  {lib.name}
+                </SelectItem>
+              ),
+            )}
+          </SelectContent>
+        )}
+      </Select>
+    </div>
+  );
+}
+
+function Evidence({ channel }: { channel: Channel }) {
+  const t = useTranslate();
+  const chip = "max-w-full whitespace-normal";
+  return (
+    <div className="min-w-0 flex-1 basis-64 space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <bdi className="font-medium">{channel.name}</bdi>
+        {channel.username && (
+          <bdi className="text-xs text-muted-foreground">
+            @{channel.username}
+          </bdi>
+        )}
+        <Badge tone="outline">
+          {t(
+            channel.kind === "GROUP"
+              ? "telegram.reason.group"
+              : "telegram.channel",
+          )}
+        </Badge>
+        <Badge
+          tone={
+            channel.level === "SUGGESTED"
+              ? "positive"
+              : channel.level === "MAYBE"
+                ? "info"
+                : "neutral"
+          }
+          className={chip}
+        >
+          {t(levelKeys[channel.level])}
+        </Badge>
+        {!channel.present && (
+          <Badge tone="warning" className={chip}>
+            {t("telegram.absent")}
+          </Badge>
+        )}
+        {channel.restricted && (
+          <Badge tone="warning" className={chip}>
+            {t("telegram.restricted")}
+          </Badge>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {channel.reasons.map(({ code, count, total }) => {
+          const key = Object.hasOwn(TELEGRAM_REASON_KEYS, code)
+            ? TELEGRAM_REASON_KEYS[code]
+            : null;
+          if (!key || code === "TELEGRAM_GROUP") return null;
+          const mediaCount =
+            code === "TELEGRAM_VIDEOS" || code === "TELEGRAM_DOCUMENTS";
+          const amount =
+            total != null
+              ? count + "/" + total
+              : mediaCount && channel.inexact
+                ? "≈" + count
+                : mediaCount || count > 1
+                  ? count
+                  : null;
+          return (
+            <Badge className={chip} key={code}>
+              {t(key)} {amount}
+            </Badge>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+type Props = {
+  client: Client;
+  visible: boolean;
+  discovery: TelegramStatus["telegramDiscovery"];
+  version: number;
+  run: RunAction;
+  busy: boolean;
+  waiting: boolean;
+};
+
+export function TelegramChannels({
+  client,
+  visible,
+  discovery,
+  version,
+  run,
+  busy,
+  waiting,
+}: Props) {
+  const t = useTranslate();
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState<Filters>({});
+  const [history, setHistory] = useState<Cursor[]>([]);
+  const [excluded, setExcluded] = useState(() => new Set<string>());
+  const cursor = history.at(-1) ?? null;
+  const { counts, page, libraries, failure } = useInventory(
+    client,
+    visible,
+    discovery,
+    version,
+    filters,
+    cursor,
+  );
+  const libraryMap = useMemo(
+    () => new Map(libraries?.map((lib) => [lib.id, lib])),
+    [libraries],
+  );
+  const rows = page?.rows ?? [];
+  const selected = selectedSuggestions(rows, excluded);
+  const change = (delta: Filters) => {
+    setFilters((previous) => ({ ...previous, ...delta }));
+    setHistory([]);
+  };
+  const term = search.trim() || undefined;
+  useEffect(() => {
+    if (term === filters.search) return;
+    const timer = setTimeout(() => change({ search: term }), 300);
+    return () => clearTimeout(timer);
+  }, [term, filters.search]);
+  const blocked = busy || term !== filters.search || !counts;
+  const all = { value: "all", label: t("label.all") };
+  const summary = [
+    ["telegram.channels", counts?.total],
+    ["telegram.suggested", counts?.suggested],
+    ["label.enabled", counts?.enabled],
+    ["telegram.absent", counts?.absent],
+  ] as const;
+
+  return (
+    <div className="space-y-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {summary.map(([key, value]) => (
+          <div key={key} className={PANEL_INSET_CLASS + " p-3"}>
+            <dt className="text-xs text-muted-foreground">{t(key)}</dt>
+            <dd className="mt-1 text-xl font-semibold tabular-nums">
+              {value ?? "—"}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <Panel
+        flush
+        title={t("telegram.inventory")}
+        description={t("telegram.privacy")}
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || discovery.running || waiting}
+            onClick={() => void run(api.refreshMutation)}
+          >
+            {t("telegram.refresh")}
+          </Button>
+        }
+      >
+        <div className="flex flex-wrap items-end gap-3 px-4 py-3">
+          <div className="relative min-w-0 flex-1 basis-56">
+            <Search
+              aria-hidden
+              className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              maxLength={128}
+              className="ps-9"
+              aria-label={t("telegram.search")}
+              placeholder={t("telegram.search")}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <SingleSelectField
+            id="tg-level"
+            label={t("telegram.level")}
+            className="flex-1 basis-44"
+            value={filters.level ?? "all"}
+            options={[
+              all,
+              ...levels.map((value) => ({
+                value,
+                label:
+                  t(levelKeys[value]) +
+                  " · " +
+                  ({
+                    SUGGESTED: counts?.suggested,
+                    MAYBE: counts?.maybe,
+                    NONE: counts?.none,
+                  }[value] ?? "—"),
+              })),
+            ]}
+            onValueChange={(v) =>
+              change({ level: levels.find((l) => v === l) })
+            }
+          />
+          <SingleSelectField
+            id="tg-kind"
+            label={t("label.type")}
+            className="flex-1 basis-36"
+            value={filters.kind ?? "all"}
+            options={[
+              all,
+              { value: "CHANNEL", label: t("telegram.channel") },
+              { value: "GROUP", label: t("telegram.reason.group") },
+            ]}
+            onValueChange={(v) =>
+              change({ kind: v === "CHANNEL" || v === "GROUP" ? v : undefined })
+            }
+          />
+          <SingleSelectField
+            id="tg-enabled"
+            label={t("label.status")}
+            className="flex-1 basis-36"
+            value={
+              filters.enabled === undefined ? "all" : String(filters.enabled)
+            }
+            options={[
+              all,
+              { value: "true", label: t("label.enabled") },
+              { value: "false", label: t("label.disabled") },
+            ]}
+            onValueChange={(v) =>
+              change({ enabled: v === "all" ? undefined : v === "true" })
+            }
+          />
+        </div>
+        {failure && (
+          <p
+            role="alert"
+            className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm text-[var(--scry-danger-text)]"
+          >
+            {t(failure.error!)}
+            <Button variant="outline" size="sm" onClick={failure.retry}>
+              {t("label.retry")}
+            </Button>
+          </p>
+        )}
+        {!failure && (!page || !rows.length) && (
+          <p role="status" className="p-4 text-sm text-muted-foreground">
+            {t(!page ? "label.loading" : "status.nothingFound")}
+          </p>
+        )}
+        {rows.some(canSuggest) && (
+          <div className="px-4 pb-3">
+            <Button
+              className="h-auto max-w-full whitespace-normal"
+              disabled={blocked || !selected.length}
+              onClick={() =>
+                void run(api.suggestionsMutation, { ids: selected })
+              }
+            >
+              {t("telegram.activate", { count: selected.length })}
+            </Button>
+          </div>
+        )}
+        <ul>
+          {rows.map((channel) => (
+            <li
+              key={channel.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t px-4 py-3"
+            >
+              {canSuggest(channel) && (
+                <Checkbox
+                  disabled={blocked}
+                  checked={!excluded.has(channel.id)}
+                  aria-label={t("telegram.suggested") + " · " + channel.name}
+                  onCheckedChange={(checked) =>
+                    setExcluded((prev) => {
+                      const next = new Set(prev);
+                      if (checked) next.delete(channel.id);
+                      else next.add(channel.id);
+                      return next;
+                    })
+                  }
+                />
+              )}
+              <Evidence channel={channel} />
+              <Destination
+                channel={channel}
+                libraries={libraryMap}
+                disabled={blocked || !libraries}
+                run={run}
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <Switch
+                  aria-label={t("title.monitorAction") + " · " + channel.name}
+                  checked={channel.enabled}
+                  disabled={blocked || (!channel.present && !channel.enabled)}
+                  onCheckedChange={(enabled) =>
+                    void run(api.enableMutation, { id: channel.id, enabled })
+                  }
+                />
+                {t("title.monitorAction")}
+              </label>
+            </li>
+          ))}
+        </ul>
+        {(history.length > 0 || page?.next) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={blocked || !history.length}
+              onClick={() => setHistory(history.slice(0, -1))}
+            >
+              {t("pendingImports.prev")}
+            </Button>
+            <span role="status" className="text-sm">
+              {t("catalogSources.pageNumber", { page: history.length + 1 })}
+            </span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={blocked || !page?.next}
+              onClick={() => {
+                if (page?.next) setHistory([...history, page.next]);
+              }}
+            >
+              {t("pendingImports.next")}
+            </Button>
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}

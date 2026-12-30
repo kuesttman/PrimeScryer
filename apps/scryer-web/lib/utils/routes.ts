@@ -89,6 +89,7 @@ export function canAccessSettingsSection(
     case "delayProfiles":
     case "titleTags":
     case "catalogSources":
+    case "telegram":
     case "rules":
     case "requestRules":
     case "post-processing":
