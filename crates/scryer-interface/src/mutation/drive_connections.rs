@@ -8,7 +8,7 @@ use scryer_application::intake::{
     InventoryState,
     archive_scope::SetLibraryDriveBinding,
     execution::undo::{UndoRequest, UndoScope},
-    execution::{Approval, Command, Control},
+    execution::{Approval, Command, Control, Execution, Run},
     execution_review::{Request, Selection},
     identification::GroupResolution,
     refusal,
@@ -49,6 +49,16 @@ async fn intake(
     Ok((drive, actor))
 }
 
+/// The change is already saved here, so a failed progress read must not report it as refused.
+async fn saved_run(ctx: &Context<'_>, service: &Execution, run: Run) -> IntakeExecutionPayload {
+    let (payload, error) =
+        IntakeExecutionPayload::for_saved_run(service, run, ctx.look_ahead()).await;
+    if let Some(error) = error {
+        tracing::warn!(%error, "intake execution progress is unavailable");
+    }
+    payload
+}
+
 async fn control_execution(
     ctx: &Context<'_>,
     execution_id: ID,
@@ -69,9 +79,7 @@ async fn control_execution(
         )
         .await
         .map_err(to_gql_error)?;
-    IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
-        .await
-        .map_err(to_gql_error)
+    Ok(saved_run(ctx, service, run).await)
 }
 
 async fn change_intake(
@@ -540,9 +548,13 @@ impl DriveConnectionMutations {
             )
             .await
             .map_err(to_gql_error)?;
-        IntakeExecutionPreviewPayload::for_review(service, review, ctx.look_ahead())
-            .await
-            .map_err(to_gql_error)
+        let (payload, error) =
+            IntakeExecutionPreviewPayload::for_saved_review(service, review, ctx.look_ahead())
+                .await;
+        if let Some(error) = error {
+            tracing::warn!(%error, "intake selection totals are unavailable");
+        }
+        Ok(payload)
     }
 
     /// Seals the exact review and records its approved effects in the journal.
@@ -571,9 +583,7 @@ impl DriveConnectionMutations {
             )
             .await
             .map_err(to_gql_error)?;
-        IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
-            .await
-            .map_err(to_gql_error)
+        Ok(saved_run(ctx, service, run).await)
     }
 
     /// Queues the exact approved archival execution.
@@ -660,9 +670,7 @@ impl DriveConnectionMutations {
             )
             .await
             .map_err(to_gql_error)?;
-        IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
-            .await
-            .map_err(to_gql_error)
+        Ok(saved_run(ctx, service, run).await)
     }
 
     /// Saves the source and rules of the caller's completed scan as a named profile.

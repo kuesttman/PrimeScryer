@@ -434,17 +434,31 @@ impl IntakeExecutionPreviewPayload {
         review: Review,
         fields: Lookahead<'_>,
     ) -> scryer_application::AppResult<Self> {
+        let (payload, error) = Self::for_saved_review(service, review, fields).await;
+        error.map_or(Ok(payload), Err)
+    }
+
+    /// Keeps a selection that was already saved when only its totals cannot be read.
+    pub async fn for_saved_review(
+        service: &ExecutionReview,
+        review: Review,
+        fields: Lookahead<'_>,
+    ) -> (Self, Option<scryer_application::AppError>) {
         let totals = fields.field("selectionTotals");
-        let selected = if totals.exists() {
+        let read = if totals.exists() {
             service
                 .selection_totals(&review, totals.field("totalBytes").exists())
-                .await?
+                .await
         } else {
-            None
+            Ok(None)
+        };
+        let (selected, error) = match read {
+            Ok(selected) => (selected, None),
+            Err(error) => (None, Some(error)),
         };
         let mut payload = Self::from(review);
         payload.selection_totals = selected.map(Into::into);
-        Ok(payload)
+        (payload, error)
     }
 }
 

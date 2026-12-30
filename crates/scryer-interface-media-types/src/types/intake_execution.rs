@@ -134,10 +134,24 @@ impl IntakeExecutionPayload {
         run: Run,
         fields: Lookahead<'_>,
     ) -> scryer_application::AppResult<Self> {
-        let mut progress = selected_progress(service, std::slice::from_ref(&run), fields).await?;
+        let (payload, error) = Self::for_saved_run(service, run, fields).await;
+        error.map_or(Ok(payload), Err)
+    }
+
+    /// Keeps an execution that was already saved when only its progress cannot be read.
+    pub async fn for_saved_run(
+        service: &Execution,
+        run: Run,
+        fields: Lookahead<'_>,
+    ) -> (Self, Option<scryer_application::AppError>) {
+        let (mut progress, error) =
+            match selected_progress(service, std::slice::from_ref(&run), fields).await {
+                Ok(progress) => (progress, None),
+                Err(error) => (HashMap::new(), Some(error)),
+            };
         let mut payload = Self::from(run);
         payload.progress = progress.remove(payload.id.as_str()).map(Into::into);
-        Ok(payload)
+        (payload, error)
     }
 }
 
