@@ -68,6 +68,15 @@ pub fn write_access_event(
 }
 
 impl DriveConnections {
+    /// Check the shared account before reserving any work in another run.
+    /// Never wait for quota under the writer cache lock.
+    pub(crate) async fn dispatch_cooldown(&self, id: &str) -> Option<Duration> {
+        let writer = self.write_clients.lock().await.0.get(id).cloned()?;
+        writer.quota_remaining()?;
+        let _ = writer.wait_for_quota().await;
+        writer.quota_remaining()
+    }
+
     /// Applies a local change or starts the write consent of the same Google user.
     pub async fn set_write_access(
         &self,
