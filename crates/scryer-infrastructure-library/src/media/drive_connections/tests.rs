@@ -2991,18 +2991,18 @@ async fn drive_writer_is_bound_to_approval_and_credential(harness: &Harness) {
         EncryptionKey::generate(),
     )))));
     let mut account = new_account("writer", "fixture@example.invalid", "key");
-    account.secret = cipher
-        .seal("writer", 1, &SecretText::new(key_file()))
-        .unwrap();
+    let key = key_file();
+    account.secret = cipher.seal("writer", 1, &SecretText::new(&key)).unwrap();
     store.insert_accounts(vec![account]).await.unwrap();
     store
         .save_root(root(1), ("writer", 1), Utc::now())
         .await
         .unwrap();
+    let gateway = Arc::new(GoogleDriveGateway::new());
     let drive = DriveConnections::new(
         store.clone(),
         cipher,
-        Arc::new(GoogleDriveGateway::new()),
+        gateway.clone(),
         Arc::new(SystemDriveClock),
     );
     assert!(matches!(drive.write_client("writer", 1).await, Err(error)
@@ -3021,7 +3021,24 @@ async fn drive_writer_is_bound_to_approval_and_credential(harness: &Harness) {
                 && data.resource_type == "drive_account_write_access"
                 && data.action == scryer_domain::ConfigurationChangeAction::Saved
     ));
+    // Readers can outlive their accounts. Building a writer must not retire
+    // any of those in-flight operations, even when the cache is full.
+    let readers: Vec<_> = (0..MAX_ACCOUNTS)
+        .map(|index| {
+            gateway
+                .client(&DriveCredential {
+                    account_id: format!("reader-{index}"),
+                    kind: DriveAccountKind::ServiceAccount,
+                    revision: 1,
+                    key: SecretText::new(&key),
+                })
+                .unwrap()
+        })
+        .collect();
     let writer = drive.write_client("writer", 1).await.unwrap();
+    assert!(readers.iter().all(|client| !client.is_retired()));
+    assert_eq!(gateway.clients().held.len(), MAX_ACCOUNTS);
+    assert!(!gateway.clients().held.contains_key("writer"));
     assert!(Arc::ptr_eq(
         &writer,
         &drive.write_client("writer", 1).await.unwrap()

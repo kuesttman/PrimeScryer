@@ -27,7 +27,7 @@ use scryer_application::intake::execution::{
 };
 use scryer_application::intake::{InventorySource, refusal};
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
-use tokio::sync::Notify;
+use tokio::sync::{Barrier, Notify};
 
 use super::*;
 
@@ -39,6 +39,27 @@ const CATALOG_TITLE_NFD: &str = "Se\u{301}rie";
 const CATALOG_SEASON_NFD: &str = "E\u{301}poca 01";
 const CATALOG_TITLE_NFC: &str = "Série";
 const CATALOG_SEASON_NFC: &str = "Época 01";
+const COPY_NAME: &str = "Cópia.mkv";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum ReadKind {
+    Review,
+    Destination,
+    Ancestor,
+    FinalSource,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum DriveRequest {
+    Get(ReadKind, String),
+    List(String, bool),
+    Patch,
+}
+
+struct ReadBarrier {
+    keys: [(ReadKind, &'static str); 2],
+    gate: Arc<Barrier>,
+}
 
 struct Clock(Mutex<DateTime<Utc>>);
 
@@ -60,17 +81,26 @@ struct Remote {
     source: Mutex<(String, u64)>,
     patches: Mutex<Vec<(String, String)>>,
     preexisting_archive_folders: bool,
+    catalog_review: bool,
     folders: Mutex<HashMap<String, Value>>,
     generated: Mutex<Vec<String>>,
     writes: Mutex<Vec<String>>,
     changed_version: AtomicU64,
+    retained_version: AtomicU64,
     published_version: Option<AtomicU64>,
     rate_limit_source: AtomicBool,
+    rate_limit_survivor: AtomicBool,
+    delay_survivor: AtomicBool,
     lose_folder_reply: AtomicBool,
     pause_at_proof: AtomicBool,
+    pause_at_destination: AtomicBool,
     lose_reply: AtomicBool,
     proof_requested: Notify,
     release_proof: Notify,
+    requests: Mutex<Vec<DriveRequest>>,
+    read_barrier: Mutex<Option<ReadBarrier>>,
+    moved_season: AtomicBool,
+    paged_homonym: AtomicBool,
 }
 
 impl Remote {
@@ -84,9 +114,23 @@ impl Remote {
             "incoming" => ("Incoming", "drive".into(), 1, true),
             "downloads" => ("Downloads", "drive".into(), 1, true),
             "discards" => ("Descartados", "downloads".into(), 1, true),
+            "title" if self.catalog_review => ("Fixture Show", "discards".into(), 1, true),
+            "season" if self.catalog_review => ("Temporada 1", "title".into(), 1, true),
             "title" if self.preexisting_archive_folders => ("Title", "discards".into(), 1, true),
-            "season" if self.preexisting_archive_folders => ("Filme", "title".into(), 1, true),
-            "retained" => ("Retained.mkv", "incoming".into(), 7, false),
+            "season" if self.preexisting_archive_folders => {
+                let parent = if self.moved_season.load(Ordering::SeqCst) {
+                    "incoming"
+                } else {
+                    "title"
+                };
+                ("Filme", parent.into(), 1, true)
+            }
+            "retained" => (
+                "Retained.mkv",
+                "incoming".into(),
+                self.retained_version.load(Ordering::SeqCst),
+                false,
+            ),
             "published" if self.published_version.is_some() => {
                 ("Published", "drive".into(), 1, true)
             }
@@ -119,15 +163,20 @@ impl Remote {
             ),
             "source" => {
                 let (parent, version) = self.source.lock().unwrap().clone();
-                ("Copy.mkv", parent, version, false)
+                (COPY_NAME, parent, version, false)
             }
             _ => return self.folders.lock().unwrap().get(id).cloned(),
+        };
+        let md5 = if self.catalog_review && id == "published-copy" {
+            "fedcba9876543210fedcba9876543210"
+        } else {
+            MD5
         };
         Some(json!({
             "id": id, "name": name, "driveId": "drive", "trashed": false,
             "parents": if parent.is_empty() { vec![] } else { vec![parent] },
             "mimeType": if folder { "application/vnd.google-apps.folder" } else { "video/x-matroska" },
-            "size": "10", "version": version.to_string(), "md5Checksum": MD5,
+            "size": "10", "version": version.to_string(), "md5Checksum": md5,
             "capabilities": {"canAddChildren": true, "canListChildren": true,
                 "canRename": true, "canMoveItemWithinDrive": true, "canCopy": true}
         }))
@@ -139,17 +188,58 @@ async fn item(
     Path(id): Path<String>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
-    if id == "source" && remote.rate_limit_source.load(Ordering::SeqCst) {
+    let fields = query["fields"].as_str();
+    let kind = if fields.ends_with("capabilities(canCopy,canRename,canMoveItemWithinDrive)") {
+        ReadKind::FinalSource
+    } else if fields.ends_with("capabilities(canAddChildren,canListChildren)") {
+        ReadKind::Destination
+    } else if fields.ends_with("trashed,driveId") {
+        ReadKind::Ancestor
+    } else {
+        ReadKind::Review
+    };
+    remote
+        .requests
+        .lock()
+        .unwrap()
+        .push(DriveRequest::Get(kind, id.clone()));
+    let barrier = remote
+        .read_barrier
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|barrier| {
+            barrier
+                .keys
+                .contains(&(kind, id.as_str()))
+                .then(|| barrier.gate.clone())
+        });
+    if let Some(barrier) = barrier {
+        barrier.wait().await;
+    }
+    if id == "retained" && remote.delay_survivor.swap(false, Ordering::SeqCst) {
+        // The endpoint clock skips backoff. Model a late reply on the
+        // dispatcher's own clock independently of the HTTP retry budget.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(16)).await;
+        tokio::time::resume();
+    }
+    if (id == "source" && remote.rate_limit_source.load(Ordering::SeqCst))
+        || (id == "retained" && remote.rate_limit_survivor.load(Ordering::SeqCst))
+    {
         return (
             StatusCode::TOO_MANY_REQUESTS,
             Json(json!({"error":{"code":429}})),
         )
             .into_response();
     }
-    let is_last_proof = query.get("fields").is_some_and(|fields| {
-        fields.ends_with("capabilities(canCopy,canRename,canMoveItemWithinDrive)")
-    });
-    if id == "source" && is_last_proof && remote.pause_at_proof.swap(false, Ordering::SeqCst) {
+    if (id == "source"
+        && kind == ReadKind::FinalSource
+        && remote.pause_at_proof.swap(false, Ordering::SeqCst))
+        || (id == "season"
+            && kind == ReadKind::Destination
+            && remote.pause_at_destination.swap(false, Ordering::SeqCst))
+    {
         remote.proof_requested.notify_one();
         remote.release_proof.notified().await;
     }
@@ -165,6 +255,22 @@ async fn children(
 ) -> Json<Value> {
     let filter = &query["q"];
     let value = filter.split('\'').nth(1).expect("Drive filter value");
+    let continuation = query.get("pageToken");
+    remote
+        .requests
+        .lock()
+        .unwrap()
+        .push(DriveRequest::List(value.into(), continuation.is_some()));
+    if value == "season" && remote.paged_homonym.load(Ordering::SeqCst) {
+        return match continuation.map(String::as_str) {
+            None => Json(json!({"files": [], "nextPageToken": "homonym"})),
+            Some("homonym") => Json(json!({"files": [{
+                "id": "homonym", "name": "Co\u{301}pia.mkv", "driveId": "drive", "parents": ["season"],
+                "mimeType": "video/x-matroska", "trashed": false,
+            }]})),
+            Some(other) => panic!("unexpected token {other}"),
+        };
+    }
     let generated = remote.generated.lock().unwrap();
     let items: Vec<_> = [
         "incoming",
@@ -295,7 +401,8 @@ async fn patch(
     Json(body): Json<Value>,
 ) -> Response {
     assert_eq!(id, "source");
-    assert_eq!(body, json!({"name": "Copy.mkv"}));
+    assert_eq!(body, json!({"name": COPY_NAME}));
+    remote.requests.lock().unwrap().push(DriveRequest::Patch);
     let parent = &query["addParents"];
     let old_parent = &query["removeParents"];
     let head = remote
@@ -367,6 +474,15 @@ impl Fixture {
     }
 
     async fn build(preexisting_archive_folders: bool, published_survivor: bool) -> Self {
+        Self::build_with_catalog_review(preexisting_archive_folders, published_survivor, false)
+            .await
+    }
+
+    async fn build_with_catalog_review(
+        preexisting_archive_folders: bool,
+        published_survivor: bool,
+        catalog_review: bool,
+    ) -> Self {
         let ctx = TestContext::new().await;
         let actor = User::new_admin("dispatch-owner");
         ctx.users.create(actor.clone()).await.unwrap();
@@ -381,7 +497,11 @@ impl Fixture {
         super::super::seed_typed_settings_definitions(&ctx).await;
         let datastore = ctx.db.datastore();
         let journal = Arc::new(IntakeStore::new(datastore.clone()));
-        let now = "2026-01-01T00:00:00Z".parse().unwrap();
+        let now = if catalog_review {
+            Utc::now()
+        } else {
+            "2026-01-01T00:00:00Z".parse().unwrap()
+        };
         let clock = Arc::new(Clock(Mutex::new(now)));
         let remote = Arc::new(Remote {
             journal: journal.clone(),
@@ -389,17 +509,26 @@ impl Fixture {
             source: Mutex::new(("incoming".into(), 7)),
             patches: Mutex::default(),
             preexisting_archive_folders,
+            catalog_review,
             folders: Mutex::default(),
             generated: Mutex::default(),
             writes: Mutex::default(),
             changed_version: AtomicU64::new(7),
+            retained_version: AtomicU64::new(7),
             published_version: published_survivor.then(|| AtomicU64::new(7)),
             rate_limit_source: AtomicBool::new(false),
+            rate_limit_survivor: AtomicBool::new(false),
+            delay_survivor: AtomicBool::new(false),
             lose_folder_reply: AtomicBool::new(false),
             pause_at_proof: AtomicBool::new(false),
+            pause_at_destination: AtomicBool::new(false),
             lose_reply: AtomicBool::new(false),
             proof_requested: Notify::new(),
             release_proof: Notify::new(),
+            requests: Mutex::default(),
+            read_barrier: Mutex::default(),
+            moved_season: AtomicBool::new(false),
+            paged_homonym: AtomicBool::new(false),
         });
         let router = Router::new()
             .route("/token", post(|| async {
@@ -582,6 +711,18 @@ impl Fixture {
             undo_discard: None,
         };
         let libraries = vec![library.into()];
+        if catalog_review {
+            return Self {
+                _server: server,
+                ctx,
+                app,
+                drive,
+                remote,
+                actor,
+                libraries,
+                datastore,
+            };
+        }
         let time = datastore
             .timestamp_text_arg("2026-01-01T00:00:00.000Z")
             .unwrap();
@@ -687,7 +828,7 @@ impl Fixture {
         if !preexisting_archive_folders && !published_survivor {
             effects.push(("changed", file_intent("changed", "Changed.mkv")));
         }
-        effects.push(("source", file_intent("source", "Copy.mkv")));
+        effects.push(("source", file_intent("source", COPY_NAME)));
         for (index, (id, intent)) in effects.into_iter().enumerate() {
             SqlRuntime::execute_write(&datastore, "test_seed_intake_dispatch_intent",
                 "INSERT INTO ps_intake_exec_effects (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
@@ -705,6 +846,217 @@ impl Fixture {
             libraries,
             datastore,
         }
+    }
+
+    async fn approve_catalog_version(&self) -> String {
+        use scryer_application::intake::execution::{Approval, Mode};
+        use scryer_application::intake::execution_review::{
+            Action, Request, ReviewRepository, State,
+        };
+        use scryer_application::intake::identification::{
+            CatalogTarget, IdentificationRepository, PlanDecision, PlanDetails, PlanGroup,
+            PlanRoute, PlannedItem,
+        };
+        use scryer_application::intake::{
+            FilterTarget, InventoryDecision, InventoryObservation, InventoryPage,
+            InventoryRepository, InventoryState,
+        };
+
+        let store = self.remote.journal.as_ref();
+        let owner = &self.actor.id;
+        let now = self.remote.clock.now();
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "test_link_dispatch_episode",
+            "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+             VALUES ('dispatch-e1', 'dispatch-show', 'standard', '1', '1', '2026-01-01T00:00:00Z')",
+            vec![],
+        )
+        .await
+        .unwrap();
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "test_link_dispatch_versions",
+            "INSERT INTO file_episode_map (file_id, episode_id)
+             SELECT id, 'dispatch-e1' FROM media_files WHERE title_id = 'dispatch-show'",
+            vec![],
+        )
+        .await
+        .unwrap();
+
+        let mut inventory = store.archive_drive("drive").await.unwrap().inventory;
+        inventory.source.folder_id = "incoming".into();
+        inventory.source.folder_name = Some("Incoming".into());
+        inventory.source.folder_path = None;
+        let batch = InventoryRepository::start(store, owner, "version-copy", inventory, now)
+            .await
+            .unwrap();
+        let work = InventoryRepository::work(store, now)
+            .await
+            .unwrap()
+            .unwrap();
+        let folder = store.next_folder(&work, now).await.unwrap().unwrap();
+        store
+            .accept(
+                &work,
+                &folder,
+                InventoryPage {
+                    observed: 1,
+                    skipped_ids: vec![],
+                    items: vec![InventoryObservation {
+                        id: "source".into(),
+                        name: COPY_NAME.into(),
+                        path: Some(COPY_NAME.into()),
+                        decision: InventoryDecision::Included,
+                        target: FilterTarget::File,
+                        rule_index: None,
+                        reason: None,
+                        size_bytes: Some(10),
+                        md5: Some(MD5.into()),
+                        mime_type: Some("video/x-matroska".into()),
+                        version: Some(7),
+                    }],
+                    next_token: None,
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        store
+            .finish(&work, InventoryState::Ready, None, now)
+            .await
+            .unwrap();
+        let batch = store.batch(owner, &batch.id, now).await.unwrap();
+        let route: PlanRoute = serde_json::from_value(json!({
+            "selection": {"kind": "Series", "library_id": "series_default_library",
+                "root_id": "dispatch-root", "drive_id": "drive"},
+            "root_path": "/fixture/dispatch-library", "drive_folder_id": "published",
+            "naming": {"template": "{title}", "folder_template": "{title}",
+                "season_template": "Season {season}", "specials_template": "Specials",
+                "colon_replacement": "remove", "missing_metadata": "skip"},
+        }))
+        .unwrap();
+        IdentificationRepository::start(store, owner, &batch.id, batch.revision, None, vec![route])
+            .await
+            .unwrap();
+        let work = IdentificationRepository::work(store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        let file = store.observed(&work).await.unwrap().remove(0);
+        let target = CatalogTarget {
+            sequence: file.sequence,
+            title_id: "dispatch-show".into(),
+            season: Some(1),
+            episode_id: Some("dispatch-e1".into()),
+            size: file.size,
+            additional_episode_ids: vec![],
+        };
+        let facts = store.catalog_targets(&[target]).await.unwrap().remove(0);
+        assert!(facts.multiple_files);
+        let group = PlanGroup {
+            id: "group".into(),
+            sequence: file.sequence,
+            label: "Fixture Show".into(),
+            title_id: Some("dispatch-show".into()),
+            version: 1,
+        };
+        let plan = PlannedItem {
+            file,
+            group,
+            decision: PlanDecision::Keep,
+            reason: refusal::EVIDENCE_MISSING.into(),
+            details: PlanDetails {
+                title_id: Some("dispatch-show".into()),
+                title: Some("Fixture Show".into()),
+                season: Some(1),
+                episode: Some(1),
+                episode_id: Some("dispatch-e1".into()),
+                ..Default::default()
+            },
+            coverage_key: None,
+            alternative: None,
+            catalog_pair: None,
+        }
+        .keep_for_catalog_archive(facts.archive_pairs);
+        assert_eq!(
+            plan.details.pair.as_ref().unwrap().media_file_id.as_deref(),
+            Some("dispatch-episode")
+        );
+        IdentificationRepository::save(store, &work, vec![plan])
+            .await
+            .unwrap();
+        let work = IdentificationRepository::work(store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        IdentificationRepository::save(store, &work, vec![])
+            .await
+            .unwrap();
+
+        let review = ReviewRepository::start(
+            store,
+            Request {
+                owner: owner.clone(),
+                batch: batch.id,
+                request_id: "review-version-copy".into(),
+                inventory_revision: batch.revision,
+                plan_version: 1,
+            },
+            now,
+        )
+        .await
+        .unwrap();
+        let worker = self.drive.intake_execution_review().unwrap();
+        assert!(worker.step(&self.drive).await.unwrap());
+        assert!(worker.step(&self.drive).await.unwrap());
+        let ready = ReviewRepository::get(store, owner, &review.id, now)
+            .await
+            .unwrap()
+            .review;
+        assert_eq!(ready.state, State::Ready);
+        let row = ReviewRepository::items(store, &ready.id, "group", 0, 10)
+            .await
+            .unwrap()
+            .remove(0);
+        assert_eq!(row.action, Action::ArchiveIdentical);
+        assert_eq!(row.reason, None);
+        assert_eq!(row.snapshot.survivor.unwrap().id, "published-neighbor");
+
+        let run = store
+            .seal(
+                owner,
+                &Approval {
+                    preview_id: ready.id,
+                    expected_plan_version: ready.plan_version,
+                    expected_selection_version: ready.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "approve-version-copy".into(),
+                },
+                &self.libraries,
+                now,
+            )
+            .await
+            .unwrap();
+        let run = store.copy_page(owner, &run.id, now).await.unwrap();
+        assert_eq!(run.state, RunState::Approved);
+        let run = store
+            .control(
+                owner,
+                &self.libraries,
+                &Control {
+                    id: run.id,
+                    expected_version: run.version,
+                    command: Command::Start {
+                        request_id: "archive-version-copy".into(),
+                    },
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        assert_eq!(run.state, RunState::Queued);
+        run.id
     }
 
     async fn step(&self) -> Option<Duration> {
@@ -757,6 +1109,246 @@ fn service_key(account: &str, key_id: &str, pem: &str) -> SecretText {
 
 fn text(value: impl Into<String>) -> SqlArg {
     SqlArg::Text(value.into())
+}
+
+fn assert_move_proofs(requests: &[DriveRequest], destination: &str) {
+    use ReadKind::{Ancestor, Destination, FinalSource, Review};
+
+    // The writer lists the name only after both ancestry branches finish.
+    let mut gets = HashMap::new();
+    let mut remaining = requests;
+    while let Some((DriveRequest::Get(kind, id), rest)) = remaining.split_first() {
+        *gets.entry((*kind, id.as_str())).or_insert(0) += 1;
+        remaining = rest;
+    }
+    let archive = destination == "season";
+    let other = if archive { "incoming" } else { "season" };
+    let mut expected = HashMap::from([
+        ((Review, "source"), 1),
+        ((Destination, destination), 1),
+        ((Ancestor, other), 1),
+    ]);
+    for id in ["drive", "downloads", "discards", "title"] {
+        expected.insert((Ancestor, id), 1);
+        expected.insert((Review, id), 1);
+    }
+    for id in ["season", "incoming"] {
+        expected.insert((Review, id), 1);
+    }
+    if archive {
+        // The survivor has its own proof even when its ancestry is shared.
+        expected.insert((Review, "retained"), 1);
+        expected.insert((Review, "incoming"), 2);
+        expected.insert((Review, "drive"), 2);
+    }
+    assert_eq!(gets, expected);
+
+    // These steps are serial. In particular the fresh survivor read must
+    // follow the writer's final source GET and precede the PATCH.
+    let mut tail = vec![
+        DriveRequest::List(destination.into(), false),
+        DriveRequest::Get(FinalSource, "source".into()),
+    ];
+    if archive {
+        tail.push(DriveRequest::Get(Review, "retained".into()));
+    }
+    tail.extend([
+        DriveRequest::Patch,
+        DriveRequest::Get(Review, "source".into()),
+        DriveRequest::Get(Review, destination.into()),
+        DriveRequest::List(destination.into(), false),
+    ]);
+    assert_eq!(remaining, tail.as_slice());
+}
+
+#[tokio::test]
+async fn intake_dispatch_shares_reads_only_within_their_proof() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        fixture.remote.requests.lock().unwrap().clear();
+        fixture.step().await;
+        fixture.step().await;
+        assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+
+        assert_move_proofs(&fixture.remote.requests.lock().unwrap(), "season");
+    })
+    .await
+    .expect("dispatch must finish with separately counted proofs");
+}
+
+#[tokio::test]
+async fn intake_dispatch_opens_independent_requests_together() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        for keys in [
+            [(ReadKind::Review, "source"), (ReadKind::Review, "retained")],
+            [
+                (ReadKind::Review, "downloads"),
+                (ReadKind::Review, "season"),
+            ],
+            [
+                (ReadKind::Destination, "season"),
+                (ReadKind::Ancestor, "incoming"),
+            ],
+        ] {
+            let fixture = Fixture::new().await;
+            let gate = Arc::new(Barrier::new(3));
+            *fixture.remote.read_barrier.lock().unwrap() = Some(ReadBarrier {
+                keys,
+                gate: gate.clone(),
+            });
+            let ((), ()) = tokio::join!(
+                async {
+                    fixture.step().await;
+                    fixture.step().await;
+                },
+                async {
+                    gate.wait().await;
+                    *fixture.remote.read_barrier.lock().unwrap() = None;
+                },
+            );
+            assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+        }
+    })
+    .await
+    .expect("both GET handlers in each proof must reach the barrier");
+}
+
+#[tokio::test]
+async fn intake_dispatch_detects_nfc_homonym_on_later_page() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        fixture.remote.paged_homonym.store(true, Ordering::SeqCst);
+        fixture.step().await;
+        let effects = fixture
+            .remote
+            .journal
+            .effects(RUN, None, 0, 1)
+            .await
+            .unwrap();
+        assert_eq!(effects[0].state, EffectState::Skipped);
+        assert_eq!(
+            effects[0].reason.as_deref(),
+            Some("DRIVE_WRITE_NAME_OCCUPIED"),
+        );
+        let requests = fixture.remote.requests.lock().unwrap();
+        assert!(requests.contains(&DriveRequest::List("season".into(), true)));
+        assert!(!requests.contains(&DriveRequest::Patch));
+    })
+    .await
+    .expect("a canonical homonym prevents dispatch");
+}
+
+#[tokio::test]
+async fn intake_dispatch_rechecks_ancestor_and_survivor_before_sending() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        for move_ancestor in [true, false] {
+            let fixture = Fixture::new().await;
+            let remote = &fixture.remote;
+            remote
+                .pause_at_destination
+                .store(move_ancestor, Ordering::SeqCst);
+            remote
+                .pause_at_proof
+                .store(!move_ancestor, Ordering::SeqCst);
+            tokio::join!(fixture.step(), async {
+                remote.proof_requested.notified().await;
+                if move_ancestor {
+                    remote.moved_season.store(true, Ordering::SeqCst);
+                } else {
+                    remote.retained_version.store(8, Ordering::SeqCst);
+                }
+                remote.release_proof.notify_one();
+            });
+            let effects = remote.journal.effects(RUN, None, 0, 1).await.unwrap();
+            let reason = if move_ancestor {
+                refusal::EXEC_SOURCE_CHANGED
+            } else {
+                refusal::EXEC_SURVIVOR_UNPROVED
+            };
+            assert_eq!(effects[0].reason.as_deref(), Some(reason));
+            assert!(effects[0].receipt.is_none());
+            assert!(remote.patches.lock().unwrap().is_empty());
+        }
+    })
+    .await
+    .expect("changed evidence before Arm prevents PATCH");
+}
+
+#[tokio::test]
+async fn intake_dispatch_defers_a_late_survivor_recheck_without_arming() {
+    use scryer_application::drive_connections::refusal as drive_refusal;
+
+    for reason in [drive_refusal::RATE_LIMITED, drive_refusal::UNAVAILABLE] {
+        tokio::time::timeout(Duration::from_secs(60), async {
+            let fixture = Fixture::new().await;
+            let remote = &fixture.remote;
+            let quota = reason == drive_refusal::RATE_LIMITED;
+            remote.pause_at_proof.store(true, Ordering::SeqCst);
+            tokio::join!(fixture.step(), async {
+                remote.proof_requested.notified().await;
+                remote.requests.lock().unwrap().clear();
+                remote.rate_limit_survivor.store(quota, Ordering::SeqCst);
+                remote.delay_survivor.store(!quota, Ordering::SeqCst);
+                remote.release_proof.notify_one();
+            });
+            {
+                let requests = remote.requests.lock().unwrap();
+                assert!(!requests.is_empty());
+                assert!(requests.iter().all(|request| {
+                    *request == DriveRequest::Get(ReadKind::Review, "retained".into())
+                }));
+                if quota {
+                    // A fifth GET would require at least 1 + 2 + 4 + 8 seconds
+                    // on the endpoint clock, even without jitter.
+                    assert!(requests.len() <= 4, "{requests:?}");
+                }
+            }
+            let effects = remote.journal.effects(RUN, None, 0, 1).await.unwrap();
+            assert_eq!(effects[0].state, EffectState::Prepared);
+            assert!(effects[0].receipt.is_none());
+            assert!(remote.writes.lock().unwrap().is_empty());
+            let run = fixture.status(RUN).await;
+            assert_eq!(run.state, RunState::Running);
+            assert_eq!(run.reason.as_deref(), Some(reason));
+            let due = fixture.next_run_at().await;
+            assert!(due > remote.clock.now());
+            remote.rate_limit_survivor.store(false, Ordering::SeqCst);
+            assert_eq!(
+                fixture.step().await,
+                Some((due - remote.clock.now()).to_std().unwrap())
+            );
+            remote.clock.set(due);
+            fixture.step().await;
+            fixture.step().await;
+            assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+            assert_eq!(remote.patches.lock().unwrap().len(), 1);
+        })
+        .await
+        .expect("the survivor recheck retries without operator intervention");
+    }
+}
+
+#[tokio::test]
+async fn intake_dispatch_preserves_source_refusal_when_survivor_also_changed() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        fixture.remote.source.lock().unwrap().1 = 8;
+        fixture.remote.retained_version.store(8, Ordering::SeqCst);
+        fixture.step().await;
+        let effects = fixture
+            .remote
+            .journal
+            .effects(RUN, None, 0, 1)
+            .await
+            .unwrap();
+        assert_eq!(
+            effects[0].reason.as_deref(),
+            Some(refusal::EXEC_SOURCE_CHANGED)
+        );
+        assert!(fixture.remote.patches.lock().unwrap().is_empty());
+    })
+    .await
+    .expect("the source refusal precedes the survivor refusal");
 }
 
 #[tokio::test]
@@ -845,9 +1437,11 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
             .await
             .unwrap();
         fixture.step().await; // Materializes the inverse.
+        fixture.remote.requests.lock().unwrap().clear();
         fixture.step().await; // Dispatches the second PATCH.
         fixture.step().await; // Closes without another PATCH.
         assert_eq!(fixture.status(&inverse.id).await.state, RunState::Done);
+        assert_move_proofs(&fixture.remote.requests.lock().unwrap(), "incoming");
         assert_eq!(
             *fixture.remote.source.lock().unwrap(),
             ("incoming".into(), 9)
@@ -878,14 +1472,19 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
 #[tokio::test]
 async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
     tokio::time::timeout(Duration::from_secs(60), async {
-        let fixture = Fixture::with_published_survivor().await;
-        let survivor = fixture.remote.item("published-copy").unwrap();
+        let fixture = Fixture::build_with_catalog_review(true, true, true).await;
+        let published =
+            ["published-copy", "published-neighbor"].map(|id| fixture.remote.item(id).unwrap());
+        let run_id = fixture.approve_catalog_version().await;
         fixture.step().await;
         fixture.step().await;
-        let run = fixture.status(RUN).await;
+        let run = fixture.status(&run_id).await;
         assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
         assert_eq!(*fixture.remote.source.lock().unwrap(), ("season".into(), 8));
-        assert_eq!(fixture.remote.item("published-copy").unwrap(), survivor);
+        assert_eq!(
+            ["published-copy", "published-neighbor"].map(|id| fixture.remote.item(id).unwrap()),
+            published
+        );
 
         let inverse = fixture
             .drive
@@ -896,7 +1495,7 @@ async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
                 &fixture.actor,
                 UndoRequest {
                     scope: UndoScope {
-                        run_id: RUN.into(),
+                        run_id,
                         group_id: None,
                     },
                     expected_version: run.version,
@@ -913,7 +1512,10 @@ async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
             *fixture.remote.source.lock().unwrap(),
             ("incoming".into(), 9)
         );
-        assert_eq!(fixture.remote.item("published-copy").unwrap(), survivor);
+        assert_eq!(
+            ["published-copy", "published-neighbor"].map(|id| fixture.remote.item(id).unwrap()),
+            published
+        );
         assert_eq!(
             *fixture.remote.writes.lock().unwrap(),
             [
@@ -1230,6 +1832,7 @@ async fn intake_dispatch_proves_created_folders_skips_changed_file_and_retries_r
         assert!(remote.patches.lock().unwrap().is_empty());
 
         remote.clock.set(due);
+        remote.requests.lock().unwrap().clear();
         fixture.step().await;
         fixture.step().await;
         let run = fixture.status(RUN).await;
@@ -1237,6 +1840,18 @@ async fn intake_dispatch_proves_created_folders_skips_changed_file_and_retries_r
         assert_eq!(
             fixture.effects().await[3].state,
             EffectState::DriveConfirmed
+        );
+        assert_eq!(
+            remote
+                .requests
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|request| {
+                    **request == DriveRequest::Get(ReadKind::Review, "source".into())
+                })
+                .count(),
+            2, // The rate-limited preflight is read again, and confirmation is fresh.
         );
         assert_eq!(
             remote.item("source").unwrap()["parents"],
@@ -1342,7 +1957,7 @@ async fn intake_sparse_outside_binding_requires_reproof_when_catalog_changes() {
         ).await.unwrap();
         SqlRuntime::execute_write(&fixture.datastore, "test_seed_sparse_outside_file",
             "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
-             VALUES ('sparse-file', 'sparse-title', '/fixture/dispatch-library/Incoming/Copy.mkv', 10, {})",
+            VALUES ('sparse-file', 'sparse-title', '/fixture/dispatch-library/Incoming/Cópia.mkv', 10, {})",
             vec![at.clone()],
         ).await.unwrap();
         let stale = root().await.unwrap();

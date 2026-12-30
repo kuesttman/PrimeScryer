@@ -6,9 +6,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use futures_util::{StreamExt, stream};
 use scryer_disk::stored_paths::stored_path_to_path_buf;
 use scryer_domain::User;
-use scryer_google_drive::{DriveItem, DriveItemKind, FolderPage};
+use scryer_google_drive::{
+    DriveItem, DriveItemKind, FolderPage, MAX_CONCURRENT_READS_PER_ACCOUNT, ProofReads,
+};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -138,7 +141,7 @@ pub struct Candidate {
     pub before: Proof,
     pub retained: Option<Proof>,
     pub title_folder_path: Option<String>,
-    pub catalog_pair_current: bool,
+    pub current_catalog_pairs: Vec<ExistingPair>,
 }
 
 impl Candidate {
@@ -150,6 +153,57 @@ impl Candidate {
                 .pair
                 .as_ref()
                 .is_some_and(|pair| pair.media_file_id.is_some() && pair.drive_file_id.is_none())
+    }
+
+    /// Bound Drive folders whose inventory paths can identify a catalog pair.
+    pub fn catalog_folder_ids<'a>(
+        &'a self,
+        context: &'a ReviewContext,
+    ) -> impl Iterator<Item = &'a str> {
+        self.current_catalog_pairs
+            .iter()
+            .filter_map(move |pair| Some(catalog_target(context, self, pair).ok()?.folder_id))
+    }
+
+    /// Attach the source ID to a current pair when the bound folder and the
+    /// file's inventory path already establish that they are the same file.
+    pub fn mark_catalog_source(
+        &mut self,
+        context: &ReviewContext,
+        folder_paths: &HashMap<String, String>,
+    ) {
+        let source_folder = context.inventory.source.folder_id.as_str();
+        let own_pair = self.current_catalog_pairs.iter().position(|pair| {
+            let Ok(target) = catalog_target(context, self, pair) else {
+                return false;
+            };
+            let folder_path = if target.folder_id == source_folder {
+                ""
+            } else if let Some(path) = folder_paths.get(target.folder_id) {
+                path.as_str()
+            } else {
+                return false;
+            };
+            self.before
+                .path
+                .strip_prefix(folder_path)
+                .is_some_and(|relative| {
+                    target
+                        .components
+                        .iter()
+                        .map(|part| part.nfc().collect::<String>())
+                        .eq(relative.split('/'))
+                })
+        });
+        if let Some(index) = own_pair {
+            self.current_catalog_pairs[index].drive_file_id = Some(self.before.id.clone());
+        }
+    }
+
+    fn has_catalog_source(&self) -> bool {
+        self.current_catalog_pairs
+            .iter()
+            .any(|pair| pair.drive_file_id.as_deref() == Some(self.before.id.as_str()))
     }
 }
 
@@ -1082,7 +1136,8 @@ fn archive_inputs<'a>(
 
 fn needs_drive(context: &ReviewContext, candidate: &Candidate) -> bool {
     if candidate.needs_catalog_survivor() {
-        return catalog_target(context, candidate).is_ok();
+        return !candidate.has_catalog_source()
+            && candidate.catalog_folder_ids(context).next().is_some();
     }
     candidate.decision == PlanDecision::Identical && archive_inputs(context, candidate).is_ok()
 }
@@ -1097,14 +1152,14 @@ struct CatalogTarget<'a> {
 fn catalog_target<'a>(
     context: &'a ReviewContext,
     candidate: &Candidate,
+    pair: &ExistingPair,
 ) -> Result<CatalogTarget<'a>, Block> {
     let unproved = Block(refusal::EXEC_CATALOG_SURVIVOR_UNPROVED);
-    if !candidate.before.is_complete() || !candidate.catalog_pair_current {
+    if !candidate.before.is_complete() {
         return Err(unproved);
     }
     let binding_required = Block(refusal::EXEC_ROOT_BINDING_REQUIRED);
     let scope = context.archive_scope.as_ref().ok_or(binding_required)?;
-    let pair = candidate.details.pair.as_ref().ok_or(unproved)?;
     let path = stored_path_to_path_buf(&pair.path);
     let (base, root) = scope.catalog_root(&path).ok_or(binding_required)?;
     if root.outside_drive {
@@ -1199,6 +1254,104 @@ async fn catalog_survivor(
         }
         _ => Err(unproved),
     }
+}
+
+async fn inspect_catalog_archive(
+    context: &ReviewContext,
+    mut reads: Option<&mut Reads<'_>>,
+    candidate: &Candidate,
+    snapshot: &mut Snapshot,
+    action: &mut Action,
+    catalog_matches: &[CatalogPathMatch],
+) -> Result<bool, Block> {
+    if candidate.has_catalog_source() {
+        return Err(Block(refusal::PLAN_CATALOG_PATH));
+    }
+    let mut first_failure = None;
+    for pair in &candidate.current_catalog_pairs {
+        let survivor = async {
+            let target = catalog_target(context, candidate, pair)?;
+            let reads = reads
+                .as_deref_mut()
+                .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
+            let id = catalog_survivor(reads, &target, &candidate.before).await?;
+            Ok((id, target.season))
+        }
+        .await;
+        let (id, season) = match survivor {
+            Ok(survivor) => survivor,
+            Err(Block(code)) if code == refusal::PLAN_CATALOG_PATH => {
+                *action = Action::Keep;
+                return Err(Block(code));
+            }
+            Err(Block(code)) if Block::interrupts_page(code) => return Err(Block(code)),
+            Err(block) => {
+                first_failure.get_or_insert(block);
+                continue;
+            }
+        };
+        snapshot.proposed_survivor = Some(pair.clone());
+        let result = inspect_archive(
+            context,
+            reads.as_deref_mut(),
+            candidate,
+            snapshot,
+            Ok(&id),
+            season,
+            catalog_matches,
+        )
+        .await;
+        let earlier_verified_candidate = *action == Action::ArchiveIdentical;
+        *action = Action::ArchiveIdentical;
+        match result {
+            Err(
+                block @ Block(refusal::EXEC_SURVIVOR_UNSAFE | refusal::EXEC_SOURCE_CATALOG_MATCH),
+            ) => {
+                if !earlier_verified_candidate {
+                    first_failure = Some(block);
+                }
+            }
+            other => return other,
+        }
+    }
+    Err(first_failure.unwrap_or(Block(refusal::EXEC_CATALOG_SURVIVOR_UNPROVED)))
+}
+
+async fn inspect_archive(
+    context: &ReviewContext,
+    reads: Option<&mut Reads<'_>>,
+    candidate: &Candidate,
+    snapshot: &mut Snapshot,
+    survivor: Result<&str, Block>,
+    season: Option<String>,
+    catalog_matches: &[CatalogPathMatch],
+) -> Result<bool, Block> {
+    let segments = archive_segments(context, candidate).map(|mut segments| {
+        if let Some(season) = season
+            && let Some(last) = segments.last_mut()
+        {
+            *last = season;
+        }
+        snapshot.destination_path =
+            Some(format!("{}/{}", segments.join("/"), candidate.before.name));
+        segments
+    });
+    let survivor = survivor?;
+    let segments = segments?;
+    if !candidate.before.is_complete() {
+        return Err(Block(refusal::EVIDENCE_MISSING));
+    }
+    let reads = reads.ok_or(Block(refusal::EXEC_DRIVE_READ))?;
+    inspect(
+        reads,
+        context,
+        candidate,
+        snapshot,
+        &segments,
+        survivor,
+        catalog_matches,
+    )
+    .await
 }
 
 /// Validates the frozen evidence and returns whether the destination name is free.
@@ -1334,6 +1487,44 @@ async fn inspect(
     Ok(true)
 }
 
+/// An execution proof may ask for the same folder from different branches.
+/// Review pages retain their own LRU and failure policy.
+struct DispatchReads<'a> {
+    drive: &'a dyn ReviewDrive,
+    items: ProofReads<String, DriveItem, &'static str>,
+    listings: ProofReads<(String, Option<String>), FolderPage, &'static str>,
+}
+
+impl<'a> DispatchReads<'a> {
+    fn new(drive: &'a dyn ReviewDrive) -> Self {
+        Self {
+            drive,
+            items: ProofReads::default(),
+            listings: ProofReads::default(),
+        }
+    }
+}
+
+#[async_trait]
+impl ReviewDrive for DispatchReads<'_> {
+    async fn item(&self, id: &str) -> DriveResult<DriveItem> {
+        self.items.read(id.to_owned(), self.drive.item(id)).await
+    }
+
+    async fn children(&self, parent: &DriveItem, after: Option<&str>) -> DriveResult<FolderPage> {
+        self.listings
+            .read(
+                (parent.id.clone(), after.map(str::to_owned)),
+                self.drive.children(parent, after),
+            )
+            .await
+    }
+
+    async fn named(&self, drive: &str, name: &str, after: Option<&str>) -> DriveResult<FolderPage> {
+        self.drive.named(drive, name, after).await
+    }
+}
+
 /// Re-read the approved identities and ancestry without reusing evidence from
 /// another effect. The writer independently verifies the final file and name.
 pub(super) async fn archive_preflight(
@@ -1380,6 +1571,52 @@ pub(super) async fn archive_preflight(
     {
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
+    let phase = DispatchReads::new(drive);
+    let ((item, chain), retained) = tokio::try_join!(
+        archive_source(&phase, context, before, protected, archive_id),
+        // The survivor's ancestry is a separate observation, even when the
+        // two copies have the same parent. Keep that proof off the source cache.
+        async { Ok(archive_survivor(drive, context, survivor, protected, archive_id).await) },
+    )?;
+    let (retained, retained_chain) = retained?;
+    protect_catalog_source(
+        catalog_matches,
+        context.archive_scope.as_ref(),
+        &item.id,
+        &retained,
+        &retained_chain,
+    )
+    .map_err(|block| block.0)?;
+    let destination = archive_parent(&phase, context, snapshot, protected, created_parents).await?;
+    if chain.iter().any(|folder| folder.id == destination.id) {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    Ok((
+        DriveWriteSnapshot {
+            id: before.id.clone(),
+            parent_id: before.parent_id.clone(),
+            name: before.name.clone(),
+            drive_id: source.drive_id.clone(),
+            mime_type: item.mime_type,
+            size: item.size,
+            md5: item.md5,
+            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
+        },
+        DriveWriteDestination {
+            name: before.name.clone(),
+            parent: destination,
+        },
+    ))
+}
+
+async fn archive_source(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    before: &Proof,
+    protected: &[String],
+    archive_id: &str,
+) -> Result<(DriveItem, Vec<DriveItem>), &'static str> {
+    let source = &context.inventory.source;
     let mut reads = Reads::new(drive, &source.drive_id);
     let item = reads
         .file(&before.id)
@@ -1429,7 +1666,13 @@ pub(super) async fn archive_preflight(
     {
         return Err(refusal::EXEC_SOURCE_CHANGED);
     }
+    Ok((item, chain))
+}
 
+async fn surviving_file(
+    reads: &mut Reads<'_>,
+    survivor: &Proof,
+) -> Result<DriveItem, &'static str> {
     let retained = reads
         .file(&survivor.id)
         .await
@@ -1437,13 +1680,24 @@ pub(super) async fn archive_preflight(
     if !survivor.matches(&retained) {
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
+    Ok(retained)
+}
+
+async fn archive_survivor(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    survivor: &Proof,
+    protected: &[String],
+    archive_id: &str,
+) -> Result<(DriveItem, Vec<DriveItem>), &'static str> {
+    let source = &context.inventory.source;
+    let mut reads = Reads::new(drive, &source.drive_id);
+    let retained = surviving_file(&mut reads, survivor).await?;
     let retained_parent = survivor
         .parent_id
         .as_deref()
         .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
-    // Read the surviving copy's ancestry afresh even when it shares the source parent.
-    let mut survivor_reads = Reads::new(drive, &source.drive_id);
-    let retained_chain = survivor_reads
+    let retained_chain = reads
         .chain(retained_parent)
         .await
         .map_err(|block| block.for_execution(refusal::EXEC_SURVIVOR_UNPROVED))?;
@@ -1470,35 +1724,20 @@ pub(super) async fn archive_preflight(
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
 
-    protect_catalog_source(
-        catalog_matches,
-        context.archive_scope.as_ref(),
-        &item.id,
-        &retained,
-        &retained_chain,
-    )
-    .map_err(|block| block.0)?;
-    let destination =
-        archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
-    if chain.iter().any(|folder| folder.id == destination.id) {
-        return Err(refusal::EXEC_AREA_OVERLAP);
-    }
-    Ok((
-        DriveWriteSnapshot {
-            id: before.id.clone(),
-            parent_id: before.parent_id.clone(),
-            name: before.name.clone(),
-            drive_id: source.drive_id.clone(),
-            mime_type: item.mime_type,
-            size: item.size,
-            md5: item.md5,
-            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
-        },
-        DriveWriteDestination {
-            name: before.name.clone(),
-            parent: destination,
-        },
-    ))
+    Ok((retained, retained_chain))
+}
+
+pub(super) async fn recheck_archive_survivor(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+) -> Result<(), &'static str> {
+    let survivor = snapshot
+        .survivor
+        .as_ref()
+        .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
+    let mut reads = Reads::new(drive, &context.inventory.source.drive_id);
+    surviving_file(&mut reads, survivor).await.map(|_| ())
 }
 
 pub(super) async fn folder_preflight(
@@ -1528,8 +1767,8 @@ pub(super) async fn folder_preflight(
     {
         return Err(refusal::EXEC_DESTINATION_MISSING);
     }
-    let mut reads = Reads::new(drive, &source.drive_id);
-    let parent = archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
+    let phase = DispatchReads::new(drive);
+    let parent = archive_parent(&phase, context, snapshot, protected, created_parents).await?;
     Ok(scryer_google_drive::DriveWriteDestination {
         name: name.clone(),
         parent,
@@ -1537,29 +1776,43 @@ pub(super) async fn folder_preflight(
 }
 
 async fn archive_parent(
-    reads: &mut Reads<'_>,
+    drive: &dyn ReviewDrive,
     context: &ReviewContext,
     snapshot: &Snapshot,
     protected: &[String],
     created_parents: &[String],
 ) -> Result<scryer_google_drive::DriveWriteParent, &'static str> {
     let source = &context.inventory.source;
-    let mut destination = reads
-        .folder(&source.drive_id)
+    let reads = &Reads::new(drive, &source.drive_id);
+    // IDs are already in the plan. Fetch the folder records concurrently and
+    // finish all GETs before any LIST. Keep errors in their original positions.
+    let ids = std::iter::once(Some(source.drive_id.as_str()))
+        .chain(snapshot.folders.iter().map(|segment| segment.id.as_deref()));
+    // Building the futures first keeps the borrowing closure out of the await,
+    // so the worker's future stays `Send`. None starts before it is polled.
+    let gets: Vec<_> = ids
+        .map(|id| async move {
+            let id = id.ok_or(Block(refusal::EXEC_DESTINATION_MISSING))?;
+            reads.get(id, DriveItemKind::Folder).await
+        })
+        .collect();
+    let mut folders = stream::iter(gets)
+        .buffered(MAX_CONCURRENT_READS_PER_ACCOUNT)
+        .collect::<Vec<_>>()
         .await
+        .into_iter();
+    let mut destination = folders
+        .next()
+        .ok_or(refusal::EXEC_DESTINATION_MISSING)?
         .map_err(|block| block.0)?;
     let mut inside_root = destination.id == source.root_id;
     if destination.id == source.folder_id || protected.contains(&destination.id) {
         return Err(refusal::EXEC_AREA_OVERLAP);
     }
     for segment in &snapshot.folders {
-        let id = segment
-            .id
-            .as_deref()
-            .ok_or(refusal::EXEC_DESTINATION_MISSING)?;
-        let folder = reads
-            .folder(id)
-            .await
+        let folder = folders
+            .next()
+            .ok_or(refusal::EXEC_DESTINATION_MISSING)?
             .map_err(|block| block.for_execution(refusal::EXEC_DESTINATION_MISSING))?;
         if folder.name.nfc().ne(segment.name.nfc())
             || single_parent(&folder) != Some(destination.id.as_str())
@@ -1569,9 +1822,9 @@ async fn archive_parent(
         if folder.id == source.folder_id || protected.contains(&folder.id) {
             return Err(refusal::EXEC_AREA_OVERLAP);
         }
-        if created_parents.iter().any(|created| created == id) {
+        if created_parents.contains(&folder.id) {
             reads
-                .ensure_name_available(&destination, &folder.name, id)
+                .ensure_name_available(&destination, &folder.name, &folder.id)
                 .await?;
         }
         inside_root |= folder.id == source.root_id;
@@ -1616,7 +1869,7 @@ pub(super) async fn archive_collision(
 
 async fn materialize(
     context: &ReviewContext,
-    mut reads: Option<&mut Reads<'_>>,
+    reads: Option<&mut Reads<'_>>,
     candidate: Candidate,
     catalog_matches: &[CatalogPathMatch],
     retry_unavailable: bool,
@@ -1626,50 +1879,29 @@ async fn materialize(
     let (action, reason) = match candidate.decision {
         decision if decision == PlanDecision::Identical || candidate.needs_catalog_survivor() => {
             let mut action = Action::Keep;
-            let result = async {
-                let (recovered_id, season) = if decision == PlanDecision::Keep {
-                    let target = catalog_target(context, &candidate)?;
-                    let reads = reads
-                        .as_deref_mut()
-                        .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
-                    let survivor = catalog_survivor(reads, &target, &candidate.before).await?;
-                    (Some(survivor), target.season)
-                } else {
-                    (None, None)
-                };
-                action = Action::ArchiveIdentical;
-                let segments = archive_segments(context, &candidate).map(|mut segments| {
-                    if let Some(season) = season
-                        && let Some(last) = segments.last_mut()
-                    {
-                        *last = season;
-                    }
-                    snapshot.destination_path =
-                        Some(format!("{}/{}", segments.join("/"), candidate.before.name));
-                    segments
-                });
-                let survivor = recovered_id
-                    .as_deref()
-                    .map_or_else(|| survivor_id(&candidate), Ok)?;
-                let segments = segments?;
-                if !candidate.before.is_complete() {
-                    return Err(Block(refusal::EVIDENCE_MISSING));
-                }
-                let reads = reads
-                    .as_deref_mut()
-                    .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
-                inspect(
-                    reads,
+            let result = if decision == PlanDecision::Keep {
+                inspect_catalog_archive(
                     context,
+                    reads,
                     &candidate,
                     &mut snapshot,
-                    &segments,
-                    survivor,
+                    &mut action,
                     catalog_matches,
                 )
                 .await
-            }
-            .await;
+            } else {
+                action = Action::ArchiveIdentical;
+                inspect_archive(
+                    context,
+                    reads,
+                    &candidate,
+                    &mut snapshot,
+                    survivor_id(&candidate),
+                    None,
+                    catalog_matches,
+                )
+                .await
+            };
             let reason = match result {
                 Ok(true) => {
                     destination_key = snapshot

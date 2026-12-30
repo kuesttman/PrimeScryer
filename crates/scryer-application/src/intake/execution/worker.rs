@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::{DateTime, TimeDelta, Utc};
-use scryer_google_drive::{DriveMoveDispatch, DriveWriteOutcome};
+use scryer_google_drive::{DriveMoveDispatch, DriveWriteOutcome, measure_proof_phase};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
@@ -13,7 +13,7 @@ use crate::drive_connections::refusal as drive_refusal;
 use crate::intake::archive_scope::CatalogPathMatch;
 use crate::intake::execution_review::{
     Proof, Reads, ReviewContext, ReviewDrive, Snapshot, archive_collision, archive_preflight,
-    folder_preflight, retryable, single_parent,
+    folder_preflight, recheck_archive_survivor, retryable, single_parent,
 };
 use crate::intake::{InventorySource, refusal};
 use crate::{AppError, AppResult, AppUseCase};
@@ -210,22 +210,25 @@ impl Execution {
                     .record(work, paused(effect, refusal::EXEC_EFFECT_UNCERTAIN))
                     .await;
             };
-            let collision = match (
-                drive.review_reader(&context.inventory).await,
-                receipt.after.as_ref(),
-            ) {
-                (Ok(reader), Some(after)) => archive_collision(
-                    &reader,
-                    context,
-                    after,
-                    &receipt.parent_name,
-                    receipt.parent_parent_id.as_deref(),
-                )
-                .await
-                .err(),
-                (Err(error), _) => Some(error.reason().unwrap_or(refusal::EXEC_DRIVE_READ)),
-                _ => Some(refusal::EXEC_DRIVE_READ),
-            };
+            let collision = measure_proof_phase("confirm_name", async {
+                match (
+                    drive.review_reader(&context.inventory).await,
+                    receipt.after.as_ref(),
+                ) {
+                    (Ok(reader), Some(after)) => archive_collision(
+                        &reader,
+                        context,
+                        after,
+                        &receipt.parent_name,
+                        receipt.parent_parent_id.as_deref(),
+                    )
+                    .await
+                    .err(),
+                    (Err(error), _) => Some(error.reason().unwrap_or(refusal::EXEC_DRIVE_READ)),
+                    _ => Some(refusal::EXEC_DRIVE_READ),
+                }
+            })
+            .await;
             let change = Change::Record {
                 state: EffectState::DriveConfirmed,
                 reason: collision,
@@ -235,7 +238,12 @@ impl Execution {
             return self.record(work, change).await;
         }
         if matches!(effect.state, EffectState::Pending | EffectState::NotApplied) {
-            if !self.store.checkpoint(work, Change::Prepare).await? {
+            if !measure_proof_phase(
+                "prepare_journal",
+                self.store.checkpoint(work, Change::Prepare),
+            )
+            .await?
+            {
                 return Ok(false);
             }
             work.version += 1;
@@ -287,26 +295,32 @@ impl Execution {
             let access = page_authority
                 .as_ref()
                 .ok_or_else(|| refused(refusal::EXEC_PERMISSION_CHANGED))?;
-            let reader = drive.review_reader(&context.inventory).await?;
+            let mut reader = drive.review_reader(&context.inventory).await?;
             if first {
                 let scope = context
                     .archive_scope
                     .as_ref()
                     .ok_or_else(|| refused(refusal::EXEC_REVIEW_STALE))?;
-                crate::intake::archive_scope::verify_live_folders(
-                    &reader,
-                    &context.inventory.source.drive_id,
-                    scope,
+                measure_proof_phase(
+                    "protected_folders",
+                    crate::intake::archive_scope::verify_live_folders(
+                        &reader,
+                        &context.inventory.source.drive_id,
+                        scope,
+                    ),
                 )
                 .await?;
             }
             let (prepared, destination, folder_id) = if effect.intent.create_folder {
-                let destination = folder_preflight(
-                    &reader,
-                    context,
-                    snapshot,
-                    &access.protected,
-                    &effect.created_parents,
+                let destination = measure_proof_phase(
+                    "folder_preflight",
+                    folder_preflight(
+                        &reader,
+                        context,
+                        snapshot,
+                        &access.protected,
+                        &effect.created_parents,
+                    ),
                 )
                 .await
                 .map_err(refused)?;
@@ -316,58 +330,86 @@ impl Execution {
                     .and_then(|receipt| receipt.folder_id.clone())
                 {
                     Some(id) => id,
-                    None => access
-                        .writer
-                        .generate_folder_id()
-                        .await
-                        .map_err(|error| refused(error.code()))?,
-                };
-                let prepared = access
-                    .writer
-                    .prepare_create_folder(&id, &destination)
+                    None => measure_proof_phase(
+                        "generate_folder_id",
+                        access.writer.generate_folder_id(),
+                    )
                     .await
-                    .map_err(before_dispatch)?;
+                    .map_err(|error| refused(error.code()))?,
+                };
+                let prepared = measure_proof_phase(
+                    "writer_prepare",
+                    access.writer.prepare_create_folder(&id, &destination),
+                )
+                .await
+                .map_err(before_dispatch)?;
                 (prepared, destination, Some(id))
             } else if let Some(origin) = &effect.intent.undo_destination {
                 let mut reads = Reads::new(&reader, &context.inventory.source.drive_id);
-                let (source, destination) = super::undo::preflight(
-                    &mut reads,
-                    context,
-                    &snapshot.before,
-                    origin,
-                    work.binding.undo_discard_path()?,
-                    &access.protected,
-                    false,
+                let (source, destination) = measure_proof_phase(
+                    "undo_preflight",
+                    super::undo::preflight(
+                        &mut reads,
+                        context,
+                        &snapshot.before,
+                        origin,
+                        work.binding.undo_discard_path()?,
+                        &access.protected,
+                        false,
+                    ),
                 )
                 .await
                 .map_err(refused)?;
-                let prepared = access
-                    .writer
-                    .prepare_move(&source, &destination)
-                    .await
-                    .map_err(before_undo_dispatch)?;
+                let prepared = measure_proof_phase(
+                    "writer_prepare",
+                    access.writer.prepare_move(&source, &destination),
+                )
+                .await
+                .map_err(before_undo_dispatch)?;
                 (prepared, destination, None)
             } else {
-                let (source, destination) = archive_preflight(
-                    &reader,
-                    context,
-                    snapshot,
-                    &access.protected,
-                    &effect.created_parents,
-                    access
-                        .catalog
-                        .get(&effect.sequence)
-                        .map(Vec::as_slice)
-                        .unwrap_or_default(),
+                let (source, destination) = measure_proof_phase(
+                    "archive_preflight",
+                    archive_preflight(
+                        &reader,
+                        context,
+                        snapshot,
+                        &access.protected,
+                        &effect.created_parents,
+                        access
+                            .catalog
+                            .get(&effect.sequence)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default(),
+                    ),
                 )
                 .await
                 .map_err(refused)?;
-                let prepared = access
-                    .writer
-                    .prepare_move(&source, &destination)
-                    .await
-                    .map_err(before_dispatch)?;
+                let prepared = measure_proof_phase(
+                    "writer_prepare",
+                    access.writer.prepare_move(&source, &destination),
+                )
+                .await
+                .map_err(before_dispatch)?;
                 (prepared, destination, None)
+            };
+            let recheck = !effect.intent.create_folder && effect.intent.undo_destination.is_none();
+            let survivor = if recheck {
+                // Let the client report quota before its next backoff would run
+                // past the receipt. Also bound token renewal and queueing.
+                let deadline = prepared.recheck_deadline();
+                reader.limit_deadline(deadline);
+                measure_proof_phase(
+                    "survivor_recheck",
+                    tokio::time::timeout_at(
+                        deadline,
+                        recheck_archive_survivor(&reader, context, snapshot),
+                    ),
+                )
+                .await
+                .unwrap_or(Err(drive_refusal::UNAVAILABLE))
+            } else {
+                Ok(())
             };
 
             // A permission change retires this page before the next dispatch.
@@ -383,6 +425,11 @@ impl Execution {
                 }
                 return Err(refused(refusal::EXEC_PERMISSION_CHANGED));
             }
+            survivor.map_err(refused)?;
+            // A late success or a delayed permission guard can also use up the margin.
+            if recheck && tokio::time::Instant::now() >= prepared.recheck_deadline() {
+                return Err(refused(drive_refusal::UNAVAILABLE));
+            }
             let armed_at = drive.intake_now();
             if armed_at - now > TimeDelta::seconds(60) {
                 return Err(refused(refusal::EXEC_DRIVE_READ));
@@ -396,14 +443,18 @@ impl Execution {
                 after: None,
                 folder_id,
             };
-            if !self
-                .store
-                .checkpoint(work, Change::Arm(receipt.clone()))
-                .await?
+            if !measure_proof_phase(
+                "arm_journal",
+                self.store.checkpoint(work, Change::Arm(receipt.clone())),
+            )
+            .await?
             {
                 return Ok(None);
             }
-            Ok(Some((receipt, prepared.dispatch().await)))
+            Ok(Some((
+                receipt,
+                measure_proof_phase("dispatch", prepared.dispatch()).await,
+            )))
         }
         .await;
 
@@ -458,7 +509,9 @@ impl Execution {
                 ..
             }
         );
-        if !self.store.checkpoint(work, change).await? || !advance {
+        if !measure_proof_phase("record_journal", self.store.checkpoint(work, change)).await?
+            || !advance
+        {
             return Ok(false);
         }
         work.version += 1;
@@ -658,28 +711,31 @@ async fn reconcile(drive: &DriveConnections, work: &Work, effect: &Effect) -> Ch
     let Some(context) = &work.binding.context else {
         return paused(effect, refusal::EXEC_REVIEW_STALE);
     };
-    let outcome = match drive.review_reader(&context.inventory).await {
-        Ok(reader) if effect.intent.create_folder => {
-            inspect_folder(&reader, context, &effect.intent.snapshot, receipt).await
+    let outcome = measure_proof_phase("confirmation", async {
+        match drive.review_reader(&context.inventory).await {
+            Ok(reader) if effect.intent.create_folder => {
+                inspect_folder(&reader, context, &effect.intent.snapshot, receipt).await
+            }
+            Ok(reader) => {
+                inspect(
+                    &reader,
+                    context,
+                    &effect.intent.snapshot,
+                    receipt,
+                    effect
+                        .intent
+                        .undo_destination
+                        .as_ref()
+                        .map(|origin| origin.name.as_str()),
+                )
+                .await
+            }
+            Err(error) => Err(error
+                .validation_reason()
+                .unwrap_or(refusal::EXEC_DRIVE_READ)),
         }
-        Ok(reader) => {
-            inspect(
-                &reader,
-                context,
-                &effect.intent.snapshot,
-                receipt,
-                effect
-                    .intent
-                    .undo_destination
-                    .as_ref()
-                    .map(|origin| origin.name.as_str()),
-            )
-            .await
-        }
-        Err(error) => Err(error
-            .validation_reason()
-            .unwrap_or(refusal::EXEC_DRIVE_READ)),
-    };
+    })
+    .await;
     reconciled(work, effect.state, receipt, outcome, now)
 }
 

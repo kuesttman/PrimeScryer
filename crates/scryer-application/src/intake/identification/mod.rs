@@ -189,6 +189,16 @@ pub struct ExistingPair {
     pub path: String,
 }
 
+/// The review tries at most four same-size catalog files, in file ID order.
+pub const MAX_CATALOG_ARCHIVE_PAIRS: usize = 4;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct CatalogArchivePairs {
+    pub pairs: Vec<ExistingPair>,
+    /// Exact file coverage, empty for a movie.
+    pub episode_ids: Vec<String>,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct PlanDetails {
     pub title_id: Option<String>,
@@ -198,6 +208,8 @@ pub struct PlanDetails {
     pub episode: Option<u32>,
     pub episode_id: Option<String>,
     pub pair: Option<ExistingPair>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive_pairs: Option<CatalogArchivePairs>,
     pub destination: Option<PlanDestination>,
 }
 
@@ -246,6 +258,14 @@ impl PlannedItem {
         self
     }
 
+    pub fn keep_for_catalog_archive(mut self, archive: Option<CatalogArchivePairs>) -> Self {
+        if let Some(archive) = archive {
+            self.details.pair = archive.pairs.first().cloned();
+            self.details.archive_pairs = Some(archive);
+        }
+        self.keep(refusal::EVIDENCE_MISSING)
+    }
+
     pub fn keep(mut self, reason: &'static str) -> Self {
         self.decision = PlanDecision::Keep;
         self.reason = reason.to_owned();
@@ -262,6 +282,8 @@ pub struct CatalogTarget {
     pub title_id: String,
     pub season: Option<u32>,
     pub episode_id: Option<String>,
+    pub size: Option<i64>,
+    pub additional_episode_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -278,6 +300,7 @@ pub struct TargetFacts {
     pub episode_still_exists: bool,
     pub pair: Option<CatalogPair>,
     pub multiple_files: bool,
+    pub archive_pairs: Option<CatalogArchivePairs>,
     pub naming: IntakeEpisodeNaming,
 }
 

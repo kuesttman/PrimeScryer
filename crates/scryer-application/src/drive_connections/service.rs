@@ -867,6 +867,10 @@ impl ReviewDrive for ReviewReader<'_> {
 }
 
 impl ReviewReader<'_> {
+    pub(crate) fn limit_deadline(&mut self, deadline: tokio::time::Instant) {
+        self.deadline = self.deadline.min(deadline);
+    }
+
     async fn record_revocation<T>(&self, result: DriveResult<T>) -> DriveResult<T> {
         if matches!(&result, Err(refusal::OAUTH_REVOKED)) {
             self.drive

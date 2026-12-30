@@ -1,13 +1,17 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 
 use scryer_domain::{Title, is_standalone_video_file};
 
 use crate::catalog_sources::{
-    AcceptedTarget, CATALOG_COMPARE_V3, CompareOffer, LocalFacts, LocalFactsRequest, LocalTitle,
-    LocalTitleKind, MatchVerdict, OfferKind, Possession, compare,
+    AcceptedTarget, CATALOG_COMPARE_V3, CompareOffer, LOCAL_FACTS_BATCH_MAX, LocalFacts,
+    LocalFactsRequest, LocalTitle, LocalTitleKind, MatchVerdict, OfferKind, Possession, compare,
 };
-use crate::release_parser::{ParseDisposition, ParsedReleaseMetadata, parse_release_metadata};
+use crate::quality::release_parser::{neutral_release_analysis, project_analysis};
+use crate::release_parser::{
+    ParseDisposition, ParsedEpisodeMetadata, ParsedEpisodeReleaseType, ParsedReleaseMetadata,
+    ReleaseParseAnalysis,
+};
 
 use super::*;
 
@@ -16,6 +20,7 @@ pub(super) struct NameFacts {
     form: String,
     pub(super) season: Option<u32>,
     episode: Option<u32>,
+    additional_episodes: Vec<u32>,
     pub(super) unsupported: bool,
 }
 
@@ -23,26 +28,37 @@ pub(super) fn parse_name(name: &str) -> Result<NameFacts, &'static str> {
     if !is_standalone_video_file(Path::new(name)) {
         return Err(refusal::NOT_VIDEO);
     }
-    let parsed = parse_release_metadata(name);
+    let analysis = neutral_release_analysis(name);
+    let parsed = project_analysis(name, &analysis);
     let form = scryer_domain::title_spelling::title_lookup_form(&parsed.normalized_title);
     if form.is_empty() {
         return Err(refusal::IDENTITY_UNCERTAIN);
     }
+    // A literal same-season span can prove an archive survivor, but cannot
+    // enter the single-episode publication path.
+    let mut additional_episodes = Vec::new();
     let (season, episode, unsupported) = match &parsed.episode {
         None => (None, None, false),
         Some(ep) => match (ep.season, ep.episode_numbers.as_slice()) {
-            (Some(season), [episode])
-                if *episode > 0
-                    && !ep.is_split_episode
+            (Some(season), [first, rest @ ..])
+                if *first > 0
+                    && rest.iter().all(|number| *number > 0)
+                    && (!ep.is_split_episode || !rest.is_empty())
                     && !ep.is_multi_season
                     && !ep.is_season_extra
                     && !ep.full_season
                     && !ep.is_series_pack
                     && !ep.is_partial_season
                     && ep.air_date.is_none()
-                    && ep.special_absolute_episode_numbers.is_empty() =>
+                    && ep.special_absolute_episode_numbers.is_empty()
+                    && (rest.is_empty()
+                        || (rest.len() < MAX_SPAN_EPISODES
+                            && ep.season_part.is_none()
+                            && (parsed.disposition == ParseDisposition::Parsed
+                                || readings_name_the_same_episodes(&analysis)))) =>
             {
-                (Some(season), Some(*episode), false)
+                additional_episodes.extend_from_slice(rest);
+                (Some(season), Some(*first), !rest.is_empty())
             }
             _ => (ep.season, None, true),
         },
@@ -53,8 +69,47 @@ pub(super) fn parse_name(name: &str) -> Result<NameFacts, &'static str> {
         form,
         season,
         episode,
+        additional_episodes,
         unsupported,
     })
+}
+
+/// Files hold a few episodes; `S10E19-720` is a misread name, not a span.
+const MAX_SPAN_EPISODES: usize = 10;
+
+/// The parser calls a reading ambiguous when a rival scores this close.
+const RIVAL_MARGIN: i32 = 8;
+
+/// `S10E19-20` always has two close readings, a multi-episode file and a range
+/// pack, so the parser reports it as ambiguous. When every close reading has the
+/// same title, year, season and episodes, that label is the only doubt left. The
+/// label also shapes `raw`, which each reading spells its own way.
+fn readings_name_the_same_episodes(analysis: &ReleaseParseAnalysis) -> bool {
+    let Some(best) = analysis.best_candidate() else {
+        return false;
+    };
+    let episodes = |parsed: &ParsedReleaseMetadata| {
+        parsed
+            .episode
+            .as_ref()
+            .map(|episode| ParsedEpisodeMetadata {
+                release_type: ParsedEpisodeReleaseType::default(),
+                is_split_episode: false,
+                raw: None,
+                ..episode.clone()
+            })
+    };
+    let expected = episodes(&best.projected);
+    expected.is_some()
+        && analysis
+            .candidates
+            .iter()
+            .filter(|rival| best.raw_score.saturating_sub(rival.raw_score) < RIVAL_MARGIN)
+            .all(|rival| {
+                rival.projected.normalized_title == best.projected.normalized_title
+                    && rival.projected.year == best.projected.year
+                    && episodes(&rival.projected) == expected
+            })
 }
 
 impl NameFacts {
@@ -67,6 +122,12 @@ impl NameFacts {
             return None;
         }
         Some((source.to_owned(), id.value.clone()))
+    }
+
+    fn can_match_catalog(&self, season_override: Option<u32>) -> bool {
+        !self.unsupported
+            || (!self.additional_episodes.is_empty()
+                && season_override.is_none_or(|season| self.season == Some(season)))
     }
 
     fn offer(&self) -> CompareOffer<'_> {
@@ -138,7 +199,7 @@ pub(super) async fn classify_page(
             .into_iter()
             .map(|file| {
                 let name = parse_name(&file.name).map(|mut name| {
-                    if name.episode.is_some() {
+                    if name.episode.is_some() && name.additional_episodes.is_empty() {
                         name.season = season.or(name.season);
                     }
                     name
@@ -150,9 +211,10 @@ pub(super) async fn classify_page(
     .await
     .map_err(super::super::worker_failed)?;
 
+    let catalog_name = |name: &NameFacts| name.can_match_catalog(season);
     let names: Vec<_> = inputs
         .iter()
-        .filter_map(|(_, name)| name.as_ref().ok().filter(|name| !name.unsupported))
+        .filter_map(|(_, name)| name.as_ref().ok().filter(|name| catalog_name(name)))
         .collect();
     let external_keys = if work.resolution.title_id.is_none() && !work.resolution.keep {
         names
@@ -210,7 +272,7 @@ pub(super) async fn classify_page(
         .map(|(_, name)| {
             name.as_ref()
                 .ok()
-                .filter(|name| !name.unsupported)
+                .filter(|name| catalog_name(name))
                 .map(|name| {
                     let Some(facts) = facts.next() else {
                         return Choice::Uncertain;
@@ -247,6 +309,66 @@ pub(super) async fn classify_page(
         .map(|title| (title.id.clone(), title))
         .collect();
 
+    // Resolve each distinct remaining episode once for the page. A numbering
+    // bridge or an ambiguous literal episode cannot prove coverage.
+    let mut by_episode = BTreeMap::new();
+    for ((file, name), choice) in inputs.iter().zip(&resolved) {
+        let (Ok(name), Some(Choice::Match(hit))) = (name, choice) else {
+            continue;
+        };
+        if name.additional_episodes.is_empty()
+            || file.fingerprint().is_none()
+            || literal_episode(hit, name).is_none()
+        {
+            continue;
+        }
+        let Some(title) = titles.get(&hit.title_id) else {
+            continue;
+        };
+        if route_for(work, name, Some(title), disabled).is_err() {
+            continue;
+        }
+        let title_id = hit.title_id.as_str();
+        for &number in &name.additional_episodes {
+            let key = (title_id, name.season, number);
+            by_episode.entry(key).or_insert_with(|| LocalFactsRequest {
+                offer: CompareOffer {
+                    episode_number: Some(i64::from(number)),
+                    ..name.offer()
+                },
+                accepted: Some(AcceptedTarget {
+                    title_id,
+                    episode_id: None,
+                }),
+            });
+        }
+    }
+    let (keys, requests): (Vec<_>, Vec<_>) = by_episode.into_iter().unzip();
+    let mut additional_ids = HashMap::new();
+    for (keys, requests) in keys
+        .chunks(LOCAL_FACTS_BATCH_MAX)
+        .zip(requests.chunks(LOCAL_FACTS_BATCH_MAX))
+    {
+        let episodes = planner
+            .catalog
+            .collect(requests)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        for (&key, facts) in keys.iter().zip(episodes) {
+            let (title_id, season, number) = key;
+            if let Some(episode) = facts
+                .titles()
+                .iter()
+                .find(|title| title.title_id == title_id)
+                .and_then(|title| {
+                    literal_episode_number(title, season.map(i64::from), Some(i64::from(number)))
+                })
+            {
+                additional_ids.insert(key, episode.episode_id.clone());
+            }
+        }
+    }
+
     let targets: Vec<_> = inputs
         .iter()
         .zip(&resolved)
@@ -257,11 +379,32 @@ pub(super) async fn classify_page(
             let name = name.as_ref().ok()?;
             let title = titles.get(&hit.title_id)?;
             route_for(work, name, Some(title), disabled).ok()?;
+            let episode_id = literal_episode(hit, name).map(|episode| episode.episode_id.clone());
+            let mut additional_episode_ids: Vec<_> = name
+                .additional_episodes
+                .iter()
+                .map(|&number| {
+                    additional_ids
+                        .get(&(hit.title_id.as_str(), name.season, number))
+                        .cloned()
+                })
+                .collect::<Option<_>>()?;
+            additional_episode_ids.sort_unstable();
+            additional_episode_ids.dedup();
+            if additional_episode_ids.len() != name.additional_episodes.len()
+                || additional_episode_ids
+                    .iter()
+                    .any(|id| Some(id) == episode_id.as_ref())
+            {
+                return None;
+            }
             Some(CatalogTarget {
                 sequence: file.sequence,
                 title_id: hit.title_id.clone(),
                 season: name.season,
-                episode_id: literal_episode(hit, name).map(|episode| episode.episode_id.clone()),
+                episode_id,
+                size: file.fingerprint().map(|(_, size)| size),
+                additional_episode_ids,
             })
         })
         .collect();
@@ -286,6 +429,18 @@ pub(super) async fn classify_page(
                 Ok(name) => name,
                 Err(reason) => return item.keep(reason),
             };
+            if !name.additional_episodes.is_empty() {
+                let (Some(Choice::Match(hit)), Some(archive)) =
+                    (choice, target.and_then(|facts| facts.archive_pairs))
+                else {
+                    return item.keep(refusal::IDENTITY_UNCERTAIN);
+                };
+                let Some(title) = titles.get(&hit.title_id) else {
+                    return item.keep(refusal::IDENTITY_UNCERTAIN);
+                };
+                assign_title(work, &mut item, title);
+                return item.keep_for_catalog_archive(Some(archive));
+            }
             let title = match choice {
                 Some(Choice::Match(hit)) => {
                     let Some(title) = titles.get(&hit.title_id) else {
@@ -310,15 +465,8 @@ pub(super) async fn classify_page(
                         return item.keep(refusal::IDENTITY_UNCERTAIN);
                     }
 
-                    item.details.title_id = Some(title.id.clone());
-                    item.details.title = Some(title.name.clone());
-                    item.details.year = title.year;
+                    assign_title(work, &mut item, title);
                     item.details.episode_id = episode.map(|ep| ep.episode_id.clone());
-                    if work.group.is_none() {
-                        item.group.id = group_key(("title", title.id.as_str()));
-                    }
-                    item.group.title_id = Some(title.id.clone());
-                    item.group.label = title.name.clone();
                     Some(title)
                 }
                 Some(Choice::New) => None,
@@ -402,14 +550,25 @@ pub(super) async fn classify_page(
             item.decision = decision;
             item.reason = reason.into();
             if let Some(target) = target {
-                item.catalog_pair = target.pair;
                 if target.multiple_files {
-                    return item.keep(refusal::EVIDENCE_MISSING);
+                    return item.keep_for_catalog_archive(target.archive_pairs);
                 }
+                item.catalog_pair = target.pair;
             }
             item
         })
         .collect())
+}
+
+fn assign_title(work: &PlanWork, item: &mut PlannedItem, title: &Title) {
+    item.details.title_id = Some(title.id.clone());
+    item.details.title = Some(title.name.clone());
+    item.details.year = title.year;
+    if work.group.is_none() {
+        item.group.id = group_key(("title", title.id.as_str()));
+    }
+    item.group.title_id = Some(title.id.clone());
+    item.group.label = title.name.clone();
 }
 
 enum Choice<'a> {
@@ -515,13 +674,25 @@ fn literal_episode<'a>(
     title: &'a LocalTitle,
     name: &NameFacts,
 ) -> Option<&'a crate::catalog_sources::LocalEpisode> {
+    literal_episode_number(
+        title,
+        name.season.map(i64::from),
+        name.episode.map(i64::from),
+    )
+}
+
+fn literal_episode_number(
+    title: &LocalTitle,
+    season: Option<i64>,
+    number: Option<i64>,
+) -> Option<&crate::catalog_sources::LocalEpisode> {
     let [episode] = title.episodes.as_slice() else {
         return None;
     };
     (episode.release_numbers.is_none()
-        && Some(episode.season_number) == name.season.map(i64::from)
-        && Some(episode.episode_number) == name.episode.map(i64::from))
-    .then_some(episode)
+        && Some(episode.season_number) == season
+        && Some(episode.episode_number) == number)
+        .then_some(episode)
 }
 
 fn route_for<'a>(
@@ -582,7 +753,9 @@ fn initial_item(work: &PlanWork, file: ObservedFile, name: Option<&NameFacts>) -
         title: name.map(|name| name.parsed.normalized_title.clone()),
         year: name.and_then(|name| name.parsed.year),
         season: name.and_then(|name| name.season),
-        episode: name.and_then(|name| name.episode),
+        episode: name
+            .filter(|name| name.additional_episodes.is_empty())
+            .and_then(|name| name.episode),
         ..PlanDetails::default()
     };
     let group = work.group.clone().unwrap_or_else(|| PlanGroup {
@@ -742,6 +915,315 @@ mod tests {
             version: 1,
             phase: PlanPhase::Classify,
         }
+    }
+
+    #[test]
+    fn a_literal_episode_span_can_only_match_for_archiving() {
+        for raw in [
+            "Example Show (2020) S10E19-20.mkv",
+            "Example Show (2020) S10E19-E20.mkv",
+            "Example Show (2020) - S10E19E20 - [1080p, 8.3 Mbps] [AMZN.WEB-DL] [Dual, x264].mkv",
+            "Example.Show.2020.S10E19E20.1080p.WEB-DL.x264-GRP.mkv",
+        ] {
+            let name = parse_name(raw).unwrap();
+            assert!(name.can_match_catalog(None), "{raw}");
+            assert!(name.can_match_catalog(Some(10)), "{raw}");
+            assert!(!name.can_match_catalog(Some(11)), "{raw}");
+            assert!(name.unsupported, "{raw}");
+            assert_eq!(name.season, Some(10), "{raw}");
+            assert_eq!(name.episode, Some(19), "{raw}");
+            assert_eq!(name.additional_episodes, [20], "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_spaced_second_number_or_a_long_range_does_not_prove_an_episode_span() {
+        for raw in [
+            "Example Show (2020) S10E19 - 20.mkv",
+            "Example Show (2020) S10E19-29.mkv",
+            "Example Show S10E19-720.mkv",
+        ] {
+            let name = parse_name(raw).unwrap();
+            assert!(name.additional_episodes.is_empty(), "{raw}");
+            assert!(!name.can_match_catalog(None), "{raw}");
+        }
+    }
+
+    #[test]
+    fn close_readings_must_name_the_same_episodes() {
+        let analysis = neutral_release_analysis("Example Show (2020) S10E19-20.mkv");
+        assert!(readings_name_the_same_episodes(&analysis));
+        let best = analysis.best_candidate_index.unwrap();
+        let rival = (0..analysis.candidates.len())
+            .find(|index| *index != best)
+            .unwrap();
+        let score = analysis.candidates[best].raw_score;
+        for (gap, agrees) in [(RIVAL_MARGIN - 1, false), (RIVAL_MARGIN, true)] {
+            let mut analysis = analysis.clone();
+            let candidate = &mut analysis.candidates[rival];
+            candidate.raw_score = score - gap;
+            let episode = candidate.projected.episode.as_mut().unwrap();
+            episode.episode_numbers = vec![19];
+            assert_eq!(readings_name_the_same_episodes(&analysis), agrees, "{gap}");
+        }
+    }
+
+    #[derive(Default)]
+    struct ArchiveCatalogFixture {
+        episodes_requested: std::sync::Mutex<Vec<i64>>,
+    }
+
+    #[async_trait]
+    impl LocalFactsCollector for ArchiveCatalogFixture {
+        async fn collect<'a>(
+            &self,
+            requests: &[LocalFactsRequest<'a>],
+        ) -> Result<Vec<LocalFacts>, crate::catalog_sources::LocalFactsCollectError> {
+            use crate::catalog_sources::{ImdbRelation, LocalEpisode};
+
+            Ok(requests
+                .iter()
+                .map(|request| {
+                    assert_eq!(request.offer.season_number, Some(10));
+                    let number = request.offer.episode_number.unwrap();
+                    self.episodes_requested.lock().unwrap().push(number);
+                    let episodes = match number {
+                        19 | 20 => vec![LocalEpisode {
+                            episode_id: format!("episode-{number}"),
+                            season_number: 10,
+                            episode_number: number,
+                            release_numbers: None,
+                            possession: Possession::Linked {
+                                max_resolution: None,
+                            },
+                        }],
+                        21 => vec![],
+                        _ => panic!("unexpected episode {number}"),
+                    };
+                    LocalFacts::new(
+                        vec![LocalTitle {
+                            title_id: "show".into(),
+                            facet: MediaFacet::Series,
+                            kind: LocalTitleKind::Series,
+                            under_form: true,
+                            imdb: ImdbRelation::Absent,
+                            year: Some(2020),
+                            possession: Possession::Unknown,
+                            episodes,
+                        }],
+                        1,
+                        0,
+                    )
+                    .unwrap()
+                })
+                .collect())
+        }
+    }
+
+    #[async_trait]
+    impl IdentificationRepository for ArchiveCatalogFixture {
+        async fn catalog_targets(&self, targets: &[CatalogTarget]) -> AppResult<Vec<TargetFacts>> {
+            let observed: Vec<_> = targets
+                .iter()
+                .map(|target| {
+                    assert_eq!(target.title_id, "show");
+                    assert_eq!(target.season, Some(10));
+                    assert_eq!(target.episode_id.as_deref(), Some("episode-19"));
+                    (
+                        target.sequence,
+                        target.size,
+                        target
+                            .additional_episode_ids
+                            .iter()
+                            .map(String::as_str)
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect();
+            assert_eq!(
+                observed,
+                [(1, Some(10), vec![]), (2, Some(20), vec!["episode-20"])]
+            );
+            Ok(targets
+                .iter()
+                .zip([&["version-a", "version-b"][..], &["double"][..]])
+                .map(|(target, files)| TargetFacts {
+                    sequence: target.sequence,
+                    season_exists: true,
+                    episode_still_exists: true,
+                    pair: None,
+                    multiple_files: files.len() > 1,
+                    archive_pairs: Some(CatalogArchivePairs {
+                        pairs: files
+                            .iter()
+                            .map(|id| ExistingPair {
+                                media_file_id: Some((*id).into()),
+                                drive_file_id: None,
+                                path: format!("/library/Example Show/{id}.mkv"),
+                            })
+                            .collect(),
+                        episode_ids: std::iter::once("episode-19".to_owned())
+                            .chain(target.additional_episode_ids.iter().cloned())
+                            .collect(),
+                    }),
+                    naming: Default::default(),
+                })
+                .collect())
+        }
+
+        async fn start(
+            &self,
+            _: &str,
+            _: &str,
+            _: i64,
+            _: Option<i64>,
+            _: Vec<PlanRoute>,
+        ) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn status(&self, _: &str, _: &str) -> AppResult<Option<PlanStatus>> {
+            unreachable!()
+        }
+
+        async fn resume(&self, _: &str, _: &str, _: i64) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn resolve(
+            &self,
+            _: &str,
+            _: &str,
+            _: &str,
+            _: i64,
+            _: GroupResolution,
+        ) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn work(&self, _: &[String]) -> AppResult<Option<PlanWork>> {
+            unreachable!()
+        }
+
+        async fn reset_page(&self, _: &PlanWork) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn discover_page(&self, _: &PlanWork) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn replay_page(&self, _: &PlanWork, _: &[MediaFacet]) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn observed(&self, _: &PlanWork) -> AppResult<Vec<ObservedFile>> {
+            unreachable!()
+        }
+
+        async fn save(&self, _: &PlanWork, _: Vec<PlannedItem>) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn fail(&self, _: &PlanWork, _: &'static str) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn counts(&self, _: &str) -> AppResult<Vec<(PlanDecision, i64)>> {
+            unreachable!()
+        }
+
+        async fn groups(&self, _: &str, _: i64, _: u32) -> AppResult<Vec<PlanGroup>> {
+            unreachable!()
+        }
+
+        async fn items(&self, _: &str, _: &str, _: i64, _: u32) -> AppResult<Vec<PlannedItem>> {
+            unreachable!()
+        }
+    }
+
+    #[tokio::test]
+    async fn classify_page_preserves_sizes_and_resolves_all_literal_episodes_for_archiving() {
+        tokio::time::timeout(std::time::Duration::from_secs(20), async {
+            let (app, _, titles) = crate::lib_tests::bootstrap_with_title_repo();
+            let route = route_fixture(IntakeKind::Series);
+            let mut title = provisional_title(
+                &parse_name("Example Show (2020) S10E19.mkv").unwrap(),
+                MediaFacet::Series,
+            );
+            title.id = "show".into();
+            title.library_id = route.selection.library_id.clone();
+            title.root_folder_id = route.selection.root_id.clone();
+            title.folder_path = Some("/library/Example Show".into());
+            titles.store.lock().await.push(title);
+
+            let work = work_fixture(vec![route]);
+            let fixture = Arc::new(ArchiveCatalogFixture::default());
+            let planner = Identification::new(fixture.clone(), fixture.clone());
+            let files = [
+                (1, "Example Show (2020) S10E19.mkv", 10),
+                (2, "Example Show (2020) S10E19-20.mkv", 20),
+                (3, "Example Show (2020) S10E20-21.mkv", 20),
+            ]
+            .into_iter()
+            .map(|(sequence, name, size)| ObservedFile {
+                sequence,
+                drive_file_id: format!("incoming-{sequence}"),
+                name: name.into(),
+                path: name.into(),
+                size: Some(size),
+                md5: Some("0123456789abcdef0123456789abcdef".into()),
+            })
+            .collect();
+
+            let items = classify_page(&app, &planner, &work, &[], files)
+                .await
+                .unwrap();
+            assert!(fixture.episodes_requested.lock().unwrap().contains(&21));
+            assert_eq!(items.len(), 3);
+            for (item, ids, episodes) in [
+                (
+                    &items[0],
+                    &["version-a", "version-b"][..],
+                    &["episode-19"][..],
+                ),
+                (
+                    &items[1],
+                    &["double"][..],
+                    &["episode-19", "episode-20"][..],
+                ),
+            ] {
+                assert_eq!(item.decision, PlanDecision::Keep);
+                assert_eq!(item.reason, refusal::EVIDENCE_MISSING);
+                assert!(item.details.destination.is_none());
+                let archive = item.details.archive_pairs.as_ref().unwrap();
+                assert_eq!(
+                    archive
+                        .episode_ids
+                        .iter()
+                        .map(String::as_str)
+                        .collect::<Vec<_>>()
+                        .as_slice(),
+                    episodes,
+                );
+                assert_eq!(
+                    archive
+                        .pairs
+                        .iter()
+                        .map(|pair| pair.media_file_id.as_deref().unwrap())
+                        .collect::<Vec<_>>()
+                        .as_slice(),
+                    ids,
+                );
+            }
+            assert_eq!(items[2].decision, PlanDecision::Keep);
+            assert_eq!(items[2].reason, refusal::IDENTITY_UNCERTAIN);
+            assert!(items[2].details.archive_pairs.is_none());
+            assert!(items[2].details.pair.is_none());
+            assert!(items[2].details.destination.is_none());
+        })
+        .await
+        .expect("classification completes");
     }
 
     #[test]

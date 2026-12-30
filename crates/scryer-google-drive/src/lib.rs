@@ -6,6 +6,7 @@ mod credential;
 mod error;
 mod model;
 mod oauth;
+mod proof;
 mod resolve;
 mod runtime;
 
@@ -17,7 +18,9 @@ pub use client::write::{
     DriveMoveDispatch, DriveMoveInspection, DriveWrite, DriveWriteDestination, DriveWriteOutcome,
     DriveWriteParent, DriveWriteRoot, DriveWriteSnapshot, DriveWriter, PreparedDriveMove,
 };
-pub use client::{DriveClient, DriveClientConfig, DriveScope};
+pub use client::{
+    DriveClient, DriveClientConfig, DriveReadBudget, DriveScope, MAX_CONCURRENT_READS_PER_ACCOUNT,
+};
 pub use credential::{SecretKeyFile, ServiceAccountCredential};
 pub use error::{DriveError, codes, write_codes};
 pub use model::{
@@ -28,4 +31,5 @@ pub use oauth::{
     Authorization as OAuthAuthorization, ConnectedAccount as OAuthConnectedAccount, OAuthClient,
     OAuthScope,
 };
+pub use proof::{ProofReads, measure_proof_phase};
 pub use resolve::PathResolver;
