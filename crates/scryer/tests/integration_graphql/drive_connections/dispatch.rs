@@ -1734,8 +1734,12 @@ async fn intake_dispatch_lost_response_waits_for_operator_to_cancel() {
 async fn intake_dispatch_resumes_a_diverged_move_from_a_fresh_read() {
     tokio::time::timeout(Duration::from_secs(60), async {
         let fixture = Fixture::new().await;
+        fixture.remote.lose_reply.store(true, Ordering::SeqCst);
         fixture.step().await;
+        assert_eq!(fixture.status(RUN).await.state, RunState::Reconciling);
         *fixture.remote.source.lock().unwrap() = ("title".into(), 8);
+        let due = fixture.next_run_at().await;
+        fixture.remote.clock.set(due);
         fixture.step().await;
         let paused = fixture.status(RUN).await;
         assert_eq!(paused.state, RunState::Paused);
