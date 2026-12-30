@@ -60,6 +60,7 @@ struct Remote {
     source: Mutex<(String, u64)>,
     patches: Mutex<Vec<(String, String)>>,
     preexisting_archive_folders: bool,
+    catalog_review: bool,
     folders: Mutex<HashMap<String, Value>>,
     generated: Mutex<Vec<String>>,
     writes: Mutex<Vec<String>>,
@@ -84,6 +85,8 @@ impl Remote {
             "incoming" => ("Incoming", "drive".into(), 1, true),
             "downloads" => ("Downloads", "drive".into(), 1, true),
             "discards" => ("Descartados", "downloads".into(), 1, true),
+            "title" if self.catalog_review => ("Fixture Show", "discards".into(), 1, true),
+            "season" if self.catalog_review => ("Temporada 1", "title".into(), 1, true),
             "title" if self.preexisting_archive_folders => ("Title", "discards".into(), 1, true),
             "season" if self.preexisting_archive_folders => ("Filme", "title".into(), 1, true),
             "retained" => ("Retained.mkv", "incoming".into(), 7, false),
@@ -123,11 +126,16 @@ impl Remote {
             }
             _ => return self.folders.lock().unwrap().get(id).cloned(),
         };
+        let md5 = if self.catalog_review && id == "published-copy" {
+            "fedcba9876543210fedcba9876543210"
+        } else {
+            MD5
+        };
         Some(json!({
             "id": id, "name": name, "driveId": "drive", "trashed": false,
             "parents": if parent.is_empty() { vec![] } else { vec![parent] },
             "mimeType": if folder { "application/vnd.google-apps.folder" } else { "video/x-matroska" },
-            "size": "10", "version": version.to_string(), "md5Checksum": MD5,
+            "size": "10", "version": version.to_string(), "md5Checksum": md5,
             "capabilities": {"canAddChildren": true, "canListChildren": true,
                 "canRename": true, "canMoveItemWithinDrive": true, "canCopy": true}
         }))
@@ -367,6 +375,15 @@ impl Fixture {
     }
 
     async fn build(preexisting_archive_folders: bool, published_survivor: bool) -> Self {
+        Self::build_with_catalog_review(preexisting_archive_folders, published_survivor, false)
+            .await
+    }
+
+    async fn build_with_catalog_review(
+        preexisting_archive_folders: bool,
+        published_survivor: bool,
+        catalog_review: bool,
+    ) -> Self {
         let ctx = TestContext::new().await;
         let actor = User::new_admin("dispatch-owner");
         ctx.users.create(actor.clone()).await.unwrap();
@@ -381,7 +398,11 @@ impl Fixture {
         super::super::seed_typed_settings_definitions(&ctx).await;
         let datastore = ctx.db.datastore();
         let journal = Arc::new(IntakeStore::new(datastore.clone()));
-        let now = "2026-01-01T00:00:00Z".parse().unwrap();
+        let now = if catalog_review {
+            Utc::now()
+        } else {
+            "2026-01-01T00:00:00Z".parse().unwrap()
+        };
         let clock = Arc::new(Clock(Mutex::new(now)));
         let remote = Arc::new(Remote {
             journal: journal.clone(),
@@ -389,6 +410,7 @@ impl Fixture {
             source: Mutex::new(("incoming".into(), 7)),
             patches: Mutex::default(),
             preexisting_archive_folders,
+            catalog_review,
             folders: Mutex::default(),
             generated: Mutex::default(),
             writes: Mutex::default(),
@@ -582,6 +604,18 @@ impl Fixture {
             undo_discard: None,
         };
         let libraries = vec![library.into()];
+        if catalog_review {
+            return Self {
+                _server: server,
+                ctx,
+                app,
+                drive,
+                remote,
+                actor,
+                libraries,
+                datastore,
+            };
+        }
         let time = datastore
             .timestamp_text_arg("2026-01-01T00:00:00.000Z")
             .unwrap();
@@ -705,6 +739,217 @@ impl Fixture {
             libraries,
             datastore,
         }
+    }
+
+    async fn approve_catalog_version(&self) -> String {
+        use scryer_application::intake::execution::{Approval, Mode};
+        use scryer_application::intake::execution_review::{
+            Action, Request, ReviewRepository, State,
+        };
+        use scryer_application::intake::identification::{
+            CatalogTarget, IdentificationRepository, PlanDecision, PlanDetails, PlanGroup,
+            PlanRoute, PlannedItem,
+        };
+        use scryer_application::intake::{
+            FilterTarget, InventoryDecision, InventoryObservation, InventoryPage,
+            InventoryRepository, InventoryState,
+        };
+
+        let store = self.remote.journal.as_ref();
+        let owner = &self.actor.id;
+        let now = self.remote.clock.now();
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "test_link_dispatch_episode",
+            "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+             VALUES ('dispatch-e1', 'dispatch-show', 'standard', '1', '1', '2026-01-01T00:00:00Z')",
+            vec![],
+        )
+        .await
+        .unwrap();
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "test_link_dispatch_versions",
+            "INSERT INTO file_episode_map (file_id, episode_id)
+             SELECT id, 'dispatch-e1' FROM media_files WHERE title_id = 'dispatch-show'",
+            vec![],
+        )
+        .await
+        .unwrap();
+
+        let mut inventory = store.archive_drive("drive").await.unwrap().inventory;
+        inventory.source.folder_id = "incoming".into();
+        inventory.source.folder_name = Some("Incoming".into());
+        inventory.source.folder_path = None;
+        let batch = InventoryRepository::start(store, owner, "version-copy", inventory, now)
+            .await
+            .unwrap();
+        let work = InventoryRepository::work(store, now)
+            .await
+            .unwrap()
+            .unwrap();
+        let folder = store.next_folder(&work, now).await.unwrap().unwrap();
+        store
+            .accept(
+                &work,
+                &folder,
+                InventoryPage {
+                    observed: 1,
+                    skipped_ids: vec![],
+                    items: vec![InventoryObservation {
+                        id: "source".into(),
+                        name: "Copy.mkv".into(),
+                        path: Some("Copy.mkv".into()),
+                        decision: InventoryDecision::Included,
+                        target: FilterTarget::File,
+                        rule_index: None,
+                        reason: None,
+                        size_bytes: Some(10),
+                        md5: Some(MD5.into()),
+                        mime_type: Some("video/x-matroska".into()),
+                        version: Some(7),
+                    }],
+                    next_token: None,
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        store
+            .finish(&work, InventoryState::Ready, None, now)
+            .await
+            .unwrap();
+        let batch = store.batch(owner, &batch.id, now).await.unwrap();
+        let route: PlanRoute = serde_json::from_value(json!({
+            "selection": {"kind": "Series", "library_id": "series_default_library",
+                "root_id": "dispatch-root", "drive_id": "drive"},
+            "root_path": "/fixture/dispatch-library", "drive_folder_id": "published",
+            "naming": {"template": "{title}", "folder_template": "{title}",
+                "season_template": "Season {season}", "specials_template": "Specials",
+                "colon_replacement": "remove", "missing_metadata": "skip"},
+        }))
+        .unwrap();
+        IdentificationRepository::start(store, owner, &batch.id, batch.revision, None, vec![route])
+            .await
+            .unwrap();
+        let work = IdentificationRepository::work(store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        let file = store.observed(&work).await.unwrap().remove(0);
+        let target = CatalogTarget {
+            sequence: file.sequence,
+            title_id: "dispatch-show".into(),
+            season: Some(1),
+            episode_id: Some("dispatch-e1".into()),
+            size: file.size,
+            additional_episode_ids: vec![],
+        };
+        let facts = store.catalog_targets(&[target]).await.unwrap().remove(0);
+        assert!(facts.multiple_files);
+        let group = PlanGroup {
+            id: "group".into(),
+            sequence: file.sequence,
+            label: "Fixture Show".into(),
+            title_id: Some("dispatch-show".into()),
+            version: 1,
+        };
+        let plan = PlannedItem {
+            file,
+            group,
+            decision: PlanDecision::Keep,
+            reason: refusal::EVIDENCE_MISSING.into(),
+            details: PlanDetails {
+                title_id: Some("dispatch-show".into()),
+                title: Some("Fixture Show".into()),
+                season: Some(1),
+                episode: Some(1),
+                episode_id: Some("dispatch-e1".into()),
+                ..Default::default()
+            },
+            coverage_key: None,
+            alternative: None,
+            catalog_pair: None,
+        }
+        .keep_for_catalog_archive(facts.archive_pairs);
+        assert_eq!(
+            plan.details.pair.as_ref().unwrap().media_file_id.as_deref(),
+            Some("dispatch-episode")
+        );
+        IdentificationRepository::save(store, &work, vec![plan])
+            .await
+            .unwrap();
+        let work = IdentificationRepository::work(store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        IdentificationRepository::save(store, &work, vec![])
+            .await
+            .unwrap();
+
+        let review = ReviewRepository::start(
+            store,
+            Request {
+                owner: owner.clone(),
+                batch: batch.id,
+                request_id: "review-version-copy".into(),
+                inventory_revision: batch.revision,
+                plan_version: 1,
+            },
+            now,
+        )
+        .await
+        .unwrap();
+        let worker = self.drive.intake_execution_review().unwrap();
+        assert!(worker.step(&self.drive).await.unwrap());
+        assert!(worker.step(&self.drive).await.unwrap());
+        let ready = ReviewRepository::get(store, owner, &review.id, now)
+            .await
+            .unwrap()
+            .review;
+        assert_eq!(ready.state, State::Ready);
+        let row = ReviewRepository::items(store, &ready.id, "group", 0, 10)
+            .await
+            .unwrap()
+            .remove(0);
+        assert_eq!(row.action, Action::ArchiveIdentical);
+        assert_eq!(row.reason, None);
+        assert_eq!(row.snapshot.survivor.unwrap().id, "published-neighbor");
+
+        let run = store
+            .seal(
+                owner,
+                &Approval {
+                    preview_id: ready.id,
+                    expected_plan_version: ready.plan_version,
+                    expected_selection_version: ready.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "approve-version-copy".into(),
+                },
+                &self.libraries,
+                now,
+            )
+            .await
+            .unwrap();
+        let run = store.copy_page(owner, &run.id, now).await.unwrap();
+        assert_eq!(run.state, RunState::Approved);
+        let run = store
+            .control(
+                owner,
+                &self.libraries,
+                &Control {
+                    id: run.id,
+                    expected_version: run.version,
+                    command: Command::Start {
+                        request_id: "archive-version-copy".into(),
+                    },
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        assert_eq!(run.state, RunState::Queued);
+        run.id
     }
 
     async fn step(&self) -> Option<Duration> {
@@ -878,14 +1123,19 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
 #[tokio::test]
 async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
     tokio::time::timeout(Duration::from_secs(60), async {
-        let fixture = Fixture::with_published_survivor().await;
-        let survivor = fixture.remote.item("published-copy").unwrap();
+        let fixture = Fixture::build_with_catalog_review(true, true, true).await;
+        let published =
+            ["published-copy", "published-neighbor"].map(|id| fixture.remote.item(id).unwrap());
+        let run_id = fixture.approve_catalog_version().await;
         fixture.step().await;
         fixture.step().await;
-        let run = fixture.status(RUN).await;
+        let run = fixture.status(&run_id).await;
         assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
         assert_eq!(*fixture.remote.source.lock().unwrap(), ("season".into(), 8));
-        assert_eq!(fixture.remote.item("published-copy").unwrap(), survivor);
+        assert_eq!(
+            ["published-copy", "published-neighbor"].map(|id| fixture.remote.item(id).unwrap()),
+            published
+        );
 
         let inverse = fixture
             .drive
@@ -896,7 +1146,7 @@ async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
                 &fixture.actor,
                 UndoRequest {
                     scope: UndoScope {
-                        run_id: RUN.into(),
+                        run_id,
                         group_id: None,
                     },
                     expected_version: run.version,
@@ -913,7 +1163,10 @@ async fn intake_dispatch_and_undo_leave_the_published_survivor_in_place() {
             *fixture.remote.source.lock().unwrap(),
             ("incoming".into(), 9)
         );
-        assert_eq!(fixture.remote.item("published-copy").unwrap(), survivor);
+        assert_eq!(
+            ["published-copy", "published-neighbor"].map(|id| fixture.remote.item(id).unwrap()),
+            published
+        );
         assert_eq!(
             *fixture.remote.writes.lock().unwrap(),
             [

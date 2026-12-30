@@ -689,7 +689,7 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
             },
             retained: Some(Proof::from_item(&drive.files[4], "B.mkv".into())),
             title_folder_path: None,
-            catalog_pair_current: false,
+            current_catalog_pairs: Vec::new(),
         };
         async fn review(
             drive: &FakeDrive,
@@ -957,6 +957,11 @@ fn catalog_candidate(drive: &mut FakeDrive, sequence: i64) -> Candidate {
         &catalog_name,
         false,
     ));
+    let pair = ExistingPair {
+        media_file_id: Some(format!("catalog-{sequence}")),
+        drive_file_id: None,
+        path: format!("/media/shows/{CATALOG_TITLE}/{CATALOG_SEASON}/{catalog_name}"),
+    };
     Candidate {
         group: PlanGroup {
             id: format!("group-{sequence}"),
@@ -971,17 +976,13 @@ fn catalog_candidate(drive: &mut FakeDrive, sequence: i64) -> Candidate {
         details: PlanDetails {
             title: Some("Fixture Show".into()),
             season: Some(1),
-            pair: Some(ExistingPair {
-                media_file_id: Some(format!("catalog-{sequence}")),
-                drive_file_id: None,
-                path: format!("/media/shows/{CATALOG_TITLE}/{CATALOG_SEASON}/{catalog_name}"),
-            }),
+            pair: Some(pair.clone()),
             ..Default::default()
         },
         before: Proof::from_item(&before, origin_name),
         retained: None,
         title_folder_path: Some(format!("/media/shows/{CATALOG_TITLE}")),
-        catalog_pair_current: true,
+        current_catalog_pairs: vec![pair],
     }
 }
 
@@ -1023,6 +1024,40 @@ async fn catalog_survivors_share_one_season_listing_for_two_hundred_files() {
 }
 
 #[tokio::test]
+async fn catalog_review_tries_the_next_equal_file_when_only_it_proves_the_catalog_path() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let (mut drive, context) = catalog_review_fixture();
+        let mut candidate = catalog_candidate(&mut drive, 1);
+        let alternate = catalog_candidate(&mut drive, 2);
+        candidate
+            .current_catalog_pairs
+            .extend(alternate.current_catalog_pairs);
+        let catalog = [CatalogPathMatch {
+            folder_id: Some("published".into()),
+            relative_path: format!("{CATALOG_TITLE}/{CATALOG_SEASON}/Episode-2.mkv"),
+        }];
+        let mut reads = Reads::new(&drive, "drive");
+        let (_, row, key) = materialize(&context, Some(&mut reads), candidate, &catalog, true)
+            .await
+            .unwrap();
+        assert_eq!(row.action, Action::ArchiveIdentical);
+        assert_eq!(row.reason, None);
+        assert!(key.is_some());
+        assert_eq!(row.snapshot.survivor.unwrap().id, "episode-2");
+        assert_eq!(
+            row.snapshot
+                .proposed_survivor
+                .unwrap()
+                .media_file_id
+                .as_deref(),
+            Some("catalog-2")
+        );
+    })
+    .await
+    .expect("review checks the next equal catalog candidate");
+}
+
+#[tokio::test]
 async fn catalog_survivor_requires_unique_current_equal_evidence() {
     tokio::time::timeout(Duration::from_secs(10), async {
         for (case, reason) in [
@@ -1058,7 +1093,7 @@ async fn catalog_survivor_requires_unique_current_equal_evidence() {
                     drive.files.last_mut().unwrap().drive_id = Some("different-drive".into());
                 }
                 "moved-root" => drive.files[6].name = "Renamed".into(),
-                "catalog-changed" => candidate.catalog_pair_current = false,
+                "catalog-changed" => candidate.current_catalog_pairs.clear(),
                 _ => unreachable!(),
             }
             let mut reads = Reads::new(&drive, "drive");
@@ -1091,7 +1126,7 @@ async fn catalog_review_freezes_nfc_folders_and_preflights_the_created_destinati
             }
         }
         candidate.title_folder_path = Some(format!("/media/shows/{title}"));
-        candidate.details.pair.as_mut().unwrap().path =
+        candidate.current_catalog_pairs[0].path =
             format!("/media/shows/{title}/{season}/Episode-1.mkv");
 
         let (_, mut row, key) = materialize(
@@ -1156,7 +1191,7 @@ async fn catalog_review_uses_only_the_nearest_root_binding() {
     tokio::time::timeout(Duration::from_secs(10), async {
         let (mut drive, mut context) = catalog_review_fixture();
         let mut candidate = catalog_candidate(&mut drive, 1);
-        candidate.details.pair.as_mut().unwrap().path =
+        candidate.current_catalog_pairs[0].path =
             format!("/media/shows/Nested/{CATALOG_TITLE}/{CATALOG_SEASON}/Episode-1.mkv");
         candidate.title_folder_path = Some(format!("/media/shows/Nested/{CATALOG_TITLE}"));
         // The outer binding could otherwise resolve this exact relative path.
@@ -1181,7 +1216,9 @@ async fn catalog_review_uses_only_the_nearest_root_binding() {
                 outside_drive: false,
             },
         );
-        let target = catalog_target(&context, &candidate).ok().unwrap();
+        let target = catalog_target(&context, &candidate, &candidate.current_catalog_pairs[0])
+            .ok()
+            .unwrap();
         assert_eq!(target.folder_id, "nested");
         assert_eq!(
             target.components,
@@ -1259,6 +1296,65 @@ async fn catalog_review_keeps_the_published_file_inside_the_entry() {
             Some(refusal::PLAN_CATALOG_PATH)
         );
         assert!(key.is_none());
+    })
+    .await
+    .expect("review preserves the published file inside the entry");
+}
+
+#[tokio::test]
+async fn catalog_review_keeps_the_published_file_in_either_pair_order_without_drive_reads() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        for reverse in [false, true] {
+            let (mut drive, mut context) = catalog_review_fixture();
+            let mut candidate = catalog_candidate(&mut drive, 1);
+            drive.files[6].parents = vec!["entry".into()];
+            context
+                .archive_scope
+                .as_mut()
+                .unwrap()
+                .protected_folders
+                .insert(
+                    "published".into(),
+                    folder_ancestry(&[6, 2, 1, 0].map(|index| drive.files[index].clone())),
+                );
+            let relative = format!("{CATALOG_TITLE}/{CATALOG_SEASON}/Episode-1.mkv");
+            let source = drive.files.last().unwrap().clone();
+            let alternate = catalog_candidate(&mut drive, 2);
+            candidate
+                .current_catalog_pairs
+                .extend(alternate.current_catalog_pairs);
+            if reverse {
+                candidate.current_catalog_pairs.reverse();
+            }
+            let folders = HashMap::from([("published".into(), "Published/".into())]);
+
+            // A matching suffix under another directory cannot identify the source.
+            candidate.before = Proof::from_item(&source, format!("Other/{relative}"));
+            candidate.mark_catalog_source(&context, &folders);
+            assert!(needs_drive(&context, &candidate));
+
+            candidate.before = Proof::from_item(&source, format!("Published/{relative}"));
+            candidate.mark_catalog_source(&context, &folders);
+            assert!(!needs_drive(&context, &candidate), "reverse={reverse}");
+            let (_, published, key) = materialize(
+                &context,
+                Some(&mut Reads::new(&drive, "drive")),
+                candidate,
+                &[],
+                true,
+            )
+            .await
+            .unwrap();
+            assert_eq!(published.action, Action::Keep, "reverse={reverse}");
+            assert_eq!(
+                published.reason.as_deref(),
+                Some(refusal::PLAN_CATALOG_PATH),
+                "reverse={reverse}"
+            );
+            assert!(published.snapshot.survivor.is_none());
+            assert!(key.is_none());
+            assert!(drive.calls.lock().unwrap().is_empty());
+        }
     })
     .await
     .expect("review preserves the published file inside the entry");

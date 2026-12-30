@@ -15,6 +15,7 @@ use scryer_application::intake::execution_review::{
 
 const MD5_A: &str = "0123456789abcdef0123456789abcdef";
 const MD5_B: &str = "fedcba9876543210fedcba9876543210";
+const MD5_C: &str = "cccccccccccccccccccccccccccccccc";
 
 fn route_fixture() -> PlanRoute {
     PlanRoute {
@@ -1158,6 +1159,94 @@ fn pair_file(item: &PlannedItem) -> Option<&str> {
     item.details.pair.as_ref()?.drive_file_id.as_deref()
 }
 
+on_both_engines_with_catalog!(catalog_archive_candidates_match_size_and_episode_set);
+
+async fn catalog_archive_candidates_match_size_and_episode_set(harness: &Harness) {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        for (title, facet, library) in [
+            ("candidate-film", "movie", "movie_default_library"),
+            ("candidate-film-cap", "movie", "movie_default_library"),
+            ("candidate-show", "series", "series_default_library"),
+        ] {
+            harness.exec(
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 SELECT {}, library_id, id, {}, {}, '2026-01-01T00:00:00Z' FROM library_roots
+                 WHERE library_id = {} ORDER BY id LIMIT 1",
+                vec![text(title), text(title), text(facet), text(library)],
+            ).await;
+        }
+        for (id, number) in [("e19", "19"), ("e20", "20"), ("e21", "21")] {
+            harness.exec(
+                "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+                 VALUES ({}, 'candidate-show', 'standard', '10', {}, '2026-01-01T00:00:00Z')",
+                vec![text(id), text(number)],
+            ).await;
+        }
+        for (id, title, size, episodes) in [
+            ("show-720", "candidate-show", 10, &["e19"][..]),
+            ("show-1080", "candidate-show", 20, &["e19"][..]),
+            ("show-1080-copy", "candidate-show", 20, &["e19"][..]),
+            ("double", "candidate-show", 20, &["e19", "e20"][..]),
+            ("triple", "candidate-show", 20, &["e19", "e20", "e21"][..]),
+            ("film-720", "candidate-film", 10, &[][..]),
+            ("film-1080", "candidate-film", 20, &[][..]),
+            ("film-b", "candidate-film-cap", 40, &[][..]),
+            ("film-c", "candidate-film-cap", 40, &[][..]),
+            ("film-d", "candidate-film-cap", 40, &[][..]),
+            ("film-e", "candidate-film-cap", 40, &[][..]),
+            ("film-f", "candidate-film-cap", 40, &[][..]),
+        ] {
+            harness.exec(
+                "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                 VALUES ({}, {}, {}, {}, '2026-01-01T00:00:00Z')",
+                vec![text(id), text(title), text(format!("/synthetic/{id}.mkv")), SqlArg::I64(size)],
+            ).await;
+            for episode in episodes {
+                harness.exec(
+                    "INSERT INTO file_episode_map (file_id, episode_id) VALUES ({}, {})",
+                    vec![text(id), text(*episode)],
+                ).await;
+            }
+        }
+        type Case<'a> = (Option<&'a str>, &'a [&'a str], i64, &'a [&'a str]);
+        let cases: &[Case<'_>] = &[
+            (Some("e19"), &[], 10, &["show-720"]),
+            (Some("e19"), &[], 20, &["show-1080", "show-1080-copy"]),
+            (Some("e19"), &[], 30, &[]),
+            (Some("e19"), &["e20"], 20, &["double"]),
+            (Some("e19"), &["e21"], 20, &[]),
+            (None, &[], 20, &["film-1080"]),
+            (None, &[], 40, &["film-b", "film-c", "film-d", "film-e"]),
+        ];
+        let targets: Vec<_> = cases.iter().enumerate().map(|(i, (episode, extra, size, _))| {
+            CatalogTarget {
+                sequence: i as i64 + 1,
+                title_id: match (episode, size) {
+                    (Some(_), _) => "candidate-show",
+                    (None, 40) => "candidate-film-cap",
+                    (None, _) => "candidate-film",
+                }.into(),
+                season: episode.map(|_| 10),
+                episode_id: episode.map(str::to_owned),
+                size: Some(*size),
+                additional_episode_ids: extra.iter().map(|id| (*id).to_owned()).collect(),
+            }
+        }).collect();
+        let store = IntakeStore::new(harness.datastore.clone());
+        let facts = store.catalog_targets(&targets).await.unwrap();
+        assert_eq!(facts.len(), cases.len());
+        for fact in facts {
+            assert!(fact.multiple_files);
+            assert!(fact.pair.is_none(), "an archive candidate must never become a publication pair");
+            let expected = cases[(fact.sequence - 1) as usize].3;
+            let ids: Vec<_> = fact.archive_pairs.iter().flat_map(|archive| &archive.pairs)
+                .map(|pair| pair.media_file_id.as_deref().unwrap())
+                .collect();
+            assert_eq!(ids, expected);
+        }
+    }).await.expect("catalog candidate fixture finishes");
+}
+
 async fn catalog_versions_deduplicate_retained_bytes(harness: &Harness, facet: MediaFacet) {
     let movie = facet == MediaFacet::Movie;
     let title = if movie { "owned-movie" } else { "owned-series" };
@@ -1231,6 +1320,8 @@ async fn catalog_versions_deduplicate_retained_bytes(harness: &Harness, facet: M
                 title_id: title.into(),
                 season: (!movie).then_some(season),
                 episode_id: (!movie).then(|| format!("{title}-{season}")),
+                size: file.size,
+                additional_episode_ids: Vec::new(),
             }
         })
         .collect();
@@ -1489,6 +1580,8 @@ async fn correction_deduplicates_after_catalog_pair_changes(harness: &Harness, r
         title_id: request.into(),
         season: Some(1),
         episode_id: Some(request.into()),
+        size: None,
+        additional_episode_ids: Vec::new(),
     };
     let assign_target = |mut item: PlannedItem, pair: Option<CatalogPair>| {
         item.details.title_id = Some(target.title_id.clone());
@@ -2030,7 +2123,19 @@ async fn explain_catalog(datastore: &StoreDatastore) {
         text("episode"),
         SqlArg::I64(0),
     ];
-    let (plan, path_plan) = match datastore {
+    let archive_binds = [
+        SqlArg::I64(1),
+        text("movie"),
+        text(""),
+        SqlArg::I64(10),
+        text("[]"),
+        SqlArg::I64(2),
+        text("series"),
+        text("episode"),
+        SqlArg::I64(10),
+        text(r#"["episode"]"#),
+    ];
+    let (plan, path_plan, archive_plan) = match datastore {
         StoreDatastore::Sqlite { .. } => {
             let explain = |sql: &str| format!("EXPLAIN QUERY PLAN {sql}");
             let plan =
@@ -2048,7 +2153,34 @@ async fn explain_catalog(datastore: &StoreDatastore) {
                 .map(|row| row.text("detail").unwrap())
                 .collect::<Vec<_>>()
                 .join("\n");
-            (plan, paths)
+            let archive = SqlRuntime::fetch_all(
+                datastore.read_exec(),
+                &explain(&archive_catalog_sql(false, 2)),
+                &archive_binds,
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("detail").unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+            assert!(
+                archive.contains(
+                    "SEARCH f USING COVERING INDEX idx_media_files_title_path_size (title_id=?)"
+                ),
+                "{archive}"
+            );
+            assert!(
+                archive
+                    .lines()
+                    .any(|line| line.contains("SEARCH l ") && line.contains("(episode_id=?)")),
+                "{archive}"
+            );
+            assert!(
+                archive.contains("(file_id=? AND episode_id=?)"),
+                "{archive}"
+            );
+            (plan, paths, archive)
         }
         StoreDatastore::Postgres { pool } => {
             let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
@@ -2077,7 +2209,30 @@ async fn explain_catalog(datastore: &StoreDatastore) {
             .map(|row| row.text("QUERY PLAN").unwrap())
             .collect::<Vec<_>>()
             .join("\n");
-            (plan, paths)
+            let archive = SqlRuntime::fetch_all(
+                SqlExec::Tx(&mut tx),
+                &format!("EXPLAIN {}", archive_catalog_sql(true, 2)),
+                &archive_binds,
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("QUERY PLAN").unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+            for (index_prefix, bound_column) in [
+                ("idx_media_files_title", "title_id"),
+                ("idx_file_episode_map_episode", "episode_id"),
+            ] {
+                assert!(archive.contains(index_prefix), "{archive}");
+                assert!(
+                    archive.lines().any(|line| line.contains("Index Cond:")
+                        && line.matches(bound_column).count() >= 2),
+                    "{archive}"
+                );
+            }
+            assert!(archive.contains("file_episode_map_pkey"), "{archive}");
+            (plan, paths, archive)
         }
     };
     for index in [
@@ -2099,6 +2254,14 @@ async fn explain_catalog(datastore: &StoreDatastore) {
                 || line.contains("SCAN m")
                 || line.contains("SCAN l")),
         "{plan}"
+    );
+    assert!(
+        !archive_plan
+            .lines()
+            .any(|line| line.contains("Seq Scan on media_files")
+                || line.contains("Seq Scan on file_episode_map")
+                || line.contains("SCAN l")),
+        "{archive_plan}"
     );
 }
 
@@ -2386,10 +2549,14 @@ struct ExecutionReviewFixture {
 
 impl ExecutionReviewFixture {
     async fn new(harness: &Harness) -> Self {
-        Self::with_published_survivor(harness, false).await
+        Self::with_drive_files(harness, false, |_| {}).await
     }
 
-    async fn with_published_survivor(harness: &Harness, published: bool) -> Self {
+    async fn with_drive_files(
+        harness: &Harness,
+        published: bool,
+        customize: impl FnOnce(&mut Vec<scryer_google_drive::DriveItem>),
+    ) -> Self {
         let store = Arc::new(IntakeStore::new(harness.datastore.clone()));
         let worker = ExecutionReview::new(store.clone());
         let remote = |id: &str, parent: &str, name: &str, folder: bool| {
@@ -2418,6 +2585,7 @@ impl ExecutionReviewFixture {
                 remote("catalog-neighbor", "season", "Neighbor.mkv", false),
             ]);
         }
+        customize(&mut files);
         let gateway = Arc::new(ReviewDriveFixture {
             files,
             next_error: Mutex::new(None),
@@ -2888,8 +3056,33 @@ async fn execution_review_resolves_only_identical_archive_collisions(harness: &H
                 false,
                 0,
             ),
+            (
+                "three-identical",
+                "ep01.mkv",
+                MD5_A,
+                10,
+                "group-1",
+                Action::ArchiveIdentical,
+                true,
+                1,
+            ),
+            (
+                "two-identical-one-different",
+                "ep01.mkv",
+                MD5_A,
+                10,
+                "group-1",
+                Action::ArchiveIdentical,
+                false,
+                0,
+            ),
         ] {
             let review = fixture.start(&batch, case, now).await;
+            let third = match case {
+                "three-identical" => Some(MD5_A),
+                "two-identical-one-different" => Some(MD5_B),
+                _ => None,
+            };
             let page_row =
                 |sequence, group: &str, subdir: &str, name: &str, md5: &str, size, action| {
                     let destination =
@@ -2932,8 +3125,8 @@ async fn execution_review_resolves_only_identical_archive_collisions(harness: &H
                         Some(destination),
                     )
                 };
-            // Persist the two paths on different pages to exercise the sequence across checkpoints.
-            for items in [
+            // Each path arrives on a separate checkpoint.
+            let mut pages = vec![
                 vec![page_row(
                     1,
                     "group-1",
@@ -2952,8 +3145,20 @@ async fn execution_review_resolves_only_identical_archive_collisions(harness: &H
                     second_size,
                     second_action,
                 )],
-                vec![],
-            ] {
+            ];
+            if let Some(md5) = third {
+                pages.push(vec![page_row(
+                    3,
+                    "group-1",
+                    "C",
+                    "ep01.mkv",
+                    md5,
+                    10,
+                    Action::ArchiveIdentical,
+                )]);
+            }
+            pages.push(vec![]);
+            for items in pages {
                 let pending = ReviewRepository::get(store, "owner", &review.id, now)
                     .await
                     .unwrap();
@@ -3004,13 +3209,31 @@ async fn execution_review_resolves_only_identical_archive_collisions(harness: &H
                 },
                 "{case}"
             );
+            if third.is_some() {
+                let row = ReviewRepository::items(store, &review.id, "group-1", 2, 1)
+                    .await
+                    .unwrap()
+                    .remove(0);
+                assert_eq!(row.sequence, 3, "{case}");
+                assert_eq!(
+                    row.action,
+                    if kept {
+                        Action::Keep
+                    } else {
+                        Action::ArchiveIdentical
+                    },
+                    "{case}"
+                );
+                assert_eq!(row.reason.as_deref(), conflict, "{case}");
+            }
             let publish = i64::from(second_action == Action::Publish);
-            let keep = i64::from(kept);
+            let keep = i64::from(kept) * (1 + i64::from(third.is_some()));
+            let count = 2 + i64::from(third.is_some());
             assert_eq!(
                 ReviewRepository::counts(store, &review.id).await.unwrap(),
                 [
                     (Action::Keep, keep),
-                    (Action::ArchiveIdentical, 2 - keep - publish),
+                    (Action::ArchiveIdentical, count - keep - publish),
                     (Action::Publish, publish)
                 ],
                 "{case}"
@@ -3074,7 +3297,39 @@ async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &
     use scryer_application::intake::execution_review::ReviewRepository;
 
     tokio::time::timeout(std::time::Duration::from_secs(60), async {
-        let fixture = ExecutionReviewFixture::with_published_survivor(harness, true).await;
+        let fixture = ExecutionReviewFixture::with_drive_files(harness, true, |files| {
+            files.iter_mut().find(|file| file.id == "catalog-neighbor").unwrap().md5 = Some(MD5_B.into());
+            files.iter_mut().find(|file| file.id == "file-2").unwrap().md5 = Some(MD5_B.into());
+            files.iter_mut().find(|file| file.id == "file-3").unwrap().md5 = Some(MD5_C.into());
+            files.iter_mut().find(|file| file.id == "file-4").unwrap().size = Some(20);
+            let mut large = files.iter().find(|file| file.id == "catalog-copy").unwrap().clone();
+            large.id = "catalog-large".into();
+            large.name = "Large.mkv".into();
+            large.size = Some(20);
+            let mut double = large.clone();
+            double.id = "catalog-double".into();
+            double.name = "Double.mkv".into();
+            double.size = Some(30);
+            files.push(large);
+            files.push(double);
+            let mut entry = files.iter().find(|file| file.id == "file-4").unwrap().clone();
+            entry.id = "file-5".into();
+            entry.name = "Fixture 5.mkv".into();
+            entry.size = Some(30);
+            files.push(entry);
+
+            for (id, parent, name) in [
+                ("discard", "drive-root", "Descartados"),
+                ("discard-show", "discard", "Fixture Show (2020) [tmdbid-42]"),
+                ("discard-season", "discard-show", "Season 01"),
+            ] {
+                let mut directory = files[0].clone();
+                directory.id = id.into();
+                directory.name = name.into();
+                directory.parents = vec![parent.into()];
+                files.push(directory);
+            }
+        }).await;
         let store = &*fixture.store;
         let library = "series_default_library";
         let root = "catalog-review-root";
@@ -3094,7 +3349,7 @@ async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &
         ).await;
         harness.exec(
             "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
-             VALUES ('catalog-row', {}, {}, 10, '2026-01-01T00:00:00Z')",
+             VALUES ('catalog-first', {}, {}, 10, '2026-01-01T00:00:00Z')",
             vec![text(title), text(&path)],
         ).await;
 
@@ -3103,7 +3358,7 @@ async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &
         route.selection.root_id = root.into();
         route.root_path = "/fixtures/review".into();
         route.drive_folder_id = "published".into();
-        let batch = identification_fixture_with_evidence(store, "published-copy", &[(Some(MD5_A), Some(10))], route).await;
+        let batch = identification_fixture_with_evidence(store, "published-copy", &[(Some(MD5_A), Some(10))], route.clone()).await;
         let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
         let file = store.observed(&work).await.unwrap().remove(0);
         let mut planned = candidate(file, PlanGroup {
@@ -3115,7 +3370,7 @@ async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &
         dest.root_id = root.into();
         dest.drive_folder_id = "published".into();
         planned.details.title = Some("Fixture Show".into());
-        planned.catalog_pair = Some(CatalogPair { id: "catalog-row".into(), path: path.clone(), size: Some(10) });
+        planned.catalog_pair = Some(CatalogPair { id: "catalog-first".into(), path: path.clone(), size: Some(10) });
         IdentificationRepository::save(store, &work, vec![planned]).await.unwrap();
         let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
         IdentificationRepository::save(store, &work, vec![]).await.unwrap();
@@ -3200,8 +3455,365 @@ async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &
             assert_eq!(file_effect.intent.snapshot.before.id, "file-1");
             assert_eq!(file_effect.intent.snapshot.survivor.as_ref().unwrap().id, "catalog-copy");
         }
+        // The legacy plan above uses just its saved ExistingPair. A new plan
+        // keeps the same publication decisions and can try every eligible version.
+        harness.exec(
+            "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+             VALUES ('published-ep', {}, 'standard', '1', '1', '2026-01-01T00:00:00Z'),
+                    ('published-ep2', {}, 'standard', '1', '2', '2026-01-01T00:00:00Z')",
+            vec![text(title), text(title)],
+        ).await;
+        harness.exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('catalog-large', {}, {}, 20, '2026-01-01T00:00:00Z'),
+                    ('catalog-double', {}, {}, 30, '2026-01-01T00:00:00Z')",
+            vec![
+                text(title), text(format!("{folder}/Season 01/Large.mkv")),
+                text(title), text(format!("{folder}/Season 01/Double.mkv")),
+            ],
+        ).await;
+        harness.exec(
+            "INSERT INTO file_episode_map (file_id, episode_id)
+             SELECT id, 'published-ep' FROM media_files WHERE title_id = {}",
+            vec![text(title)],
+        ).await;
+        harness.exec(
+            "INSERT INTO file_episode_map (file_id, episode_id) VALUES ('catalog-double', 'published-ep2')",
+            vec![],
+        ).await;
+        let current = store.library_drive_binding(&connected, root).await.unwrap();
+        store.save_library_drive_binding(connected, current, binding(None)).await.unwrap();
+
+        let evidence = [
+            (Some(MD5_A), Some(10)),
+            (Some(MD5_B), Some(10)),
+            (Some(MD5_C), Some(10)),
+            (Some(MD5_A), Some(20)),
+            (Some(MD5_A), Some(30)),
+        ];
+        let batch = identification_fixture_with_evidence(store, "published-versions", &evidence, route.clone()).await;
+        let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
+        let files = store.observed(&work).await.unwrap();
+        let targets: Vec<_> = files.iter().map(|file| CatalogTarget {
+            sequence: file.sequence,
+            title_id: title.into(),
+            season: Some(1),
+            episode_id: Some("published-ep".into()),
+            size: file.size,
+            additional_episode_ids: if file.sequence == 5 {
+                vec!["published-ep2".into()]
+            } else {
+                Vec::new()
+            },
+        }).collect();
+        let mut facts: HashMap<_, _> = store.catalog_targets(&targets).await.unwrap()
+            .into_iter().map(|facts| (facts.sequence, facts)).collect();
+        let archive = facts[&1].archive_pairs.clone();
+        let plans = files.into_iter().map(|file| {
+            let sequence = file.sequence;
+            let facts = facts.remove(&sequence).unwrap();
+            assert!(facts.multiple_files);
+            assert!(facts.pair.is_none());
+            let group = PlanGroup {
+                title_id: Some(title.into()),
+                ..collision_group(&format!("versions-{sequence}"), sequence)
+            };
+            let mut plan = candidate(file, group);
+            plan.details.title = Some("Fixture Show".into());
+            plan.keep_for_catalog_archive(facts.archive_pairs)
+        }).collect();
+        IdentificationRepository::save(store, &work, plans).await.unwrap();
+        let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
+        IdentificationRepository::save(store, &work, vec![]).await.unwrap();
+
+        for sequence in 1..=5 {
+            let group = format!("versions-{sequence}");
+            let rows = IdentificationRepository::items(store, &batch, &group, 0, 10).await.unwrap();
+            assert_eq!(rows[0].decision, PlanDecision::Keep);
+            assert_eq!(rows[0].reason, refusal::EVIDENCE_MISSING);
+            assert!(rows[0].details.destination.is_none());
+            let first = rows[0].details.pair.as_ref().unwrap();
+            assert_eq!(first.media_file_id.as_deref(), Some(match sequence {
+                4 => "catalog-large",
+                5 => "catalog-double",
+                _ => "catalog-first",
+            }));
+        }
+
+        let review = fixture.start(&batch, "versions", now).await;
+        while ReviewRepository::get(store, "owner", &review.id, now)
+            .await.unwrap().review.state == State::Building
+        {
+            assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        }
+        assert_eq!(ReviewRepository::get(store, "owner", &review.id, now)
+            .await.unwrap().review.state, State::Ready);
+        for (sequence, expected) in [
+            (1, Some("catalog-copy")),
+            (2, Some("catalog-neighbor")),
+            (3, None),
+            (4, Some("catalog-large")),
+            (5, Some("catalog-double")),
+        ] {
+            let group = format!("versions-{sequence}");
+            let rows = ReviewRepository::items(store, &review.id, &group, 0, 10).await.unwrap();
+            let row = &rows[0];
+            assert_eq!(row.snapshot.survivor.as_ref().map(|proof| proof.id.as_str()), expected);
+            assert!(row.snapshot.proposed.is_none());
+            if expected.is_some() {
+                assert_eq!(row.action, Action::ArchiveIdentical);
+                assert_eq!(row.reason, None);
+            } else {
+                assert_eq!(row.action, Action::Keep);
+                assert_eq!(row.reason.as_deref(), Some(refusal::PLAN_DIFFERENT_BYTES));
+            }
+        }
+        let selected = ReviewRepository::select(
+            store, "owner", &review.id, 1, Selection::Groups(vec!["versions-2".into()]), true, now,
+        ).await.unwrap();
+        harness.exec(
+            "INSERT INTO ps_drive_write_access
+                 (account_id, revision, credential_revision, enabled_by, enabled_at)
+             VALUES ('catalogue-account', 1, 1, 'owner', {})
+             ON CONFLICT (account_id) DO NOTHING",
+            vec![store.time(now)],
+        ).await;
+        let run = store.seal("owner", &Approval {
+            preview_id: review.id,
+            expected_plan_version: 1,
+            expected_selection_version: selected.selection_version,
+            mode: Mode::Selected,
+            request_id: "catalog-versions-approval".into(),
+        }, &[library.into()], now).await.unwrap();
+        let run = store.copy_page("owner", &run.id, now).await.unwrap();
+        assert_eq!(run.state, RunState::Approved);
+        archive_and_undo_version(store, run, library, now).await;
+
+        harness.exec(
+            "DELETE FROM file_episode_map WHERE file_id = 'catalog-double' AND episode_id = 'published-ep2'",
+            vec![],
+        ).await;
+        let review = fixture.start(&batch, "changed-coverage", now).await;
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        assert!(fixture.worker.step(&fixture.drive).await.unwrap());
+        let rows = ReviewRepository::items(store, &review.id, "versions-5", 0, 10).await.unwrap();
+        assert_eq!(rows[0].action, Action::Keep);
+        assert_eq!(rows[0].reason.as_deref(), Some(refusal::EXEC_CATALOG_SURVIVOR_UNPROVED));
+        assert!(rows[0].snapshot.survivor.is_none());
+
+        assert_archive_pair_does_not_change_publication(store, route, archive).await;
         assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
     }).await.expect("catalog survivor review finishes");
+}
+
+async fn assert_archive_pair_does_not_change_publication(
+    store: &IntakeStore,
+    route: PlanRoute,
+    archive: Option<CatalogArchivePairs>,
+) {
+    assert!(archive.is_some());
+    for (case, archive) in [("without-pair", None), ("with-pair", archive)] {
+        let evidence = [
+            (Some(MD5_A), Some(10)),
+            (Some(MD5_A), Some(11)),
+            (Some(MD5_A), Some(12)),
+            (Some(MD5_B), Some(11)),
+        ];
+        let batch =
+            identification_fixture_with_evidence(store, case, &evidence, route.clone()).await;
+        let work = IdentificationRepository::work(store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        let group = collision_group(case, 1);
+        let plans = store
+            .observed(&work)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|file| {
+                let mut plan = candidate(file, group.clone());
+                let dest = plan.details.destination.as_mut().unwrap();
+                dest.library_id = route.selection.library_id.clone();
+                dest.root_id = route.selection.root_id.clone();
+                dest.drive_id = route.selection.drive_id.clone();
+                dest.drive_folder_id = route.drive_folder_id.clone();
+                plan.alternative = Some(PlanDestination {
+                    name: "Additional.mkv".into(),
+                    ..dest.clone()
+                });
+                if plan.file.sequence == 1 {
+                    plan.keep_for_catalog_archive(archive.clone())
+                } else {
+                    plan
+                }
+            })
+            .collect();
+        store.save(&work, plans).await.unwrap();
+        let work = IdentificationRepository::work(store, &[])
+            .await
+            .unwrap()
+            .unwrap();
+        store.save(&work, vec![]).await.unwrap();
+        let rows = IdentificationRepository::items(store, &batch, case, 0, 10)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].decision, PlanDecision::Keep);
+        assert_eq!(rows[0].reason, refusal::EVIDENCE_MISSING);
+        assert_eq!(rows[0].details.pair.is_some(), archive.is_some());
+        assert_eq!(rows[1].decision, PlanDecision::NewEpisode);
+        assert_eq!(
+            rows[1].details.destination.as_ref().unwrap().name,
+            "Episode 01.mkv"
+        );
+        assert_eq!(rows[2].decision, PlanDecision::Keep);
+        assert_eq!(rows[2].reason, refusal::PLAN_EVIDENCE_CONFLICT);
+        assert_eq!(rows[3].decision, PlanDecision::AdditionalVersion);
+        assert_eq!(
+            rows[3].details.destination.as_ref().unwrap().name,
+            "Additional.mkv"
+        );
+    }
+}
+
+async fn archive_and_undo_version(
+    store: &IntakeStore,
+    run: scryer_application::intake::execution::Run,
+    library: &str,
+    now: DateTime<Utc>,
+) {
+    use scryer_application::intake::execution::{
+        Command, Control, EffectState, Repository, RunState,
+        undo::{UndoRequest, UndoScope},
+        worker::{Change, Next, Receipt},
+    };
+    // The repository fixture supplies successful Drive receipts at the
+    // dispatch boundary, as in the restart/undo journal tests.
+    let libraries = [library.into()];
+    store
+        .control(
+            "owner",
+            &libraries,
+            &Control {
+                id: run.id.clone(),
+                expected_version: run.version,
+                command: Command::Start {
+                    request_id: "archive-selected-version".into(),
+                },
+            },
+            now,
+        )
+        .await
+        .unwrap();
+
+    let mut undo = None;
+    for inverse in [false, true] {
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(pending.effects.len(), 1);
+        let effect = &pending.effects[0];
+        assert!(!effect.intent.create_folder);
+        assert_eq!(effect.intent.snapshot.before.id, "file-2");
+        let mut after = if inverse {
+            let origin = effect.intent.undo_destination.clone().unwrap();
+            assert_eq!(origin.parent_id.as_deref(), Some("entry"));
+            assert_eq!(origin.path, "Fixture 2.mkv");
+            origin
+        } else {
+            assert_eq!(
+                effect.intent.snapshot.survivor.as_ref().unwrap().id,
+                "catalog-neighbor"
+            );
+            let mut moved = effect.intent.snapshot.before.clone();
+            moved.parent_id = Some("discard-season".into());
+            moved.path = effect.intent.snapshot.destination_path.clone().unwrap();
+            moved
+        };
+        let (parent_name, parent_parent_id, version) = if inverse {
+            ("Incoming", "drive-root", "9")
+        } else {
+            ("Season 01", "discard-show", "8")
+        };
+        after.version = Some(version.into());
+        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        let mut receipt = Receipt {
+            armed_at: now,
+            parent_id: after.parent_id.clone().unwrap(),
+            parent_name: parent_name.into(),
+            parent_parent_id: Some(parent_parent_id.into()),
+            earlier_uncertain: false,
+            after: None,
+            folder_id: None,
+        };
+        assert!(
+            store
+                .checkpoint(&prepared, Change::Arm(receipt.clone()))
+                .await
+                .unwrap()
+        );
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        receipt.after = Some(after);
+        assert!(
+            store
+                .checkpoint(
+                    &armed,
+                    Change::Record {
+                        state: EffectState::DriveConfirmed,
+                        reason: None,
+                        receipt: Some(receipt),
+                        next: Next::Advance(now),
+                    }
+                )
+                .await
+                .unwrap()
+        );
+        let exhausted = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(exhausted.effects.is_empty());
+        assert!(
+            store
+                .checkpoint(&exhausted, Change::Close(now))
+                .await
+                .unwrap()
+        );
+
+        if !inverse {
+            let archived = store.get("owner", &run.id).await.unwrap();
+            assert_eq!(archived.state, RunState::Done);
+            let scope = UndoScope {
+                run_id: run.id.clone(),
+                group_id: None,
+            };
+            let preview = store
+                .undo_page("owner", &scope, i64::MAX, 10, true)
+                .await
+                .unwrap();
+            assert_eq!(preview.file_count, Some(1));
+            let run = store
+                .confirm_undo(
+                    "owner",
+                    &libraries,
+                    &UndoRequest {
+                        scope,
+                        expected_version: archived.version,
+                        request_id: "undo-selected-version".into(),
+                    },
+                    now,
+                )
+                .await
+                .unwrap();
+            let queued = store.copy_page("owner", &run.id, now).await.unwrap();
+            assert_eq!(queued.state, RunState::Queued);
+            undo = Some(queued.id);
+        }
+    }
+    let undo = undo.unwrap();
+    assert_eq!(
+        store.get("owner", &undo).await.unwrap().state,
+        RunState::Done
+    );
+    let original = store.effects(&run.id, None, 0, 10).await.unwrap();
+    assert_eq!(original[0].undone_by_run_id.as_deref(), Some(undo.as_str()));
 }
 
 async fn execution_review_archives_with_a_cross_drive_publication(harness: &Harness) {
