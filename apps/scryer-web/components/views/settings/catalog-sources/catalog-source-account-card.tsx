@@ -26,6 +26,8 @@ import {
   EMPTY_ACCOUNT_ADDRESS,
   accountDraftExpiration,
   accountStatus,
+  expirationWithDate,
+  expirationWithTime,
 } from "@/lib/utils/catalog-source-accounts";
 import { catalogSourceReasonText } from "@/lib/utils/catalog-source-error-message";
 import { formatUiDateTime } from "@/lib/utils/date-format";
@@ -90,8 +92,13 @@ export function CatalogSourceAccountCard({
   const [urlShown, setUrlShown] = React.useState(false);
   // A saved account starts as one line, so a source with many stays readable.
   const [editing, setEditing] = React.useState(!row.saved);
+  // A refusal opens it for good: typing the fix must not fold it again.
+  if (row.errorKey && !editing) setEditing(true);
   const open = editing || Boolean(row.errorKey);
   const focusName = React.useRef(false);
+  const focusEdit = React.useRef(false);
+  const editRef = React.useRef<HTMLButtonElement>(null);
+  const dateRef = React.useRef<HTMLInputElement>(null);
   const replaceRef = React.useRef<HTMLButtonElement>(null);
   const focusCredential = React.useRef(false);
   const focusReplace = React.useRef(false);
@@ -110,7 +117,11 @@ export function CatalogSourceAccountCard({
       focusName.current = false;
       document.getElementById(accountNameFieldId(row.key))?.focus();
     }
-  }, [row.kind, row.key, stored, open]);
+    if (focusEdit.current) {
+      focusEdit.current = false;
+      editRef.current?.focus();
+    }
+  }, [row.kind, row.key, row.removing, stored, open]);
 
   const patch = (changes: Partial<CatalogAccountDraft>) =>
     onChange({
@@ -122,11 +133,20 @@ export function CatalogSourceAccountCard({
   const chooseKind = (kind: CatalogAccountKind) => {
     if (kind === row.kind) return;
     setUrlShown(false);
+    // Both addresses stay in the draft; only the chosen kind is sent.
     patch({
-      ...EMPTY_ACCOUNT_ADDRESS,
       kind,
       replacing: Boolean(row.saved?.hasUrl),
     });
+  };
+
+  const noteIncompleteDate = (
+    event: React.SyntheticEvent<HTMLInputElement>,
+  ) => {
+    const incomplete = event.currentTarget.validity.badInput;
+    if (incomplete !== Boolean(row.expiresIncomplete)) {
+      patch({ expiresIncomplete: incomplete });
+    }
   };
 
   const expiration = accountDraftExpiration(row);
@@ -206,7 +226,11 @@ export function CatalogSourceAccountCard({
             type="button"
             variant="outline"
             className={BUTTON_CLASS}
-            onClick={() => patch({ removing: false })}
+            onClick={() => {
+              if (open) focusName.current = true;
+              else focusEdit.current = true;
+              patch({ removing: false });
+            }}
           >
             {t("label.cancel")}
           </Button>
@@ -230,6 +254,7 @@ export function CatalogSourceAccountCard({
             type="button"
             variant="outline"
             className={BUTTON_CLASS}
+            ref={editRef}
             aria-expanded={false}
             aria-describedby={`${prefix}-title`}
             onClick={() => {
@@ -417,23 +442,49 @@ export function CatalogSourceAccountCard({
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Input
                   id={`${prefix}-expires`}
-                  type="datetime-local"
-                  className={`${FIELD_CLASS} max-w-full flex-1 basis-44`}
-                  value={row.expiresLocal}
+                  ref={dateRef}
+                  type="date"
+                  className={`${FIELD_CLASS} max-w-full flex-1 basis-36`}
+                  value={row.expiresLocal.split("T")[0]}
                   aria-describedby={past ? `${prefix}-past` : undefined}
                   onChange={(event) =>
-                    patch({ expiresLocal: event.target.value })
+                    patch({
+                      expiresLocal: expirationWithDate(
+                        row.expiresLocal,
+                        event.target.value,
+                      ),
+                      expiresIncomplete: event.target.validity.badInput,
+                    })
+                  }
+                  onKeyUp={noteIncompleteDate}
+                  onBlur={noteIncompleteDate}
+                />
+                <Input
+                  type="time"
+                  className={`${FIELD_CLASS} w-auto flex-none`}
+                  aria-label={t("script.schedule.time")}
+                  disabled={!row.expiresLocal}
+                  value={row.expiresLocal.split("T")[1] ?? ""}
+                  onChange={(event) =>
+                    patch({
+                      expiresLocal: expirationWithTime(
+                        row.expiresLocal,
+                        event.target.value,
+                      ),
+                    })
                   }
                 />
-                {row.expiresLocal ? (
+                {row.expiresLocal || row.expiresIncomplete ? (
                   <Button
                     type="button"
                     variant="outline"
                     className={BUTTON_CLASS}
                     aria-label={t("catalogSources.accounts.clearExpiration")}
                     onClick={() => {
-                      document.getElementById(`${prefix}-expires`)?.focus();
-                      patch({ expiresLocal: "" });
+                      // The browser keeps a half-typed date until told otherwise.
+                      if (dateRef.current) dateRef.current.value = "";
+                      dateRef.current?.focus();
+                      patch({ expiresLocal: "", expiresIncomplete: false });
                     }}
                   >
                     {t("label.clear")}
@@ -480,14 +531,31 @@ export function CatalogSourceAccountCard({
               />
               {t("label.enabled")}
             </Label>
-            <Button
-              type="button"
-              variant="outline"
-              className={BUTTON_CLASS}
-              onClick={onRemove}
-            >
-              {t("label.remove")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {row.saved && !row.errorKey ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={BUTTON_CLASS}
+                  aria-expanded
+                  aria-describedby={`${prefix}-title`}
+                  onClick={() => {
+                    focusEdit.current = true;
+                    setEditing(false);
+                  }}
+                >
+                  {t("label.close")}
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                className={BUTTON_CLASS}
+                onClick={onRemove}
+              >
+                {t("label.remove")}
+              </Button>
+            </div>
           </div>
         </>
       )}

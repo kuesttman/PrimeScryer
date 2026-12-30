@@ -203,3 +203,31 @@ test("a refused authentication check lets the same account be saved after confir
   );
   assert.equal(retried.editor.accounts[0].saved?.id, "saved-1");
 });
+
+test("a coded refusal can be sent again; an internal error stays unconfirmed", async () => {
+  const source = newSource();
+  const draft = { ...source.draft, id: "source" };
+  const editor = { draft, baseline: draft, accounts: [source.accounts[0]] };
+  for (const [code, uncertain] of [
+    ["TEMPORARY_UNAVAILABLE", undefined],
+    ["RATE_LIMITED", undefined],
+    ["INTERNAL_ERROR", true],
+  ] as const) {
+    const refused = await saveCatalogSourceEditor(
+      mockClient(() => ({
+        error: new CombinedError({
+          graphQLErrors: [{ message: "Refused", extensions: { code } }],
+        }),
+      })),
+      editor,
+    );
+    assert.equal(refused.editor.accounts[0].uncertain, uncertain, code);
+    assert.equal(
+      refused.editor.accounts[0].errorKey,
+      uncertain
+        ? "catalogSources.accounts.unconfirmed"
+        : "catalogSources.accounts.saveError",
+      code,
+    );
+  }
+});

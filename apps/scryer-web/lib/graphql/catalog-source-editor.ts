@@ -1,4 +1,4 @@
-import type { Client } from "urql";
+import type { Client, CombinedError } from "urql";
 
 import {
   type AccountWriteResult,
@@ -61,6 +61,21 @@ function refusalKey(error: unknown): string | null {
   return (
     catalogSourceRefusalKey(error) ??
     (isMfaStepUpRequiredError(error) ? "error.mfaStepUpRequired" : null)
+  );
+}
+
+// A coded refusal is the server's own answer: nothing was written. Only an
+// internal error leaves that open, because it can follow the write.
+function refusedByServer(error: CombinedError | undefined): boolean {
+  return Boolean(
+    error &&
+    !error.networkError &&
+    error.graphQLErrors.length > 0 &&
+    error.graphQLErrors.every(
+      ({ extensions }) =>
+        typeof extensions?.code === "string" &&
+        extensions.code !== "INTERNAL_ERROR",
+    ),
   );
 }
 
@@ -225,8 +240,8 @@ export async function saveCatalogSourceEditor(
         }
         const refusal = refusalKey(result?.error);
         // A write whose response was lost may already have added the account.
-        return refusal
-          ? { kind: "failed", errorKey: refusal }
+        return refusal || refusedByServer(result?.error)
+          ? { kind: "failed", errorKey: refusal ?? ACCOUNT_SAVE_ERROR }
           : { kind: "failed", errorKey: UNCONFIRMED, uncertain: true };
       },
     );

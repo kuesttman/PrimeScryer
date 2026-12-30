@@ -8,6 +8,8 @@ import {
   accountSummary,
   addAccountDraft,
   draftFromAccount,
+  expirationWithDate,
+  expirationWithTime,
   localExpirationToUtc,
   newAccountDraft,
   saveAccountChanges,
@@ -255,4 +257,54 @@ test("only an untouched new account counts as blank", () => {
       Object.keys(changes)[0],
     );
   }
+});
+
+test("a date alone lasts until the end of that day and keeps a chosen time", () => {
+  assert.equal(expirationWithDate("", "2027-02-15"), "2027-02-15T23:59");
+  assert.equal(
+    expirationWithDate("2027-02-15T08:30", "2027-03-01"),
+    "2027-03-01T08:30",
+  );
+  assert.equal(expirationWithDate("2027-02-15T08:30", ""), "");
+  assert.equal(
+    expirationWithTime("2027-02-15T23:59", "08:30"),
+    "2027-02-15T08:30",
+  );
+  assert.equal(expirationWithTime("2027-02-15T23:59", ""), "2027-02-15T23:59");
+  assert.equal(expirationWithTime("", "08:30"), "");
+});
+
+test("a half-typed expiration is refused instead of being saved as no expiration", () => {
+  const typed = { ...draft("a"), expiresLocal: "", expiresIncomplete: true };
+  const stored = {
+    ...draftFromAccount(saved),
+    expiresLocal: "",
+    expiresIncomplete: true,
+  };
+  for (const row of [typed, stored]) {
+    assert.deepEqual(accountChange(row), {
+      kind: "invalid",
+      errorKey: "catalogSources.accounts.invalidExpiration",
+    });
+  }
+  assert.equal(
+    accountDraftBlank({
+      ...newAccountDraft("n", "N"),
+      expiresIncomplete: true,
+    }),
+    false,
+  );
+});
+
+test("a write that breaks keeps the accounts already saved and is not replayed", async () => {
+  const result = await saveAccountChanges(
+    [draft("a"), draft("b")],
+    async (row) => {
+      if (row.key === "b") throw new Error("broken");
+      return { kind: "saved", account: { ...saved, id: "saved-a" } };
+    },
+  );
+  assert.equal(result.changed, true);
+  assert.equal(result.rows[0].saved?.id, "saved-a");
+  assert.equal(result.rows[1].uncertain, true);
 });

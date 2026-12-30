@@ -36,6 +36,8 @@ export type CatalogAccountDraft = {
   username: string;
   password: string;
   expiresLocal: string;
+  /** The date field holds something the browser cannot read as a date. */
+  expiresIncomplete?: boolean;
   connections: string;
   enabled: boolean;
   replacing: boolean;
@@ -77,6 +79,7 @@ export function newAccountDraft(
 export function accountDraftBlank(row: CatalogAccountDraft): boolean {
   return (
     !row.saved &&
+    !row.expiresIncomplete &&
     row.enabled &&
     row.connections === "1" &&
     ![
@@ -135,7 +138,18 @@ export function localExpirationToUtc(local: string): string | null | undefined {
   return utc && utcToLocalExpiration(utc) === local ? utc : undefined;
 }
 
+/** A date alone means the account is good until the end of that day. */
+export function expirationWithDate(current: string, date: string): string {
+  return date ? `${date}T${current.split("T")[1] || "23:59"}` : "";
+}
+
+export function expirationWithTime(current: string, time: string): string {
+  const date = current.split("T")[0];
+  return date && time ? `${date}T${time}` : current;
+}
+
 export function accountDraftExpiration(row: CatalogAccountDraft) {
+  if (row.expiresIncomplete) return undefined;
   const saved = row.saved?.expiresAt ?? null;
   return row.expiresLocal === utcToLocalExpiration(saved)
     ? saved
@@ -313,7 +327,12 @@ export async function saveAccountChanges(
             errorKey: change.errorKey,
             uncertain: false,
           }
-        : await write(row, change);
+        : // The server may have finished a write that broke here on its way back.
+          await write(row, change).catch(() => ({
+            kind: "failed" as const,
+            errorKey: "catalogSources.accounts.unconfirmed",
+            uncertain: true,
+          }));
     if (result.kind === "stop") break;
     if (result.kind === "failed") {
       results[index] = {
