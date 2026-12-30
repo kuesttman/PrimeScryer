@@ -3710,6 +3710,154 @@ async fn assert_approval_pass_is_idle(
     }
 }
 
+on_both_engines_with_catalog!(archive_totals_cover_selection_and_whole_journal);
+
+async fn archive_totals_cover_selection_and_whole_journal(harness: &Harness) {
+    use scryer_application::intake::execution::{EffectState, Repository};
+    use scryer_application::intake::execution_review::ReviewRepository;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let review = ready_approval_review(&fixture, "archive-totals", now).await;
+        harness.exec(
+            "INSERT INTO ps_intake_exec_groups
+                (review_id, group_id, sequence, source_version, label, selected, has_action, blocked)
+             VALUES ({}, 'excluded', 1000, 1, 'Excluded', 1, 1, 1)",
+            vec![text(&review.id)],
+        ).await;
+        harness.exec(
+            "INSERT INTO ps_intake_exec_items (review_id, group_id, sequence, action, snapshot)
+             VALUES ({}, 'excluded', 1000, 'ARCHIVE_IDENTICAL', {})",
+            vec![text(&review.id), text(r#"{"before":{"size":999}}"#)],
+        ).await;
+        let read = |version| store.selection_totals(&review.id, version, true);
+        let empty = read(review.selection_version).await.unwrap().unwrap();
+        assert_eq!((empty.file_count, empty.total_bytes), (0, Some(0)));
+        let selected = store
+            .select("owner", &review.id, review.selection_version, Selection::AllEligible, true, now)
+            .await
+            .unwrap();
+        let totals = read(selected.selection_version).await.unwrap().unwrap();
+        assert_eq!((totals.file_count, totals.total_bytes), (401, Some(4010)));
+        assert!(read(review.selection_version).await.unwrap().is_none());
+
+        for id in ["whole-a", "whole-b", "other"] {
+            harness.exec(
+                "INSERT INTO ps_intake_exec_runs
+                    (id, owner_id, batch_id, request_id, request_body, library_ids, binding, state, created_at)
+                 VALUES ({}, 'owner', 'batch', {}, '', '[]', '', 'DONE', {})",
+                vec![text(id), text(id), store.time(now)],
+            ).await;
+        }
+        for (id, sequence, file, state, size) in [
+            ("whole-a", 1, "a", "DRIVE_CONFIRMED", Some(3_000_000_000_i64)),
+            ("whole-a", 2, "b", "PENDING", Some(5)),
+            ("whole-a", 3, ":folder:parent", "DRIVE_CONFIRMED", None),
+            ("whole-b", 1, "c", "SKIPPED", None),
+            ("other", 1, "d", "DIVERGED", Some(100)),
+        ] {
+            harness.exec(
+                "INSERT INTO ps_intake_exec_effects
+                    (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
+                 VALUES ({}, {}, 'group', 'drive', {}, {}, {})",
+                vec![text(id), SqlArg::I64(sequence), text(file), text(state),
+                    text(serde_json::json!({ "snapshot": { "before": { "size": size } } }).to_string())],
+            ).await;
+        }
+        let results = store.progress(&["whole-a", "whole-b"], true).await.unwrap();
+        assert_eq!(results.len(), 2);
+        let first = &results["whole-a"];
+        assert_eq!(first.counts, [(EffectState::DriveConfirmed, 2), (EffectState::Pending, 1)]);
+        assert_eq!(first.total_bytes, Some(3_000_000_005));
+        assert_eq!(first.confirmed_bytes, Some(3_000_000_000));
+        let second = &results["whole-b"];
+        assert_eq!(second.counts, [(EffectState::Skipped, 1)]);
+        assert_eq!(second.total_bytes, None);
+        let counts_only = store.progress(&["whole-a"], false).await.unwrap();
+        assert_eq!(counts_only["whole-a"].counts, first.counts);
+        assert_eq!(counts_only["whole-a"].total_bytes, None);
+        assert_eq!(counts_only["whole-a"].confirmed_bytes, None);
+        harness.exec(
+            "UPDATE ps_intake_exec_runs SET undo_expired = 1 WHERE id = 'whole-a'",
+            vec![],
+        ).await;
+        assert!(!store.progress(&["whole-a"], false).await.unwrap().contains_key("whole-a"));
+
+        explain_archive_totals(&harness.datastore, &review.id).await;
+    })
+    .await
+    .expect("archive totals fixture finishes");
+}
+
+async fn explain_archive_totals(datastore: &StoreDatastore, review_id: &str) {
+    use super::super::{archive_scope, execution, execution_review};
+
+    let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
+        let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
+        for setting in [
+            "SET LOCAL enable_seqscan = off",
+            "SET LOCAL enable_bitmapscan = off",
+            "SET LOCAL enable_sort = off",
+        ] {
+            SqlRuntime::execute(SqlExec::Tx(&mut tx), setting, &[])
+                .await
+                .unwrap();
+        }
+        Some(tx)
+    } else {
+        None
+    };
+    let postgres = tx.is_some();
+    for (sql, args, indexes) in [
+        (
+            execution_review::selection_totals_sql(postgres, true),
+            vec![text(review_id), SqlArg::I64(2)],
+            &[
+                "ps_intake_exec_groups_selection",
+                "ps_intake_exec_items_archive_selection",
+            ][..],
+        ),
+        (
+            execution::progress_sql(postgres, 2, true),
+            vec![text("whole-a"), text("whole-b")],
+            &["ps_intake_exec_effects_work"][..],
+        ),
+        (
+            archive_scope::binding_summary_sql(),
+            vec![
+                text("scope"),
+                text("account"),
+                SqlArg::I64(1),
+                text("drive"),
+            ],
+            &["ps_intake_library_drive_bindings", "media_files"][..],
+        ),
+    ] {
+        let (exec, prefix, column) = if let Some(tx) = tx.as_mut() {
+            (SqlExec::Tx(tx), "EXPLAIN", "QUERY PLAN")
+        } else {
+            (datastore.read_exec(), "EXPLAIN QUERY PLAN", "detail")
+        };
+        let plan = SqlRuntime::fetch_all(exec, &format!("{prefix} {sql}"), &args)
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text(column).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        for index in indexes {
+            assert!(plan.contains(index), "{index}\n{plan}");
+        }
+        assert!(!plan.contains("SCAN ps_intake_exec_effects"), "{plan}");
+        assert!(
+            !plan.contains("Seq Scan on ps_intake_exec_effects"),
+            "{plan}"
+        );
+    }
+}
+
 async fn explain_execution_journal(datastore: &StoreDatastore) {
     let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
         let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
@@ -3832,7 +3980,9 @@ async fn archive_discard_path_expires_reviews_and_rejects_stale_writes(harness: 
 }
 
 async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harness: &Harness) {
-    use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
+    use scryer_application::intake::archive_scope::{
+        ArchiveRepository, LibraryDriveProof, ProvenFolder,
+    };
     use scryer_application::intake::execution::{Approval, Mode, Repository, RunState};
     use scryer_application::intake::execution_review::ReviewRepository;
 
@@ -3876,6 +4026,9 @@ async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harne
             .await
             .unwrap();
         assert_eq!((root.version, root.verified), (0, false));
+        let initial = store.binding_summary(&connection).await.unwrap();
+        assert_eq!(initial.pending, 1);
+        assert_eq!(initial.total, initial.ready + 1);
 
         let missing = ready_approval_review(&fixture, "missing-library-binding", now).await;
         let missing = ReviewRepository::get(store, "owner", &missing.id, now)
@@ -3901,6 +4054,39 @@ async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harne
             .await
             .unwrap();
         assert_eq!((saved.version, saved.verified), (1, true));
+        assert_eq!(saved.matched_sample_count, Some(0));
+        let summary = store.binding_summary(&connection).await.unwrap();
+        assert_eq!(
+            (summary.total, summary.ready, summary.pending),
+            (initial.total, initial.total, 0)
+        );
+        insert_root("scope-proof", "/fixtures/proof-count").await;
+        let proof_root = store
+            .library_drive_binding(&connection, "scope-proof")
+            .await
+            .unwrap();
+        let proved = store
+            .save_library_drive_binding(
+                connection.clone(),
+                proof_root,
+                LibraryDriveProof::Folder(ProvenFolder {
+                    id: "proof-folder".into(),
+                    ancestry: "fixture-ancestry".into(),
+                    sparse_count: None,
+                    matched_sample_count: Some(2),
+                }),
+            )
+            .await
+            .unwrap();
+        assert_eq!(proved.matched_sample_count, Some(2));
+        let reread = store
+            .library_drive_binding(&connection, "scope-proof")
+            .await
+            .unwrap();
+        assert_eq!(reread.matched_sample_count, Some(2));
+        harness
+            .exec("DELETE FROM library_roots WHERE id = 'scope-proof'", vec![])
+            .await;
         let conflict = store
             .save_library_drive_binding(connection.clone(), root, LibraryDriveProof::OutsideDrive)
             .await
@@ -4088,6 +4274,7 @@ async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harn
         let proof = |count| LibraryDriveProof::Folder(ProvenFolder {
             id: "protected-folder".into(), ancestry: "fixture-ancestry".into(),
             sparse_count: Some(count),
+            matched_sample_count: None,
         });
         let empty = store.save_library_drive_binding(drive.clone(), root, proof(0)).await.unwrap();
         assert!(empty.verified);
@@ -4103,6 +4290,8 @@ async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harn
         ).await;
         let stale = store.library_drive_binding(&drive, "sample-root").await.unwrap();
         assert!(!stale.verified);
+        let summary = store.binding_summary(&drive).await.unwrap();
+        assert_eq!(summary.ready, 0);
         let singleton = store.save_library_drive_binding(drive.clone(), stale, proof(1)).await.unwrap();
         assert_eq!(singleton.sparse_count, Some(1));
         assert!(singleton.verified);
@@ -4349,7 +4538,7 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         assert_eq!(work.binding.write_revision, Some(2));
         assert_eq!(work.binding.undo_discard.as_deref(), Some("Downloads/Descartados"));
         let current = work.binding.context.unwrap();
-        assert!(store.binding_current(&current).await.unwrap());
+        assert!(scryer_application::intake::execution_review::ReviewRepository::binding_current(store, &current).await.unwrap());
         assert_eq!(current.archive_scope.unwrap().discard, new_discard);
         let effects = restarted.effects(&queued.id, None, 0, 3).await.unwrap();
         assert_eq!(effects.len(), 2);

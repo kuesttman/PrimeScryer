@@ -2,10 +2,12 @@ mod dispatch;
 mod folders;
 mod undo;
 
+use std::collections::HashMap;
+
 use chrono::{SubsecRound, TimeDelta};
 use scryer_application::intake::execution::worker::{Binding, Change, Work};
 use scryer_application::intake::execution::{
-    Approval, Control, Effect, EffectState, Intent, Mode, Repository, Run, RunState,
+    Approval, Control, Effect, EffectState, Intent, Mode, Progress, Repository, Run, RunState,
     approval_event, check_access,
 };
 use scryer_application::intake::execution_review::State;
@@ -35,6 +37,35 @@ pub(super) struct CopyWork {
     version: i64,
     attempts: i64,
     pub(super) due: DateTime<Utc>,
+}
+
+pub(super) fn progress_sql(postgres: bool, ids: usize, with_bytes: bool) -> String {
+    let binds = vec!["{}"; ids].join(", ");
+    let bytes = if with_bytes {
+        let file = "substr(drive_file_id, 1, 8) <> ':folder:'";
+        let size = if postgres {
+            "CAST(CAST(intent AS JSONB) -> 'snapshot' -> 'before' ->> 'size' AS BIGINT)"
+        } else {
+            "CAST(json_extract(intent, '$.snapshot.before.size') AS BIGINT)"
+        };
+        format!(
+            "CASE WHEN COUNT(CASE WHEN {file} THEN 1 END)
+            = COUNT(CASE WHEN {file} THEN {size} END)
+            THEN CAST(COALESCE(SUM(CASE WHEN {file} THEN {size} END), 0) AS BIGINT) END"
+        )
+    } else {
+        "CAST(NULL AS BIGINT)".into()
+    };
+    format!(
+        "SELECT grouped.run_id, grouped.state, grouped.total, grouped.bytes
+        FROM (
+            SELECT run_id, state, COUNT(*) AS total, {bytes} AS bytes
+            FROM ps_intake_exec_effects
+            WHERE run_id IN ({binds})
+            GROUP BY run_id, state ORDER BY run_id, state
+        ) AS grouped
+        JOIN ps_intake_exec_runs r ON r.id = grouped.run_id AND r.undo_expired = 0"
+    )
 }
 
 struct CopySchedule {
@@ -594,6 +625,49 @@ impl Repository for IntakeStore {
             .iter()
             .map(run)
             .collect()
+    }
+
+    async fn progress(
+        &self,
+        ids: &[&str],
+        with_bytes: bool,
+    ) -> AppResult<HashMap<String, Progress>> {
+        if ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let sql = progress_sql(
+            matches!(self.datastore, StoreDatastore::Postgres { .. }),
+            ids.len(),
+            with_bytes,
+        );
+        let args = ids.iter().map(|id| text(*id)).collect::<Vec<_>>();
+        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+        let mut results = HashMap::new();
+        for row in rows {
+            let progress = results
+                .entry(row.text("run_id")?)
+                .or_insert_with(|| Progress {
+                    counts: Vec::new(),
+                    total_bytes: with_bytes.then_some(0),
+                    confirmed_bytes: with_bytes.then_some(0),
+                });
+            let state = EffectState::parse(&row.text("state")?)?;
+            let bytes = row.opt_i64("bytes")?;
+            progress.counts.push((state, row.i64("total")?));
+            progress.total_bytes = progress
+                .total_bytes
+                .zip(bytes)
+                .and_then(|(total, bytes)| total.checked_add(bytes));
+            if state == EffectState::DriveConfirmed {
+                progress.confirmed_bytes = bytes;
+            }
+        }
+        for progress in results.values_mut() {
+            progress
+                .counts
+                .sort_unstable_by_key(|(state, _)| state.token());
+        }
+        Ok(results)
     }
 
     async fn effects(

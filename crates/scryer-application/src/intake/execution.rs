@@ -1,5 +1,6 @@
 //! Exact approval, execution control and bounded journal reads.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -165,6 +166,17 @@ impl EffectState {
     }
 }
 
+/// Sizes and state counts over the complete journal of an execution.
+#[derive(Debug)]
+pub struct Progress {
+    /// Number of journaled effects in each state present in the execution.
+    pub counts: Vec<(EffectState, i64)>,
+    /// Total bytes of journaled files, excluding folder creation.
+    pub total_bytes: Option<i64>,
+    /// Total bytes of files whose moves Drive has confirmed.
+    pub confirmed_bytes: Option<i64>,
+}
+
 #[derive(Debug)]
 pub struct Effect {
     pub sequence: i64,
@@ -213,6 +225,13 @@ pub trait Repository: Send + Sync {
         after: Option<&str>,
         limit: u32,
     ) -> AppResult<Vec<Run>>;
+
+    /// Reads whole-journal progress for one bounded page of authorized run IDs.
+    async fn progress(
+        &self,
+        ids: &[&str],
+        with_bytes: bool,
+    ) -> AppResult<HashMap<String, Progress>>;
 
     async fn effects(
         &self,
@@ -345,6 +364,22 @@ impl Execution {
         items.truncate(first as usize);
         let next_cursor = items.last().filter(|_| more).map(|run| run.id.clone());
         Ok(InventoryList { items, next_cursor })
+    }
+
+    /// Reads progress for the authorized runs returned by a detail or history request.
+    pub async fn progress(
+        &self,
+        runs: &[Run],
+        with_bytes: bool,
+    ) -> AppResult<HashMap<String, Progress>> {
+        let ids = runs
+            .iter()
+            .filter(|run| {
+                !run.undo_expired && !matches!(run.state, RunState::Copying | RunState::Interrupted)
+            })
+            .map(|run| run.id.as_str())
+            .collect::<Vec<_>>();
+        self.store.progress(&ids, with_bytes).await
     }
 
     pub async fn effects(

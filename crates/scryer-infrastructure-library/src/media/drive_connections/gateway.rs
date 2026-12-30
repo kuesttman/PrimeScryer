@@ -540,7 +540,7 @@ impl DriveGateway for GoogleDriveGateway {
         } else {
             authorization.connect(response.expose(), state).await
         };
-        #[cfg(not(test))]
+        #[cfg(not(any(test, feature = "test-drive-endpoints")))]
         let connected = authorization.connect(response.expose(), state).await;
         let (email, key_id, secret) = connected.map_err(code)?.into_parts();
         Ok(ParsedKey {

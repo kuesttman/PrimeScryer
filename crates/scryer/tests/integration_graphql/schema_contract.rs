@@ -2530,6 +2530,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // File tags add three payloads and FileTagOrigin: 1406->1410.
     assert!(public_type_names.contains(&"IntakeUndoPreviewPayload"));
     assert!(public_type_names.contains(&"IntakeUndoEffectPayload"));
+    for name in [
+        "IntakeExecutionSelectionTotalsPayload",
+        "IntakeExecutionEffectCountPayload",
+        "IntakeExecutionProgressPayload",
+        "IntakeLibraryDriveBindingSummaryPayload",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
         // The episode merge adds seven objects and two inputs: 1410->1419.
@@ -2553,7 +2561,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake library bindings add two objects and one enum: 1527->1530.
         // The versioned archive path adds one object: 1530->1531.
         // The undo preview and its effects add two objects: 1531->1533.
-        1533,
+        // Intake review, journal and drive totals add four objects: 1533->1537.
+        1537,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2744,7 +2753,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The connection test payload adds one: 803->804.
     // Drive diagnostics add two payloads: 804->806.
     // The execution review adds seven payloads: 806->813.
-    assert_eq!(kind_count("OBJECT"), 823);
+    assert_eq!(kind_count("OBJECT"), 827);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

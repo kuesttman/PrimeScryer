@@ -6,28 +6,49 @@ use scryer_application::drive_connections::refusal as drive_refusal;
 use scryer_application::intake::InventorySource;
 use scryer_application::intake::archive_scope::{
     ArchiveDrive, ArchiveRepository, ArchiveScope, CatalogPathMatch, CatalogSample, DiscardPath,
-    LibraryDriveBinding, LibraryDriveProof,
+    LibraryDriveBinding, LibraryDriveBindingSummary, LibraryDriveProof,
 };
 
 use scryer_application::intake::execution_review::Proof;
 
 use super::*;
 
-const ROOT_COLUMNS: &str = "r.id, r.library_id, r.path,
-    b.version, b.folder_id, b.verified, b.scope_id, b.account_id, b.credential_revision,
-    b.root_revision, b.proof_id, b.folder_proof, b.sparse_file_count,
-    CASE WHEN b.sparse_file_count IS NOT NULL THEN (
-        SELECT COUNT(*) FROM (
-            SELECT 1 FROM media_files m
-            WHERE m.file_path >= rtrim(r.path, '/') || '/'
-              AND m.file_path < rtrim(r.path, '/') || '0'
-            LIMIT 2
-        ) AS bounded_sparse_sample
-    ) ELSE NULL END AS live_sparse_file_count,
-    CASE WHEN b.outside_file_path IS NULL OR EXISTS (
+const LIVE_SPARSE_COUNT: &str = "(
+    SELECT COUNT(*) FROM (
         SELECT 1 FROM media_files m
-        WHERE m.file_path = b.outside_file_path AND m.size_bytes = b.outside_file_size
-    ) THEN 1 ELSE 0 END AS outside_file_current";
+        WHERE m.file_path >= rtrim(r.path, '/') || '/'
+          AND m.file_path < rtrim(r.path, '/') || '0'
+        LIMIT 2
+    ) AS bounded_sparse_sample
+)";
+const OUTSIDE_FILE_CURRENT: &str = "(b.outside_file_path IS NULL OR EXISTS (
+    SELECT 1 FROM media_files m
+    WHERE m.file_path = b.outside_file_path AND m.size_bytes = b.outside_file_size
+))";
+
+fn root_columns() -> String {
+    format!(
+        "r.id, r.library_id, r.path,
+        b.version, b.folder_id, b.verified, b.scope_id, b.account_id, b.credential_revision,
+        b.root_revision, b.proof_id, b.folder_proof, b.sparse_file_count, b.matched_sample_count,
+        CASE WHEN b.sparse_file_count IS NOT NULL THEN {LIVE_SPARSE_COUNT}
+             ELSE NULL END AS live_sparse_file_count,
+        CASE WHEN {OUTSIDE_FILE_CURRENT} THEN 1 ELSE 0 END AS outside_file_current"
+    )
+}
+
+pub(super) fn binding_summary_sql() -> String {
+    // The root identity is written together with its fingerprint. Compare the
+    // identity directly so SQL can evaluate the same evidence as binding().
+    format!("SELECT COUNT(*) AS total, COUNT(CASE
+        WHEN b.verified = 1 AND b.scope_id = {{}} AND b.account_id = {{}}
+         AND b.credential_revision = {{}} AND b.root_library_id = r.library_id AND b.root_path = r.path
+         AND CASE WHEN b.sparse_file_count IS NOT NULL
+                  THEN b.sparse_file_count = {LIVE_SPARSE_COUNT} AND {OUTSIDE_FILE_CURRENT}
+                  ELSE 1 = 1 END
+        THEN 1 END) AS ready {ROOTS}")
+}
+
 const ROOTS: &str = "FROM library_roots r LEFT JOIN ps_intake_library_drive_bindings b
     ON b.drive_id = {} AND b.root_id = r.id";
 
@@ -102,6 +123,11 @@ fn binding(drive: &ArchiveDrive, row: &SqlRow) -> AppResult<LibraryDriveBinding>
         version: row.opt_i64("version")?.unwrap_or_default(),
         verified,
         sparse_count,
+        matched_sample_count: if verified {
+            row.opt_i64("matched_sample_count")?
+        } else {
+            None
+        },
     })
 }
 
@@ -113,7 +139,10 @@ async fn page(
 ) -> AppResult<Vec<SqlRow>> {
     SqlRuntime::fetch_all(
         exec,
-        &format!("SELECT {ROOT_COLUMNS} {ROOTS} WHERE r.id > {{}} ORDER BY r.id LIMIT {{}}"),
+        &format!(
+            "SELECT {} {ROOTS} WHERE r.id > {{}} ORDER BY r.id LIMIT {{}}",
+            root_columns()
+        ),
         &[
             text(&drive.inventory.source.drive_id),
             text(after),
@@ -184,7 +213,7 @@ async fn one(
 ) -> AppResult<LibraryDriveBinding> {
     let row = SqlRuntime::fetch_optional(
         exec,
-        &format!("SELECT {ROOT_COLUMNS} {ROOTS} WHERE r.id = {{}}"),
+        &format!("SELECT {} {ROOTS} WHERE r.id = {{}}", root_columns()),
         &[text(&drive.inventory.source.drive_id), text(root)],
     )
     .await?
@@ -252,6 +281,28 @@ impl ArchiveRepository for IntakeStore {
             .collect()
     }
 
+    async fn binding_summary(&self, drive: &ArchiveDrive) -> AppResult<LibraryDriveBindingSummary> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &binding_summary_sql(),
+            &[
+                text(&drive.scope_id),
+                text(&drive.inventory.account_id),
+                SqlArg::I64(drive.inventory.credential_revision),
+                text(&drive.inventory.source.drive_id),
+            ],
+        )
+        .await?
+        .ok_or_else(|| AppError::Repository("missing intake binding counts".into()))?;
+        let total = row.i64("total")?;
+        let ready = row.i64("ready")?;
+        Ok(LibraryDriveBindingSummary {
+            total,
+            ready,
+            pending: total - ready,
+        })
+    }
+
     async fn library_drive_binding(
         &self,
         drive: &ArchiveDrive,
@@ -293,39 +344,42 @@ impl ArchiveRepository for IntakeStore {
                 if current.root_revision != root.root_revision {
                     return Err(refusal(refusal::EXEC_REVIEW_STALE));
                 }
-                let (folder_id, ancestry, sparse_count, outside_path, outside_size) = match proof {
-                    LibraryDriveProof::Folder(folder) => (Some(folder.id), Some(folder.ancestry), folder.sparse_count, None, None),
-                    LibraryDriveProof::OutsideDrive => (None, None, None, None, None),
-                    LibraryDriveProof::EmptyOutsideDrive => (None, None, Some(0), None, None),
+                let (folder_id, ancestry, sparse_count, outside_path, outside_size, matched_sample_count) = match proof {
+                    LibraryDriveProof::Folder(folder) => (Some(folder.id), Some(folder.ancestry), folder.sparse_count, None, None, folder.matched_sample_count),
+                    LibraryDriveProof::OutsideDrive => (None, None, None, None, None, Some(0)),
+                    LibraryDriveProof::EmptyOutsideDrive => (None, None, Some(0), None, None, Some(0)),
                     LibraryDriveProof::SingleFileOutsideDrive(file) => {
                         let size = i64::try_from(file.size).map_err(|_| refusal(refusal::EXEC_REVIEW_STALE))?;
                         let path = format!("{}/{}", current.path.trim_end_matches('/'), file.path);
-                        (None, None, Some(1), Some(path), Some(size))
+                        (None, None, Some(1), Some(path), Some(size), Some(0))
                     }
                 };
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "INSERT INTO ps_intake_library_drive_bindings
-                     (drive_id, root_id, root_revision, account_id, credential_revision, scope_id,
-                      proof_id, folder_id, folder_proof, sparse_file_count, outside_file_path,
-                      outside_file_size, verified)
-                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1)
+                     (drive_id, root_id, root_revision, root_library_id, root_path,
+                      account_id, credential_revision, scope_id, proof_id, folder_id, folder_proof,
+                      sparse_file_count, outside_file_path, outside_file_size, matched_sample_count, verified)
+                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1)
                      ON CONFLICT (drive_id, root_id) DO UPDATE SET
                         version = ps_intake_library_drive_bindings.version + 1,
-                        root_revision = excluded.root_revision, account_id = excluded.account_id,
+                        root_revision = excluded.root_revision, root_library_id = excluded.root_library_id,
+                        root_path = excluded.root_path, account_id = excluded.account_id,
                         credential_revision = excluded.credential_revision, scope_id = excluded.scope_id,
                         proof_id = excluded.proof_id, folder_id = excluded.folder_id,
                         folder_proof = excluded.folder_proof,
                         sparse_file_count = excluded.sparse_file_count,
                         outside_file_path = excluded.outside_file_path,
-                        outside_file_size = excluded.outside_file_size, verified = 1",
+                        outside_file_size = excluded.outside_file_size,
+                        matched_sample_count = excluded.matched_sample_count, verified = 1",
                     &[
                         text(id), text(&root.root_id), text(&root.root_revision),
-                        text(&drive.inventory.account_id), SqlArg::I64(drive.inventory.credential_revision),
+                        text(&current.library_id), text(&current.path), text(&drive.inventory.account_id), SqlArg::I64(drive.inventory.credential_revision),
                         text(&drive.scope_id), text(uuid::Uuid::new_v4().to_string()),
                         SqlArg::OptText(folder_id), SqlArg::OptText(ancestry),
                         SqlArg::OptI64(sparse_count),
                         SqlArg::OptText(outside_path), SqlArg::OptI64(outside_size),
+                        SqlArg::OptI64(matched_sample_count),
                     ],
                 )
                 .await?;

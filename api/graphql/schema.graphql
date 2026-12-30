@@ -13649,6 +13649,20 @@ type IntakeExecutionCountPayload {
 }
 
 """
+Number of journaled effects in one state.
+"""
+type IntakeExecutionEffectCountPayload {
+	"""
+	The journal state counted.
+	"""
+	state: IntakeExecutionEffectState!
+	"""
+	Number of effects in this state across the execution.
+	"""
+	count: Long!
+}
+
+"""
 One archival effect in the durable approval journal.
 """
 type IntakeExecutionEffectPayload {
@@ -13942,6 +13956,10 @@ type IntakeExecutionPayload {
 	When the approval was first recorded, as an RFC 3339 instant.
 	"""
 	createdAt: String!
+	"""
+	Counts and sizes for the whole journal, once recorded and while retained.
+	"""
+	progress: IntakeExecutionProgressPayload
 }
 
 """
@@ -13980,6 +13998,28 @@ type IntakeExecutionPreviewPayload {
 	When the review expires, as an RFC 3339 instant.
 	"""
 	expiresAt: String!
+	"""
+	Selected archival files and their size for this selection version, when available.
+	"""
+	selectionTotals: IntakeExecutionSelectionTotalsPayload
+}
+
+"""
+Progress over the entire journal of an execution.
+"""
+type IntakeExecutionProgressPayload {
+	"""
+	Counts for the states present in the entire journal, including folder actions.
+	"""
+	counts: [IntakeExecutionEffectCountPayload!]!
+	"""
+	Bytes of all journaled files, excluding folders, or null if any size is unavailable.
+	"""
+	totalBytes: Long
+	"""
+	Bytes of all confirmed files, excluding folders, or null if any confirmed size is unavailable.
+	"""
+	confirmedBytes: Long
 }
 
 """
@@ -14030,6 +14070,20 @@ enum IntakeExecutionRunState {
 	Closed without a confirmed effect or unresolved dispatch.
 	"""
 	CANCELLED
+}
+
+"""
+Totals over all eligible groups selected for archival in a review.
+"""
+type IntakeExecutionSelectionTotalsPayload {
+	"""
+	The number of selected files that can be archived.
+	"""
+	fileCount: Long!
+	"""
+	The sum of recorded file sizes in bytes, or null if a size is unavailable.
+	"""
+	totalBytes: Long
 }
 
 """
@@ -14351,6 +14405,10 @@ type IntakeLibraryDriveBindingPayload {
 	The version to pass back when saving, or zero for a missing binding.
 	"""
 	version: Long!
+	"""
+	Number of sampled files found in the current proof, or null if no files were checked.
+	"""
+	matchedSampleCount: Long
 }
 
 """
@@ -14384,6 +14442,24 @@ enum IntakeLibraryDriveBindingState {
 }
 
 """
+Binding readiness for all library roots on a connected drive.
+"""
+type IntakeLibraryDriveBindingSummaryPayload {
+	"""
+	The number of library roots.
+	"""
+	total: Long!
+	"""
+	The number of roots with current binding evidence.
+	"""
+	ready: Long!
+	"""
+	The number of roots that still need a binding or a new proof.
+	"""
+	pending: Long!
+}
+
+"""
 A page of library roots and their binding states.
 """
 type IntakeLibraryDriveBindingsPayload {
@@ -14395,6 +14471,10 @@ type IntakeLibraryDriveBindingsPayload {
 	The cursor for the next page, if there is one.
 	"""
 	nextCursor: String
+	"""
+	Readiness for all library roots on this drive, independent of pagination.
+	"""
+	summary: IntakeLibraryDriveBindingSummaryPayload
 }
 
 """

@@ -1,7 +1,11 @@
-use async_graphql::{Enum, ID, SimpleObject};
+use std::collections::HashMap;
+
+use async_graphql::{Enum, ID, Lookahead, SimpleObject};
 use scryer_application::intake::InventoryList;
 use scryer_application::intake::execution::undo::{UndoItem, UndoPreview};
-use scryer_application::intake::execution::{Effect, EffectState, Mode, Run, RunState};
+use scryer_application::intake::execution::{
+    Effect, EffectState, Execution, Mode, Progress, Run, RunState,
+};
 use scryer_application::intake::execution_review::Proof;
 
 use super::Long;
@@ -65,6 +69,8 @@ pub struct IntakeExecutionPayload {
     reason: Option<String>,
     /// When the approval was first recorded, as an RFC 3339 instant.
     created_at: String,
+    /// Counts and sizes for the whole journal, once recorded and while retained.
+    progress: Option<IntakeExecutionProgressPayload>,
 }
 
 impl From<Run> for IntakeExecutionPayload {
@@ -79,8 +85,74 @@ impl From<Run> for IntakeExecutionPayload {
             effect_count: Long(run.effect_count),
             reason: run.reason,
             created_at: run.created_at.to_rfc3339(),
+            progress: None,
         }
     }
+}
+
+/// Number of journaled effects in one state.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionEffectCountPayload {
+    /// The journal state counted.
+    state: IntakeExecutionEffectState,
+    /// Number of effects in this state across the execution.
+    count: Long,
+}
+
+/// Progress over the entire journal of an execution.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionProgressPayload {
+    /// Counts for the states present in the entire journal, including folder actions.
+    counts: Vec<IntakeExecutionEffectCountPayload>,
+    /// Bytes of all journaled files, excluding folders, or null if any size is unavailable.
+    total_bytes: Option<Long>,
+    /// Bytes of all confirmed files, excluding folders, or null if any confirmed size is unavailable.
+    confirmed_bytes: Option<Long>,
+}
+
+impl From<Progress> for IntakeExecutionProgressPayload {
+    fn from(progress: Progress) -> Self {
+        Self {
+            counts: progress
+                .counts
+                .into_iter()
+                .map(|(state, count)| IntakeExecutionEffectCountPayload {
+                    state: state.into(),
+                    count: Long(count),
+                })
+                .collect(),
+            total_bytes: progress.total_bytes.map(Long),
+            confirmed_bytes: progress.confirmed_bytes.map(Long),
+        }
+    }
+}
+
+impl IntakeExecutionPayload {
+    /// Resolves progress only when requested on this authorized execution.
+    pub async fn for_run(
+        service: &Execution,
+        run: Run,
+        fields: Lookahead<'_>,
+    ) -> scryer_application::AppResult<Self> {
+        let mut progress = selected_progress(service, std::slice::from_ref(&run), fields).await?;
+        let mut payload = Self::from(run);
+        payload.progress = progress.remove(payload.id.as_str()).map(Into::into);
+        Ok(payload)
+    }
+}
+
+async fn selected_progress(
+    service: &Execution,
+    runs: &[Run],
+    fields: Lookahead<'_>,
+) -> scryer_application::AppResult<HashMap<String, Progress>> {
+    let progress = fields.field("progress");
+    if !progress.exists() {
+        return Ok(HashMap::new());
+    }
+    let with_bytes =
+        progress.field("totalBytes").exists() || progress.field("confirmedBytes").exists();
+    service.progress(runs, with_bytes).await
 }
 
 /// The state of one journaled effect.
@@ -250,12 +322,27 @@ pub struct IntakeExecutionEffectsPayload {
     next_cursor: Option<String>,
 }
 
-impl From<InventoryList<Run>> for IntakeExecutionHistoryPayload {
-    fn from(page: InventoryList<Run>) -> Self {
-        Self {
-            items: page.items.into_iter().map(Into::into).collect(),
+impl IntakeExecutionHistoryPayload {
+    /// Resolves progress with one aggregate query for the authorized page.
+    pub async fn for_page(
+        service: &Execution,
+        page: InventoryList<Run>,
+        fields: Lookahead<'_>,
+    ) -> scryer_application::AppResult<Self> {
+        let mut progress = selected_progress(service, &page.items, fields.field("items")).await?;
+        let items = page
+            .items
+            .into_iter()
+            .map(|run| {
+                let mut payload = IntakeExecutionPayload::from(run);
+                payload.progress = progress.remove(payload.id.as_str()).map(Into::into);
+                payload
+            })
+            .collect();
+        Ok(Self {
+            items,
             next_cursor: page.next_cursor,
-        }
+        })
     }
 }
 

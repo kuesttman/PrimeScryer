@@ -64,6 +64,15 @@ pub enum State {
     Failed,
 }
 
+/// Totals for archiveable files in the selected eligible groups.
+#[derive(Debug)]
+pub struct SelectionTotals {
+    /// Number of selected files that can be archived.
+    pub file_count: i64,
+    /// Total bytes when all selected files have a recorded size.
+    pub total_bytes: Option<i64>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Request {
     pub owner: String,
@@ -258,6 +267,13 @@ pub trait ReviewRepository: super::archive_scope::ArchiveRepository {
     async fn groups(&self, id: &str, after: i64, first: u32) -> AppResult<Vec<Group>>;
     async fn items(&self, id: &str, group: &str, after: i64, first: u32) -> AppResult<Vec<Item>>;
     async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool>;
+    /// Reads totals only if the requested selection version still exists.
+    async fn selection_totals(
+        &self,
+        id: &str,
+        version: i64,
+        with_bytes: bool,
+    ) -> AppResult<Option<SelectionTotals>>;
     async fn counts(&self, id: &str) -> AppResult<Vec<(Action, i64)>>;
     async fn select(
         &self,
@@ -394,6 +410,20 @@ impl ExecutionReview {
             .items(id, group, page_after(&scope, after, first)?, first + 1)
             .await?;
         Ok(page(rows, first, &scope, |item| item.sequence))
+    }
+
+    /// Reads totals for an already authorized review and selection version.
+    pub async fn selection_totals(
+        &self,
+        review: &Review,
+        with_bytes: bool,
+    ) -> AppResult<Option<SelectionTotals>> {
+        if !matches!(review.state, State::Ready | State::Sealed) {
+            return Ok(None);
+        }
+        self.store
+            .selection_totals(&review.id, review.selection_version, with_bytes)
+            .await
     }
 
     pub async fn counts(
