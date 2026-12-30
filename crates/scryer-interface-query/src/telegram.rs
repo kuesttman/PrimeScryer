@@ -123,6 +123,7 @@ struct TelegramChannelCounts {
 #[derive(Default)]
 pub struct TelegramQueries;
 
+#[allow(clippy::too_many_arguments)]
 #[Object]
 impl TelegramQueries {
     /// Saved Telegram connection status without contacting Telegram.
