@@ -17630,6 +17630,7 @@ const de: LocaleDictionary = {
   "drive.picker.loadMore": "Mehr laden",
   "drive.picker.choose": "„{{folder}}“ verwenden",
   "drive.picker.chooseNone": "Zuerst eine Ablage öffnen",
+  "drive.picker.openWithin": "Zum Auswählen „{{folder}}“ öffnen",
   "intake.items": "Inventareinträge",
   "intake.included": "Einbezogen",
   "intake.excluded": "Ausgeschlossen",
@@ -17687,9 +17688,79 @@ const de: LocaleDictionary = {
     "Die Angaben reichen nicht aus, um den Titel oder die Folge zu identifizieren.",
   "intake.refusal.evidenceMissing":
     "Im Inventar oder Katalog fehlen Angaben zur Datei.",
+  "intake.archive.setup": "Drive vorbereiten",
+  "intake.archive.discardPath": "Ablageordner",
+  "intake.archive.libraryFolders": "Bibliotheksordner auf diesem Laufwerk",
+  "intake.archive.proved": "Bestätigt",
+  "intake.archive.outside": "Außerhalb dieses Laufwerks",
+  "intake.archive.markOutside": "Als außerhalb des Laufwerks markieren",
+  "intake.archive.protectionOnly": "Nur Ordnerschutz",
+  "intake.archive.reproof": "Erneut prüfen",
+  "intake.archive.missingBinding": "Kein Ordner zugeordnet",
+  "intake.archive.startMoves": "Verschiebungen starten",
+  "intake.archive.moveFiles":
+    "{{files}} Dateien ({{size}}) nach {{path}} verschieben",
+  "intake.archive.moveFiles.one":
+    "{{files}} Datei ({{size}}) nach {{path}} verschieben",
+  "intake.archive.returnFiles":
+    "{{files}} Dateien in ihre ursprünglichen Ordner zurückverschieben.",
+  "intake.archive.returnFiles.one":
+    "{{files}} Datei in ihren ursprünglichen Ordner zurückverschieben.",
+  "intake.archive.folderProgress":
+    "Bestätigte neue Ordner · {{confirmed}} von {{total}}",
+  "intake.archive.newFolders": "Geplante neue Ordner · {{count}}",
+  "intake.archive.origin": "Eingangsquelle · {{path}}",
+  "intake.archive.skipped": "Übersprungen",
+  "intake.archive.approve": "Auswahl freigeben",
+  "intake.archive.checkingDrive": "Drive wird geprüft",
+  "intake.archive.partial": "Teilweise abgeschlossen",
+  "intake.archive.uncertain": "Ungewiss",
+  "intake.archive.notMoved": "Nicht verschoben",
+  "intake.archive.diverged": "Extern geändert",
+  "intake.archive.execution": "Ausführung ansehen",
+  "intake.archive.executionTitle": "Ausführung",
+  "intake.archive.history": "Ausführungsverlauf",
+  "intake.archive.originalRun": "Ursprüngliche Ausführung",
+  "intake.archive.results": "Dateiergebnisse",
+  "intake.archive.undoBatch": "Stapel rückgängig machen",
+  "intake.archive.undoGroup": "Gruppe rückgängig machen",
+  "intake.archive.undoRun": "Rückgängig-Ausführung",
+  "intake.archive.closeDiverged": "Mit offenem Fall abschließen",
+  "intake.archive.approvalHelp":
+    "Die Freigabe verschiebt keine Dateien. Wähle Verschiebungen starten, sobald du die Dateien verschieben möchtest.",
+  "intake.archive.cancelHelp":
+    "Stoppt weitere Verschiebungen. Bereits gesendete Aufträge werden auf Drive geprüft.",
+  "intake.archive.approvalTotals": "{{count}} Dateien, {{size}}, nach {{path}}",
+  "intake.archive.confirmedProgress":
+    "Bestätigte Dateien · {{confirmed}} von {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} von {{total}} bestätigt",
+  "intake.archive.bindingReadiness": "{{ready}} von {{total}} Ordnern bereit",
+  "intake.archive.outsideSparse":
+    "Außerhalb dieses Laufwerks (kleine Stichprobe)",
+  "intake.archive.outsideSparseHelp":
+    "Der Katalog enthält hier keine Datei oder nur eine Datei, die auf diesem Laufwerk nicht gefunden wurde. Prüfe den Ordner erneut, wenn sich der Katalog ändert.",
+  "intake.archive.matchedSample":
+    "Übereinstimmende Dateien in der Stichprobe · {{count}}",
+  "intake.archive.closeHelp":
+    "Die geänderte Datei bleibt an ihrem Speicherort. Sobald du den Vorgang abschließt, kannst du die übrigen Elemente derselben Gruppe nicht mehr rückgängig machen.",
+  "intake.archive.plannedAfter": "Vorgesehenes Ziel: {{value}}",
+  "intake.archive.recorded": "Erfasste Aktionen: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} von {{total}} Stichprobendateien stimmen überein.",
+  "intake.archive.setupRequired":
+    "Prüfen Sie den Ablageordner und verifizieren Sie die Bibliotheksordner.",
+  "intake.archive.statusItems": "Elemente nach Status, einschließlich Ordnern",
+  "intake.archive.skippedHelp":
+    "Die Datei wurde übersprungen, bevor eine Verschiebung gesendet wurde.",
+  "intake.archive.undoHelp":
+    "Mit der Bestätigung wird die Rückkehr der verfügbaren Dateien in ihre ursprünglichen Ordner eingeplant.",
+  "intake.archive.versionChanged":
+    "Die Daten haben sich geändert. Prüfen Sie die aktualisierten Informationen vor dem nächsten Versuch.",
+  "intake.archive.writeHelp":
+    "Wählen Sie unter {{accounts}} für das Hauptkonto die Option {{action}}.",
   "intake.execution.review": "Ausführung prüfen",
   "intake.execution.readOnly":
-    "Diese Prüfung zeigt nur die geplanten Änderungen. Es werden keine Dateien verschoben.",
+    "Bei der Vorschau und Freigabe bleiben die Dateien an ihrem Platz. Das Verschieben beginnt, sobald du die Ausführung startest.",
   "intake.execution.preparing": "Ausführungsprüfung wird vorbereitet…",
   "intake.execution.stale":
     "Diese Prüfung ist nicht mehr aktuell. Erstellen Sie sie erneut.",

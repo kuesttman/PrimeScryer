@@ -17,6 +17,8 @@ import {
   MUTED_TEXT_CLASS,
   PANEL_CLASS,
 } from "@/components/views/settings/google-drive/panel-classes";
+import { IntakeExecutionHistory } from "@/components/views/settings/google-drive/intake-execution-history";
+import type { ExecutionRun } from "@/lib/utils/intake-execution-run";
 import { IntakeInventoryPanel } from "@/components/views/settings/google-drive/intake-inventory-panel";
 import { DriveRootsPanel } from "@/components/views/settings/google-drive/drive-roots-panel";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
@@ -77,6 +79,10 @@ export function SettingsGoogleDriveContainer() {
     error: null,
     denied: false,
   });
+  const [execution, setExecution] = React.useState<{
+    id: string;
+    initial?: ExecutionRun;
+  } | null>(null);
   const [oauth, setOAuth] = React.useState<{
     account?: DriveAccount;
     writeConsent?: DriveOAuthStart;
@@ -448,6 +454,9 @@ export function SettingsGoogleDriveContainer() {
   }
 
   const connected = data.accounts.length > 0;
+  const writeEnabled = data.accounts.some(
+    (account) => account.isPrimary && account.writeEnabled,
+  );
   return (
     <div id="settings-drive-section" className="space-y-4 text-sm">
       <p className={MUTED_TEXT_CLASS}>{t("drive.intro")}</p>
@@ -481,7 +490,18 @@ export function SettingsGoogleDriveContainer() {
         />
       ) : null}
       {data.roots.length > 0 ? (
-        <IntakeInventoryPanel roots={data.roots} />
+        <IntakeInventoryPanel
+          roots={data.roots}
+          writeEnabled={writeEnabled}
+          onApproved={(run) => setExecution({ id: run.id, initial: run })}
+        />
+      ) : null}
+      {connected || data.roots.length > 0 || execution ? (
+        <IntakeExecutionHistory
+          selected={execution}
+          writeEnabled={writeEnabled}
+          onSelect={setExecution}
+        />
       ) : null}
       {connected || data.roots.length > 0 ? (
         <DriveRootsPanel

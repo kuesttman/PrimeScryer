@@ -17738,6 +17738,7 @@ const fr: LocaleDictionary = {
   "drive.picker.loadMore": "Charger plus",
   "drive.picker.choose": "Utiliser « {{folder}} »",
   "drive.picker.chooseNone": "Ouvrez d'abord un Drive",
+  "drive.picker.openWithin": "Ouvrez « {{folder}} » pour choisir",
   "intake.items": "Éléments de l’inventaire",
   "intake.included": "Inclus",
   "intake.excluded": "Exclus",
@@ -17794,9 +17795,79 @@ const fr: LocaleDictionary = {
     "Les éléments disponibles ne suffisent pas à identifier le titre ou l’épisode.",
   "intake.refusal.evidenceMissing":
     "L’inventaire ou le catalogue ne fournit pas assez d’informations sur le fichier.",
+  "intake.archive.setup": "Préparer Drive",
+  "intake.archive.discardPath": "Dossier des fichiers écartés",
+  "intake.archive.libraryFolders": "Dossiers de la bibliothèque sur ce Drive",
+  "intake.archive.proved": "Vérifié",
+  "intake.archive.outside": "Hors de ce Drive",
+  "intake.archive.markOutside": "Marquer comme hors de ce Drive",
+  "intake.archive.protectionOnly": "Dossier seulement protégé",
+  "intake.archive.reproof": "Vérifier de nouveau",
+  "intake.archive.missingBinding": "Aucun dossier associé",
+  "intake.archive.startMoves": "Démarrer les déplacements",
+  "intake.archive.moveFiles":
+    "Déplacer {{files}} fichiers ({{size}}) vers {{path}}",
+  "intake.archive.moveFiles.one":
+    "Déplacer {{files}} fichier ({{size}}) vers {{path}}",
+  "intake.archive.returnFiles":
+    "Renvoyer {{files}} fichiers dans leurs dossiers d’origine.",
+  "intake.archive.returnFiles.one":
+    "Renvoyer {{files}} fichier dans son dossier d’origine.",
+  "intake.archive.folderProgress":
+    "Nouveaux dossiers confirmés · {{confirmed}} sur {{total}}",
+  "intake.archive.newFolders": "Nouveaux dossiers prévus · {{count}}",
+  "intake.archive.origin": "Source de l’entrée · {{path}}",
+  "intake.archive.skipped": "Ignoré",
+  "intake.archive.approve": "Approuver la sélection",
+  "intake.archive.checkingDrive": "Vérification sur Drive",
+  "intake.archive.partial": "Partiellement terminé",
+  "intake.archive.uncertain": "Incertain",
+  "intake.archive.notMoved": "Non déplacé",
+  "intake.archive.diverged": "Modifié à l’extérieur",
+  "intake.archive.execution": "Voir l’exécution",
+  "intake.archive.executionTitle": "Exécution",
+  "intake.archive.history": "Historique des exécutions",
+  "intake.archive.originalRun": "Exécution d’origine",
+  "intake.archive.results": "Résultats par fichier",
+  "intake.archive.undoBatch": "Annuler le lot",
+  "intake.archive.undoGroup": "Annuler le groupe",
+  "intake.archive.undoRun": "Exécution de l’annulation",
+  "intake.archive.closeDiverged": "Clôturer avec un élément en suspens",
+  "intake.archive.approvalHelp":
+    "L’approbation ne déplace aucun fichier. Sélectionnez Démarrer les déplacements lorsque vous souhaitez les déplacer.",
+  "intake.archive.cancelHelp":
+    "Arrête les nouveaux déplacements. Les déplacements déjà demandés seront vérifiés sur Drive.",
+  "intake.archive.approvalTotals":
+    "{{count}} fichiers, {{size}}, vers {{path}}",
+  "intake.archive.confirmedProgress":
+    "Fichiers confirmés · {{confirmed}} sur {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} confirmés sur {{total}}",
+  "intake.archive.bindingReadiness": "{{ready}} dossiers prêts sur {{total}}",
+  "intake.archive.outsideSparse": "Hors de ce Drive (échantillon limité)",
+  "intake.archive.outsideSparseHelp":
+    "Le catalogue ne contient aucun fichier dans ce dossier ou un seul fichier introuvable sur ce Drive. Vérifiez à nouveau le dossier si le catalogue change.",
+  "intake.archive.matchedSample":
+    "Fichiers correspondants dans l’échantillon · {{count}}",
+  "intake.archive.closeHelp":
+    "Le fichier modifié restera à sa place. Si vous clôturez cette exécution, vous ne pourrez plus annuler les changements pour les autres éléments du même groupe.",
+  "intake.archive.plannedAfter": "Destination prévue : {{value}}",
+  "intake.archive.recorded": "Actions enregistrées : {{count}}",
+  "intake.archive.sample":
+    "{{matched}} fichiers sur {{total}} correspondent dans l’échantillon.",
+  "intake.archive.setupRequired":
+    "Vérifiez le dossier des fichiers écartés et confirmez les dossiers de la bibliothèque.",
+  "intake.archive.statusItems": "Éléments par état, dossiers compris",
+  "intake.archive.skippedHelp":
+    "Ce fichier a été ignoré avant l’envoi d’une demande de déplacement.",
+  "intake.archive.undoHelp":
+    "Confirmez pour mettre en file d’attente le retour des fichiers qui peuvent retrouver leur dossier d’origine.",
+  "intake.archive.versionChanged":
+    "Les données ont changé. Consultez les informations actualisées avant de réessayer.",
+  "intake.archive.writeHelp":
+    "Dans {{accounts}}, choisissez {{action}} pour le compte principal.",
   "intake.execution.review": "Examiner l’exécution",
   "intake.execution.readOnly":
-    "Cette étape affiche les changements proposés. Aucun fichier n’est déplacé.",
+    "L’aperçu et l’approbation laissent les fichiers à leur place. Les déplacements commencent quand vous lancez l’exécution.",
   "intake.execution.preparing":
     "Préparation de la vérification de l’exécution…",
   "intake.execution.stale":

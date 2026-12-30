@@ -107,6 +107,7 @@ pub(super) async fn connected_drive(
                     root_id: root.clone(),
                     folder_id: root,
                     folder_name: None,
+                    folder_path: None,
                 },
                 account_id: row.text("account_id")?,
                 credential_revision: row.i64("credential_revision")?,

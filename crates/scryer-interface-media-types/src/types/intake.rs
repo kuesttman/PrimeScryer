@@ -70,6 +70,8 @@ pub struct StartIntakePreviewInput {
     pub folder_id: ID,
     /// Optional display name for the intake folder, up to 255 bytes and without control characters.
     pub folder_name: Option<String>,
+    /// Optional Drive-relative display path, empty at the Drive root. At most 4096 bytes, with no control characters or empty, "." or ".." segments.
+    pub folder_path: Option<String>,
     /// Rules in evaluation order, up to 32.
     pub rules: Vec<IntakeFilterRuleInput>,
     /// A caller-generated key for retrying this request.
@@ -237,6 +239,8 @@ pub struct IntakeProfilePayload {
     folder_id: ID,
     /// The saved display name of the intake folder, when provided.
     folder_name: Option<String>,
+    /// The saved Drive-relative display path, empty at the Drive root and null when unknown.
+    folder_path: Option<String>,
     /// The saved rules in evaluation order.
     rules: Vec<IntakeProfileRulePayload>,
 }
@@ -250,6 +254,7 @@ impl From<InventoryProfile> for IntakeProfilePayload {
             root_id: ID(profile.source.root_id),
             folder_id: ID(profile.source.folder_id),
             folder_name: profile.source.folder_name,
+            folder_path: profile.source.folder_path,
             rules: profile.rules.into_iter().map(Into::into).collect(),
         }
     }
@@ -295,6 +300,8 @@ pub struct CurrentIntakeBatchPayload {
     folder_id: ID,
     /// The display name of the intake folder at the start of the scan, when provided.
     folder_name: Option<String>,
+    /// The Drive-relative display path recorded at scan start, empty at the Drive root and null when unknown.
+    folder_path: Option<String>,
     /// The rules used to start the scan, in evaluation order.
     rules: Vec<IntakeProfileRulePayload>,
 }
@@ -306,6 +313,7 @@ impl From<CurrentInventoryBatch> for CurrentIntakeBatchPayload {
             root_id: ID(current.source.root_id),
             folder_id: ID(current.source.folder_id),
             folder_name: current.source.folder_name,
+            folder_path: current.source.folder_path,
             rules: current.rules.into_iter().map(Into::into).collect(),
         }
     }

@@ -17617,6 +17617,7 @@ const it: LocaleDictionary = {
   "drive.picker.loadMore": "Carica altri",
   "drive.picker.choose": "Usa “{{folder}}”",
   "drive.picker.chooseNone": "Apri prima un Drive",
+  "drive.picker.openWithin": "Apri “{{folder}}” per scegliere",
   "intake.items": "Elementi dell’inventario",
   "intake.included": "Inclusi",
   "intake.excluded": "Esclusi",
@@ -17675,9 +17676,77 @@ const it: LocaleDictionary = {
     "Gli elementi disponibili non bastano a identificare il titolo o l’episodio.",
   "intake.refusal.evidenceMissing":
     "Nell’inventario o nel catalogo mancano informazioni sul file.",
+  "intake.archive.setup": "Prepara Drive",
+  "intake.archive.discardPath": "Cartella degli scarti",
+  "intake.archive.libraryFolders": "Cartelle della libreria su questo Drive",
+  "intake.archive.proved": "Verificato",
+  "intake.archive.outside": "Fuori da questo Drive",
+  "intake.archive.markOutside": "Segna come esterno al Drive",
+  "intake.archive.protectionOnly": "Solo protezione della cartella",
+  "intake.archive.reproof": "Verifica di nuovo",
+  "intake.archive.missingBinding": "Nessuna cartella associata",
+  "intake.archive.startMoves": "Avvia spostamenti",
+  "intake.archive.moveFiles": "Sposta {{files}} file ({{size}}) in {{path}}",
+  "intake.archive.moveFiles.one":
+    "Sposta {{files}} file ({{size}}) in {{path}}",
+  "intake.archive.returnFiles":
+    "Riporta {{files}} file nelle cartelle di origine.",
+  "intake.archive.returnFiles.one":
+    "Riporta {{files}} file nella sua cartella di origine.",
+  "intake.archive.folderProgress":
+    "Nuove cartelle confermate · {{confirmed}} su {{total}}",
+  "intake.archive.newFolders": "Nuove cartelle previste · {{count}}",
+  "intake.archive.origin": "Origine dei file in ingresso · {{path}}",
+  "intake.archive.skipped": "Saltato",
+  "intake.archive.approve": "Approva selezione",
+  "intake.archive.checkingDrive": "Verifica su Drive",
+  "intake.archive.partial": "Completato in parte",
+  "intake.archive.uncertain": "Incerto",
+  "intake.archive.notMoved": "Non spostato",
+  "intake.archive.diverged": "Modificato esternamente",
+  "intake.archive.execution": "Visualizza esecuzione",
+  "intake.archive.executionTitle": "Esecuzione",
+  "intake.archive.history": "Cronologia delle esecuzioni",
+  "intake.archive.originalRun": "Esecuzione originale",
+  "intake.archive.results": "Risultati per file",
+  "intake.archive.undoBatch": "Annulla lotto",
+  "intake.archive.undoGroup": "Annulla gruppo",
+  "intake.archive.undoRun": "Esecuzione di ripristino",
+  "intake.archive.closeDiverged": "Chiudi con un elemento in sospeso",
+  "intake.archive.approvalHelp":
+    "L’approvazione non sposta alcun file. Quando vuoi spostarli, seleziona Avvia spostamenti.",
+  "intake.archive.cancelHelp":
+    "Interrompe i nuovi spostamenti. Quelli già inviati verranno verificati su Drive.",
+  "intake.archive.approvalTotals": "{{count}} file, {{size}}, verso {{path}}",
+  "intake.archive.confirmedProgress":
+    "File confermati · {{confirmed}} su {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} confermati su {{total}}",
+  "intake.archive.bindingReadiness": "{{ready}} cartelle pronte su {{total}}",
+  "intake.archive.outsideSparse": "Fuori da questa unità (campione limitato)",
+  "intake.archive.outsideSparseHelp":
+    "Il catalogo non contiene file in questa cartella oppure ne contiene uno solo che non è stato trovato in questa unità. Verifica di nuovo la cartella se il catalogo cambia.",
+  "intake.archive.matchedSample":
+    "File del campione corrispondenti · {{count}}",
+  "intake.archive.closeHelp":
+    "Il file modificato resterà dov’è. Se chiudi l’esecuzione, non potrai annullare le modifiche agli altri elementi dello stesso gruppo.",
+  "intake.archive.plannedAfter": "Destinazione prevista: {{value}}",
+  "intake.archive.recorded": "Azioni registrate: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} file su {{total}} del campione corrispondono.",
+  "intake.archive.setupRequired":
+    "Controlla la cartella degli scarti e verifica le cartelle della libreria.",
+  "intake.archive.statusItems": "Elementi per stato, cartelle incluse",
+  "intake.archive.skippedHelp":
+    "Il file è stato saltato prima dell’invio di qualsiasi richiesta di spostamento.",
+  "intake.archive.undoHelp":
+    "Conferma per mettere in coda il ritorno dei file che possono essere riportati nelle cartelle originali.",
+  "intake.archive.versionChanged":
+    "I dati sono cambiati. Controlla le informazioni aggiornate prima di riprovare.",
+  "intake.archive.writeHelp":
+    "In {{accounts}}, scegli {{action}} per l’account principale.",
   "intake.execution.review": "Rivedi esecuzione",
   "intake.execution.readOnly":
-    "Questa revisione mostra solo le modifiche proposte. Nessun file viene spostato.",
+    "L’anteprima e l’approvazione lasciano i file dove sono. Gli spostamenti iniziano quando avvii l’esecuzione.",
   "intake.execution.preparing": "Preparazione della revisione dell’esecuzione…",
   "intake.execution.stale": "Questa revisione non è più aggiornata. Ricreala.",
   "intake.execution.expired": "Questa revisione è scaduta.",

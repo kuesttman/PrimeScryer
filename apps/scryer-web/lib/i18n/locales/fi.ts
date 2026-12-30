@@ -17327,6 +17327,7 @@ const fi: LocaleDictionary = {
   "drive.picker.loadMore": "Lataa lisää",
   "drive.picker.choose": "Käytä kansiota ”{{folder}}”",
   "drive.picker.chooseNone": "Avaa ensin Drive",
+  "drive.picker.openWithin": "Avaa ”{{folder}}” valitaksesi",
   "intake.items": "Inventaarion kohteet",
   "intake.included": "Mukaan otetut",
   "intake.excluded": "Poissuljetut",
@@ -17383,9 +17384,77 @@ const fi: LocaleDictionary = {
     "Tiedot eivät riitä nimikkeen tai jakson tunnistamiseen.",
   "intake.refusal.evidenceMissing":
     "Inventaario tai luettelo ei sisällä tarpeeksi tietoja tiedostosta.",
+  "intake.archive.setup": "Valmistele Drive",
+  "intake.archive.discardPath": "Hylättyjen kansio",
+  "intake.archive.libraryFolders": "Kirjastokansiot tässä Drivessa",
+  "intake.archive.proved": "Vahvistettu",
+  "intake.archive.outside": "Tämän Driven ulkopuolella",
+  "intake.archive.markOutside": "Merkitse Driven ulkopuolelle",
+  "intake.archive.protectionOnly": "Vain kansio suojattu",
+  "intake.archive.reproof": "Tarkista uudelleen",
+  "intake.archive.missingBinding": "Kansiota ei ole liitetty",
+  "intake.archive.startMoves": "Aloita siirrot",
+  "intake.archive.moveFiles":
+    "Siirrä {{files}} tiedostoa ({{size}}) kansioon {{path}}",
+  "intake.archive.moveFiles.one":
+    "Siirrä {{files}} tiedosto ({{size}}) kansioon {{path}}",
+  "intake.archive.returnFiles":
+    "Palauta {{files}} tiedostoa alkuperäisiin kansioihinsa.",
+  "intake.archive.returnFiles.one":
+    "Palauta {{files}} tiedosto alkuperäiseen kansioonsa.",
+  "intake.archive.folderProgress":
+    "Vahvistetut uudet kansiot · {{confirmed}} / {{total}}",
+  "intake.archive.newFolders": "Suunnitellut uudet kansiot · {{count}}",
+  "intake.archive.origin": "Tuonnin lähde · {{path}}",
+  "intake.archive.skipped": "Ohitettu",
+  "intake.archive.approve": "Hyväksy valinta",
+  "intake.archive.checkingDrive": "Tarkistetaan Drivea",
+  "intake.archive.partial": "Osittain valmis",
+  "intake.archive.uncertain": "Epävarma",
+  "intake.archive.notMoved": "Ei siirretty",
+  "intake.archive.diverged": "Muokattu muualla",
+  "intake.archive.execution": "Näytä suoritus",
+  "intake.archive.executionTitle": "Suoritus",
+  "intake.archive.history": "Ajohistoria",
+  "intake.archive.originalRun": "Alkuperäinen ajo",
+  "intake.archive.results": "Tiedostojen tulokset",
+  "intake.archive.undoBatch": "Kumoa erä",
+  "intake.archive.undoGroup": "Kumoa ryhmä",
+  "intake.archive.undoRun": "Kumoamisajo",
+  "intake.archive.closeDiverged": "Sulje avoimesta kohdasta huolimatta",
+  "intake.archive.approvalHelp":
+    "Hyväksyntä ei siirrä tiedostoja. Valitse Aloita siirrot, kun haluat siirtää ne.",
+  "intake.archive.cancelHelp":
+    "Pysäyttää uudet siirrot. Jo lähetetyt siirrot tarkistetaan Drivessa.",
+  "intake.archive.approvalTotals":
+    "{{count}} tiedostoa, {{size}}, kohteeseen {{path}}",
+  "intake.archive.confirmedProgress":
+    "Vahvistetut tiedostot · {{confirmed}} / {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} / {{total}} vahvistettu",
+  "intake.archive.bindingReadiness": "{{ready}} / {{total}} kansiota valmiina",
+  "intake.archive.outsideSparse": "Tämän aseman ulkopuolella (pieni otos)",
+  "intake.archive.outsideSparseHelp":
+    "Luettelossa ei ole tässä kansiossa tiedostoja tai siinä on vain yksi tiedosto, jota ei löytynyt tältä asemalta. Tarkista kansio uudelleen, jos luettelo muuttuu.",
+  "intake.archive.matchedSample": "Otoksen täsmäävät tiedostot · {{count}}",
+  "intake.archive.closeHelp":
+    "Muuttunut tiedosto jää paikalleen. Jos suljet ajon, et voi kumota saman ryhmän muiden kohteiden muutoksia.",
+  "intake.archive.plannedAfter": "Suunniteltu kohde: {{value}}",
+  "intake.archive.recorded": "Kirjatut toimet: {{count}}",
+  "intake.archive.sample": "Otoksen {{total}} tiedostosta {{matched}} täsmäsi.",
+  "intake.archive.setupRequired":
+    "Tarkista hylättyjen kansio ja vahvista kirjastokansiot.",
+  "intake.archive.statusItems": "Kohteet tilan mukaan, kansiot mukaan lukien",
+  "intake.archive.skippedHelp":
+    "Tiedosto ohitettiin ennen siirtopyynnön lähettämistä.",
+  "intake.archive.undoHelp":
+    "Vahvista palautusjonoon lisääminen tiedostoille, jotka voidaan palauttaa alkuperäisiin kansioihinsa.",
+  "intake.archive.versionChanged":
+    "Tiedot muuttuivat. Tarkista päivitetyt tiedot ennen uutta yritystä.",
+  "intake.archive.writeHelp":
+    "Valitse päätilille {{action}} kohdassa {{accounts}}.",
   "intake.execution.review": "Tarkista suoritus",
   "intake.execution.readOnly":
-    "Tarkistus näyttää vain ehdotetut muutokset. Tiedostoja ei siirretä.",
+    "Tiedostot pysyvät paikoillaan esikatselun ja hyväksynnän aikana. Siirrot alkavat, kun käynnistät suorituksen.",
   "intake.execution.preparing": "Valmistellaan suorituksen tarkistusta…",
   "intake.execution.stale":
     "Tämä tarkistus ei ole enää ajan tasalla. Luo se uudelleen.",

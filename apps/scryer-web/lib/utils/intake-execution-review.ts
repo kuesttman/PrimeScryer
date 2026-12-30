@@ -10,9 +10,14 @@ export type ExecutionAction = "ARCHIVE_IDENTICAL" | "PUBLISH" | "KEEP";
 export type ExecutionPreview = {
   id: string;
   selectionVersion: number;
-  state: "BUILDING" | "READY" | "STALE" | "FAILED";
+  state: "BUILDING" | "READY" | "SEALED" | "STALE" | "FAILED";
   reason: string | null;
   expiresAt: string;
+  selectionTotals: {
+    fileCount: number;
+    folderCount: number;
+    totalBytes: number | null;
+  } | null;
 };
 export type ExecutionGroup = {
   id: string;
@@ -50,6 +55,7 @@ export function executionStatusKey(state: ExecutionReviewState) {
     idle: null,
     BUILDING: "intake.execution.preparing",
     READY: "label.ready",
+    SEALED: "requests.status.approved",
     STALE: "intake.execution.stale",
     FAILED: "intake.execution.failed",
     empty: "intake.execution.empty",

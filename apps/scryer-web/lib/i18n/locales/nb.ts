@@ -17402,6 +17402,7 @@ const nb: LocaleDictionary = {
   "drive.picker.loadMore": "Last inn flere",
   "drive.picker.choose": "Bruk «{{folder}}»",
   "drive.picker.chooseNone": "Åpne en disk først",
+  "drive.picker.openWithin": "Åpne «{{folder}}» for å velge",
   "intake.items": "Elementer i inventaret",
   "intake.included": "Inkludert",
   "intake.excluded": "Utelatt",
@@ -17457,9 +17458,75 @@ const nb: LocaleDictionary = {
     "Det finnes ikke nok opplysninger til å identifisere tittelen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller katalogen inneholder ikke nok opplysninger om filen.",
+  "intake.archive.setup": "Klargjør Disk",
+  "intake.archive.discardPath": "Mappe for utsorterte filer",
+  "intake.archive.libraryFolders": "Bibliotekmapper på denne disken",
+  "intake.archive.proved": "Bekreftet",
+  "intake.archive.outside": "Utenfor denne disken",
+  "intake.archive.markOutside": "Merk som utenfor disken",
+  "intake.archive.protectionOnly": "Bare mappebeskyttelse",
+  "intake.archive.reproof": "Bekreft på nytt",
+  "intake.archive.missingBinding": "Ingen mappe koblet til",
+  "intake.archive.startMoves": "Start flytting",
+  "intake.archive.moveFiles": "Flytt {{files}} filer ({{size}}) til {{path}}",
+  "intake.archive.moveFiles.one": "Flytt {{files}} fil ({{size}}) til {{path}}",
+  "intake.archive.returnFiles":
+    "Flytt {{files}} filer tilbake til de opprinnelige mappene.",
+  "intake.archive.returnFiles.one":
+    "Flytt {{files}} fil tilbake til den opprinnelige mappen.",
+  "intake.archive.folderProgress":
+    "Bekreftede nye mapper · {{confirmed}} av {{total}}",
+  "intake.archive.newFolders": "Planlagte nye mapper · {{count}}",
+  "intake.archive.origin": "Inntakskilde · {{path}}",
+  "intake.archive.skipped": "Hoppet over",
+  "intake.archive.approve": "Godkjenn utvalg",
+  "intake.archive.checkingDrive": "Kontrollerer Disk",
+  "intake.archive.partial": "Delvis fullført",
+  "intake.archive.uncertain": "Usikkert",
+  "intake.archive.notMoved": "Ikke flyttet",
+  "intake.archive.diverged": "Endret utenfra",
+  "intake.archive.execution": "Vis kjøring",
+  "intake.archive.executionTitle": "Kjøring",
+  "intake.archive.history": "Kjøringshistorikk",
+  "intake.archive.originalRun": "Opprinnelig kjøring",
+  "intake.archive.results": "Resultater per fil",
+  "intake.archive.undoBatch": "Angre parti",
+  "intake.archive.undoGroup": "Angre gruppe",
+  "intake.archive.undoRun": "Angrekjøring",
+  "intake.archive.closeDiverged": "Avslutt med uløst element",
+  "intake.archive.approvalHelp":
+    "Godkjenning flytter ingen filer. Velg Start flytting når du er klar til å flytte dem.",
+  "intake.archive.cancelHelp":
+    "Stopper nye flyttinger. Flyttinger som allerede er sendt, kontrolleres på Disk.",
+  "intake.archive.approvalTotals": "{{count}} filer, {{size}}, til {{path}}",
+  "intake.archive.confirmedProgress":
+    "Bekreftede filer · {{confirmed}} av {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} av {{total}} bekreftet",
+  "intake.archive.bindingReadiness": "{{ready}} av {{total}} mapper klare",
+  "intake.archive.outsideSparse": "Utenfor denne disken (begrenset utvalg)",
+  "intake.archive.outsideSparseHelp":
+    "Katalogen har ingen filer i denne mappen eller bare én fil som ikke ble funnet på disken. Kontroller mappen på nytt hvis katalogen endres.",
+  "intake.archive.matchedSample": "Samsvarende filer i utvalget · {{count}}",
+  "intake.archive.closeHelp":
+    "Den endrede filen blir liggende der den er. Hvis du avslutter kjøringen, kan du ikke angre endringene for de andre elementene i samme gruppe.",
+  "intake.archive.plannedAfter": "Planlagt mål: {{value}}",
+  "intake.archive.recorded": "Registrerte handlinger: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} av {{total}} filer i utvalget stemte overens.",
+  "intake.archive.setupRequired":
+    "Kontroller mappen for utsorterte filer og bekreft bibliotekmappene.",
+  "intake.archive.statusItems": "Elementer etter status, inkludert mapper",
+  "intake.archive.skippedHelp":
+    "Filen ble hoppet over før noen flytting ble sendt.",
+  "intake.archive.undoHelp":
+    "Bekreft for å legge tilbakeføring av tilgjengelige filer til de opprinnelige mappene i kø.",
+  "intake.archive.versionChanged":
+    "Dataene er endret. Se gjennom de oppdaterte opplysningene før du prøver på nytt.",
+  "intake.archive.writeHelp":
+    "Velg {{action}} for hovedkontoen under {{accounts}}.",
   "intake.execution.review": "Gjennomgå utførelse",
   "intake.execution.readOnly":
-    "Gjennomgangen viser bare foreslåtte endringer. Ingen filer flyttes.",
+    "Forhåndsvisning og godkjenning lar filene ligge der de er. Flyttingen begynner når du starter kjøringen.",
   "intake.execution.preparing": "Forbereder gjennomgang av utførelsen…",
   "intake.execution.stale":
     "Gjennomgangen er ikke lenger oppdatert. Opprett den på nytt.",

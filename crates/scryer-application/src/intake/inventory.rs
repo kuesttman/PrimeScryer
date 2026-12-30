@@ -138,6 +138,9 @@ pub struct InventorySource {
     pub folder_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder_name: Option<String>,
+    /// Drive-relative display text. Folder IDs alone determine what is scanned or moved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_path: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -149,7 +152,7 @@ pub struct InventorySnapshot {
 }
 
 impl InventorySnapshot {
-    /// Whether two requests describe the same scan, regardless of display names.
+    /// Whether two requests describe the same scan, regardless of display metadata.
     pub fn same_scan(&self, other: &Self) -> bool {
         self.source.drive_id == other.source.drive_id
             && self.source.root_id == other.source.root_id
@@ -360,6 +363,7 @@ impl Inventory {
         root: &str,
         folder: &str,
         folder_name: Option<String>,
+        folder_path: Option<String>,
         rules: Vec<FilterRule>,
         request: &str,
     ) -> AppResult<InventoryBatch> {
@@ -372,6 +376,13 @@ impl Inventory {
         {
             return Err(drive_refusal::refused(drive_refusal::REQUEST_INVALID));
         }
+        if folder_path.as_deref().is_some_and(|path| {
+            path.len() > MAX_PATH_BYTES
+                || path.chars().any(char::is_control)
+                || (!path.is_empty() && path.split('/').any(|part| matches!(part, "" | "." | "..")))
+        }) {
+            return Err(drive_refusal::refused(drive_refusal::REQUEST_INVALID));
+        }
         let permit = SLOT
             .clone()
             .try_acquire_owned()
@@ -382,6 +393,7 @@ impl Inventory {
                 root,
                 folder,
                 folder_name.filter(|name| !name.is_empty()),
+                folder_path,
                 rules,
             )
             .await?;

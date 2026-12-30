@@ -17405,6 +17405,7 @@ const uk: LocaleDictionary = {
   "drive.picker.loadMore": "Завантажити ще",
   "drive.picker.choose": "Використати «{{folder}}»",
   "drive.picker.chooseNone": "Спочатку відкрийте диск",
+  "drive.picker.openWithin": "Відкрийте «{{folder}}», щоб вибрати",
   "intake.items": "Елементи інвентаризації",
   "intake.included": "Включені",
   "intake.excluded": "Виключені",
@@ -17460,9 +17461,76 @@ const uk: LocaleDictionary = {
     "Недостатньо відомостей для ідентифікації назви або епізоду.",
   "intake.refusal.evidenceMissing":
     "В описі або каталозі недостатньо відомостей про файл.",
+  "intake.archive.setup": "Підготувати Диск",
+  "intake.archive.discardPath": "Тека для відкладених файлів",
+  "intake.archive.libraryFolders": "Теки бібліотеки на цьому Диску",
+  "intake.archive.proved": "Перевірено",
+  "intake.archive.outside": "Поза цим Диском",
+  "intake.archive.markOutside": "Позначити як поза Диском",
+  "intake.archive.protectionOnly": "Захищено лише теку",
+  "intake.archive.reproof": "Перевірити знову",
+  "intake.archive.missingBinding": "Теку не прив’язано",
+  "intake.archive.startMoves": "Розпочати переміщення",
+  "intake.archive.moveFiles":
+    "Перемістити до {{path}} (файлів: {{files}}, розмір: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Перемістити {{files}} файл ({{size}}) до {{path}}",
+  "intake.archive.returnFiles":
+    "Повернути файли до вихідних папок (кількість: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Повернути {{files}} файл до вихідної папки.",
+  "intake.archive.folderProgress":
+    "Підтверджені нові папки · {{confirmed}} з {{total}}",
+  "intake.archive.newFolders": "Заплановані нові папки · {{count}}",
+  "intake.archive.origin": "Джерело надходження · {{path}}",
+  "intake.archive.skipped": "Пропущено",
+  "intake.archive.approve": "Схвалити вибір",
+  "intake.archive.checkingDrive": "Перевірка на Диску",
+  "intake.archive.partial": "Завершено частково",
+  "intake.archive.uncertain": "Невизначено",
+  "intake.archive.notMoved": "Не переміщено",
+  "intake.archive.diverged": "Змінено ззовні",
+  "intake.archive.execution": "Переглянути виконання",
+  "intake.archive.executionTitle": "Виконання",
+  "intake.archive.history": "Історія виконань",
+  "intake.archive.originalRun": "Початкове виконання",
+  "intake.archive.results": "Результати для файлів",
+  "intake.archive.undoBatch": "Скасувати пакет",
+  "intake.archive.undoGroup": "Скасувати групу",
+  "intake.archive.undoRun": "Виконання скасування",
+  "intake.archive.closeDiverged": "Завершити з невирішеним питанням",
+  "intake.archive.approvalHelp":
+    "Схвалення не переміщує файли. Коли будете готові перемістити їх, виберіть «Розпочати переміщення».",
+  "intake.archive.cancelHelp":
+    "Зупиняє нові переміщення. Уже надіслані переміщення буде перевірено на Диску.",
+  "intake.archive.approvalTotals": "Файли ({{count}}), {{size}}, до {{path}}",
+  "intake.archive.confirmedProgress":
+    "Підтверджені файли · {{confirmed}} з {{total}}",
+  "intake.archive.confirmedBytes": "Підтверджено {{confirmed}} із {{total}}",
+  "intake.archive.bindingReadiness": "Готово папок · {{ready}} із {{total}}",
+  "intake.archive.outsideSparse": "Поза цим диском (обмежена вибірка)",
+  "intake.archive.outsideSparseHelp":
+    "У каталозі в цій папці немає файлів або є лише один файл, якого не знайдено на цьому диску. Якщо каталог зміниться, перевірте папку знову.",
+  "intake.archive.matchedSample": "Зіставлені файли у вибірці · {{count}}",
+  "intake.archive.closeHelp":
+    "Змінений файл залишиться на місці. Після закриття виконання ви не зможете скасувати зміни інших елементів тієї самої групи.",
+  "intake.archive.plannedAfter": "Заплановане призначення: {{value}}",
+  "intake.archive.recorded": "Записано дій: {{count}}",
+  "intake.archive.sample": "Збіглися {{matched}} з {{total}} файлів вибірки.",
+  "intake.archive.setupRequired":
+    "Перевірте теку відкладених файлів і підтвердьте теки бібліотеки.",
+  "intake.archive.statusItems": "Елементи за станом, включно з папками",
+  "intake.archive.skippedHelp":
+    "Цей файл пропущено до надсилання запиту на переміщення.",
+  "intake.archive.undoHelp":
+    "Підтвердьте, щоб додати в чергу повернення файлів, які можна повернути до початкових тек.",
+  "intake.archive.versionChanged":
+    "Дані змінилися. Перегляньте оновлені відомості перед наступною спробою.",
+  "intake.archive.writeHelp":
+    "У розділі «{{accounts}}» виберіть «{{action}}» для основного облікового запису.",
   "intake.execution.review": "Переглянути виконання",
   "intake.execution.readOnly":
-    "На цьому етапі відображаються лише запропоновані зміни. Файли не переміщуються.",
+    "Під час попереднього перегляду й схвалення файли залишаються на місці. Переміщення починається після запуску виконання.",
   "intake.execution.preparing": "Підготовка перегляду виконання…",
   "intake.execution.stale": "Цей перегляд застарів. Створіть його заново.",
   "intake.execution.expired": "Термін дії перегляду минув.",

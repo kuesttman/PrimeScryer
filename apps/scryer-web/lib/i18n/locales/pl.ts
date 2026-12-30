@@ -17516,6 +17516,7 @@ const pl: LocaleDictionary = {
   "drive.picker.loadMore": "Wczytaj więcej",
   "drive.picker.choose": "Użyj „{{folder}}”",
   "drive.picker.chooseNone": "Najpierw otwórz dysk",
+  "drive.picker.openWithin": "Otwórz „{{folder}}”, aby wybrać",
   "intake.items": "Pozycje inwentarza",
   "intake.included": "Uwzględnione",
   "intake.excluded": "Wykluczone",
@@ -17569,9 +17570,78 @@ const pl: LocaleDictionary = {
     "Brakuje danych pozwalających zidentyfikować tytuł lub odcinek.",
   "intake.refusal.evidenceMissing":
     "W inwentarzu lub katalogu brakuje informacji o pliku.",
+  "intake.archive.setup": "Przygotuj Dysk",
+  "intake.archive.discardPath": "Folder odrzuconych plików",
+  "intake.archive.libraryFolders": "Foldery biblioteki na tym dysku",
+  "intake.archive.proved": "Zweryfikowano",
+  "intake.archive.outside": "Poza tym dyskiem",
+  "intake.archive.markOutside": "Oznacz jako poza dyskiem",
+  "intake.archive.protectionOnly": "Tylko ochrona folderu",
+  "intake.archive.reproof": "Sprawdź ponownie",
+  "intake.archive.missingBinding": "Nie przypisano folderu",
+  "intake.archive.startMoves": "Rozpocznij przenoszenie",
+  "intake.archive.moveFiles":
+    "Przenieś do {{path}} (pliki: {{files}}, rozmiar: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Przenieś {{files}} plik ({{size}}) do {{path}}",
+  "intake.archive.returnFiles":
+    "Przywróć pliki do ich folderów źródłowych (liczba plików: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Przywróć {{files}} plik do jego folderu źródłowego.",
+  "intake.archive.folderProgress":
+    "Potwierdzone nowe foldery · {{confirmed}} z {{total}}",
+  "intake.archive.newFolders": "Planowane nowe foldery · {{count}}",
+  "intake.archive.origin": "Źródło plików wejściowych · {{path}}",
+  "intake.archive.skipped": "Pominięto",
+  "intake.archive.approve": "Zatwierdź wybór",
+  "intake.archive.checkingDrive": "Sprawdzanie Dysku",
+  "intake.archive.partial": "Częściowo ukończono",
+  "intake.archive.uncertain": "Niepewne",
+  "intake.archive.notMoved": "Nie przeniesiono",
+  "intake.archive.diverged": "Zmieniono z zewnątrz",
+  "intake.archive.execution": "Wyświetl wykonanie",
+  "intake.archive.executionTitle": "Wykonanie",
+  "intake.archive.history": "Historia wykonań",
+  "intake.archive.originalRun": "Pierwotne wykonanie",
+  "intake.archive.results": "Wyniki według pliku",
+  "intake.archive.undoBatch": "Cofnij partię",
+  "intake.archive.undoGroup": "Cofnij grupę",
+  "intake.archive.undoRun": "Wykonanie cofnięcia",
+  "intake.archive.closeDiverged": "Zakończ z nierozwiązaną pozycją",
+  "intake.archive.approvalHelp":
+    "Zatwierdzenie nie przenosi żadnych plików. Gdy zechcesz je przenieść, wybierz Rozpocznij przenoszenie.",
+  "intake.archive.cancelHelp":
+    "Zatrzymuje nowe przeniesienia. Wysłane wcześniej żądania zostaną sprawdzone na Dysku.",
+  "intake.archive.approvalTotals": "Pliki ({{count}}), {{size}}, do {{path}}",
+  "intake.archive.confirmedProgress":
+    "Potwierdzone pliki · {{confirmed}} z {{total}}",
+  "intake.archive.confirmedBytes": "Potwierdzono {{confirmed}} z {{total}}",
+  "intake.archive.bindingReadiness": "Gotowe foldery · {{ready}} z {{total}}",
+  "intake.archive.outsideSparse": "Poza tym dyskiem (ograniczona próbka)",
+  "intake.archive.outsideSparseHelp":
+    "Katalog nie zawiera plików w tym folderze lub zawiera tylko jeden plik, którego nie znaleziono na tym dysku. Sprawdź folder ponownie po zmianie katalogu.",
+  "intake.archive.matchedSample": "Pasujące pliki z próbki · {{count}}",
+  "intake.archive.closeHelp":
+    "Zmieniony plik pozostanie na swoim miejscu. Po zakończeniu tej operacji nie będzie można cofnąć zmian pozostałych pozycji w tej samej grupie.",
+  "intake.archive.plannedAfter": "Planowane miejsce docelowe: {{value}}",
+  "intake.archive.recorded": "Zarejestrowane działania: {{count}}",
+  "intake.archive.sample":
+    "Zgodnych jest {{matched}} z {{total}} plików w próbce.",
+  "intake.archive.setupRequired":
+    "Sprawdź folder odrzuconych plików i zweryfikuj foldery biblioteki.",
+  "intake.archive.statusItems":
+    "Pozycje według stanu, z uwzględnieniem folderów",
+  "intake.archive.skippedHelp":
+    "Pominięto plik przed wysłaniem jakiegokolwiek żądania przeniesienia.",
+  "intake.archive.undoHelp":
+    "Potwierdź, aby zakolejkować powrót plików, które mogą wrócić do pierwotnych folderów.",
+  "intake.archive.versionChanged":
+    "Dane się zmieniły. Przejrzyj zaktualizowane informacje przed kolejną próbą.",
+  "intake.archive.writeHelp":
+    "W sekcji {{accounts}} wybierz opcję {{action}} dla konta głównego.",
   "intake.execution.review": "Przejrzyj wykonanie",
   "intake.execution.readOnly":
-    "Na tym etapie widać tylko proponowane zmiany. Pliki nie są przenoszone.",
+    "Podgląd i zatwierdzenie pozostawiają pliki na miejscu. Przenoszenie rozpoczyna się po uruchomieniu wykonania.",
   "intake.execution.preparing": "Przygotowywanie przeglądu wykonania…",
   "intake.execution.stale":
     "Ten przegląd jest nieaktualny. Utwórz go ponownie.",

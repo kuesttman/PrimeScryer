@@ -17053,6 +17053,7 @@ const en: LocaleDictionary = {
   "drive.picker.loadMore": "Load more",
   "drive.picker.choose": "Use “{{folder}}”",
   "drive.picker.chooseNone": "Open a drive first",
+  "drive.picker.openWithin": "Open “{{folder}}” to choose",
   "intake.items": "Inventory entries",
   "intake.included": "Included",
   "intake.excluded": "Excluded",
@@ -17105,9 +17106,74 @@ const en: LocaleDictionary = {
     "There is insufficient evidence to identify the title or episode.",
   "intake.refusal.evidenceMissing":
     "There is insufficient information about the file in the inventory or catalog.",
+  "intake.archive.setup": "Set up Drive",
+  "intake.archive.discardPath": "Discard folder",
+  "intake.archive.libraryFolders": "Library folders on this Drive",
+  "intake.archive.proved": "Verified",
+  "intake.archive.outside": "Outside this Drive",
+  "intake.archive.markOutside": "Mark as outside this Drive",
+  "intake.archive.protectionOnly": "Folder protected only",
+  "intake.archive.reproof": "Verify again",
+  "intake.archive.missingBinding": "No folder set",
+  "intake.archive.startMoves": "Start moves",
+  "intake.archive.moveFiles": "Move {{files}} files ({{size}}) to {{path}}",
+  "intake.archive.moveFiles.one": "Move {{files}} file ({{size}}) to {{path}}",
+  "intake.archive.returnFiles":
+    "Return {{files}} files to their original folders.",
+  "intake.archive.returnFiles.one":
+    "Return {{files}} file to its original folder.",
+  "intake.archive.folderProgress":
+    "New folders confirmed · {{confirmed}} of {{total}}",
+  "intake.archive.newFolders": "New folders planned · {{count}}",
+  "intake.archive.origin": "Intake origin · {{path}}",
+  "intake.archive.skipped": "Skipped",
+  "intake.archive.approve": "Approve selection",
+  "intake.archive.checkingDrive": "Checking Drive",
+  "intake.archive.partial": "Partially completed",
+  "intake.archive.uncertain": "Uncertain",
+  "intake.archive.notMoved": "Not moved",
+  "intake.archive.diverged": "Changed externally",
+  "intake.archive.execution": "View execution",
+  "intake.archive.executionTitle": "Execution",
+  "intake.archive.history": "Execution history",
+  "intake.archive.originalRun": "Original execution",
+  "intake.archive.results": "File results",
+  "intake.archive.undoBatch": "Undo batch",
+  "intake.archive.undoGroup": "Undo group",
+  "intake.archive.undoRun": "Undo execution",
+  "intake.archive.closeDiverged": "Close with an unresolved item",
+  "intake.archive.approvalHelp":
+    "Approval does not move any files. Select Start moves when you are ready to move them.",
+  "intake.archive.cancelHelp":
+    "Stop new moves. Drive will be checked for any move already sent.",
+  "intake.archive.approvalTotals": "{{count}} files, {{size}}, to {{path}}",
+  "intake.archive.confirmedProgress":
+    "Files confirmed · {{confirmed}} of {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} of {{total}} confirmed",
+  "intake.archive.bindingReadiness": "{{ready}} of {{total}} folders ready",
+  "intake.archive.outsideSparse": "Outside this Drive (limited sample)",
+  "intake.archive.outsideSparseHelp":
+    "The catalog has no files here, or only one file that was absent from this Drive. Verify again if the catalog changes.",
+  "intake.archive.matchedSample": "Sample files matched · {{count}}",
+  "intake.archive.closeHelp":
+    "The changed file will stay where it is. Closing this execution prevents undoing the other items in the same group.",
+  "intake.archive.plannedAfter": "Planned destination: {{value}}",
+  "intake.archive.recorded": "Recorded actions: {{count}}",
+  "intake.archive.sample": "{{matched}} of {{total}} sample files matched.",
+  "intake.archive.setupRequired":
+    "Check the discard folder and verify the library folders.",
+  "intake.archive.statusItems": "Items by status, including folders",
+  "intake.archive.skippedHelp":
+    "This file was skipped before any move was sent.",
+  "intake.archive.undoHelp":
+    "Confirm to queue the return of the files that can go back to their original folders.",
+  "intake.archive.versionChanged":
+    "The data changed. Review the updated information before trying again.",
+  "intake.archive.writeHelp":
+    "Under {{accounts}}, choose {{action}} for the primary account.",
   "intake.execution.review": "Review execution",
   "intake.execution.readOnly":
-    "This review only shows proposed changes. No files are moved.",
+    "Previewing and approving leave the files in place. Moves begin when you start the execution.",
   "intake.execution.preparing": "Preparing the execution review…",
   "intake.execution.stale": "This review is out of date. Rebuild it.",
   "intake.execution.expired": "This review has expired.",
@@ -17199,7 +17265,7 @@ const en: LocaleDictionary = {
     "Verify the library roots before continuing.",
   "intake.refusal.execBindingRootNotFound": "The library root was not found.",
   "intake.refusal.execBindingTarget":
-    "Choose a folder or declare the library root outside this drive.",
+    "Choose a folder or declare the library root outside this Drive.",
   "intake.refusal.execBindingSampleInsufficient":
     "There are too few cataloged files to verify the library root.",
   "intake.refusal.execBindingSampleMixed":
@@ -17207,11 +17273,11 @@ const en: LocaleDictionary = {
   "intake.refusal.execBindingSampleMismatch":
     "The cataloged files did not match the selected Drive folder.",
   "intake.refusal.execBindingPresentOnDrive":
-    "Cataloged files from this library root were found in the drive.",
+    "Cataloged files from this library root were found in the Drive.",
   "intake.refusal.execDiscardPathInvalid":
     "Enter a relative Drive path outside the recycle bin.",
   "intake.refusal.execDiscardRecycleUnproved":
-    "The custom recycle bin could not be located on the drive.",
+    "The custom recycle bin could not be located on the Drive.",
   "intake.refusal.execDestinationMissing":
     "Destination folder could not be resolved.",
   "intake.refusal.execSurvivorUnsafe": "Surviving copy unverified.",

@@ -17707,6 +17707,7 @@ const ro: LocaleDictionary = {
   "drive.picker.loadMore": "Încărcați mai multe",
   "drive.picker.choose": "Folosiți „{{folder}}”",
   "drive.picker.chooseNone": "Deschideți mai întâi o unitate",
+  "drive.picker.openWithin": "Deschideți „{{folder}}” pentru a alege",
   "intake.items": "Elemente din inventar",
   "intake.included": "Incluse",
   "intake.excluded": "Excluse",
@@ -17763,9 +17764,79 @@ const ro: LocaleDictionary = {
     "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
   "intake.refusal.evidenceMissing":
     "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.archive.setup": "Pregătește Drive",
+  "intake.archive.discardPath": "Dosar pentru fișiere puse deoparte",
+  "intake.archive.libraryFolders": "Dosarele bibliotecii pe acest Drive",
+  "intake.archive.proved": "Verificat",
+  "intake.archive.outside": "În afara acestui Drive",
+  "intake.archive.markOutside": "Marchează ca fiind în afara Drive",
+  "intake.archive.protectionOnly": "Doar dosarul este protejat",
+  "intake.archive.reproof": "Verifică din nou",
+  "intake.archive.missingBinding": "Niciun dosar asociat",
+  "intake.archive.startMoves": "Începe mutarea",
+  "intake.archive.moveFiles":
+    "Mută la {{path}} (fișiere: {{files}}, dimensiune: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Mută {{files}} fișier ({{size}}) la {{path}}",
+  "intake.archive.returnFiles":
+    "Readu fișierele în folderele de origine (număr de fișiere: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Readu {{files}} fișier în folderul de origine.",
+  "intake.archive.folderProgress":
+    "Foldere noi confirmate · {{confirmed}} din {{total}}",
+  "intake.archive.newFolders": "Foldere noi planificate · {{count}}",
+  "intake.archive.origin": "Sursa fișierelor de intrare · {{path}}",
+  "intake.archive.skipped": "Omis",
+  "intake.archive.approve": "Aprobă selecția",
+  "intake.archive.checkingDrive": "Se verifică Drive",
+  "intake.archive.partial": "Finalizat parțial",
+  "intake.archive.uncertain": "Incert",
+  "intake.archive.notMoved": "Nemutat",
+  "intake.archive.diverged": "Modificat din exterior",
+  "intake.archive.execution": "Vezi execuția",
+  "intake.archive.executionTitle": "Execuție",
+  "intake.archive.history": "Istoricul execuțiilor",
+  "intake.archive.originalRun": "Execuția inițială",
+  "intake.archive.results": "Rezultate pentru fișiere",
+  "intake.archive.undoBatch": "Anulează lotul",
+  "intake.archive.undoGroup": "Anulează grupul",
+  "intake.archive.undoRun": "Execuția anulării",
+  "intake.archive.closeDiverged": "Închide cu un element nerezolvat",
+  "intake.archive.approvalHelp":
+    "Aprobarea nu mută niciun fișier. Alege Începe mutarea când ești gata să le muți.",
+  "intake.archive.cancelHelp":
+    "Oprește mutările noi. Mutările deja cerute vor fi verificate pe Drive.",
+  "intake.archive.approvalTotals":
+    "{{count}} fișiere, {{size}}, către {{path}}",
+  "intake.archive.confirmedProgress":
+    "Fișiere confirmate · {{confirmed}} din {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} din {{total}} confirmate",
+  "intake.archive.bindingReadiness": "{{ready}} din {{total}} dosare pregătite",
+  "intake.archive.outsideSparse": "În afara acestei unități (eșantion limitat)",
+  "intake.archive.outsideSparseHelp":
+    "Catalogul nu conține fișiere în acest dosar sau conține un singur fișier care nu a fost găsit pe această unitate. Verifică din nou dosarul dacă se schimbă catalogul.",
+  "intake.archive.matchedSample":
+    "Fișiere din eșantion care corespund · {{count}}",
+  "intake.archive.closeHelp":
+    "Fișierul modificat va rămâne unde este. Dacă închizi execuția, nu vei mai putea anula modificările pentru celelalte elemente din același grup.",
+  "intake.archive.plannedAfter": "Destinație planificată: {{value}}",
+  "intake.archive.recorded": "Acțiuni înregistrate: {{count}}",
+  "intake.archive.sample":
+    "S-au potrivit {{matched}} din {{total}} fișiere din eșantion.",
+  "intake.archive.setupRequired":
+    "Controlează dosarul pentru fișiere puse deoparte și verifică dosarele bibliotecii.",
+  "intake.archive.statusItems": "Elemente după stare, inclusiv dosarele",
+  "intake.archive.skippedHelp":
+    "Fișierul a fost omis înainte de trimiterea vreunei cereri de mutare.",
+  "intake.archive.undoHelp":
+    "Confirmă pentru a pune în coadă revenirea fișierelor care pot fi mutate în dosarele inițiale.",
+  "intake.archive.versionChanged":
+    "Datele s-au schimbat. Verifică informațiile actualizate înainte de a reîncerca.",
+  "intake.archive.writeHelp":
+    "În {{accounts}}, alege {{action}} pentru contul principal.",
   "intake.execution.review": "Verifică executarea",
   "intake.execution.readOnly":
-    "În această etapă sunt afișate doar modificările propuse. Niciun fișier nu este mutat.",
+    "Previzualizarea și aprobarea lasă fișierele la locul lor. Mutarea începe când pornești execuția.",
   "intake.execution.preparing": "Se pregătește verificarea executării…",
   "intake.execution.stale":
     "Această verificare nu mai este actuală. Genereaz-o din nou.",

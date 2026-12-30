@@ -17420,6 +17420,7 @@ const sv: LocaleDictionary = {
   "drive.picker.loadMore": "Läs in fler",
   "drive.picker.choose": "Använd ”{{folder}}”",
   "drive.picker.chooseNone": "Öppna en enhet först",
+  "drive.picker.openWithin": "Öppna ”{{folder}}” för att välja",
   "intake.items": "Objekt i inventeringen",
   "intake.included": "Inkluderade",
   "intake.excluded": "Uteslutna",
@@ -17476,9 +17477,76 @@ const sv: LocaleDictionary = {
     "Det finns inte tillräckliga uppgifter för att identifiera titeln eller avsnittet.",
   "intake.refusal.evidenceMissing":
     "Inventeringen eller katalogen innehåller för lite information om filen.",
+  "intake.archive.setup": "Förbered Drive",
+  "intake.archive.discardPath": "Mapp för bortvalda filer",
+  "intake.archive.libraryFolders": "Biblioteksmappar på den här enheten",
+  "intake.archive.proved": "Verifierad",
+  "intake.archive.outside": "Utanför enheten",
+  "intake.archive.markOutside": "Markera som utanför enheten",
+  "intake.archive.protectionOnly": "Bara mappskydd",
+  "intake.archive.reproof": "Verifiera igen",
+  "intake.archive.missingBinding": "Ingen mapp kopplad",
+  "intake.archive.startMoves": "Starta flyttning",
+  "intake.archive.moveFiles": "Flytta {{files}} filer ({{size}}) till {{path}}",
+  "intake.archive.moveFiles.one":
+    "Flytta {{files}} fil ({{size}}) till {{path}}",
+  "intake.archive.returnFiles":
+    "Flytta tillbaka {{files}} filer till sina ursprungliga mappar.",
+  "intake.archive.returnFiles.one":
+    "Flytta tillbaka {{files}} fil till sin ursprungliga mapp.",
+  "intake.archive.folderProgress":
+    "Bekräftade nya mappar · {{confirmed}} av {{total}}",
+  "intake.archive.newFolders": "Planerade nya mappar · {{count}}",
+  "intake.archive.origin": "Källa för inkommande filer · {{path}}",
+  "intake.archive.skipped": "Överhoppad",
+  "intake.archive.approve": "Godkänn urval",
+  "intake.archive.checkingDrive": "Kontrollerar Drive",
+  "intake.archive.partial": "Delvis slutförd",
+  "intake.archive.uncertain": "Osäkert",
+  "intake.archive.notMoved": "Inte flyttad",
+  "intake.archive.diverged": "Ändrad externt",
+  "intake.archive.execution": "Visa körning",
+  "intake.archive.executionTitle": "Körning",
+  "intake.archive.history": "Körningshistorik",
+  "intake.archive.originalRun": "Ursprunglig körning",
+  "intake.archive.results": "Resultat per fil",
+  "intake.archive.undoBatch": "Ångra batch",
+  "intake.archive.undoGroup": "Ångra grupp",
+  "intake.archive.undoRun": "Ångerkörning",
+  "intake.archive.closeDiverged": "Avsluta med en olöst post",
+  "intake.archive.approvalHelp":
+    "Godkännandet flyttar inga filer. Välj Starta flyttning när du är redo att flytta dem.",
+  "intake.archive.cancelHelp":
+    "Stoppar nya flyttar. Redan skickade flyttar kontrolleras på Drive.",
+  "intake.archive.approvalTotals": "{{count}} filer, {{size}}, till {{path}}",
+  "intake.archive.confirmedProgress":
+    "Bekräftade filer · {{confirmed}} av {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} av {{total}} bekräftade",
+  "intake.archive.bindingReadiness": "{{ready}} av {{total}} mappar klara",
+  "intake.archive.outsideSparse": "Utanför den här enheten (begränsat urval)",
+  "intake.archive.outsideSparseHelp":
+    "Katalogen har inga filer i den här mappen eller bara en fil som inte hittades på enheten. Kontrollera mappen igen om katalogen ändras.",
+  "intake.archive.matchedSample": "Matchande filer i urvalet · {{count}}",
+  "intake.archive.closeHelp":
+    "Den ändrade filen ligger kvar där den är. Om du avslutar körningen kan du inte ångra ändringarna för de andra objekten i samma grupp.",
+  "intake.archive.plannedAfter": "Planerat mål: {{value}}",
+  "intake.archive.recorded": "Registrerade åtgärder: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} av {{total}} filer i stickprovet stämde överens.",
+  "intake.archive.setupRequired":
+    "Kontrollera mappen för bortvalda filer och verifiera biblioteksmapparna.",
+  "intake.archive.statusItems": "Objekt efter status, inklusive mappar",
+  "intake.archive.skippedHelp":
+    "Filen hoppades över innan någon flytt begärdes.",
+  "intake.archive.undoHelp":
+    "Bekräfta för att köa återställning av filer som kan återföras till sina ursprungliga mappar.",
+  "intake.archive.versionChanged":
+    "Uppgifterna ändrades. Kontrollera de uppdaterade uppgifterna innan du försöker igen.",
+  "intake.archive.writeHelp":
+    "Välj {{action}} för huvudkontot under {{accounts}}.",
   "intake.execution.review": "Granska utförandet",
   "intake.execution.readOnly":
-    "Granskningen visar bara föreslagna ändringar. Inga filer flyttas.",
+    "Förhandsvisning och godkännande lämnar filerna på plats. Flyttningen börjar när du startar körningen.",
   "intake.execution.preparing": "Förbereder granskning av utförandet…",
   "intake.execution.stale":
     "Granskningen är inte längre aktuell. Skapa den på nytt.",

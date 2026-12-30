@@ -17536,6 +17536,7 @@ const ru: LocaleDictionary = {
   "drive.picker.loadMore": "Загрузить ещё",
   "drive.picker.choose": "Использовать «{{folder}}»",
   "drive.picker.chooseNone": "Сначала откройте диск",
+  "drive.picker.openWithin": "Откройте «{{folder}}», чтобы выбрать",
   "intake.items": "Позиции инвентаризации",
   "intake.included": "Включённые",
   "intake.excluded": "Исключённые",
@@ -17591,9 +17592,76 @@ const ru: LocaleDictionary = {
     "Недостаточно сведений для идентификации названия или эпизода.",
   "intake.refusal.evidenceMissing":
     "В описи или каталоге недостаточно сведений о файле.",
+  "intake.archive.setup": "Подготовка Диска",
+  "intake.archive.discardPath": "Папка для отбракованных файлов",
+  "intake.archive.libraryFolders": "Папки библиотеки на этом Диске",
+  "intake.archive.proved": "Проверено",
+  "intake.archive.outside": "За пределами этого Диска",
+  "intake.archive.markOutside": "Отметить как вне Диска",
+  "intake.archive.protectionOnly": "Защищена только папка",
+  "intake.archive.reproof": "Нужна повторная проверка",
+  "intake.archive.missingBinding": "Папка не привязана",
+  "intake.archive.startMoves": "Начать перемещение",
+  "intake.archive.moveFiles":
+    "Переместить в {{path}} (файлов: {{files}}, размер: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Переместить {{files}} файл ({{size}}) в {{path}}",
+  "intake.archive.returnFiles":
+    "Вернуть файлы в исходные папки (количество: {{files}}).",
+  "intake.archive.returnFiles.one": "Вернуть {{files}} файл в исходную папку.",
+  "intake.archive.folderProgress":
+    "Подтверждённые новые папки · {{confirmed}} из {{total}}",
+  "intake.archive.newFolders": "Запланированные новые папки · {{count}}",
+  "intake.archive.origin": "Источник поступления · {{path}}",
+  "intake.archive.skipped": "Пропущено",
+  "intake.archive.approve": "Утвердить выбор",
+  "intake.archive.checkingDrive": "Проверка на Диске",
+  "intake.archive.partial": "Завершено частично",
+  "intake.archive.uncertain": "Неопределённо",
+  "intake.archive.notMoved": "Не перемещено",
+  "intake.archive.diverged": "Изменено извне",
+  "intake.archive.execution": "Просмотреть выполнение",
+  "intake.archive.executionTitle": "Выполнение",
+  "intake.archive.history": "История выполнения",
+  "intake.archive.originalRun": "Исходное выполнение",
+  "intake.archive.results": "Результаты по файлам",
+  "intake.archive.undoBatch": "Отменить пакет",
+  "intake.archive.undoGroup": "Отменить группу",
+  "intake.archive.undoRun": "Выполнение отмены",
+  "intake.archive.closeDiverged": "Завершить с нерешённым вопросом",
+  "intake.archive.approvalHelp":
+    "Утверждение не перемещает файлы. Когда будете готовы переместить их, выберите «Начать перемещение».",
+  "intake.archive.cancelHelp":
+    "Останавливает новые перемещения. Уже отправленные запросы будут проверены на Диске.",
+  "intake.archive.approvalTotals":
+    "Файлы ({{count}}), {{size}}, в папку {{path}}",
+  "intake.archive.confirmedProgress":
+    "Подтверждённые файлы · {{confirmed}} из {{total}}",
+  "intake.archive.confirmedBytes": "Подтверждено {{confirmed}} из {{total}}",
+  "intake.archive.bindingReadiness": "Готово папок · {{ready}} из {{total}}",
+  "intake.archive.outsideSparse": "Вне этого диска (ограниченная выборка)",
+  "intake.archive.outsideSparseHelp":
+    "В этой папке по каталогу либо нет файлов, либо есть только один файл, который не найден на этом диске. При изменении каталога проверьте папку снова.",
+  "intake.archive.matchedSample": "Совпавшие файлы в выборке · {{count}}",
+  "intake.archive.closeHelp":
+    "Изменённый файл останется на своём месте. После закрытия операции отменить изменения остальных элементов этой группы будет невозможно.",
+  "intake.archive.plannedAfter": "Планируемое назначение: {{value}}",
+  "intake.archive.recorded": "Записано действий: {{count}}",
+  "intake.archive.sample": "Совпало {{matched}} из {{total}} файлов выборки.",
+  "intake.archive.setupRequired":
+    "Проверьте папку отбракованных файлов и подтвердите папки библиотеки.",
+  "intake.archive.statusItems": "Элементы по состояниям, включая папки",
+  "intake.archive.skippedHelp":
+    "Файл пропущен до отправки запроса на перемещение.",
+  "intake.archive.undoHelp":
+    "Подтвердите, чтобы поставить в очередь возврат файлов, которые можно вернуть в исходные папки.",
+  "intake.archive.versionChanged":
+    "Данные изменились. Проверьте обновлённую информацию перед новой попыткой.",
+  "intake.archive.writeHelp":
+    "В разделе «{{accounts}}» выберите «{{action}}» для основного аккаунта.",
   "intake.execution.review": "Проверить выполнение",
   "intake.execution.readOnly":
-    "На этом этапе видны только предлагаемые изменения. Файлы не перемещаются.",
+    "При предпросмотре и утверждении файлы остаются на месте. Перемещение начинается после запуска выполнения.",
   "intake.execution.preparing": "Подготовка проверки выполнения…",
   "intake.execution.stale": "Данные проверки устарели. Подготовьте её заново.",
   "intake.execution.expired": "Срок действия проверки истёк.",

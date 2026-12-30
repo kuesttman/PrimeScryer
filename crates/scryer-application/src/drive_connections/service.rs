@@ -461,17 +461,24 @@ impl DriveConnections {
         root_id: &str,
         folder_id: &str,
         folder_name: Option<String>,
+        folder_path: Option<String>,
         rules: Vec<crate::intake::FilterRule>,
     ) -> AppResult<crate::intake::InventorySnapshot> {
         checked_id(folder_id)?;
         let root = self.intake_root(root_id).await?;
         let credential = self.primary_credential().await?;
+        let folder_path = if folder_id == root.drive_id.as_str() {
+            Some(String::new())
+        } else {
+            folder_path.filter(|path| !path.is_empty())
+        };
         Ok(crate::intake::InventorySnapshot {
             source: crate::intake::InventorySource {
                 drive_id: root.drive_id,
                 root_id: root.folder_id,
                 folder_id: folder_id.into(),
                 folder_name,
+                folder_path,
             },
             account_id: credential.account_id,
             credential_revision: credential.revision,

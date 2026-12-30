@@ -976,7 +976,7 @@ mod tests {
                 inventory: InventorySnapshot {
                     account_id: "account".into(), credential_revision: 1, rules: vec![],
                     source: InventorySource { drive_id: "d".into(), root_id: "d".into(),
-                        folder_id: "entry".into(), folder_name: None },
+                        folder_id: "entry".into(), folder_name: None, folder_path: None },
                 },
             };
             let receipt = Receipt {
@@ -1066,7 +1066,7 @@ mod tests {
                 inventory: InventorySnapshot {
                     account_id: "account".into(), credential_revision: 1, rules: vec![],
                     source: InventorySource { drive_id: "d".into(), root_id: "d".into(),
-                        folder_id: "entry".into(), folder_name: None },
+                        folder_id: "entry".into(), folder_name: None, folder_path: None },
                 },
             };
             let receipt = Receipt {

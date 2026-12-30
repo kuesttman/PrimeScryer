@@ -4429,6 +4429,10 @@ type CurrentIntakeBatchPayload {
 	"""
 	folderName: String
 	"""
+	The Drive-relative display path recorded at scan start, empty at the Drive root and null when unknown.
+	"""
+	folderPath: String
+	"""
 	The rules used to start the scan, in evaluation order.
 	"""
 	rules: [IntakeProfileRulePayload!]!
@@ -13960,6 +13964,22 @@ type IntakeExecutionPayload {
 	Counts and sizes for the whole journal, once recorded and while retained.
 	"""
 	progress: IntakeExecutionProgressPayload
+	"""
+	Name of the shared Drive referenced by the intake batch, if still available.
+	"""
+	sourceDriveName: String
+	"""
+	Name of the intake folder recorded on the batch, if still available.
+	"""
+	sourceFolderName: String
+	"""
+	Drive-relative display path of the intake folder, empty at the Drive root and null when unknown.
+	"""
+	sourceFolderPath: String
+	"""
+	Drive-relative path to the discard folder frozen in the archival approval.
+	"""
+	discardPath: String
 }
 
 """
@@ -13999,7 +14019,7 @@ type IntakeExecutionPreviewPayload {
 	"""
 	expiresAt: String!
 	"""
-	Selected archival files and their size for this selection version, when available.
+	Selected archival files, their size, and planned new folders for this selection version, when available.
 	"""
 	selectionTotals: IntakeExecutionSelectionTotalsPayload
 }
@@ -14012,6 +14032,14 @@ type IntakeExecutionProgressPayload {
 	Counts for the states present in the entire journal, including folder actions.
 	"""
 	counts: [IntakeExecutionEffectCountPayload!]!
+	"""
+	Number of journaled files, excluding folder creation.
+	"""
+	totalFileCount: Long!
+	"""
+	Number of files whose moves Drive confirmed, excluding folder creation.
+	"""
+	confirmedFileCount: Long!
 	"""
 	Bytes of all journaled files, excluding folders, or null if any size is unavailable.
 	"""
@@ -14094,6 +14122,10 @@ type IntakeExecutionSelectionTotalsPayload {
 	The number of selected files that can be archived.
 	"""
 	fileCount: Long!
+	"""
+	The number of distinct new folders planned for selected files.
+	"""
+	folderCount: Long!
 	"""
 	The sum of recorded file sizes in bytes, or null if a size is unavailable.
 	"""
@@ -14777,6 +14809,10 @@ type IntakeProfilePayload {
 	"""
 	folderName: String
 	"""
+	The saved Drive-relative display path, empty at the Drive root and null when unknown.
+	"""
+	folderPath: String
+	"""
 	The saved rules in evaluation order.
 	"""
 	rules: [IntakeProfileRulePayload!]!
@@ -14900,6 +14936,10 @@ type IntakeUndoPreviewPayload {
 	The original execution version required to confirm this scope.
 	"""
 	version: Long!
+	"""
+	Files eligible to return across the requested scope before live Drive checks.
+	"""
+	fileCount: Long!
 	"""
 	Original moves in reverse execution order.
 	"""
@@ -43698,6 +43738,10 @@ input StartIntakePreviewInput {
 	Optional display name for the intake folder, up to 255 bytes and without control characters.
 	"""
 	folderName: String
+	"""
+	Optional Drive-relative display path, empty at the Drive root. At most 4096 bytes, with no control characters or empty, "." or ".." segments.
+	"""
+	folderPath: String
 	"""
 	Rules in evaluation order, up to 32.
 	"""

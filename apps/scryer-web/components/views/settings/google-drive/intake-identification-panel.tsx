@@ -26,6 +26,7 @@ import {
   type IntakePlan,
   type IntakeRoute,
 } from "@/lib/utils/intake-identification";
+import type { ExecutionRun } from "@/lib/utils/intake-execution-run";
 import { intakeReasonKey } from "@/lib/utils/intake-refusal-keys";
 
 import { IntakeExecutionReview } from "./intake-execution-review";
@@ -126,13 +127,19 @@ export function IntakeIdentificationPanel({
   batchId,
   revision,
   sourceFolder,
-  sourceDrive,
+  sourceFolderPath,
+  drive,
+  writeEnabled,
+  onApproved,
   roots,
 }: {
   batchId: string;
   revision: number;
   sourceFolder: string;
-  sourceDrive?: string;
+  sourceFolderPath: string | null;
+  drive: DriveRoot;
+  writeEnabled: boolean;
+  onApproved: (run: ExecutionRun) => void;
   roots: DriveRoot[];
 }) {
   const t = useTranslate();
@@ -364,7 +371,10 @@ export function IntakeIdentificationPanel({
           revision={revision}
           planVersion={plan.version}
           sourceFolder={sourceFolder}
-          sourceDrive={sourceDrive}
+          sourceFolderPath={sourceFolderPath}
+          drive={drive}
+          writeEnabled={writeEnabled}
+          onApproved={onApproved}
           roots={roots}
           onPlanRefresh={() => {
             heading.current?.focus();

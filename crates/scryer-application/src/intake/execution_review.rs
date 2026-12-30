@@ -69,6 +69,8 @@ pub enum State {
 pub struct SelectionTotals {
     /// Number of selected files that can be archived.
     pub file_count: i64,
+    /// Distinct new folders planned for the selected files, when requested.
+    pub folder_count: Option<i64>,
     /// Total bytes when all selected files have a recorded size.
     pub total_bytes: Option<i64>,
 }
@@ -273,6 +275,7 @@ pub trait ReviewRepository: super::archive_scope::ArchiveRepository {
         id: &str,
         version: i64,
         with_bytes: bool,
+        with_folders: bool,
     ) -> AppResult<Option<SelectionTotals>>;
     async fn counts(&self, id: &str) -> AppResult<Vec<(Action, i64)>>;
     async fn select(
@@ -417,12 +420,18 @@ impl ExecutionReview {
         &self,
         review: &Review,
         with_bytes: bool,
+        with_folders: bool,
     ) -> AppResult<Option<SelectionTotals>> {
         if !matches!(review.state, State::Ready | State::Sealed) {
             return Ok(None);
         }
         self.store
-            .selection_totals(&review.id, review.selection_version, with_bytes)
+            .selection_totals(
+                &review.id,
+                review.selection_version,
+                with_bytes,
+                with_folders,
+            )
             .await
     }
 

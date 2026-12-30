@@ -171,10 +171,27 @@ impl EffectState {
 pub struct Progress {
     /// Number of journaled effects in each state present in the execution.
     pub counts: Vec<(EffectState, i64)>,
+    /// Number of journaled files, when requested.
+    pub total_file_count: Option<i64>,
+    /// Number of journaled files whose moves Drive has confirmed, when requested.
+    pub confirmed_file_count: Option<i64>,
     /// Total bytes of journaled files, excluding folder creation.
     pub total_bytes: Option<i64>,
     /// Total bytes of files whose moves Drive has confirmed.
     pub confirmed_bytes: Option<i64>,
+}
+
+/// Display locations for one execution, loaded only when selected.
+#[derive(Debug)]
+pub struct Locations {
+    /// Name of the shared Drive referenced by the retained intake batch.
+    pub source_drive_name: Option<String>,
+    /// Name of the intake folder recorded on the retained batch.
+    pub source_folder_name: Option<String>,
+    /// Drive-relative display path of the intake folder, when known.
+    pub source_folder_path: Option<String>,
+    /// Drive-relative discard path frozen in the approval.
+    pub discard_path: Option<String>,
 }
 
 #[derive(Debug)]
@@ -231,7 +248,16 @@ pub trait Repository: Send + Sync {
         &self,
         ids: &[&str],
         with_bytes: bool,
+        with_file_counts: bool,
     ) -> AppResult<HashMap<String, Progress>>;
+
+    /// Reads display locations for a bounded page of authorized runs.
+    async fn locations(
+        &self,
+        ids: &[&str],
+        with_source: bool,
+        with_discard: bool,
+    ) -> AppResult<HashMap<String, Locations>>;
 
     async fn effects(
         &self,
@@ -247,6 +273,7 @@ pub trait Repository: Send + Sync {
         scope: &undo::UndoScope,
         before: i64,
         limit: u32,
+        count_files: bool,
     ) -> AppResult<undo::UndoPage>;
 
     async fn confirm_undo(
@@ -371,6 +398,7 @@ impl Execution {
         &self,
         runs: &[Run],
         with_bytes: bool,
+        with_file_counts: bool,
     ) -> AppResult<HashMap<String, Progress>> {
         let ids = runs
             .iter()
@@ -379,7 +407,20 @@ impl Execution {
             })
             .map(|run| run.id.as_str())
             .collect::<Vec<_>>();
-        self.store.progress(&ids, with_bytes).await
+        self.store
+            .progress(&ids, with_bytes, with_file_counts)
+            .await
+    }
+
+    /// Loads display locations using only runs already authorized for this request.
+    pub async fn locations(
+        &self,
+        runs: &[Run],
+        with_source: bool,
+        with_discard: bool,
+    ) -> AppResult<HashMap<String, Locations>> {
+        let ids = runs.iter().map(|run| run.id.as_str()).collect::<Vec<_>>();
+        self.store.locations(&ids, with_source, with_discard).await
     }
 
     pub async fn effects(

@@ -17676,6 +17676,7 @@ const es: LocaleDictionary = {
   "drive.picker.loadMore": "Cargar más",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abre primero una unidad",
+  "drive.picker.openWithin": "Abre “{{folder}}” para elegir",
   "intake.items": "Elementos del inventario",
   "intake.included": "Incluidos",
   "intake.excluded": "Excluidos",
@@ -17731,9 +17732,77 @@ const es: LocaleDictionary = {
     "No hay indicios suficientes para identificar el título o episodio.",
   "intake.refusal.evidenceMissing":
     "No hay datos suficientes sobre el archivo en el inventario o el catálogo.",
+  "intake.archive.setup": "Preparar Drive",
+  "intake.archive.discardPath": "Carpeta de descartados",
+  "intake.archive.libraryFolders": "Carpetas de la biblioteca en esta unidad",
+  "intake.archive.proved": "Verificado",
+  "intake.archive.outside": "Fuera de esta unidad",
+  "intake.archive.markOutside": "Marcar como fuera de la unidad",
+  "intake.archive.protectionOnly": "Solo se protege la carpeta",
+  "intake.archive.reproof": "Volver a verificar",
+  "intake.archive.missingBinding": "Sin carpeta vinculada",
+  "intake.archive.startMoves": "Iniciar movimientos",
+  "intake.archive.moveFiles": "Mover {{files}} archivos ({{size}}) a {{path}}",
+  "intake.archive.moveFiles.one":
+    "Mover {{files}} archivo ({{size}}) a {{path}}",
+  "intake.archive.returnFiles":
+    "Devolver {{files}} archivos a sus carpetas de origen.",
+  "intake.archive.returnFiles.one":
+    "Devolver {{files}} archivo a su carpeta de origen.",
+  "intake.archive.folderProgress":
+    "Carpetas nuevas confirmadas · {{confirmed}} de {{total}}",
+  "intake.archive.newFolders": "Carpetas nuevas previstas · {{count}}",
+  "intake.archive.origin": "Origen de la entrada · {{path}}",
+  "intake.archive.skipped": "Omitido",
+  "intake.archive.approve": "Aprobar selección",
+  "intake.archive.checkingDrive": "Comprobando Drive",
+  "intake.archive.partial": "Completado en parte",
+  "intake.archive.uncertain": "Incierto",
+  "intake.archive.notMoved": "Sin mover",
+  "intake.archive.diverged": "Modificado externamente",
+  "intake.archive.execution": "Ver ejecución",
+  "intake.archive.executionTitle": "Ejecución",
+  "intake.archive.history": "Historial de ejecuciones",
+  "intake.archive.originalRun": "Ejecución original",
+  "intake.archive.results": "Resultados por archivo",
+  "intake.archive.undoBatch": "Deshacer lote",
+  "intake.archive.undoGroup": "Deshacer grupo",
+  "intake.archive.undoRun": "Ejecución de reversión",
+  "intake.archive.closeDiverged": "Cerrar con un asunto pendiente",
+  "intake.archive.approvalHelp":
+    "La aprobación no mueve ningún archivo. Selecciona Iniciar movimientos cuando quieras moverlos.",
+  "intake.archive.cancelHelp":
+    "Detiene los nuevos movimientos. Se verificarán en Drive los movimientos ya enviados.",
+  "intake.archive.approvalTotals": "{{count}} archivos, {{size}}, a {{path}}",
+  "intake.archive.confirmedProgress":
+    "Archivos confirmados · {{confirmed}} de {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} de {{total}} confirmados",
+  "intake.archive.bindingReadiness": "{{ready}} de {{total}} carpetas listas",
+  "intake.archive.outsideSparse": "Fuera de esta unidad (muestra limitada)",
+  "intake.archive.outsideSparseHelp":
+    "El catálogo no tiene archivos en esta carpeta o solo tiene uno que no se encontró en esta unidad. Vuelve a verificarla si cambia el catálogo.",
+  "intake.archive.matchedSample":
+    "Archivos de la muestra que coincidieron · {{count}}",
+  "intake.archive.closeHelp":
+    "El archivo modificado se quedará donde está. Si cierras la ejecución, no podrás deshacer los cambios en los demás elementos del mismo grupo.",
+  "intake.archive.plannedAfter": "Destino previsto: {{value}}",
+  "intake.archive.recorded": "Acciones registradas: {{count}}",
+  "intake.archive.sample":
+    "Coincidieron {{matched}} de {{total}} archivos de la muestra.",
+  "intake.archive.setupRequired":
+    "Comprueba la carpeta de descartados y verifica las carpetas de la biblioteca.",
+  "intake.archive.statusItems": "Elementos por estado, incluidas las carpetas",
+  "intake.archive.skippedHelp":
+    "Este archivo se omitió antes de solicitar su traslado.",
+  "intake.archive.undoHelp":
+    "Confirma para poner en cola el regreso de los archivos que pueden volver a sus carpetas de origen.",
+  "intake.archive.versionChanged":
+    "Los datos cambiaron. Revisa la información actualizada antes de volver a intentarlo.",
+  "intake.archive.writeHelp":
+    "En {{accounts}}, elige {{action}} para la cuenta principal.",
   "intake.execution.review": "Revisar ejecución",
   "intake.execution.readOnly":
-    "Esta revisión solo muestra los cambios propuestos. No se mueve ningún archivo.",
+    "La vista previa y la aprobación dejan los archivos donde están. Los movimientos comienzan al iniciar la ejecución.",
   "intake.execution.preparing": "Preparando la revisión de la ejecución…",
   "intake.execution.stale":
     "Esta revisión ya no está actualizada. Vuelve a generarla.",

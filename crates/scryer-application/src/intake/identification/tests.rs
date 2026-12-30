@@ -85,6 +85,7 @@ fn retry_work(batch: &str, cursor: i64) -> PlanWork {
             root_id: "root".into(),
             folder_id: "entry".into(),
             folder_name: None,
+            folder_path: None,
         },
         routes: vec![],
         group: None,

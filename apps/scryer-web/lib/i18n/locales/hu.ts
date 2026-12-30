@@ -17415,6 +17415,7 @@ const hu: LocaleDictionary = {
   "drive.picker.loadMore": "Továbbiak betöltése",
   "drive.picker.choose": "„{{folder}}” használata",
   "drive.picker.chooseNone": "Előbb nyisson meg egy meghajtót",
+  "drive.picker.openWithin": "A választáshoz nyissa meg: „{{folder}}”",
   "intake.items": "Leltárelemek",
   "intake.included": "Bevett",
   "intake.excluded": "Kizárt",
@@ -17470,9 +17471,78 @@ const hu: LocaleDictionary = {
     "Nincs elég adat a cím vagy az epizód azonosításához.",
   "intake.refusal.evidenceMissing":
     "A leltárban vagy a katalógusban nincs elegendő információ a fájlról.",
+  "intake.archive.setup": "A Drive előkészítése",
+  "intake.archive.discardPath": "Félretett fájlok mappája",
+  "intake.archive.libraryFolders": "A médiatár mappái ezen a Drive-on",
+  "intake.archive.proved": "Ellenőrizve",
+  "intake.archive.outside": "A Drive-on kívül",
+  "intake.archive.markOutside": "Megjelölés külsőként",
+  "intake.archive.protectionOnly": "Csak a mappa védett",
+  "intake.archive.reproof": "Újraellenőrzés szükséges",
+  "intake.archive.missingBinding": "Nincs társított mappa",
+  "intake.archive.startMoves": "Áthelyezések indítása",
+  "intake.archive.moveFiles":
+    "{{files}} fájl ({{size}}) áthelyezése ide: {{path}}",
+  "intake.archive.moveFiles.one":
+    "{{files}} fájl ({{size}}) áthelyezése ide: {{path}}",
+  "intake.archive.returnFiles":
+    "{{files}} fájl visszahelyezése az eredeti mappájába.",
+  "intake.archive.returnFiles.one":
+    "{{files}} fájl visszahelyezése az eredeti mappájába.",
+  "intake.archive.folderProgress":
+    "Megerősített új mappák · {{confirmed}} / {{total}}",
+  "intake.archive.newFolders": "Tervezett új mappák · {{count}}",
+  "intake.archive.origin": "A beérkező fájlok forrása · {{path}}",
+  "intake.archive.skipped": "Kihagyva",
+  "intake.archive.approve": "Kijelölés jóváhagyása",
+  "intake.archive.checkingDrive": "Drive ellenőrzése",
+  "intake.archive.partial": "Részben befejezve",
+  "intake.archive.uncertain": "Bizonytalan",
+  "intake.archive.notMoved": "Nem lett áthelyezve",
+  "intake.archive.diverged": "Külső módosítás",
+  "intake.archive.execution": "Futtatás megtekintése",
+  "intake.archive.executionTitle": "Futtatás",
+  "intake.archive.history": "Futtatási előzmények",
+  "intake.archive.originalRun": "Eredeti futtatás",
+  "intake.archive.results": "Fájlonkénti eredmények",
+  "intake.archive.undoBatch": "Köteg visszavonása",
+  "intake.archive.undoGroup": "Csoport visszavonása",
+  "intake.archive.undoRun": "Visszavonási futtatás",
+  "intake.archive.closeDiverged": "Lezárás függő tétellel",
+  "intake.archive.approvalHelp":
+    "A jóváhagyás nem helyez át fájlokat. Ha készen áll, válassza az Áthelyezések indítása lehetőséget.",
+  "intake.archive.cancelHelp":
+    "Leállítja az új áthelyezéseket. A már elküldött áthelyezéseket a Drive-on ellenőrizzük.",
+  "intake.archive.approvalTotals":
+    "{{count}} fájl, {{size}}, a(z) {{path}} mappába",
+  "intake.archive.confirmedProgress":
+    "Megerősített fájlok · {{confirmed}} / {{total}}",
+  "intake.archive.confirmedBytes": "{{confirmed}} / {{total}} megerősítve",
+  "intake.archive.bindingReadiness": "{{ready}} / {{total}} mappa kész",
+  "intake.archive.outsideSparse": "Ezen a meghajtón kívül (korlátozott minta)",
+  "intake.archive.outsideSparseHelp":
+    "A katalógusban ehhez a mappához nincs fájl, vagy csak egy van, amely nem található ezen a meghajtón. A katalógus változásakor ellenőrizze újra a mappát.",
+  "intake.archive.matchedSample": "Egyező fájlok a mintában · {{count}}",
+  "intake.archive.closeHelp":
+    "A módosult fájl a helyén marad. A futás lezárása után a csoport többi elemén végzett módosítások nem vonhatók vissza.",
+  "intake.archive.plannedAfter": "Tervezett cél: {{value}}",
+  "intake.archive.recorded": "Rögzített műveletek: {{count}}",
+  "intake.archive.sample": "A minta {{total}} fájljából {{matched}} egyezett.",
+  "intake.archive.setupRequired":
+    "Ellenőrizze a félretett fájlok mappáját és a médiatár mappáit.",
+  "intake.archive.statusItems":
+    "Elemek állapot szerint, a mappákat is beleértve",
+  "intake.archive.skippedHelp":
+    "A fájlt már az áthelyezési kérés elküldése előtt kihagytuk.",
+  "intake.archive.undoHelp":
+    "Jóváhagyással sorba állítja az eredeti mappába visszatehető fájlokat.",
+  "intake.archive.versionChanged":
+    "Az adatok megváltoztak. Újrapróbálkozás előtt ellenőrizze a frissített információkat.",
+  "intake.archive.writeHelp":
+    "A(z) {{accounts}} résznél válassza a(z) {{action}} lehetőséget az elsődleges fiókhoz.",
   "intake.execution.review": "Végrehajtás áttekintése",
   "intake.execution.readOnly":
-    "Az áttekintés csak a javasolt módosításokat mutatja. Egyetlen fájl sem kerül át másik helyre.",
+    "Az előnézet és a jóváhagyás során a fájlok a helyükön maradnak. Az áthelyezések a futtatás indításakor kezdődnek.",
   "intake.execution.preparing": "A végrehajtás áttekintésének előkészítése…",
   "intake.execution.stale":
     "Az áttekintés már nem naprakész. Készítse el újra.",

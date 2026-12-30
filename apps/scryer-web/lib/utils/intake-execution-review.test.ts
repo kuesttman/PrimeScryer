@@ -23,6 +23,7 @@ const preview: ExecutionPreview = {
   state: "READY",
   reason: null,
   expiresAt: "2030-01-02T00:00:00Z",
+  selectionTotals: { fileCount: 0, folderCount: 0, totalBytes: 0 },
 };
 const deadline = Date.parse(preview.expiresAt);
 

@@ -2072,6 +2072,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                     "intake-root",
                     "intake-entry",
                     Some(invalid),
+                    None,
                     rules.clone(),
                     "invalid-folder-name",
                 )
@@ -2087,6 +2088,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "intake-root",
                 "intake-entry",
                 None,
+                None,
                 rules.clone(),
                 &long_request,
             )
@@ -2101,6 +2103,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "intake-root",
                 "intake-entry",
                 Some(folder_name.clone()),
+                Some("Downloads/Outros".into()),
                 rules.clone(),
                 "request",
             )
@@ -2113,6 +2116,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "intake-root",
                 "intake-entry",
                 Some("Renamed since the first request".into()),
+                Some("Renamed/Outros".into()),
                 rules,
                 "request",
             )
@@ -2121,12 +2125,17 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
         assert_eq!(retry.id, batch.id);
         let current = inventory.current("operator").await.unwrap().unwrap();
         assert_eq!(current.source.folder_name, Some(folder_name));
+        assert_eq!(
+            current.source.folder_path.as_deref(),
+            Some("Downloads/Outros")
+        );
         let competing = inventory
             .start(
                 &drive,
                 "someone-else",
                 "intake-root",
                 "intake-entry",
+                None,
                 None,
                 vec![],
                 "other",
@@ -2254,6 +2263,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                     "intake-root",
                     "intake-scale",
                     None,
+                    None,
                     vec![],
                     "scale",
                 )
@@ -2273,6 +2283,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "operator",
                 "intake-root",
                 "intake-entry",
+                None,
                 None,
                 vec![],
                 "cancel",
@@ -2294,6 +2305,7 @@ async fn inventory_prunes_and_resumes(harness: &Harness) {
                 "operator",
                 "intake-root",
                 "intake-entry",
+                None,
                 None,
                 vec![],
                 "cap",
@@ -2451,6 +2463,7 @@ async fn inventory_regressions(harness: &Harness) {
                 owner,
                 "intake-root",
                 "intake-entry",
+                None,
                 None,
                 rules.clone(),
                 $request,

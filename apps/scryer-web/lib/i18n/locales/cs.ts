@@ -17156,6 +17156,7 @@ const cs: LocaleDictionary = {
   "drive.picker.loadMore": "Načíst další",
   "drive.picker.choose": "Použít „{{folder}}“",
   "drive.picker.chooseNone": "Nejprve otevřete disk",
+  "drive.picker.openWithin": "Pro výběr otevřete „{{folder}}“",
   "intake.items": "Položky inventáře",
   "intake.included": "Zahrnuté",
   "intake.excluded": "Vyloučené",
@@ -17211,9 +17212,75 @@ const cs: LocaleDictionary = {
     "Pro identifikaci titulu nebo epizody není dostatek podkladů.",
   "intake.refusal.evidenceMissing":
     "V inventáři nebo katalogu není o souboru dost informací.",
+  "intake.archive.setup": "Připravit Disk",
+  "intake.archive.discardPath": "Složka odložených souborů",
+  "intake.archive.libraryFolders": "Složky knihovny na tomto disku",
+  "intake.archive.proved": "Ověřeno",
+  "intake.archive.outside": "Mimo tento disk",
+  "intake.archive.markOutside": "Označit jako mimo tento disk",
+  "intake.archive.protectionOnly": "Pouze ochrana složky",
+  "intake.archive.reproof": "Ověřit znovu",
+  "intake.archive.missingBinding": "Bez přiřazené složky",
+  "intake.archive.startMoves": "Spustit přesuny",
+  "intake.archive.moveFiles":
+    "Přesunout do {{path}} (počet souborů: {{files}}, velikost: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Přesunout {{files}} soubor ({{size}}) do {{path}}",
+  "intake.archive.returnFiles":
+    "Vrátit soubory do původních složek (počet: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Vrátit {{files}} soubor do původní složky.",
+  "intake.archive.folderProgress":
+    "Potvrzené nové složky · {{confirmed}} z {{total}}",
+  "intake.archive.newFolders": "Plánované nové složky · {{count}}",
+  "intake.archive.origin": "Zdroj příjmu · {{path}}",
+  "intake.archive.skipped": "Přeskočeno",
+  "intake.archive.approve": "Schválit výběr",
+  "intake.archive.checkingDrive": "Kontrola Disku",
+  "intake.archive.partial": "Částečně dokončeno",
+  "intake.archive.uncertain": "Nejisté",
+  "intake.archive.notMoved": "Nepřesunuto",
+  "intake.archive.diverged": "Změněno zvenčí",
+  "intake.archive.execution": "Zobrazit provedení",
+  "intake.archive.executionTitle": "Provedení",
+  "intake.archive.history": "Historie běhů",
+  "intake.archive.originalRun": "Původní běh",
+  "intake.archive.results": "Výsledky souborů",
+  "intake.archive.undoBatch": "Vrátit dávku",
+  "intake.archive.undoGroup": "Vrátit skupinu",
+  "intake.archive.undoRun": "Běh vrácení",
+  "intake.archive.closeDiverged": "Ukončit s nevyřešenou položkou",
+  "intake.archive.approvalHelp":
+    "Schválením se žádný soubor nepřesune. Až budete chtít soubory přesunout, zvolte Spustit přesuny.",
+  "intake.archive.cancelHelp":
+    "Zastaví další přesuny. Už odeslané přesuny se ověří na Disku.",
+  "intake.archive.approvalTotals": "{{count}} souborů, {{size}}, do {{path}}",
+  "intake.archive.confirmedProgress":
+    "Potvrzené soubory · {{confirmed}} z {{total}}",
+  "intake.archive.confirmedBytes": "Potvrzeno {{confirmed}} z {{total}}",
+  "intake.archive.bindingReadiness": "Připraveno {{ready}} z {{total}} složek",
+  "intake.archive.outsideSparse": "Mimo tento disk (omezený vzorek)",
+  "intake.archive.outsideSparseHelp":
+    "Katalog v této složce nemá žádný soubor nebo má jen jeden, který na tomto disku nebyl nalezen. Po změně katalogu složku znovu ověřte.",
+  "intake.archive.matchedSample": "Odpovídající soubory ve vzorku · {{count}}",
+  "intake.archive.closeHelp":
+    "Změněný soubor zůstane tam, kde je. Ukončením této operace znemožníte vrácení ostatních položek stejné skupiny.",
+  "intake.archive.plannedAfter": "Plánovaný cíl: {{value}}",
+  "intake.archive.recorded": "Zaznamenané akce: {{count}}",
+  "intake.archive.sample": "Shoduje se {{matched}} z {{total}} souborů vzorku.",
+  "intake.archive.setupRequired":
+    "Zkontrolujte složku odložených souborů a ověřte složky knihovny.",
+  "intake.archive.statusItems": "Položky podle stavu včetně složek",
+  "intake.archive.skippedHelp": "Soubor byl přeskočen před odesláním přesunu.",
+  "intake.archive.undoHelp":
+    "Potvrzením zařadíte do fronty návrat souborů, které lze vrátit do původních složek.",
+  "intake.archive.versionChanged":
+    "Údaje se změnily. Před dalším pokusem zkontrolujte nové informace.",
+  "intake.archive.writeHelp":
+    "V části {{accounts}} zvolte pro hlavní účet možnost {{action}}.",
   "intake.execution.review": "Zkontrolovat provedení",
   "intake.execution.readOnly":
-    "Kontrola pouze zobrazuje navrhované změny. Soubory se nepřesouvají.",
+    "Při náhledu a schválení soubory zůstávají na místě. Přesun začne po spuštění provedení.",
   "intake.execution.preparing": "Připravuje se kontrola provedení…",
   "intake.execution.stale":
     "Tato kontrola už není aktuální. Vytvořte ji znovu.",

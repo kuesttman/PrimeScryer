@@ -3,7 +3,7 @@
 //! call Google.
 
 use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, SimpleObject};
-use scryer_application::intake::execution::undo::UndoScope;
+use scryer_application::intake::execution::undo::{PreviewFields, UndoScope};
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
@@ -549,7 +549,10 @@ impl DriveConnectionQueries {
                 },
                 after.as_deref(),
                 u32::try_from(first).unwrap_or(0),
-                ctx.look_ahead().field("items").field("reason").exists(),
+                PreviewFields {
+                    verify_live: ctx.look_ahead().field("items").field("reason").exists(),
+                    count_files: ctx.look_ahead().field("fileCount").exists(),
+                },
             )
             .await
             .map(Into::into)

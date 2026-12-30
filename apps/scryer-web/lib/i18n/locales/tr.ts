@@ -17099,6 +17099,7 @@ const tr: LocaleDictionary = {
   "drive.picker.loadMore": "Daha fazla yükle",
   "drive.picker.choose": "“{{folder}}” klasörünü kullan",
   "drive.picker.chooseNone": "Önce bir drive açın",
+  "drive.picker.openWithin": "Seçmek için “{{folder}}” klasörünü açın",
   "intake.items": "Envanter öğeleri",
   "intake.included": "Dahil edilenler",
   "intake.excluded": "Hariç tutulanlar",
@@ -17152,9 +17153,78 @@ const tr: LocaleDictionary = {
     "Başlığı veya bölümü tanımlamak için yeterli kanıt yok.",
   "intake.refusal.evidenceMissing":
     "Envanterde veya katalogda dosya hakkında yeterli bilgi yok.",
+  "intake.archive.setup": "Drive’ı hazırla",
+  "intake.archive.discardPath": "Ayrılan dosyalar klasörü",
+  "intake.archive.libraryFolders": "Bu Drive’daki kitaplık klasörleri",
+  "intake.archive.proved": "Doğrulandı",
+  "intake.archive.outside": "Bu Drive’ın dışında",
+  "intake.archive.markOutside": "Drive dışında olarak işaretle",
+  "intake.archive.protectionOnly": "Yalnızca klasör korunuyor",
+  "intake.archive.reproof": "Yeniden doğrula",
+  "intake.archive.missingBinding": "Klasör bağlı değil",
+  "intake.archive.startMoves": "Taşımayı başlat",
+  "intake.archive.moveFiles":
+    "{{files}} dosyayı ({{size}}) şu konuma taşı: {{path}}",
+  "intake.archive.moveFiles.one":
+    "{{files}} dosyayı ({{size}}) şu konuma taşı: {{path}}",
+  "intake.archive.returnFiles":
+    "{{files}} dosyayı özgün klasörlerine geri taşı.",
+  "intake.archive.returnFiles.one":
+    "{{files}} dosyayı özgün klasörüne geri taşı.",
+  "intake.archive.folderProgress":
+    "Doğrulanan yeni klasörler · {{confirmed}} / {{total}}",
+  "intake.archive.newFolders": "Planlanan yeni klasörler · {{count}}",
+  "intake.archive.origin": "Alım kaynağı · {{path}}",
+  "intake.archive.skipped": "Atlandı",
+  "intake.archive.approve": "Seçimi onayla",
+  "intake.archive.checkingDrive": "Drive denetleniyor",
+  "intake.archive.partial": "Kısmen tamamlandı",
+  "intake.archive.uncertain": "Belirsiz",
+  "intake.archive.notMoved": "Taşınmadı",
+  "intake.archive.diverged": "Dışarıdan değiştirildi",
+  "intake.archive.execution": "Yürütmeyi görüntüle",
+  "intake.archive.executionTitle": "Yürütme",
+  "intake.archive.history": "Yürütme geçmişi",
+  "intake.archive.originalRun": "İlk yürütme",
+  "intake.archive.results": "Dosya sonuçları",
+  "intake.archive.undoBatch": "Toplu işlemi geri al",
+  "intake.archive.undoGroup": "Grubu geri al",
+  "intake.archive.undoRun": "Geri alma işlemi",
+  "intake.archive.closeDiverged": "Çözülmemiş öğeyle kapat",
+  "intake.archive.approvalHelp":
+    "Onaylama hiçbir dosyayı taşımaz. Dosyaları taşımaya hazır olduğunuzda Taşımayı başlat seçeneğini seçin.",
+  "intake.archive.cancelHelp":
+    "Yeni taşımaları durdurur. Gönderilmiş taşıma istekleri Drive’da denetlenir.",
+  "intake.archive.approvalTotals": "{{count}} dosya, {{size}}, hedef {{path}}",
+  "intake.archive.confirmedProgress":
+    "Doğrulanan dosyalar · {{confirmed}} / {{total}}",
+  "intake.archive.confirmedBytes": "{{total}} içinden {{confirmed}} doğrulandı",
+  "intake.archive.bindingReadiness":
+    "{{total}} klasörün {{ready}} tanesi hazır",
+  "intake.archive.outsideSparse": "Bu sürücünün dışında (sınırlı örneklem)",
+  "intake.archive.outsideSparseHelp":
+    "Katalogda bu klasöre ait dosya yok ya da bu sürücüde bulunamayan tek bir dosya var. Katalog değişirse klasörü yeniden doğrulayın.",
+  "intake.archive.matchedSample": "Eşleşen örnek dosyalar · {{count}}",
+  "intake.archive.closeHelp":
+    "Değişen dosya bulunduğu yerde kalır. Bu yürütmeyi kapatırsanız aynı gruptaki diğer öğelerin değişikliklerini geri alamazsınız.",
+  "intake.archive.plannedAfter": "Planlanan hedef: {{value}}",
+  "intake.archive.recorded": "Kaydedilen işlemler: {{count}}",
+  "intake.archive.sample":
+    "Örneklenen {{total}} dosyadan {{matched}} tanesi eşleşti.",
+  "intake.archive.setupRequired":
+    "Ayrılan dosyalar klasörünü kontrol edin ve kitaplık klasörlerini doğrulayın.",
+  "intake.archive.statusItems": "Duruma göre öğeler, klasörler dahil",
+  "intake.archive.skippedHelp":
+    "Bu dosya, hiçbir taşıma isteği gönderilmeden atlandı.",
+  "intake.archive.undoHelp":
+    "Asıl klasörlerine dönebilen dosyaları geri alma kuyruğuna eklemek için onaylayın.",
+  "intake.archive.versionChanged":
+    "Veriler değişti. Yeniden denemeden önce güncel bilgileri inceleyin.",
+  "intake.archive.writeHelp":
+    "{{accounts}} bölümünde birincil hesap için {{action}} seçeneğini seçin.",
   "intake.execution.review": "Yürütmeyi incele",
   "intake.execution.readOnly":
-    "Bu inceleme yalnızca önerilen değişiklikleri gösterir. Hiçbir dosya taşınmaz.",
+    "Önizleme ve onaylama dosyaları yerinde bırakır. Yürütmeyi başlattığınızda taşıma başlar.",
   "intake.execution.preparing": "Yürütme incelemesi hazırlanıyor…",
   "intake.execution.stale": "Bu inceleme güncel değil. Yeniden oluşturun.",
   "intake.execution.expired": "Bu incelemenin süresi doldu.",

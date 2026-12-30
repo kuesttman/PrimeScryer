@@ -34,6 +34,7 @@ import {
   mergeIntakePage,
   sameIntakeDraft,
 } from "@/lib/utils/intake-draft";
+import type { ExecutionRun } from "@/lib/utils/intake-execution-run";
 import { INTAKE_REFUSAL_KEYS } from "@/lib/utils/intake-refusal-keys";
 
 import {
@@ -66,7 +67,11 @@ type Batch = Counts & {
   unusable: number;
   reason: string | null;
 };
-type SavedDraft = IntakeDraft & { folderName: string | null };
+type SavedDraft = IntakeDraft & {
+  folderName: string | null;
+  folderPath: string | null;
+};
+type IntakeFolder = DrivePlace & { path: string | null };
 
 // The server refuses a longer name or one with control characters. The name is
 // only shown, so the scan goes on without it and the folder ID takes its place.
@@ -77,7 +82,7 @@ function displayFolderName(name: string): string | null {
 }
 type Profile = SavedDraft & { id: string; name: string };
 type ProfilePage = { items: Profile[]; nextCursor: string | null };
-type Tracked = { id: string; draft: IntakeDraft };
+type Tracked = { id: string; draft: IntakeDraft; folder: IntakeFolder };
 type Current = SavedDraft & { batch: Batch };
 type Decision = "INCLUDED" | "EXCLUDED" | "UNUSABLE";
 type Item = {
@@ -261,14 +266,22 @@ function InventoryItems({ batchId }: { batchId: string }) {
   );
 }
 
-export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
+export function IntakeInventoryPanel({
+  roots,
+  writeEnabled,
+  onApproved,
+}: {
+  roots: DriveRoot[];
+  writeEnabled: boolean;
+  onApproved: (run: ExecutionRun) => void;
+}) {
   const client = useClient();
   const t = useTranslate();
   const [restoring, setRestoring] = React.useState(true);
   const [restoreError, setRestoreError] = React.useState<string | null>(null);
   const [tracked, setTracked] = React.useState<Tracked | null>(null);
   const [rootId, setRootId] = React.useState("");
-  const [folder, setFolder] = React.useState<DrivePlace | null>(null);
+  const [folder, setFolder] = React.useState<IntakeFolder | null>(null);
   const [rows, setRows] = React.useState<RuleRow[]>([]);
   const [picker, setPicker] = React.useState(false);
   const [preview, setPreview] = React.useState<Preview | null>(null);
@@ -278,9 +291,11 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
-  const attempt = React.useRef<{ draft: IntakeDraft; key: string } | null>(
-    null,
-  );
+  const attempt = React.useRef<{
+    draft: IntakeDraft;
+    folder: IntakeFolder;
+    key: string;
+  } | null>(null);
 
   const root = roots.find((candidate) => candidate.folderId === rootId);
   const draft =
@@ -363,10 +378,20 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
         if (result.error || !result.data) throw result.error;
         const current = result.data.currentIntakeBatch;
         if (current) {
-          const { batch, rootId, folderId, folderName, rules } = current;
-          setTracked({ id: batch.id, draft: { rootId, folderId, rules } });
+          const { batch, rootId, folderId, folderName, folderPath, rules } =
+            current;
+          const folder = {
+            id: folderId,
+            name: folderName ?? folderId,
+            path: folderPath,
+          };
+          setTracked({
+            id: batch.id,
+            draft: { rootId, folderId, rules },
+            folder,
+          });
           setRootId(rootId);
-          setFolder({ id: folderId, name: folderName ?? folderId });
+          setFolder(folder);
           setRows(makeRows(rules));
           setBatch(batch);
         }
@@ -414,17 +439,23 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
   };
 
   const start = () => {
-    if (!draft || !folder) return;
+    if (!draft || !folder || !root) return;
     void action(async () => {
       if (!attempt.current || !sameIntakeDraft(draft, attempt.current.draft)) {
-        attempt.current = { key: newKey(), draft };
+        attempt.current = {
+          key: newKey(),
+          draft,
+          folder: folder.id === root.driveId ? { ...folder, path: "" } : folder,
+        };
       }
+      const { key, folder: requestedFolder } = attempt.current;
       const result = await client
         .mutation<{ startIntakePreview: Batch }>(startIntakePreviewMutation, {
           input: {
             ...draft,
-            folderName: displayFolderName(folder.name),
-            requestId: attempt.current.key,
+            folderName: displayFolderName(requestedFolder.name),
+            folderPath: requestedFolder.path,
+            requestId: key,
           },
         })
         .toPromise();
@@ -433,7 +464,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
       attempt.current = null;
       setRestoreError(null);
       setBatch(started);
-      setTracked({ id: started.id, draft });
+      setTracked({ id: started.id, draft, folder: requestedFolder });
     });
   };
 
@@ -536,7 +567,11 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
             onValueChange={(id) => {
               setRootId(id);
               const selected = roots.find((entry) => entry.folderId === id);
-              setFolder(selected ? { id, name: selected.folderName } : null);
+              setFolder(
+                selected && selected.driveId === id
+                  ? { id, name: selected.folderName, path: "" }
+                  : null,
+              );
               setPreview(null);
             }}
           />
@@ -548,21 +583,25 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
             onClick={() => setPicker(true)}
           >
             <FolderOpen aria-hidden="true" />{" "}
-            {folder?.name ?? t("intake.chooseFolder")}
+            {folder ? folder.path || folder.name : t("intake.chooseFolder")}
           </Button>
         </div>
         {picker && root ? (
           <DriveFolderPickerDialog
-            initialPath={[{ id: root.folderId, name: root.folderName }]}
+            initialPath={[{ id: root.driveId, name: root.driveName }]}
             scope={{
               driveId: root.driveId,
-              title: t("intake.chooseFolder"),
+              within: { id: root.folderId, name: root.folderName },
+              title:
+                root.folderId === root.driveId
+                  ? t("intake.chooseFolder")
+                  : `${t("intake.chooseFolder")} · ${root.folderName}`,
               description: t("intake.folderHelp"),
             }}
             saving={false}
             error={null}
-            onChoose={(_, id, name) => {
-              setFolder({ id, name });
+            onChoose={(_, id, name, path) => {
+              setFolder({ id, name, path });
               setPreview(null);
               setPicker(false);
             }}
@@ -837,13 +876,18 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
               </p>
             ) : null}
             <InventoryItems key={batch.id} batchId={batch.id} />
-            {currentBatch?.state === "READY" && folder ? (
+            {currentBatch?.state === "READY" && tracked && root ? (
               <IntakeIdentificationPanel
                 key={currentBatch.id}
                 batchId={currentBatch.id}
                 revision={currentBatch.revision}
-                sourceFolder={folder.name}
-                sourceDrive={root?.driveName}
+                sourceFolder={tracked.folder.name}
+                sourceFolderPath={
+                  tracked.folder.id === root.driveId ? "" : tracked.folder.path
+                }
+                drive={root}
+                writeEnabled={writeEnabled}
+                onApproved={onApproved}
                 roots={roots}
               />
             ) : null}
@@ -900,6 +944,7 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
                       setFolder({
                         id: profile.folderId,
                         name: profile.folderName ?? profile.folderId,
+                        path: profile.folderPath,
                       });
                       setProfileName(profile.name);
                       editRows(makeRows(profile.rules));

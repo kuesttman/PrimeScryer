@@ -16955,6 +16955,7 @@ const ko: LocaleDictionary = {
   "drive.picker.loadMore": "더 불러오기",
   "drive.picker.choose": "“{{folder}}” 사용",
   "drive.picker.chooseNone": "먼저 드라이브를 여세요",
+  "drive.picker.openWithin": "선택하려면 “{{folder}}”을(를) 여세요",
   "intake.items": "인벤토리 항목",
   "intake.included": "포함됨",
   "intake.excluded": "제외됨",
@@ -17009,9 +17010,77 @@ const ko: LocaleDictionary = {
     "타이틀 또는 에피소드를 식별할 근거가 부족합니다.",
   "intake.refusal.evidenceMissing":
     "인벤토리 또는 카탈로그에 파일 정보가 부족합니다.",
+  "intake.archive.setup": "Drive 준비",
+  "intake.archive.discardPath": "제외 파일 보관 폴더",
+  "intake.archive.libraryFolders": "이 Drive의 라이브러리 폴더",
+  "intake.archive.proved": "확인됨",
+  "intake.archive.outside": "이 Drive 외부",
+  "intake.archive.markOutside": "Drive 외부로 표시",
+  "intake.archive.protectionOnly": "폴더만 보호됨",
+  "intake.archive.reproof": "다시 확인 필요",
+  "intake.archive.missingBinding": "연결된 폴더 없음",
+  "intake.archive.startMoves": "이동 시작",
+  "intake.archive.moveFiles":
+    "파일 {{files}}개({{size}})를 {{path}}(으)로 이동",
+  "intake.archive.moveFiles.one":
+    "파일 {{files}}개({{size}})를 {{path}}(으)로 이동",
+  "intake.archive.returnFiles": "파일 {{files}}개를 원래 폴더로 되돌립니다.",
+  "intake.archive.returnFiles.one":
+    "파일 {{files}}개를 원래 폴더로 되돌립니다.",
+  "intake.archive.folderProgress":
+    "확인된 새 폴더 · {{total}}개 중 {{confirmed}}개",
+  "intake.archive.newFolders": "만들 예정인 새 폴더 · {{count}}개",
+  "intake.archive.origin": "가져오기 원본 · {{path}}",
+  "intake.archive.skipped": "건너뜀",
+  "intake.archive.approve": "선택 승인",
+  "intake.archive.checkingDrive": "Drive 확인 중",
+  "intake.archive.partial": "일부 완료",
+  "intake.archive.uncertain": "불확실",
+  "intake.archive.notMoved": "이동되지 않음",
+  "intake.archive.diverged": "외부에서 변경됨",
+  "intake.archive.execution": "실행 보기",
+  "intake.archive.executionTitle": "실행",
+  "intake.archive.history": "실행 기록",
+  "intake.archive.originalRun": "원래 실행",
+  "intake.archive.results": "파일별 결과",
+  "intake.archive.undoBatch": "일괄 작업 되돌리기",
+  "intake.archive.undoGroup": "그룹 되돌리기",
+  "intake.archive.undoRun": "되돌리기 실행",
+  "intake.archive.closeDiverged": "미해결 항목을 남기고 종료",
+  "intake.archive.approvalHelp":
+    "승인해도 파일은 이동하지 않습니다. 파일을 옮길 준비가 되면 ‘이동 시작’을 선택하세요.",
+  "intake.archive.cancelHelp":
+    "새 이동을 중지합니다. 이미 요청한 이동은 Drive에서 확인합니다.",
+  "intake.archive.approvalTotals":
+    "파일 {{count}}개, {{size}}, {{path}}(으)로 이동",
+  "intake.archive.confirmedProgress":
+    "확인된 파일 · {{total}}개 중 {{confirmed}}개",
+  "intake.archive.confirmedBytes": "{{total}} 중 {{confirmed}} 확인됨",
+  "intake.archive.bindingReadiness": "폴더 {{total}}개 중 {{ready}}개 준비됨",
+  "intake.archive.outsideSparse": "이 드라이브 외부 (제한된 표본)",
+  "intake.archive.outsideSparseHelp":
+    "이 폴더에는 카탈로그에 등록된 파일이 없거나, 이 드라이브에서 찾을 수 없었던 파일이 하나만 있습니다. 카탈로그가 변경되면 다시 확인하세요.",
+  "intake.archive.matchedSample": "일치한 표본 파일 · {{count}}개",
+  "intake.archive.closeHelp":
+    "변경된 파일은 현재 위치에 남습니다. 이 실행을 종료하면 같은 그룹의 다른 항목에 대한 변경을 되돌릴 수 없습니다.",
+  "intake.archive.plannedAfter": "예정 대상: {{value}}",
+  "intake.archive.recorded": "기록된 작업: {{count}}개",
+  "intake.archive.sample":
+    "샘플 파일 {{total}}개 중 {{matched}}개가 일치했습니다.",
+  "intake.archive.setupRequired":
+    "제외 파일 보관 폴더를 확인하고 라이브러리 폴더를 검증하세요.",
+  "intake.archive.statusItems": "상태별 항목 수(폴더 포함)",
+  "intake.archive.skippedHelp":
+    "이동 요청을 보내기 전에 이 파일을 건너뛰었습니다.",
+  "intake.archive.undoHelp":
+    "확인하면 원래 폴더로 돌려보낼 수 있는 파일의 복원 작업이 대기열에 추가됩니다.",
+  "intake.archive.versionChanged":
+    "데이터가 변경되었습니다. 다시 시도하기 전에 새 정보를 확인하세요.",
+  "intake.archive.writeHelp":
+    "{{accounts}}에서 기본 계정의 ‘{{action}}’을 선택하세요.",
   "intake.execution.review": "실행 검토",
   "intake.execution.readOnly":
-    "이 검토에서는 제안된 변경 사항만 표시합니다. 파일은 이동하지 않습니다.",
+    "미리 보기와 승인 중에는 파일이 제자리에 있습니다. 실행을 시작하면 이동이 시작됩니다.",
   "intake.execution.preparing": "실행 검토 준비 중…",
   "intake.execution.stale": "이 검토는 최신 상태가 아닙니다. 다시 생성하세요.",
   "intake.execution.expired": "이 검토는 만료되었습니다.",

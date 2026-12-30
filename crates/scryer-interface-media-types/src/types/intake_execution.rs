@@ -4,7 +4,7 @@ use async_graphql::{Enum, ID, Lookahead, SimpleObject};
 use scryer_application::intake::InventoryList;
 use scryer_application::intake::execution::undo::{UndoItem, UndoPreview};
 use scryer_application::intake::execution::{
-    Effect, EffectState, Execution, Mode, Progress, Run, RunState,
+    Effect, EffectState, Execution, Locations, Mode, Progress, Run, RunState,
 };
 use scryer_application::intake::execution_review::Proof;
 
@@ -71,6 +71,14 @@ pub struct IntakeExecutionPayload {
     created_at: String,
     /// Counts and sizes for the whole journal, once recorded and while retained.
     progress: Option<IntakeExecutionProgressPayload>,
+    /// Name of the shared Drive referenced by the intake batch, if still available.
+    source_drive_name: Option<String>,
+    /// Name of the intake folder recorded on the batch, if still available.
+    source_folder_name: Option<String>,
+    /// Drive-relative display path of the intake folder, empty at the Drive root and null when unknown.
+    source_folder_path: Option<String>,
+    /// Drive-relative path to the discard folder frozen in the archival approval.
+    discard_path: Option<String>,
 }
 
 impl From<Run> for IntakeExecutionPayload {
@@ -86,6 +94,10 @@ impl From<Run> for IntakeExecutionPayload {
             reason: run.reason,
             created_at: run.created_at.to_rfc3339(),
             progress: None,
+            source_drive_name: None,
+            source_folder_name: None,
+            source_folder_path: None,
+            discard_path: None,
         }
     }
 }
@@ -104,6 +116,10 @@ pub struct IntakeExecutionEffectCountPayload {
 pub struct IntakeExecutionProgressPayload {
     /// Counts for the states present in the entire journal, including folder actions.
     counts: Vec<IntakeExecutionEffectCountPayload>,
+    /// Number of journaled files, excluding folder creation.
+    total_file_count: Long,
+    /// Number of files whose moves Drive confirmed, excluding folder creation.
+    confirmed_file_count: Long,
     /// Bytes of all journaled files, excluding folders, or null if any size is unavailable.
     total_bytes: Option<Long>,
     /// Bytes of all confirmed files, excluding folders, or null if any confirmed size is unavailable.
@@ -121,6 +137,8 @@ impl From<Progress> for IntakeExecutionProgressPayload {
                     count: Long(count),
                 })
                 .collect(),
+            total_file_count: Long(progress.total_file_count.unwrap_or_default()),
+            confirmed_file_count: Long(progress.confirmed_file_count.unwrap_or_default()),
             total_bytes: progress.total_bytes.map(Long),
             confirmed_bytes: progress.confirmed_bytes.map(Long),
         }
@@ -144,21 +162,41 @@ impl IntakeExecutionPayload {
         run: Run,
         fields: Lookahead<'_>,
     ) -> (Self, Option<scryer_application::AppError>) {
-        let (mut progress, error) =
-            match selected_progress(service, std::slice::from_ref(&run), fields).await {
-                Ok(progress) => (progress, None),
-                Err(error) => (HashMap::new(), Some(error)),
-            };
+        let runs = std::slice::from_ref(&run);
+        let progress = selected_progress(service, runs, &fields).await;
+        let locations = selected_locations(service, runs, &fields).await;
         let mut payload = Self::from(run);
-        payload.progress = progress.remove(payload.id.as_str()).map(Into::into);
-        (payload, error)
+        let progress_error = match progress {
+            Ok(mut values) => {
+                payload.progress = values.remove(payload.id.as_str()).map(Into::into);
+                None
+            }
+            Err(error) => Some(error),
+        };
+        let location_error = match locations {
+            Ok(mut values) => {
+                payload.set_locations(values.remove(payload.id.as_str()));
+                None
+            }
+            Err(error) => Some(error),
+        };
+        (payload, progress_error.or(location_error))
+    }
+
+    fn set_locations(&mut self, locations: Option<Locations>) {
+        if let Some(locations) = locations {
+            self.source_drive_name = locations.source_drive_name;
+            self.source_folder_name = locations.source_folder_name;
+            self.source_folder_path = locations.source_folder_path;
+            self.discard_path = locations.discard_path;
+        }
     }
 }
 
 async fn selected_progress(
     service: &Execution,
     runs: &[Run],
-    fields: Lookahead<'_>,
+    fields: &Lookahead<'_>,
 ) -> scryer_application::AppResult<HashMap<String, Progress>> {
     let progress = fields.field("progress");
     if !progress.exists() {
@@ -166,7 +204,24 @@ async fn selected_progress(
     }
     let with_bytes =
         progress.field("totalBytes").exists() || progress.field("confirmedBytes").exists();
-    service.progress(runs, with_bytes).await
+    let with_file_counts =
+        progress.field("totalFileCount").exists() || progress.field("confirmedFileCount").exists();
+    service.progress(runs, with_bytes, with_file_counts).await
+}
+
+async fn selected_locations(
+    service: &Execution,
+    runs: &[Run],
+    fields: &Lookahead<'_>,
+) -> scryer_application::AppResult<HashMap<String, Locations>> {
+    let with_source = fields.field("sourceDriveName").exists()
+        || fields.field("sourceFolderName").exists()
+        || fields.field("sourceFolderPath").exists();
+    let with_discard = fields.field("discardPath").exists();
+    if !with_source && !with_discard {
+        return Ok(HashMap::new());
+    }
+    service.locations(runs, with_source, with_discard).await
 }
 
 /// The state of one journaled effect.
@@ -302,6 +357,8 @@ impl From<UndoItem> for IntakeUndoEffectPayload {
 pub struct IntakeUndoPreviewPayload {
     /// The original execution version required to confirm this scope.
     version: Long,
+    /// Files eligible to return across the requested scope before live Drive checks.
+    file_count: Long,
     /// Original moves in reverse execution order.
     items: Vec<IntakeUndoEffectPayload>,
     /// Cursor for the next page of this version and scope.
@@ -312,6 +369,7 @@ impl From<UndoPreview> for IntakeUndoPreviewPayload {
     fn from(preview: UndoPreview) -> Self {
         Self {
             version: Long(preview.version),
+            file_count: Long(preview.file_count.unwrap_or_default()),
             items: preview.effects.items.into_iter().map(Into::into).collect(),
             next_cursor: preview.effects.next_cursor,
         }
@@ -337,19 +395,22 @@ pub struct IntakeExecutionEffectsPayload {
 }
 
 impl IntakeExecutionHistoryPayload {
-    /// Resolves progress with one aggregate query for the authorized page.
+    /// Resolves selected progress and locations in batches for the authorized page.
     pub async fn for_page(
         service: &Execution,
         page: InventoryList<Run>,
         fields: Lookahead<'_>,
     ) -> scryer_application::AppResult<Self> {
-        let mut progress = selected_progress(service, &page.items, fields.field("items")).await?;
+        let fields = fields.field("items");
+        let mut progress = selected_progress(service, &page.items, &fields).await?;
+        let mut locations = selected_locations(service, &page.items, &fields).await?;
         let items = page
             .items
             .into_iter()
             .map(|run| {
                 let mut payload = IntakeExecutionPayload::from(run);
                 payload.progress = progress.remove(payload.id.as_str()).map(Into::into);
+                payload.set_locations(locations.remove(payload.id.as_str()));
                 payload
             })
             .collect();

@@ -17375,6 +17375,7 @@ const ja: LocaleDictionary = {
   "drive.picker.loadMore": "さらに読み込む",
   "drive.picker.choose": "「{{folder}}」を使う",
   "drive.picker.chooseNone": "先にドライブを開いてください",
+  "drive.picker.openWithin": "「{{folder}}」を開いて選択してください",
   "intake.items": "インベントリの項目",
   "intake.included": "含めた項目",
   "intake.excluded": "除外した項目",
@@ -17431,9 +17432,78 @@ const ja: LocaleDictionary = {
     "タイトルやエピソードを識別するための情報が不足しています。",
   "intake.refusal.evidenceMissing":
     "インベントリやカタログ内のファイル情報が不足しています。",
+  "intake.archive.setup": "ドライブの準備",
+  "intake.archive.discardPath": "除外ファイルの保存先",
+  "intake.archive.libraryFolders": "このドライブ上のライブラリフォルダー",
+  "intake.archive.proved": "確認済み",
+  "intake.archive.outside": "このドライブの外部",
+  "intake.archive.markOutside": "ドライブの外部に設定",
+  "intake.archive.protectionOnly": "フォルダーの保護のみ",
+  "intake.archive.reproof": "再確認が必要",
+  "intake.archive.missingBinding": "未設定",
+  "intake.archive.startMoves": "移動を開始",
+  "intake.archive.moveFiles":
+    "{{files}} 件のファイル（{{size}}）を {{path}} に移動します",
+  "intake.archive.moveFiles.one":
+    "{{files}} 件のファイル（{{size}}）を {{path}} に移動します",
+  "intake.archive.returnFiles":
+    "{{files}} 件のファイルを元のフォルダーに戻します。",
+  "intake.archive.returnFiles.one":
+    "{{files}} 件のファイルを元のフォルダーに戻します。",
+  "intake.archive.folderProgress":
+    "確認済みの新規フォルダー · {{total}} 件中 {{confirmed}} 件",
+  "intake.archive.newFolders": "作成予定の新規フォルダー · {{count}} 件",
+  "intake.archive.origin": "取り込み元 · {{path}}",
+  "intake.archive.skipped": "スキップ済み",
+  "intake.archive.approve": "選択内容を承認",
+  "intake.archive.checkingDrive": "ドライブを確認中",
+  "intake.archive.partial": "一部完了",
+  "intake.archive.uncertain": "未確定",
+  "intake.archive.notMoved": "移動なし",
+  "intake.archive.diverged": "外部で変更済み",
+  "intake.archive.execution": "実行を表示",
+  "intake.archive.executionTitle": "実行",
+  "intake.archive.history": "実行履歴",
+  "intake.archive.originalRun": "元の実行",
+  "intake.archive.results": "ファイルごとの結果",
+  "intake.archive.undoBatch": "バッチを元に戻す",
+  "intake.archive.undoGroup": "グループを元に戻す",
+  "intake.archive.undoRun": "取り消しの実行",
+  "intake.archive.closeDiverged": "未解決の項目を残して終了",
+  "intake.archive.approvalHelp":
+    "承認してもファイルは移動しません。移動する準備ができたら「移動を開始」を選択してください。",
+  "intake.archive.cancelHelp":
+    "新しい移動を停止します。送信済みの移動はドライブで確認します。",
+  "intake.archive.approvalTotals": "{{count}} 件、{{size}} を {{path}} へ",
+  "intake.archive.confirmedProgress":
+    "確認済みのファイル · {{total}} 件中 {{confirmed}} 件",
+  "intake.archive.confirmedBytes": "確認済み {{confirmed}} / {{total}}",
+  "intake.archive.bindingReadiness":
+    "準備完了 {{ready}} / {{total}} フォルダー",
+  "intake.archive.outsideSparse": "このドライブの外（サンプル少数）",
+  "intake.archive.outsideSparseHelp":
+    "このフォルダーにはカタログ上のファイルがないか、このドライブで見つからなかったファイルが 1 件だけあります。カタログが変わったら再確認してください。",
+  "intake.archive.matchedSample": "一致したサンプルファイル · {{count}} 件",
+  "intake.archive.closeHelp":
+    "変更されたファイルは現在の場所に残ります。この実行を終了すると、同じグループ内の他の項目の変更は元に戻せません。",
+  "intake.archive.plannedAfter": "予定の移動先: {{value}}",
+  "intake.archive.recorded": "記録された操作: {{count}} 件",
+  "intake.archive.sample":
+    "サンプル {{total}} 件のうち {{matched}} 件が一致しました。",
+  "intake.archive.setupRequired":
+    "除外フォルダーを確認し、ライブラリフォルダーを検証してください。",
+  "intake.archive.statusItems": "状態別の項目数（フォルダーを含む）",
+  "intake.archive.skippedHelp":
+    "移動のリクエストが送信される前に、このファイルはスキップされました。",
+  "intake.archive.undoHelp":
+    "確認すると元のフォルダーに戻せるファイルの復元がキューに追加されます。",
+  "intake.archive.versionChanged":
+    "データが変わりました。再試行する前に最新の情報を確認してください。",
+  "intake.archive.writeHelp":
+    "「{{accounts}}」でメインアカウントの「{{action}}」を選択してください。",
   "intake.execution.review": "実行内容を確認",
   "intake.execution.readOnly":
-    "この画面では変更案のみを表示します。ファイルは移動されません。",
+    "プレビューと承認ではファイルは元の場所に残ります。実行を開始すると移動が始まります。",
   "intake.execution.preparing": "実行内容の確認を準備中…",
   "intake.execution.stale":
     "この確認は最新の状態ではありません。作り直してください。",

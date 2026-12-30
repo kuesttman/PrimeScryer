@@ -17379,6 +17379,7 @@ const sr: LocaleDictionary = {
   "drive.picker.loadMore": "Учитај још",
   "drive.picker.choose": "Користи „{{folder}}“",
   "drive.picker.chooseNone": "Прво отворите диск",
+  "drive.picker.openWithin": "Отворите „{{folder}}“ да бисте изабрали",
   "intake.items": "Ставке инвентара",
   "intake.included": "Укључене",
   "intake.excluded": "Изузете",
@@ -17432,9 +17433,79 @@ const sr: LocaleDictionary = {
     "Nema dovoljno podataka za identifikaciju naslova ili epizode.",
   "intake.refusal.evidenceMissing":
     "U inventaru ili katalogu nema dovoljno podataka o datoteci.",
+  "intake.archive.setup": "Припремите Диск",
+  "intake.archive.discardPath": "Фасцикла одбачених датотека",
+  "intake.archive.libraryFolders": "Фасцикле библиотеке на овом диску",
+  "intake.archive.proved": "Проверено",
+  "intake.archive.outside": "Ван овог диска",
+  "intake.archive.markOutside": "Означи да је ван диска",
+  "intake.archive.protectionOnly": "Заштићена је само фасцикла",
+  "intake.archive.reproof": "Провери поново",
+  "intake.archive.missingBinding": "Нема повезане фасцикле",
+  "intake.archive.startMoves": "Pokreni premeštanje",
+  "intake.archive.moveFiles":
+    "Premesti u {{path}} (broj datoteka: {{files}}, veličina: {{size}})",
+  "intake.archive.moveFiles.one":
+    "Premesti {{files}} datoteku ({{size}}) u {{path}}",
+  "intake.archive.returnFiles":
+    "Vrati datoteke u njihove izvorne fascikle (broj: {{files}}).",
+  "intake.archive.returnFiles.one":
+    "Vrati {{files}} datoteku u izvornu fasciklu.",
+  "intake.archive.folderProgress":
+    "Potvrđene nove fascikle · {{confirmed}} od {{total}}",
+  "intake.archive.newFolders": "Planirane nove fascikle · {{count}}",
+  "intake.archive.origin": "Izvor prijema · {{path}}",
+  "intake.archive.skipped": "Preskočeno",
+  "intake.archive.approve": "Одобри избор",
+  "intake.archive.checkingDrive": "Провера Диска",
+  "intake.archive.partial": "Делимично завршено",
+  "intake.archive.uncertain": "Неизвесно",
+  "intake.archive.notMoved": "Није премештено",
+  "intake.archive.diverged": "Измењено споља",
+  "intake.archive.execution": "Prikaži izvršavanje",
+  "intake.archive.executionTitle": "Извршавање",
+  "intake.archive.history": "Историја извршавања",
+  "intake.archive.originalRun": "Првобитно извршавање",
+  "intake.archive.results": "Резултати по датотекама",
+  "intake.archive.undoBatch": "Опозови пакет",
+  "intake.archive.undoGroup": "Опозови групу",
+  "intake.archive.undoRun": "Извршавање опозива",
+  "intake.archive.closeDiverged": "Završi sa nerešenom stavkom",
+  "intake.archive.approvalHelp":
+    "Odobravanje ne premešta datoteke. Izaberite Pokreni premeštanje kada budete spremni da ih premestite.",
+  "intake.archive.cancelHelp":
+    "Зауставља нова премештања. Већ послата премештања биће проверена на Диску.",
+  "intake.archive.approvalTotals": "{{count}} датотека, {{size}}, у {{path}}",
+  "intake.archive.confirmedProgress":
+    "Potvrđene datoteke · {{confirmed}} od {{total}}",
+  "intake.archive.confirmedBytes": "Потврђено {{confirmed}} од {{total}}",
+  "intake.archive.bindingReadiness":
+    "Спремне фасцикле · {{ready}} од {{total}}",
+  "intake.archive.outsideSparse": "Ван овог диска (ограничен узорак)",
+  "intake.archive.outsideSparseHelp":
+    "У каталогу нема датотека у овој фасцикли или постоји само једна која није пронађена на овом диску. Поново проверите фасциклу ако се каталог промени.",
+  "intake.archive.matchedSample":
+    "Датотеке из узорка које се подударају · {{count}}",
+  "intake.archive.closeHelp":
+    "Измењена датотека ће остати на свом месту. Ако затворите ово извршавање, нећете моћи да поништите измене осталих ставки из исте групе.",
+  "intake.archive.plannedAfter": "Планирано одредиште: {{value}}",
+  "intake.archive.recorded": "Забележене радње: {{count}}",
+  "intake.archive.sample":
+    "Подудара се {{matched}} од {{total}} датотека из узорка.",
+  "intake.archive.setupRequired":
+    "Проверите фасциклу одбачених датотека и потврдите фасцикле библиотеке.",
+  "intake.archive.statusItems": "Ставке по статусу, укључујући фасцикле",
+  "intake.archive.skippedHelp":
+    "Датотека је прескочена пре слања захтева за премештање.",
+  "intake.archive.undoHelp":
+    "Потврдите да бисте ставили у ред повратак датотека које се могу вратити у првобитне фасцикле.",
+  "intake.archive.versionChanged":
+    "Подаци су промењени. Проверите ажуриране информације пре поновног покушаја.",
+  "intake.archive.writeHelp":
+    "У одељку {{accounts}} одаберите {{action}} за главни налог.",
   "intake.execution.review": "Proveri izvršavanje",
   "intake.execution.readOnly":
-    "Ovaj pregled samo prikazuje predložene izmene. Nijedna datoteka se ne premešta.",
+    "Pregled i odobravanje ostavljaju datoteke na njihovom mestu. Premeštanje počinje kada pokrenete izvršavanje.",
   "intake.execution.preparing": "Priprema pregleda izvršavanja…",
   "intake.execution.stale":
     "Ovaj pregled više nije ažuran. Pripremite ga ponovo.",
