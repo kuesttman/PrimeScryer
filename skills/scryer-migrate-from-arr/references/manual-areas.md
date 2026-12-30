@@ -156,6 +156,8 @@ upper-case codes (`JPN+ENG`; arr `{MediaInfo AudioLanguages}`), and
 `{MediaInfo VideoBitDepth}`); both are empty when unknown. `season_name` (series and
 anime, file and season folder templates) is the community season's title for
 a title whose Library numbering is Community, and empty otherwise.
+For regular season folders, it is also empty when the label only names the
+season number or repeats the folder name the template already produces.
 `quality_profile` is the name of the added quality profile a file is kept for
 and empty for the main one; a library with additional quality profiles needs
 it in its file template, for example `{?quality_profile: - {quality_profile}}`.
