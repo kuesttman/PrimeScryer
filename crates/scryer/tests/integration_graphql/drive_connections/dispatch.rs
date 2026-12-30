@@ -876,12 +876,16 @@ impl Fixture {
             plan.details.pair.as_ref().unwrap().media_file_id.as_deref(),
             Some("dispatch-episode")
         );
-        store.save(&work, vec![plan]).await.unwrap();
+        IdentificationRepository::save(store, &work, vec![plan])
+            .await
+            .unwrap();
         let work = IdentificationRepository::work(store, &[])
             .await
             .unwrap()
             .unwrap();
-        store.save(&work, vec![]).await.unwrap();
+        IdentificationRepository::save(store, &work, vec![])
+            .await
+            .unwrap();
 
         let review = ReviewRepository::start(
             store,

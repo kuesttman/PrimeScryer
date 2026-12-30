@@ -3521,9 +3521,9 @@ async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &
             plan.details.title = Some("Fixture Show".into());
             plan.keep_for_catalog_archive(facts.archive_pairs)
         }).collect();
-        store.save(&work, plans).await.unwrap();
+        IdentificationRepository::save(store, &work, plans).await.unwrap();
         let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
-        store.save(&work, vec![]).await.unwrap();
+        IdentificationRepository::save(store, &work, vec![]).await.unwrap();
 
         for sequence in 1..=5 {
             let group = format!("versions-{sequence}");
