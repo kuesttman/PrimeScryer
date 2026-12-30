@@ -49,6 +49,7 @@ const UNCONFIRMED = "catalogSources.accounts.unconfirmed";
 const FIRST_ACCOUNT_ERRORS = new Set([
   "catalogSources.refusal.accountConnectionsInvalid",
   "catalogSources.refusal.accountInputInvalid",
+  "catalogSources.refusal.fileAnalysisInvalid",
   "catalogSources.refusal.urlRequired",
   "catalogSources.refusal.urlInvalid",
   "catalogSources.refusal.urlSchemeUnsupported",
@@ -164,7 +165,7 @@ export async function saveCatalogSourceEditor(
         if (sourceId === null) {
           if (change.kind !== "add") return { kind: "stop" };
           const created = await create(change.input);
-          if (!created) return { kind: "stop" };
+          if (!created) return { kind: "stop", errorKey };
           if (typeof created === "string")
             return { kind: "failed", errorKey: created };
           const [account] = created.accounts;

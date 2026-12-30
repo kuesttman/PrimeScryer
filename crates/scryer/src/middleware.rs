@@ -2273,10 +2273,7 @@ pub(crate) async fn graphql_handler(
     };
     if actor
         .as_ref()
-        .is_some_and(ResolvedActor::requires_authless_web_client_proof)
-        && !state
-            .authless_web_client_proof
-            .validate_headers(&headers, None)
+        .is_some_and(|actor| !actor.has_required_web_client_proof(&state, &headers))
     {
         return authless_web_client_forbidden_response(
             "Scryer web client proof is required for unauthenticated access",
@@ -3026,6 +3023,17 @@ impl ResolvedActor {
 
     fn requires_authless_web_client_proof(&self) -> bool {
         self.source == ResolvedActorSource::AuthlessDefault
+    }
+
+    pub(crate) fn has_required_web_client_proof(
+        &self,
+        state: &AuthState,
+        headers: &HeaderMap,
+    ) -> bool {
+        !self.requires_authless_web_client_proof()
+            || state
+                .authless_web_client_proof
+                .validate_headers(headers, None)
     }
 
     fn is_interactive_session(&self) -> bool {

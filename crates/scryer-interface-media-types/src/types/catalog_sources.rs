@@ -18,6 +18,7 @@ use scryer_application::catalog_sources::comparison_ports::{
     ClearOutcome, ComparisonPage, ComparisonPageWarning, ComparisonRow, ComparisonState,
     RecomputeOutcome, SourceComparisonState, VerdictCounts,
 };
+use scryer_application::catalog_sources::file_analysis::FileReservations;
 use scryer_application::catalog_sources::offer_downloads::CatalogAccountTransferStatus;
 use scryer_application::catalog_sources::{CatalogRefusal, refusal};
 use scryer_application::catalog_sources::{
@@ -324,6 +325,9 @@ pub struct CatalogSourceAccountInput {
     /// Server and credentials for XTREAM. The API never returns them.
     #[graphql(secret)]
     pub xtream: Option<CatalogSourceXtreamInput>,
+    /// Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+    #[graphql(secret)]
+    pub analysis_id: Option<String>,
     /// Expiration instant. Expired accounts are not used.
     pub expires_at: Option<DateTime<Utc>>,
     /// Configured simultaneous connection limit, from 1 to 50.
@@ -335,11 +339,14 @@ pub struct CatalogSourceAccountInput {
 }
 
 impl CatalogSourceAccountInput {
-    pub fn into_domain(self) -> Result<AccountInput, CatalogRefusal> {
+    pub fn into_domain(
+        self,
+        analyses: &mut FileReservations<'_>,
+    ) -> Result<AccountInput, CatalogRefusal> {
         Ok(AccountInput {
             label: self.label,
             kind: self.kind.into(),
-            address: account_address(self.kind, self.url, self.xtream)?,
+            address: account_address(self.kind, self.url, self.xtream, self.analysis_id, analyses)?,
             expires_at: self.expires_at,
             connections: self.connections,
             enabled: self.enabled,
@@ -354,12 +361,15 @@ pub struct UpdateCatalogSourceAccountInput {
     pub label: String,
     /// How the account receives its playlist address.
     pub kind: CatalogSourceAccountKind,
-    /// Replacement playlist URL for M3U_URL. Omit both address fields to keep the saved address.
+    /// Replacement playlist URL for M3U_URL. Omit all address fields to keep the saved address.
     #[graphql(secret)]
     pub url: Option<String>,
-    /// Replacement Xtream server and credentials. Omit both address fields to keep the saved address.
+    /// Replacement Xtream server and credentials. Omit all address fields to keep the saved address.
     #[graphql(secret)]
     pub xtream: Option<CatalogSourceXtreamInput>,
+    /// Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+    #[graphql(secret)]
+    pub analysis_id: Option<String>,
     /// Expiration instant. Omit to keep it, except for provider expiration when replacing the address. Pass null to clear it.
     pub expires_at: MaybeUndefined<DateTime<Utc>>,
     /// Configured simultaneous connection limit, from 1 to 50.
@@ -369,11 +379,14 @@ pub struct UpdateCatalogSourceAccountInput {
 }
 
 impl UpdateCatalogSourceAccountInput {
-    pub fn into_domain(self) -> Result<AccountUpdate, CatalogRefusal> {
+    pub fn into_domain(
+        self,
+        analyses: &mut FileReservations<'_>,
+    ) -> Result<AccountUpdate, CatalogRefusal> {
         Ok(AccountInput {
             label: self.label,
             kind: self.kind.into(),
-            address: account_address(self.kind, self.url, self.xtream)?,
+            address: account_address(self.kind, self.url, self.xtream, self.analysis_id, analyses)?,
             expires_at: match self.expires_at {
                 MaybeUndefined::Undefined => None,
                 MaybeUndefined::Null => Some(None),
@@ -389,7 +402,15 @@ fn account_address(
     kind: CatalogSourceAccountKind,
     url: Option<String>,
     xtream: Option<CatalogSourceXtreamInput>,
+    analysis_id: Option<String>,
+    analyses: &mut FileReservations<'_>,
 ) -> Result<Option<AccountAddress>, CatalogRefusal> {
+    if let Some(id) = analysis_id {
+        if kind != CatalogSourceAccountKind::Xtream || url.is_some() || xtream.is_some() {
+            return Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID));
+        }
+        return analyses.reserve(&id).map(Some);
+    }
     match (kind, url, xtream) {
         (_, None, None) => Ok(None),
         (CatalogSourceAccountKind::M3uUrl, Some(url), None) => {
@@ -397,9 +418,9 @@ fn account_address(
         }
         (CatalogSourceAccountKind::Xtream, None, Some(xtream)) => {
             Ok(Some(AccountAddress::Xtream {
-                server: xtream.server,
-                username: xtream.username,
-                password: xtream.password,
+                server: xtream.server.into(),
+                username: xtream.username.into(),
+                password: xtream.password.into(),
             }))
         }
         _ => Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID)),

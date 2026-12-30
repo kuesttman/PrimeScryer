@@ -20,6 +20,7 @@ pub mod comparison_service;
 pub mod domain;
 pub mod events;
 pub mod fetch;
+pub mod file_analysis;
 pub mod job;
 pub mod key;
 pub mod local_facts;

@@ -62,6 +62,7 @@ mod base_path;
 /// replaced application bundle. Both binaries compile this file so they cannot
 /// drift apart.
 mod bundle_relaunch;
+mod catalog_file;
 #[cfg(any(debug_assertions, test, feature = "e2e-harness"))]
 mod dev_api_keys;
 mod diagnostics_routes;
@@ -3043,6 +3044,10 @@ async fn bootstrap_application(
             diagnostics_routes::DIAGNOSTICS_BUNDLE_PATH,
             get(diagnostics_routes::download_diagnostics_bundle_handler)
                 .with_state(diagnostics_route_state),
+        )
+        .route(
+            catalog_file::PATH,
+            post(catalog_file::handler).with_state(auth_state.clone()),
         )
         .route(
             missing_inventory_export::PATH,

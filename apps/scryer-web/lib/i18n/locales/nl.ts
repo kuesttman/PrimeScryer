@@ -17050,6 +17050,31 @@ const nl: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Account {{number}}",
   "catalogSources.accounts.name": "Korte naam (optioneel)",
   "catalogSources.accounts.m3u": "M3U-adres",
+  "catalogSources.accounts.file": "M3U-bestand",
+  "catalogSources.accounts.chooseFile":
+    "Kies een .m3u-, .m3u8- of .gz-bestand van maximaal 512 MiB of sleep het hierheen",
+  "catalogSources.accounts.fileProgress": "Bestand uploaden…",
+  "catalogSources.accounts.analyzingFile": "Bestand analyseren…",
+  "catalogSources.accounts.fileSummary":
+    "Films: {{movies}} · Afleveringen: {{episodes}} · Genegeerde livekanalen: {{live}} · Geweigerde vermeldingen: {{rejected}} · Servers: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Sla binnen 10 minuten op om de afspeellijst om te zetten in een Xtream-account. Het bestand wordt niet bewaard.",
+  "catalogSources.accounts.fileRequired":
+    "Upload een M3U-bestand en wacht met opslaan tot de analyse klaar is.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Deze afspeellijst bevat alleen livezenders. Er staan geen films of series in.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Het uploaden is onderbroken of duurde te lang. Probeer het opnieuw.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Deze lijst bevat meerdere accounts of volgt de Xtream-indeling niet. Vanaf de volgende versie kun je bestanden bewaren.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "De analyse is verlopen of ongeldig. Upload het bestand opnieuw.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Wacht tot de huidige analyse klaar is en probeer het dan opnieuw.",
+  "catalogSources.refusal.fileInvalid":
+    "Dit bestand kon niet worden geanalyseerd. Controleer de indeling en probeer het opnieuw.",
+  "catalogSources.refusal.fileTooLarge":
+    "Het bestand mag ook na het uitpakken niet groter zijn dan 512 MiB.",
   "catalogSources.accounts.server": "Xtream-server",
   "catalogSources.accounts.expiration": "Vervaldatum (optioneel)",
   "catalogSources.accounts.validUntil": "Geldig tot {{date}}",

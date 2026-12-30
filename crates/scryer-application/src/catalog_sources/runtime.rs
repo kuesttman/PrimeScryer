@@ -29,6 +29,8 @@ use crate::AppResult;
 pub struct CatalogSourcesRuntime {
     /// Sources: create, edit, read, archive.
     pub sources: CatalogSourceService,
+    /// Short-lived, single-use account addresses shared by HTTP and GraphQL.
+    pub files: Arc<super::file_analysis::FileAnalyses>,
     /// Syncs.
     pub sync: Arc<CatalogSourceSyncService>,
     /// The scheduled job.
@@ -139,6 +141,7 @@ impl CatalogSourcesRuntime {
             .with_comparison(phase)
             .with_numbering(numbering.clone());
         Self {
+            files: Arc::new(super::file_analysis::FileAnalyses::new(clock.clone())),
             sources: CatalogSourceService::new(sources_port, reads, cipher, events, clock),
             sync,
             job,
