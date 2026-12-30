@@ -471,6 +471,26 @@ pub trait CatalogSourceRepository: Send + Sync {
     /// Accounts grouped by source and ordered by position, in one read.
     async fn source_accounts(&self, source_ids: &[String]) -> AppResult<Vec<CatalogSourceAccount>>;
 
+    /// Oldest overdue checks across enabled sources, capped at MAX_SOURCE_ACCOUNTS.
+    async fn due_account_checks(
+        &self,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<super::accounts::DueAccountCheck>>;
+
+    /// Persist one tick in a single transaction. Return the sources whose
+    /// provider facts were refreshed, so their transfer pools can wake.
+    async fn record_due_checks(
+        &self,
+        checks: Vec<super::accounts::AccountCheck>,
+    ) -> AppResult<Vec<String>>;
+
+    /// Apply a bounded batch to matching URL revisions and return the current accounts.
+    async fn record_account_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<super::accounts::AccountCheck>,
+    ) -> AppResult<Vec<CatalogSourceAccount>>;
+
     /// Replaces the ordered account set if the source name and revision
     /// still match the values used to validate the account settings.
     async fn write_source_accounts(
@@ -528,7 +548,18 @@ pub trait CatalogSourceRepository: Send + Sync {
 
     /// Ids of enabled sources due at `now`, oldest due first, at most
     /// `limit` (1 to 5).
-    async fn sources_due(&self, now: DateTime<Utc>, limit: i64) -> AppResult<Vec<String>>;
+    async fn sources_due(&self, now: DateTime<Utc>, limit: i64) -> AppResult<Vec<String>> {
+        self.sources_due_excluding(now, limit, &[]).await
+    }
+
+    /// Skip pools still full before applying the five-source limit. The
+    /// deferred ids are bounded by the configured source cap.
+    async fn sources_due_excluding(
+        &self,
+        now: DateTime<Utc>,
+        limit: i64,
+        deferred: &[String],
+    ) -> AppResult<Vec<String>>;
 }
 
 /// The sync of a snapshot: recovery, claim, offer batches and terminals.

@@ -15301,6 +15301,17 @@ const zh_TW: LocaleDictionary = {
     "圖片伺服器已不再提供此圖片。請選擇其他圖片。",
   "titleArtwork.refusal.fetchFailed":
     "目前無法取得此圖片。未做任何變更，請稍後再試。",
+  "catalogSources.accounts.check": "驗證帳號",
+  "catalogSources.accounts.checkedAt": "上次驗證時間 {{date}}",
+  "catalogSources.accounts.blocked": "已封鎖",
+  "catalogSources.accounts.noExpiration": "無到期日",
+  "catalogSources.accounts.differs": "與設定值不同",
+  "catalogSources.accounts.useProvider": "使用服務提供者的值",
+  "catalogSources.accounts.expiringSoon": "有帳號將在 3 天內到期",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "此網址不支援驗證 Xtream 帳號。",
+  "catalogSources.refusal.accountResponseInvalid":
+    "服務提供者傳回的帳號資訊無效。",
   "catalogSources.accounts.required": "請至少新增一個帳號。",
   "catalogSources.accounts.disabled": "已停用",
   "catalogSources.accounts.title": "帳號",

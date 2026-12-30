@@ -28,12 +28,14 @@
 //! and the builder's declared limits. Both tasks carry the caller's tracing
 //! dispatcher and span, so what they log goes where the caller's logs go.
 
-use std::collections::HashSet;
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::io::{self, BufRead, Read};
 use std::panic::AssertUnwindSafe;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use futures_util::FutureExt;
 use primescryer_m3u::{M3uError, M3uLimits, M3uParser};
@@ -42,12 +44,17 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 use tracing::instrument::WithSubscriber;
 
+use super::account_check::{check_batch, recheck_batch};
+use super::accounts::{AccountCheck, CatalogSourceAccount, DueAccountCheck};
 use super::builder::{BuildSummary, SnapshotBuilder};
 use super::comparison_service::checked_id;
 use super::domain::{BUILD_BATCH_SIZE, RejectionCounts, SourceOrigin, SyncTrigger};
 use super::fetch::{
     CatalogListBody, CatalogListFetcher, MAX_LIST_BYTES, MAX_UPLOAD_BYTES, UploadedBytes,
     UploadedListBody,
+};
+use super::offer_downloads::{
+    CatalogPlaylistAdmission, CatalogPlaylistSlot, CatalogTransferAccount,
 };
 use super::ports::{
     ActivationOutcome, CatalogSnapshotSyncRepository, CatalogSourceReadRepository,
@@ -143,7 +150,7 @@ pub enum SyncRunOutcome {
         #[serde(skip_serializing_if = "Option::is_none")]
         http_status: Option<u16>,
     },
-    /// A scheduled sync of a disabled source: nothing was done.
+    /// A disabled or busy scheduled source has no snapshot to finish.
     Skipped,
     /// The snapshot stopped being `building` under the sync (the source was
     /// archived, or another terminal took it): nothing more was written.
@@ -230,12 +237,15 @@ pub struct CatalogSourceSyncService {
     recovery_pending: AtomicBool,
     recovery_lock: tokio::sync::Mutex<()>,
     locks: SourceLocks,
+    schedule_seconds: AtomicU64,
 }
 
 /// What the work after a claim needs, cloned into the task that owns it.
 #[derive(Clone)]
 struct SyncWork {
     ports: SyncPorts,
+    client: Arc<std::sync::OnceLock<Arc<dyn crate::DownloadClient>>>,
+    connection_limit: usize,
     limits: SyncLimits,
 }
 
@@ -297,12 +307,109 @@ impl CatalogSourceSyncService {
         Self {
             work: SyncWork {
                 ports,
+                client: Arc::default(),
+                connection_limit: 1,
                 limits: SyncLimits::default(),
             },
             recovery_pending: AtomicBool::new(true),
             recovery_lock: tokio::sync::Mutex::new(()),
             locks: SourceLocks::default(),
+            schedule_seconds: AtomicU64::new(
+                crate::jobs::CATALOG_SOURCE_SYNC_INTERVAL_SECONDS.unsigned_abs(),
+            ),
         }
+    }
+
+    pub(crate) fn set_schedule_interval(&self, interval: Duration) {
+        self.schedule_seconds
+            .store(interval.as_secs(), Ordering::Relaxed);
+    }
+
+    fn priority_ttl(&self) -> Duration {
+        Duration::from_secs(self.schedule_seconds.load(Ordering::Relaxed) * 2)
+    }
+
+    pub(super) fn deferred_playlists(&self) -> Vec<String> {
+        self.work.client.get().map_or_else(Vec::new, |client| {
+            client.deferred_catalog_playlists(self.priority_ttl())
+        })
+    }
+
+    /// Bind the shared playlist and transfer pool once during assembly.
+    pub fn bind_download_client(&self, client: Arc<dyn crate::DownloadClient>) {
+        let _ = self.work.client.set(client);
+    }
+
+    pub(super) async fn recheck_due(
+        &self,
+        due: Vec<DueAccountCheck>,
+        stop: Option<&CancellationToken>,
+    ) -> AppResult<()> {
+        if due.is_empty() {
+            return Ok(());
+        }
+        let ports = &self.work.ports;
+        let cancel = stop.cloned().unwrap_or_default();
+        let checks = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Ok(()),
+            checks = recheck_batch(ports, due) => checks,
+        };
+        let changed = ports.sources.record_due_checks(checks).await?;
+        if let Some(client) = self.work.client.get() {
+            client.catalog_accounts_rechecked(&changed);
+        }
+        Ok(())
+    }
+
+    /// Explicit checks also allow disabled accounts, so an operator can
+    /// verify replacement credentials before enabling one.
+    pub async fn check_account(
+        &self,
+        source_id: &str,
+        account_id: &str,
+    ) -> AppResult<(super::domain::CatalogSource, Vec<CatalogSourceAccount>)> {
+        checked_id(source_id)?;
+        let ports = &self.work.ports;
+        let source = ports
+            .sources
+            .get_source(source_id)
+            .await?
+            .ok_or_else(not_found)?;
+        if source.archived_at.is_some() {
+            return Err(refused(refusal::ARCHIVED));
+        }
+        if source.origin == SourceOrigin::Upload {
+            return Err(refused(refusal::UPLOAD_HAS_NO_URL));
+        }
+        let account = ports
+            .sources
+            .source_accounts(std::slice::from_ref(&source.id))
+            .await?
+            .into_iter()
+            .find(|account| account.id == account_id)
+            .ok_or_else(|| refused(refusal::ACCOUNT_NOT_FOUND))?;
+        let checks = check_batch(ports, std::slice::from_ref(&account), false).await;
+        let saved = self.work.save_checks(source_id, checks).await?;
+        if !saved
+            .iter()
+            .any(|row| row.id == account.id && row.url_revision == account.url_revision)
+        {
+            return Err(refused(refusal::EDIT_CONFLICT));
+        }
+        let source = if source.enabled
+            && (source.next_sync_at.is_none()
+                || source.last_sync_reason == Some(refusal::NO_ELIGIBLE_ACCOUNT))
+        {
+            ports
+                .sources
+                .get_source(source_id)
+                .await?
+                .ok_or_else(not_found)?
+        } else {
+            source
+        };
+        Ok((source, saved))
     }
 
     /// The same service with other limits.
@@ -345,7 +452,7 @@ impl CatalogSourceSyncService {
     /// Syncs a source and waits for its end: [`Self::start`], then
     /// [`StartedSync::outcome`]. Every failure after the claim is a
     /// [`SyncRunOutcome::Failed`] with its code; a scheduled sync of a
-    /// disabled source is [`SyncRunOutcome::Skipped`].
+    /// disabled or busy source is [`SyncRunOutcome::Skipped`].
     pub async fn run(
         &self,
         source_id: &str,
@@ -378,7 +485,7 @@ impl CatalogSourceSyncService {
     /// order: `CATALOG_SOURCE_ID_INVALID` (an id outside the common
     /// domain), `_RECOVERY_PENDING`, `_SYNC_IN_PROGRESS` (the
     /// source's in-process lock is held), `_NOT_FOUND`, `_ARCHIVED`; a
-    /// scheduled sync of a disabled source is [`SyncStart::Skipped`]. A
+    /// scheduled sync of a disabled or busy source is [`SyncStart::Skipped`]. A
     /// source with nothing to read (an uploaded source without an upload) is
     /// `_URL_REQUIRED`, an upload to a URL source `_UPLOAD_ORIGIN_URL`, and
     /// an upload above [`SyncLimits::max_upload_bytes`] `_BODY_TOO_LARGE`;
@@ -446,6 +553,47 @@ impl CatalogSourceSyncService {
             }
         }
 
+        // A scheduled pass must never park the entire job behind a download.
+        // A full pool is a read-only skip, even when checks are due. With no
+        // eligible account we must first let the provider confirm a renewal.
+        let limit = source.acquisition_connections.max(1) as usize;
+        let mut reserved = None;
+        let priority = (trigger == SyncTrigger::Schedule).then(|| self.priority_ttl());
+        if priority.is_some()
+            && let Some(client) = self.work.client.get()
+        {
+            let mut accounts = ports
+                .sources
+                .source_accounts(std::slice::from_ref(&source.id))
+                .await?;
+            let cancel = stop.clone().unwrap_or_default();
+            let mut candidates = self.work.candidates(&accounts);
+            if candidates.is_empty() {
+                let checks = tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => return Ok(SyncStart::Skipped),
+                    checks = check_batch(ports, &accounts, true) => checks,
+                };
+                if !checks.is_empty() {
+                    accounts = self.work.save_checks(source_id, checks).await?;
+                    candidates = self.work.candidates(&accounts);
+                }
+            }
+            if !candidates.is_empty() {
+                match client
+                    .reserve_catalog_playlist(source_id, limit, &candidates, priority)
+                    .await?
+                {
+                    CatalogPlaylistAdmission::Busy => return Ok(SyncStart::Skipped),
+                    CatalogPlaylistAdmission::Reserved(slot) => reserved = Some(slot),
+                    CatalogPlaylistAdmission::Unmanaged => {}
+                }
+            }
+            if cancel.is_cancelled() {
+                return Ok(SyncStart::Skipped);
+            }
+        }
+
         let claim = ports
             .snapshots
             .claim_snapshot(
@@ -473,7 +621,8 @@ impl CatalogSourceSyncService {
 
         // From here on the task owns the lock and the snapshot, so dropping
         // this future leaves both to it.
-        let work = self.work.clone();
+        let mut work = self.work.clone();
+        work.connection_limit = limit;
         let owned = claimed.clone();
         let dispatch = tracing::dispatcher::get_default(tracing::Dispatch::clone);
         let task = tokio::spawn(
@@ -485,7 +634,8 @@ impl CatalogSourceSyncService {
                 // `panic = "abort"`, so there the process ends instead and the
                 // recovery at the next start fails the snapshot.
                 let completion =
-                    AssertUnwindSafe(work.complete(&owned, input, stop)).catch_unwind();
+                    AssertUnwindSafe(work.complete(&owned, input, stop, priority, reserved))
+                        .catch_unwind();
                 match completion.await {
                     Ok(outcome) => outcome,
                     Err(_) => {
@@ -520,7 +670,7 @@ impl CatalogSourceSyncService {
 /// How a sync started once it was not refused.
 #[derive(Debug)]
 pub enum SyncStart {
-    /// A scheduled sync of a disabled source: nothing was done.
+    /// A disabled or busy scheduled source has no snapshot to finish.
     Skipped,
     /// The snapshot is claimed and its list is being read.
     Started(Box<StartedSync>),
@@ -573,12 +723,48 @@ impl StartedSync {
 }
 
 impl SyncWork {
+    fn candidates(&self, accounts: &[CatalogSourceAccount]) -> Vec<CatalogTransferAccount> {
+        let now = self.ports.clock.now();
+        accounts
+            .iter()
+            .filter(|account| account.eligible_at(now))
+            .map(|account| CatalogTransferAccount {
+                id: account.id.clone(),
+                position: account.position,
+                connections: account.effective_connections() as usize,
+                expires_at: account.expiration.map(|expiry| expiry.at),
+                url_revision: account.url_revision,
+            })
+            .collect()
+    }
+
+    async fn save_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<AccountCheck>,
+    ) -> AppResult<Vec<CatalogSourceAccount>> {
+        let refresh = checks.iter().any(|check| check.result.is_ok());
+        let saved = self
+            .ports
+            .sources
+            .record_account_checks(source_id, checks)
+            .await?;
+        if refresh && let Some(client) = self.client.get() {
+            client
+                .catalog_accounts_checked(source_id, &self.candidates(&saved))
+                .await;
+        }
+        Ok(saved)
+    }
+
     /// Steps 3 to 6 of a claimed snapshot: read, end, activate or fail.
     async fn complete(
         &self,
         claimed: &ClaimedSnapshot,
         input: SyncInput,
         stop: Option<CancellationToken>,
+        priority: Option<Duration>,
+        reserved: Option<CatalogPlaylistSlot>,
     ) -> AppResult<SyncRunOutcome> {
         if stop.as_ref().is_some_and(CancellationToken::is_cancelled) {
             return self
@@ -589,7 +775,10 @@ impl SyncWork {
                 )
                 .await;
         }
-        match self.read_list(claimed, input.upload, stop.clone()).await {
+        match self
+            .read_list(claimed, input.upload, stop.clone(), priority, reserved)
+            .await
+        {
             Ok(built) => {
                 self.finish(claimed, built, input.allow_mass_withdrawal, stop.as_ref())
                     .await
@@ -614,14 +803,127 @@ impl SyncWork {
         claimed: &ClaimedSnapshot,
         upload: Option<UploadedBytes>,
         stop: Option<CancellationToken>,
+        priority: Option<Duration>,
+        mut reserved: Option<CatalogPlaylistSlot>,
     ) -> Result<Built, BuildStop> {
         if let Some(bytes) = upload {
             return self
                 .read_body(claimed, None, Box::new(UploadedListBody::new(bytes)), stop)
                 .await;
         }
+        let cancel = stop.clone().unwrap_or_default();
+        let interrupted =
+            || BuildStop::Refused(CatalogRefusal::new(refusal::SYNC_INTERRUPTED), no_counts());
+        let checks = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => return Err(interrupted()),
+            checks = check_batch(&self.ports, &claimed.accounts, true) => checks,
+        };
+        let mut accounts = Cow::Borrowed(claimed.accounts.as_slice());
+        if !checks.is_empty() {
+            let fresh = self
+                .save_checks(&claimed.source_id, checks)
+                .await
+                .map_err(|_| BuildStop::Aborted(no_counts()))?;
+            if self
+                .ports
+                .sources
+                .unarchived_source_revision(&claimed.source_id)
+                .await
+                .map_err(|_| BuildStop::Aborted(no_counts()))?
+                != Some(claimed.url_revision)
+            {
+                return Err(BuildStop::Refused(
+                    CatalogRefusal::new(refusal::SYNC_SUPERSEDED),
+                    no_counts(),
+                ));
+            }
+            accounts = Cow::Owned(fresh);
+        }
+        let mut candidates = self.candidates(&accounts);
+        if reserved
+            .as_ref()
+            .is_some_and(|slot| !candidates.iter().any(|item| item.id == slot.account_id))
+        {
+            reserved = None;
+        }
+        // Some(timestamp) is the first attempt. None consumes the one
+        // extra attempt even if more provider checks wake the waiter.
+        let mut tried = HashMap::new();
         let mut first_refusal: Option<(CatalogRefusal, SnapshotCounts)> = None;
-        for account in &claimed.accounts {
+        while !candidates.is_empty() {
+            let slot = if reserved.is_some() {
+                reserved.take()
+            } else if let Some(client) = self.client.get() {
+                let result = tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => return Err(interrupted()),
+                    result = client.reserve_catalog_playlist(
+                        &claimed.source_id, self.connection_limit, &candidates, priority,
+                    ) => result,
+                };
+                match result {
+                    Ok(CatalogPlaylistAdmission::Reserved(slot)) => Some(slot),
+                    Ok(CatalogPlaylistAdmission::Unmanaged) => None,
+                    Ok(CatalogPlaylistAdmission::Busy) => return Err(interrupted()),
+                    Err(error) if error.validation_reason() == Some(refusal::SYNC_SUPERSEDED) => {
+                        // A successful check invalidates the pool too. It can
+                        // change limits and eligibility without editing the source.
+                        let sources = &self.ports.sources;
+                        let fresh = sources
+                            .source_accounts(std::slice::from_ref(&claimed.source_id))
+                            .await
+                            .map_err(|_| BuildStop::Aborted(no_counts()))?;
+                        if sources
+                            .unarchived_source_revision(&claimed.source_id)
+                            .await
+                            .map_err(|_| BuildStop::Aborted(no_counts()))?
+                            != Some(claimed.url_revision)
+                        {
+                            return Err(BuildStop::Refused(
+                                CatalogRefusal::new(refusal::SYNC_SUPERSEDED),
+                                no_counts(),
+                            ));
+                        }
+                        candidates = self.candidates(&fresh);
+                        candidates.retain(|candidate| match tried.get(&candidate.id) {
+                            None => true,
+                            Some(None) => false,
+                            Some(Some(attempt)) => fresh
+                                .get(candidate.position as usize)
+                                .is_some_and(|account| {
+                                    account.id == candidate.id
+                                        && account.check_reason.is_none()
+                                        && account.checked_at.is_some_and(|at| at > *attempt)
+                                }),
+                        });
+                        accounts = Cow::Owned(fresh);
+                        continue;
+                    }
+                    Err(error) => {
+                        return Err(BuildStop::Refused(
+                            CatalogRefusal::new(
+                                error.validation_reason().unwrap_or(refusal::SYNC_ABORTED),
+                            ),
+                            no_counts(),
+                        ));
+                    }
+                }
+            } else {
+                None
+            };
+            let index = match &slot {
+                Some(slot) => candidates
+                    .iter()
+                    .position(|item| item.id == slot.account_id)
+                    .ok_or_else(|| BuildStop::Aborted(no_counts()))?,
+                None => 0,
+            };
+            let selected = candidates.remove(index);
+            let account = accounts
+                .get(selected.position as usize)
+                .filter(|row| row.id == selected.id)
+                .ok_or_else(|| BuildStop::Aborted(no_counts()))?;
             if stop.as_ref().is_some_and(CancellationToken::is_cancelled) {
                 return Err(BuildStop::Refused(
                     CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
@@ -655,6 +957,10 @@ impl SyncWork {
             let Some(sealed) = &account.url else {
                 continue;
             };
+            tried
+                .entry(selected.id)
+                .and_modify(|attempt| *attempt = None)
+                .or_insert_with(|| Some(self.ports.clock.now()));
             let url = match self.ports.cipher.decrypt(sealed) {
                 Ok(url) => url,
                 Err(error) => {

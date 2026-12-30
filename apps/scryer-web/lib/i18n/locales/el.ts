@@ -17329,6 +17329,18 @@ const el: LocaleDictionary = {
     "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
   "titleArtwork.refusal.fetchFailed":
     "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
+  "catalogSources.accounts.check": "Έλεγχος λογαριασμού",
+  "catalogSources.accounts.checkedAt": "Τελευταίος έλεγχος στις {{date}}",
+  "catalogSources.accounts.blocked": "Αποκλεισμένος",
+  "catalogSources.accounts.noExpiration": "Χωρίς ημερομηνία λήξης",
+  "catalogSources.accounts.differs": "Διαφέρει από τη ρύθμισή σας",
+  "catalogSources.accounts.useProvider": "Χρήση τιμής παρόχου",
+  "catalogSources.accounts.expiringSoon":
+    "Ένας λογαριασμός λήγει εντός 3 ημερών",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Αυτή η διεύθυνση δεν υποστηρίζει έλεγχο λογαριασμών Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Ο πάροχος επέστρεψε μη έγκυρα στοιχεία λογαριασμού.",
   "catalogSources.accounts.required": "Προσθέστε τουλάχιστον έναν λογαριασμό.",
   "catalogSources.accounts.disabled": "Ανενεργός",
   "catalogSources.accounts.title": "Λογαριασμοί",

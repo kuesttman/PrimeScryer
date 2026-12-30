@@ -4,7 +4,8 @@
 //!
 //! 1. **Recover**, while the startup recovery is still pending. Until it
 //!    succeeds, the tick does not sync.
-//! 2. **Sync** up to five due sources, through the single entry point
+//! 2. Recheck overdue accounts independently, then **sync** up to five
+//!    due sources through the single entry point
 //!    [`CatalogSourceSyncService::run`] with the `schedule` trigger.
 //! 3. **Settle** the numbering changes no pass settled
 //!    ([`CatalogNumberingPasses`]), which makes the comparisons they affect
@@ -19,7 +20,7 @@
 //!    source with more than 30 summaries keeps its turn until it converges,
 //!    even when an earlier pass marked its last snapshot and then failed.
 //!
-//! A tick with nothing to do only reads: the due sources, the numbering
+//! A tick with nothing to do only reads: due accounts and sources, numbering
 //! changes, the due comparisons, the next snapshot to prune and the next
 //! source with summaries to prune. The report carries ids' counts and reason codes,
 //! never an error's text, a URL, a source name or a title.
@@ -29,6 +30,7 @@ use std::sync::Arc;
 
 use tokio_util::sync::CancellationToken;
 
+use super::accounts::DueAccountCheck;
 use super::compare_phase::CatalogComparisonPhase;
 use super::domain::PURGE_BATCH_SIZE;
 use super::domain::SyncTrigger;
@@ -51,6 +53,14 @@ const MAX_PRUNE_STEPS: u32 = 64;
 
 /// Most sources the summary pass serves in one tick, each with one batch.
 const MAX_SUMMARY_STEPS: u32 = 16;
+
+/// A scheduled run owns the batch that woke it. No shared cache can
+/// survive cancellation or hand old addresses to another run.
+pub(crate) enum CatalogSourcePass {
+    Full,
+    Prepared(Vec<DueAccountCheck>),
+    FollowUp,
+}
 
 /// What one tick did.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize)]
@@ -199,12 +209,24 @@ impl CatalogSourceJob {
 
     /// Whether a tick has anything to do. Reads only.
     pub async fn has_work(&self) -> AppResult<bool> {
+        Ok(self.prepare_tick().await?.is_some())
+    }
+
+    pub(crate) async fn prepare_tick(&self) -> AppResult<Option<CatalogSourcePass>> {
+        if self.has_other_work().await? {
+            return Ok(Some(CatalogSourcePass::Full));
+        }
+        let due = self.sources.due_account_checks(self.clock.now()).await?;
+        Ok((!due.is_empty()).then_some(CatalogSourcePass::Prepared(due)))
+    }
+
+    async fn has_other_work(&self) -> AppResult<bool> {
         if self.sync.recovery_pending() {
             return Ok(true);
         }
         if !self
             .sources
-            .sources_due(self.clock.now(), 1)
+            .sources_due_excluding(self.clock.now(), 1, &self.sync.deferred_playlists())
             .await?
             .is_empty()
         {
@@ -242,7 +264,7 @@ impl CatalogSourceJob {
         }
     }
 
-    /// One tick: recover, sync, settle, compare, prune.
+    /// One tick: recover, recheck accounts, sync, settle, compare, prune.
     pub async fn tick(&self) -> AppResult<CatalogSourceJobReport> {
         self.tick_until(None).await
     }
@@ -253,11 +275,33 @@ impl CatalogSourceJob {
         &self,
         stop: Option<&CancellationToken>,
     ) -> AppResult<CatalogSourceJobReport> {
+        self.tick_with_checks(stop, None).await
+    }
+
+    pub(crate) async fn tick_with_checks(
+        &self,
+        stop: Option<&CancellationToken>,
+        prepared: Option<Vec<DueAccountCheck>>,
+    ) -> AppResult<CatalogSourceJobReport> {
         let mut report = CatalogSourceJobReport::default();
         if stop.is_some_and(CancellationToken::is_cancelled) {
             return Ok(report);
         }
         if self.recover_phase(&mut report).await {
+            if !stop.is_some_and(CancellationToken::is_cancelled) {
+                let due = match prepared {
+                    Some(batch) => Ok(batch),
+                    None => self.sources.due_account_checks(self.clock.now()).await,
+                };
+                let result = match due {
+                    Ok(batch) => self.sync.recheck_due(batch, stop).await,
+                    Err(error) => Err(error),
+                };
+                if result.is_err() {
+                    report.errors += 1;
+                    tracing::warn!("catalog source sync: account checks could not be completed");
+                }
+            }
             if !stop.is_some_and(CancellationToken::is_cancelled) {
                 self.sync_phase(&mut report, stop).await;
             }
@@ -324,7 +368,11 @@ impl CatalogSourceJob {
     ) {
         let due = match self
             .sources
-            .sources_due(self.clock.now(), MAX_DUE_SOURCES)
+            .sources_due_excluding(
+                self.clock.now(),
+                MAX_DUE_SOURCES,
+                &self.sync.deferred_playlists(),
+            )
             .await
         {
             Ok(due) => due,

@@ -19,6 +19,8 @@ const CATALOG_SOURCE_FIELDS = `
     hasUrl
     expiresAt
     connections
+    providerConnections
+    providerStatus
     enabled
     transferStatus { activeTransfers }
   }
@@ -31,12 +33,23 @@ export const catalogSourcesQuery = `query CatalogSources($limit: Int, $cursor: S
   }
 }`;
 
+const CHECK_FIELDS = `
+  expiresAt
+  expiresOrigin
+  providerStatus
+  providerExpiresAt
+  providerConnections
+  providerActiveConnections
+  checkedAt
+  checkReason
+`;
+
 const ACCOUNT_FIELDS = `
   id
   label
   kind
   hasUrl
-  expiresAt
+  ${CHECK_FIELDS}
   connections
   enabled
 `;
@@ -112,6 +125,14 @@ export const updateCatalogSourceAccountMutation = `mutation UpdateCatalogSourceA
 ) {
   updateCatalogSourceAccount(sourceId: $sourceId, accountId: $accountId, input: $input) {
     accounts { ${ACCOUNT_FIELDS} }
+  }
+}`;
+
+export const checkCatalogSourceAccountMutation = `mutation CheckCatalogSourceAccount(
+  $sourceId: ID!, $accountId: ID!
+) {
+  checkCatalogSourceAccount(sourceId: $sourceId, accountId: $accountId) {
+    accounts { id ${CHECK_FIELDS} }
   }
 }`;
 

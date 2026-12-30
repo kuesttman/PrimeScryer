@@ -1,4 +1,5 @@
 use super::*;
+use crate::catalog_sources::job::CatalogSourcePass;
 use crate::discovery::{
     DiscoveryContextDefaults, DiscoveryLibraryContext, LibraryGraphRebuildSummary,
     build_projected_discovery_library_context, coalesce_pending_context_change,
@@ -1699,6 +1700,7 @@ impl AppUseCase {
         &self,
         job_key: JobKey,
         trigger_source: JobTriggerSource,
+        catalog_pass: &mut CatalogSourcePass,
     ) -> bool {
         if trigger_source == JobTriggerSource::Manual {
             return true;
@@ -1721,7 +1723,13 @@ impl AppUseCase {
             JobKey::ProwlarrSync => self.prowlarr_sync_tick_has_work().await,
             JobKey::StagedNzbPrune => self.staged_nzb_prune_tick_has_work().await,
             JobKey::ListSync => self.list_sync_tick_has_work().await,
-            JobKey::CatalogSourceSync => self.catalog_source_sync_tick_has_work().await,
+            JobKey::CatalogSourceSync => match self.prepare_catalog_source_tick().await {
+                Some(pass) => {
+                    *catalog_pass = pass;
+                    true
+                }
+                None => false,
+            },
             JobKey::FullHashBackfill => self.full_hash_backfill_tick_has_work().await,
             JobKey::LifecycleRuleEvaluation => self.lifecycle_lease_tick_has_work().await,
             _ => return true,
@@ -1841,7 +1849,7 @@ impl AppUseCase {
             handle,
             Some(system_actor),
             super::housekeeping::HousekeepingPass::All,
-            true,
+            CatalogSourcePass::FollowUp,
         )
         .instrument(log_span)
         .await
@@ -1863,7 +1871,11 @@ impl AppUseCase {
         {
             return Ok(());
         }
-        if !self.scheduled_tick_has_work(job_key, trigger_source).await {
+        let mut catalog_pass = CatalogSourcePass::Full;
+        if !self
+            .scheduled_tick_has_work(job_key, trigger_source, &mut catalog_pass)
+            .await
+        {
             debug!(
                 job_key = job_key.as_str(),
                 "scheduled tick has no work; not recording a run"
@@ -1930,10 +1942,15 @@ impl AppUseCase {
         drop(hash_start);
         let system_actor = User::system_execution_actor();
         let log_span = job_log_span(handle.record(), &system_actor);
-        self.execute_registered_job(handle, Some(system_actor), housekeeping_pass)
-            .instrument(log_span)
-            .await
-            .map(|_| ())
+        self.execute_registered_job_inner(
+            handle,
+            Some(system_actor),
+            housekeeping_pass,
+            catalog_pass,
+        )
+        .instrument(log_span)
+        .await
+        .map(|_| ())
     }
 
     pub async fn run_scheduled_auto_backup_job_now(
@@ -2243,7 +2260,7 @@ impl AppUseCase {
         actor: Option<User>,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
     ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
-        self.execute_registered_job_inner(handle, actor, housekeeping_pass, false)
+        self.execute_registered_job_inner(handle, actor, housekeeping_pass, CatalogSourcePass::Full)
             .await
     }
 
@@ -2252,7 +2269,7 @@ impl AppUseCase {
         handle: JobRunHandle,
         actor: Option<User>,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
-        catalog_source_follow_up: bool,
+        catalog_pass: CatalogSourcePass,
     ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
         let run = handle.record().clone();
         let token = handle.cancellation();
@@ -2268,13 +2285,7 @@ impl AppUseCase {
                 .insert(run.id.clone(), token.clone());
         }
         let result = self
-            .boxed_job_body(
-                &run,
-                actor,
-                &token,
-                housekeeping_pass,
-                catalog_source_follow_up,
-            )
+            .boxed_job_body(&run, actor, &token, housekeeping_pass, catalog_pass)
             .await;
         if library_scan {
             self.clear_library_scan_cancellation_token(&run.id).await;
@@ -2345,7 +2356,7 @@ impl AppUseCase {
         actor: Option<User>,
         cancellation: &'a tokio_util::sync::CancellationToken,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
-        catalog_source_follow_up: bool,
+        catalog_pass: CatalogSourcePass,
     ) -> BoxFuture<'a, AppResult<JobExecutionOutcome>> {
         match run.job_key {
             JobKey::LibraryScanMovies | JobKey::LibraryScanSeries | JobKey::LibraryScanAnime => {
@@ -2363,7 +2374,7 @@ impl AppUseCase {
                 actor,
                 cancellation,
                 housekeeping_pass,
-                catalog_source_follow_up,
+                catalog_pass,
             )),
         }
     }
@@ -2426,7 +2437,7 @@ impl AppUseCase {
         actor: Option<User>,
         cancellation: &tokio_util::sync::CancellationToken,
         housekeeping_pass: super::housekeeping::HousekeepingPass,
-        catalog_source_follow_up: bool,
+        catalog_pass: CatalogSourcePass,
     ) -> AppResult<JobExecutionOutcome> {
         let job_key = run.job_key;
         let run_id = run.id.as_str();
@@ -2695,7 +2706,7 @@ impl AppUseCase {
             }
             JobKey::CatalogSourceSync => {
                 let report = self
-                    .run_catalog_source_sync_job_until(Some(cancellation), catalog_source_follow_up)
+                    .run_catalog_source_sync_job_until(Some(cancellation), catalog_pass)
                     .await?;
                 let follow_up = report.comparisons_more_work && !cancellation.is_cancelled();
                 let summary_json = serde_json::to_string(&report).ok();

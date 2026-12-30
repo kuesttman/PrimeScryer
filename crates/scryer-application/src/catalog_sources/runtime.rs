@@ -12,7 +12,7 @@ use super::comparison_ports::{
 use super::comparison_service::{CatalogComparisonService, ComparisonServicePorts};
 use super::events::DomainCatalogSourceEvents;
 use super::fetch::CatalogListFetcher;
-use super::job::{CatalogSourceJob, CatalogSourceJobReport};
+use super::job::{CatalogSourceJob, CatalogSourceJobReport, CatalogSourcePass};
 use super::local_facts::LocalFactsCollector;
 use super::numbering_passes::{CatalogNumberingPasses, NumberingPass};
 use super::offer_downloads::CatalogOfferDownloadRepository;
@@ -327,11 +327,12 @@ impl crate::AppUseCase {
 
     /// Whether a tick of the catalog source job has work. A failed read says
     /// yes, so the run records the failure.
-    pub(crate) async fn catalog_source_sync_tick_has_work(&self) -> bool {
-        match self.catalog_sources() {
-            Some(runtime) => runtime.job.has_work().await.unwrap_or(true),
-            None => false,
-        }
+    pub(crate) async fn prepare_catalog_source_tick(&self) -> Option<CatalogSourcePass> {
+        self.catalog_sources()?
+            .job
+            .prepare_tick()
+            .await
+            .unwrap_or(Some(CatalogSourcePass::Full))
     }
 
     /// Whether a comparison follow-up round has healthy work left.
@@ -347,12 +348,17 @@ impl crate::AppUseCase {
     pub(crate) async fn run_catalog_source_sync_job_until(
         &self,
         stop: Option<&tokio_util::sync::CancellationToken>,
-        follow_up: bool,
+        pass: CatalogSourcePass,
     ) -> AppResult<CatalogSourceJobReport> {
-        match self.catalog_sources() {
-            Some(runtime) if follow_up => runtime.job.tick_follow_up_until(stop).await,
-            Some(runtime) => runtime.job.tick_until(stop).await,
-            None => Ok(CatalogSourceJobReport::default()),
+        let Some(runtime) = self.catalog_sources() else {
+            return Ok(CatalogSourceJobReport::default());
+        };
+        match pass {
+            CatalogSourcePass::FollowUp => runtime.job.tick_follow_up_until(stop).await,
+            CatalogSourcePass::Prepared(batch) => {
+                runtime.job.tick_with_checks(stop, Some(batch)).await
+            }
+            CatalogSourcePass::Full => runtime.job.tick_until(stop).await,
         }
     }
 }

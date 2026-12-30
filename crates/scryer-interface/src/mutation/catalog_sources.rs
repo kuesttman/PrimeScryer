@@ -10,7 +10,7 @@ use async_graphql::{
     Result as GqlResult, SimpleObject, Value, registry::Registry,
 };
 use scryer_application::AppError;
-use scryer_application::catalog_sources::accounts::AccountEdit;
+use scryer_application::catalog_sources::accounts::{AccountEdit, CatalogSourceAccount};
 use scryer_application::catalog_sources::offer_downloads::{
     OfferDownloadInput, OfferDownloadTargetInput,
 };
@@ -72,6 +72,23 @@ async fn source_payload(
     runtime: &CatalogSourcesRuntime,
     source: CatalogSource,
 ) -> GqlResult<CatalogSourcePayload> {
+    let accounts = if ctx.look_ahead().field("accounts").exists() {
+        runtime
+            .sources
+            .accounts(std::slice::from_ref(&source.id))
+            .await
+            .map_err(to_gql_error)?
+    } else {
+        Vec::new()
+    };
+    source_with_accounts(ctx, source, accounts)
+}
+
+fn source_with_accounts(
+    ctx: &Context<'_>,
+    source: CatalogSource,
+    rows: Vec<CatalogSourceAccount>,
+) -> GqlResult<CatalogSourcePayload> {
     let accounts_field = ctx.look_ahead().field("accounts");
     let accounts = if accounts_field.exists() {
         let ids = std::slice::from_ref(&source.id);
@@ -80,12 +97,7 @@ async fn source_payload(
         } else {
             Default::default()
         };
-        runtime
-            .sources
-            .accounts(ids)
-            .await
-            .map_err(to_gql_error)?
-            .into_iter()
+        rows.into_iter()
             .map(|account| {
                 let transfer_status = status.remove(&account.id).unwrap_or_default();
                 let mut payload = CatalogSourceAccountPayload::from(account);
@@ -361,7 +373,6 @@ impl CatalogSourceMutations {
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
         let input = input.0;
-        let replaced_url = input.url.is_some();
         let source = runtime
             .sources
             .edit(EditSourceInput {
@@ -375,9 +386,8 @@ impl CatalogSourceMutations {
             })
             .await
             .map_err(to_gql_error)?;
-        if replaced_url {
-            app.refresh_catalog_offer_accounts(&source.id, None).await;
-        }
+        // Disabling or editing a source also releases any scheduled playlist priority.
+        app.refresh_catalog_offer_accounts(&source.id, None).await;
         source_payload(ctx, runtime, source).await
     }
 
@@ -408,6 +418,24 @@ impl CatalogSourceMutations {
             .into_domain()
             .map(|input| AccountEdit::Update(account_id.to_string(), input));
         edit_accounts(ctx, source_id, edit).await
+    }
+
+    /// Check a saved account with its Xtream provider.
+    async fn check_catalog_source_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "ID of the account to check.")] account_id: ID,
+    ) -> GqlResult<CatalogSourcePayload> {
+        require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let (source, accounts) = runtime
+            .sync
+            .check_account(source_id.as_str(), account_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        source_with_accounts(ctx, source, accounts)
     }
 
     /// Remove an account from a catalog source.

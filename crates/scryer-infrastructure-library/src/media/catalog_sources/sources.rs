@@ -3,7 +3,10 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_application::catalog_sources::accounts::CatalogSourceAccount;
+use scryer_application::catalog_sources::accounts::{
+    AccountCheck, CatalogSourceAccount, DueAccountCheck, MAX_SOURCE_ACCOUNTS,
+    PROVIDER_CHECK_SECONDS, PROVIDER_RECHECK_SECONDS,
+};
 use scryer_application::catalog_sources::domain::{MAX_SOURCES, check_id};
 use scryer_application::catalog_sources::ports::{
     CatalogSourceEdit, CatalogSourceRepository, MAX_DUE_SOURCES, NewCatalogSource, SourceUrlChange,
@@ -37,10 +40,31 @@ pub(super) const INSERT_SOURCE_SQL: &str = "INSERT INTO ps_catalog_sources (id, 
 const NAME_HELD_ELSEWHERE_SQL: &str =
     "SELECT id FROM ps_catalog_sources WHERE name = {} AND id <> {}";
 
+/// The first sync discovers whether an encrypted M3U address supports
+/// checks. Only a previous attempt starts an independent recheck deadline.
+pub(super) const DUE_CHECKS_SQL: &str = "SELECT a.id, a.url_revision, a.url_encrypted
+    FROM ps_catalog_source_accounts a
+    WHERE a.enabled = 1 AND a.url_encrypted IS NOT NULL AND a.checked_at <= {}
+      AND (a.checked_at <= {} OR a.provider_status IN ('blocked', 'expired')
+           OR a.provider_expires_at <= {})
+      AND (a.check_reason IS NULL OR a.check_reason <> {})
+      AND EXISTS (SELECT 1 FROM ps_catalog_sources s WHERE s.id = a.source_id
+                  AND s.enabled = 1 AND s.archived_at IS NULL)
+    ORDER BY a.checked_at, a.id LIMIT {}";
+
 /// The due sources of a tick, served by `ps_idx_catalog_sources_due`.
-pub(super) const SOURCES_DUE_SQL: &str = "SELECT id FROM ps_catalog_sources
-    WHERE enabled = 1 AND next_sync_at IS NOT NULL AND next_sync_at <= {}
-    ORDER BY next_sync_at, id LIMIT {}";
+pub(super) fn sources_due_sql(deferred: usize) -> String {
+    let mut sql = "SELECT id FROM ps_catalog_sources
+        WHERE enabled = 1 AND next_sync_at IS NOT NULL AND next_sync_at <= {}"
+        .to_owned();
+    if deferred > 0 {
+        sql.push_str(" AND id NOT IN (");
+        sql.push_str(&vec!["{}"; deferred].join(", "));
+        sql.push(')');
+    }
+    sql.push_str(" ORDER BY next_sync_at, id LIMIT {}");
+    sql
+}
 
 fn invalid_id(field: &str) -> AppError {
     AppError::Repository(format!("catalog sources: {field} is not a valid id"))
@@ -238,6 +262,93 @@ impl CatalogSourceRepository for CatalogSourceStore {
 
     async fn source_accounts(&self, source_ids: &[String]) -> AppResult<Vec<CatalogSourceAccount>> {
         read_accounts(self.datastore.read_exec(), source_ids).await
+    }
+
+    async fn due_account_checks(&self, now: DateTime<Utc>) -> AppResult<Vec<DueAccountCheck>> {
+        let pg = self.postgres();
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            DUE_CHECKS_SQL,
+            &[
+                time_arg(
+                    pg,
+                    now - chrono::Duration::seconds(PROVIDER_RECHECK_SECONDS),
+                ),
+                time_arg(pg, now - chrono::Duration::seconds(PROVIDER_CHECK_SECONDS)),
+                time_arg(pg, now),
+                SqlArg::Text(refusal::ACCOUNT_CHECK_UNSUPPORTED.to_owned()),
+                SqlArg::I64(MAX_SOURCE_ACCOUNTS as i64),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(DueAccountCheck {
+                id: row.text("id")?,
+                url_revision: row.i64("url_revision")?,
+                url: super::opt_source_url(row)?
+                    .ok_or_else(|| super::unreadable("url_encrypted"))?,
+            })
+        })
+        .collect()
+    }
+
+    async fn record_due_checks(&self, checks: Vec<AccountCheck>) -> AppResult<Vec<String>> {
+        SqlRuntime::run_in_transaction(&self.datastore, "catalog_due_checks", move |tx| {
+            let checks = checks.clone();
+            Box::pin(async move { super::accounts::apply_checks(tx, None, &checks).await })
+        })
+        .await
+    }
+
+    async fn record_account_checks(
+        &self,
+        source_id: &str,
+        checks: Vec<AccountCheck>,
+    ) -> AppResult<Vec<CatalogSourceAccount>> {
+        let source_id = source_id.to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "catalog_account_checks", move |tx| {
+            let source_id = source_id.clone();
+            let checks = checks.clone();
+            Box::pin(async move {
+                let row = lock_source(
+                    tx,
+                    &source_id,
+                    "archived_at, enabled, next_sync_at, last_sync_reason",
+                )
+                .await?
+                .ok_or_else(source_missing)?;
+                if row.opt_timestamp("archived_at")?.is_some() {
+                    return Err(CatalogRefusal::new(refusal::ARCHIVED).into_app_error());
+                }
+                super::accounts::apply_checks(tx, Some(&source_id), &checks).await?;
+                let accounts = super::accounts::accounts_in_tx(tx, &source_id).await?;
+                // A successful manual check can resume a paused source.
+                if narrow_int(&row, "enabled")? != 0
+                    && let [check] = checks.as_slice()
+                    && (row.opt_timestamp("next_sync_at")?.is_none()
+                        || super::opt_reason(&row, "last_sync_reason")?
+                            == Some(refusal::NO_ELIGIBLE_ACCOUNT))
+                    && check.result.is_ok()
+                    && accounts.iter().any(|account| {
+                        account.id == check.id
+                            && account.url_revision == check.url_revision
+                            && account.checked_at == Some(super::to_millis(check.checked_at))
+                            && account.eligible_at(check.checked_at)
+                    })
+                {
+                    let stamp = time_arg(is_postgres_tx(tx), check.checked_at);
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE ps_catalog_sources SET next_sync_at = {} WHERE id = {}",
+                        &[stamp, SqlArg::Text(source_id)],
+                    )
+                    .await?;
+                }
+                Ok(accounts)
+            })
+        })
+        .await
     }
 
     async fn write_source_accounts(
@@ -507,14 +618,23 @@ impl CatalogSourceRepository for CatalogSourceStore {
         .await
     }
 
-    async fn sources_due(&self, now: DateTime<Utc>, limit: i64) -> AppResult<Vec<String>> {
+    async fn sources_due_excluding(
+        &self,
+        now: DateTime<Utc>,
+        limit: i64,
+        deferred: &[String],
+    ) -> AppResult<Vec<String>> {
+        if deferred.len() > MAX_SOURCES as usize {
+            return Err(super::unreadable("deferred source count"));
+        }
+        let mut args = Vec::with_capacity(deferred.len() + 2);
+        args.push(time_arg(self.postgres(), now));
+        args.extend(deferred.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(limit.clamp(1, MAX_DUE_SOURCES)));
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            SOURCES_DUE_SQL,
-            &[
-                time_arg(self.postgres(), now),
-                SqlArg::I64(limit.clamp(1, MAX_DUE_SOURCES)),
-            ],
+            &sources_due_sql(deferred.len()),
+            &args,
         )
         .await?;
         rows.iter().map(|row| row.text("id")).collect()

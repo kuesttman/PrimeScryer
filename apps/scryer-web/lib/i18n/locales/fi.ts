@@ -16902,6 +16902,17 @@ const fi: LocaleDictionary = {
     "Kuvapalvelin ei enää tarjoa tätä kuvaa. Valitse toinen.",
   "titleArtwork.refusal.fetchFailed":
     "Kuvaa ei voitu hakea juuri nyt. Mitään ei muutettu; yritä hetken päästä uudelleen.",
+  "catalogSources.accounts.check": "Tarkista tili",
+  "catalogSources.accounts.checkedAt": "Viimeisin tarkistus {{date}}",
+  "catalogSources.accounts.blocked": "Estetty",
+  "catalogSources.accounts.noExpiration": "Ei vanhenemispäivää",
+  "catalogSources.accounts.differs": "Poikkeaa asetuksestasi",
+  "catalogSources.accounts.useProvider": "Käytä palveluntarjoajan arvoa",
+  "catalogSources.accounts.expiringSoon": "Tili vanhenee 3 päivän kuluessa",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Tämä osoite ei tue Xtream-tilien tarkistamista.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Palveluntarjoaja palautti virheelliset tilitiedot.",
   "catalogSources.accounts.required": "Lisää vähintään yksi tili.",
   "catalogSources.accounts.disabled": "Pois käytöstä",
   "catalogSources.accounts.title": "Tilit",

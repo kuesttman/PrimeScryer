@@ -16941,6 +16941,17 @@ const da: LocaleDictionary = {
     "Billedværten leverer ikke længere det billede. Vælg et andet.",
   "titleArtwork.refusal.fetchFailed":
     "Billedet kunne ikke hentes lige nu. Intet blev ændret; prøv igen om lidt.",
+  "catalogSources.accounts.check": "Kontrollér konto",
+  "catalogSources.accounts.checkedAt": "Seneste kontrol {{date}}",
+  "catalogSources.accounts.blocked": "Blokeret",
+  "catalogSources.accounts.noExpiration": "Ingen udløbsdato",
+  "catalogSources.accounts.differs": "Afviger fra din indstilling",
+  "catalogSources.accounts.useProvider": "Brug udbyderens værdi",
+  "catalogSources.accounts.expiringSoon": "En konto udløber inden for 3 dage",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Denne adresse understøtter ikke kontrol af Xtream-konti.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Udbyderen returnerede ugyldige kontooplysninger.",
   "catalogSources.accounts.required": "Tilføj mindst én konto.",
   "catalogSources.accounts.disabled": "Deaktiveret",
   "catalogSources.accounts.title": "Konti",

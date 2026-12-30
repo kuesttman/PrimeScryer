@@ -14,6 +14,7 @@ import {
   catalogSourceLatestSnapshotQuery,
   catalogSourcesQuery,
   catalogSourceAccountsQuery,
+  checkCatalogSourceAccountMutation,
   syncCatalogSourceMutation,
   unarchiveCatalogSourceMutation,
   uploadCatalogSourceMutation,
@@ -129,6 +130,7 @@ export function SettingsCatalogSourcesContainer() {
   const [accountsError, setAccountsError] = React.useState<string | null>(null);
   const [sourceUnconfirmed, setSourceUnconfirmed] = React.useState(false);
   const accountReadTicket = React.useRef(0);
+  const [checking, setChecking] = React.useState<string | null>(null);
   const savingRef = React.useRef(false);
   const [now, setNow] = React.useState(Date.now);
   const [saving, setSaving] = React.useState(false);
@@ -666,6 +668,55 @@ export function SettingsCatalogSourcesContainer() {
     if (!sourceUnconfirmed) setEditorError(null);
   };
 
+  const checkAccount = async (accountId: string) => {
+    const sourceId = editor?.draft.id;
+    if (!sourceId || checking || savingRef.current) return;
+    const ticket = accountReadTicket.current;
+    setChecking(accountId);
+    try {
+      await runOwnChange(async () => {
+        const result = await client
+          .mutation<{
+            checkCatalogSourceAccount?: {
+              accounts: (Partial<CatalogAccount> & { id: string })[];
+            };
+          }>(checkCatalogSourceAccountMutation, { sourceId, accountId })
+          .toPromise();
+        const facts = result.data?.checkCatalogSourceAccount?.accounts.find(
+          (account) => account.id === accountId,
+        );
+        if (ticket === accountReadTicket.current) {
+          setEditor((current) =>
+            current?.draft.id === sourceId
+              ? {
+                  ...current,
+                  accounts: current.accounts.map((row) =>
+                    row.saved?.id !== accountId
+                      ? row
+                      : {
+                          ...row,
+                          saved: facts ? { ...row.saved, ...facts } : row.saved,
+                          checkErrorKey:
+                            !facts || result.error
+                              ? (catalogSourceRefusalKey(result.error) ??
+                                "catalogSources.loadError")
+                              : undefined,
+                        },
+                  ),
+                }
+              : current,
+          );
+        }
+        return Boolean(facts);
+      });
+    } catch {
+      if (ticket === accountReadTicket.current)
+        setEditorError(t("catalogSources.loadError"));
+    } finally {
+      setChecking(null);
+    }
+  };
+
   const changeAccounts = (accounts: CatalogAccountDraft[]) => {
     setEditor((current) => (current ? { ...current, accounts } : current));
     if (!sourceUnconfirmed) setEditorError(null);
@@ -865,6 +916,8 @@ export function SettingsCatalogSourcesContainer() {
         error={editorError}
         onChange={changeDraft}
         onAccountsChange={changeAccounts}
+        checking={checking}
+        onCheck={checkAccount}
         onRetryAccounts={() => {
           if (editor?.draft.id) void readEditorAccounts(editor.draft.id);
         }}

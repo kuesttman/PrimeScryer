@@ -16,7 +16,7 @@ const schema = buildSchema(
 const documents: Array<[string, string]> = Object.entries(catalogSources);
 
 test("collects every catalog source operation", () => {
-  assert.equal(documents.length, 13);
+  assert.equal(documents.length, 14);
 });
 
 test("every catalog source operation validates against the API schema", () => {

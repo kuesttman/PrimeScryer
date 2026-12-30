@@ -16736,6 +16736,17 @@ const cs: LocaleDictionary = {
     "Server s obrázky tuto grafiku už neposkytuje. Vyberte jinou.",
   "titleArtwork.refusal.fetchFailed":
     "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
+  "catalogSources.accounts.check": "Ověřit účet",
+  "catalogSources.accounts.checkedAt": "Poslední kontrola {{date}}",
+  "catalogSources.accounts.blocked": "Zablokován",
+  "catalogSources.accounts.noExpiration": "Bez data vypršení",
+  "catalogSources.accounts.differs": "Liší se od vašeho nastavení",
+  "catalogSources.accounts.useProvider": "Použít hodnotu poskytovatele",
+  "catalogSources.accounts.expiringSoon": "Účet vyprší do 3 dnů",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "Tato adresa nepodporuje ověřování účtů Xtream.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "Poskytovatel vrátil neplatné údaje o účtu.",
   "catalogSources.accounts.required": "Přidejte alespoň jeden účet.",
   "catalogSources.accounts.disabled": "Vypnuto",
   "catalogSources.accounts.title": "Účty",

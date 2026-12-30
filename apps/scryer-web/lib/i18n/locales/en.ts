@@ -16635,6 +16635,17 @@ const en: LocaleDictionary = {
     "The image host no longer serves that artwork. Pick another one.",
   "titleArtwork.refusal.fetchFailed":
     "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
+  "catalogSources.accounts.check": "Check account",
+  "catalogSources.accounts.checkedAt": "Last check {{date}}",
+  "catalogSources.accounts.blocked": "Blocked",
+  "catalogSources.accounts.noExpiration": "No expiration date",
+  "catalogSources.accounts.differs": "Differs from your setting",
+  "catalogSources.accounts.useProvider": "Use provider value",
+  "catalogSources.accounts.expiringSoon": "An account expires within 3 days",
+  "catalogSources.refusal.accountCheckUnsupported":
+    "This address does not support Xtream account checks.",
+  "catalogSources.refusal.accountResponseInvalid":
+    "The provider returned invalid account information.",
   "catalogSources.accounts.required": "Add at least one account.",
   "catalogSources.accounts.disabled": "Disabled",
   "catalogSources.accounts.title": "Accounts",
