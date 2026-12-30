@@ -17687,7 +17687,23 @@ const ru: LocaleDictionary = {
   "intake.refusal.execCrossDrive":
     "Папка назначения находится на другом Диске.",
   "intake.refusal.execRootBindingRequired":
-    "Подтвердите корневую папку библиотеки для публикации.",
+    "Перед продолжением проверьте корневые папки библиотек.",
+  "intake.refusal.execBindingRootNotFound":
+    "Корневая папка библиотеки не найдена.",
+  "intake.refusal.execBindingTarget":
+    "Выберите папку или укажите, что корневая папка библиотеки находится вне этого диска.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "В каталоге недостаточно файлов, чтобы проверить корневую папку библиотеки.",
+  "intake.refusal.execBindingSampleMixed":
+    "Часть файлов из выборки каталога найдена на этом Диске, а остальные отсутствуют.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Файлы из каталога не совпали с файлами в выбранной папке на Диске.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "На диске найдены файлы из каталога, принадлежащие этой корневой папке библиотеки.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Введите относительный путь на Диске за пределами корзины.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Не удалось определить расположение пользовательской корзины на диске.",
   "intake.refusal.execDestinationMissing":
     "Не удалось определить папку назначения.",
   "intake.refusal.execSurvivorUnsafe": "Сохраняемая копия не проверена.",
@@ -17695,7 +17711,7 @@ const ru: LocaleDictionary = {
     "Источник или назначение пересекается с защищённой областью.",
   "intake.refusal.execDriveRead": "Не удалось проверить данные Диска.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Входная папка включает Downloads/Descartados.",
+    "Папка приёма включает область архива.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "У копии в каталоге нет подтверждённого идентификатора файла на Диске.",
   "intake.refusal.execReviewFailed":
@@ -17710,6 +17726,50 @@ const ru: LocaleDictionary = {
     "Google Диск ещё не подтвердил это изменение.",
   "intake.refusal.execEffectDiverged":
     "Файл на Google Диске изменился вне этого выполнения.",
+  "intake.refusal.execVersionChanged":
+    "Выполнение изменилось. Обновите данные и повторите попытку.",
+  "intake.refusal.execState":
+    "Действие недоступно в текущем состоянии выполнения.",
+  "intake.refusal.execReceiptExpired":
+    "Разрешение на запись на Диск для этой попытки истекло.",
+  "intake.refusal.execWriteGrantChanged":
+    "Разрешение на запись на Диск изменилось.",
+  "intake.refusal.execPermissionChanged":
+    "У оператора больше нет необходимого доступа.",
+  "intake.refusal.execItemBusy":
+    "Ожидающая операция резервирует файл, сохраняемую копию или место назначения.",
+  "intake.refusal.execSourceChanged":
+    "Исходный файл больше не соответствует утверждённым данным проверки.",
+  "intake.refusal.execSurvivorUnproved":
+    "Не удалось проверить утверждённую сохраняемую копию.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Путь и размер исходного файла совпадают с файлом из каталога, который не удалось подтвердить как сохраняемую копию.",
+  "intake.refusal.execSourcePublished":
+    "Исходный файл находится в опубликованной библиотеке.",
+  "intake.refusal.execRetryReady":
+    "Источник по-прежнему соответствует данным проверки. Подтвердите повтор операции.",
+  "intake.refusal.execRestored":
+    "Выполнение восстановлено. Начните новую проверку.",
+  "intake.refusal.execPauseRequested":
+    "Для приостановки нужно проверить возможную запись на Диск.",
+  "intake.refusal.execCancelRequested":
+    "Для отмены нужно проверить возможную запись на Диск.",
+  "intake.refusal.undoExpired":
+    "Срок хранения журнала выполнения истёк. Эту операцию больше нельзя отменить.",
+  "intake.refusal.undoNotAvailable":
+    "Нет подтверждённых перемещений, которые можно отменить.",
+  "intake.refusal.undoEffectChanged":
+    "Файл больше не соответствует данным, записанным после перемещения.",
+  "intake.refusal.undoOriginMissing":
+    "Не удалось проверить исходную папку в утверждённой области приёма.",
+  "intake.refusal.undoOriginOccupied": "Это имя уже занято в исходной папке.",
+  "intake.refusal.undoGroupUncertain":
+    "В этой группе ещё нужно проверить возможную запись на Диск.",
+  "intake.refusal.undoAlreadyPending":
+    "Для этого выполнения уже открыта операция возврата.",
+  "intake.refusal.undoAlreadyDone": "Это перемещение уже отменено.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Запись на Диск подтверждена, но у другого элемента такое же имя.",
   "intake.refusal.scanFailed":
     "Не удалось продолжить сканирование входящей папки.",
   "intake.refusal.globInvalid":

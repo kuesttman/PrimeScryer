@@ -13589,6 +13589,20 @@ type IntakeBatchPayload {
 }
 
 """
+The configured archive path within a connected shared drive.
+"""
+type IntakeDiscardPathPayload {
+	"""
+	The path relative to the shared drive root.
+	"""
+	path: String!
+	"""
+	The version to pass back when saving the path.
+	"""
+	version: Long!
+}
+
+"""
 Proposed action for one file in an execution review.
 """
 enum IntakeExecutionAction {
@@ -13635,6 +13649,20 @@ type IntakeExecutionCountPayload {
 }
 
 """
+Number of journaled effects in one state.
+"""
+type IntakeExecutionEffectCountPayload {
+	"""
+	The journal state counted.
+	"""
+	state: IntakeExecutionEffectState!
+	"""
+	Number of effects in this state across the execution.
+	"""
+	count: Long!
+}
+
+"""
 One archival effect in the durable approval journal.
 """
 type IntakeExecutionEffectPayload {
@@ -13651,21 +13679,37 @@ type IntakeExecutionEffectPayload {
 	"""
 	state: IntakeExecutionEffectState!
 	"""
-	The archived file's evidence before execution.
+	Whether this effect creates an approved missing folder.
+	"""
+	createsFolder: Boolean!
+	"""
+	The file's prior evidence or the folder's planned identity and path.
 	"""
 	before: IntakeExecutionEvidence!
+	"""
+	Drive metadata recorded after proving the exact effect.
+	"""
+	after: IntakeExecutionEvidence
 	"""
 	The retained equal file's evidence.
 	"""
 	survivor: IntakeExecutionEvidence
 	"""
-	The exact archive path shown at approval.
+	The approved destination path for this effect.
 	"""
 	destinationPath: String
 	"""
 	Stable reason code, if any.
 	"""
 	reason: String
+	"""
+	Original effect sequence for an inverse move.
+	"""
+	originalSequence: Long
+	"""
+	The inverse execution that proved this effect was undone.
+	"""
+	undoneByExecutionId: ID
 }
 
 """
@@ -13676,6 +13720,34 @@ enum IntakeExecutionEffectState {
 	Intent is recorded and has not been dispatched.
 	"""
 	PENDING
+	"""
+	The requested resources are reserved and the effect has never been sent.
+	"""
+	PREPARED
+	"""
+	A dispatch checkpoint committed and Drive may have received the request.
+	"""
+	ARMED
+	"""
+	A potential Drive effect still lacks proof.
+	"""
+	SENT_UNPROVED
+	"""
+	Drive metadata proved the approved change.
+	"""
+	DRIVE_CONFIRMED
+	"""
+	The journal has no open dispatch for this effect.
+	"""
+	NOT_APPLIED
+	"""
+	A definitive item refusal was recorded before the worker dispatched it.
+	"""
+	SKIPPED
+	"""
+	The Drive file matches neither journaled state.
+	"""
+	DIVERGED
 }
 
 """
@@ -13861,9 +13933,17 @@ type IntakeExecutionPayload {
 	"""
 	reviewId: ID
 	"""
-	Current approval state.
+	The original execution, when this execution is an undo.
+	"""
+	originalExecutionId: ID
+	"""
+	Current execution state.
 	"""
 	state: IntakeExecutionRunState!
+	"""
+	Version required to change the execution.
+	"""
+	version: Long!
 	"""
 	Number of effects durably recorded so far.
 	"""
@@ -13876,6 +13956,10 @@ type IntakeExecutionPayload {
 	When the approval was first recorded, as an RFC 3339 instant.
 	"""
 	createdAt: String!
+	"""
+	Counts and sizes for the whole journal, once recorded and while retained.
+	"""
+	progress: IntakeExecutionProgressPayload
 }
 
 """
@@ -13914,6 +13998,28 @@ type IntakeExecutionPreviewPayload {
 	When the review expires, as an RFC 3339 instant.
 	"""
 	expiresAt: String!
+	"""
+	Selected archival files and their size for this selection version, when available.
+	"""
+	selectionTotals: IntakeExecutionSelectionTotalsPayload
+}
+
+"""
+Progress over the entire journal of an execution.
+"""
+type IntakeExecutionProgressPayload {
+	"""
+	Counts for the states present in the entire journal, including folder actions.
+	"""
+	counts: [IntakeExecutionEffectCountPayload!]!
+	"""
+	Bytes of all journaled files, excluding folders, or null if any size is unavailable.
+	"""
+	totalBytes: Long
+	"""
+	Bytes of all confirmed files, excluding folders, or null if any confirmed size is unavailable.
+	"""
+	confirmedBytes: Long
 }
 
 """
@@ -13932,6 +14038,38 @@ enum IntakeExecutionRunState {
 	The source review is unavailable and copying cannot resume.
 	"""
 	INTERRUPTED
+	"""
+	Explicitly started and waiting for the dispatcher.
+	"""
+	QUEUED
+	"""
+	Dispatching approved archival effects.
+	"""
+	RUNNING
+	"""
+	Waiting for operator action.
+	"""
+	PAUSED
+	"""
+	Checking a possible Drive effect using reads.
+	"""
+	RECONCILING
+	"""
+	All effects finished with proof.
+	"""
+	DONE
+	"""
+	Closed after confirming some effects.
+	"""
+	PARTIAL
+	"""
+	Closed without a confirmed effect after a permanent failure.
+	"""
+	FAILED
+	"""
+	Closed without a confirmed effect or unresolved dispatch.
+	"""
+	CANCELLED
 }
 
 """
@@ -13946,6 +14084,20 @@ type IntakeExecutionSegmentPayload {
 	The Drive folder ID, if the folder already exists.
 	"""
 	id: ID
+}
+
+"""
+Totals over all eligible groups selected for archival in a review.
+"""
+type IntakeExecutionSelectionTotalsPayload {
+	"""
+	The number of selected files that can be archived.
+	"""
+	fileCount: Long!
+	"""
+	The sum of recorded file sizes in bytes, or null if a size is unavailable.
+	"""
+	totalBytes: Long
 }
 
 """
@@ -14223,6 +14375,106 @@ type IntakeItemPayload {
 	Size when Drive reports it.
 	"""
 	sizeBytes: Long
+}
+
+"""
+The binding of one library root to the selected shared drive.
+"""
+type IntakeLibraryDriveBindingPayload {
+	"""
+	The library root ID.
+	"""
+	libraryRootId: ID!
+	"""
+	The library that owns the root.
+	"""
+	libraryId: ID!
+	"""
+	The local root path from the catalog.
+	"""
+	path: String!
+	"""
+	The chosen Drive folder, when the operator saved one.
+	"""
+	folderId: ID
+	"""
+	The current verification state.
+	"""
+	state: IntakeLibraryDriveBindingState!
+	"""
+	The version to pass back when saving, or zero for a missing binding.
+	"""
+	version: Long!
+	"""
+	Number of sampled files found in the current proof, or null if no files were checked.
+	"""
+	matchedSampleCount: Long
+}
+
+"""
+Whether a library root has been verified against a shared drive.
+"""
+enum IntakeLibraryDriveBindingState {
+	"""
+	There is no binding for this library root in the drive.
+	"""
+	MISSING
+	"""
+	A sample from the catalog matched files under the bound folder.
+	"""
+	FOLDER
+	"""
+	The chosen folder is protected by ancestry while the catalog has fewer than two files.
+	"""
+	FOLDER_PROTECTION_ONLY
+	"""
+	The catalog sample had no matching files in this drive.
+	"""
+	OUTSIDE_DRIVE
+	"""
+	This root has zero catalog files or one file absent from this drive. Changes to that evidence require a new proof.
+	"""
+	OUTSIDE_DRIVE_SPARSE
+	"""
+	The saved binding needs a new proof before it may authorize writes.
+	"""
+	REPROOF_REQUIRED
+}
+
+"""
+Binding readiness for all library roots on a connected drive.
+"""
+type IntakeLibraryDriveBindingSummaryPayload {
+	"""
+	The number of library roots.
+	"""
+	total: Long!
+	"""
+	The number of roots with current binding evidence.
+	"""
+	ready: Long!
+	"""
+	The number of roots that still need a binding or a new proof.
+	"""
+	pending: Long!
+}
+
+"""
+A page of library roots and their binding states.
+"""
+type IntakeLibraryDriveBindingsPayload {
+	"""
+	The library roots in this page, including any without a binding.
+	"""
+	items: [IntakeLibraryDriveBindingPayload!]!
+	"""
+	The cursor for the next page, if there is one.
+	"""
+	nextCursor: String
+	"""
+	Readiness for all library roots on this drive, independent of pagination.
+	"""
+	summary: IntakeLibraryDriveBindingSummaryPayload
 }
 
 """
@@ -14608,6 +14860,54 @@ enum IntakeRouteKind {
 	Cartoons in a series library.
 	"""
 	CARTOON
+}
+
+"""
+One move in a review of an inverse execution.
+"""
+type IntakeUndoEffectPayload {
+	"""
+	Sequence in the original execution.
+	"""
+	sequence: Long!
+	"""
+	The original review group ID.
+	"""
+	groupId: ID!
+	"""
+	The original evidence, including the path the file would return to.
+	"""
+	origin: IntakeExecutionEvidence!
+	"""
+	The proof recorded after archiving, if confirmed.
+	"""
+	archived: IntakeExecutionEvidence
+	"""
+	Stable reason code for a conflict or unavailable move.
+	"""
+	reason: String
+	"""
+	The inverse execution that already proved the file was returned.
+	"""
+	undoneByExecutionId: ID
+}
+
+"""
+A page of the versioned review for an undo.
+"""
+type IntakeUndoPreviewPayload {
+	"""
+	The original execution version required to confirm this scope.
+	"""
+	version: Long!
+	"""
+	Original moves in reverse execution order.
+	"""
+	items: [IntakeUndoEffectPayload!]!
+	"""
+	Cursor for the next page of this version and scope.
+	"""
+	nextCursor: String
 }
 
 """
@@ -30843,6 +31143,48 @@ type MutationRoot {
 		input: ResolveIntakeGroupInput!
 	): Boolean!
 	"""
+	Validates and saves the archive path for a connected shared drive.
+	"""
+	setIntakeDiscardPath(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!,
+		"""
+		The archive path relative to the shared drive root.
+		"""
+		path: String!,
+		"""
+		The archive path version last read.
+		"""
+		expectedVersion: Long!
+	): IntakeDiscardPathPayload!
+	"""
+	Verifies and saves a library root binding using a bounded catalog sample and Drive reads.
+	"""
+	setIntakeLibraryDriveBinding(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!,
+		"""
+		The local library root ID.
+		"""
+		libraryRootId: ID!,
+		"""
+		The version last read, or zero to create a binding.
+		"""
+		expectedVersion: Long!,
+		"""
+		The Drive folder ID when binding the root to a folder.
+		"""
+		folderId: ID,
+		"""
+		Whether the root is outside this drive. An empty catalog needs no file search, and a single catalog file must be absent from the drive.
+		"""
+		outsideDrive: Boolean!
+	): IntakeLibraryDriveBindingPayload!
+	"""
 	Prepares a paginated execution review using only Drive reads.
 	"""
 	startIntakeExecutionPreview(
@@ -30910,6 +31252,96 @@ type MutationRoot {
 		mode: IntakeExecutionApprovalMode!,
 		"""
 		The caller's idempotency key for this approval.
+		"""
+		requestId: String!
+	): IntakeExecutionPayload!
+	"""
+	Queues the exact approved archival execution.
+	"""
+	startIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!,
+		"""
+		The idempotency key for starting this execution.
+		"""
+		requestId: String!
+	): IntakeExecutionPayload!
+	"""
+	Stops a queued or running execution before its next dispatch.
+	"""
+	pauseIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
+	): IntakeExecutionPayload!
+	"""
+	Resumes a paused execution from its durable checkpoint.
+	"""
+	resumeIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
+	): IntakeExecutionPayload!
+	"""
+	Stops further dispatches and reconciles any possible Drive effect.
+	"""
+	cancelIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
+	): IntakeExecutionPayload!
+	"""
+	Closes an execution paused on a diverged effect, preserving its evidence and releasing reservations without writing to Drive.
+	"""
+	closeDivergedIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
+	): IntakeExecutionPayload!
+	"""
+	Queues the reviewed inverse moves under their own execution.
+	"""
+	confirmIntakeUndo(
+		"""
+		The original execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The reviewed group ID, or omit for the reviewed entire execution.
+		"""
+		groupId: ID,
+		"""
+		The original execution version from the undo review.
+		"""
+		expectedVersion: Long!,
+		"""
+		The caller's idempotency key for this undo.
 		"""
 		requestId: String!
 	): IntakeExecutionPayload!
@@ -37741,6 +38173,32 @@ type QueryRoot {
 		first: Int
 	): IntakePlanItemsPayload!
 	"""
+	Reads the archive path and version for a connected shared drive.
+	"""
+	intakeDiscardPath(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!
+	): IntakeDiscardPathPayload!
+	"""
+	Lists library roots and their binding states for a connected drive. Defaults to 50 and allows at most 100.
+	"""
+	intakeLibraryDriveBindings(
+		"""
+		The connected shared drive ID.
+		"""
+		driveId: ID!,
+		"""
+		The cursor from the previous page.
+		"""
+		after: String,
+		"""
+		The maximum number of library roots to return.
+		"""
+		first: Int
+	): IntakeLibraryDriveBindingsPayload!
+	"""
 	State of the caller's execution review.
 	"""
 	intakeExecutionPreview(
@@ -37839,6 +38297,27 @@ type QueryRoot {
 		"""
 		first: Int! = 50
 	): IntakeExecutionEffectsPayload!
+	"""
+	Reviews an undo of a group or of the original archival execution.
+	"""
+	previewIntakeUndo(
+		"""
+		The original execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The original group ID, or omit to review the entire execution.
+		"""
+		groupId: ID,
+		"""
+		The cursor from the previous page of this review.
+		"""
+		after: String,
+		"""
+		Page size from 1 through 100.
+		"""
+		first: Int! = 50
+	): IntakeUndoPreviewPayload!
 	"""
 	The caller's saved intake profiles. Defaults to 50 and allows at most 100.
 	"""

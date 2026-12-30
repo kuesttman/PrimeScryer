@@ -123,6 +123,7 @@ def own_target_features(packages):
 def features_enabled_by(packages):
     """Map each `(package, feature)` to the edge kinds that turn it on."""
     enabled_by = {}
+    forwards = []
     for package in packages.values():
         for dep in package.get("dependencies", []):
             if dep["name"] not in packages or not dep.get("path"):
@@ -130,8 +131,7 @@ def features_enabled_by(packages):
             kind = dep.get("kind") or "normal"
             for feature in dep.get("features", []):
                 enabled_by.setdefault((dep["name"], feature), set()).add(kind)
-        # A feature table forwarding `crate/feature` enables it outside tests.
-        for values in package["features"].values():
+        for source, values in package["features"].items():
             for value in values:
                 if "/" not in value:
                     continue
@@ -142,7 +142,22 @@ def features_enabled_by(packages):
                      if (dep.get("rename") or dep["name"]) == dep_name),
                     dep_name,
                 )
-                enabled_by.setdefault((target, feature), set()).add("normal")
+                forwards.append(((package["name"], source), (target, feature)))
+
+    # A feature table forwarding `crate/feature` enables it outside tests,
+    # unless the forwarding feature is itself turned on by dev edges alone.
+    def is_test_only(source):
+        name, feature = source
+        return enabled_by.get(source) == {"dev"} and not any(
+            feature in values for values in packages[name]["features"].values()
+        )
+
+    while normal := [forward for forward in forwards if not is_test_only(forward[0])]:
+        forwards = [forward for forward in forwards if forward not in normal]
+        for _, target in normal:
+            enabled_by.setdefault(target, set()).add("normal")
+    for _, target in forwards:
+        enabled_by.setdefault(target, set()).add("dev")
     return enabled_by
 
 

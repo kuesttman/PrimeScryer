@@ -17526,7 +17526,23 @@ const sr: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Neke grupe nije moguće izabrati.",
   "intake.refusal.execCrossDrive": "Odredište je na drugom disku.",
   "intake.refusal.execRootBindingRequired":
-    "Potvrdite korenu fasciklu biblioteke za objavljivanje.",
+    "Проверите коренске фасцикле библиотека пре него што наставите.",
+  "intake.refusal.execBindingRootNotFound":
+    "Коренска фасцикла библиотеке није пронађена.",
+  "intake.refusal.execBindingTarget":
+    "Изаберите фасциклу или наведите да коренска фасцикла библиотеке није на овом диску.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Нема довољно каталогизованих датотека за проверу коренске фасцикле библиотеке.",
+  "intake.refusal.execBindingSampleMixed":
+    "Неки узорци из каталога пронађени су на овом Диску, а други недостају.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Каталогизоване датотеке се не подударају са изабраном фасциклом на Диску.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "На диску су пронађене каталогизоване датотеке из ове коренске фасцикле библиотеке.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Унесите релативну путању на Диску изван корпе за отпатке.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Прилагођена корпа за отпатке није пронађена на диску.",
   "intake.refusal.execDestinationMissing": "Odredišna fascikla nije pronađena.",
   "intake.refusal.execSurvivorUnsafe": "Kopija koja ostaje nije potvrđena.",
   "intake.refusal.execAreaOverlap":
@@ -17534,7 +17550,7 @@ const sr: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Podatke sa Google diska nije bilo moguće proveriti.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Ulazna fascikla obuhvata Downloads/Descartados.",
+    "Улазна фасцикла обухвата област архиве.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Kopija iz kataloga nema potvrđen ID datoteke na Drive-u.",
   "intake.refusal.execReviewFailed":
@@ -17549,6 +17565,51 @@ const sr: LocaleDictionary = {
     "Google disk još nije potvrdio ovu promenu.",
   "intake.refusal.execEffectDiverged":
     "Datoteka na Google disku je promenjena mimo ovog izvršavanja.",
+  "intake.refusal.execVersionChanged":
+    "Izvršavanje je promenjeno. Osvežite i pokušajte ponovo.",
+  "intake.refusal.execState":
+    "Radnja nije dostupna u trenutnom stanju izvršavanja.",
+  "intake.refusal.execReceiptExpired":
+    "Odobrenje za upis na Drive isteklo je za ovaj pokušaj.",
+  "intake.refusal.execWriteGrantChanged":
+    "Dozvola za upis na Drive je promenjena.",
+  "intake.refusal.execPermissionChanged":
+    "Operater više nema potreban pristup.",
+  "intake.refusal.execItemBusy":
+    "Radnja na čekanju rezerviše datoteku, kopiju koja se čuva ili odredište.",
+  "intake.refusal.execSourceChanged":
+    "Izvorna datoteka više ne odgovara odobrenim dokazima.",
+  "intake.refusal.execSurvivorUnproved":
+    "Odobrena kopija za čuvanje nije mogla da se proveri.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Путања и величина изворне датотеке поклапају се са датотеком у каталогу за коју није потврђено да је задржана копија.",
+  "intake.refusal.execSourcePublished":
+    "Izvorna datoteka je u objavljenoj biblioteci.",
+  "intake.refusal.execRetryReady":
+    "Izvor i dalje odgovara dokazima. Potvrdite da ponovite radnju.",
+  "intake.refusal.execRestored":
+    "Ovo izvršavanje je vraćeno iz rezervne kopije. Pokrenite novi pregled.",
+  "intake.refusal.execPauseRequested":
+    "Pauziranje čeka proveru mogućeg upisa na Drive.",
+  "intake.refusal.execCancelRequested":
+    "Otkazivanje čeka proveru mogućeg upisa na Drive.",
+  "intake.refusal.undoExpired":
+    "Дневник извршавања је истекао. Ова радња се више не може опозвати.",
+  "intake.refusal.undoNotAvailable":
+    "Nema potvrđenih premeštanja koja se mogu poništiti.",
+  "intake.refusal.undoEffectChanged":
+    "Datoteka više ne odgovara dokazima zabeleženim posle premeštanja.",
+  "intake.refusal.undoOriginMissing":
+    "Prvobitna fascikla nije mogla da se proveri u odobrenoj oblasti za prijem.",
+  "intake.refusal.undoOriginOccupied":
+    "To ime je već zauzeto u prvobitnoj fascikli.",
+  "intake.refusal.undoGroupUncertain":
+    "Mogući upis na Drive u ovoj grupi još treba proveriti.",
+  "intake.refusal.undoAlreadyPending":
+    "Za ovo izvršavanje već postoji otvoreno poništavanje.",
+  "intake.refusal.undoAlreadyDone": "Ovo premeštanje je već poništeno.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Upis na Drive je potvrđen, ali druga stavka ima isto ime.",
   "intake.refusal.scanFailed":
     "Скенирање улазних датотека није могло да се настави.",
   "intake.refusal.globInvalid":

@@ -26,7 +26,10 @@ impl AppUseCase {
             .recycle_bin_configs_for_media_roots(roots.into_iter().map(|root| root.path))
             .await;
         if configs.is_empty() && path.is_some() {
-            configs.push((String::new(), self.recycle_bin_config_for_media_root(None).await));
+            configs.push((
+                String::new(),
+                self.recycle_bin_config_for_media_root(None).await,
+            ));
         }
 
         let validation_error = configs
@@ -205,8 +208,7 @@ impl AppUseCase {
                 Component::Prefix(_) | Component::RootDir => {
                     resolved.push(component.as_os_str());
                     if matches!(component, Component::RootDir) {
-                        resolved = Self::resolve_existing_component(&resolved)?
-                            .unwrap_or(resolved);
+                        resolved = Self::resolve_existing_component(&resolved)?.unwrap_or(resolved);
                     }
                 }
                 Component::CurDir => {}
@@ -249,14 +251,19 @@ impl AppUseCase {
     fn resolve_existing_component(candidate: &Path) -> Result<Option<PathBuf>, String> {
         let disk = crate::disk::Disk::process();
         match disk.uncached_blocking(candidate) {
-            crate::disk::PathReading::Known { kind, .. } => match disk.canonicalize_blocking(candidate) {
-                Ok(real) => Ok(Some(real)),
-                Err(error) if kind == crate::disk::EntryKind::Symlink => Err(format!(
-                    "{} is a link that cannot be followed: {error}",
-                    candidate.display()
-                )),
-                Err(error) => Err(format!("{} cannot be resolved: {error}", candidate.display())),
-            },
+            crate::disk::PathReading::Known { kind, .. } => {
+                match disk.canonicalize_blocking(candidate) {
+                    Ok(real) => Ok(Some(real)),
+                    Err(error) if kind == crate::disk::EntryKind::Symlink => Err(format!(
+                        "{} is a link that cannot be followed: {error}",
+                        candidate.display()
+                    )),
+                    Err(error) => Err(format!(
+                        "{} cannot be resolved: {error}",
+                        candidate.display()
+                    )),
+                }
+            }
             crate::disk::PathReading::Missing { .. } => Ok(None),
             _ => Err(format!("{} cannot be inspected", candidate.display())),
         }
@@ -535,7 +542,10 @@ impl AppUseCase {
             .into_iter()
             .collect::<HashSet<_>>();
         if manageable_library_ids.is_empty() {
-            return Err(AppError::unauthorized_reason(crate::error_reasons::settings::VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED, "You do not have permission to view recycle bin settings".to_string()));
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::settings::VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED,
+                "You do not have permission to view recycle bin settings".to_string(),
+            ));
         }
 
         self.load_recycle_bin_settings(Some(&manageable_library_ids))
@@ -601,7 +611,10 @@ impl AppUseCase {
             if let Some(error) =
                 Self::recycle_bin_validation_error(Path::new(path), true, &configured_roots)
             {
-                return Err(AppError::validation_refused(crate::error_reasons::settings::RECYCLE_BIN_PATH_UNSAFE, error));
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::settings::RECYCLE_BIN_PATH_UNSAFE,
+                    error,
+                ));
             }
         }
         let bins_before_path_change = match path {
@@ -638,8 +651,10 @@ impl AppUseCase {
         }
         if let Some(path) = path {
             // A JSON null reads back as unset, restoring the per-root default.
+            let dispatch = self.intake_dispatch_guard().await;
             self.upsert_media_setting_json(RECYCLE_BIN_PATH_KEY, &path, updated_by)
                 .await?;
+            drop(dispatch);
             self.install_disk_volumes().await;
             changed_keys.push(RECYCLE_BIN_PATH_KEY.to_string());
         }

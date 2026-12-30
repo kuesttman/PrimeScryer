@@ -17618,7 +17618,23 @@ const nl: LocaleDictionary = {
     "Sommige groepen kunnen niet worden geselecteerd.",
   "intake.refusal.execCrossDrive": "De bestemming staat op een andere Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifieer de bibliotheekhoofdmap om te publiceren.",
+    "Controleer de hoofdmappen van de bibliotheken voordat je doorgaat.",
+  "intake.refusal.execBindingRootNotFound":
+    "De hoofdmap van de bibliotheek is niet gevonden.",
+  "intake.refusal.execBindingTarget":
+    "Kies een map of geef aan dat de hoofdmap van de bibliotheek buiten deze schijf ligt.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Er zijn te weinig gecatalogiseerde bestanden om de hoofdmap van de bibliotheek te controleren.",
+  "intake.refusal.execBindingSampleMixed":
+    "Sommige steekproefbestanden uit de catalogus zijn op deze Drive gevonden, andere ontbreken.",
+  "intake.refusal.execBindingSampleMismatch":
+    "De gecatalogiseerde bestanden kwamen niet overeen met de geselecteerde Drive-map.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Op de schijf zijn gecatalogiseerde bestanden uit deze hoofdmap van de bibliotheek gevonden.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Voer een relatief Drive-pad buiten de prullenbak in.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "De aangepaste prullenbak kon niet worden gevonden op de schijf.",
   "intake.refusal.execDestinationMissing":
     "De bestemmingsmap kon niet worden bepaald.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17628,7 +17644,7 @@ const nl: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "De gegevens van Drive konden niet worden geverifieerd.",
   "intake.refusal.execEntryArchiveAncestor":
-    "De invoermap omvat Downloads/Descartados.",
+    "De invoermap bevat het archiefgebied.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "De cataloguskopie heeft geen geverifieerde Drive-bestands-ID.",
   "intake.refusal.execReviewFailed":
@@ -17643,6 +17659,51 @@ const nl: LocaleDictionary = {
     "Google Drive heeft deze wijziging nog niet bevestigd.",
   "intake.refusal.execEffectDiverged":
     "Het bestand op Google Drive is buiten deze uitvoering gewijzigd.",
+  "intake.refusal.execVersionChanged":
+    "De uitvoering is gewijzigd. Vernieuw en probeer het opnieuw.",
+  "intake.refusal.execState":
+    "Deze actie is niet beschikbaar in de huidige uitvoeringsstatus.",
+  "intake.refusal.execReceiptExpired":
+    "De schrijftoestemming voor deze poging op Drive is verlopen.",
+  "intake.refusal.execWriteGrantChanged":
+    "De schrijfrechten op Drive zijn gewijzigd.",
+  "intake.refusal.execPermissionChanged":
+    "De beheerder heeft niet langer de vereiste toegang.",
+  "intake.refusal.execItemBusy":
+    "Een openstaande bewerking reserveert het bestand, de te behouden kopie of de bestemming.",
+  "intake.refusal.execSourceChanged":
+    "Het bronbestand komt niet meer overeen met het goedgekeurde bewijs.",
+  "intake.refusal.execSurvivorUnproved":
+    "De goedgekeurde te behouden kopie kon niet worden geverifieerd.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Het bronpad en de grootte komen overeen met een catalogusbestand dat niet als de te behouden kopie kon worden bevestigd.",
+  "intake.refusal.execSourcePublished":
+    "Het bronbestand staat in een gepubliceerde bibliotheek.",
+  "intake.refusal.execRetryReady":
+    "De bron komt nog overeen met het bewijs. Bevestig om de bewerking opnieuw te proberen.",
+  "intake.refusal.execRestored":
+    "Deze uitvoering is hersteld. Start een nieuwe beoordeling.",
+  "intake.refusal.execPauseRequested":
+    "Pauzeren wacht op verificatie van een mogelijke schrijfbewerking op Drive.",
+  "intake.refusal.execCancelRequested":
+    "Annuleren wacht op verificatie van een mogelijke schrijfbewerking op Drive.",
+  "intake.refusal.undoExpired":
+    "Het uitvoeringslogboek is verlopen. Deze uitvoering kan niet meer ongedaan worden gemaakt.",
+  "intake.refusal.undoNotAvailable":
+    "Er zijn geen bevestigde verplaatsingen om ongedaan te maken.",
+  "intake.refusal.undoEffectChanged":
+    "Het bestand komt niet meer overeen met het bewijs van na de verplaatsing.",
+  "intake.refusal.undoOriginMissing":
+    "De oorspronkelijke map kon niet worden geverifieerd in het goedgekeurde invoergebied.",
+  "intake.refusal.undoOriginOccupied":
+    "Die naam is al in gebruik in de oorspronkelijke map.",
+  "intake.refusal.undoGroupUncertain":
+    "Een mogelijke schrijfbewerking op Drive in deze groep moet nog worden geverifieerd.",
+  "intake.refusal.undoAlreadyPending":
+    "Voor deze uitvoering staat al een terugdraaiing open.",
+  "intake.refusal.undoAlreadyDone": "Deze verplaatsing is al ongedaan gemaakt.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "De schrijfbewerking op Drive is bevestigd, maar een ander item heeft dezelfde naam.",
   "intake.refusal.scanFailed": "De invoerscan kon niet doorgaan.",
   "intake.refusal.globInvalid":
     "Het globpatroon is ongeldig of gebruikt niet-ondersteunde syntaxis.",

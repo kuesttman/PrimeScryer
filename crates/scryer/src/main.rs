@@ -2765,6 +2765,16 @@ async fn bootstrap_application(
             }
         });
     }
+    if let Ok(drive) = app_use_case.drive_connections() {
+        let drive = drive.clone();
+        let app = app_use_case.clone();
+        let shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            if let Ok(execution) = drive.intake_execution() {
+                execution.run(&app, &drive, shutdown).await;
+            }
+        });
+    }
     restore_workers.spawn_worker(start_background_acquisition_poller(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),

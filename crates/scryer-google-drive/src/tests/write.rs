@@ -1210,3 +1210,129 @@ async fn dispatch_makes_one_attempt_and_leaves_proof_to_the_reader() {
     .await
     .unwrap();
 }
+
+#[tokio::test]
+async fn prepared_folder_dispatch_reuses_the_supplied_id_on_conflict() {
+    tokio::time::timeout(Duration::from_secs(15), async {
+        let fake = Fake::start().await;
+        fake.tokens(3).await;
+        Mock::given(method("GET"))
+            .and(path("/drive/v3/files/generateIds"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ids":["generated"]})))
+            .expect(1)
+            .mount(&fake.server)
+            .await;
+        let script = mount_script(&fake, Op::Create, Case::Applied(409)).await;
+        let writer = writer(fake.environment());
+        let destination = DriveWriteDestination {
+            parent: destination_parent("root", "destination"),
+            name: "Café".into(),
+        };
+        let id = writer.generate_folder_id().await.unwrap();
+        assert_eq!(id, "generated");
+        let prepared = writer
+            .prepare_create_folder(&id, &destination)
+            .await
+            .unwrap();
+        assert_eq!(script.writes.load(Ordering::SeqCst), 0);
+        assert_eq!(
+            prepared.dispatch().await,
+            crate::DriveMoveDispatch::Accepted
+        );
+        let item = fake.client().get_item("generated").await.unwrap();
+        assert_eq!(item.id, "generated");
+        assert_eq!(item.parents, ["destination"]);
+        assert_eq!(item.name, "Café");
+        assert_eq!(item.kind(), crate::DriveItemKind::Folder);
+        assert_eq!(script.writes.load(Ordering::SeqCst), 1);
+        assert!(
+            fake.server
+                .received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .all(|call| {
+                    !call.url.path().starts_with("/drive/")
+                        || call.method.as_str() == "GET"
+                        || (call.method.as_str() == "POST" && call.url.path() == "/drive/v3/files")
+                })
+        );
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn prepared_folder_does_not_adopt_an_unrelated_homonym() {
+    tokio::time::timeout(Duration::from_secs(15), async {
+        let fake = Fake::start().await;
+        fake.tokens(1).await;
+        let script = mount_script(&fake, Op::Create, Case::CollisionBefore).await;
+        let writer = writer(fake.environment());
+        let destination = DriveWriteDestination {
+            parent: destination_parent("root", "destination"),
+            name: "Café".into(),
+        };
+        assert!(matches!(
+            writer
+                .prepare_create_folder("generated", &destination)
+                .await,
+            Err(DriveWriteOutcome::Refused {
+                code: write_codes::DRIVE_WRITE_NAME_OCCUPIED,
+                ..
+            })
+        ));
+        assert_eq!(script.writes.load(Ordering::SeqCst), 0);
+        assert!(
+            fake.server
+                .received_requests()
+                .await
+                .unwrap()
+                .iter()
+                .all(|call| {
+                    !call.url.path().starts_with("/drive/") || call.method.as_str() == "GET"
+                })
+        );
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn retired_or_expired_move_receipt_never_dispatches() {
+    use crate::DriveMoveDispatch;
+
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fake = Fake::start().await;
+        fake.tokens(4).await;
+        let script = mount_script(&fake, Op::Move, Case::Applied(200)).await;
+        let source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
+        let destination = DriveWriteDestination {
+            parent: destination_parent("root", "destination"),
+            name: "Café".into(),
+        };
+        let retired_writer = writer(fake.environment());
+        let pending = retired_writer
+            .prepare_move(&source, &destination)
+            .await
+            .unwrap();
+        retired_writer.retire();
+        assert_eq!(pending.dispatch().await, DriveMoveDispatch::NotSent);
+
+        let expired_writer = writer(fake.environment());
+        let pending = expired_writer
+            .prepare_move(&source, &destination)
+            .await
+            .unwrap();
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(15)).await;
+        assert_eq!(pending.dispatch().await, DriveMoveDispatch::Expired);
+        tokio::time::resume();
+        assert_eq!(script.writes.load(Ordering::SeqCst), 0);
+        assert!(!script.applied.load(Ordering::SeqCst));
+        let calls = fake.requests_to("/drive/v3/files/source").await;
+        assert!(calls.iter().all(|call| call.method.as_str() == "GET"));
+    })
+    .await
+    .unwrap();
+}

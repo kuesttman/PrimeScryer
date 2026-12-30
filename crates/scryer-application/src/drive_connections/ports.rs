@@ -239,6 +239,17 @@ pub trait DriveGateway: Send + Sync {
     ) -> DriveResult<scryer_google_drive::FolderPage> {
         Err(super::refusal::UNAVAILABLE)
     }
+    /// Searches by literal name in the shared drive for a catalog binding proof.
+    async fn review_named(
+        &self,
+        _credential: &DriveCredential,
+        _drive_id: &str,
+        _name: &str,
+        _after: Option<&str>,
+        _deadline: Instant,
+    ) -> DriveResult<scryer_google_drive::FolderPage> {
+        Err(super::refusal::UNAVAILABLE)
+    }
     /// Checks the intake folder and its configured root without a metadata cache.
     async fn check_intake_anchor(
         &self,

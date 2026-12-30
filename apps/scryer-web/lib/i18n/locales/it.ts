@@ -17774,7 +17774,23 @@ const it: LocaleDictionary = {
     "Alcuni gruppi non sono selezionabili.",
   "intake.refusal.execCrossDrive": "La destinazione è su un altro Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifica la radice della libreria per pubblicare.",
+    "Verifica le cartelle radice delle librerie prima di continuare.",
+  "intake.refusal.execBindingRootNotFound":
+    "La cartella radice della libreria non è stata trovata.",
+  "intake.refusal.execBindingTarget":
+    "Scegli una cartella o dichiara che la radice della libreria è fuori da questa unità.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Ci sono troppo pochi file catalogati per verificare la radice della libreria.",
+  "intake.refusal.execBindingSampleMixed":
+    "Alcuni campioni del catalogo sono stati trovati in questo Drive, altri risultano mancanti.",
+  "intake.refusal.execBindingSampleMismatch":
+    "I file catalogati non corrispondono alla cartella di Drive selezionata.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Nell’unità sono stati trovati file catalogati di questa radice della libreria.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Inserisci un percorso relativo su Drive esterno al cestino.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Non è stato possibile individuare il cestino personalizzato nell’unità.",
   "intake.refusal.execDestinationMissing":
     "Impossibile individuare la cartella di destinazione.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17783,7 +17799,7 @@ const it: LocaleDictionary = {
     "L’origine o la destinazione si sovrappone a un’area protetta.",
   "intake.refusal.execDriveRead": "Impossibile verificare i dati di Drive.",
   "intake.refusal.execEntryArchiveAncestor":
-    "La cartella di ingresso comprende Downloads/Descartados.",
+    "La cartella di ingresso include l’area di archiviazione.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "La copia nel catalogo non ha un ID file verificato su Drive.",
   "intake.refusal.execReviewFailed":
@@ -17799,6 +17815,51 @@ const it: LocaleDictionary = {
     "Google Drive non ha ancora confermato questa modifica.",
   "intake.refusal.execEffectDiverged":
     "Il file su Google Drive è cambiato al di fuori di questa esecuzione.",
+  "intake.refusal.execVersionChanged":
+    "L’esecuzione è cambiata. Aggiorna e riprova.",
+  "intake.refusal.execState":
+    "L’azione non è disponibile nello stato attuale dell’esecuzione.",
+  "intake.refusal.execReceiptExpired":
+    "L’autorizzazione di scrittura su Drive per questo tentativo è scaduta.",
+  "intake.refusal.execWriteGrantChanged":
+    "Il permesso di scrittura su Drive è cambiato.",
+  "intake.refusal.execPermissionChanged":
+    "L’operatore non dispone più dell’accesso richiesto.",
+  "intake.refusal.execItemBusy":
+    "Un’operazione in sospeso riserva il file, la copia conservata o la destinazione.",
+  "intake.refusal.execSourceChanged":
+    "Il file di origine non corrisponde più ai riscontri approvati.",
+  "intake.refusal.execSurvivorUnproved":
+    "Non è stato possibile verificare la copia approvata da conservare.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Il percorso e le dimensioni dell’origine corrispondono a un file del catalogo che non è stato possibile verificare come copia da conservare.",
+  "intake.refusal.execSourcePublished":
+    "Il file di origine si trova in una libreria pubblicata.",
+  "intake.refusal.execRetryReady":
+    "L’origine corrisponde ancora ai riscontri. Conferma per ritentare l’operazione.",
+  "intake.refusal.execRestored":
+    "L’esecuzione è stata ripristinata. Avvia una nuova revisione.",
+  "intake.refusal.execPauseRequested":
+    "La pausa attende la verifica di una possibile scrittura su Drive.",
+  "intake.refusal.execCancelRequested":
+    "L’annullamento attende la verifica di una possibile scrittura su Drive.",
+  "intake.refusal.undoExpired":
+    "Il registro dell’esecuzione è scaduto. Non è più possibile annullare questa operazione.",
+  "intake.refusal.undoNotAvailable":
+    "Non ci sono spostamenti confermati da annullare.",
+  "intake.refusal.undoEffectChanged":
+    "Il file non corrisponde più ai riscontri registrati dopo lo spostamento.",
+  "intake.refusal.undoOriginMissing":
+    "Non è stato possibile verificare la cartella originale nell’area di ingresso approvata.",
+  "intake.refusal.undoOriginOccupied":
+    "Il nome è già in uso nella cartella originale.",
+  "intake.refusal.undoGroupUncertain":
+    "Occorre ancora verificare una possibile scrittura su Drive in questo gruppo.",
+  "intake.refusal.undoAlreadyPending":
+    "È già aperta un’operazione inversa per questa esecuzione.",
+  "intake.refusal.undoAlreadyDone": "Questo spostamento è già stato annullato.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "La scrittura su Drive è stata confermata, ma un altro elemento ha lo stesso nome.",
   "intake.refusal.scanFailed":
     "La scansione della cartella in arrivo non può proseguire.",
   "intake.refusal.globInvalid":

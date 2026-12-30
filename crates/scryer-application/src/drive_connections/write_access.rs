@@ -130,8 +130,41 @@ impl DriveConnections {
         account_id: &str,
         expected_credential_revision: i64,
     ) -> AppResult<Arc<DriveWriter>> {
+        self.get_write_client(account_id, expected_credential_revision, None)
+            .await
+    }
+
+    pub(crate) async fn write_client_with_revision(
+        &self,
+        account_id: &str,
+        expected_credential_revision: i64,
+        expected_write_revision: i64,
+    ) -> AppResult<Arc<DriveWriter>> {
+        self.get_write_client(
+            account_id,
+            expected_credential_revision,
+            Some(expected_write_revision),
+        )
+        .await
+    }
+
+    async fn get_write_client(
+        &self,
+        account_id: &str,
+        expected_credential_revision: i64,
+        expected_write_revision: Option<i64>,
+    ) -> AppResult<Arc<DriveWriter>> {
         let mut clients = self.write_clients.lock().await;
         let (account, sealed) = self.stored(account_id).await?;
+        if expected_write_revision.is_some_and(|revision| {
+            !account.is_primary || account.write_access.revision != revision
+        }) {
+            return Err(crate::intake::refusal::refused(
+                crate::intake::refusal::EXEC_WRITE_GRANT_CHANGED,
+                None,
+                None,
+            ));
+        }
         if expected_credential_revision != account.credential_revision {
             return Err(refused(refusal::CREDENTIAL_CHANGED));
         }

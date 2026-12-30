@@ -1460,6 +1460,16 @@ impl AppUseCase {
             };
             batches?;
             reviews?;
+            if !general_settings.keep_history_forever
+                && let Ok(execution) = drive.intake_execution()
+            {
+                execution
+                    .prune(
+                        drive.intake_now() - chrono::Duration::days(history_retention_days),
+                        &stopped,
+                    )
+                    .await?;
+            }
         }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;

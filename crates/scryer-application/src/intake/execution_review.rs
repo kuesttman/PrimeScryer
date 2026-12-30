@@ -12,6 +12,8 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use unicode_normalization::UnicodeNormalization;
 
+use super::archive_scope::{CatalogPathMatch, DEFAULT_DISCARD_PATH, protect_catalog_source};
+use super::discard_path::{extend_folder_path, parse_discard_path, resolve_discard_path};
 use super::identification::{
     ExistingPair, PlanDecision, PlanDestination, PlanDetails, PlanGroup, PlanRoute, check_group_id,
     check_library_access, page, page_after, valid_md5,
@@ -62,6 +64,15 @@ pub enum State {
     Failed,
 }
 
+/// Totals for archiveable files in the selected eligible groups.
+#[derive(Debug)]
+pub struct SelectionTotals {
+    /// Number of selected files that can be archived.
+    pub file_count: i64,
+    /// Total bytes when all selected files have a recorded size.
+    pub total_bytes: Option<i64>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Request {
     pub owner: String,
@@ -88,6 +99,8 @@ pub struct ReviewContext {
     pub format: u32,
     pub inventory: InventorySnapshot,
     pub routes: Vec<PlanRoute>,
+    #[serde(default)]
+    pub archive_scope: Option<super::archive_scope::ArchiveScope>,
 }
 
 #[derive(Clone, Debug)]
@@ -133,7 +146,7 @@ pub struct Proof {
 }
 
 impl Proof {
-    fn from_item(item: &DriveItem, path: String) -> Self {
+    pub(super) fn from_item(item: &DriveItem, path: String) -> Self {
         Self {
             id: item.id.clone(),
             name: item.name.clone(),
@@ -164,7 +177,7 @@ impl Proof {
             && self.fingerprint().is_some()
     }
 
-    fn matches(&self, item: &DriveItem) -> bool {
+    pub(super) fn matches(&self, item: &DriveItem) -> bool {
         let actual = Self::from_item(item, String::new());
         self.id == actual.id
             && self.name == actual.name
@@ -240,7 +253,7 @@ impl Checkpoint {
 }
 
 #[async_trait]
-pub trait ReviewRepository: Send + Sync {
+pub trait ReviewRepository: super::archive_scope::ArchiveRepository {
     async fn start(&self, request: Request, now: DateTime<Utc>) -> AppResult<Review>;
     async fn get(&self, owner: &str, id: &str, now: DateTime<Utc>) -> AppResult<Work>;
     async fn next(&self, now: DateTime<Utc>) -> AppResult<Option<Work>>;
@@ -254,6 +267,13 @@ pub trait ReviewRepository: Send + Sync {
     async fn groups(&self, id: &str, after: i64, first: u32) -> AppResult<Vec<Group>>;
     async fn items(&self, id: &str, group: &str, after: i64, first: u32) -> AppResult<Vec<Item>>;
     async fn prune_chunk(&self, now: DateTime<Utc>) -> AppResult<bool>;
+    /// Reads totals only if the requested selection version still exists.
+    async fn selection_totals(
+        &self,
+        id: &str,
+        version: i64,
+        with_bytes: bool,
+    ) -> AppResult<Option<SelectionTotals>>;
     async fn counts(&self, id: &str) -> AppResult<Vec<(Action, i64)>>;
     async fn select(
         &self,
@@ -270,10 +290,18 @@ pub trait ReviewRepository: Send + Sync {
 pub(crate) trait ReviewDrive: Send + Sync {
     async fn item(&self, id: &str) -> DriveResult<DriveItem>;
     async fn children(&self, parent: &DriveItem, after: Option<&str>) -> DriveResult<FolderPage>;
+    async fn named(
+        &self,
+        _drive: &str,
+        _name: &str,
+        _after: Option<&str>,
+    ) -> DriveResult<FolderPage> {
+        Err(drive_refusal::UNAVAILABLE)
+    }
 }
 
 pub struct ExecutionReview {
-    store: std::sync::Arc<dyn ReviewRepository>,
+    pub(super) store: std::sync::Arc<dyn ReviewRepository>,
     wake: Notify,
 }
 
@@ -320,6 +348,10 @@ impl ExecutionReview {
 
     pub(super) fn wake(&self) {
         self.wake.notify_one();
+    }
+
+    pub(super) async fn binding_current(&self, context: &ReviewContext) -> AppResult<bool> {
+        self.store.binding_current(context).await
     }
 
     pub async fn get(&self, app: &AppUseCase, actor: &User, id: &str) -> AppResult<Review> {
@@ -378,6 +410,20 @@ impl ExecutionReview {
             .items(id, group, page_after(&scope, after, first)?, first + 1)
             .await?;
         Ok(page(rows, first, &scope, |item| item.sequence))
+    }
+
+    /// Reads totals for an already authorized review and selection version.
+    pub async fn selection_totals(
+        &self,
+        review: &Review,
+        with_bytes: bool,
+    ) -> AppResult<Option<SelectionTotals>> {
+        if !matches!(review.state, State::Ready | State::Sealed) {
+            return Ok(None);
+        }
+        self.store
+            .selection_totals(&review.id, review.selection_version, with_bytes)
+            .await
     }
 
     pub async fn counts(
@@ -468,12 +514,26 @@ impl ExecutionReview {
             return Ok(Checkpoint::Stale);
         }
         let candidates = self.store.candidates(work).await?;
-        let reader = if candidates.iter().any(needs_drive) {
+        let inputs: Vec<_> = candidates
+            .iter()
+            .filter(|candidate| needs_drive(context, candidate))
+            .map(|candidate| (candidate.sequence, &candidate.before))
+            .collect();
+        let catalog = self
+            .store
+            .catalog_path_matches(&context.inventory.source.drive_id, &inputs)
+            .await?;
+        let reader = if candidates
+            .iter()
+            .any(|candidate| needs_drive(context, candidate))
+        {
             Some(drive.review_reader(&context.inventory).await?)
         } else {
             None
         };
-        let mut reads = reader.as_ref().map(|reader| Reads::new(reader, context));
+        let mut reads = reader
+            .as_ref()
+            .map(|reader| Reads::new(reader, &context.inventory.source.drive_id));
         let mut items = Vec::with_capacity(candidates.len());
         let page_started = tokio::time::Instant::now();
         for candidate in candidates {
@@ -483,7 +543,19 @@ impl ExecutionReview {
             // Once the first item is resolved, later items start with a fresh budget.
             let attempts = if items.is_empty() { work.attempts } else { 0 };
             let retry_unavailable = attempts < MAX_ITEM_ATTEMPTS - 1;
-            match materialize(context, reads.as_mut(), candidate, retry_unavailable).await {
+            let catalog_matches = catalog
+                .get(&candidate.sequence)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            match materialize(
+                context,
+                reads.as_mut(),
+                candidate,
+                catalog_matches,
+                retry_unavailable,
+            )
+            .await
+            {
                 Ok(item) => items.push(item),
                 Err(Block(code)) if binding_changed(code) => return Ok(Checkpoint::Stale),
                 Err(Block(drive_refusal::AUTH_FAILED)) => {
@@ -575,7 +647,7 @@ fn binding_changed(code: &str) -> bool {
     )
 }
 
-fn retryable(code: &str) -> bool {
+pub(super) fn retryable(code: &str) -> bool {
     matches!(
         code,
         drive_refusal::UNAVAILABLE
@@ -585,7 +657,7 @@ fn retryable(code: &str) -> bool {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Block(&'static str);
+pub(super) struct Block(pub(super) &'static str);
 
 impl Block {
     fn interrupts_page(code: &str) -> bool {
@@ -593,10 +665,21 @@ impl Block {
     }
 
     fn drive(code: &'static str) -> Self {
-        if Self::interrupts_page(code) {
+        if Self::interrupts_page(code) || code == drive_refusal::ITEM_NOT_FOUND {
             Self(code)
         } else {
             Self(refusal::EXEC_DRIVE_READ)
+        }
+    }
+
+    pub(super) fn for_execution(self, missing: &'static str) -> &'static str {
+        if matches!(
+            self.0,
+            refusal::EVIDENCE_MISSING | drive_refusal::ITEM_NOT_FOUND
+        ) {
+            missing
+        } else {
+            self.0
         }
     }
 
@@ -661,9 +744,9 @@ impl<T> Cache<T> {
 
 type Listing = HashMap<String, Vec<DriveItem>>;
 
-struct Reads<'a> {
+pub(super) struct Reads<'a> {
     drive: &'a dyn ReviewDrive,
-    context: &'a ReviewContext,
+    drive_id: &'a str,
     folders: Cache<DriveItem>,
     files: Cache<DriveItem>,
     listings: Cache<Listing>,
@@ -672,7 +755,7 @@ struct Reads<'a> {
     listing_failures: HashMap<String, Block>,
 }
 
-fn single_parent(item: &DriveItem) -> Option<&str> {
+pub(super) fn single_parent(item: &DriveItem) -> Option<&str> {
     match item.parents.as_slice() {
         [parent] => Some(parent),
         _ => None,
@@ -680,32 +763,32 @@ fn single_parent(item: &DriveItem) -> Option<&str> {
 }
 
 impl<'a> Reads<'a> {
-    fn new(drive: &'a dyn ReviewDrive, context: &'a ReviewContext) -> Self {
+    pub(super) fn new(drive: &'a dyn ReviewDrive, drive_id: &'a str) -> Self {
         Self {
             drive,
-            context,
-            folders: Cache::new(256, &context.inventory.source.drive_id),
-            files: Cache::new(256, &context.inventory.source.drive_id),
-            listings: Cache::new(8, &context.inventory.source.drive_id),
+            drive_id,
+            folders: Cache::new(256, drive_id),
+            files: Cache::new(256, drive_id),
+            listings: Cache::new(8, drive_id),
             listing_failures: HashMap::new(),
         }
     }
 
     async fn get(&self, id: &str, kind: DriveItemKind) -> Result<DriveItem, Block> {
         let item = self.drive.item(id).await.map_err(Block::drive)?;
-        let drive = &self.context.inventory.source.drive_id;
+        let drive = self.drive_id;
         if item.id != id
             || item.trashed
             || item.kind() != kind
-            || (item.drive_id.as_ref() != Some(drive)
-                && !(id == drive.as_str() && item.drive_id.is_none()))
+            || (item.drive_id.as_deref() != Some(drive)
+                && !(id == drive && item.drive_id.is_none()))
         {
             return Err(Block(refusal::EVIDENCE_MISSING));
         }
         Ok(item)
     }
 
-    async fn folder(&mut self, id: &str) -> Result<DriveItem, Block> {
+    pub(super) async fn folder(&mut self, id: &str) -> Result<DriveItem, Block> {
         if let Some(folder) = self.folders.get(id) {
             return Ok(folder.clone());
         }
@@ -714,7 +797,7 @@ impl<'a> Reads<'a> {
         Ok(folder)
     }
 
-    async fn file(&mut self, id: &str) -> Result<DriveItem, Block> {
+    pub(super) async fn file(&mut self, id: &str) -> Result<DriveItem, Block> {
         if let Some(file) = self.files.get(id) {
             return Ok(file.clone());
         }
@@ -728,7 +811,7 @@ impl<'a> Reads<'a> {
         self.listings.pinned.insert(id.to_owned());
     }
 
-    async fn chain(&mut self, id: &str) -> Result<Vec<DriveItem>, Block> {
+    pub(super) async fn chain(&mut self, id: &str) -> Result<Vec<DriveItem>, Block> {
         let mut folders = Vec::new();
         let mut seen = HashSet::new();
         let mut next = id.to_owned();
@@ -737,7 +820,7 @@ impl<'a> Reads<'a> {
                 break;
             }
             let folder = self.folder(&next).await?;
-            let root = folder.id == self.context.inventory.source.drive_id;
+            let root = folder.id == self.drive_id;
             let parent = single_parent(&folder).map(str::to_owned);
             folders.push(folder);
             if root {
@@ -763,7 +846,7 @@ impl<'a> Reads<'a> {
             }
             for item in page.items {
                 if item.trashed
-                    || item.drive_id.as_ref() != Some(&self.context.inventory.source.drive_id)
+                    || item.drive_id.as_deref() != Some(self.drive_id)
                     || single_parent(&item) != Some(parent.id.as_str())
                 {
                     return Err(Block(refusal::EXEC_DRIVE_READ));
@@ -787,7 +870,28 @@ impl<'a> Reads<'a> {
         Err(Block(refusal::EXEC_DRIVE_READ))
     }
 
-    async fn child(&mut self, parent: &DriveItem, name: &str) -> Result<Option<DriveItem>, Block> {
+    async fn ensure_name_available(
+        &self,
+        parent: &DriveItem,
+        name: &str,
+        permitted_id: &str,
+    ) -> Result<(), &'static str> {
+        let names = self.list(parent).await.map_err(|block| block.0)?;
+        let normal: String = name.nfc().collect();
+        if names
+            .get(&normal)
+            .is_some_and(|items| items.iter().any(|item| item.id != permitted_id))
+        {
+            return Err(scryer_google_drive::write_codes::DRIVE_WRITE_APPLIED_NAME_DUPLICATE);
+        }
+        Ok(())
+    }
+
+    pub(super) async fn child(
+        &mut self,
+        parent: &DriveItem,
+        name: &str,
+    ) -> Result<Option<DriveItem>, Block> {
         if let Some(block) = self.listing_failures.get(&parent.id) {
             return Err(*block);
         }
@@ -817,18 +921,36 @@ impl<'a> Reads<'a> {
     }
 }
 
-fn archive_segments(candidate: &Candidate) -> Option<[String; 4]> {
-    let title: String = candidate.details.title.as_ref()?.nfc().collect();
+fn discard_segments(context: &ReviewContext) -> Result<Vec<String>, Block> {
+    let path = context
+        .archive_scope
+        .as_ref()
+        .map_or(DEFAULT_DISCARD_PATH, |scope| scope.discard.path.as_str());
+    parse_discard_path(path).map_err(|_| Block(refusal::EXEC_DISCARD_PATH_INVALID))
+}
+
+fn archive_segments(context: &ReviewContext, candidate: &Candidate) -> Result<Vec<String>, Block> {
+    let title = candidate
+        .details
+        .title
+        .as_ref()
+        .ok_or(Block(refusal::EVIDENCE_MISSING))?;
+    let title: String = title.nfc().collect();
     let valid =
         |name: &str| !name.is_empty() && !matches!(name, "." | "..") && !name.contains(['/', '\0']);
-    if !valid(&title) || !valid(&candidate.before.name) {
-        return None;
+    if !valid(&title)
+        || !valid(&candidate.before.name)
+        || title.eq_ignore_ascii_case(crate::library::recycle_bin::RECYCLE_DIR_NAME)
+    {
+        return Err(Block(refusal::EVIDENCE_MISSING));
     }
     let season = candidate
         .details
         .season
         .map_or_else(|| "Filme".into(), |n| format!("Temporada {n}"));
-    Some([DOWNLOADS.into(), DISCARDS.into(), title, season])
+    let mut segments = discard_segments(context)?;
+    segments.extend([title, season]);
+    Ok(segments)
 }
 
 impl Snapshot {
@@ -880,47 +1002,61 @@ fn survivor_id(candidate: &Candidate) -> Result<&str, Block> {
     Ok(id)
 }
 
-fn downloads(folder: &DriveItem, drive: &str) -> bool {
-    folder.name == DOWNLOADS && single_parent(folder) == Some(drive)
-}
-
-fn discarded(chain: &[DriveItem], drive: &str) -> bool {
-    chain
-        .windows(2)
-        .any(|pair| pair[0].name == DISCARDS && downloads(&pair[1], drive))
-}
-
-fn published(context: &ReviewContext, folder: &DriveItem) -> bool {
-    context.routes.iter().any(|route| {
-        route.selection.drive_id == context.inventory.source.drive_id
-            && route.drive_folder_id == folder.id
+fn protected_discard(chain: &[DriveItem], archive_id: Option<&str>) -> bool {
+    chain.iter().any(|folder| {
+        Some(folder.id.as_str()) == archive_id
+            || folder
+                .name
+                .eq_ignore_ascii_case(crate::library::recycle_bin::RECYCLE_DIR_NAME)
     })
 }
 
-fn archive_inputs(candidate: &Candidate) -> Result<([String; 4], &str), Block> {
+fn published(context: &ReviewContext, folder: &DriveItem) -> bool {
+    context
+        .archive_scope
+        .as_ref()
+        .is_some_and(|scope| scope.protects(&folder.id))
+}
+
+fn archive_inputs<'a>(
+    context: &ReviewContext,
+    candidate: &'a Candidate,
+) -> Result<(Vec<String>, &'a str), Block> {
     let survivor = survivor_id(candidate)?;
-    let segments = archive_segments(candidate).ok_or(Block(refusal::EVIDENCE_MISSING))?;
+    let segments = archive_segments(context, candidate)?;
     if !candidate.before.is_complete() {
         return Err(Block(refusal::EVIDENCE_MISSING));
     }
     Ok((segments, survivor))
 }
 
-fn needs_drive(candidate: &Candidate) -> bool {
-    candidate.decision == PlanDecision::Identical && archive_inputs(candidate).is_ok()
+fn needs_drive(context: &ReviewContext, candidate: &Candidate) -> bool {
+    candidate.decision == PlanDecision::Identical && archive_inputs(context, candidate).is_ok()
 }
 
 async fn inspect(
     reads: &mut Reads<'_>,
+    context: &ReviewContext,
     candidate: &Candidate,
     snapshot: &mut Snapshot,
     segments: &[String],
     survivor_id: &str,
+    catalog_matches: &[CatalogPathMatch],
 ) -> Result<(), Block> {
-    let source = &reads.context.inventory.source;
+    let source = &context.inventory.source;
     if source.folder_id == source.drive_id {
         return Err(Block(refusal::EXEC_ENTRY_ARCHIVE_ANCESTOR));
     }
+    let base_len = segments.len() - 2;
+    let mut destination =
+        resolve_discard_path(reads, &source.drive_id, &segments[..base_len]).await?;
+    if destination
+        .iter()
+        .any(|folder| folder.id == source.folder_id)
+    {
+        return Err(Block(refusal::EXEC_ENTRY_ARCHIVE_ANCESTOR));
+    }
+    let archive_id = destination.get(base_len).map(|folder| folder.id.as_str());
     // Confirm the current metadata against the frozen inventory snapshot.
     let live = reads.file(&candidate.before.id).await?;
     if !candidate.before.matches(&live) {
@@ -933,9 +1069,6 @@ async fn inspect(
         .iter()
         .position(|folder| folder.id == source.folder_id)
         .ok_or(Block(refusal::EXEC_AREA_OVERLAP))?;
-    if downloads(&source_chain[entry], &source.drive_id) {
-        return Err(Block(refusal::EXEC_ENTRY_ARCHIVE_ANCESTOR));
-    }
     let path = source_chain[..entry]
         .iter()
         .rev()
@@ -948,10 +1081,8 @@ async fn inspect(
         || !source_chain
             .iter()
             .any(|folder| folder.id == source.root_id)
-        || discarded(&source_chain, &source.drive_id)
-        || source_chain
-            .iter()
-            .any(|folder| published(reads.context, folder))
+        || protected_discard(&source_chain, archive_id)
+        || source_chain.iter().any(|folder| published(context, folder))
     {
         return Err(Block(refusal::EXEC_AREA_OVERLAP));
     }
@@ -981,75 +1112,343 @@ async fn inspect(
         }
         None => survivor_chain
             .iter()
-            .any(|folder| published(reads.context, folder)),
+            .any(|folder| published(context, folder)),
     };
     if !located
-        || discarded(&survivor_chain, &source.drive_id)
+        || protected_discard(&survivor_chain, archive_id)
         || !proof.is_complete()
         || proof.fingerprint() != candidate.before.fingerprint()
     {
         return Err(Block(refusal::EXEC_SURVIVOR_UNSAFE));
     }
+    protect_catalog_source(
+        catalog_matches,
+        context.archive_scope.as_ref(),
+        &live.id,
+        &survivor,
+        &survivor_chain,
+    )?;
     snapshot.survivor = Some(proof);
 
-    let drive_root = reads.folder(&source.drive_id).await?;
-    snapshot.destination_anchor_id = Some(drive_root.id.clone());
-    let mut parent = Some(drive_root);
-    let mut inside_root = source.root_id == source.drive_id;
-    for (index, name) in segments.iter().enumerate() {
-        let child = if let Some(parent) = &parent {
-            reads.child(parent, name).await?
-        } else {
-            None
-        };
-        parent = if let Some(child) = child {
-            if child.kind() != DriveItemKind::Folder {
-                return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
-            }
-            let folder = reads.folder(&child.id).await?;
-            if folder.name != child.name || folder.parents != child.parents {
-                return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
-            }
-            inside_root |= folder.id == source.root_id;
-            if folder.id == source.folder_id
-                || (index >= 1 && source_chain.iter().any(|ancestor| ancestor.id == folder.id))
-                || published(reads.context, &folder)
-            {
-                return Err(Block(refusal::EXEC_AREA_OVERLAP));
-            }
-            if index <= 1 {
-                reads.pin(&folder.id);
-            }
-            Some(folder)
-        } else {
-            if !inside_root {
-                return Err(Block(refusal::EXEC_DESTINATION_MISSING));
-            }
-            None
-        };
-        snapshot.folders.push(Segment {
-            name: name.clone(),
-            id: parent.as_ref().map(|folder| folder.id.clone()),
-        });
+    if destination.len() == base_len + 1 {
+        extend_folder_path(reads, &mut destination, &segments[base_len..]).await?;
     }
-    if !inside_root {
+    if !destination.iter().any(|folder| folder.id == source.root_id) {
         return Err(Block(refusal::EXEC_DESTINATION_MISSING));
     }
-    if let Some(parent) = parent
-        && reads
-            .child(&parent, &candidate.before.name)
-            .await?
-            .is_some()
+    for (index, folder) in destination.iter().enumerate() {
+        if folder.id == source.folder_id
+            || (index >= base_len && source_chain.iter().any(|ancestor| ancestor.id == folder.id))
+            || published(context, folder)
+        {
+            return Err(Block(refusal::EXEC_AREA_OVERLAP));
+        }
+        if index <= base_len {
+            reads.pin(&folder.id);
+        }
+    }
+    snapshot.destination_anchor_id = Some(source.drive_id.clone());
+    snapshot.folders = segments
+        .iter()
+        .enumerate()
+        .map(|(index, name)| Segment {
+            name: name.clone(),
+            id: destination.get(index + 1).map(|folder| folder.id.clone()),
+        })
+        .collect();
+    if let Some(parent) = destination.get(segments.len())
+        && reads.child(parent, &candidate.before.name).await?.is_some()
     {
         return Err(Block(refusal::PLAN_DESTINATION_CONFLICT));
     }
     Ok(())
 }
 
+/// Re-read the approved identities and ancestry without reusing evidence from
+/// another effect. The writer independently verifies the final file and name.
+pub(super) async fn archive_preflight(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+    protected: &[String],
+    created_parents: &[String],
+    catalog_matches: &[CatalogPathMatch],
+) -> Result<
+    (
+        scryer_google_drive::DriveWriteSnapshot,
+        scryer_google_drive::DriveWriteDestination,
+    ),
+    &'static str,
+> {
+    use scryer_google_drive::{DriveWriteDestination, DriveWriteSnapshot};
+
+    let source = &context.inventory.source;
+    let base = discard_segments(context).map_err(|block| block.0)?;
+    if snapshot.destination_anchor_id.as_ref() != Some(&source.drive_id)
+        || snapshot.folders.len() != base.len() + 2
+        || snapshot
+            .folders
+            .iter()
+            .zip(&base)
+            .any(|(segment, name)| segment.name != *name)
+    {
+        return Err(refusal::EXEC_DESTINATION_MISSING);
+    }
+    let archive_id = snapshot.folders[base.len() - 1]
+        .id
+        .as_deref()
+        .ok_or(refusal::EXEC_DESTINATION_MISSING)?;
+    let before = &snapshot.before;
+    let survivor = snapshot
+        .survivor
+        .as_ref()
+        .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
+    if snapshot.format != 1
+        || survivor.id == before.id
+        || before.fingerprint() != survivor.fingerprint()
+        || !before.is_complete()
+    {
+        return Err(refusal::EXEC_SURVIVOR_UNPROVED);
+    }
+    let mut reads = Reads::new(drive, &source.drive_id);
+    let item = reads
+        .file(&before.id)
+        .await
+        .map_err(|block| block.for_execution(refusal::EXEC_SOURCE_CHANGED))?;
+    if !before.matches(&item) {
+        return Err(refusal::EXEC_SOURCE_CHANGED);
+    }
+    let parent = before
+        .parent_id
+        .as_deref()
+        .ok_or(refusal::EXEC_SOURCE_CHANGED)?;
+    let chain = reads
+        .chain(parent)
+        .await
+        .map_err(|block| block.for_execution(refusal::EXEC_SOURCE_CHANGED))?;
+    let entry = chain
+        .iter()
+        .position(|folder| folder.id == source.folder_id)
+        .ok_or(refusal::EXEC_SOURCE_CHANGED)?;
+    if chain.iter().any(|folder| protected.contains(&folder.id)) {
+        return Err(refusal::EXEC_SOURCE_PUBLISHED);
+    }
+    if !chain.iter().any(|folder| folder.id == source.root_id)
+        || protected_discard(&chain, Some(archive_id))
+    {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    let filter = super::filter::Filter::compile(&context.inventory.rules)
+        .map_err(|_| refusal::EXEC_REVIEW_STALE)?;
+    let mut components = Vec::with_capacity(entry + 1);
+    for folder in chain[..entry].iter().rev() {
+        components.push(folder.name.nfc().collect::<String>());
+        let path = format!("{}/", components.join("/"));
+        if filter
+            .evaluate(super::FilterTarget::Directory, &path)
+            .action
+            == super::FilterAction::Exclude
+        {
+            return Err(refusal::EXEC_SOURCE_CHANGED);
+        }
+    }
+    components.push(item.name.nfc().collect());
+    let path = components.join("/");
+    if path != before.path
+        || filter.evaluate(super::FilterTarget::File, &path).action == super::FilterAction::Exclude
+    {
+        return Err(refusal::EXEC_SOURCE_CHANGED);
+    }
+
+    let retained = reads
+        .file(&survivor.id)
+        .await
+        .map_err(|block| block.for_execution(refusal::EXEC_SURVIVOR_UNPROVED))?;
+    if !survivor.matches(&retained) {
+        return Err(refusal::EXEC_SURVIVOR_UNPROVED);
+    }
+    let retained_parent = survivor
+        .parent_id
+        .as_deref()
+        .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
+    // Read the surviving copy's ancestry afresh even when it shares the source parent.
+    let mut survivor_reads = Reads::new(drive, &source.drive_id);
+    let retained_chain = survivor_reads
+        .chain(retained_parent)
+        .await
+        .map_err(|block| block.for_execution(refusal::EXEC_SURVIVOR_UNPROVED))?;
+    let retained_path = retained_chain
+        .iter()
+        .rev()
+        .skip(1)
+        .map(|folder| folder.name.as_str())
+        .chain([retained.name.as_str()])
+        .collect::<Vec<_>>()
+        .join("/");
+    if retained_path != survivor.path
+        || protected_discard(&retained_chain, Some(archive_id))
+        || !(retained_chain
+            .iter()
+            .any(|folder| folder.id == source.folder_id)
+            && retained_chain
+                .iter()
+                .any(|folder| folder.id == source.root_id)
+            || retained_chain
+                .iter()
+                .any(|folder| protected.contains(&folder.id)))
+    {
+        return Err(refusal::EXEC_SURVIVOR_UNPROVED);
+    }
+
+    protect_catalog_source(
+        catalog_matches,
+        context.archive_scope.as_ref(),
+        &item.id,
+        &retained,
+        &retained_chain,
+    )
+    .map_err(|block| block.0)?;
+    let destination =
+        archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
+    if chain.iter().any(|folder| folder.id == destination.id) {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    Ok((
+        DriveWriteSnapshot {
+            id: before.id.clone(),
+            parent_id: before.parent_id.clone(),
+            name: before.name.clone(),
+            drive_id: source.drive_id.clone(),
+            mime_type: item.mime_type,
+            size: item.size,
+            md5: item.md5,
+            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
+        },
+        DriveWriteDestination {
+            name: before.name.clone(),
+            parent: destination,
+        },
+    ))
+}
+
+pub(super) async fn folder_preflight(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+    protected: &[String],
+    created_parents: &[String],
+) -> Result<scryer_google_drive::DriveWriteDestination, &'static str> {
+    let source = &context.inventory.source;
+    let base = discard_segments(context).map_err(|block| block.0)?;
+    let name = &snapshot.before.name;
+    let depth = snapshot.folders.len();
+    if snapshot.format != 1
+        || snapshot.destination_anchor_id.as_ref() != Some(&source.drive_id)
+        || depth >= base.len() + 2
+        || name.trim().is_empty()
+        || matches!(name.as_str(), "." | "..")
+        || name.contains(['/', '\0'])
+        || name.eq_ignore_ascii_case(crate::library::recycle_bin::RECYCLE_DIR_NAME)
+        || snapshot
+            .folders
+            .iter()
+            .zip(&base)
+            .any(|(segment, expected)| segment.name != *expected)
+        || base.get(depth).is_some_and(|expected| name != expected)
+    {
+        return Err(refusal::EXEC_DESTINATION_MISSING);
+    }
+    let mut reads = Reads::new(drive, &source.drive_id);
+    let parent = archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
+    Ok(scryer_google_drive::DriveWriteDestination {
+        name: name.clone(),
+        parent,
+    })
+}
+
+async fn archive_parent(
+    reads: &mut Reads<'_>,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+    protected: &[String],
+    created_parents: &[String],
+) -> Result<scryer_google_drive::DriveWriteParent, &'static str> {
+    let source = &context.inventory.source;
+    let mut destination = reads
+        .folder(&source.drive_id)
+        .await
+        .map_err(|block| block.0)?;
+    let mut inside_root = destination.id == source.root_id;
+    if destination.id == source.folder_id || protected.contains(&destination.id) {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    for segment in &snapshot.folders {
+        let id = segment
+            .id
+            .as_deref()
+            .ok_or(refusal::EXEC_DESTINATION_MISSING)?;
+        let folder = reads
+            .folder(id)
+            .await
+            .map_err(|block| block.for_execution(refusal::EXEC_DESTINATION_MISSING))?;
+        if folder.name.nfc().ne(segment.name.chars())
+            || single_parent(&folder) != Some(destination.id.as_str())
+        {
+            return Err(refusal::EXEC_DESTINATION_MISSING);
+        }
+        if folder.id == source.folder_id || protected.contains(&folder.id) {
+            return Err(refusal::EXEC_AREA_OVERLAP);
+        }
+        if created_parents.iter().any(|created| created == id) {
+            reads
+                .ensure_name_available(&destination, &folder.name, id)
+                .await?;
+        }
+        inside_root |= folder.id == source.root_id;
+        destination = folder;
+    }
+    if !inside_root {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    Ok(scryer_google_drive::DriveWriteParent {
+        parent_id: single_parent(&destination).map(str::to_owned),
+        id: destination.id,
+        name: destination.name,
+        drive_id: source.drive_id.clone(),
+    })
+}
+
+/// A failure to list names after proving the file does not discard the proof.
+pub(super) async fn archive_collision(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    after: &Proof,
+    parent_name: &str,
+    parent_parent_id: Option<&str>,
+) -> Result<(), &'static str> {
+    let mut reads = Reads::new(drive, &context.inventory.source.drive_id);
+    let parent = reads
+        .folder(
+            after
+                .parent_id
+                .as_deref()
+                .ok_or(refusal::EXEC_DESTINATION_MISSING)?,
+        )
+        .await
+        .map_err(|block| block.0)?;
+    if parent.name != parent_name || single_parent(&parent) != parent_parent_id {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    reads
+        .ensure_name_available(&parent, &after.name, &after.id)
+        .await
+}
+
 async fn materialize(
     context: &ReviewContext,
     reads: Option<&mut Reads<'_>>,
     candidate: Candidate,
+    catalog_matches: &[CatalogPathMatch],
     retry_unavailable: bool,
 ) -> Result<(PlanGroup, Item, Option<String>), Block> {
     let mut snapshot = Snapshot::new(&candidate);
@@ -1068,15 +1467,24 @@ async fn materialize(
             (Action::Keep, Some(reason))
         }
         PlanDecision::Identical => {
-            if let Some(segments) = archive_segments(&candidate) {
+            if let Ok(segments) = archive_segments(context, &candidate) {
                 snapshot.destination_path =
                     Some(format!("{}/{}", segments.join("/"), candidate.before.name));
             }
-            let result = match archive_inputs(&candidate) {
+            let result = match archive_inputs(context, &candidate) {
                 Err(block) => Err(block),
                 Ok((segments, survivor)) => match reads {
                     Some(reads) => {
-                        inspect(reads, &candidate, &mut snapshot, &segments, survivor).await
+                        inspect(
+                            reads,
+                            context,
+                            &candidate,
+                            &mut snapshot,
+                            &segments,
+                            survivor,
+                            catalog_matches,
+                        )
+                        .await
                     }
                     None => Err(Block(refusal::EXEC_DRIVE_READ)),
                 },

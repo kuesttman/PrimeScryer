@@ -1,6 +1,11 @@
-use async_graphql::{Enum, ID, SimpleObject};
+use std::collections::HashMap;
+
+use async_graphql::{Enum, ID, Lookahead, SimpleObject};
 use scryer_application::intake::InventoryList;
-use scryer_application::intake::execution::{Effect, EffectState, Mode, Run, RunState};
+use scryer_application::intake::execution::undo::{UndoItem, UndoPreview};
+use scryer_application::intake::execution::{
+    Effect, EffectState, Execution, Mode, Progress, Run, RunState,
+};
 use scryer_application::intake::execution_review::Proof;
 
 use super::Long;
@@ -25,6 +30,22 @@ pub enum IntakeExecutionRunState {
     Approved,
     /// The source review is unavailable and copying cannot resume.
     Interrupted,
+    /// Explicitly started and waiting for the dispatcher.
+    Queued,
+    /// Dispatching approved archival effects.
+    Running,
+    /// Waiting for operator action.
+    Paused,
+    /// Checking a possible Drive effect using reads.
+    Reconciling,
+    /// All effects finished with proof.
+    Done,
+    /// Closed after confirming some effects.
+    Partial,
+    /// Closed without a confirmed effect after a permanent failure.
+    Failed,
+    /// Closed without a confirmed effect or unresolved dispatch.
+    Cancelled,
 }
 
 /// Durable protocol for an intake execution approval.
@@ -36,14 +57,20 @@ pub struct IntakeExecutionPayload {
     batch_id: ID,
     /// The sealed review, when this execution was based on a review.
     review_id: Option<ID>,
-    /// Current approval state.
+    /// The original execution, when this execution is an undo.
+    original_execution_id: Option<ID>,
+    /// Current execution state.
     state: IntakeExecutionRunState,
+    /// Version required to change the execution.
+    version: Long,
     /// Number of effects durably recorded so far.
     effect_count: Long,
     /// Stable reason code, if any.
     reason: Option<String>,
     /// When the approval was first recorded, as an RFC 3339 instant.
     created_at: String,
+    /// Counts and sizes for the whole journal, once recorded and while retained.
+    progress: Option<IntakeExecutionProgressPayload>,
 }
 
 impl From<Run> for IntakeExecutionPayload {
@@ -52,12 +79,94 @@ impl From<Run> for IntakeExecutionPayload {
             id: ID(run.id),
             batch_id: ID(run.batch_id),
             review_id: run.review_id.map(ID),
+            original_execution_id: run.parent_run_id.map(ID),
             state: run.state.into(),
+            version: Long(run.version),
             effect_count: Long(run.effect_count),
             reason: run.reason,
             created_at: run.created_at.to_rfc3339(),
+            progress: None,
         }
     }
+}
+
+/// Number of journaled effects in one state.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionEffectCountPayload {
+    /// The journal state counted.
+    state: IntakeExecutionEffectState,
+    /// Number of effects in this state across the execution.
+    count: Long,
+}
+
+/// Progress over the entire journal of an execution.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionProgressPayload {
+    /// Counts for the states present in the entire journal, including folder actions.
+    counts: Vec<IntakeExecutionEffectCountPayload>,
+    /// Bytes of all journaled files, excluding folders, or null if any size is unavailable.
+    total_bytes: Option<Long>,
+    /// Bytes of all confirmed files, excluding folders, or null if any confirmed size is unavailable.
+    confirmed_bytes: Option<Long>,
+}
+
+impl From<Progress> for IntakeExecutionProgressPayload {
+    fn from(progress: Progress) -> Self {
+        Self {
+            counts: progress
+                .counts
+                .into_iter()
+                .map(|(state, count)| IntakeExecutionEffectCountPayload {
+                    state: state.into(),
+                    count: Long(count),
+                })
+                .collect(),
+            total_bytes: progress.total_bytes.map(Long),
+            confirmed_bytes: progress.confirmed_bytes.map(Long),
+        }
+    }
+}
+
+impl IntakeExecutionPayload {
+    /// Resolves progress only when requested on this authorized execution.
+    pub async fn for_run(
+        service: &Execution,
+        run: Run,
+        fields: Lookahead<'_>,
+    ) -> scryer_application::AppResult<Self> {
+        let (payload, error) = Self::for_saved_run(service, run, fields).await;
+        error.map_or(Ok(payload), Err)
+    }
+
+    /// Keeps an execution that was already saved when only its progress cannot be read.
+    pub async fn for_saved_run(
+        service: &Execution,
+        run: Run,
+        fields: Lookahead<'_>,
+    ) -> (Self, Option<scryer_application::AppError>) {
+        let (mut progress, error) =
+            match selected_progress(service, std::slice::from_ref(&run), fields).await {
+                Ok(progress) => (progress, None),
+                Err(error) => (HashMap::new(), Some(error)),
+            };
+        let mut payload = Self::from(run);
+        payload.progress = progress.remove(payload.id.as_str()).map(Into::into);
+        (payload, error)
+    }
+}
+
+async fn selected_progress(
+    service: &Execution,
+    runs: &[Run],
+    fields: Lookahead<'_>,
+) -> scryer_application::AppResult<HashMap<String, Progress>> {
+    let progress = fields.field("progress");
+    if !progress.exists() {
+        return Ok(HashMap::new());
+    }
+    let with_bytes =
+        progress.field("totalBytes").exists() || progress.field("confirmedBytes").exists();
+    service.progress(runs, with_bytes).await
 }
 
 /// The state of one journaled effect.
@@ -66,6 +175,20 @@ impl From<Run> for IntakeExecutionPayload {
 pub enum IntakeExecutionEffectState {
     /// Intent is recorded and has not been dispatched.
     Pending,
+    /// The requested resources are reserved and the effect has never been sent.
+    Prepared,
+    /// A dispatch checkpoint committed and Drive may have received the request.
+    Armed,
+    /// A potential Drive effect still lacks proof.
+    SentUnproved,
+    /// Drive metadata proved the approved change.
+    DriveConfirmed,
+    /// The journal has no open dispatch for this effect.
+    NotApplied,
+    /// A definitive item refusal was recorded before the worker dispatched it.
+    Skipped,
+    /// The Drive file matches neither journaled state.
+    Diverged,
 }
 
 /// Abbreviated file evidence recorded in the review.
@@ -104,14 +227,22 @@ pub struct IntakeExecutionEffectPayload {
     group_id: ID,
     /// Current effect state.
     state: IntakeExecutionEffectState,
-    /// The archived file's evidence before execution.
+    /// Whether this effect creates an approved missing folder.
+    creates_folder: bool,
+    /// The file's prior evidence or the folder's planned identity and path.
     before: IntakeExecutionEvidence,
+    /// Drive metadata recorded after proving the exact effect.
+    after: Option<IntakeExecutionEvidence>,
     /// The retained equal file's evidence.
     survivor: Option<IntakeExecutionEvidence>,
-    /// The exact archive path shown at approval.
+    /// The approved destination path for this effect.
     destination_path: Option<String>,
     /// Stable reason code, if any.
     reason: Option<String>,
+    /// Original effect sequence for an inverse move.
+    original_sequence: Option<Long>,
+    /// The inverse execution that proved this effect was undone.
+    undone_by_execution_id: Option<ID>,
 }
 
 impl From<Effect> for IntakeExecutionEffectPayload {
@@ -121,10 +252,68 @@ impl From<Effect> for IntakeExecutionEffectPayload {
             sequence: Long(effect.sequence),
             group_id: ID(effect.group_id),
             state: effect.state.into(),
+            creates_folder: effect.intent.create_folder,
             before: snapshot.before.into(),
+            after: effect
+                .receipt
+                .and_then(|receipt| receipt.after)
+                .map(Into::into),
             survivor: snapshot.survivor.map(Into::into),
             destination_path: snapshot.destination_path,
             reason: effect.reason,
+            original_sequence: effect.original_sequence.map(Long),
+            undone_by_execution_id: effect.undone_by_run_id.map(ID),
+        }
+    }
+}
+
+/// One move in a review of an inverse execution.
+#[derive(SimpleObject)]
+pub struct IntakeUndoEffectPayload {
+    /// Sequence in the original execution.
+    sequence: Long,
+    /// The original review group ID.
+    group_id: ID,
+    /// The original evidence, including the path the file would return to.
+    origin: IntakeExecutionEvidence,
+    /// The proof recorded after archiving, if confirmed.
+    archived: Option<IntakeExecutionEvidence>,
+    /// Stable reason code for a conflict or unavailable move.
+    reason: Option<String>,
+    /// The inverse execution that already proved the file was returned.
+    undone_by_execution_id: Option<ID>,
+}
+
+impl From<UndoItem> for IntakeUndoEffectPayload {
+    fn from(item: UndoItem) -> Self {
+        Self {
+            sequence: Long(item.sequence),
+            group_id: ID(item.group_id),
+            origin: item.origin.into(),
+            archived: item.archived.map(Into::into),
+            reason: item.reason,
+            undone_by_execution_id: item.undone_by_run_id.map(ID),
+        }
+    }
+}
+
+/// A page of the versioned review for an undo.
+#[derive(SimpleObject)]
+pub struct IntakeUndoPreviewPayload {
+    /// The original execution version required to confirm this scope.
+    version: Long,
+    /// Original moves in reverse execution order.
+    items: Vec<IntakeUndoEffectPayload>,
+    /// Cursor for the next page of this version and scope.
+    next_cursor: Option<String>,
+}
+
+impl From<UndoPreview> for IntakeUndoPreviewPayload {
+    fn from(preview: UndoPreview) -> Self {
+        Self {
+            version: Long(preview.version),
+            items: preview.effects.items.into_iter().map(Into::into).collect(),
+            next_cursor: preview.effects.next_cursor,
         }
     }
 }
@@ -147,12 +336,27 @@ pub struct IntakeExecutionEffectsPayload {
     next_cursor: Option<String>,
 }
 
-impl From<InventoryList<Run>> for IntakeExecutionHistoryPayload {
-    fn from(page: InventoryList<Run>) -> Self {
-        Self {
-            items: page.items.into_iter().map(Into::into).collect(),
+impl IntakeExecutionHistoryPayload {
+    /// Resolves progress with one aggregate query for the authorized page.
+    pub async fn for_page(
+        service: &Execution,
+        page: InventoryList<Run>,
+        fields: Lookahead<'_>,
+    ) -> scryer_application::AppResult<Self> {
+        let mut progress = selected_progress(service, &page.items, fields.field("items")).await?;
+        let items = page
+            .items
+            .into_iter()
+            .map(|run| {
+                let mut payload = IntakeExecutionPayload::from(run);
+                payload.progress = progress.remove(payload.id.as_str()).map(Into::into);
+                payload
+            })
+            .collect();
+        Ok(Self {
+            items,
             next_cursor: page.next_cursor,
-        }
+        })
     }
 }
 

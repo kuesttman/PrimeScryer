@@ -285,6 +285,42 @@ async fn restore_bundle_parts_into_sqlite_pool(
             }
         }
 
+        if row_counts.contains_key("ps_intake_library_drive_bindings")
+            || table_set.preserves("ps_intake_library_drive_bindings")
+        {
+            sqlx::query(
+                "UPDATE ps_intake_library_drive_bindings SET verified = 0 WHERE verified = 1",
+            )
+            .execute(&mut *conn)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "failed to invalidate restored library bindings: {error}"
+                ))
+            })?;
+        }
+
+        if row_counts.contains_key("ps_intake_exec_runs") {
+            // Imported journals can attest what was recorded in the backup.
+            // They cannot authorize a new write after restoration.
+            sqlx::query(
+                "UPDATE ps_intake_exec_runs SET binding = json_set(binding, '$.restored', json('true')),
+                    version = version + 1, attempts = 0, reason_code = 'INTAKE_EXEC_RESTORED',
+                    state = CASE WHEN state = 'COPYING' THEN 'INTERRUPTED' WHEN EXISTS (
+                        SELECT 1 FROM ps_intake_exec_effects e WHERE e.run_id = ps_intake_exec_runs.id
+                            AND e.state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED')
+                    ) THEN 'RECONCILING' ELSE 'PAUSED' END,
+                    next_run_at = CASE WHEN state <> 'COPYING' AND EXISTS (
+                        SELECT 1 FROM ps_intake_exec_effects e WHERE e.run_id = ps_intake_exec_runs.id
+                            AND e.state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED')
+                    ) THEN created_at ELSE NULL END,
+                    closed_at = CASE WHEN state = 'COPYING' THEN created_at ELSE closed_at END
+                 WHERE state IN ('COPYING', 'APPROVED', 'QUEUED', 'RUNNING', 'PAUSED', 'RECONCILING')",
+            ).execute(&mut *conn).await.map_err(|error| {
+                AppError::Repository(format!("failed to suspend restored intake executions: {error}"))
+            })?;
+        }
+
         for &(table, cleanup) in MISSING_INVENTORY_ORPHAN_CLEANUP {
             sqlx::query(cleanup)
                 .execute(&mut *conn)

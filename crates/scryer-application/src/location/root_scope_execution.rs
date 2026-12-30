@@ -935,12 +935,14 @@ impl AppUseCase {
             // A resumed run reaching the tail a second time.
             library
         } else {
+            let dispatch = self.intake_dispatch_guard().await;
             let library = self
                 .services
                 .catalog
                 .libraries
                 .set_root_path(&tail.root_id, &tail.destination_root_path)
                 .await?;
+            drop(dispatch);
             self.install_disk_volumes().await;
             library
         };
@@ -1237,6 +1239,7 @@ impl AppUseCase {
             // A resumed run reaching the tail a second time.
             library
         } else {
+            let dispatch = self.intake_dispatch_guard().await;
             let library = self
                 .services
                 .catalog
@@ -1248,6 +1251,7 @@ impl AppUseCase {
                     desired,
                 )
                 .await?;
+            drop(dispatch);
             self.install_disk_volumes().await;
             library
         };

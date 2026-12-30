@@ -17895,7 +17895,23 @@ const fr: LocaleDictionary = {
   "intake.refusal.execCrossDrive":
     "La destination se trouve sur un autre Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Vérifiez la racine de la bibliothèque pour publier.",
+    "Vérifiez les dossiers racine des bibliothèques avant de continuer.",
+  "intake.refusal.execBindingRootNotFound":
+    "Le dossier racine de la bibliothèque est introuvable.",
+  "intake.refusal.execBindingTarget":
+    "Choisissez un dossier ou indiquez que la racine de la bibliothèque se trouve en dehors de ce lecteur.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Il y a trop peu de fichiers catalogués pour vérifier la racine de la bibliothèque.",
+  "intake.refusal.execBindingSampleMixed":
+    "Certains échantillons du catalogue ont été trouvés dans ce Drive, tandis que d’autres sont absents.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Les fichiers catalogués ne correspondent pas au dossier Drive sélectionné.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Le lecteur contient des fichiers catalogués de cette racine de bibliothèque.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Saisissez un chemin relatif sur Drive en dehors de la corbeille.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "La corbeille personnalisée est introuvable sur le lecteur.",
   "intake.refusal.execDestinationMissing":
     "Le dossier de destination est introuvable.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17905,7 +17921,7 @@ const fr: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Les données de Drive n’ont pas pu être vérifiées.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Le dossier d’entrée contient Downloads/Descartados.",
+    "Le dossier d’entrée contient la zone d’archivage.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "La copie du catalogue n’a pas d’identifiant de fichier Drive vérifié.",
   "intake.refusal.execReviewFailed":
@@ -17920,6 +17936,51 @@ const fr: LocaleDictionary = {
     "Google Drive n’a pas encore confirmé cette modification.",
   "intake.refusal.execEffectDiverged":
     "Le fichier sur Google Drive a changé en dehors de cette exécution.",
+  "intake.refusal.execVersionChanged":
+    "L’exécution a changé. Actualisez et réessayez.",
+  "intake.refusal.execState":
+    "Cette action est indisponible dans l’état actuel de l’exécution.",
+  "intake.refusal.execReceiptExpired":
+    "L’autorisation d’écriture sur Drive pour cette tentative a expiré.",
+  "intake.refusal.execWriteGrantChanged":
+    "Le droit d’écriture sur Drive a changé.",
+  "intake.refusal.execPermissionChanged":
+    "L’opérateur ne dispose plus de l’accès requis.",
+  "intake.refusal.execItemBusy":
+    "Une opération en attente réserve le fichier, la copie conservée ou la destination.",
+  "intake.refusal.execSourceChanged":
+    "Le fichier source ne correspond plus aux éléments de preuve approuvés.",
+  "intake.refusal.execSurvivorUnproved":
+    "La copie approuvée à conserver n’a pas pu être vérifiée.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Le chemin et la taille de la source correspondent à un fichier du catalogue qui n’a pas pu être identifié comme la copie conservée.",
+  "intake.refusal.execSourcePublished":
+    "Le fichier source se trouve dans une bibliothèque publiée.",
+  "intake.refusal.execRetryReady":
+    "La source correspond toujours aux éléments de preuve. Confirmez pour réessayer l’opération.",
+  "intake.refusal.execRestored":
+    "Cette exécution a été restaurée. Lancez une nouvelle vérification.",
+  "intake.refusal.execPauseRequested":
+    "La mise en pause attend la vérification d’une éventuelle écriture sur Drive.",
+  "intake.refusal.execCancelRequested":
+    "L’annulation attend la vérification d’une éventuelle écriture sur Drive.",
+  "intake.refusal.undoExpired":
+    "Le journal d’exécution a expiré. Cette exécution ne peut plus être annulée.",
+  "intake.refusal.undoNotAvailable":
+    "Aucun déplacement confirmé ne peut être annulé.",
+  "intake.refusal.undoEffectChanged":
+    "Le fichier ne correspond plus aux éléments de preuve enregistrés après le déplacement.",
+  "intake.refusal.undoOriginMissing":
+    "Le dossier d’origine n’a pas pu être vérifié dans la zone d’entrée approuvée.",
+  "intake.refusal.undoOriginOccupied":
+    "Ce nom est déjà utilisé dans le dossier d’origine.",
+  "intake.refusal.undoGroupUncertain":
+    "Une éventuelle écriture sur Drive reste à vérifier dans ce groupe.",
+  "intake.refusal.undoAlreadyPending":
+    "Une opération d’annulation est déjà ouverte pour cette exécution.",
+  "intake.refusal.undoAlreadyDone": "Ce déplacement a déjà été annulé.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "L’écriture sur Drive a été confirmée, mais un autre élément porte le même nom.",
   "intake.refusal.scanFailed":
     "L’analyse des fichiers entrants a été interrompue.",
   "intake.refusal.globInvalid":

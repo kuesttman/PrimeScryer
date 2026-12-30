@@ -17478,7 +17478,23 @@ const fi: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Joitakin ryhmiä ei voi valita.",
   "intake.refusal.execCrossDrive": "Kohde on toisessa Drivessa.",
   "intake.refusal.execRootBindingRequired":
-    "Vahvista kirjaston juurikansio ennen julkaisua.",
+    "Vahvista kirjastojen juurikansiot ennen jatkamista.",
+  "intake.refusal.execBindingRootNotFound":
+    "Kirjaston juurikansiota ei löytynyt.",
+  "intake.refusal.execBindingTarget":
+    "Valitse kansio tai ilmoita, ettei kirjaston juurikansio ole tässä asemassa.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Luetteloituja tiedostoja on liian vähän kirjaston juurikansion vahvistamiseen.",
+  "intake.refusal.execBindingSampleMixed":
+    "Osa luettelon näytteistä löytyi tästä Drivesta, mutta osa puuttui.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Luetteloidut tiedostot eivät vastanneet valittua Drive-kansiota.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Asemasta löytyi tämän kirjaston juurikansion luetteloituja tiedostoja.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Anna suhteellinen Drive-polku roskakorin ulkopuolelle.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Mukautettua roskakoria ei löydetty asemasta.",
   "intake.refusal.execDestinationMissing": "Kohdekansiota ei voitu määrittää.",
   "intake.refusal.execSurvivorUnsafe":
     "Säilytettävää kopiota ei ole vahvistettu.",
@@ -17486,7 +17502,7 @@ const fi: LocaleDictionary = {
     "Lähde tai kohde on päällekkäin suojatun alueen kanssa.",
   "intake.refusal.execDriveRead": "Driven tietoja ei voitu vahvistaa.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Saapuvien kansio sisältää kansion Downloads/Descartados.",
+    "Saapuvien kansio sisältää arkistoalueen.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Luettelossa olevan kopion Drive-tiedostotunnusta ei ole vahvistettu.",
   "intake.refusal.execReviewFailed":
@@ -17500,6 +17516,50 @@ const fi: LocaleDictionary = {
     "Google Drive ei ole vielä vahvistanut tätä muutosta.",
   "intake.refusal.execEffectDiverged":
     "Google Driven tiedosto muuttui tämän suorituksen ulkopuolella.",
+  "intake.refusal.execVersionChanged":
+    "Suoritus muuttui. Päivitä näkymä ja yritä uudelleen.",
+  "intake.refusal.execState":
+    "Toiminto ei ole käytettävissä suorituksen nykyisessä tilassa.",
+  "intake.refusal.execReceiptExpired":
+    "Tämän yrityksen Drive-kirjoitusvaltuutus on vanhentunut.",
+  "intake.refusal.execWriteGrantChanged": "Driven kirjoitusoikeus muuttui.",
+  "intake.refusal.execPermissionChanged":
+    "Käyttäjällä ei enää ole tarvittavaa käyttöoikeutta.",
+  "intake.refusal.execItemBusy":
+    "Odottava toiminto varaa tiedoston, säilytettävän kopion tai kohteen.",
+  "intake.refusal.execSourceChanged":
+    "Lähdetiedosto ei enää vastaa hyväksyttyjä todisteita.",
+  "intake.refusal.execSurvivorUnproved":
+    "Hyväksyttyä säilytettävää kopiota ei voitu varmentaa.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Lähteen polku ja koko vastaavat luettelon tiedostoa, jota ei voitu vahvistaa säilytettäväksi kopioksi.",
+  "intake.refusal.execSourcePublished":
+    "Lähdetiedosto on julkaistussa kirjastossa.",
+  "intake.refusal.execRetryReady":
+    "Lähde vastaa yhä todisteita. Vahvista, jos haluat yrittää toimintoa uudelleen.",
+  "intake.refusal.execRestored":
+    "Tämä suoritus palautettiin. Aloita uusi tarkistus.",
+  "intake.refusal.execPauseRequested":
+    "Keskeytys odottaa mahdollisen Drive-kirjoituksen varmistamista.",
+  "intake.refusal.execCancelRequested":
+    "Peruutus odottaa mahdollisen Drive-kirjoituksen varmistamista.",
+  "intake.refusal.undoExpired":
+    "Suorituksen loki on vanhentunut. Suoritusta ei voi enää kumota.",
+  "intake.refusal.undoNotAvailable":
+    "Kumottavia vahvistettuja siirtoja ei ole.",
+  "intake.refusal.undoEffectChanged":
+    "Tiedosto ei enää vastaa siirron jälkeen tallennettuja todisteita.",
+  "intake.refusal.undoOriginMissing":
+    "Alkuperäistä kansiota ei voitu varmentaa hyväksytyllä vastaanottoalueella.",
+  "intake.refusal.undoOriginOccupied":
+    "Nimi on jo käytössä alkuperäisessä kansiossa.",
+  "intake.refusal.undoGroupUncertain":
+    "Ryhmän mahdollinen Drive-kirjoitus on vielä varmistettava.",
+  "intake.refusal.undoAlreadyPending":
+    "Tälle suoritukselle on jo avoin kumoaminen.",
+  "intake.refusal.undoAlreadyDone": "Tämä siirto on jo kumottu.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Drive-kirjoitus vahvistettiin, mutta toisella kohteella on sama nimi.",
   "intake.refusal.scanFailed":
     "Saapuvien tiedostojen tarkistus ei voinut jatkua.",
   "intake.refusal.globInvalid":

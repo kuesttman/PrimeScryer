@@ -17663,7 +17663,23 @@ const pl: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Niektórych grup nie można wybrać.",
   "intake.refusal.execCrossDrive": "Miejsce docelowe jest na innym Dysku.",
   "intake.refusal.execRootBindingRequired":
-    "Zweryfikuj folder główny biblioteki, aby opublikować.",
+    "Sprawdź katalogi główne bibliotek, zanim przejdziesz dalej.",
+  "intake.refusal.execBindingRootNotFound":
+    "Nie znaleziono katalogu głównego biblioteki.",
+  "intake.refusal.execBindingTarget":
+    "Wybierz folder lub zadeklaruj, że katalog główny biblioteki znajduje się poza tym dyskiem.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Za mało skatalogowanych plików, aby zweryfikować katalog główny biblioteki.",
+  "intake.refusal.execBindingSampleMixed":
+    "Część próbek z katalogu znaleziono na tym Dysku, ale pozostałych brakuje.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Skatalogowane pliki nie odpowiadają wybranemu folderowi na Dysku.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Na dysku znaleziono skatalogowane pliki z tego katalogu głównego biblioteki.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Wprowadź ścieżkę względną na Dysku poza koszem.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Nie udało się ustalić położenia niestandardowego kosza na dysku.",
   "intake.refusal.execDestinationMissing":
     "Nie udało się ustalić folderu docelowego.",
   "intake.refusal.execSurvivorUnsafe": "Nie zweryfikowano zachowywanej kopii.",
@@ -17671,7 +17687,7 @@ const pl: LocaleDictionary = {
     "Źródło lub cel pokrywa się z chronionym obszarem.",
   "intake.refusal.execDriveRead": "Nie udało się zweryfikować danych z Dysku.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Folder wejściowy obejmuje Downloads/Descartados.",
+    "Folder wejściowy obejmuje obszar archiwum.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Kopia w katalogu nie ma zweryfikowanego identyfikatora pliku na Dysku.",
   "intake.refusal.execReviewFailed":
@@ -17686,6 +17702,51 @@ const pl: LocaleDictionary = {
     "Dysk Google jeszcze nie potwierdził tej zmiany.",
   "intake.refusal.execEffectDiverged":
     "Plik na Dysku Google zmienił się poza tym wykonaniem.",
+  "intake.refusal.execVersionChanged":
+    "Wykonanie się zmieniło. Odśwież widok i spróbuj ponownie.",
+  "intake.refusal.execState":
+    "Ta czynność jest niedostępna w bieżącym stanie wykonania.",
+  "intake.refusal.execReceiptExpired":
+    "Zgoda na zapis na Dysku wygasła dla tej próby.",
+  "intake.refusal.execWriteGrantChanged":
+    "Uprawnienie do zapisu na Dysku uległo zmianie.",
+  "intake.refusal.execPermissionChanged":
+    "Operator nie ma już wymaganego dostępu.",
+  "intake.refusal.execItemBusy":
+    "Oczekująca operacja rezerwuje plik, zachowaną kopię lub miejsce docelowe.",
+  "intake.refusal.execSourceChanged":
+    "Plik źródłowy nie jest już zgodny z zatwierdzonymi dowodami.",
+  "intake.refusal.execSurvivorUnproved":
+    "Nie udało się zweryfikować zatwierdzonej kopii do zachowania.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Ścieżka i rozmiar pliku źródłowego odpowiadają plikowi z katalogu, którego nie udało się potwierdzić jako zachowanej kopii.",
+  "intake.refusal.execSourcePublished":
+    "Plik źródłowy znajduje się w opublikowanej bibliotece.",
+  "intake.refusal.execRetryReady":
+    "Źródło nadal jest zgodne z dowodami. Potwierdź, aby powtórzyć operację.",
+  "intake.refusal.execRestored":
+    "To wykonanie przywrócono. Rozpocznij nowy przegląd.",
+  "intake.refusal.execPauseRequested":
+    "Wstrzymanie czeka na weryfikację możliwego zapisu na Dysku.",
+  "intake.refusal.execCancelRequested":
+    "Anulowanie czeka na weryfikację możliwego zapisu na Dysku.",
+  "intake.refusal.undoExpired":
+    "Dziennik wykonania wygasł. Nie można już cofnąć tej operacji.",
+  "intake.refusal.undoNotAvailable":
+    "Brak potwierdzonych przeniesień do cofnięcia.",
+  "intake.refusal.undoEffectChanged":
+    "Plik nie jest już zgodny z dowodami zapisanymi po przeniesieniu.",
+  "intake.refusal.undoOriginMissing":
+    "Nie udało się zweryfikować pierwotnego folderu w zatwierdzonym obszarze przyjmowania.",
+  "intake.refusal.undoOriginOccupied":
+    "Ta nazwa jest już używana w pierwotnym folderze.",
+  "intake.refusal.undoGroupUncertain":
+    "W tej grupie trzeba jeszcze zweryfikować możliwy zapis na Dysku.",
+  "intake.refusal.undoAlreadyPending":
+    "Cofanie tego wykonania jest już otwarte.",
+  "intake.refusal.undoAlreadyDone": "To przeniesienie zostało już cofnięte.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Zapis na Dysku potwierdzono, ale inny element ma tę samą nazwę.",
   "intake.refusal.scanFailed":
     "Nie udało się kontynuować skanowania folderu wejściowego.",
   "intake.refusal.globInvalid":

@@ -17925,7 +17925,23 @@ const el: LocaleDictionary = {
     "Ορισμένες ομάδες δεν μπορούν να επιλεγούν.",
   "intake.refusal.execCrossDrive": "Ο προορισμός βρίσκεται σε άλλο Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Επαληθεύστε τη ρίζα της βιβλιοθήκης για δημοσίευση.",
+    "Επαληθεύστε τους ριζικούς φακέλους των βιβλιοθηκών πριν συνεχίσετε.",
+  "intake.refusal.execBindingRootNotFound":
+    "Ο ριζικός φάκελος της βιβλιοθήκης δεν βρέθηκε.",
+  "intake.refusal.execBindingTarget":
+    "Επιλέξτε έναν φάκελο ή δηλώστε ότι ο ριζικός φάκελος της βιβλιοθήκης βρίσκεται εκτός αυτής της μονάδας.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Τα καταχωρισμένα αρχεία δεν επαρκούν για την επαλήθευση του ριζικού φακέλου της βιβλιοθήκης.",
+  "intake.refusal.execBindingSampleMixed":
+    "Ορισμένα δείγματα του καταλόγου βρέθηκαν σε αυτό το Drive, ενώ άλλα λείπουν.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Τα καταχωρισμένα αρχεία δεν αντιστοιχούν στον επιλεγμένο φάκελο στο Drive.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Στη μονάδα βρέθηκαν καταχωρισμένα αρχεία από αυτόν τον ριζικό φάκελο της βιβλιοθήκης.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Εισαγάγετε μια σχετική διαδρομή στο Drive εκτός του κάδου ανακύκλωσης.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Ο προσαρμοσμένος κάδος ανακύκλωσης δεν εντοπίστηκε στη μονάδα.",
   "intake.refusal.execDestinationMissing":
     "Δεν ήταν δυνατός ο εντοπισμός του φακέλου προορισμού.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17935,7 +17951,7 @@ const el: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Δεν ήταν δυνατή η επαλήθευση των δεδομένων του Drive.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Ο φάκελος εισόδου περιλαμβάνει το Downloads/Descartados.",
+    "Ο φάκελος εισόδου περιλαμβάνει την περιοχή αρχειοθέτησης.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Το αντίγραφο στον κατάλογο δεν έχει επαληθευμένο αναγνωριστικό αρχείου στο Drive.",
   "intake.refusal.execReviewFailed":
@@ -17950,6 +17966,50 @@ const el: LocaleDictionary = {
     "Το Google Drive δεν έχει επιβεβαιώσει ακόμη αυτή την αλλαγή.",
   "intake.refusal.execEffectDiverged":
     "Το αρχείο στο Google Drive άλλαξε εκτός αυτής της εκτέλεσης.",
+  "intake.refusal.execVersionChanged":
+    "Η εκτέλεση άλλαξε. Ανανεώστε και δοκιμάστε ξανά.",
+  "intake.refusal.execState":
+    "Η ενέργεια δεν είναι διαθέσιμη στην τρέχουσα κατάσταση εκτέλεσης.",
+  "intake.refusal.execReceiptExpired":
+    "Η άδεια εγγραφής στο Drive για αυτή την προσπάθεια έληξε.",
+  "intake.refusal.execWriteGrantChanged": "Η άδεια εγγραφής στο Drive άλλαξε.",
+  "intake.refusal.execPermissionChanged":
+    "Ο χειριστής δεν έχει πλέον την απαιτούμενη πρόσβαση.",
+  "intake.refusal.execItemBusy":
+    "Μια εκκρεμής ενέργεια δεσμεύει το αρχείο, το αντίγραφο που διατηρείται ή τον προορισμό.",
+  "intake.refusal.execSourceChanged":
+    "Το αρχείο προέλευσης δεν συμφωνεί πλέον με τα εγκεκριμένα στοιχεία.",
+  "intake.refusal.execSurvivorUnproved":
+    "Δεν ήταν δυνατή η επαλήθευση του εγκεκριμένου αντιγράφου που διατηρείται.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Η διαδρομή και το μέγεθος της πηγής ταιριάζουν με αρχείο του καταλόγου που δεν επιβεβαιώθηκε ως το αντίγραφο που διατηρείται.",
+  "intake.refusal.execSourcePublished":
+    "Το αρχείο προέλευσης βρίσκεται σε δημοσιευμένη βιβλιοθήκη.",
+  "intake.refusal.execRetryReady":
+    "Η προέλευση εξακολουθεί να συμφωνεί με τα στοιχεία. Επιβεβαιώστε για νέα προσπάθεια.",
+  "intake.refusal.execRestored":
+    "Αυτή η εκτέλεση επαναφέρθηκε. Ξεκινήστε νέο έλεγχο.",
+  "intake.refusal.execPauseRequested":
+    "Η παύση περιμένει επιβεβαίωση πιθανής εγγραφής στο Drive.",
+  "intake.refusal.execCancelRequested":
+    "Η ακύρωση περιμένει επιβεβαίωση πιθανής εγγραφής στο Drive.",
+  "intake.refusal.undoExpired":
+    "Το ημερολόγιο εκτέλεσης έχει λήξει. Η εκτέλεση δεν μπορεί πλέον να αναιρεθεί.",
+  "intake.refusal.undoNotAvailable":
+    "Δεν υπάρχουν επιβεβαιωμένες μετακινήσεις προς αναίρεση.",
+  "intake.refusal.undoEffectChanged":
+    "Το αρχείο δεν συμφωνεί πλέον με τα στοιχεία που καταγράφηκαν μετά τη μετακίνηση.",
+  "intake.refusal.undoOriginMissing":
+    "Δεν ήταν δυνατή η επαλήθευση του αρχικού φακέλου στην εγκεκριμένη περιοχή εισαγωγής.",
+  "intake.refusal.undoOriginOccupied":
+    "Αυτό το όνομα χρησιμοποιείται ήδη στον αρχικό φάκελο.",
+  "intake.refusal.undoGroupUncertain":
+    "Εκκρεμεί η επαλήθευση πιθανής εγγραφής στο Drive για αυτή την ομάδα.",
+  "intake.refusal.undoAlreadyPending":
+    "Υπάρχει ήδη εκκρεμής αναίρεση για αυτή την εκτέλεση.",
+  "intake.refusal.undoAlreadyDone": "Αυτή η μετακίνηση έχει ήδη αναιρεθεί.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Η εγγραφή στο Drive επιβεβαιώθηκε, αλλά άλλο στοιχείο έχει το ίδιο όνομα.",
   "intake.refusal.scanFailed":
     "Η σάρωση εισερχομένων δεν μπόρεσε να συνεχιστεί.",
   "intake.refusal.globInvalid":

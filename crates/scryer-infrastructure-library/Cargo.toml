@@ -5,6 +5,7 @@ edition.workspace = true
 publish = false
 
 [features]
+test-drive-endpoints = ["scryer-google-drive/test-endpoints"]
 default = ["image-processing"]
 image-processing = ["dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-image-processing"]
 

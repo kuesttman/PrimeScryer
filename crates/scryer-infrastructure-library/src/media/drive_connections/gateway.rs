@@ -57,13 +57,22 @@ pub(super) struct Clients {
 pub struct GoogleDriveGateway {
     clients: Mutex<Clients>,
     /// The token and API addresses of a local fake.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-drive-endpoints"))]
     pub(super) endpoints: Option<(String, String)>,
 }
 
 impl GoogleDriveGateway {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Points service-account reads and writes at a local test server.
+    #[cfg(feature = "test-drive-endpoints")]
+    pub fn with_test_endpoints(token_url: String, api_base_url: String) -> Self {
+        Self {
+            endpoints: Some((token_url, api_base_url)),
+            ..Self::default()
+        }
     }
 
     pub(super) fn clients(&self) -> MutexGuard<'_, Clients> {
@@ -115,7 +124,7 @@ impl GoogleDriveGateway {
     ) -> DriveResult<Arc<DriveClient>> {
         if kind == DriveAccountKind::OauthUser {
             let credential = OAuthClient::from_stored(key.expose()).map_err(code)?;
-            #[cfg(test)]
+            #[cfg(any(test, feature = "test-drive-endpoints"))]
             if let Some((token_url, api_base_url)) = self.endpoints.clone() {
                 return Ok(Arc::new(DriveClient::for_oauth_with_endpoints(
                     credential,
@@ -131,7 +140,7 @@ impl GoogleDriveGateway {
         let config = DriveClientConfig {
             scopes: vec![DriveScope::Readonly],
         };
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-drive-endpoints"))]
         if let Some((token_url, api_base_url)) = self.endpoints.clone() {
             return DriveClient::with_endpoints(credential, config, token_url, api_base_url)
                 .map(Arc::new)
@@ -523,7 +532,7 @@ impl DriveGateway for GoogleDriveGateway {
     ) -> DriveResult<ParsedKey> {
         let authorization =
             OAuthAuthorization::from_sealed_text(continuation.expose()).map_err(code)?;
-        #[cfg(test)]
+        #[cfg(any(test, feature = "test-drive-endpoints"))]
         let connected = if let Some((token_url, api_base_url)) = self.endpoints.clone() {
             authorization
                 .connect_with_endpoints(response.expose(), state, token_url, api_base_url)
@@ -531,7 +540,7 @@ impl DriveGateway for GoogleDriveGateway {
         } else {
             authorization.connect(response.expose(), state).await
         };
-        #[cfg(not(test))]
+        #[cfg(not(any(test, feature = "test-drive-endpoints")))]
         let connected = authorization.connect(response.expose(), state).await;
         let (email, key_id, secret) = connected.map_err(code)?.into_parts();
         Ok(ParsedKey {
@@ -555,6 +564,16 @@ impl DriveGateway for GoogleDriveGateway {
         match credential.kind {
             DriveAccountKind::ServiceAccount => {
                 let key = ServiceAccountCredential::from_json(secret).map_err(code)?;
+                #[cfg(any(test, feature = "test-drive-endpoints"))]
+                if let Some((token_url, api_base_url)) = self.endpoints.clone() {
+                    return DriveWriter::for_service_account_with_endpoints(
+                        key,
+                        roots,
+                        token_url,
+                        api_base_url,
+                    )
+                    .map_err(code);
+                }
                 DriveWriter::for_service_account(key, roots)
             }
             DriveAccountKind::OauthUser => {
@@ -762,6 +781,29 @@ impl DriveGateway for GoogleDriveGateway {
         tokio::time::timeout_at(
             deadline,
             client.list_folder_page(parent, after, scryer_application::intake::INVENTORY_PAGE),
+        )
+        .await
+        .map_err(|_| refusal::UNAVAILABLE)?
+        .map_err(|error| failed(&client, code(error)))
+    }
+
+    async fn review_named(
+        &self,
+        credential: &DriveCredential,
+        drive_id: &str,
+        name: &str,
+        after: Option<&str>,
+        deadline: Instant,
+    ) -> DriveResult<FolderPage> {
+        let client = self.client(credential)?;
+        tokio::time::timeout_at(
+            deadline,
+            client.list_drive_name_page(
+                drive_id,
+                name,
+                after,
+                scryer_application::intake::INVENTORY_PAGE,
+            ),
         )
         .await
         .map_err(|_| refusal::UNAVAILABLE)?

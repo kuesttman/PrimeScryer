@@ -158,6 +158,27 @@ class MatrixTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "transitive features"):
                 feature_args(data, {"package": "app"})
 
+    def test_transitive_features_forwarded_by_a_test_seam_are_allowed(self):
+        def data(kind, middle):
+            result = document(package("app"), package("middle", features=middle),
+                              package("storage", features={"test-support": []}))
+            result["packages"][0]["dependencies"] = [
+                {"name": "middle", "rename": None, "path": "crates/middle"},
+                {"name": "middle", "rename": None, "path": "crates/middle",
+                 "kind": kind, "features": ["seam"]},
+            ]
+            result["packages"][1]["dependencies"] = [
+                {"name": "storage", "rename": None, "path": "crates/storage"},
+            ]
+            return result
+
+        seam = {"seam": ["storage/test-support"]}
+        self.assertEqual(feature_args(data("dev", seam), {"package": "app"}),
+                         ["--all-features", "--features", "middle/seam"])
+        for kind, middle in ((None, seam), ("dev", {"default": ["seam"], **seam})):
+            with self.assertRaisesRegex(ValueError, "transitive features"):
+                feature_args(data(kind, middle), {"package": "app"})
+
     def chain(self, storage, edge):
         data = document(package("app"), package("middle"), storage)
         data["packages"][0]["dependencies"] = [

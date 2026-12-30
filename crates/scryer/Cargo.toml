@@ -102,6 +102,7 @@ tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"], optional = true }
 tikv-jemalloc-ctl = { version = "0.8", features = ["use_std"] }
 
 [dev-dependencies]
+scryer-infrastructure-library = { path = "../scryer-infrastructure-library", features = ["test-drive-endpoints"] }
 async-trait = { workspace = true }
 # `test-support` lets the catalog source tests fetch from a local fixture server.
 scryer-application = { path = "../scryer-application", features = ["test-support"] }

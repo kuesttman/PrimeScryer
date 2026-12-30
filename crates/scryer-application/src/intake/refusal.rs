@@ -98,8 +98,24 @@ pub const EXEC_SELECTION_STALE: &str = "INTAKE_EXEC_SELECTION_STALE";
 pub const EXEC_SELECTION_INELIGIBLE: &str = "INTAKE_EXEC_SELECTION_INELIGIBLE";
 /// The source and destination use different drives.
 pub const EXEC_CROSS_DRIVE: &str = "INTAKE_EXEC_CROSS_DRIVE";
-/// The destination folder needs a verified library root binding.
+/// The archive scope needs verified library root bindings.
 pub const EXEC_ROOT_BINDING_REQUIRED: &str = "INTAKE_EXEC_ROOT_BINDING_REQUIRED";
+/// The selected library root does not exist.
+pub const EXEC_BINDING_ROOT_NOT_FOUND: &str = "INTAKE_EXEC_BINDING_ROOT_NOT_FOUND";
+/// The binding must explicitly choose a folder or declare the root outside this drive.
+pub const EXEC_BINDING_TARGET: &str = "INTAKE_EXEC_BINDING_TARGET";
+/// There are too few cataloged files to verify the binding.
+pub const EXEC_BINDING_SAMPLE_INSUFFICIENT: &str = "INTAKE_EXEC_BINDING_SAMPLE_INSUFFICIENT";
+/// The catalog sample did not match the proposed Drive folder.
+pub const EXEC_BINDING_SAMPLE_MISMATCH: &str = "INTAKE_EXEC_BINDING_SAMPLE_MISMATCH";
+/// At least one catalog sample matched a file in the shared drive.
+pub const EXEC_BINDING_PRESENT_ON_DRIVE: &str = "INTAKE_EXEC_BINDING_PRESENT_ON_DRIVE";
+/// Some catalog samples were found on the drive and others were absent.
+pub const EXEC_BINDING_SAMPLE_MIXED: &str = "INTAKE_EXEC_BINDING_SAMPLE_MIXED";
+/// The archive path has a forbidden or invalid component.
+pub const EXEC_DISCARD_PATH_INVALID: &str = "INTAKE_EXEC_DISCARD_PATH_INVALID";
+/// The local custom recycle bin cannot be located by Drive ID.
+pub const EXEC_DISCARD_RECYCLE_UNPROVED: &str = "INTAKE_EXEC_DISCARD_RECYCLE_UNPROVED";
 /// The destination has no resolvable existing anchor.
 pub const EXEC_DESTINATION_MISSING: &str = "INTAKE_EXEC_DESTINATION_MISSING";
 /// A distinct, live and stationary equal file could not be proved.
@@ -128,7 +144,168 @@ pub const EXEC_EFFECT_UNCERTAIN: &str = "INTAKE_EXEC_EFFECT_UNCERTAIN";
 /// The Drive file matches neither the expected before nor after state.
 pub const EXEC_EFFECT_DIVERGED: &str = "INTAKE_EXEC_EFFECT_DIVERGED";
 
+/// The execution version has changed.
+pub const EXEC_VERSION_CHANGED: &str = "INTAKE_EXEC_VERSION_CHANGED";
+/// The requested action is unavailable in this execution state.
+pub const EXEC_STATE: &str = "INTAKE_EXEC_STATE";
+/// The Drive receipt expired before dispatch.
+pub const EXEC_RECEIPT_EXPIRED: &str = "INTAKE_EXEC_RECEIPT_EXPIRED";
+/// The approved Drive write grant is no longer current.
+pub const EXEC_WRITE_GRANT_CHANGED: &str = "INTAKE_EXEC_WRITE_GRANT_CHANGED";
+/// The executor no longer holds the required access.
+pub const EXEC_PERMISSION_CHANGED: &str = "INTAKE_EXEC_PERMISSION_CHANGED";
+/// A journaled effect already reserves the file, surviving copy or destination.
+pub const EXEC_ITEM_BUSY: &str = "INTAKE_EXEC_ITEM_BUSY";
+/// The source no longer matches the approved proof.
+pub const EXEC_SOURCE_CHANGED: &str = "INTAKE_EXEC_SOURCE_CHANGED";
+/// The approved surviving copy could not be proved safe.
+pub const EXEC_SURVIVOR_UNPROVED: &str = "INTAKE_EXEC_SURVIVOR_UNPROVED";
+/// The source is inside a published library.
+pub const EXEC_SOURCE_PUBLISHED: &str = "INTAKE_EXEC_SOURCE_PUBLISHED";
+/// The source could be a catalog file other than the proved survivor.
+pub const EXEC_SOURCE_CATALOG_MATCH: &str = "INTAKE_EXEC_SOURCE_CATALOG_MATCH";
+
+/// The source still matches the proof. Confirm explicitly to try the effect again.
+pub const EXEC_RETRY_READY: &str = "INTAKE_EXEC_RETRY_READY";
+/// This execution was restored and needs a fresh review.
+pub const EXEC_RESTORED: &str = "INTAKE_EXEC_RESTORED";
+/// Pause awaits proof of a possible Drive effect.
+pub const EXEC_PAUSE_REQUESTED: &str = "INTAKE_EXEC_PAUSE_REQUESTED";
+/// Cancellation awaits proof of a possible Drive effect.
+pub const EXEC_CANCEL_REQUESTED: &str = "INTAKE_EXEC_CANCEL_REQUESTED";
+
+/// No confirmed and reversible move is available for this selection.
+pub const UNDO_NOT_AVAILABLE: &str = "INTAKE_UNDO_NOT_AVAILABLE";
+/// Retention has begun removing the execution's journal.
+pub const UNDO_EXPIRED: &str = "INTAKE_UNDO_EXPIRED";
+/// The file no longer matches the proof recorded after the forward move.
+pub const UNDO_EFFECT_CHANGED: &str = "INTAKE_UNDO_EFFECT_CHANGED";
+/// The original parent cannot be verified in the approved intake scope.
+pub const UNDO_ORIGIN_MISSING: &str = "INTAKE_UNDO_ORIGIN_MISSING";
+/// The original name is already in use in the original parent.
+pub const UNDO_ORIGIN_OCCUPIED: &str = "INTAKE_UNDO_ORIGIN_OCCUPIED";
+/// A possible Drive write still needs proof in the original group.
+pub const UNDO_GROUP_UNCERTAIN: &str = "INTAKE_UNDO_GROUP_UNCERTAIN";
+/// An inverse execution is still open for the same original execution.
+pub const UNDO_ALREADY_PENDING: &str = "INTAKE_UNDO_ALREADY_PENDING";
+/// The original effect already has a confirmed inverse.
+pub const UNDO_ALREADY_DONE: &str = "INTAKE_UNDO_ALREADY_DONE";
+
 pub const ALL: &[(&str, &str)] = &[
+    (
+        EXEC_DISCARD_PATH_INVALID,
+        "Enter a relative Drive path outside the recycle bin.",
+    ),
+    (
+        EXEC_DISCARD_RECYCLE_UNPROVED,
+        "The custom recycle bin could not be located on the drive.",
+    ),
+    (
+        EXEC_BINDING_ROOT_NOT_FOUND,
+        "The library root was not found.",
+    ),
+    (
+        EXEC_BINDING_TARGET,
+        "Choose a folder or declare the library root outside this drive.",
+    ),
+    (
+        EXEC_BINDING_SAMPLE_INSUFFICIENT,
+        "There are too few cataloged files to verify the library root.",
+    ),
+    (
+        EXEC_BINDING_SAMPLE_MISMATCH,
+        "The cataloged files did not match the selected Drive folder.",
+    ),
+    (
+        EXEC_BINDING_PRESENT_ON_DRIVE,
+        "Cataloged files from this library root were found in the drive.",
+    ),
+    (EXEC_VERSION_CHANGED, "The execution version has changed."),
+    (
+        EXEC_STATE,
+        "The requested action is unavailable in this execution state.",
+    ),
+    (
+        EXEC_RECEIPT_EXPIRED,
+        "The Drive receipt expired before dispatch.",
+    ),
+    (
+        EXEC_WRITE_GRANT_CHANGED,
+        "The approved Drive write grant is no longer current.",
+    ),
+    (
+        EXEC_PERMISSION_CHANGED,
+        "The executor no longer holds the required access.",
+    ),
+    (
+        EXEC_ITEM_BUSY,
+        "A journaled effect already reserves the file, surviving copy or destination.",
+    ),
+    (
+        EXEC_SOURCE_CHANGED,
+        "The source no longer matches the approved proof.",
+    ),
+    (
+        EXEC_SURVIVOR_UNPROVED,
+        "The approved surviving copy could not be proved safe.",
+    ),
+    (
+        EXEC_SOURCE_CATALOG_MATCH,
+        "The source path and size match a catalog file whose identity could not be proved as the surviving copy.",
+    ),
+    (
+        EXEC_BINDING_SAMPLE_MIXED,
+        "Some catalog samples were found on this Drive and others were absent.",
+    ),
+    (
+        EXEC_SOURCE_PUBLISHED,
+        "The source is inside a published library.",
+    ),
+    (
+        EXEC_RETRY_READY,
+        "The source still matches the proof. Confirm explicitly to try the effect again.",
+    ),
+    (
+        EXEC_RESTORED,
+        "This execution was restored and needs a fresh review.",
+    ),
+    (
+        EXEC_PAUSE_REQUESTED,
+        "Pause awaits proof of a possible Drive effect.",
+    ),
+    (
+        EXEC_CANCEL_REQUESTED,
+        "Cancellation awaits proof of a possible Drive effect.",
+    ),
+    (
+        UNDO_NOT_AVAILABLE,
+        "No confirmed move is available to undo.",
+    ),
+    (
+        UNDO_EXPIRED,
+        "The execution's journal has expired and can no longer be undone.",
+    ),
+    (
+        UNDO_EFFECT_CHANGED,
+        "The file no longer matches the proof recorded after moving it.",
+    ),
+    (
+        UNDO_ORIGIN_MISSING,
+        "The original folder could not be verified in the approved intake area.",
+    ),
+    (
+        UNDO_ORIGIN_OCCUPIED,
+        "The original name is already in use in that folder.",
+    ),
+    (
+        UNDO_GROUP_UNCERTAIN,
+        "A possible Drive write still needs to be verified in this group.",
+    ),
+    (
+        UNDO_ALREADY_PENDING,
+        "An undo for this execution is already open.",
+    ),
+    (UNDO_ALREADY_DONE, "The move has already been undone."),
     (
         EXEC_ALREADY_APPROVED,
         "This review already has an approval.",
@@ -163,7 +340,7 @@ pub const ALL: &[(&str, &str)] = &[
     ),
     (
         EXEC_ROOT_BINDING_REQUIRED,
-        "Publication requires a verified library root.",
+        "Verify the library roots before continuing.",
     ),
     (
         EXEC_DESTINATION_MISSING,
@@ -180,7 +357,7 @@ pub const ALL: &[(&str, &str)] = &[
     (EXEC_DRIVE_READ, "The Drive evidence could not be verified."),
     (
         EXEC_ENTRY_ARCHIVE_ANCESTOR,
-        "The entry folder includes Downloads/Descartados.",
+        "The entry folder includes the archive area.",
     ),
     (
         EXEC_CATALOG_SURVIVOR_UNPROVED,
@@ -336,11 +513,36 @@ pub fn refused(
     AppError::validation_refused_with_facts(code, message(code), facts)
 }
 
+pub(super) fn execution_boundary(code: &'static str) -> AppError {
+    if let Some((_, sentence)) = ALL.iter().find(|(known, _)| *known == code) {
+        AppError::validation_refused(code, *sentence)
+    } else {
+        crate::drive_connections::refusal::refused(code)
+    }
+}
+
 pub fn execution_already_approved(id: String) -> AppError {
     AppError::validation_refused_with_facts(
         EXEC_ALREADY_APPROVED,
         message(EXEC_ALREADY_APPROVED),
         vec![RefusalFact::new("executionId", id)],
+    )
+}
+
+pub(super) fn binding_proof(
+    code: &'static str,
+    sampled: usize,
+    matched: usize,
+    minimum: usize,
+) -> AppError {
+    AppError::validation_refused_with_facts(
+        code,
+        message(code),
+        vec![
+            RefusalFact::new("sampleCount", sampled.to_string()),
+            RefusalFact::new("matchedCount", matched.to_string()),
+            RefusalFact::new("minimumSampleCount", minimum.to_string()),
+        ],
     )
 }
 

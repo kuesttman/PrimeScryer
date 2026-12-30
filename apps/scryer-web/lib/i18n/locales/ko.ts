@@ -17099,13 +17099,29 @@ const ko: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "일부 그룹을 선택할 수 없습니다.",
   "intake.refusal.execCrossDrive": "대상이 다른 드라이브에 있습니다.",
   "intake.refusal.execRootBindingRequired":
-    "게시하려면 라이브러리 루트를 확인하세요.",
+    "계속하기 전에 라이브러리 루트 폴더를 확인하세요.",
+  "intake.refusal.execBindingRootNotFound":
+    "라이브러리 루트 폴더를 찾을 수 없습니다.",
+  "intake.refusal.execBindingTarget":
+    "폴더를 선택하거나 라이브러리 루트가 이 드라이브 외부에 있다고 지정하세요.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "라이브러리 루트를 확인할 카탈로그 등록 파일이 부족합니다.",
+  "intake.refusal.execBindingSampleMixed":
+    "카탈로그 표본 중 일부는 이 드라이브에서 찾았지만 나머지는 찾지 못했습니다.",
+  "intake.refusal.execBindingSampleMismatch":
+    "카탈로그 등록 파일이 선택한 Drive 폴더의 파일과 일치하지 않습니다.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "이 라이브러리 루트의 카탈로그 등록 파일이 드라이브에서 발견되었습니다.",
+  "intake.refusal.execDiscardPathInvalid":
+    "휴지통 외부의 Drive 상대 경로를 입력하세요.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "드라이브에서 사용자 지정 휴지통 위치를 확인하지 못했습니다.",
   "intake.refusal.execDestinationMissing": "대상 폴더를 찾을 수 없습니다.",
   "intake.refusal.execSurvivorUnsafe": "보존할 사본을 확인하지 못했습니다.",
   "intake.refusal.execAreaOverlap": "원본 또는 대상이 보호 영역과 겹칩니다.",
   "intake.refusal.execDriveRead": "드라이브 정보를 확인하지 못했습니다.",
   "intake.refusal.execEntryArchiveAncestor":
-    "입력 폴더에 Downloads/Descartados가 포함되어 있습니다.",
+    "입력 폴더에 보관 영역이 포함되어 있습니다.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "카탈로그의 사본에 확인된 Drive 파일 ID가 없습니다.",
   "intake.refusal.execReviewFailed": "실행 검토를 준비하지 못했습니다.",
@@ -17119,6 +17135,48 @@ const ko: LocaleDictionary = {
     "Google Drive에서 아직 이 변경을 확인하지 않았습니다.",
   "intake.refusal.execEffectDiverged":
     "Google Drive의 파일이 이 실행과 별개로 변경되었습니다.",
+  "intake.refusal.execVersionChanged":
+    "실행이 변경되었습니다. 새로 고친 후 다시 시도하세요.",
+  "intake.refusal.execState": "현재 실행 상태에서는 이 작업을 할 수 없습니다.",
+  "intake.refusal.execReceiptExpired":
+    "이번 시도의 Drive 쓰기 승인이 만료되었습니다.",
+  "intake.refusal.execWriteGrantChanged": "Drive 쓰기 권한이 변경되었습니다.",
+  "intake.refusal.execPermissionChanged":
+    "운영자에게 필요한 접근 권한이 더 이상 없습니다.",
+  "intake.refusal.execItemBusy":
+    "대기 중인 작업이 파일, 보존할 사본 또는 대상을 예약하고 있습니다.",
+  "intake.refusal.execSourceChanged":
+    "원본 파일이 승인된 증거와 더 이상 일치하지 않습니다.",
+  "intake.refusal.execSurvivorUnproved":
+    "보존하기로 승인된 사본을 확인하지 못했습니다.",
+  "intake.refusal.execSourceCatalogMatch":
+    "원본 경로와 크기가 카탈로그의 파일과 일치하지만, 그 파일이 보존할 사본인지 확인할 수 없습니다.",
+  "intake.refusal.execSourcePublished":
+    "원본 파일이 게시된 라이브러리에 있습니다.",
+  "intake.refusal.execRetryReady":
+    "원본이 여전히 증거와 일치합니다. 작업을 다시 시도하려면 확인하세요.",
+  "intake.refusal.execRestored":
+    "이 실행은 복원되었습니다. 새 검토를 시작하세요.",
+  "intake.refusal.execPauseRequested":
+    "일시 중지하려면 Drive 쓰기가 있었는지 먼저 확인해야 합니다.",
+  "intake.refusal.execCancelRequested":
+    "취소하려면 Drive 쓰기가 있었는지 먼저 확인해야 합니다.",
+  "intake.refusal.undoExpired":
+    "실행 기록 보존 기간이 만료되었습니다. 이 실행은 더 이상 되돌릴 수 없습니다.",
+  "intake.refusal.undoNotAvailable": "되돌릴 수 있는 확인된 이동이 없습니다.",
+  "intake.refusal.undoEffectChanged":
+    "파일이 이동 후 기록된 증거와 더 이상 일치하지 않습니다.",
+  "intake.refusal.undoOriginMissing":
+    "승인된 수집 영역에서 원래 폴더를 확인하지 못했습니다.",
+  "intake.refusal.undoOriginOccupied":
+    "원래 폴더에서 해당 이름을 이미 사용 중입니다.",
+  "intake.refusal.undoGroupUncertain":
+    "이 그룹에 Drive 쓰기가 있었는지 아직 확인해야 합니다.",
+  "intake.refusal.undoAlreadyPending":
+    "이 실행에 대한 되돌리기가 이미 진행 중입니다.",
+  "intake.refusal.undoAlreadyDone": "이 이동은 이미 되돌렸습니다.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Drive 쓰기를 확인했지만 같은 이름의 다른 항목이 있습니다.",
   "intake.refusal.scanFailed": "수신 폴더 스캔을 계속할 수 없습니다.",
   "intake.refusal.globInvalid":
     "glob 패턴이 잘못되었거나 지원하지 않는 구문을 사용합니다.",

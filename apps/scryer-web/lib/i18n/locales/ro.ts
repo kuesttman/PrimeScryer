@@ -17860,7 +17860,23 @@ const ro: LocaleDictionary = {
     "Unele grupuri nu pot fi selectate.",
   "intake.refusal.execCrossDrive": "Destinația este pe alt Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifică rădăcina bibliotecii pentru a publica.",
+    "Verifică rădăcinile bibliotecilor înainte de a continua.",
+  "intake.refusal.execBindingRootNotFound":
+    "Folderul rădăcină al bibliotecii nu a fost găsit.",
+  "intake.refusal.execBindingTarget":
+    "Alege un folder sau declară că rădăcina bibliotecii se află în afara acestei unități.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Există prea puține fișiere catalogate pentru a verifica rădăcina bibliotecii.",
+  "intake.refusal.execBindingSampleMixed":
+    "Unele eșantioane din catalog au fost găsite pe acest Drive, iar altele lipsesc.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Fișierele catalogate nu corespund folderului Drive selectat.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Pe unitate au fost găsite fișiere catalogate din această rădăcină a bibliotecii.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Introdu o cale relativă în Drive, în afara coșului de reciclare.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Coșul de reciclare personalizat nu a putut fi localizat pe unitate.",
   "intake.refusal.execDestinationMissing":
     "Folderul de destinație nu a putut fi identificat.",
   "intake.refusal.execSurvivorUnsafe": "Copia păstrată nu a fost verificată.",
@@ -17868,7 +17884,7 @@ const ro: LocaleDictionary = {
     "Sursa sau destinația se suprapune cu o zonă protejată.",
   "intake.refusal.execDriveRead": "Datele din Drive nu au putut fi verificate.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Dosarul de intrare include Downloads/Descartados.",
+    "Folderul de intrare include zona de arhivare.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Copia din catalog nu are un ID de fișier verificat în Drive.",
   "intake.refusal.execReviewFailed":
@@ -17884,6 +17900,51 @@ const ro: LocaleDictionary = {
     "Google Drive nu a confirmat încă această modificare.",
   "intake.refusal.execEffectDiverged":
     "Fișierul din Google Drive s-a modificat în afara acestei execuții.",
+  "intake.refusal.execVersionChanged":
+    "Execuția s-a schimbat. Reîmprospătează și încearcă din nou.",
+  "intake.refusal.execState":
+    "Acțiunea nu este disponibilă în starea actuală a execuției.",
+  "intake.refusal.execReceiptExpired":
+    "Autorizarea de scriere în Drive a expirat pentru această încercare.",
+  "intake.refusal.execWriteGrantChanged":
+    "Permisiunea de scriere în Drive s-a schimbat.",
+  "intake.refusal.execPermissionChanged":
+    "Operatorul nu mai are accesul necesar.",
+  "intake.refusal.execItemBusy":
+    "O operațiune în așteptare rezervă fișierul, copia păstrată sau destinația.",
+  "intake.refusal.execSourceChanged":
+    "Fișierul sursă nu mai corespunde dovezilor aprobate.",
+  "intake.refusal.execSurvivorUnproved":
+    "Copia aprobată pentru păstrare nu a putut fi verificată.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Calea și dimensiunea sursei coincid cu cele ale unui fișier din catalog care nu a putut fi confirmat drept copia păstrată.",
+  "intake.refusal.execSourcePublished":
+    "Fișierul sursă se află într-o bibliotecă publicată.",
+  "intake.refusal.execRetryReady":
+    "Sursa corespunde în continuare dovezilor. Confirmă pentru a reîncerca operațiunea.",
+  "intake.refusal.execRestored":
+    "Această execuție a fost restaurată. Începe o nouă verificare.",
+  "intake.refusal.execPauseRequested":
+    "Pauza așteaptă verificarea unei posibile scrieri în Drive.",
+  "intake.refusal.execCancelRequested":
+    "Anularea așteaptă verificarea unei posibile scrieri în Drive.",
+  "intake.refusal.undoExpired":
+    "Jurnalul de execuție a expirat. Această operațiune nu mai poate fi anulată.",
+  "intake.refusal.undoNotAvailable":
+    "Nu există mutări confirmate care pot fi inversate.",
+  "intake.refusal.undoEffectChanged":
+    "Fișierul nu mai corespunde dovezilor înregistrate după mutare.",
+  "intake.refusal.undoOriginMissing":
+    "Dosarul original nu a putut fi verificat în zona de intrare aprobată.",
+  "intake.refusal.undoOriginOccupied":
+    "Acest nume este deja folosit în dosarul original.",
+  "intake.refusal.undoGroupUncertain":
+    "O posibilă scriere în Drive trebuie încă verificată în acest grup.",
+  "intake.refusal.undoAlreadyPending":
+    "Există deja o operațiune de revenire deschisă pentru această execuție.",
+  "intake.refusal.undoAlreadyDone": "Această mutare a fost deja inversată.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Scrierea în Drive a fost confirmată, dar alt element are același nume.",
   "intake.refusal.scanFailed":
     "Scanarea folderului de intrare nu a putut continua.",
   "intake.refusal.globInvalid":

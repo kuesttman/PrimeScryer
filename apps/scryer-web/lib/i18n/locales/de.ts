@@ -17787,7 +17787,23 @@ const de: LocaleDictionary = {
     "Einige Gruppen können nicht ausgewählt werden.",
   "intake.refusal.execCrossDrive": "Das Ziel liegt auf einem anderen Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Bestätige den Bibliotheksstammordner zur Veröffentlichung.",
+    "Überprüfe die Stammordner der Bibliotheken, um fortzufahren.",
+  "intake.refusal.execBindingRootNotFound":
+    "Der Stammordner der Bibliothek wurde nicht gefunden.",
+  "intake.refusal.execBindingTarget":
+    "Wähle einen Ordner oder gib an, dass der Stammordner der Bibliothek außerhalb dieses Laufwerks liegt.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Es gibt zu wenige katalogisierte Dateien, um den Stammordner der Bibliothek zu überprüfen.",
+  "intake.refusal.execBindingSampleMixed":
+    "Einige Katalogstichproben wurden in diesem Drive gefunden, andere fehlen.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Die katalogisierten Dateien stimmten nicht mit dem ausgewählten Drive-Ordner überein.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Auf dem Laufwerk wurden katalogisierte Dateien aus diesem Bibliotheksstammordner gefunden.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Gib einen relativen Drive-Pfad außerhalb des Papierkorbs ein.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Der benutzerdefinierte Papierkorb konnte auf dem Laufwerk nicht gefunden werden.",
   "intake.refusal.execDestinationMissing":
     "Der Zielordner konnte nicht ermittelt werden.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17797,7 +17813,7 @@ const de: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Die Daten aus Drive konnten nicht bestätigt werden.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Der Eingangsordner umfasst Downloads/Descartados.",
+    "Der Eingangsordner enthält den Archivbereich.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Für die Katalogkopie gibt es keine verifizierte Drive-Datei-ID.",
   "intake.refusal.execReviewFailed":
@@ -17813,6 +17829,52 @@ const de: LocaleDictionary = {
     "Google Drive hat diese Änderung noch nicht bestätigt.",
   "intake.refusal.execEffectDiverged":
     "Die Datei auf Google Drive wurde außerhalb dieser Ausführung geändert.",
+  "intake.refusal.execVersionChanged":
+    "Die Ausführung wurde geändert. Aktualisiere die Ansicht und versuche es erneut.",
+  "intake.refusal.execState":
+    "Diese Aktion ist im aktuellen Ausführungsstatus nicht verfügbar.",
+  "intake.refusal.execReceiptExpired":
+    "Die Drive-Schreibfreigabe für diesen Versuch ist abgelaufen.",
+  "intake.refusal.execWriteGrantChanged":
+    "Die Schreibfreigabe für Drive wurde geändert.",
+  "intake.refusal.execPermissionChanged":
+    "Die ausführende Person hat den erforderlichen Zugriff verloren.",
+  "intake.refusal.execItemBusy":
+    "Ein ausstehender Vorgang reserviert die Datei, die verbleibende Kopie oder das Ziel.",
+  "intake.refusal.execSourceChanged":
+    "Die Quelldatei stimmt nicht mehr mit dem genehmigten Nachweis überein.",
+  "intake.refusal.execSurvivorUnproved":
+    "Die genehmigte verbleibende Kopie konnte nicht verifiziert werden.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Pfad und Größe der Quelle stimmen mit einer Katalogdatei überein, die nicht als verbleibende Kopie bestätigt werden konnte.",
+  "intake.refusal.execSourcePublished":
+    "Die Quelldatei liegt in einer veröffentlichten Bibliothek.",
+  "intake.refusal.execRetryReady":
+    "Die Quelle entspricht weiterhin dem Nachweis. Bestätige, um den Vorgang erneut zu versuchen.",
+  "intake.refusal.execRestored":
+    "Diese Ausführung wurde wiederhergestellt. Starte eine neue Prüfung.",
+  "intake.refusal.execPauseRequested":
+    "Das Pausieren wartet auf die Klärung eines möglichen Schreibvorgangs in Drive.",
+  "intake.refusal.execCancelRequested":
+    "Der Abbruch wartet auf die Klärung eines möglichen Schreibvorgangs in Drive.",
+  "intake.refusal.undoExpired":
+    "Das Ausführungsjournal ist abgelaufen. Diese Ausführung kann nicht mehr rückgängig gemacht werden.",
+  "intake.refusal.undoNotAvailable":
+    "Es gibt keine bestätigten Verschiebungen zum Rückgängigmachen.",
+  "intake.refusal.undoEffectChanged":
+    "Die Datei stimmt nicht mehr mit dem nach der Verschiebung erfassten Nachweis überein.",
+  "intake.refusal.undoOriginMissing":
+    "Der ursprüngliche Ordner konnte im genehmigten Eingangsbereich nicht verifiziert werden.",
+  "intake.refusal.undoOriginOccupied":
+    "Der Name wird im ursprünglichen Ordner bereits verwendet.",
+  "intake.refusal.undoGroupUncertain":
+    "Ein möglicher Schreibvorgang in Drive muss für diese Gruppe noch geprüft werden.",
+  "intake.refusal.undoAlreadyPending":
+    "Für diese Ausführung läuft bereits eine Rücknahme.",
+  "intake.refusal.undoAlreadyDone":
+    "Diese Verschiebung wurde bereits rückgängig gemacht.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Der Drive-Schreibvorgang wurde bestätigt, aber ein anderer Eintrag hat denselben Namen.",
   "intake.refusal.scanFailed":
     "Der Eingangsscan konnte nicht fortgesetzt werden.",
   "intake.refusal.globInvalid":

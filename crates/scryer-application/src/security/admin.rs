@@ -1320,6 +1320,7 @@ impl AppUseCase {
             self.reject_self_lockout(&user, permissions).await?;
         }
 
+        let _intake_dispatch = self.intake_dispatch_guard().await;
         self.services
             .catalog
             .libraries
@@ -1412,6 +1413,7 @@ impl AppUseCase {
                 grant
             })
             .collect();
+        let _intake_dispatch = self.intake_dispatch_guard().await;
         self.services
             .catalog
             .libraries
@@ -1531,6 +1533,7 @@ impl AppUseCase {
             }
         }
 
+        let _intake_dispatch = self.intake_dispatch_guard().await;
         let auth_session_version = Id::new().0;
         let mut updated = self
             .services
@@ -1621,6 +1624,7 @@ impl AppUseCase {
             }
         }
 
+        let _intake_dispatch = self.intake_dispatch_guard().await;
         self.revoke_oauth_refresh_grants_for_user(user_id, "user_deleted")
             .await?;
         self.services.identity.users.delete(user_id).await?;

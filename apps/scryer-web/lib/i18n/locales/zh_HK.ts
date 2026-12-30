@@ -15782,13 +15782,28 @@ const zh_HK: LocaleDictionary = {
   "intake.refusal.execSelectionStale": "請重新整理目前的選擇。",
   "intake.refusal.execSelectionIneligible": "部分群組無法選取。",
   "intake.refusal.execCrossDrive": "目的地位於其他雲端硬碟。",
-  "intake.refusal.execRootBindingRequired": "發佈前請驗證媒體庫根目錄。",
+  "intake.refusal.execRootBindingRequired":
+    "請先驗證媒體庫的根資料夾，再繼續。",
+  "intake.refusal.execBindingRootNotFound": "找不到媒體庫的根資料夾。",
+  "intake.refusal.execBindingTarget":
+    "請選擇一個資料夾，或聲明媒體庫的根資料夾不在此雲端硬碟內。",
+  "intake.refusal.execBindingSampleInsufficient":
+    "已編目的檔案太少，無法驗證媒體庫的根資料夾。",
+  "intake.refusal.execBindingSampleMixed":
+    "部分目錄樣本已在此雲端硬碟找到，其餘樣本缺失。",
+  "intake.refusal.execBindingSampleMismatch":
+    "已編目的檔案與所選 Google 雲端硬碟資料夾內的檔案不符。",
+  "intake.refusal.execBindingPresentOnDrive":
+    "在雲端硬碟內找到此媒體庫根資料夾中已編目的檔案。",
+  "intake.refusal.execDiscardPathInvalid":
+    "請輸入雲端硬碟中位於資源回收筒之外的相對路徑。",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "無法在雲端硬碟內找出自訂資源回收筒的位置。",
   "intake.refusal.execDestinationMissing": "未能確定目的地資料夾。",
   "intake.refusal.execSurvivorUnsafe": "保留的副本尚未驗證。",
   "intake.refusal.execAreaOverlap": "來源或目的地與受保護的區域重疊。",
   "intake.refusal.execDriveRead": "未能驗證雲端硬碟的資料。",
-  "intake.refusal.execEntryArchiveAncestor":
-    "入口資料夾包含 Downloads/Descartados。",
+  "intake.refusal.execEntryArchiveAncestor": "入口資料夾包含封存區域。",
   "intake.refusal.execCatalogSurvivorUnproved":
     "目錄內的副本沒有經驗證的 Google Drive 檔案 ID。",
   "intake.refusal.execReviewFailed": "未能準備執行審核。",
@@ -15799,6 +15814,32 @@ const zh_HK: LocaleDictionary = {
   "intake.refusal.execEffectUncertain": "Google 雲端硬碟尚未確認此變更。",
   "intake.refusal.execEffectDiverged":
     "Google 雲端硬碟中的檔案在此執行以外被更改。",
+  "intake.refusal.execVersionChanged": "執行已有變更。請重新整理後再試。",
+  "intake.refusal.execState": "目前的執行狀態不容許此操作。",
+  "intake.refusal.execReceiptExpired": "今次嘗試的 Drive 寫入授權已過期。",
+  "intake.refusal.execWriteGrantChanged": "Drive 寫入權限已有變更。",
+  "intake.refusal.execPermissionChanged": "操作員已失去所需的存取權限。",
+  "intake.refusal.execItemBusy":
+    "有待處理的操作已預留檔案、保留的副本或目的地。",
+  "intake.refusal.execSourceChanged": "來源檔案已不符合獲批的證據。",
+  "intake.refusal.execSurvivorUnproved": "無法核實獲批保留的副本。",
+  "intake.refusal.execSourceCatalogMatch":
+    "來源路徑和大小與目錄中的檔案相符，但無法確認該檔案是保留的副本。",
+  "intake.refusal.execSourcePublished": "來源檔案位於已發佈的媒體庫。",
+  "intake.refusal.execRetryReady": "來源仍符合證據。請確認後重試這項操作。",
+  "intake.refusal.execRestored": "此執行已還原。請重新審查。",
+  "intake.refusal.execPauseRequested": "暫停前須核實是否曾寫入 Drive。",
+  "intake.refusal.execCancelRequested": "取消前須核實是否曾寫入 Drive。",
+  "intake.refusal.undoExpired": "執行記錄已逾期，無法再復原此項操作。",
+  "intake.refusal.undoNotAvailable": "沒有可復原的已確認移動。",
+  "intake.refusal.undoEffectChanged": "檔案已不符合移動後記錄的證據。",
+  "intake.refusal.undoOriginMissing": "無法在獲批的收件區域核實原本的資料夾。",
+  "intake.refusal.undoOriginOccupied": "原本的資料夾已有同名項目。",
+  "intake.refusal.undoGroupUncertain": "此群組仍須核實是否曾寫入 Drive。",
+  "intake.refusal.undoAlreadyPending": "此執行已有一項未完成的復原操作。",
+  "intake.refusal.undoAlreadyDone": "這次移動已復原。",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "已確認寫入 Drive，但另一個項目用了相同名稱。",
   "intake.refusal.scanFailed": "無法繼續掃描待入庫檔案。",
   "intake.refusal.globInvalid": "Glob 模式無效或使用了不支援的語法。",
   "intake.refusal.regexInvalid": "正則表達式無效。",

@@ -1,12 +1,14 @@
 //! Google Drive connection changes, for users who manage system settings,
 //! with a recent second-factor check where form login is on. Key files are
-//! accepted on input and never returned. Nothing here writes to Drive.
+//! accepted on input and never returned. Intake controls queue journaled work.
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::drive_connections::{DriveConnections, SecretText};
 use scryer_application::intake::{
     InventoryState,
-    execution::Approval,
+    archive_scope::SetLibraryDriveBinding,
+    execution::undo::{UndoRequest, UndoScope},
+    execution::{Approval, Command, Control, Execution, Run},
     execution_review::{Request, Selection},
     identification::GroupResolution,
     refusal,
@@ -17,9 +19,10 @@ use scryer_interface_core::require_app_permission;
 use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
 use crate::types::{
     DriveAccountTestPayload, DriveKeyFile, DriveKeyUploadPayload, DriveOAuthSecret,
-    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeExecutionApprovalMode,
-    IntakeExecutionPayload, IntakeExecutionPreviewPayload, IntakeProfilePayload, Long,
-    ResolveIntakeGroupInput, StartIntakeIdentificationInput, StartIntakePreviewInput,
+    DriveOAuthStartPayload, DriveRootPayload, IntakeBatchPayload, IntakeDiscardPathPayload,
+    IntakeExecutionApprovalMode, IntakeExecutionPayload, IntakeExecutionPreviewPayload,
+    IntakeLibraryDriveBindingPayload, IntakeProfilePayload, Long, ResolveIntakeGroupInput,
+    StartIntakeIdentificationInput, StartIntakePreviewInput,
 };
 
 /// Google Drive connection changes.
@@ -44,6 +47,39 @@ async fn intake(
         .map_err(to_gql_error)?
         .clone();
     Ok((drive, actor))
+}
+
+/// The change is already saved here, so a failed progress read must not report it as refused.
+async fn saved_run(ctx: &Context<'_>, service: &Execution, run: Run) -> IntakeExecutionPayload {
+    let (payload, error) =
+        IntakeExecutionPayload::for_saved_run(service, run, ctx.look_ahead()).await;
+    if let Some(error) = error {
+        tracing::warn!(%error, "intake execution progress is unavailable");
+    }
+    payload
+}
+
+async fn control_execution(
+    ctx: &Context<'_>,
+    execution_id: ID,
+    expected_version: Long,
+    command: Command,
+) -> GqlResult<IntakeExecutionPayload> {
+    let (drive, actor) = intake(ctx).await?;
+    let service = drive.intake_execution().map_err(to_gql_error)?;
+    let run = service
+        .control(
+            &app_from_ctx(ctx)?,
+            &actor,
+            Control {
+                id: execution_id.0,
+                expected_version: expected_version.0,
+                command,
+            },
+        )
+        .await
+        .map_err(to_gql_error)?;
+    Ok(saved_run(ctx, service, run).await)
 }
 
 async fn change_intake(
@@ -394,6 +430,54 @@ impl DriveConnectionMutations {
         Ok(true)
     }
 
+    /// Validates and saves the archive path for a connected shared drive.
+    async fn set_intake_discard_path(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+        #[graphql(desc = "The archive path relative to the shared drive root.")] path: String,
+        #[graphql(desc = "The archive path version last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeDiscardPathPayload> {
+        let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .set_intake_discard_path(&actor, &drive_id, expected_version.0, &path)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Verifies and saves a library root binding using a bounded catalog sample and Drive reads.
+    async fn set_intake_library_drive_binding(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+        #[graphql(desc = "The local library root ID.")] library_root_id: ID,
+        #[graphql(desc = "The version last read, or zero to create a binding.")]
+        expected_version: Long,
+        #[graphql(desc = "The Drive folder ID when binding the root to a folder.")]
+        folder_id: Option<ID>,
+        #[graphql(
+            desc = "Whether the root is outside this drive. An empty catalog needs no file search, and a single catalog file must be absent from the drive."
+        )]
+        outside_drive: bool,
+    ) -> GqlResult<IntakeLibraryDriveBindingPayload> {
+        let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .set_intake_library_drive_binding(
+                &actor,
+                SetLibraryDriveBinding {
+                    drive_id: drive_id.0,
+                    root_id: library_root_id.0,
+                    folder_id: folder_id.map(|id| id.0),
+                    outside_drive,
+                    expected_version: expected_version.0,
+                },
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
     /// Prepares a paginated execution review using only Drive reads.
     async fn start_intake_execution_preview(
         &self,
@@ -408,9 +492,8 @@ impl DriveConnectionMutations {
         request_id: String,
     ) -> GqlResult<IntakeExecutionPreviewPayload> {
         let (drive, actor) = intake(ctx).await?;
-        drive
-            .intake_execution_review()
-            .map_err(to_gql_error)?
+        let service = drive.intake_execution_review().map_err(to_gql_error)?;
+        let review = service
             .start(
                 &app_from_ctx(ctx)?,
                 &actor,
@@ -423,7 +506,9 @@ impl DriveConnectionMutations {
                 },
             )
             .await
-            .map(Into::into)
+            .map_err(to_gql_error)?;
+        IntakeExecutionPreviewPayload::for_review(service, review, ctx.look_ahead())
+            .await
             .map_err(to_gql_error)
     }
 
@@ -451,9 +536,8 @@ impl DriveConnectionMutations {
                 )));
             }
         };
-        drive
-            .intake_execution_review()
-            .map_err(to_gql_error)?
+        let service = drive.intake_execution_review().map_err(to_gql_error)?;
+        let review = service
             .select(
                 &app_from_ctx(ctx)?,
                 &actor,
@@ -463,8 +547,14 @@ impl DriveConnectionMutations {
                 selected,
             )
             .await
-            .map(Into::into)
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        let (payload, error) =
+            IntakeExecutionPreviewPayload::for_saved_review(service, review, ctx.look_ahead())
+                .await;
+        if let Some(error) = error {
+            tracing::warn!(%error, "intake selection totals are unavailable");
+        }
+        Ok(payload)
     }
 
     /// Seals the exact review and records its approved effects in the journal.
@@ -478,9 +568,8 @@ impl DriveConnectionMutations {
         #[graphql(desc = "The caller's idempotency key for this approval.")] request_id: String,
     ) -> GqlResult<IntakeExecutionPayload> {
         let (drive, actor) = intake(ctx).await?;
-        drive
-            .intake_execution()
-            .map_err(to_gql_error)?
+        let service = drive.intake_execution().map_err(to_gql_error)?;
+        let run = service
             .approve(
                 &app_from_ctx(ctx)?,
                 &actor,
@@ -493,8 +582,95 @@ impl DriveConnectionMutations {
                 },
             )
             .await
-            .map(Into::into)
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        Ok(saved_run(ctx, service, run).await)
+    }
+
+    /// Queues the exact approved archival execution.
+    async fn start_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+        #[graphql(desc = "The idempotency key for starting this execution.")] request_id: String,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(
+            ctx,
+            execution_id,
+            expected_version,
+            Command::Start { request_id },
+        )
+        .await
+    }
+
+    /// Stops a queued or running execution before its next dispatch.
+    async fn pause_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::Pause).await
+    }
+
+    /// Resumes a paused execution from its durable checkpoint.
+    async fn resume_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::Resume).await
+    }
+
+    /// Stops further dispatches and reconciles any possible Drive effect.
+    async fn cancel_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::Cancel).await
+    }
+
+    /// Closes an execution paused on a diverged effect, preserving its evidence and releasing reservations without writing to Drive.
+    async fn close_diverged_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::CloseDiverged).await
+    }
+
+    /// Queues the reviewed inverse moves under their own execution.
+    async fn confirm_intake_undo(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The original execution ID.")] execution_id: ID,
+        #[graphql(desc = "The reviewed group ID, or omit for the reviewed entire execution.")]
+        group_id: Option<ID>,
+        #[graphql(desc = "The original execution version from the undo review.")] expected_version: Long,
+        #[graphql(desc = "The caller's idempotency key for this undo.")] request_id: String,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        let (drive, actor) = intake(ctx).await?;
+        let service = drive.intake_execution().map_err(to_gql_error)?;
+        let run = service
+            .confirm_undo(
+                &app_from_ctx(ctx)?,
+                &actor,
+                UndoRequest {
+                    scope: UndoScope {
+                        run_id: execution_id.0,
+                        group_id: group_id.map(|id| id.0),
+                    },
+                    expected_version: expected_version.0,
+                    request_id,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(saved_run(ctx, service, run).await)
     }
 
     /// Saves the source and rules of the caller's completed scan as a named profile.

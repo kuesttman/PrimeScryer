@@ -12,6 +12,8 @@ use crate::drive_connections::{self, refusal as drive_refusal};
 use crate::{AppError, AppResult};
 use refusal::refused;
 
+pub mod archive_scope;
+mod discard_path;
 pub mod execution;
 pub mod execution_review;
 mod filter;

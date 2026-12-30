@@ -17572,7 +17572,23 @@ const sv: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "Vissa grupper kan inte väljas.",
   "intake.refusal.execCrossDrive": "Målet finns på en annan Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifiera bibliotekets rotmapp för att publicera.",
+    "Verifiera bibliotekens rotmappar innan du fortsätter.",
+  "intake.refusal.execBindingRootNotFound":
+    "Bibliotekets rotmapp hittades inte.",
+  "intake.refusal.execBindingTarget":
+    "Välj en mapp eller ange att bibliotekets rotmapp ligger utanför den här enheten.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Det finns för få katalogiserade filer för att verifiera bibliotekets rotmapp.",
+  "intake.refusal.execBindingSampleMixed":
+    "Vissa urvalsfiler från katalogen hittades på den här Disken, medan andra saknades.",
+  "intake.refusal.execBindingSampleMismatch":
+    "De katalogiserade filerna stämde inte överens med den valda Drive-mappen.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Katalogiserade filer från bibliotekets rotmapp hittades på enheten.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Ange en relativ sökväg på Drive utanför papperskorgen.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Den anpassade papperskorgen kunde inte hittas på enheten.",
   "intake.refusal.execDestinationMissing": "Målmappen kunde inte hittas.",
   "intake.refusal.execSurvivorUnsafe":
     "Kopian som ska bevaras är inte verifierad.",
@@ -17581,7 +17597,7 @@ const sv: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "Uppgifterna från Drive kunde inte verifieras.",
   "intake.refusal.execEntryArchiveAncestor":
-    "Inkommande mappen omfattar Downloads/Descartados.",
+    "Ingångsmappen innehåller arkivområdet.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "Katalogkopian saknar ett verifierat fil-ID i Drive.",
   "intake.refusal.execReviewFailed":
@@ -17596,6 +17612,51 @@ const sv: LocaleDictionary = {
     "Google Drive har inte bekräftat ändringen ännu.",
   "intake.refusal.execEffectDiverged":
     "Filen på Google Drive ändrades utanför den här körningen.",
+  "intake.refusal.execVersionChanged":
+    "Körningen har ändrats. Uppdatera och försök igen.",
+  "intake.refusal.execState":
+    "Åtgärden är inte tillgänglig i körningens nuvarande tillstånd.",
+  "intake.refusal.execReceiptExpired":
+    "Skrivbehörigheten till Drive för detta försök har löpt ut.",
+  "intake.refusal.execWriteGrantChanged":
+    "Skrivbehörigheten till Drive har ändrats.",
+  "intake.refusal.execPermissionChanged":
+    "Operatören har inte längre den åtkomst som krävs.",
+  "intake.refusal.execItemBusy":
+    "En väntande åtgärd reserverar filen, kopian som ska sparas eller målet.",
+  "intake.refusal.execSourceChanged":
+    "Källfilen stämmer inte längre överens med det godkända underlaget.",
+  "intake.refusal.execSurvivorUnproved":
+    "Den godkända kopian som skulle sparas kunde inte verifieras.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Källans sökväg och storlek matchar en katalogfil som inte kunde bekräftas som den kopia som ska behållas.",
+  "intake.refusal.execSourcePublished":
+    "Källfilen ligger i ett publicerat bibliotek.",
+  "intake.refusal.execRetryReady":
+    "Källan stämmer fortfarande med underlaget. Bekräfta för att försöka igen.",
+  "intake.refusal.execRestored":
+    "Körningen har återställts. Starta en ny granskning.",
+  "intake.refusal.execPauseRequested":
+    "Pausen väntar på verifiering av en möjlig skrivning till Drive.",
+  "intake.refusal.execCancelRequested":
+    "Avbrottet väntar på verifiering av en möjlig skrivning till Drive.",
+  "intake.refusal.undoExpired":
+    "Körningsloggen har upphört att gälla. Körningen kan inte längre ångras.",
+  "intake.refusal.undoNotAvailable":
+    "Det finns inga bekräftade flyttar att ångra.",
+  "intake.refusal.undoEffectChanged":
+    "Filen stämmer inte längre med underlaget som sparades efter flytten.",
+  "intake.refusal.undoOriginMissing":
+    "Den ursprungliga mappen kunde inte verifieras i det godkända mottagningsområdet.",
+  "intake.refusal.undoOriginOccupied":
+    "Namnet används redan i den ursprungliga mappen.",
+  "intake.refusal.undoGroupUncertain":
+    "En möjlig skrivning till Drive i gruppen måste fortfarande verifieras.",
+  "intake.refusal.undoAlreadyPending":
+    "Det finns redan en öppen ångraåtgärd för den här körningen.",
+  "intake.refusal.undoAlreadyDone": "Den här flytten har redan ångrats.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Skrivningen till Drive bekräftades, men ett annat objekt har samma namn.",
   "intake.refusal.scanFailed":
     "Skanningen av inkommande filer kunde inte fortsätta.",
   "intake.refusal.globInvalid":

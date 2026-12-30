@@ -3,17 +3,19 @@
 //! call Google.
 
 use async_graphql::{Context, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+use scryer_application::intake::execution::undo::UndoScope;
 use scryer_domain::AppPermission;
 use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
     CurrentIntakeBatchPayload, DriveAccountPayload, DriveFolderPagePayload,
     DriveRootDiagnosticPayload, DriveRootPayload, DriveSharedDrivePagePayload, IntakeBatchPayload,
-    IntakeExecutionCountPayload, IntakeExecutionEffectsPayload, IntakeExecutionGroupsPayload,
-    IntakeExecutionHistoryPayload, IntakeExecutionItemsPayload, IntakeExecutionPayload,
-    IntakeExecutionPreviewPayload, IntakeFilterRuleInput, IntakeFilterTarget,
-    IntakeInventoryDecision, IntakeInventoryItemsPayload, IntakePlanCountPayload,
-    IntakePlanGroupsPayload, IntakePlanItemsPayload, IntakePlanStatusPayload,
-    IntakeProfilesPayload, Long,
+    IntakeDiscardPathPayload, IntakeExecutionCountPayload, IntakeExecutionEffectsPayload,
+    IntakeExecutionGroupsPayload, IntakeExecutionHistoryPayload, IntakeExecutionItemsPayload,
+    IntakeExecutionPayload, IntakeExecutionPreviewPayload, IntakeFilterRuleInput,
+    IntakeFilterTarget, IntakeInventoryDecision, IntakeInventoryItemsPayload,
+    IntakeLibraryDriveBindingsPayload, IntakePlanCountPayload, IntakePlanGroupsPayload,
+    IntakePlanItemsPayload, IntakePlanStatusPayload, IntakeProfilesPayload,
+    IntakeUndoPreviewPayload, Long,
 };
 
 /// Google Drive connections.
@@ -322,6 +324,44 @@ impl DriveConnectionQueries {
             .map_err(to_gql_error)
     }
 
+    /// Reads the archive path and version for a connected shared drive.
+    async fn intake_discard_path(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+    ) -> GqlResult<IntakeDiscardPathPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        app_from_ctx(ctx)?
+            .intake_discard_path(&actor, &drive_id)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Lists library roots and their binding states for a connected drive. Defaults to 50 and allows at most 100.
+    async fn intake_library_drive_bindings(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The connected shared drive ID.")] drive_id: ID,
+        #[graphql(desc = "The cursor from the previous page.")] after: Option<String>,
+        #[graphql(desc = "The maximum number of library roots to return.")] first: Option<i32>,
+    ) -> GqlResult<IntakeLibraryDriveBindingsPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let fields = ctx.look_ahead();
+        let (page, summary) = app_from_ctx(ctx)?
+            .intake_library_drive_bindings(
+                &actor,
+                &drive_id,
+                after.as_deref(),
+                u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+                fields.field("items").exists() || fields.field("nextCursor").exists(),
+                fields.field("summary").exists(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(IntakeLibraryDriveBindingsPayload::from_page(page, summary))
+    }
+
     /// State of the caller's execution review.
     async fn intake_execution_preview(
         &self,
@@ -330,12 +370,13 @@ impl DriveConnectionQueries {
     ) -> GqlResult<IntakeExecutionPreviewPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
-        app.drive_connections()
+        let service = app
+            .drive_connections()
             .and_then(|drive| drive.intake_execution_review())
-            .map_err(to_gql_error)?
-            .get(&app, &actor, &id)
+            .map_err(to_gql_error)?;
+        let review = service.get(&app, &actor, &id).await.map_err(to_gql_error)?;
+        IntakeExecutionPreviewPayload::for_review(service, review, ctx.look_ahead())
             .await
-            .map(Into::into)
             .map_err(to_gql_error)
     }
 
@@ -418,12 +459,13 @@ impl DriveConnectionQueries {
     ) -> GqlResult<IntakeExecutionPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
-        app.drive_connections()
+        let service = app
+            .drive_connections()
             .and_then(|drive| drive.intake_execution())
-            .map_err(to_gql_error)?
-            .get(&app, &actor, &id)
+            .map_err(to_gql_error)?;
+        let run = service.get(&app, &actor, &id).await.map_err(to_gql_error)?;
+        IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
             .await
-            .map(Into::into)
             .map_err(to_gql_error)
     }
 
@@ -436,9 +478,11 @@ impl DriveConnectionQueries {
     ) -> GqlResult<IntakeExecutionHistoryPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
-        app.drive_connections()
+        let service = app
+            .drive_connections()
             .and_then(|drive| drive.intake_execution())
-            .map_err(to_gql_error)?
+            .map_err(to_gql_error)?;
+        let page = service
             .history(
                 &app,
                 &actor,
@@ -446,7 +490,9 @@ impl DriveConnectionQueries {
                 u32::try_from(first).unwrap_or(0),
             )
             .await
-            .map(Into::into)
+            .map_err(to_gql_error)?;
+        IntakeExecutionHistoryPayload::for_page(service, page, ctx.look_ahead())
+            .await
             .map_err(to_gql_error)
     }
 
@@ -471,6 +517,39 @@ impl DriveConnectionQueries {
                 group_id.as_ref().map(|id| id.0.as_str()),
                 after.as_deref(),
                 u32::try_from(first).unwrap_or(0),
+            )
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Reviews an undo of a group or of the original archival execution.
+    async fn preview_intake_undo(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The original execution ID.")] execution_id: ID,
+        #[graphql(desc = "The original group ID, or omit to review the entire execution.")]
+        group_id: Option<ID>,
+        #[graphql(desc = "The cursor from the previous page of this review.")] after: Option<
+            String,
+        >,
+        #[graphql(desc = "Page size from 1 through 100.", default = 50)] first: i32,
+    ) -> GqlResult<IntakeUndoPreviewPayload> {
+        let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let app = app_from_ctx(ctx)?;
+        app.drive_connections()
+            .and_then(|drive| drive.intake_execution())
+            .map_err(to_gql_error)?
+            .preview_undo(
+                &app,
+                &actor,
+                UndoScope {
+                    run_id: execution_id.0,
+                    group_id: group_id.map(|id| id.0),
+                },
+                after.as_deref(),
+                u32::try_from(first).unwrap_or(0),
+                ctx.look_ahead().field("items").field("reason").exists(),
             )
             .await
             .map(Into::into)

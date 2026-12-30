@@ -90,7 +90,10 @@ fn normalize_root_folders(entries: Vec<RootFolderEntry>) -> AppResult<Vec<RootFo
     for entry in entries {
         let path = entry.path.trim().to_string();
         if path.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ROOT_FOLDER_PATH_REQUIRED, "root folder path is required".to_string()));
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::ROOT_FOLDER_PATH_REQUIRED,
+                "root folder path is required".to_string(),
+            ));
         }
         if !seen_paths.insert(path.clone()) {
             continue;
@@ -105,7 +108,10 @@ fn normalize_root_folders(entries: Vec<RootFolderEntry>) -> AppResult<Vec<RootFo
     }
 
     if normalized.is_empty() {
-        return Err(AppError::validation_refused(crate::error_reasons::settings::ROOT_REQUIRED, "at least one root folder is required".to_string()));
+        return Err(AppError::validation_refused(
+            crate::error_reasons::settings::ROOT_REQUIRED,
+            "at least one root folder is required".to_string(),
+        ));
     }
 
     let default_index = default_index.unwrap_or(0);
@@ -294,12 +300,14 @@ impl AppUseCase {
                     created_at: now,
                     updated_at: now,
                 };
+                let dispatch = self.intake_dispatch_guard().await;
                 let created = self
                     .services
                     .catalog
                     .libraries
                     .create(library, bootstrap_roots.clone())
                     .await?;
+                drop(dispatch);
                 info!(
                     facet = facet.as_str(),
                     library_id = created.id.as_str(),
@@ -315,6 +323,7 @@ impl AppUseCase {
 
         self.validate_library_root_conflicts(Some(&library.id), &bootstrap_roots)
             .await?;
+        let dispatch = self.intake_dispatch_guard().await;
         self.services
             .catalog
             .libraries
@@ -325,6 +334,7 @@ impl AppUseCase {
                 bootstrap_roots,
             )
             .await?;
+        drop(dispatch);
         info!(
             facet = facet.as_str(),
             library_id = library.id.as_str(),
@@ -351,10 +361,10 @@ impl AppUseCase {
             .default_for_facet(facet.clone())
             .await?
         else {
-            return Err(AppError::not_found_reason(crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND, format!(
-                "default {} library",
-                facet.as_str()
-            )));
+            return Err(AppError::not_found_reason(
+                crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND,
+                format!("default {} library", facet.as_str()),
+            ));
         };
 
         let mut roots = root_folder_entries_to_library_root_drafts(root_folders)?;
@@ -379,12 +389,14 @@ impl AppUseCase {
         self.validate_library_root_conflicts(Some(&library.id), &roots)
             .await?;
 
+        let dispatch = self.intake_dispatch_guard().await;
         let library = self
             .services
             .catalog
             .libraries
             .update(&library.id, library.name, library.slug, roots)
             .await?;
+        drop(dispatch);
         let canonical_roots = root_folder_entries_from_library_roots(&library.roots);
         self.mirror_default_library_roots_to_legacy_settings(
             facet,
@@ -457,7 +469,12 @@ impl AppUseCase {
                 .libraries
                 .default_for_facet(facet.clone())
                 .await?
-                .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND, format!("default {} library", facet.as_str())))?;
+                .ok_or_else(|| {
+                    AppError::not_found_reason(
+                        crate::error_reasons::settings::DEFAULT_LIBRARY_NOT_FOUND,
+                        format!("default {} library", facet.as_str()),
+                    )
+                })?;
 
             let canonical_roots = root_folder_entries_from_library_roots(&library.roots);
             let legacy_roots = self.read_legacy_root_folders_for_facet(&facet).await?;
@@ -795,9 +812,7 @@ impl AppUseCase {
         actor: &User,
         library_id: &str,
     ) -> AppResult<RequestQualityProfileSettings> {
-        let library = self
-            .library_for_request_defaults(actor, library_id)
-            .await?;
+        let library = self.library_for_request_defaults(actor, library_id).await?;
         self.effective_request_quality_profile_settings_for_library(&library)
             .await
     }
@@ -828,13 +843,14 @@ impl AppUseCase {
         actor: &User,
         library_id: &str,
     ) -> AppResult<String> {
-        let library = self
-            .library_for_request_defaults(actor, library_id)
-            .await?;
+        let library = self.library_for_request_defaults(actor, library_id).await?;
         let saved = self
             .read_setting_string_value_explicit(DEFAULT_MONITOR_TYPE_KEY, Some(&library.id))
             .await?;
-        Ok(effective_default_monitor_type(&library.facet, saved.as_deref()))
+        Ok(effective_default_monitor_type(
+            &library.facet,
+            saved.as_deref(),
+        ))
     }
 
     /// The tag labels the library gives every new title, as saved.
@@ -1001,10 +1017,9 @@ impl AppUseCase {
         libraries: &HashMap<String, Library>,
     ) -> AppResult<HashMap<String, AppResult<String>>> {
         let authorization = self.authorization_for_actor(actor).await?;
-        let (mut outcomes, readable) =
-            readable_libraries(library_ids, libraries, |library_id| {
-                can_read_request_defaults(&authorization, library_id)
-            });
+        let (mut outcomes, readable) = readable_libraries(library_ids, libraries, |library_id| {
+            can_read_request_defaults(&authorization, library_id)
+        });
         let saved = self
             .read_explicit_setting_strings_for_libraries(DEFAULT_MONITOR_TYPE_KEY, &readable)
             .await?;
@@ -1012,7 +1027,10 @@ impl AppUseCase {
             let saved = saved.get(&library.id).cloned().flatten();
             outcomes.insert(
                 library.id.clone(),
-                Ok(effective_default_monitor_type(&library.facet, saved.as_deref())),
+                Ok(effective_default_monitor_type(
+                    &library.facet,
+                    saved.as_deref(),
+                )),
             );
         }
         Ok(outcomes)
@@ -1027,10 +1045,9 @@ impl AppUseCase {
         libraries: &HashMap<String, Library>,
     ) -> AppResult<HashMap<String, AppResult<String>>> {
         let authorization = self.authorization_for_actor(actor).await?;
-        let (mut outcomes, readable) =
-            readable_libraries(library_ids, libraries, |library_id| {
-                can_read_title_quality_profile(&authorization, library_id)
-            });
+        let (mut outcomes, readable) = readable_libraries(library_ids, libraries, |library_id| {
+            can_read_title_quality_profile(&authorization, library_id)
+        });
         outcomes.extend(self.resolve_library_quality_profile_ids(&readable).await?);
         Ok(outcomes)
     }
@@ -1045,10 +1062,9 @@ impl AppUseCase {
         libraries: &HashMap<String, Library>,
     ) -> AppResult<HashMap<String, AppResult<RequestQualityProfileSettings>>> {
         let authorization = self.authorization_for_actor(actor).await?;
-        let (mut outcomes, readable) =
-            readable_libraries(library_ids, libraries, |library_id| {
-                can_read_request_defaults(&authorization, library_id)
-            });
+        let (mut outcomes, readable) = readable_libraries(library_ids, libraries, |library_id| {
+            can_read_request_defaults(&authorization, library_id)
+        });
         if readable.is_empty() {
             return Ok(outcomes);
         }
@@ -1070,14 +1086,14 @@ impl AppUseCase {
                 let fallback_id =
                     fallback_request_quality_profile_id(&profile_settings, &quality_profile_id);
                 let raw = request_profile_ids.get(&library.id).cloned().flatten();
-                let profile_ids = parse_setting_json_value::<Vec<String>>(
-                    REQUEST_QUALITY_PROFILE_IDS_KEY,
-                    raw,
-                )?
-                .map(|ids| configured_request_quality_profile_ids(ids, &profile_settings.profiles))
-                .transpose()?
-                .flatten()
-                .unwrap_or_else(|| vec![fallback_id.clone()]);
+                let profile_ids =
+                    parse_setting_json_value::<Vec<String>>(REQUEST_QUALITY_PROFILE_IDS_KEY, raw)?
+                        .map(|ids| {
+                            configured_request_quality_profile_ids(ids, &profile_settings.profiles)
+                        })
+                        .transpose()?
+                        .flatten()
+                        .unwrap_or_else(|| vec![fallback_id.clone()]);
                 let default_profile_id = profile_ids
                     .first()
                     .cloned()
@@ -1220,7 +1236,12 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::settings::LIBRARY_NOT_FOUND,
+                    format!("library {library_id}"),
+                )
+            })?;
         self.require_library_management_permission(actor, &library.id)
             .await?;
 
@@ -1236,9 +1257,10 @@ impl AppUseCase {
         let audio_language_overrides = self
             .load_audio_language_preference_overrides(&library.id)
             .await?;
-        let audio_language_preferences = audio_language_overrides
-            .clone()
-            .over(self.load_audio_language_preference_settings(scope_id).await?);
+        let audio_language_preferences = audio_language_overrides.clone().over(
+            self.load_audio_language_preference_settings(scope_id)
+                .await?,
+        );
         let metadata_language_override = self
             .read_setting_string_value_explicit(METADATA_LANGUAGE_KEY, Some(&library.id))
             .await?
@@ -1584,7 +1606,12 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::settings::LIBRARY_NOT_FOUND,
+                    format!("library {library_id}"),
+                )
+            })?;
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
         let _profile_reference_guard = self
@@ -1596,7 +1623,10 @@ impl AppUseCase {
 
         let is_anime_library = library.facet == MediaFacet::Anime;
         if !is_anime_library && settings.monitor_specials.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES, "monitor_specials is only valid for anime libraries".to_string()));
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES,
+                "monitor_specials is only valid for anime libraries".to_string(),
+            ));
         }
         if library.facet == MediaFacet::Movie && settings.plexmatch_write_on_import.is_some() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES, "plexmatch_write_on_import is only valid for series and anime libraries"
@@ -1845,7 +1875,15 @@ impl AppUseCase {
                         changed_keys.push(FOLDER_CHMOD_KEY.to_string());
                     }
                     Ok(None) => {}
-                    Err(AppError::Validation(reason) | AppError::ValidationRefused { message: reason, .. } | AppError::ValidationRefusedWithCount { message: reason, .. }) => {
+                    Err(
+                        AppError::Validation(reason)
+                        | AppError::ValidationRefused {
+                            message: reason, ..
+                        }
+                        | AppError::ValidationRefusedWithCount {
+                            message: reason, ..
+                        },
+                    ) => {
                         push_external_import_auto_apply_skip(
                             &mut skipped_keys,
                             FOLDER_CHMOD_KEY,
@@ -1886,7 +1924,15 @@ impl AppUseCase {
                         changed_keys.push(CHOWN_GROUP_KEY.to_string());
                     }
                     Ok(None) => {}
-                    Err(AppError::Validation(reason) | AppError::ValidationRefused { message: reason, .. } | AppError::ValidationRefusedWithCount { message: reason, .. }) => {
+                    Err(
+                        AppError::Validation(reason)
+                        | AppError::ValidationRefused {
+                            message: reason, ..
+                        }
+                        | AppError::ValidationRefusedWithCount {
+                            message: reason, ..
+                        },
+                    ) => {
                         push_external_import_auto_apply_skip(
                             &mut skipped_keys,
                             CHOWN_GROUP_KEY,
@@ -1937,7 +1983,12 @@ impl AppUseCase {
             .libraries
             .get_by_id(library_id)
             .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::settings::LIBRARY_NOT_FOUND, format!("library {library_id}")))?;
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    crate::error_reasons::settings::LIBRARY_NOT_FOUND,
+                    format!("library {library_id}"),
+                )
+            })?;
         self.require_library_management_permission(actor, &library.id)
             .await?;
         let previous_indexer_routing = self
@@ -1953,13 +2004,20 @@ impl AppUseCase {
         let search_languages = crate::normalize_search_languages(
             settings.search_languages.clone().unwrap_or_default(),
         )?;
-        let metadata_language_override = normalize_optional_string(settings.metadata_language.clone())
-            .map(|value| {
-                crate::normalize_metadata_language_code(&value).ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::settings::METADATA_LANGUAGE_INVALID, format!("metadata language must be one of {}", crate::metadata_language_choices()))
+        let metadata_language_override =
+            normalize_optional_string(settings.metadata_language.clone())
+                .map(|value| {
+                    crate::normalize_metadata_language_code(&value).ok_or_else(|| {
+                        AppError::validation_refused(
+                            crate::error_reasons::settings::METADATA_LANGUAGE_INVALID,
+                            format!(
+                                "metadata language must be one of {}",
+                                crate::metadata_language_choices()
+                            ),
+                        )
+                    })
                 })
-            })
-            .transpose()?;
+                .transpose()?;
         let metadata_language_changed = self
             .read_setting_string_value_explicit(METADATA_LANGUAGE_KEY, Some(&library.id))
             .await?
@@ -1983,10 +2041,16 @@ impl AppUseCase {
                 || settings.inter_season_movies.is_some()
                 || settings.monitor_filler_movies.is_some())
         {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY, "anime-specific settings require an anime library".to_string()));
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY,
+                "anime-specific settings require an anime library".to_string(),
+            ));
         }
         if library.facet == MediaFacet::Movie && settings.use_season_folders.is_some() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES, "season folders are only valid for series and anime libraries".to_string()));
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES,
+                "season folders are only valid for series and anime libraries".to_string(),
+            ));
         }
         if library.facet == MediaFacet::Movie && settings.plexmatch_write_on_import.is_some() {
             return Err(AppError::validation_refused(crate::error_reasons::settings::PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES, "plexmatch_write_on_import is only valid for series and anime libraries"
@@ -2001,7 +2065,10 @@ impl AppUseCase {
             .await?;
         let movie_availability = settings.movie_availability.clone().normalized()?;
         if library.facet != MediaFacet::Movie && !movie_availability.is_empty() {
-            return Err(AppError::validation_refused(crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY, "movie availability settings require a movie library".to_string()));
+            return Err(AppError::validation_refused(
+                crate::error_reasons::settings::MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY,
+                "movie availability settings require a movie library".to_string(),
+            ));
         }
         let movie_availability_before = if library.facet == MediaFacet::Movie {
             Some(self.movie_availability_policies().await?)
@@ -2046,7 +2113,8 @@ impl AppUseCase {
                 .await?;
         }
 
-        if let Some(languages) = preferred_audio_languages.filter(|languages| !languages.is_empty()) {
+        if let Some(languages) = preferred_audio_languages.filter(|languages| !languages.is_empty())
+        {
             self.upsert_scoped_system_setting_json(
                 crate::PREFERRED_AUDIO_LANGUAGES_KEY,
                 &library.id,
@@ -2059,7 +2127,8 @@ impl AppUseCase {
                 .await?;
         }
 
-        if let Some(languages) = optional_audio_languages.filter(|languages| !languages.is_empty()) {
+        if let Some(languages) = optional_audio_languages.filter(|languages| !languages.is_empty())
+        {
             self.upsert_scoped_system_setting_json(
                 crate::OPTIONAL_AUDIO_LANGUAGES_KEY,
                 &library.id,
@@ -2169,9 +2238,10 @@ impl AppUseCase {
                     .iter()
                     .find(|profile_id| !catalog_profile_ids.contains(*profile_id))
                 {
-                    return Err(AppError::validation_refused(crate::error_reasons::settings::REQUEST_QUALITY_PROFILE_UNKNOWN, format!(
-                        "unknown request quality profile {missing_profile_id}"
-                    )));
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::settings::REQUEST_QUALITY_PROFILE_UNKNOWN,
+                        format!("unknown request quality profile {missing_profile_id}"),
+                    ));
                 }
                 self.upsert_scoped_system_setting_json(
                     REQUEST_QUALITY_PROFILE_IDS_KEY,

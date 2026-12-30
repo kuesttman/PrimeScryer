@@ -17828,7 +17828,23 @@ const es: LocaleDictionary = {
     "Hay grupos que no se pueden seleccionar.",
   "intake.refusal.execCrossDrive": "El destino está en otra unidad de Drive.",
   "intake.refusal.execRootBindingRequired":
-    "Verifica la raíz de la biblioteca para publicar.",
+    "Verifica las carpetas raíz de las bibliotecas antes de continuar.",
+  "intake.refusal.execBindingRootNotFound":
+    "No se encontró la carpeta raíz de la biblioteca.",
+  "intake.refusal.execBindingTarget":
+    "Elige una carpeta o declara que la raíz de la biblioteca está fuera de esta unidad.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "No hay suficientes archivos catalogados para verificar la raíz de la biblioteca.",
+  "intake.refusal.execBindingSampleMixed":
+    "Se encontraron algunas muestras del catálogo en esta unidad de Drive, pero otras faltan.",
+  "intake.refusal.execBindingSampleMismatch":
+    "Los archivos catalogados no coincidieron con la carpeta de Drive seleccionada.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "Se encontraron en la unidad archivos catalogados de esta raíz de la biblioteca.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Introduce una ruta relativa en Drive fuera de la papelera.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "No se pudo localizar la papelera personalizada en la unidad.",
   "intake.refusal.execDestinationMissing":
     "No se pudo localizar la carpeta de destino.",
   "intake.refusal.execSurvivorUnsafe":
@@ -17838,7 +17854,7 @@ const es: LocaleDictionary = {
   "intake.refusal.execDriveRead":
     "No se pudieron verificar los datos de Drive.",
   "intake.refusal.execEntryArchiveAncestor":
-    "La carpeta de entrada incluye Downloads/Descartados.",
+    "La carpeta de entrada incluye la zona de archivo.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "La copia del catálogo no tiene un ID de archivo verificado en Drive.",
   "intake.refusal.execReviewFailed":
@@ -17853,6 +17869,51 @@ const es: LocaleDictionary = {
     "Google Drive aún no ha confirmado este cambio.",
   "intake.refusal.execEffectDiverged":
     "El archivo de Google Drive cambió fuera de esta ejecución.",
+  "intake.refusal.execVersionChanged":
+    "La ejecución cambió. Actualiza e inténtalo de nuevo.",
+  "intake.refusal.execState":
+    "La acción no está disponible en el estado actual de la ejecución.",
+  "intake.refusal.execReceiptExpired":
+    "La autorización de escritura en Drive para este intento ha caducado.",
+  "intake.refusal.execWriteGrantChanged":
+    "El permiso de escritura en Drive cambió.",
+  "intake.refusal.execPermissionChanged":
+    "El operador ya no tiene el acceso necesario.",
+  "intake.refusal.execItemBusy":
+    "Una acción pendiente reserva el archivo, la copia conservada o el destino.",
+  "intake.refusal.execSourceChanged":
+    "El archivo de origen ya no coincide con la evidencia aprobada.",
+  "intake.refusal.execSurvivorUnproved":
+    "No se pudo verificar la copia aprobada que debía conservarse.",
+  "intake.refusal.execSourceCatalogMatch":
+    "La ruta y el tamaño del origen coinciden con un archivo del catálogo que no se pudo verificar como la copia que se conserva.",
+  "intake.refusal.execSourcePublished":
+    "El archivo de origen está en una biblioteca publicada.",
+  "intake.refusal.execRetryReady":
+    "El origen sigue coincidiendo con la evidencia. Confirma para reintentar la acción.",
+  "intake.refusal.execRestored":
+    "Esta ejecución se restauró. Inicia una nueva revisión.",
+  "intake.refusal.execPauseRequested":
+    "La pausa está a la espera de verificar una posible escritura en Drive.",
+  "intake.refusal.execCancelRequested":
+    "La cancelación está a la espera de verificar una posible escritura en Drive.",
+  "intake.refusal.undoExpired":
+    "El registro de ejecución ha caducado. Ya no se puede deshacer esta ejecución.",
+  "intake.refusal.undoNotAvailable":
+    "No hay movimientos confirmados que se puedan deshacer.",
+  "intake.refusal.undoEffectChanged":
+    "El archivo ya no coincide con la evidencia registrada tras el movimiento.",
+  "intake.refusal.undoOriginMissing":
+    "No se pudo verificar la carpeta original en la zona de entrada aprobada.",
+  "intake.refusal.undoOriginOccupied":
+    "Ese nombre ya está en uso en la carpeta original.",
+  "intake.refusal.undoGroupUncertain":
+    "Aún hay que verificar una posible escritura en Drive en este grupo.",
+  "intake.refusal.undoAlreadyPending":
+    "Ya hay una reversión pendiente para esta ejecución.",
+  "intake.refusal.undoAlreadyDone": "Este movimiento ya se ha deshecho.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Se confirmó la escritura en Drive, pero otro elemento tiene el mismo nombre.",
   "intake.refusal.scanFailed": "El escaneo de entrada no pudo continuar.",
   "intake.refusal.globInvalid":
     "El patrón glob no es válido o usa una sintaxis incompatible.",

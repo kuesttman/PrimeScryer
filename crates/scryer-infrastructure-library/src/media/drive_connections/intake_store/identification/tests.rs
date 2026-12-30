@@ -3079,13 +3079,22 @@ async fn ready_approval_review(
     name: &str,
     now: DateTime<Utc>,
 ) -> Review {
+    approval_review_with_folders(fixture, name, now, false).await
+}
+
+async fn approval_review_with_folders(
+    fixture: &ExecutionReviewFixture,
+    name: &str,
+    now: DateTime<Utc>,
+    missing: bool,
+) -> Review {
     use scryer_application::intake::execution_review::{
         Checkpoint, Item, Proof, Segment, Snapshot,
     };
 
     let store = &*fixture.store;
     let batch = execution_review_plan(store, name, &[], true, "drive").await;
-    let review = fixture.start(&batch, "review", now).await;
+    let review = fixture.start(&batch, &format!("{name}-review"), now).await;
     let proof = Proof {
         id: "retained".into(),
         name: "Retained.mkv".into(),
@@ -3124,10 +3133,16 @@ async fn ready_approval_review(
                     destination_path: Some(format!("Downloads/Descartados/File {sequence}.mkv")),
                     proposed: None,
                     destination_anchor_id: Some("drive".into()),
-                    folders: vec![Segment {
+                    folders: [Segment {
                         name: "Descartados".into(),
                         id: Some("archive".into()),
-                    }],
+                    }]
+                    .into_iter()
+                    .chain(missing.then(|| Segment {
+                        name: "Filmes".into(),
+                        id: None,
+                    }))
+                    .collect(),
                     survivor: Some(proof.clone()),
                     proposed_survivor: None,
                 };
@@ -3167,6 +3182,192 @@ async fn ready_approval_review(
     .await
     .unwrap();
     review
+}
+
+on_both_engines_with_catalog!(execution_copies_one_folder_intent_before_all_dependents);
+
+async fn fail_intake_run_checkpoint(harness: &Harness, enabled: bool) {
+    reject_intake_write(harness, "UPDATE", "ps_intake_exec_runs", enabled).await;
+}
+
+async fn reject_intake_write(harness: &Harness, event: &str, table: &str, enabled: bool) {
+    let statements = match (&harness.datastore, enabled) {
+        (StoreDatastore::Sqlite { .. }, true) => vec![format!(
+            "CREATE TRIGGER reject_intake_write BEFORE {event} ON {table}
+             BEGIN SELECT RAISE(ABORT, 'synthetic intake write failure'); END"
+        )],
+        (StoreDatastore::Sqlite { .. }, false) => vec!["DROP TRIGGER reject_intake_write".into()],
+        (StoreDatastore::Postgres { .. }, true) => vec![
+            "CREATE FUNCTION reject_intake_write() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN RAISE EXCEPTION 'synthetic intake write failure'; END; $$"
+                .into(),
+            format!(
+                "CREATE TRIGGER reject_intake_write BEFORE {event} ON {table}
+                 FOR EACH ROW EXECUTE FUNCTION reject_intake_write()"
+            ),
+        ],
+        (StoreDatastore::Postgres { .. }, false) => vec![
+            format!("DROP TRIGGER reject_intake_write ON {table}"),
+            "DROP FUNCTION reject_intake_write()".into(),
+        ],
+    };
+    for statement in statements {
+        SqlRuntime::execute_write(
+            &harness.datastore,
+            "fixture_reject_intake_write",
+            &statement,
+            vec![],
+        )
+        .await
+        .unwrap();
+    }
+}
+
+async fn execution_copies_one_folder_intent_before_all_dependents(harness: &Harness) {
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, EffectState, Mode, Repository, RunState,
+        worker::{Change, Next, Receipt},
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(45), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let review = approval_review_with_folders(&fixture, "shared-folder", now, true).await;
+        let approval = Approval {
+            preview_id: review.id,
+            expected_plan_version: review.plan_version,
+            expected_selection_version: review.selection_version,
+            mode: Mode::AllEligible,
+            request_id: "shared-folder".into(),
+        };
+        let libraries = vec!["library".into()];
+        fail_intake_run_checkpoint(harness, true).await;
+        assert!(
+            store
+                .seal("owner", &approval, &libraries, now)
+                .await
+                .is_err()
+        );
+        assert!(
+            store
+                .history("owner", &libraries, None, 1)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        assert!(store.next_dispatch(now).await.unwrap().is_none());
+        fail_intake_run_checkpoint(harness, false).await;
+        let mut run = store
+            .seal("owner", &approval, &libraries, now)
+            .await
+            .unwrap();
+        // Resume the approval copy in a fresh repository between pages.
+        let restarted = IntakeStore::new(harness.datastore.clone());
+        while run.state == RunState::Copying {
+            run = restarted.copy_page("owner", &run.id, now).await.unwrap();
+        }
+        assert_eq!(run.effect_count, 402);
+        let first = store.effects(&run.id, None, 0, 2).await.unwrap();
+        let folder = &first[0].intent;
+        assert!(folder.create_folder);
+        assert_eq!(folder.snapshot.before.name, "Filmes");
+        assert_eq!(folder.snapshot.folders.len(), 1);
+        assert!(!first[1].intent.create_folder);
+        let last = store.effects(&run.id, None, 401, 2).await.unwrap();
+        assert_eq!(last.len(), 1);
+        assert_eq!(last[0].intent.snapshot.before.id, "file-401");
+        store
+            .control(
+                "owner",
+                &["library".into()],
+                &Control {
+                    id: run.id.clone(),
+                    expected_version: run.version,
+                    command: Command::Start {
+                        request_id: "start-shared-folder".into(),
+                    },
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(pending.effects.len(), 1);
+        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(prepared.effects[0].state, EffectState::Prepared);
+        let mut receipt = Receipt {
+            armed_at: now,
+            parent_id: "archive".into(),
+            parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()),
+            earlier_uncertain: false,
+            after: None,
+            folder_id: Some("generated-folder".into()),
+        };
+        fail_intake_run_checkpoint(harness, true).await;
+        assert!(
+            restarted
+                .checkpoint(&prepared, Change::Arm(receipt.clone()))
+                .await
+                .is_err()
+        );
+        let after_rollback = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(after_rollback.effects[0].state, EffectState::Prepared);
+        assert!(after_rollback.effects[0].receipt.is_none());
+        fail_intake_run_checkpoint(harness, false).await;
+        assert!(
+            restarted
+                .checkpoint(&prepared, Change::Arm(receipt.clone()))
+                .await
+                .unwrap()
+        );
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(armed.effects[0].state, EffectState::Armed);
+        assert_eq!(
+            armed.effects[0].receipt.as_ref().unwrap().folder_id,
+            receipt.folder_id
+        );
+        let mut after = armed.effects[0].intent.snapshot.before.clone();
+        after.id = "generated-folder".into();
+        after.parent_id = Some("archive".into());
+        after.version = Some("1".into());
+        after.mime_type = Some("application/vnd.google-apps.folder".into());
+        receipt.after = Some(after);
+        let proof = Change::Record {
+            state: EffectState::DriveConfirmed,
+            reason: None,
+            receipt: Some(receipt),
+            next: Next::Advance(now),
+        };
+        fail_intake_run_checkpoint(harness, true).await;
+        assert!(restarted.checkpoint(&armed, proof.clone()).await.is_err());
+        let after_rollback = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(after_rollback.effects[0].state, EffectState::Armed);
+        assert!(
+            after_rollback.effects[0]
+                .receipt
+                .as_ref()
+                .unwrap()
+                .after
+                .is_none()
+        );
+        fail_intake_run_checkpoint(harness, false).await;
+        assert!(restarted.checkpoint(&after_rollback, proof).await.unwrap());
+        let ready = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(ready.effects[0].intent.snapshot.before.id, "file-1");
+        assert_eq!(ready.effects[0].created_parents, ["generated-folder"]);
+        assert_eq!(
+            ready.effects[0].intent.snapshot.folders[1].id.as_deref(),
+            Some("generated-folder")
+        );
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+        assert_eq!(fixture.gateway.files[3].parents, ["entry"]);
+        assert_eq!(fixture.gateway.files[4].version, Some(7));
+    })
+    .await
+    .expect("folder journal fixture finishes");
 }
 
 async fn execution_approval_is_exact_and_resumable(harness: &Harness) {
@@ -3250,16 +3451,8 @@ async fn execution_approval_recovery(harness: &Harness, race: bool) {
             assert_eq!(reopened.seal("owner", winner, &library_ids, later).await.unwrap().effect_count, 200);
             assert!(!worker.step(&fixture.drive).await.unwrap());
         } else {
-            // A duplicate journal key makes the next SQL insert fail on either engine.
-            SqlRuntime::execute_write(
-                &harness.datastore,
-                "fixture_intake_approval_conflict",
-                "INSERT INTO ps_intake_exec_effects
-                    (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
-                 SELECT run_id, 400, group_id, drive_id, drive_file_id, state, intent
-                 FROM ps_intake_exec_effects WHERE run_id = {} AND sequence = 1",
-                vec![text(&run.id)],
-            ).await.unwrap();
+            // The journal insert of the next page fails on either engine.
+            reject_intake_write(harness, "INSERT", "ps_intake_exec_effects", true).await;
             let mut attempt_at = later;
             for delay in [5, 10, 20, 40, 80, 160, 300, 300] {
                 fixture.set_time(attempt_at);
@@ -3273,12 +3466,7 @@ async fn execution_approval_recovery(harness: &Harness, race: bool) {
                 assert!(!worker.step(&fixture.drive).await.unwrap());
                 attempt_at = due;
             }
-            SqlRuntime::execute_write(
-                &harness.datastore,
-                "fixture_intake_approval_clear_conflict",
-                "DELETE FROM ps_intake_exec_effects WHERE run_id = {} AND sequence = 400",
-                vec![text(&run.id)],
-            ).await.unwrap();
+            reject_intake_write(harness, "INSERT", "ps_intake_exec_effects", false).await;
             let row = SqlRuntime::fetch_optional(
                 harness.datastore.read_exec(),
                 "SELECT attempts, cursor FROM ps_intake_exec_runs WHERE id = {}",
@@ -3516,6 +3704,154 @@ async fn assert_approval_pass_is_idle(
     }
 }
 
+on_both_engines_with_catalog!(archive_totals_cover_selection_and_whole_journal);
+
+async fn archive_totals_cover_selection_and_whole_journal(harness: &Harness) {
+    use scryer_application::intake::execution::{EffectState, Repository};
+    use scryer_application::intake::execution_review::ReviewRepository;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let review = ready_approval_review(&fixture, "archive-totals", now).await;
+        harness.exec(
+            "INSERT INTO ps_intake_exec_groups
+                (review_id, group_id, sequence, source_version, label, selected, has_action, blocked)
+             VALUES ({}, 'excluded', 1000, 1, 'Excluded', 1, 1, 1)",
+            vec![text(&review.id)],
+        ).await;
+        harness.exec(
+            "INSERT INTO ps_intake_exec_items (review_id, group_id, sequence, action, snapshot)
+             VALUES ({}, 'excluded', 1000, 'ARCHIVE_IDENTICAL', {})",
+            vec![text(&review.id), text(r#"{"before":{"size":999}}"#)],
+        ).await;
+        let read = |version| store.selection_totals(&review.id, version, true);
+        let empty = read(review.selection_version).await.unwrap().unwrap();
+        assert_eq!((empty.file_count, empty.total_bytes), (0, Some(0)));
+        let selected = store
+            .select("owner", &review.id, review.selection_version, Selection::AllEligible, true, now)
+            .await
+            .unwrap();
+        let totals = read(selected.selection_version).await.unwrap().unwrap();
+        assert_eq!((totals.file_count, totals.total_bytes), (401, Some(4010)));
+        assert!(read(review.selection_version).await.unwrap().is_none());
+
+        for id in ["whole-a", "whole-b", "other"] {
+            harness.exec(
+                "INSERT INTO ps_intake_exec_runs
+                    (id, owner_id, batch_id, request_id, request_body, library_ids, binding, state, created_at)
+                 VALUES ({}, 'owner', 'batch', {}, '', '[]', '', 'DONE', {})",
+                vec![text(id), text(id), store.time(now)],
+            ).await;
+        }
+        for (id, sequence, file, state, size) in [
+            ("whole-a", 1, "a", "DRIVE_CONFIRMED", Some(3_000_000_000_i64)),
+            ("whole-a", 2, "b", "PENDING", Some(5)),
+            ("whole-a", 3, ":folder:parent", "DRIVE_CONFIRMED", None),
+            ("whole-b", 1, "c", "SKIPPED", None),
+            ("other", 1, "d", "DIVERGED", Some(100)),
+        ] {
+            harness.exec(
+                "INSERT INTO ps_intake_exec_effects
+                    (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
+                 VALUES ({}, {}, 'group', 'drive', {}, {}, {})",
+                vec![text(id), SqlArg::I64(sequence), text(file), text(state),
+                    text(serde_json::json!({ "snapshot": { "before": { "size": size } } }).to_string())],
+            ).await;
+        }
+        let results = store.progress(&["whole-a", "whole-b"], true).await.unwrap();
+        assert_eq!(results.len(), 2);
+        let first = &results["whole-a"];
+        assert_eq!(first.counts, [(EffectState::DriveConfirmed, 2), (EffectState::Pending, 1)]);
+        assert_eq!(first.total_bytes, Some(3_000_000_005));
+        assert_eq!(first.confirmed_bytes, Some(3_000_000_000));
+        let second = &results["whole-b"];
+        assert_eq!(second.counts, [(EffectState::Skipped, 1)]);
+        assert_eq!(second.total_bytes, None);
+        let counts_only = store.progress(&["whole-a"], false).await.unwrap();
+        assert_eq!(counts_only["whole-a"].counts, first.counts);
+        assert_eq!(counts_only["whole-a"].total_bytes, None);
+        assert_eq!(counts_only["whole-a"].confirmed_bytes, None);
+        harness.exec(
+            "UPDATE ps_intake_exec_runs SET undo_expired = 1 WHERE id = 'whole-a'",
+            vec![],
+        ).await;
+        assert!(!store.progress(&["whole-a"], false).await.unwrap().contains_key("whole-a"));
+
+        explain_archive_totals(&harness.datastore, &review.id).await;
+    })
+    .await
+    .expect("archive totals fixture finishes");
+}
+
+async fn explain_archive_totals(datastore: &StoreDatastore, review_id: &str) {
+    use super::super::{archive_scope, execution, execution_review};
+
+    let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
+        let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
+        for setting in [
+            "SET LOCAL enable_seqscan = off",
+            "SET LOCAL enable_bitmapscan = off",
+            "SET LOCAL enable_sort = off",
+        ] {
+            SqlRuntime::execute(SqlExec::Tx(&mut tx), setting, &[])
+                .await
+                .unwrap();
+        }
+        Some(tx)
+    } else {
+        None
+    };
+    let postgres = tx.is_some();
+    for (sql, args, indexes) in [
+        (
+            execution_review::selection_totals_sql(postgres, true),
+            vec![text(review_id), SqlArg::I64(2)],
+            &[
+                "ps_intake_exec_groups_selection",
+                "ps_intake_exec_items_archive_selection",
+            ][..],
+        ),
+        (
+            execution::progress_sql(postgres, 2, true),
+            vec![text("whole-a"), text("whole-b")],
+            &["ps_intake_exec_effects_work"][..],
+        ),
+        (
+            archive_scope::binding_summary_sql(postgres),
+            vec![
+                text("scope"),
+                text("account"),
+                SqlArg::I64(1),
+                text("drive"),
+            ],
+            &["ps_intake_library_drive_bindings", "media_files"][..],
+        ),
+    ] {
+        let (exec, prefix, column) = if let Some(tx) = tx.as_mut() {
+            (SqlExec::Tx(tx), "EXPLAIN", "QUERY PLAN")
+        } else {
+            (datastore.read_exec(), "EXPLAIN QUERY PLAN", "detail")
+        };
+        let plan = SqlRuntime::fetch_all(exec, &format!("{prefix} {sql}"), &args)
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text(column).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        for index in indexes {
+            assert!(plan.contains(index), "{index}\n{plan}");
+        }
+        assert!(!plan.contains("SCAN ps_intake_exec_effects"), "{plan}");
+        assert!(
+            !plan.contains("Seq Scan on ps_intake_exec_effects"),
+            "{plan}"
+        );
+    }
+}
+
 async fn explain_execution_journal(datastore: &StoreDatastore) {
     let mut tx = if let StoreDatastore::Postgres { pool } = datastore {
         let mut tx = SqlTx::Postgres(pool.begin().await.unwrap());
@@ -3546,6 +3882,12 @@ async fn explain_execution_journal(datastore: &StoreDatastore) {
         ("runs_inverse", "SELECT id FROM ps_intake_exec_runs WHERE parent_run_id = 'run' AND state = 'APPROVED' ORDER BY id"),
         ("runs_batch", "SELECT id FROM ps_intake_exec_runs WHERE batch_id = 'batch' AND state = 'APPROVED' ORDER BY id"),
         ("effects_work", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND state = 'PENDING' ORDER BY sequence"),
+        ("effects_work", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND state = 'SKIPPED' LIMIT 1"),
+        ("undo_group_page", "SELECT sequence FROM ps_intake_exec_effects
+            WHERE run_id = 'run' AND group_id = 'group' AND sequence < 200
+                AND original_sequence IS NULL AND substr(drive_file_id, 1, 8) <> ':folder:'
+                AND state IN ('DRIVE_CONFIRMED', 'ARMED', 'SENT_UNPROVED', 'DIVERGED')
+            ORDER BY sequence DESC LIMIT 20"),
         ("effects_group", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND group_id = 'group'
             AND sequence > 0 ORDER BY sequence LIMIT 50"),
         ("effects_file", "SELECT run_id, sequence FROM ps_intake_exec_effects WHERE drive_id = 'drive' AND drive_file_id = 'file'
@@ -3564,4 +3906,950 @@ async fn explain_execution_journal(datastore: &StoreDatastore) {
             .await.unwrap().iter().map(|row| row.text(column).unwrap()).collect::<Vec<_>>().join("\n");
         assert!(plan.contains(&format!("ps_intake_exec_{index}")), "{index}\n{plan}");
     }
+}
+
+on_both_engines_with_catalog!(execution_start_is_explicit_and_idempotent);
+
+on_both_engines_with_catalog!(
+    archive_scope_requires_all_roots_and_invalidates_approved_reviews,
+    archive_discard_path_expires_reviews_and_rejects_stale_writes,
+);
+
+async fn archive_discard_path_expires_reviews_and_rejects_stale_writes(harness: &Harness) {
+    use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
+    use scryer_application::intake::execution_review::ReviewRepository;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let connection = store.archive_drive("drive").await.unwrap();
+        assert_eq!(connection.discard.path, "Downloads/Descartados");
+        assert_eq!(connection.discard.version, 1);
+        for root in store.binding_page(&connection, "", 100).await.unwrap() {
+            store
+                .save_library_drive_binding(
+                    connection.clone(),
+                    root,
+                    LibraryDriveProof::OutsideDrive,
+                )
+                .await
+                .unwrap();
+        }
+        let batch = execution_review_plan(store, "discard-version", &[], true, "drive").await;
+        let review = fixture.start(&batch, "discard-version-review", now).await;
+        let context = ReviewRepository::get(store, "owner", &review.id, now)
+            .await
+            .unwrap()
+            .context
+            .unwrap();
+        let scope = context.archive_scope.clone().unwrap();
+        assert!(scope.complete);
+        assert!(store.binding_current(&context).await.unwrap());
+
+        let updated = store
+            .save_discard_path(
+                connection.clone(),
+                scope.clone(),
+                vec![],
+                "Downloads/Rejected".into(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(updated.version, 2);
+        assert!(!store.binding_current(&context).await.unwrap());
+        let stale = store
+            .save_discard_path(connection, scope, vec![], "Downloads/Overwritten".into())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            stale.validation_reason(),
+            Some(refusal::EXEC_VERSION_CHANGED)
+        );
+        assert_eq!(store.archive_drive("drive").await.unwrap().discard, updated);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+    })
+    .await
+    .expect("discard path version fixture finishes");
+}
+
+async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harness: &Harness) {
+    use scryer_application::intake::archive_scope::{
+        ArchiveRepository, LibraryDriveProof, ProvenFolder,
+    };
+    use scryer_application::intake::execution::{Approval, Mode, Repository, RunState};
+    use scryer_application::intake::execution_review::ReviewRepository;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let insert_root = |id: &'static str, path: &'static str| async move {
+            SqlRuntime::execute_write(
+                &harness.datastore,
+                "test_insert_intake_archive_root",
+                "INSERT INTO library_roots
+                    (id, library_id, path, normalized_path, is_default, created_at, updated_at)
+                 VALUES ({}, 'movie_default_library', {}, {}, {}, {}, {})",
+                vec![
+                    text(id),
+                    text(path),
+                    text(path),
+                    SqlArg::Bool(false),
+                    store.time(now),
+                    store.time(now),
+                ],
+            )
+            .await
+            .unwrap();
+        };
+        let connection = store.archive_drive("drive").await.unwrap();
+        for seeded in store.binding_page(&connection, "", 100).await.unwrap() {
+            store
+                .save_library_drive_binding(
+                    connection.clone(),
+                    seeded,
+                    LibraryDriveProof::OutsideDrive,
+                )
+                .await
+                .unwrap();
+        }
+        insert_root("scope-root-a", "/fixtures/scope").await;
+        let root = store
+            .library_drive_binding(&connection, "scope-root-a")
+            .await
+            .unwrap();
+        assert_eq!((root.version, root.verified), (0, false));
+        let initial = store.binding_summary(&connection).await.unwrap();
+        assert_eq!(initial.pending, 1);
+        assert_eq!(initial.total, initial.ready + 1);
+
+        let missing = ready_approval_review(&fixture, "missing-library-binding", now).await;
+        let missing = ReviewRepository::get(store, "owner", &missing.id, now)
+            .await
+            .unwrap();
+        assert!(
+            !missing
+                .context
+                .as_ref()
+                .unwrap()
+                .archive_scope
+                .as_ref()
+                .unwrap()
+                .complete
+        );
+
+        let saved = store
+            .save_library_drive_binding(
+                connection.clone(),
+                root.clone(),
+                LibraryDriveProof::OutsideDrive,
+            )
+            .await
+            .unwrap();
+        assert_eq!((saved.version, saved.verified), (1, true));
+        assert_eq!(saved.matched_sample_count, Some(0));
+        let summary = store.binding_summary(&connection).await.unwrap();
+        assert_eq!(
+            (summary.total, summary.ready, summary.pending),
+            (initial.total, initial.total, 0)
+        );
+        insert_root("scope-proof", "/fixtures/proof-count").await;
+        let proof_root = store
+            .library_drive_binding(&connection, "scope-proof")
+            .await
+            .unwrap();
+        let proved = store
+            .save_library_drive_binding(
+                connection.clone(),
+                proof_root,
+                LibraryDriveProof::Folder(ProvenFolder {
+                    id: "proof-folder".into(),
+                    ancestry: "fixture-ancestry".into(),
+                    sparse_count: None,
+                    matched_sample_count: Some(2),
+                }),
+            )
+            .await
+            .unwrap();
+        assert_eq!(proved.matched_sample_count, Some(2));
+        let reread = store
+            .library_drive_binding(&connection, "scope-proof")
+            .await
+            .unwrap();
+        assert_eq!(reread.matched_sample_count, Some(2));
+        harness
+            .exec("DELETE FROM library_roots WHERE id = 'scope-proof'", vec![])
+            .await;
+        let conflict = store
+            .save_library_drive_binding(connection.clone(), root, LibraryDriveProof::OutsideDrive)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            conflict.validation_reason(),
+            Some(refusal::EXEC_VERSION_CHANGED)
+        );
+        assert!(
+            !store
+                .binding_current(&missing.context.unwrap())
+                .await
+                .unwrap()
+        );
+
+        let review = ready_approval_review(&fixture, "proved-library-binding", now).await;
+        let mut execution = store
+            .seal(
+                "owner",
+                &Approval {
+                    preview_id: review.id,
+                    expected_plan_version: review.plan_version,
+                    expected_selection_version: review.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "approve-with-scope".into(),
+                },
+                &["library".into()],
+                now,
+            )
+            .await
+            .unwrap();
+        while execution.state == RunState::Copying {
+            execution = store.copy_page("owner", &execution.id, now).await.unwrap();
+        }
+        assert_eq!(execution.state, RunState::Approved);
+        let approved =
+            ReviewRepository::get(store, "owner", execution.review_id.as_ref().unwrap(), now)
+                .await
+                .unwrap()
+                .context
+                .unwrap();
+        assert!(approved.archive_scope.as_ref().unwrap().complete);
+        assert!(store.binding_current(&approved).await.unwrap());
+        insert_root("scope-root-b", "/fixtures/second").await;
+        assert!(!store.binding_current(&approved).await.unwrap());
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+
+        let page = store
+            .binding_page(&connection, "scope-root-a", 1)
+            .await
+            .unwrap();
+        assert_eq!(page[0].root_id, "scope-root-b");
+        assert_eq!((page[0].version, page[0].verified), (0, false));
+        assert_eq!(
+            store
+                .library_drive_binding(&connection, "scope-root-a")
+                .await
+                .unwrap(),
+            saved
+        );
+    })
+    .await
+    .expect("archive scope fixture finishes");
+}
+
+async fn execution_start_is_explicit_and_idempotent(harness: &Harness) {
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, Mode, Repository, RunState,
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let review = ready_approval_review(&fixture, "explicit-start", now).await;
+        let libraries = vec!["library".to_owned()];
+        let mut run = store
+            .seal(
+                "owner",
+                &Approval {
+                    preview_id: review.id,
+                    expected_plan_version: review.plan_version,
+                    expected_selection_version: review.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "seal-explicit-start".into(),
+                },
+                &libraries,
+                now,
+            )
+            .await
+            .unwrap();
+        while run.state == RunState::Copying {
+            run = store.copy_page("owner", &run.id, now).await.unwrap();
+        }
+        assert_eq!(run.state, RunState::Approved);
+        assert!(store.next_dispatch(now).await.unwrap().is_none());
+
+        let start = Control {
+            id: run.id.clone(),
+            expected_version: run.version,
+            command: Command::Start {
+                request_id: "start-once".into(),
+            },
+        };
+        let (left, right) = tokio::join!(
+            store.control("owner", &libraries, &start, now),
+            store.control("owner", &libraries, &start, now),
+        );
+        let left = left.unwrap();
+        let right = right.unwrap();
+        assert_eq!(left.id, right.id);
+        assert_eq!(left.state, RunState::Queued);
+        assert_eq!(left.version, right.version);
+        assert_eq!(left.version, run.version + 1);
+        assert_eq!(left.effect_count, run.effect_count);
+        let work = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(work.cursor, 0);
+        assert_eq!(work.effects[0].sequence, 1);
+        assert_eq!(
+            work.effects[0].state,
+            scryer_application::intake::execution::EffectState::Pending
+        );
+
+        let pause = Control {
+            id: run.id.clone(),
+            expected_version: left.version,
+            command: Command::Pause,
+        };
+        let paused = store
+            .control("owner", &libraries, &pause, now)
+            .await
+            .unwrap();
+        assert_eq!(paused.state, RunState::Paused);
+        assert!(store.next_dispatch(now).await.unwrap().is_none());
+        assert_eq!(
+            store
+                .control("owner", &libraries, &start, now)
+                .await
+                .unwrap()
+                .state,
+            RunState::Paused,
+        );
+        assert_eq!(
+            store
+                .control("owner", &libraries, &pause, now)
+                .await
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::EXEC_VERSION_CHANGED),
+        );
+    })
+    .await
+    .expect("execution control fixture finishes");
+}
+
+on_both_engines_with_catalog!(execution_arm_survives_restart_and_keeps_file_claims);
+
+on_both_engines_with_catalog!(archive_catalog_uses_dispersed_titles_and_exact_suffixes);
+
+async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harness) {
+    use scryer_application::intake::archive_scope::{
+        ArchiveRepository, CatalogSample, LibraryDriveProof, ProvenFolder,
+    };
+    use scryer_application::intake::execution::{Approval, Mode, Repository};
+    use scryer_application::intake::execution_review::Proof;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let at = *fixture.clock.0.lock().unwrap();
+        harness.exec(
+            "INSERT INTO library_roots (id, library_id, path, normalized_path, is_default, created_at, updated_at)
+             VALUES ('sample-root', 'movie_default_library', '/fixtures/sample', '/fixtures/sample', {}, {}, {})",
+            vec![SqlArg::Bool(false), store.time(at), store.time(at)],
+        ).await;
+        for title in ["A", "M", "Z"] {
+            harness.exec(
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 VALUES ({}, 'movie_default_library', 'sample-root', {}, 'movie', {})",
+                vec![text(title), text(title), store.time(at)],
+            ).await;
+        }
+        let drive = store.archive_drive("drive").await.unwrap();
+        let root = store.library_drive_binding(&drive, "sample-root").await.unwrap();
+        let proof = |count| LibraryDriveProof::Folder(ProvenFolder {
+            id: "protected-folder".into(), ancestry: "fixture-ancestry".into(),
+            sparse_count: Some(count),
+            matched_sample_count: None,
+        });
+        let empty = store.save_library_drive_binding(drive.clone(), root, proof(0)).await.unwrap();
+        assert!(empty.verified);
+        assert_eq!(empty.sparse_count, Some(0));
+        let empty = store.save_library_drive_binding(drive.clone(), empty, LibraryDriveProof::EmptyOutsideDrive).await.unwrap();
+        assert!(empty.verified);
+        assert_eq!(empty.folder_id, None);
+        assert_eq!(empty.sparse_count, Some(0));
+        harness.exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('a-00', 'A', '/fixtures/sample/A/00.mkv', 10, {})",
+            vec![store.time(at)],
+        ).await;
+        let stale = store.library_drive_binding(&drive, "sample-root").await.unwrap();
+        assert!(!stale.verified);
+        let summary = store.binding_summary(&drive).await.unwrap();
+        assert_eq!(summary.ready, 0);
+        let singleton = store.save_library_drive_binding(drive.clone(), stale, proof(1)).await.unwrap();
+        assert_eq!(singleton.sparse_count, Some(1));
+        assert!(singleton.verified);
+        let wrong_file = LibraryDriveProof::SingleFileOutsideDrive(CatalogSample {
+            path: "A/wrong.mkv".into(), size: 10,
+        });
+        let refused = store.save_library_drive_binding(drive.clone(), singleton.clone(), wrong_file).await.unwrap_err();
+        assert_eq!(refused.validation_reason(), Some(refusal::EXEC_REVIEW_STALE));
+        let single_file = LibraryDriveProof::SingleFileOutsideDrive(CatalogSample {
+            path: "A/00.mkv".into(), size: 10,
+        });
+        let singleton = store.save_library_drive_binding(drive.clone(), singleton, single_file).await.unwrap();
+        assert!(singleton.verified);
+        assert_eq!(singleton.folder_id, None);
+        assert_eq!(singleton.sparse_count, Some(1));
+        let mut paths = (1..=24).map(|n| ("A", format!("A/{n:02}.mkv"))).collect::<Vec<_>>();
+        paths.extend([("M", "M/Middle.mkv".into()), ("Z", "Z/Last.mkv".into())]);
+        let (values, args): (Vec<_>, Vec<_>) = paths.iter().enumerate().map(|(n, (title, path))| {
+            ("({}, {}, {}, 10, {})", [
+                text(format!("catalog-sample-{n}")), text(*title),
+                text(format!("/fixtures/sample/{path}")), store.time(at),
+            ])
+        }).unzip();
+        harness.exec(
+            &format!("INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                VALUES {}", values.join(", ")),
+            args.into_iter().flatten().collect(),
+        ).await;
+        let root = store.library_drive_binding(&drive, "sample-root").await.unwrap();
+        assert!(!root.verified);
+        assert_eq!(root.sparse_count, Some(1));
+        let review = ready_approval_review(&fixture, "sparse-binding-stale", at).await;
+        let blocked = store.seal("owner", &Approval {
+            preview_id: review.id, expected_plan_version: review.plan_version,
+            expected_selection_version: review.selection_version, mode: Mode::AllEligible,
+            request_id: "sparse-binding-stale".into(),
+        }, &["library".into()], at).await.unwrap_err();
+        assert_eq!(blocked.validation_reason(), Some(refusal::EXEC_ROOT_BINDING_REQUIRED));
+
+        let sample = store.binding_sample(&root).await.unwrap();
+        assert_eq!(
+            sample.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(),
+            ["A/00.mkv", "M/Middle.mkv", "Z/Last.mkv"],
+        );
+        let mut source = Proof {
+            id: "source".into(), name: "Middle.mkv".into(), path: "Copy/M/Middle.mkv".into(),
+            parent_id: None, mime_type: None, version: None, md5: None, size: Some(10),
+        };
+        let wrong_size = Proof { size: Some(11), ..source.clone() };
+        let matches = store.catalog_path_matches("drive", &[(1, &source), (2, &wrong_size)]).await.unwrap();
+        assert_eq!(matches[&1][0].relative_path, "M/Middle.mkv");
+        assert!(!matches.contains_key(&2));
+        source.path = "Copy/Am/Middle.mkv".into();
+        assert!(store.catalog_path_matches("drive", &[(3, &source)]).await.unwrap().is_empty());
+
+        harness.exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('nfd', 'M', {}, 10, {}), ('nfc', 'M', {}, 10, {})",
+            vec![
+                text("/fixtures/sample/E\u{301}te\u{301}/Re\u{301}sume\u{301}.mkv"), store.time(at),
+                text("/fixtures/sample/Été/Résumé.mkv"), store.time(at),
+            ],
+        ).await;
+        source.path = "Copy/Été/Résumé.mkv".into();
+        let matches = store.catalog_path_matches("drive", &[(4, &source)]).await.unwrap();
+        assert_eq!(matches[&4].len(), 2);
+        for path in ["Été/Résumé.mkv", "E\u{301}te\u{301}/Re\u{301}sume\u{301}.mkv"] {
+            assert!(matches[&4].iter().any(|entry| entry.relative_path == path));
+        }
+    }).await.expect("catalog sample fixture finishes");
+}
+
+on_both_engines_with_catalog!(execution_undo_reverses_proved_effects_once);
+
+async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
+    use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, EffectState, Mode, Repository, RunState,
+        undo::{UndoRequest, UndoScope},
+        worker::{Change, Next, Receipt},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(45), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let libraries = vec!["library".into()];
+        let connection = store.archive_drive("drive").await.unwrap();
+        for root in store.binding_page(&connection, "", 100).await.unwrap() {
+            store.save_library_drive_binding(connection.clone(), root, LibraryDriveProof::OutsideDrive).await.unwrap();
+        }
+        let scope_before_rename = store.archive_scope(&connection).await.unwrap();
+        assert!(scope_before_rename.complete);
+        let review = ready_approval_review(&fixture, "undo", now).await;
+        let mut run = store.seal("owner", &Approval {
+            preview_id: review.id, expected_plan_version: review.plan_version,
+            expected_selection_version: review.selection_version, mode: Mode::AllEligible,
+            request_id: "approve-undo-fixture".into(),
+        }, &libraries, now).await.unwrap();
+        while run.state == RunState::Copying {
+            run = store.copy_page("owner", &run.id, now).await.unwrap();
+        }
+        store.control("owner", &libraries, &Control {
+            id: run.id.clone(), expected_version: run.version,
+            command: Command::Start { request_id: "start-undo-fixture".into() },
+        }, now).await.unwrap();
+        SqlRuntime::execute_write(&harness.datastore, "fixture_undo_second_group",
+            "UPDATE ps_intake_exec_effects SET group_id = {} WHERE run_id = {} AND sequence IN (3, 4)",
+            vec![text("uncertain-group"), text(&run.id)],
+        ).await.unwrap();
+        for _ in 0..3 {
+            let pending = store.next_dispatch(now).await.unwrap().unwrap();
+            assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+            let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+            let mut receipt = Receipt {
+                armed_at: now, parent_id: "archive".into(), parent_name: "Descartados".into(),
+                parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
+                after: None, folder_id: None,
+            };
+            assert!(store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+            let armed = store.next_dispatch(now).await.unwrap().unwrap();
+            let mut after = armed.effects[0].intent.snapshot.before.clone();
+            after.parent_id = Some("archive".into());
+            after.path = armed.effects[0].intent.snapshot.destination_path.clone().unwrap();
+            after.version = Some("8".into());
+            receipt.after = Some(after);
+            assert!(store.checkpoint(&armed, Change::Record {
+                state: EffectState::DriveConfirmed, reason: None, receipt: Some(receipt),
+                next: Next::Advance(now),
+            }).await.unwrap());
+        }
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        let receipt = Receipt { armed_at: now, parent_id: "archive".into(), parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()), earlier_uncertain: false, after: None, folder_id: None };
+        assert!(store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(store.checkpoint(&armed, Change::Record {
+            state: EffectState::SentUnproved, reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
+            receipt: Some(receipt), next: Next::Pause,
+        }).await.unwrap());
+        let paused = store.get("owner", &run.id).await.unwrap();
+        let scope = UndoScope { run_id: run.id.clone(), group_id: Some("group".into()) };
+        let preview = store.undo_page("owner", &scope, i64::MAX, 1).await.unwrap();
+        assert_eq!(preview.items.len(), 1);
+        assert_eq!(preview.items[0].sequence, 2);
+        assert_eq!(preview.items[0].reason, None);
+        let scope = UndoScope { run_id: run.id.clone(), group_id: None };
+        let preview = store.undo_page("owner", &scope, i64::MAX, 4).await.unwrap();
+        assert_eq!(preview.items[0].sequence, 4);
+        assert_eq!(preview.items[1].sequence, 3);
+        assert!(preview.items[..2].iter().all(|item| item.reason.as_deref() == Some(refusal::UNDO_GROUP_UNCERTAIN)));
+        let request = UndoRequest { scope, expected_version: paused.version, request_id: "undo-once".into() };
+        // Renaming a library reinserts the same roots with fresh timestamps.
+        SqlRuntime::execute_write(&harness.datastore, "rename_fixture_library",
+            "UPDATE library_roots SET created_at = {}, updated_at = {}",
+            vec![store.time(now + chrono::TimeDelta::seconds(1)), store.time(now + chrono::TimeDelta::seconds(1))],
+        ).await.unwrap();
+        assert_eq!(store.archive_scope(&connection).await.unwrap(), scope_before_rename);
+
+        SqlRuntime::execute_write(&harness.datastore, "rotate_fixture_credential",
+            "UPDATE ps_drive_accounts SET credential_revision = 2 WHERE id = 'catalogue-account'",
+            vec![],
+        ).await.unwrap();
+        SqlRuntime::execute_write(&harness.datastore, "enable_fixture_write",
+            "INSERT INTO ps_drive_write_access
+                (account_id, revision, credential_revision, enabled_by, enabled_at)
+             VALUES ('catalogue-account', 2, 2, 'owner', {})",
+            vec![store.time(now)],
+        ).await.unwrap();
+        let renewed = store.archive_drive("drive").await.unwrap();
+        for root in store.binding_page(&renewed, "", 100).await.unwrap() {
+            store.save_library_drive_binding(renewed.clone(), root, LibraryDriveProof::OutsideDrive).await.unwrap();
+        }
+        let current_scope = store.archive_scope(&renewed).await.unwrap();
+        let entries = store.profile_entry_ids("drive").await.unwrap();
+        let new_discard = store.save_discard_path(
+            renewed, current_scope, entries, "Downloads/Rejected".into(),
+        ).await.unwrap();
+
+        // Reconnecting another Google user can retain the same local account ID.
+        SqlRuntime::execute_write(&harness.datastore, "replace_fixture_google_user",
+            "UPDATE ps_drive_accounts SET key_id = 'different-user' WHERE id = 'catalogue-account'",
+            vec![],
+        ).await.unwrap();
+        assert_eq!(store.confirm_undo("owner", &libraries, &request, now).await.unwrap_err()
+            .validation_reason(), Some(refusal::EXEC_REVIEW_STALE));
+        SqlRuntime::execute_write(&harness.datastore, "restore_fixture_google_user",
+            "UPDATE ps_drive_accounts SET key_id = 'fixture' WHERE id = 'catalogue-account'",
+            vec![],
+        ).await.unwrap();
+
+        let abandoned = store.confirm_undo("owner", &libraries, &UndoRequest {
+            request_id: "undo-diverged".into(), ..request.clone()
+        }, now).await.unwrap();
+        let abandoned = store.copy_page("owner", &abandoned.id, now).await.unwrap();
+        assert_eq!(store.control("owner", &libraries, &Control {
+            id: abandoned.id.clone(), expected_version: abandoned.version,
+            command: Command::CloseDiverged,
+        }, now).await.unwrap_err().validation_reason(), Some(refusal::EXEC_STATE));
+        let head = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(head.id, abandoned.id);
+        assert!(store.checkpoint(&head, Change::Prepare).await.unwrap());
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        let receipt = Receipt {
+            armed_at: now, parent_id: "entry".into(), parent_name: "Incoming".into(),
+            parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
+            after: None, folder_id: None,
+        };
+        assert!(store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(store.checkpoint(&armed, Change::Record {
+            state: EffectState::Diverged, reason: Some(refusal::EXEC_EFFECT_DIVERGED),
+            receipt: Some(receipt), next: Next::Pause,
+        }).await.unwrap());
+        let diverged = store.get("owner", &abandoned.id).await.unwrap();
+        let closed = store.control("owner", &libraries, &Control {
+            id: diverged.id.clone(), expected_version: diverged.version,
+            command: Command::CloseDiverged,
+        }, now).await.unwrap();
+        assert!(closed.state.is_closed());
+        let preserved = store.effects(&closed.id, None, 0, 1).await.unwrap().remove(0);
+        assert_eq!(preserved.state, EffectState::Diverged);
+        assert_eq!(preserved.receipt.unwrap().parent_id, "entry");
+        // The next inverse will have to reserve the same file and names.
+        let original = store.get("owner", &run.id).await.unwrap();
+        let request = UndoRequest { expected_version: original.version, ..request };
+        let (first, duplicate) = tokio::join!(
+            store.confirm_undo("owner", &libraries, &request, now),
+            store.confirm_undo("owner", &libraries, &request, now),
+        );
+        let first = first.unwrap();
+        assert_eq!(first.id, duplicate.unwrap().id);
+        let locked = store.get("owner", &run.id).await.unwrap();
+        assert_eq!(store.control("owner", &libraries, &Control {
+            id: run.id.clone(), expected_version: locked.version, command: Command::Cancel,
+        }, now).await.unwrap_err().validation_reason(), Some(refusal::UNDO_ALREADY_PENDING));
+        let restarted = IntakeStore::new(harness.datastore.clone());
+        let queued = restarted.copy_page("owner", &first.id, now).await.unwrap();
+        assert_eq!(queued.state, RunState::Queued);
+        let work = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(work.id, queued.id);
+        assert_eq!(work.binding.credential_revision, 2);
+        assert_eq!(work.binding.write_revision, Some(2));
+        assert_eq!(work.binding.undo_discard.as_deref(), Some("Downloads/Descartados"));
+        let current = work.binding.context.unwrap();
+        assert!(scryer_application::intake::execution_review::ReviewRepository::binding_current(store, &current).await.unwrap());
+        assert_eq!(current.archive_scope.unwrap().discard, new_discard);
+        let effects = restarted.effects(&queued.id, None, 0, 3).await.unwrap();
+        assert_eq!(effects.len(), 2);
+        assert_eq!(effects[0].original_sequence, Some(2));
+        assert_eq!(effects[1].original_sequence, Some(1));
+        assert_eq!(effects[0].intent.snapshot.before.version.as_deref(), Some("8"));
+        assert_eq!(effects[0].intent.undo_destination.as_ref().unwrap().parent_id.as_deref(), Some("entry"));
+        for expected in [2, 1] {
+            let pending = restarted.next_dispatch(now).await.unwrap().unwrap();
+            assert_eq!(pending.effects[0].original_sequence, Some(expected));
+            assert!(restarted.checkpoint(&pending, Change::Prepare).await.unwrap());
+            let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
+            let mut receipt = Receipt {
+                armed_at: now, parent_id: "entry".into(), parent_name: "Incoming".into(),
+                parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
+                after: None, folder_id: None,
+            };
+            assert!(restarted.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+            // A restart after arming the inverse must still have its original
+            // sequence, and the original marker only appears with proof.
+            let armed = store.next_dispatch(now).await.unwrap().unwrap();
+            assert_eq!(armed.effects[0].state, EffectState::Armed);
+            assert_eq!(armed.effects[0].original_sequence, Some(expected));
+            let before_commit = store.effects(&run.id, None, expected - 1, 1).await.unwrap();
+            assert!(before_commit[0].undone_by_run_id.is_none());
+            let mut after = armed.effects[0].intent.undo_destination.clone().unwrap();
+            after.version = Some("9".into());
+            receipt.after = Some(after);
+            let proved = Change::Record { state: EffectState::DriveConfirmed, reason: None,
+                receipt: Some(receipt), next: Next::Advance(now) };
+            if expected == 2 {
+                fail_intake_run_checkpoint(harness, true).await;
+                assert!(store.checkpoint(&armed, proved.clone()).await.is_err());
+                let rolled_back = restarted.next_dispatch(now).await.unwrap().unwrap();
+                assert_eq!(rolled_back.effects[0].state, EffectState::Armed);
+                let unlinked = restarted.effects(&run.id, None, expected - 1, 1).await.unwrap();
+                assert!(unlinked[0].undone_by_run_id.is_none());
+                fail_intake_run_checkpoint(harness, false).await;
+            }
+            assert!(store.checkpoint(&armed, proved.clone()).await.unwrap());
+            assert!(!restarted.checkpoint(&armed, proved).await.unwrap());
+            let after_commit = restarted.effects(&run.id, None, expected - 1, 1).await.unwrap();
+            assert_eq!(after_commit[0].undone_by_run_id.as_deref(), Some(queued.id.as_str()));
+        }
+        let exhausted = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(exhausted.effects.is_empty());
+        assert!(store.checkpoint(&exhausted, Change::Close(now)).await.unwrap());
+        let same = store.confirm_undo("owner", &libraries, &request, now).await.unwrap();
+        assert_eq!(same.id, queued.id);
+        assert_eq!(same.state, RunState::Done);
+        let fresh = store.get("owner", &run.id).await.unwrap();
+        let second = UndoRequest { expected_version: fresh.version, request_id: "undo-again".into(), ..request };
+        assert_eq!(store.confirm_undo("owner", &libraries, &second, now).await.unwrap_err().validation_reason(),
+            Some(refusal::UNDO_NOT_AVAILABLE));
+        let untouched = store.effects(&run.id, None, 4, 1).await.unwrap();
+        assert_eq!(untouched[0].state, EffectState::Pending);
+        assert!(untouched[0].undone_by_run_id.is_none());
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+        assert_eq!(fixture.gateway.files[3].parents, ["entry"]);
+        assert_eq!(fixture.gateway.files[4].version, Some(7));
+    }).await.expect("undo journal fixture finishes");
+}
+
+on_both_engines_with_catalog!(journal_prune_expires_undo_before_removing_its_first_page);
+
+async fn journal_prune_expires_undo_before_removing_its_first_page(harness: &Harness) {
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, Mode, Repository, RunState,
+        undo::{UndoRequest, UndoScope},
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(45), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let libraries = vec!["library".into()];
+        let review = ready_approval_review(&fixture, "prune-execution", now).await;
+        let mut run = store
+            .seal(
+                "owner",
+                &Approval {
+                    preview_id: review.id,
+                    expected_plan_version: review.plan_version,
+                    expected_selection_version: review.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "approve-prune-fixture".into(),
+                },
+                &libraries,
+                now,
+            )
+            .await
+            .unwrap();
+        while run.state == RunState::Copying {
+            run = store.copy_page("owner", &run.id, now).await.unwrap();
+        }
+        assert!(run.effect_count > 200);
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_runs SET state = 'DONE', closed_at = {} WHERE id = {}",
+                vec![store.time(now), text(&run.id)],
+            )
+            .await;
+        harness.exec(
+            "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, parent_run_id, request_id,
+                request_body, library_ids, binding, state, created_at, next_run_at)
+             SELECT 'active-inverse', owner_id, batch_id, id, 'active-inverse', {},
+                library_ids, binding, 'COPYING', created_at, created_at
+             FROM ps_intake_exec_runs WHERE id = {}",
+            vec![text("{}"), text(&run.id)],
+        ).await;
+
+        let cutoff = now + chrono::TimeDelta::seconds(1);
+        assert!(!store.prune_journal_chunk(cutoff).await.unwrap());
+        store
+            .control(
+                "owner",
+                &libraries,
+                &Control {
+                    id: "active-inverse".into(),
+                    expected_version: 1,
+                    command: Command::Cancel,
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        assert!(store.prune_journal_chunk(cutoff).await.unwrap()); // Closed inverse.
+        assert!(store.prune_journal_chunk(cutoff).await.unwrap()); // First original page.
+        assert_eq!(
+            store.effects(&run.id, None, 0, 1).await.unwrap()[0].sequence,
+            201
+        );
+        let scope = UndoScope {
+            run_id: run.id.clone(),
+            group_id: None,
+        };
+        assert_eq!(
+            store
+                .undo_page("owner", &scope, i64::MAX, 1)
+                .await
+                .err()
+                .unwrap()
+                .validation_reason(),
+            Some(refusal::UNDO_EXPIRED)
+        );
+        let expired = store.get("owner", &run.id).await.unwrap();
+        assert!(expired.undo_expired);
+        assert_eq!(
+            store
+                .confirm_undo(
+                    "owner",
+                    &libraries,
+                    &UndoRequest {
+                        scope,
+                        expected_version: expired.version,
+                        request_id: "forbidden-partial-undo".into(),
+                    },
+                    now
+                )
+                .await
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::UNDO_EXPIRED)
+        );
+        while store.prune_journal_chunk(cutoff).await.unwrap() {}
+        assert!(store.get("owner", &run.id).await.is_err());
+    })
+    .await
+    .expect("journal prune fixture finishes");
+}
+
+async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness) {
+    use chrono::SubsecRound;
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, EffectState, Mode, Repository, RunState,
+        worker::{Change, Next, Receipt},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(45), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        let libraries = vec!["library".to_owned()];
+        let mut runs = Vec::new();
+        for name in ["first", "same-file", "same-survivor"] {
+            let review = ready_approval_review(&fixture, name, now).await;
+            let mut run = store.seal("owner", &Approval {
+                preview_id: review.id,
+                expected_plan_version: review.plan_version,
+                expected_selection_version: review.selection_version,
+                mode: Mode::AllEligible,
+                request_id: name.into(),
+            }, &libraries, now).await.unwrap();
+            while run.state == RunState::Copying {
+                run = store.copy_page("owner", &run.id, now).await.unwrap();
+            }
+            runs.push(run);
+        }
+        let start = |run: &scryer_application::intake::execution::Run| Control {
+            id: run.id.clone(),
+            expected_version: run.version,
+            command: Command::Start { request_id: "start".into() },
+        };
+        store.control("owner", &libraries, &start(&runs[0]), now).await.unwrap();
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(pending.effects[0].state, EffectState::Pending);
+        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        let restarted = IntakeStore::new(harness.datastore.clone());
+        let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(prepared.effects[0].state, EffectState::Prepared);
+        let due = now + chrono::TimeDelta::seconds(5);
+        assert!(restarted.checkpoint(&prepared, Change::Defer {
+            reason: drive::UNAVAILABLE, due,
+        }).await.unwrap());
+        let idle = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert!(idle.effects.is_empty());
+        assert_eq!(idle.due, due);
+        assert_eq!(idle.attempts, 1);
+        assert_eq!(idle.version, prepared.version + 1);
+        let prepared = restarted.next_dispatch(due).await.unwrap().unwrap();
+        assert_eq!(prepared.effects[0].state, EffectState::Prepared);
+        assert_eq!(prepared.effects[0].sequence, 1);
+        let now = due;
+        let receipt = Receipt {
+            armed_at: now,
+            parent_id: "archive".into(),
+            parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()),
+            earlier_uncertain: false,
+            after: None,
+            folder_id: None,
+        };
+        assert!(restarted.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        assert!(!store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(armed.state, RunState::Reconciling);
+        assert_eq!(armed.effects[0].state, EffectState::Armed);
+        assert!(store.checkpoint(&armed, Change::Record {
+            state: EffectState::SentUnproved,
+            reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
+            receipt: Some(receipt),
+            next: Next::Reconcile(now + chrono::TimeDelta::seconds(5)),
+        }).await.unwrap());
+
+        let mut distinct = store.effects(&runs[2].id, None, 0, 1).await.unwrap().remove(0).intent;
+        distinct.snapshot.before.id = "different-source".into();
+        distinct.snapshot.before.name = "Different source.mkv".into();
+        SqlRuntime::execute_write(&harness.datastore, "fixture_intake_distinct_source",
+            "UPDATE ps_intake_exec_effects SET intent = {}, drive_file_id = {} WHERE run_id = {} AND sequence = 1",
+            vec![serialize(&distinct).unwrap(), text("different-source"), text(&runs[2].id)],
+        ).await.unwrap();
+        for run in &runs[1..] {
+            store.control("owner", &libraries, &start(run), now).await.unwrap();
+            let contending = store.next_dispatch(now).await.unwrap().unwrap();
+            assert_eq!(contending.id, run.id);
+            assert!(!store.checkpoint(&contending, Change::Prepare).await.unwrap());
+            let held = store.get("owner", &run.id).await.unwrap();
+            assert_eq!(held.state, RunState::Paused);
+            assert_eq!(held.reason.as_deref(), Some(refusal::EXEC_ITEM_BUSY));
+        }
+        let unproved = restarted.next_dispatch(now + chrono::TimeDelta::seconds(5)).await.unwrap().unwrap();
+        assert_eq!(unproved.id, runs[0].id);
+        assert_eq!(unproved.effects[0].state, EffectState::SentUnproved);
+        let at_retry = now + chrono::TimeDelta::minutes(10);
+        fixture.set_time(at_retry);
+        let mut retry = unproved.effects[0].receipt.clone().unwrap();
+        assert!(restarted.checkpoint(&unproved, Change::Record {
+            state: EffectState::SentUnproved, reason: Some(refusal::EXEC_RETRY_READY),
+            receipt: Some(retry.clone()), next: Next::Pause,
+        }).await.unwrap());
+        assert!(restarted.next_dispatch(at_retry).await.unwrap().is_none());
+        let paused = store.get("owner", &runs[0].id).await.unwrap();
+        let current_time = *fixture.clock.0.lock().unwrap();
+        store.control("owner", &libraries, &Control {
+            id: paused.id, expected_version: paused.version, command: Command::Resume,
+        }, current_time).await.unwrap();
+        let queued = restarted.next_dispatch(at_retry).await.unwrap().unwrap();
+        assert_eq!(queued.state, RunState::Queued);
+        retry.earlier_uncertain = true;
+        retry.armed_at = at_retry - chrono::TimeDelta::seconds(1);
+        assert!(!restarted.checkpoint(&queued, Change::Arm(retry.clone())).await.unwrap());
+        retry.armed_at = at_retry;
+        assert!(restarted.checkpoint(&queued, Change::Arm(retry)).await.unwrap());
+        let armed = restarted.next_dispatch(at_retry).await.unwrap().unwrap();
+        store.control("owner", &libraries, &Control {
+            id: armed.id.clone(), expected_version: armed.version, command: Command::Cancel,
+        }, at_retry).await.unwrap();
+        let cancelling = restarted.next_dispatch(at_retry).await.unwrap().unwrap();
+        let not_applied = |at| Change::Record {
+            state: EffectState::NotApplied, reason: None,
+            receipt: cancelling.effects[0].receipt.clone(), next: Next::Cancel(at),
+        };
+        assert!(!store.checkpoint(&cancelling, not_applied(at_retry)).await.unwrap());
+        let after_wait = at_retry + chrono::TimeDelta::minutes(10);
+        assert!(store.checkpoint(&cancelling, not_applied(after_wait)).await.unwrap());
+        assert_eq!(store.get("owner", &armed.id).await.unwrap().state, RunState::Cancelled);
+        assert_eq!(store.effects(&armed.id, None, 0, 1).await.unwrap()[0].state, EffectState::NotApplied);
+        let waiting = store.get("owner", &runs[1].id).await.unwrap();
+        store.control("owner", &libraries, &Control {
+            id: waiting.id, expected_version: waiting.version, command: Command::Resume,
+        }, after_wait).await.unwrap();
+        let released = restarted.next_dispatch(after_wait).await.unwrap().unwrap();
+        assert_eq!(released.id, runs[1].id);
+        assert!(store.checkpoint(&released, Change::Prepare).await.unwrap());
+        let first = store.next_dispatch(after_wait).await.unwrap().unwrap();
+        assert!(store.checkpoint(&first, Change::Record {
+            state: EffectState::Skipped, reason: Some(refusal::EXEC_SOURCE_CHANGED),
+            receipt: None, next: Next::Advance(after_wait),
+        }).await.unwrap());
+        let advanced = store.next_dispatch(after_wait).await.unwrap().unwrap();
+        assert_eq!(advanced.id, first.id);
+        assert_eq!(advanced.effects[0].sequence, 2);
+        let skipped = store.effects(&first.id, None, 0, 1).await.unwrap().remove(0);
+        assert_eq!(skipped.state, EffectState::Skipped);
+        assert_eq!(skipped.reason.as_deref(), Some(refusal::EXEC_SOURCE_CHANGED));
+
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+        assert_eq!(fixture.gateway.files[3].parents, ["entry"]);
+        assert_eq!(fixture.gateway.files[4].version, Some(7));
+    }).await.expect("intake dispatch journal fixture finishes");
 }

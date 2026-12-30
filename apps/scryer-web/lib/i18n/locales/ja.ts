@@ -17527,7 +17527,23 @@ const ja: LocaleDictionary = {
   "intake.refusal.execSelectionIneligible": "選択できないグループがあります。",
   "intake.refusal.execCrossDrive": "保存先は別のドライブにあります。",
   "intake.refusal.execRootBindingRequired":
-    "公開するにはライブラリのルートを確認してください。",
+    "続行する前にライブラリのルートフォルダを確認してください。",
+  "intake.refusal.execBindingRootNotFound":
+    "ライブラリのルートフォルダが見つかりませんでした。",
+  "intake.refusal.execBindingTarget":
+    "フォルダを選ぶか、ライブラリのルートがこのドライブの外にあることを指定してください。",
+  "intake.refusal.execBindingSampleInsufficient":
+    "ライブラリのルートを検証するためのカタログ登録済みファイルが不足しています。",
+  "intake.refusal.execBindingSampleMixed":
+    "カタログから抽出したファイルの一部はこのドライブにありましたが、見つからないものもありました。",
+  "intake.refusal.execBindingSampleMismatch":
+    "カタログ登録済みファイルが選択した Drive フォルダ内のファイルと一致しませんでした。",
+  "intake.refusal.execBindingPresentOnDrive":
+    "このライブラリのルートにあるカタログ登録済みファイルがドライブ内に見つかりました。",
+  "intake.refusal.execDiscardPathInvalid":
+    "ゴミ箱の外にある Drive の相対パスを入力してください。",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "カスタムのゴミ箱の場所をドライブ上で確認できませんでした。",
   "intake.refusal.execDestinationMissing":
     "保存先フォルダを特定できませんでした。",
   "intake.refusal.execSurvivorUnsafe": "保持するコピーを確認できませんでした。",
@@ -17535,7 +17551,7 @@ const ja: LocaleDictionary = {
     "移動元または移動先が保護領域と重なっています。",
   "intake.refusal.execDriveRead": "ドライブの情報を確認できませんでした。",
   "intake.refusal.execEntryArchiveAncestor":
-    "取り込み元フォルダーに Downloads/Descartados が含まれています。",
+    "入力フォルダにアーカイブ領域が含まれています。",
   "intake.refusal.execCatalogSurvivorUnproved":
     "カタログ内のコピーには確認済みの Drive ファイル ID がありません。",
   "intake.refusal.execReviewFailed": "実行前レビューの準備に失敗しました。",
@@ -17550,6 +17566,49 @@ const ja: LocaleDictionary = {
     "Google ドライブはこの変更をまだ確認していません。",
   "intake.refusal.execEffectDiverged":
     "Google ドライブ上のファイルがこの実行以外で変更されました。",
+  "intake.refusal.execVersionChanged":
+    "実行内容が変更されました。更新してから再試行してください。",
+  "intake.refusal.execState": "現在の実行状態ではこの操作を行えません。",
+  "intake.refusal.execReceiptExpired":
+    "この試行の Drive への書き込み許可が期限切れです。",
+  "intake.refusal.execWriteGrantChanged":
+    "Drive への書き込み権限が変更されました。",
+  "intake.refusal.execPermissionChanged":
+    "操作者に必要なアクセス権がなくなりました。",
+  "intake.refusal.execItemBusy":
+    "保留中の操作がファイル、保持するコピー、または移動先を予約しています。",
+  "intake.refusal.execSourceChanged":
+    "移動元のファイルが承認済みの証拠と一致しなくなりました。",
+  "intake.refusal.execSurvivorUnproved":
+    "承認された保持対象のコピーを確認できませんでした。",
+  "intake.refusal.execSourceCatalogMatch":
+    "元ファイルのパスとサイズがカタログ内のファイルと一致しましたが、保持するコピーであることを確認できませんでした。",
+  "intake.refusal.execSourcePublished":
+    "移動元のファイルは公開済みのライブラリ内にあります。",
+  "intake.refusal.execRetryReady":
+    "移動元は引き続き証拠と一致しています。再試行するには確認してください。",
+  "intake.refusal.execRestored":
+    "この実行は復元されました。新しいレビューを開始してください。",
+  "intake.refusal.execPauseRequested":
+    "一時停止の前に、Drive への書き込みが行われたか確認しています。",
+  "intake.refusal.execCancelRequested":
+    "キャンセルの前に、Drive への書き込みが行われたか確認しています。",
+  "intake.refusal.undoExpired":
+    "実行ジャーナルの保持期限が切れました。この実行は元に戻せません。",
+  "intake.refusal.undoNotAvailable": "元に戻せる確認済みの移動はありません。",
+  "intake.refusal.undoEffectChanged":
+    "ファイルが移動後に記録した証拠と一致しなくなりました。",
+  "intake.refusal.undoOriginMissing":
+    "承認済みの取り込み領域で元のフォルダーを確認できませんでした。",
+  "intake.refusal.undoOriginOccupied":
+    "元のフォルダーではその名前がすでに使われています。",
+  "intake.refusal.undoGroupUncertain":
+    "このグループでは Drive への書き込みが行われたか確認する必要があります。",
+  "intake.refusal.undoAlreadyPending":
+    "この実行を元に戻す処理がすでに開始されています。",
+  "intake.refusal.undoAlreadyDone": "この移動はすでに元に戻されています。",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "Drive への書き込みを確認しましたが、別の項目に同じ名前が付いています。",
   "intake.refusal.scanFailed":
     "受け入れフォルダのスキャンを続行できませんでした。",
   "intake.refusal.globInvalid":

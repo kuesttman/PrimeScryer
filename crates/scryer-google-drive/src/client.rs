@@ -115,6 +115,16 @@ impl Environment {
             before_dispatch: None,
         }
     }
+
+    #[cfg(feature = "test-endpoints")]
+    pub(crate) fn local(token_url: String, api_base_url: String) -> Self {
+        Self {
+            token_url,
+            api_base_url,
+            clock: Arc::new(crate::runtime::EndpointClock::default()),
+            ..Self::official()
+        }
+    }
 }
 
 /// An access token. It lives only in memory and has no `Debug`.
@@ -210,12 +220,11 @@ impl DriveClient {
         token_url: String,
         api_base_url: String,
     ) -> Result<Self, DriveError> {
-        let environment = Environment {
-            token_url,
-            api_base_url,
-            ..Environment::official()
-        };
-        Self::with_environment(credential, config, environment)
+        Self::with_environment(
+            credential,
+            config,
+            Environment::local(token_url, api_base_url),
+        )
     }
 
     pub(crate) fn with_environment(
@@ -334,6 +343,20 @@ impl DriveClient {
         }
         let query = format!("'{}' in parents and trashed = false", folder.id);
         self.search_page(&query, folder.drive_id.as_deref(), page_token, page_size)
+            .await
+    }
+
+    /// Searches an entire shared drive for a literal file name, excluding trash.
+    pub async fn list_drive_name_page(
+        &self,
+        drive_id: &str,
+        name: &str,
+        page_token: Option<&str>,
+        page_size: u32,
+    ) -> Result<FolderPage, DriveError> {
+        let escaped = name.replace('\\', "\\\\").replace('\'', "\\'");
+        let query = format!("name = '{escaped}' and trashed = false");
+        self.search_page(&query, Some(drive_id), page_token, page_size)
             .await
     }
 

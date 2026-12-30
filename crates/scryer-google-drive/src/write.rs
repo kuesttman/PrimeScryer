@@ -21,6 +21,7 @@ const MIN_WRITE_INTERVAL: Duration = Duration::from_millis(250);
 const PROOF_BUDGET: Duration = Duration::from_secs(60);
 const PROOF_FIELDS: &str = "id,name,mimeType,size,md5Checksum,parents,trashed,driveId,version,\
 capabilities(canCopy,canRename,canMoveItemWithinDrive)";
+const MOVE_RECEIPT_LIFETIME: Duration = Duration::from_secs(15);
 const DESTINATION_FIELDS: &str = "id,name,mimeType,parents,trashed,driveId,\
 capabilities(canAddChildren,canListChildren)";
 const ANCESTOR_FIELDS: &str = "id,name,mimeType,parents,trashed,driveId";
@@ -257,19 +258,22 @@ enum Prepared {
     Complete(Outcome),
 }
 
-/// A move receipt backed by the proof collected at preparation time. Record
+/// A write receipt backed by the proof collected at preparation time. Record
 /// the dispatch checkpoint promptly. The receipt holds the writer's pacing
 /// lock, so do not call the same writer while holding it.
 pub struct PreparedDriveMove<'a> {
     writer: &'a DriveWriter,
     pace: tokio::sync::MutexGuard<'a, Pace>,
     request: reqwest::RequestBuilder,
+    expires_at: tokio::time::Instant,
+    create_folder: bool,
 }
 
 /// The transport's disposition of a single attempt, before a proof read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DriveMoveDispatch {
     NotSent,
+    Expired,
     Accepted,
     Rejected(DriveWriteOutcome),
     Uncertain,
@@ -291,13 +295,19 @@ impl PreparedDriveMove<'_> {
             writer,
             mut pace,
             request,
+            expires_at,
+            create_folder,
         } = self;
+        if tokio::time::Instant::now() >= expires_at {
+            return DriveMoveDispatch::Expired;
+        }
         let attempt = writer.send_prepared(request, &mut pace).await;
         if matches!(attempt, Err(Attempt::Retired)) {
             return DriveMoveDispatch::NotSent;
         }
         match writer.interpret(attempt, &mut pace) {
             Ok(Reply::Confirm) => DriveMoveDispatch::Accepted,
+            Ok(Reply::ExistingId) if create_folder => DriveMoveDispatch::Accepted,
             Ok(Reply::Uncertain | Reply::ExistingId) => DriveMoveDispatch::Uncertain,
             Err(outcome) => DriveMoveDispatch::Rejected(outcome),
         }
@@ -352,6 +362,21 @@ impl DriveWriter {
         roots: Vec<DriveWriteRoot>,
     ) -> Result<Self, DriveError> {
         Self::service_account_in(credential, roots, Environment::official())
+    }
+
+    /// Builds the restricted writer against a local Drive test fixture.
+    #[cfg(feature = "test-endpoints")]
+    pub fn for_service_account_with_endpoints(
+        credential: ServiceAccountCredential,
+        roots: Vec<DriveWriteRoot>,
+        token_url: String,
+        api_base_url: String,
+    ) -> Result<Self, DriveError> {
+        Self::service_account_in(
+            credential,
+            roots,
+            Environment::local(token_url, api_base_url),
+        )
     }
 
     pub(crate) fn service_account_in(
@@ -418,13 +443,48 @@ impl DriveWriter {
         source: &DriveWriteSnapshot,
         to: &DriveWriteDestination,
     ) -> Proof<PreparedDriveMove<'_>> {
-        let change = Change::Move(source);
+        self.prepare_dispatch(Change::Move(source), to).await
+    }
+
+    /// Allocates a Drive ID without creating a resource.
+    pub async fn generate_folder_id(&self) -> Result<String, DriveError> {
+        #[derive(serde::Deserialize)]
+        struct GeneratedIds {
+            ids: [String; 1],
+        }
+        let url = self
+            .writer
+            .url("files/generateIds", &[("count", "1"), ("space", "drive")])?;
+        let deadline = self.writer.environment.clock.now() + PROOF_BUDGET;
+        let GeneratedIds { ids: [id] } = self.writer.get_json_until(url, Some(deadline)).await?;
+        checked_id(&id)?;
+        Ok(id)
+    }
+
+    /// Prepares a single folder POST. Persist the generated ID before dispatch.
+    /// A conflict response requires the caller to prove the same ID by reading it.
+    pub async fn prepare_create_folder(
+        &self,
+        generated_id: &str,
+        to: &DriveWriteDestination,
+    ) -> Proof<PreparedDriveMove<'_>> {
+        self.prepare_dispatch(Change::Create(generated_id), to)
+            .await
+    }
+
+    async fn prepare_dispatch(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+    ) -> Proof<PreparedDriveMove<'_>> {
         let pace = self.write_turn(change, to).await?;
         match self.prepare_with_budget(change, to).await? {
             Prepared::Request(request) => Ok(PreparedDriveMove {
                 writer: self,
                 pace,
                 request,
+                expires_at: tokio::time::Instant::now() + MOVE_RECEIPT_LIFETIME,
+                create_folder: matches!(change, Change::Create(_)),
             }),
             Prepared::Complete(outcome) => Err(outcome),
         }

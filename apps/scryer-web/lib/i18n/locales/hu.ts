@@ -17567,14 +17567,30 @@ const hu: LocaleDictionary = {
     "Egyes csoportok nem jelölhetők ki.",
   "intake.refusal.execCrossDrive": "A cél egy másik Drive-on található.",
   "intake.refusal.execRootBindingRequired":
-    "A közzétételhez ellenőrizze a könyvtár gyökérmappáját.",
+    "A folytatás előtt ellenőrizd a könyvtárak gyökérmappáit.",
+  "intake.refusal.execBindingRootNotFound":
+    "A könyvtár gyökérmappája nem található.",
+  "intake.refusal.execBindingTarget":
+    "Válassz egy mappát, vagy jelöld meg, hogy a könyvtár gyökérmappája nincs ezen a meghajtón.",
+  "intake.refusal.execBindingSampleInsufficient":
+    "Túl kevés katalogizált fájl van a könyvtár gyökérmappájának ellenőrzéséhez.",
+  "intake.refusal.execBindingSampleMixed":
+    "A katalógusból vett minták egy része megtalálható ezen a Drive-on, más részük hiányzik.",
+  "intake.refusal.execBindingSampleMismatch":
+    "A katalogizált fájlok nem egyeztek a kiválasztott Drive-mappával.",
+  "intake.refusal.execBindingPresentOnDrive":
+    "A meghajtón megtalálhatók a könyvtár gyökérmappájának katalogizált fájljai.",
+  "intake.refusal.execDiscardPathInvalid":
+    "Adj meg egy relatív Drive-útvonalat a lomtáron kívül.",
+  "intake.refusal.execDiscardRecycleUnproved":
+    "Az egyéni lomtár nem található a meghajtón.",
   "intake.refusal.execDestinationMissing": "A célmappa nem található.",
   "intake.refusal.execSurvivorUnsafe": "A megmaradó másolat nincs ellenőrizve.",
   "intake.refusal.execAreaOverlap":
     "A forrás vagy a cél átfed egy védett területtel.",
   "intake.refusal.execDriveRead": "A Drive adatait nem sikerült ellenőrizni.",
   "intake.refusal.execEntryArchiveAncestor":
-    "A bemeneti mappa magában foglalja a Downloads/Descartados mappát.",
+    "A bemeneti mappa magában foglalja az archívum területét.",
   "intake.refusal.execCatalogSurvivorUnproved":
     "A katalógusbeli másolatnak nincs ellenőrzött Drive-fájlazonosítója.",
   "intake.refusal.execReviewFailed":
@@ -17589,6 +17605,50 @@ const hu: LocaleDictionary = {
     "A Google Drive még nem erősítette meg ezt a módosítást.",
   "intake.refusal.execEffectDiverged":
     "A Google Drive-on lévő fájl ezen a végrehajtáson kívül módosult.",
+  "intake.refusal.execVersionChanged":
+    "A végrehajtás megváltozott. Frissíts, és próbáld újra.",
+  "intake.refusal.execState":
+    "Ez a művelet a végrehajtás jelenlegi állapotában nem érhető el.",
+  "intake.refusal.execReceiptExpired":
+    "A Drive-írási engedély lejárt ehhez a kísérlethez.",
+  "intake.refusal.execWriteGrantChanged":
+    "A Drive írási jogosultsága megváltozott.",
+  "intake.refusal.execPermissionChanged":
+    "A kezelőnek már nincs meg a szükséges hozzáférése.",
+  "intake.refusal.execItemBusy":
+    "Egy függőben lévő művelet lefoglalja a fájlt, a megőrzött példányt vagy a célhelyet.",
+  "intake.refusal.execSourceChanged":
+    "A forrásfájl már nem egyezik a jóváhagyott bizonyítékkal.",
+  "intake.refusal.execSurvivorUnproved":
+    "A jóváhagyott megőrzendő példányt nem sikerült ellenőrizni.",
+  "intake.refusal.execSourceCatalogMatch":
+    "A forrás útvonala és mérete egyezik egy katalógusbeli fájléval, amelyről nem sikerült igazolni, hogy ez a megőrzött másolat.",
+  "intake.refusal.execSourcePublished":
+    "A forrásfájl egy közzétett médiatárban található.",
+  "intake.refusal.execRetryReady":
+    "A forrás továbbra is egyezik a bizonyítékkal. Erősítsd meg a művelet újrapróbálását.",
+  "intake.refusal.execRestored":
+    "Ez a végrehajtás visszaállításból származik. Indíts új felülvizsgálatot.",
+  "intake.refusal.execPauseRequested":
+    "A szüneteltetés egy lehetséges Drive-írás ellenőrzésére vár.",
+  "intake.refusal.execCancelRequested":
+    "A megszakítás egy lehetséges Drive-írás ellenőrzésére vár.",
+  "intake.refusal.undoExpired":
+    "A végrehajtási napló lejárt. Ez a művelet már nem vonható vissza.",
+  "intake.refusal.undoNotAvailable": "Nincs visszavonható, igazolt áthelyezés.",
+  "intake.refusal.undoEffectChanged":
+    "A fájl már nem egyezik az áthelyezés után rögzített bizonyítékkal.",
+  "intake.refusal.undoOriginMissing":
+    "Az eredeti mappát nem sikerült ellenőrizni a jóváhagyott beérkezési területen.",
+  "intake.refusal.undoOriginOccupied":
+    "Ez a név már használatban van az eredeti mappában.",
+  "intake.refusal.undoGroupUncertain":
+    "Ebben a csoportban még ellenőrizni kell egy lehetséges Drive-írást.",
+  "intake.refusal.undoAlreadyPending":
+    "Ehhez a végrehajtáshoz már tartozik nyitott visszavonás.",
+  "intake.refusal.undoAlreadyDone": "Ezt az áthelyezést már visszavonták.",
+  "intake.refusal.driveWriteAppliedNameDuplicate":
+    "A Drive-írás igazolt, de egy másik elem neve megegyezik.",
   "intake.refusal.scanFailed": "A beérkező fájlok beolvasása nem folytatható.",
   "intake.refusal.globInvalid":
     "A glob minta érvénytelen, vagy nem támogatott szintaxist használ.",
