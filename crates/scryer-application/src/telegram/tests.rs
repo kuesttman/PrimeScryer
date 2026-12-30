@@ -41,6 +41,14 @@ fn generic_and_contrary_names_still_get_a_chance_to_show_their_files() {
 }
 
 #[test]
+fn strong_words_without_any_file_stay_at_maybe() {
+    let mut input = channel("Filmes 1080p dublado");
+    assert_eq!(suggest(input).level, Maybe);
+    input.counts = Some(counts(1, 0));
+    assert_eq!(suggest(input).level, Suggested);
+}
+
+#[test]
 fn unknown_evidence_differs_from_an_unrecognized_sample() {
     let input = channel("X");
     let unknown = suggest(input);

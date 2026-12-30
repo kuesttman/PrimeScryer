@@ -336,7 +336,13 @@ pub fn suggest(channel: Channel<'_>) -> Suggestion {
         [kind] => *kind,
         _ => Mixed,
     };
+    let described = reasons.len();
     let content = sample_content(channel.sample, hint, &mut reasons);
+    // Words alone are a promise. Only files seen in the channel suggest it.
+    let has_files = channel
+        .counts
+        .is_some_and(|c| c.videos > 0 || c.documents > 0)
+        || reasons[described..].iter().any(|r| r.points > 0);
     if reasons.is_empty() {
         reasons.push(Reason {
             code: reason::NO_EVIDENCE,
@@ -346,7 +352,7 @@ pub fn suggest(channel: Channel<'_>) -> Suggestion {
         });
     }
     let score = reasons.iter().map(|r| r.points).sum::<i32>();
-    let level = if score >= SUGGESTED {
+    let level = if score >= SUGGESTED && has_files {
         Level::Suggested
     } else if score >= MAYBE {
         Level::Maybe
