@@ -428,9 +428,8 @@ impl CatalogSourceMutations {
         #[graphql(desc = "ID of the account to check.")] account_id: ID,
     ) -> GqlResult<CatalogSourcePayload> {
         require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        let runtime = app_from_ctx(ctx)?
-            .catalog_source_runtime()
-            .map_err(to_gql_error)?;
+        let app = app_from_ctx(ctx)?;
+        let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
         let (source, accounts) = runtime
             .sync
             .check_account(source_id.as_str(), account_id.as_str())
