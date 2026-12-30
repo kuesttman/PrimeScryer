@@ -27,7 +27,7 @@ use scryer_application::intake::execution::{
 };
 use scryer_application::intake::{InventorySource, refusal};
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
-use tokio::sync::Notify;
+use tokio::sync::{Barrier, Notify};
 
 use super::*;
 
@@ -39,6 +39,27 @@ const CATALOG_TITLE_NFD: &str = "Se\u{301}rie";
 const CATALOG_SEASON_NFD: &str = "E\u{301}poca 01";
 const CATALOG_TITLE_NFC: &str = "Série";
 const CATALOG_SEASON_NFC: &str = "Época 01";
+const COPY_NAME: &str = "Cópia.mkv";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReadKind {
+    Review,
+    Destination,
+    Ancestor,
+    FinalSource,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum DriveRequest {
+    Get(ReadKind, String),
+    List(String, bool),
+    Patch,
+}
+
+struct ReadBarrier {
+    keys: [(ReadKind, &'static str); 2],
+    gate: Arc<Barrier>,
+}
 
 struct Clock(Mutex<DateTime<Utc>>);
 
@@ -65,13 +86,19 @@ struct Remote {
     generated: Mutex<Vec<String>>,
     writes: Mutex<Vec<String>>,
     changed_version: AtomicU64,
+    retained_version: AtomicU64,
     published_version: Option<AtomicU64>,
     rate_limit_source: AtomicBool,
     lose_folder_reply: AtomicBool,
     pause_at_proof: AtomicBool,
+    pause_at_destination: AtomicBool,
     lose_reply: AtomicBool,
     proof_requested: Notify,
     release_proof: Notify,
+    requests: Mutex<Vec<DriveRequest>>,
+    read_barrier: Mutex<Option<ReadBarrier>>,
+    moved_season: AtomicBool,
+    paged_homonym: AtomicBool,
 }
 
 impl Remote {
@@ -88,8 +115,20 @@ impl Remote {
             "title" if self.catalog_review => ("Fixture Show", "discards".into(), 1, true),
             "season" if self.catalog_review => ("Temporada 1", "title".into(), 1, true),
             "title" if self.preexisting_archive_folders => ("Title", "discards".into(), 1, true),
-            "season" if self.preexisting_archive_folders => ("Filme", "title".into(), 1, true),
-            "retained" => ("Retained.mkv", "incoming".into(), 7, false),
+            "season" if self.preexisting_archive_folders => {
+                let parent = if self.moved_season.load(Ordering::SeqCst) {
+                    "incoming"
+                } else {
+                    "title"
+                };
+                ("Filme", parent.into(), 1, true)
+            }
+            "retained" => (
+                "Retained.mkv",
+                "incoming".into(),
+                self.retained_version.load(Ordering::SeqCst),
+                false,
+            ),
             "published" if self.published_version.is_some() => {
                 ("Published", "drive".into(), 1, true)
             }
@@ -122,7 +161,7 @@ impl Remote {
             ),
             "source" => {
                 let (parent, version) = self.source.lock().unwrap().clone();
-                ("Copy.mkv", parent, version, false)
+                (COPY_NAME, parent, version, false)
             }
             _ => return self.folders.lock().unwrap().get(id).cloned(),
         };
@@ -147,6 +186,35 @@ async fn item(
     Path(id): Path<String>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
+    let fields = query["fields"].as_str();
+    let kind = if fields.ends_with("capabilities(canCopy,canRename,canMoveItemWithinDrive)") {
+        ReadKind::FinalSource
+    } else if fields.ends_with("capabilities(canAddChildren,canListChildren)") {
+        ReadKind::Destination
+    } else if fields.ends_with("trashed,driveId") {
+        ReadKind::Ancestor
+    } else {
+        ReadKind::Review
+    };
+    remote
+        .requests
+        .lock()
+        .unwrap()
+        .push(DriveRequest::Get(kind, id.clone()));
+    let barrier = remote
+        .read_barrier
+        .lock()
+        .unwrap()
+        .as_ref()
+        .and_then(|barrier| {
+            barrier
+                .keys
+                .contains(&(kind, id.as_str()))
+                .then(|| barrier.gate.clone())
+        });
+    if let Some(barrier) = barrier {
+        barrier.wait().await;
+    }
     if id == "source" && remote.rate_limit_source.load(Ordering::SeqCst) {
         return (
             StatusCode::TOO_MANY_REQUESTS,
@@ -154,10 +222,13 @@ async fn item(
         )
             .into_response();
     }
-    let is_last_proof = query.get("fields").is_some_and(|fields| {
-        fields.ends_with("capabilities(canCopy,canRename,canMoveItemWithinDrive)")
-    });
-    if id == "source" && is_last_proof && remote.pause_at_proof.swap(false, Ordering::SeqCst) {
+    if (id == "source"
+        && kind == ReadKind::FinalSource
+        && remote.pause_at_proof.swap(false, Ordering::SeqCst))
+        || (id == "season"
+            && kind == ReadKind::Destination
+            && remote.pause_at_destination.swap(false, Ordering::SeqCst))
+    {
         remote.proof_requested.notify_one();
         remote.release_proof.notified().await;
     }
@@ -173,6 +244,22 @@ async fn children(
 ) -> Json<Value> {
     let filter = &query["q"];
     let value = filter.split('\'').nth(1).expect("Drive filter value");
+    let continuation = query.get("pageToken");
+    remote
+        .requests
+        .lock()
+        .unwrap()
+        .push(DriveRequest::List(value.into(), continuation.is_some()));
+    if value == "season" && remote.paged_homonym.load(Ordering::SeqCst) {
+        return match continuation.map(String::as_str) {
+            None => Json(json!({"files": [], "nextPageToken": "homonym"})),
+            Some("homonym") => Json(json!({"files": [{
+                "id": "homonym", "name": "Co\u{301}pia.mkv", "driveId": "drive", "parents": ["season"],
+                "mimeType": "video/x-matroska", "trashed": false,
+            }]})),
+            Some(other) => panic!("unexpected token {other}"),
+        };
+    }
     let generated = remote.generated.lock().unwrap();
     let items: Vec<_> = [
         "incoming",
@@ -303,7 +390,8 @@ async fn patch(
     Json(body): Json<Value>,
 ) -> Response {
     assert_eq!(id, "source");
-    assert_eq!(body, json!({"name": "Copy.mkv"}));
+    assert_eq!(body, json!({"name": COPY_NAME}));
+    remote.requests.lock().unwrap().push(DriveRequest::Patch);
     let parent = &query["addParents"];
     let old_parent = &query["removeParents"];
     let head = remote
@@ -415,13 +503,19 @@ impl Fixture {
             generated: Mutex::default(),
             writes: Mutex::default(),
             changed_version: AtomicU64::new(7),
+            retained_version: AtomicU64::new(7),
             published_version: published_survivor.then(|| AtomicU64::new(7)),
             rate_limit_source: AtomicBool::new(false),
             lose_folder_reply: AtomicBool::new(false),
             pause_at_proof: AtomicBool::new(false),
+            pause_at_destination: AtomicBool::new(false),
             lose_reply: AtomicBool::new(false),
             proof_requested: Notify::new(),
             release_proof: Notify::new(),
+            requests: Mutex::default(),
+            read_barrier: Mutex::default(),
+            moved_season: AtomicBool::new(false),
+            paged_homonym: AtomicBool::new(false),
         });
         let router = Router::new()
             .route("/token", post(|| async {
@@ -721,7 +815,7 @@ impl Fixture {
         if !preexisting_archive_folders && !published_survivor {
             effects.push(("changed", file_intent("changed", "Changed.mkv")));
         }
-        effects.push(("source", file_intent("source", "Copy.mkv")));
+        effects.push(("source", file_intent("source", COPY_NAME)));
         for (index, (id, intent)) in effects.into_iter().enumerate() {
             SqlRuntime::execute_write(&datastore, "test_seed_intake_dispatch_intent",
                 "INSERT INTO ps_intake_exec_effects (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
@@ -798,8 +892,8 @@ impl Fixture {
                     skipped_ids: vec![],
                     items: vec![InventoryObservation {
                         id: "source".into(),
-                        name: "Copy.mkv".into(),
-                        path: Some("Copy.mkv".into()),
+                        name: COPY_NAME.into(),
+                        path: Some(COPY_NAME.into()),
                         decision: InventoryDecision::Included,
                         target: FilterTarget::File,
                         rule_index: None,
@@ -1001,6 +1095,188 @@ fn text(value: impl Into<String>) -> SqlArg {
 }
 
 #[tokio::test]
+async fn intake_dispatch_shares_reads_only_within_their_proof() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        fixture.remote.requests.lock().unwrap().clear();
+        fixture.step().await;
+        fixture.step().await;
+        assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+
+        let requests = fixture.remote.requests.lock().unwrap();
+        let writer = requests
+            .iter()
+            .position(|request| *request == DriveRequest::Get(ReadKind::Destination, "season".into()))
+            .unwrap();
+        let last_source = requests
+            .iter()
+            .position(|request| *request == DriveRequest::Get(ReadKind::FinalSource, "source".into()))
+            .unwrap();
+        let patch = requests.iter().position(|request| *request == DriveRequest::Patch).unwrap();
+        let preflight = &requests[..writer];
+        // The serial fixture uses ten GETs in preflight, including independent
+        // observations of the survivor's ancestry. Keep both of those reads.
+        assert_eq!(preflight.len(), 10);
+        for id in ["incoming", "drive"] {
+            assert_eq!(
+                preflight.iter().filter(|request| **request == DriveRequest::Get(ReadKind::Review, id.into())).count(),
+                2,
+                "{id} must be observed on both sides of the proof",
+            );
+        }
+        // The serial writer uses eight GETs and one LIST, including two GETs
+        // for the shared Drive root. The concurrent writer shares that GET.
+        assert_eq!(last_source - writer + 1, 8);
+        assert_eq!(
+            requests[last_source - 1],
+            DriveRequest::List("season".into(), false),
+        );
+        assert_eq!(
+            requests[writer..last_source]
+                .iter()
+                .filter(|request| **request == DriveRequest::Get(ReadKind::Ancestor, "drive".into()))
+                .count(),
+            1,
+        );
+        assert_eq!(
+            &requests[last_source + 1..patch],
+            [DriveRequest::Get(ReadKind::Review, "retained".into())],
+        );
+        assert_eq!(
+            &requests[patch + 1..],
+            [
+                DriveRequest::Get(ReadKind::Review, "source".into()),
+                DriveRequest::Get(ReadKind::Review, "season".into()),
+                DriveRequest::List("season".into(), false),
+            ],
+        );
+    })
+    .await
+    .expect("dispatch must finish with separately counted proofs");
+}
+
+#[tokio::test]
+async fn intake_dispatch_opens_independent_requests_together() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        for keys in [
+            [(ReadKind::Review, "source"), (ReadKind::Review, "retained")],
+            [
+                (ReadKind::Review, "downloads"),
+                (ReadKind::Review, "season"),
+            ],
+            [
+                (ReadKind::Destination, "season"),
+                (ReadKind::Ancestor, "incoming"),
+            ],
+        ] {
+            let fixture = Fixture::new().await;
+            let gate = Arc::new(Barrier::new(3));
+            *fixture.remote.read_barrier.lock().unwrap() = Some(ReadBarrier {
+                keys,
+                gate: gate.clone(),
+            });
+            let ((), ()) = tokio::join!(
+                async {
+                    fixture.step().await;
+                    fixture.step().await;
+                },
+                async {
+                    gate.wait().await;
+                    *fixture.remote.read_barrier.lock().unwrap() = None;
+                },
+            );
+            assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+        }
+    })
+    .await
+    .expect("both GET handlers in each proof must reach the barrier");
+}
+
+#[tokio::test]
+async fn intake_dispatch_detects_nfc_homonym_on_later_page() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        fixture.remote.paged_homonym.store(true, Ordering::SeqCst);
+        fixture.step().await;
+        let effects = fixture
+            .remote
+            .journal
+            .effects(RUN, None, 0, 1)
+            .await
+            .unwrap();
+        assert_eq!(effects[0].state, EffectState::Skipped);
+        assert_eq!(
+            effects[0].reason.as_deref(),
+            Some("DRIVE_WRITE_NAME_OCCUPIED"),
+        );
+        let requests = fixture.remote.requests.lock().unwrap();
+        assert!(requests.contains(&DriveRequest::List("season".into(), true)));
+        assert!(!requests.contains(&DriveRequest::Patch));
+    })
+    .await
+    .expect("a canonical homonym prevents dispatch");
+}
+
+#[tokio::test]
+async fn intake_dispatch_rechecks_ancestor_and_survivor_before_sending() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        for move_ancestor in [true, false] {
+            let fixture = Fixture::new().await;
+            let remote = &fixture.remote;
+            remote
+                .pause_at_destination
+                .store(move_ancestor, Ordering::SeqCst);
+            remote
+                .pause_at_proof
+                .store(!move_ancestor, Ordering::SeqCst);
+            tokio::join!(fixture.step(), async {
+                remote.proof_requested.notified().await;
+                if move_ancestor {
+                    remote.moved_season.store(true, Ordering::SeqCst);
+                } else {
+                    remote.retained_version.store(8, Ordering::SeqCst);
+                }
+                remote.release_proof.notify_one();
+            });
+            let effects = remote.journal.effects(RUN, None, 0, 1).await.unwrap();
+            let reason = if move_ancestor {
+                refusal::EXEC_SOURCE_CHANGED
+            } else {
+                refusal::EXEC_SURVIVOR_UNPROVED
+            };
+            assert_eq!(effects[0].reason.as_deref(), Some(reason));
+            assert!(effects[0].receipt.is_none());
+            assert!(remote.patches.lock().unwrap().is_empty());
+        }
+    })
+    .await
+    .expect("changed evidence before Arm prevents PATCH");
+}
+
+#[tokio::test]
+async fn intake_dispatch_preserves_source_refusal_when_survivor_also_changed() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        fixture.remote.source.lock().unwrap().1 = 8;
+        fixture.remote.retained_version.store(8, Ordering::SeqCst);
+        fixture.step().await;
+        let effects = fixture
+            .remote
+            .journal
+            .effects(RUN, None, 0, 1)
+            .await
+            .unwrap();
+        assert_eq!(
+            effects[0].reason.as_deref(),
+            Some(refusal::EXEC_SOURCE_CHANGED)
+        );
+        assert!(fixture.remote.patches.lock().unwrap().is_empty());
+    })
+    .await
+    .expect("the source refusal precedes the survivor refusal");
+}
+
+#[tokio::test]
 async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
     tokio::time::timeout(Duration::from_secs(60), async {
         let fixture = Fixture::new().await;
@@ -1086,9 +1362,33 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
             .await
             .unwrap();
         fixture.step().await; // Materializes the inverse.
+        fixture.remote.requests.lock().unwrap().clear();
         fixture.step().await; // Dispatches the second PATCH.
         fixture.step().await; // Closes without another PATCH.
         assert_eq!(fixture.status(&inverse.id).await.state, RunState::Done);
+        {
+            let requests = fixture.remote.requests.lock().unwrap();
+            let writer = requests
+                .iter()
+                .position(|request| {
+                    *request == DriveRequest::Get(ReadKind::Destination, "incoming".into())
+                })
+                .unwrap();
+            let patch = requests
+                .iter()
+                .position(|request| *request == DriveRequest::Patch)
+                .unwrap();
+            assert_eq!(writer, 7); // Same preflight as the serial inverse.
+            assert_eq!(patch - writer, 8); // Nine serial calls minus the repeated root GET.
+            assert_eq!(
+                &requests[patch + 1..],
+                [
+                    DriveRequest::Get(ReadKind::Review, "source".into()),
+                    DriveRequest::Get(ReadKind::Review, "incoming".into()),
+                    DriveRequest::List("incoming".into(), false),
+                ],
+            );
+        }
         assert_eq!(
             *fixture.remote.source.lock().unwrap(),
             ("incoming".into(), 9)
@@ -1479,6 +1779,7 @@ async fn intake_dispatch_proves_created_folders_skips_changed_file_and_retries_r
         assert!(remote.patches.lock().unwrap().is_empty());
 
         remote.clock.set(due);
+        remote.requests.lock().unwrap().clear();
         fixture.step().await;
         fixture.step().await;
         let run = fixture.status(RUN).await;
@@ -1486,6 +1787,18 @@ async fn intake_dispatch_proves_created_folders_skips_changed_file_and_retries_r
         assert_eq!(
             fixture.effects().await[3].state,
             EffectState::DriveConfirmed
+        );
+        assert_eq!(
+            remote
+                .requests
+                .lock()
+                .unwrap()
+                .iter()
+                .filter(|request| {
+                    **request == DriveRequest::Get(ReadKind::Review, "source".into())
+                })
+                .count(),
+            2, // The rate-limited preflight is read again, and confirmation is fresh.
         );
         assert_eq!(
             remote.item("source").unwrap()["parents"],
@@ -1591,7 +1904,7 @@ async fn intake_sparse_outside_binding_requires_reproof_when_catalog_changes() {
         ).await.unwrap();
         SqlRuntime::execute_write(&fixture.datastore, "test_seed_sparse_outside_file",
             "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
-             VALUES ('sparse-file', 'sparse-title', '/fixture/dispatch-library/Incoming/Copy.mkv', 10, {})",
+            VALUES ('sparse-file', 'sparse-title', '/fixture/dispatch-library/Incoming/Cópia.mkv', 10, {})",
             vec![at.clone()],
         ).await.unwrap();
         let stale = root().await.unwrap();

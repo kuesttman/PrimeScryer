@@ -11,7 +11,7 @@ use reqwest::{Client, StatusCode, Url, header};
 use scryer_outbound_http::{BoundedBodyError, no_redirect_reqwest_client, read_body_bounded};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use tokio::sync::{Mutex, watch};
+use tokio::sync::{Mutex, Semaphore, watch};
 
 use crate::credential::ServiceAccountCredential;
 use crate::error::{DriveError, Failure, Source, classify};
@@ -40,6 +40,16 @@ const MAX_ATTEMPTS: u32 = 8;
 const MAX_BACKOFF: Duration = Duration::from_secs(64);
 pub(crate) const MAX_PAGE_SIZE: u32 = 1000;
 const MAX_DRIVE_PAGE_SIZE: u32 = 100;
+pub const MAX_CONCURRENT_READS_PER_ACCOUNT: usize = 8;
+
+/// Shared by the read-only and writer clients of the same connected account.
+pub struct DriveReadBudget(Semaphore);
+
+impl Default for DriveReadBudget {
+    fn default() -> Self {
+        Self(Semaphore::new(MAX_CONCURRENT_READS_PER_ACCOUNT))
+    }
+}
 
 /// OAuth scopes a caller may ask for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -201,6 +211,7 @@ pub struct DriveClient {
     /// Read before queueing: a change means the renewal waited on failed.
     failed_renewals: AtomicU64,
     retired: watch::Sender<bool>,
+    read_budget: Arc<DriveReadBudget>,
 }
 
 impl DriveClient {
@@ -284,7 +295,17 @@ impl DriveClient {
             token: Mutex::default(),
             failed_renewals: AtomicU64::new(0),
             retired: watch::Sender::new(false),
+            read_budget: Arc::default(),
         }
+    }
+
+    pub fn with_read_budget(mut self, budget: Arc<DriveReadBudget>) -> Self {
+        self.read_budget = budget;
+        self
+    }
+
+    fn share_read_limit(&mut self, client: &Self) {
+        self.read_budget = client.read_budget.clone();
     }
 
     /// `files.get`.
@@ -498,6 +519,19 @@ impl DriveClient {
         url: Url,
         deadline: Option<Instant>,
     ) -> Result<T, DriveError> {
+        let queue_time = deadline.map_or(REQUEST_TIMEOUT, |deadline| {
+            deadline
+                .saturating_duration_since(self.environment.clock.now())
+                .min(REQUEST_TIMEOUT)
+        });
+        let waiting = self.while_in_use(self.read_budget.0.acquire());
+        // Hold the slot through backoff so a quota-limited read continues to
+        // count against the account budget until it succeeds or gives up.
+        let _permit = tokio::time::timeout(queue_time, waiting)
+            .await
+            .map_err(|_| DriveError::Unavailable { attempts: 0 })?
+            .ok_or(DriveError::CredentialInvalid)?
+            .expect("the account read semaphore is never closed");
         let source = if url.path().ends_with("/files")
             && url.query_pairs().any(|(key, _)| key == "pageToken")
         {
@@ -794,9 +828,11 @@ impl Environment {
         source: Source,
     ) -> Result<T, Attempt> {
         // Transport errors carry the URL, and with it file names: drop them.
-        let response = request
-            .timeout(timeout)
-            .send()
+        let (client, request) = request.timeout(timeout).build_split();
+        let request = request.map_err(|_| Attempt::Network)?;
+        crate::proof::record_request(&request);
+        let response = client
+            .execute(request)
             .await
             .map_err(|_| Attempt::Network)?;
         let status = response.status();
@@ -868,4 +904,71 @@ pub(crate) fn checked_id(id: &str) -> Result<(), DriveError> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
     valid.then_some(()).ok_or(DriveError::RequestInvalid)
+}
+
+#[cfg(test)]
+mod read_budget_tests {
+    use super::*;
+    use crate::tests::{Fake, item, key_file};
+    use wiremock::matchers::path;
+    use wiremock::{Mock, ResponseTemplate};
+
+    #[tokio::test]
+    async fn clients_for_one_account_share_eight_read_slots() {
+        tokio::time::timeout(Duration::from_secs(20), async {
+            let fake = Fake::start().await;
+            fake.tokens(2).await;
+            Mock::given(path("/drive/v3/files/file"))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(item("file", "file", "file")),
+                )
+                .expect(9)
+                .mount(&fake.server)
+                .await;
+            let pause = Arc::new(Pause::default());
+            let environment = Environment {
+                before_dispatch: Some(pause.clone()),
+                ..fake.environment()
+            };
+            let build = || {
+                DriveClient::with_environment(
+                    ServiceAccountCredential::from_json(&key_file("unused")).unwrap(),
+                    DriveClientConfig::default(),
+                    environment.clone(),
+                )
+                .unwrap()
+            };
+            let main = build();
+            let proof = build().with_read_budget(main.read_budget.clone());
+            main.authenticate().await.unwrap();
+            proof.authenticate().await.unwrap();
+            pause.armed.store(true, Ordering::Release);
+
+            let mut reads: Vec<_> = (0..8)
+                .map(|index| {
+                    let client = if index % 2 == 0 { &main } else { &proof };
+                    Box::pin(client.get_item("file"))
+                })
+                .collect();
+            let mut overflow = pin!(proof.get_item("file"));
+            poll_fn(|cx| {
+                for read in &mut reads {
+                    assert!(read.as_mut().poll(cx).is_pending());
+                }
+                assert_eq!(main.read_budget.0.available_permits(), 0);
+                assert!(overflow.as_mut().poll(cx).is_pending());
+                Poll::Ready(())
+            })
+            .await;
+
+            pause.armed.store(false, Ordering::Release);
+            pause.release.notify_waiters();
+            for read in reads {
+                assert_eq!(read.await.unwrap().id, "file");
+            }
+            assert_eq!(overflow.await.unwrap().id, "file");
+        })
+        .await
+        .expect("waiting reads advance after the shared budget is released");
+    }
 }
