@@ -1304,7 +1304,7 @@ async fn retired_or_expired_move_receipt_never_dispatches() {
 
     tokio::time::timeout(Duration::from_secs(60), async {
         let fake = Fake::start().await;
-        fake.tokens(3).await;
+        fake.tokens(4).await;
         let script = mount_script(&fake, Op::Move, Case::Applied(200)).await;
         let source = snapshot("source", Some("root"), "before.mkv", Op::Move, 7);
         let destination = DriveWriteDestination {
