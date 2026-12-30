@@ -22,6 +22,27 @@ const COPYING: &str = "EXISTS (SELECT 1 FROM ps_intake_exec_runs x
     WHERE x.review_id = r.id AND x.state = 'COPYING')";
 const BLOCKED: &str = "blocked = 0 AND has_action = 1";
 
+fn catalog_recheck_sql(postgres: bool, count: usize) -> String {
+    let values = vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT))"; count].join(", ");
+    let coverage = exact_episode_coverage(postgres, "f.id", "w.episodes");
+    // Keep the bounded input page on the outside of the file lookup.
+    let files = if postgres {
+        "JOIN LATERAL (
+             SELECT id FROM media_files
+             WHERE id = w.id AND title_id = w.title_id AND file_path = w.path OFFSET 0
+         ) f ON TRUE"
+    } else {
+        "CROSS JOIN media_files f
+           ON f.id = w.id AND f.title_id = w.title_id AND f.file_path = w.path"
+    };
+    format!(
+        "WITH wanted(seq, id, title_id, path, episodes) AS (VALUES {values})
+         SELECT w.seq, w.id
+         FROM wanted w {files}
+         WHERE CASE WHEN w.episodes IS NULL THEN TRUE ELSE ({coverage}) END"
+    )
+}
+
 pub(super) fn retry_delay_seconds(attempts: i64) -> i64 {
     (5_i64 << (attempts.clamp(1, 7) - 1)).min(300)
 }
@@ -375,7 +396,7 @@ impl ReviewRepository for IntakeStore {
         .map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))?;
 
         // A plan can predate a catalog update. Recheck paths, ownership and
-        // exact episode coverage together, using the primary key of each file.
+        // exact episode coverage together, using a point lookup for each file.
         let mut args = Vec::new();
         for candidate in candidates.iter().filter(|row| row.needs_catalog_survivor()) {
             let Some(title_id) = &candidate.group.title_id else {
@@ -405,17 +426,9 @@ impl ReviewRepository for IntakeStore {
         }
         if !args.is_empty() {
             let postgres = matches!(self.datastore, StoreDatastore::Postgres { .. });
-            let values = vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT))"; args.len() / 5].join(", ");
-            let coverage = exact_episode_coverage(postgres, "f.id", "w.episodes");
             let current = SqlRuntime::fetch_all(
                 self.datastore.read_exec(),
-                &format!(
-                    "WITH wanted(seq, id, title_id, path, episodes) AS (VALUES {values})
-                     SELECT w.seq, w.id
-                     FROM wanted w JOIN media_files f
-                       ON f.id = w.id AND f.title_id = w.title_id AND f.file_path = w.path
-                     WHERE CASE WHEN w.episodes IS NULL THEN TRUE ELSE ({coverage}) END"
-                ),
+                &catalog_recheck_sql(postgres, args.len() / 5),
                 &args,
             )
             .await?
@@ -443,6 +456,43 @@ impl ReviewRepository for IntakeStore {
                     })
                     .cloned()
                     .collect();
+            }
+
+            if let Some(context) = &work.context {
+                let source = &context.inventory.source.folder_id;
+                let folder_ids: HashSet<_> = candidates
+                    .iter()
+                    .flat_map(|candidate| candidate.catalog_folder_ids(context))
+                    .filter(|&id| id != source.as_str())
+                    .collect();
+                let mut folder_paths = HashMap::new();
+                if !folder_ids.is_empty() {
+                    let mut args = vec![text(&work.review.batch)];
+                    args.extend(folder_ids.into_iter().map(text));
+                    // Included directories keep their NFC path (ending in /)
+                    // in the inventory even after the scan queue is drained.
+                    for row in SqlRuntime::fetch_all(
+                        self.datastore.read_exec(),
+                        &format!(
+                            "SELECT drive_file_id, path
+                             FROM ps_intake_items
+                             WHERE batch_id = {{}} AND drive_file_id IN ({})
+                               AND decision = 'INCLUDED' AND target = 'DIRECTORY'",
+                            placeholders(args.len() - 1)
+                        ),
+                        &args,
+                    )
+                    .await?
+                    {
+                        if let Some(path) = row.opt_text("path")?.filter(|path| path.ends_with('/'))
+                        {
+                            folder_paths.insert(row.text("drive_file_id")?, path);
+                        }
+                    }
+                }
+                for candidate in &mut candidates {
+                    candidate.mark_catalog_source(context, &folder_paths);
+                }
             }
         }
 
@@ -945,4 +995,112 @@ async fn prune(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<bool> {
         },
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::media::catalog_sources::tests::{Harness, on_both_engines_with_catalog};
+
+    on_both_engines_with_catalog!(catalog_recheck_probes_file_keys_on_a_full_page);
+
+    async fn catalog_recheck_probes_file_keys_on_a_full_page(harness: &Harness) {
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            for statement in [
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 SELECT 'plan-show', library_id, id, 'Plan Show', 'series', '2026-01-01T00:00:00Z'
+                 FROM library_roots WHERE library_id = 'series_default_library' ORDER BY id LIMIT 1",
+                "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
+                 VALUES ('plan-episode', 'plan-show', 'standard', '1', '1', '2026-01-01T00:00:00Z')",
+                "WITH RECURSIVE numbers(n) AS (
+                     VALUES (1) UNION ALL SELECT n + 1 FROM numbers WHERE n < 200000
+                 )
+                 INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                 SELECT 'file-' || n, 'plan-show', '/fixture/' || n || '.mkv', 10, '2026-01-01T00:00:00Z'
+                 FROM numbers",
+                "INSERT INTO file_episode_map (file_id, episode_id)
+                 SELECT id, 'plan-episode' FROM media_files WHERE title_id = 'plan-show'",
+                "ANALYZE media_files",
+                "ANALYZE file_episode_map",
+            ] {
+                harness.exec(statement, vec![]).await;
+            }
+
+            let args: Vec<_> = (1..=200)
+                .flat_map(|seq| {
+                    let id = seq * 1000;
+                    let title = if seq == 197 { "other-show" } else { "plan-show" };
+                    let path = if seq == 198 {
+                        "/fixture/stale.mkv".to_owned()
+                    } else {
+                        format!("/fixture/{id}.mkv")
+                    };
+                    let episodes = match seq {
+                        199 => Some(r#"["other-episode"]"#.into()),
+                        200 => None,
+                        _ => Some(r#"["plan-episode"]"#.into()),
+                    };
+                    [
+                        SqlArg::I64(seq),
+                        text(format!("file-{id}")),
+                        text(title),
+                        text(path),
+                        SqlArg::OptText(episodes),
+                    ]
+                })
+                .collect();
+            let postgres = harness.postgres_engine();
+            let sql = catalog_recheck_sql(postgres, 200);
+            let (explain, column) = if postgres {
+                ("EXPLAIN", "QUERY PLAN")
+            } else {
+                ("EXPLAIN QUERY PLAN", "detail")
+            };
+            let plan = harness
+                .rows(&format!("{explain} {sql}"), &args)
+                .await
+                .iter()
+                .map(|row| row.text(column).unwrap())
+                .collect::<Vec<_>>()
+                .join("\n");
+            if postgres {
+                assert!(!plan.contains("Seq Scan on media_files"), "{plan}");
+                assert!(!plan.contains("Seq Scan on file_episode_map"), "{plan}");
+                assert!(
+                    plan.lines().any(|line| {
+                        line.contains("Index Cond:")
+                            && (line.contains("id =") || line.contains("file_path ="))
+                            && line.contains("\"*VALUES*\"")
+                    }),
+                    "{plan}"
+                );
+                assert!(plan.contains("file_episode_map_pkey"), "{plan}");
+            } else {
+                assert!(!plan.contains("SCAN f"), "{plan}");
+                assert!(!plan.contains("SCAN l"), "{plan}");
+                assert!(
+                    plan.lines().any(|line| {
+                        line.contains("SEARCH f USING")
+                            && (line.contains("(id=?)") || line.contains("file_path=?"))
+                    }),
+                    "{plan}"
+                );
+                assert!(plan.contains("(file_id=? AND episode_id=?)"), "{plan}");
+            }
+
+            let actual: HashSet<_> = harness
+                .rows(&sql, &args)
+                .await
+                .iter()
+                .map(|row| (row.i64("seq").unwrap(), row.text("id").unwrap()))
+                .collect();
+            let expected = (1..=196)
+                .chain([200])
+                .map(|seq| (seq, format!("file-{}", seq * 1000)))
+                .collect();
+            assert_eq!(actual, expected);
+        })
+        .await
+        .expect("catalog recheck plan fixture finishes");
+    }
 }

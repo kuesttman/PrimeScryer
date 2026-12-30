@@ -884,6 +884,264 @@ mod tests {
         assert_eq!(name.additional_episodes, [20]);
     }
 
+    #[derive(Default)]
+    struct ArchiveCatalogFixture {
+        episodes_requested: std::sync::Mutex<Vec<i64>>,
+    }
+
+    #[async_trait]
+    impl LocalFactsCollector for ArchiveCatalogFixture {
+        async fn collect<'a>(
+            &self,
+            requests: &[LocalFactsRequest<'a>],
+        ) -> Result<Vec<LocalFacts>, crate::catalog_sources::LocalFactsCollectError> {
+            use crate::catalog_sources::{ImdbRelation, LocalEpisode};
+
+            Ok(requests
+                .iter()
+                .map(|request| {
+                    assert_eq!(request.offer.season_number, Some(10));
+                    let number = request.offer.episode_number.unwrap();
+                    self.episodes_requested.lock().unwrap().push(number);
+                    let episodes = match number {
+                        19 | 20 => vec![LocalEpisode {
+                            episode_id: format!("episode-{number}"),
+                            season_number: 10,
+                            episode_number: number,
+                            release_numbers: None,
+                            possession: Possession::Linked {
+                                max_resolution: None,
+                            },
+                        }],
+                        21 => vec![],
+                        _ => panic!("unexpected episode {number}"),
+                    };
+                    LocalFacts::new(
+                        vec![LocalTitle {
+                            title_id: "show".into(),
+                            facet: MediaFacet::Series,
+                            kind: LocalTitleKind::Series,
+                            under_form: true,
+                            imdb: ImdbRelation::Absent,
+                            year: Some(2020),
+                            possession: Possession::Unknown,
+                            episodes,
+                        }],
+                        1,
+                        0,
+                    )
+                    .unwrap()
+                })
+                .collect())
+        }
+    }
+
+    #[async_trait]
+    impl IdentificationRepository for ArchiveCatalogFixture {
+        async fn catalog_targets(&self, targets: &[CatalogTarget]) -> AppResult<Vec<TargetFacts>> {
+            let observed: Vec<_> = targets
+                .iter()
+                .map(|target| {
+                    assert_eq!(target.title_id, "show");
+                    assert_eq!(target.season, Some(10));
+                    assert_eq!(target.episode_id.as_deref(), Some("episode-19"));
+                    (
+                        target.sequence,
+                        target.size,
+                        target
+                            .additional_episode_ids
+                            .iter()
+                            .map(String::as_str)
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect();
+            assert_eq!(
+                observed,
+                [(1, Some(10), vec![]), (2, Some(20), vec!["episode-20"])]
+            );
+            Ok(targets
+                .iter()
+                .zip([&["version-a", "version-b"][..], &["double"][..]])
+                .map(|(target, files)| TargetFacts {
+                    sequence: target.sequence,
+                    season_exists: true,
+                    episode_still_exists: true,
+                    pair: None,
+                    multiple_files: files.len() > 1,
+                    archive_pairs: Some(CatalogArchivePairs {
+                        pairs: files
+                            .iter()
+                            .map(|id| ExistingPair {
+                                media_file_id: Some((*id).into()),
+                                drive_file_id: None,
+                                path: format!("/library/Example Show/{id}.mkv"),
+                            })
+                            .collect(),
+                        episode_ids: std::iter::once("episode-19".to_owned())
+                            .chain(target.additional_episode_ids.iter().cloned())
+                            .collect(),
+                    }),
+                    naming: Default::default(),
+                })
+                .collect())
+        }
+
+        async fn start(
+            &self,
+            _: &str,
+            _: &str,
+            _: i64,
+            _: Option<i64>,
+            _: Vec<PlanRoute>,
+        ) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn status(&self, _: &str, _: &str) -> AppResult<Option<PlanStatus>> {
+            unreachable!()
+        }
+
+        async fn resume(&self, _: &str, _: &str, _: i64) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn resolve(
+            &self,
+            _: &str,
+            _: &str,
+            _: &str,
+            _: i64,
+            _: GroupResolution,
+        ) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn work(&self, _: &[String]) -> AppResult<Option<PlanWork>> {
+            unreachable!()
+        }
+
+        async fn reset_page(&self, _: &PlanWork) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn discover_page(&self, _: &PlanWork) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn replay_page(&self, _: &PlanWork, _: &[MediaFacet]) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn observed(&self, _: &PlanWork) -> AppResult<Vec<ObservedFile>> {
+            unreachable!()
+        }
+
+        async fn save(&self, _: &PlanWork, _: Vec<PlannedItem>) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn fail(&self, _: &PlanWork, _: &'static str) -> AppResult<()> {
+            unreachable!()
+        }
+
+        async fn counts(&self, _: &str) -> AppResult<Vec<(PlanDecision, i64)>> {
+            unreachable!()
+        }
+
+        async fn groups(&self, _: &str, _: i64, _: u32) -> AppResult<Vec<PlanGroup>> {
+            unreachable!()
+        }
+
+        async fn items(&self, _: &str, _: &str, _: i64, _: u32) -> AppResult<Vec<PlannedItem>> {
+            unreachable!()
+        }
+    }
+
+    #[tokio::test]
+    async fn classify_page_preserves_sizes_and_resolves_all_literal_episodes_for_archiving() {
+        tokio::time::timeout(std::time::Duration::from_secs(20), async {
+            let (app, _, titles) = crate::lib_tests::bootstrap_with_title_repo();
+            let route = route_fixture(IntakeKind::Series);
+            let mut title = provisional_title(
+                &parse_name("Example Show (2020) S10E19.mkv").unwrap(),
+                MediaFacet::Series,
+            );
+            title.id = "show".into();
+            title.library_id = route.selection.library_id.clone();
+            title.root_folder_id = route.selection.root_id.clone();
+            title.folder_path = Some("/library/Example Show".into());
+            titles.store.lock().await.push(title);
+
+            let work = work_fixture(vec![route]);
+            let fixture = Arc::new(ArchiveCatalogFixture::default());
+            let planner = Identification::new(fixture.clone(), fixture.clone());
+            let files = [
+                (1, "Example Show (2020) S10E19.mkv", 10),
+                (2, "Example Show (2020) S10E19-20.mkv", 20),
+                (3, "Example Show (2020) S10E20-21.mkv", 20),
+            ]
+            .into_iter()
+            .map(|(sequence, name, size)| ObservedFile {
+                sequence,
+                drive_file_id: format!("incoming-{sequence}"),
+                name: name.into(),
+                path: name.into(),
+                size: Some(size),
+                md5: Some("0123456789abcdef0123456789abcdef".into()),
+            })
+            .collect();
+
+            let items = classify_page(&app, &planner, &work, &[], files)
+                .await
+                .unwrap();
+            assert!(fixture.episodes_requested.lock().unwrap().contains(&21));
+            assert_eq!(items.len(), 3);
+            for (item, ids, episodes) in [
+                (
+                    &items[0],
+                    &["version-a", "version-b"][..],
+                    &["episode-19"][..],
+                ),
+                (
+                    &items[1],
+                    &["double"][..],
+                    &["episode-19", "episode-20"][..],
+                ),
+            ] {
+                assert_eq!(item.decision, PlanDecision::Keep);
+                assert_eq!(item.reason, refusal::EVIDENCE_MISSING);
+                assert!(item.details.destination.is_none());
+                let archive = item.details.archive_pairs.as_ref().unwrap();
+                assert_eq!(
+                    archive
+                        .episode_ids
+                        .iter()
+                        .map(String::as_str)
+                        .collect::<Vec<_>>()
+                        .as_slice(),
+                    episodes,
+                );
+                assert_eq!(
+                    archive
+                        .pairs
+                        .iter()
+                        .map(|pair| pair.media_file_id.as_deref().unwrap())
+                        .collect::<Vec<_>>()
+                        .as_slice(),
+                    ids,
+                );
+            }
+            assert_eq!(items[2].decision, PlanDecision::Keep);
+            assert_eq!(items[2].reason, refusal::IDENTITY_UNCERTAIN);
+            assert!(items[2].details.archive_pairs.is_none());
+            assert!(items[2].details.pair.is_none());
+            assert!(items[2].details.destination.is_none());
+        })
+        .await
+        .expect("classification completes");
+    }
+
     #[test]
     fn intake_routes_cover_all_category_combinations() {
         use IntakeKind::*;

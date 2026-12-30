@@ -151,6 +151,57 @@ impl Candidate {
                 .as_ref()
                 .is_some_and(|pair| pair.media_file_id.is_some() && pair.drive_file_id.is_none())
     }
+
+    /// Bound Drive folders whose inventory paths can identify a catalog pair.
+    pub fn catalog_folder_ids<'a>(
+        &'a self,
+        context: &'a ReviewContext,
+    ) -> impl Iterator<Item = &'a str> {
+        self.current_catalog_pairs
+            .iter()
+            .filter_map(move |pair| Some(catalog_target(context, self, pair).ok()?.folder_id))
+    }
+
+    /// Attach the source ID to a current pair when the bound folder and the
+    /// file's inventory path already establish that they are the same file.
+    pub fn mark_catalog_source(
+        &mut self,
+        context: &ReviewContext,
+        folder_paths: &HashMap<String, String>,
+    ) {
+        let source_folder = context.inventory.source.folder_id.as_str();
+        let own_pair = self.current_catalog_pairs.iter().position(|pair| {
+            let Ok(target) = catalog_target(context, self, pair) else {
+                return false;
+            };
+            let folder_path = if target.folder_id == source_folder {
+                ""
+            } else if let Some(path) = folder_paths.get(target.folder_id) {
+                path.as_str()
+            } else {
+                return false;
+            };
+            self.before
+                .path
+                .strip_prefix(folder_path)
+                .is_some_and(|relative| {
+                    target
+                        .components
+                        .iter()
+                        .map(|part| part.nfc().collect::<String>())
+                        .eq(relative.split('/'))
+                })
+        });
+        if let Some(index) = own_pair {
+            self.current_catalog_pairs[index].drive_file_id = Some(self.before.id.clone());
+        }
+    }
+
+    fn has_catalog_source(&self) -> bool {
+        self.current_catalog_pairs
+            .iter()
+            .any(|pair| pair.drive_file_id.as_deref() == Some(self.before.id.as_str()))
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -1082,10 +1133,8 @@ fn archive_inputs<'a>(
 
 fn needs_drive(context: &ReviewContext, candidate: &Candidate) -> bool {
     if candidate.needs_catalog_survivor() {
-        return candidate
-            .current_catalog_pairs
-            .iter()
-            .any(|pair| catalog_target(context, candidate, pair).is_ok());
+        return !candidate.has_catalog_source()
+            && candidate.catalog_folder_ids(context).next().is_some();
     }
     candidate.decision == PlanDecision::Identical && archive_inputs(context, candidate).is_ok()
 }
@@ -1212,6 +1261,9 @@ async fn inspect_catalog_archive(
     action: &mut Action,
     catalog_matches: &[CatalogPathMatch],
 ) -> Result<bool, Block> {
+    if candidate.has_catalog_source() {
+        return Err(Block(refusal::PLAN_CATALOG_PATH));
+    }
     let mut first_failure = None;
     for pair in &candidate.current_catalog_pairs {
         let survivor = async {
@@ -1225,6 +1277,10 @@ async fn inspect_catalog_archive(
         .await;
         let (id, season) = match survivor {
             Ok(survivor) => survivor,
+            Err(Block(code)) if code == refusal::PLAN_CATALOG_PATH => {
+                *action = Action::Keep;
+                return Err(Block(code));
+            }
             Err(Block(code)) if Block::interrupts_page(code) => return Err(Block(code)),
             Err(block) => {
                 first_failure.get_or_insert(block);

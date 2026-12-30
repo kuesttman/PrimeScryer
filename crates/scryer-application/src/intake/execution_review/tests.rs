@@ -1302,6 +1302,65 @@ async fn catalog_review_keeps_the_published_file_inside_the_entry() {
 }
 
 #[tokio::test]
+async fn catalog_review_keeps_the_published_file_in_either_pair_order_without_drive_reads() {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        for reverse in [false, true] {
+            let (mut drive, mut context) = catalog_review_fixture();
+            let mut candidate = catalog_candidate(&mut drive, 1);
+            drive.files[6].parents = vec!["entry".into()];
+            context
+                .archive_scope
+                .as_mut()
+                .unwrap()
+                .protected_folders
+                .insert(
+                    "published".into(),
+                    folder_ancestry(&[6, 2, 1, 0].map(|index| drive.files[index].clone())),
+                );
+            let relative = format!("{CATALOG_TITLE}/{CATALOG_SEASON}/Episode-1.mkv");
+            let source = drive.files.last().unwrap().clone();
+            let alternate = catalog_candidate(&mut drive, 2);
+            candidate
+                .current_catalog_pairs
+                .extend(alternate.current_catalog_pairs);
+            if reverse {
+                candidate.current_catalog_pairs.reverse();
+            }
+            let folders = HashMap::from([("published".into(), "Published/".into())]);
+
+            // A matching suffix under another directory cannot identify the source.
+            candidate.before = Proof::from_item(&source, format!("Other/{relative}"));
+            candidate.mark_catalog_source(&context, &folders);
+            assert!(needs_drive(&context, &candidate));
+
+            candidate.before = Proof::from_item(&source, format!("Published/{relative}"));
+            candidate.mark_catalog_source(&context, &folders);
+            assert!(!needs_drive(&context, &candidate), "reverse={reverse}");
+            let (_, published, key) = materialize(
+                &context,
+                Some(&mut Reads::new(&drive, "drive")),
+                candidate,
+                &[],
+                true,
+            )
+            .await
+            .unwrap();
+            assert_eq!(published.action, Action::Keep, "reverse={reverse}");
+            assert_eq!(
+                published.reason.as_deref(),
+                Some(refusal::PLAN_CATALOG_PATH),
+                "reverse={reverse}"
+            );
+            assert!(published.snapshot.survivor.is_none());
+            assert!(key.is_none());
+            assert!(drive.calls.lock().unwrap().is_empty());
+        }
+    })
+    .await
+    .expect("review preserves the published file inside the entry");
+}
+
+#[tokio::test]
 async fn catalog_review_keeps_only_the_copy_with_an_occupied_discard_destination() {
     tokio::time::timeout(Duration::from_secs(10), async {
         let (mut drive, context) = catalog_review_fixture();
