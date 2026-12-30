@@ -16,7 +16,8 @@ use scryer_application::{
 
 use crate::backup_import_normalization::{
     ImportColumnKind, ImportColumnRule, InsertStatements, MISSING_INVENTORY_ORPHAN_CLEANUP,
-    QUEUE_RESTORED_ORPHAN_FILE_TAGS, RestoreRowReader, validate_restore_manifest_table_set_in,
+    QUEUE_RESTORED_ORPHAN_FILE_TAGS, RESTORE_LEGACY_CATALOG_ACCOUNTS, RestoreRowReader,
+    validate_restore_manifest_table_set_in,
 };
 use crate::postgres::PostgresServices;
 use crate::queries::title_search::rebuild_title_search_projection_pg_on_connection;
@@ -235,6 +236,20 @@ async fn restore_bundle_parts_into_postgres_pool(
                 catalog.primescryer_instants(table),
             )
             .await?;
+        }
+
+        if row_counts.contains_key("ps_catalog_sources")
+            && !row_counts.contains_key("ps_catalog_source_accounts")
+            && restore_tables
+                .iter()
+                .any(|table| table == "ps_catalog_source_accounts")
+        {
+            sqlx::query(RESTORE_LEGACY_CATALOG_ACCOUNTS)
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| {
+                    AppError::Repository("failed to restore legacy catalog source accounts".into())
+                })?;
         }
 
         if let Some(progress) = &deadline {

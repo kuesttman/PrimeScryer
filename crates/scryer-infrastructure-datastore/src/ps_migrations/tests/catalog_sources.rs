@@ -1541,3 +1541,77 @@ async fn postgres_catalog_constraints_accept_and_refuse_each_case() {
     pool.close().await;
     scratch.finish().await;
 }
+
+const LEGACY_ACCOUNT_FIXTURE: &str = "
+    INSERT INTO ps_catalog_sources
+        (id, name, adapter, origin, url_encrypted, url_revision, created_at, updated_at)
+    VALUES
+        ('old-url', 'Fixture URL', 'm3u', 'url', 'enc:v1:fixture-envelope', 7,
+         '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z'),
+        ('old-upload', 'Fixture Upload', 'm3u', 'upload', NULL, 0,
+         '2026-01-01T00:00:00.000Z', '2026-01-02T00:00:00.000Z')";
+
+const COPIED_ACCOUNTS: &str = "SELECT id, source_id, kind, url_encrypted, url_revision,
+    position, enabled FROM ps_catalog_source_accounts ORDER BY source_id";
+
+type CopiedAccount = (String, String, String, String, i64, i32, i32);
+
+fn expected_copied_account() -> CopiedAccount {
+    (
+        "legacy:old-url".into(),
+        "old-url".into(),
+        "m3u_url".into(),
+        "enc:v1:fixture-envelope".into(),
+        7,
+        0,
+        1,
+    )
+}
+
+#[tokio::test]
+async fn sqlite_0026_copies_existing_source_credentials() {
+    let pool = memory_pool().await;
+    let legacy = &PS_MIGRATIONS[..25];
+    super::super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, legacy)
+        .await
+        .unwrap();
+    sqlx::raw_sql(LEGACY_ACCOUNT_FIXTURE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    super::super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, PS_MIGRATIONS)
+        .await
+        .unwrap();
+    let rows: Vec<CopiedAccount> = sqlx::query_as(COPIED_ACCOUNTS)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, [expected_copied_account()]);
+}
+
+#[tokio::test]
+async fn postgres_0026_copies_existing_source_credentials() {
+    let Some(scratch) = PgScratch::create("postgres_0026_copies_existing_source_credentials").await
+    else {
+        return;
+    };
+    let pool = scratch.pool().await;
+    let legacy = &PS_MIGRATIONS[..25];
+    super::super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, legacy)
+        .await
+        .unwrap();
+    sqlx::raw_sql(LEGACY_ACCOUNT_FIXTURE)
+        .execute(&pool)
+        .await
+        .unwrap();
+    super::super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, PS_MIGRATIONS)
+        .await
+        .unwrap();
+    let rows: Vec<CopiedAccount> = sqlx::query_as(COPIED_ACCOUNTS)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(rows, [expected_copied_account()]);
+    pool.close().await;
+    scratch.finish().await;
+}

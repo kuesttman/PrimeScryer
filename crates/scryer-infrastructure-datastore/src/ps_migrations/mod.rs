@@ -324,6 +324,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0025_intake_archive_scope.sql"
         ),
     },
+    PsMigration {
+        version: 26,
+        description: "catalog_source_accounts",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0026_catalog_source_accounts.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0026_catalog_source_accounts.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

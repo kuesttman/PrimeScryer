@@ -14,6 +14,7 @@ use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime};
 
 on_both_engines!(
     a_created_source_reads_back_and_lists_by_name,
+    a_failed_account_insert_rolls_back_the_source,
     acquisition_requires_opt_in_and_a_recoverable_playlist,
     archived_sources_leave_the_list_unless_asked_for,
     a_taken_name_is_refused_with_its_code,
@@ -75,7 +76,7 @@ async fn acquisition_requires_opt_in_and_a_recoverable_playlist(harness: &Harnes
 
     let mut upload = new_source("src-b", "Source B");
     upload.origin = SourceOrigin::Upload;
-    upload.url = None;
+    upload.accounts.clear();
     upload.enabled = false;
     store.create_source(upload, now()).await.unwrap();
     let refused = store
@@ -115,7 +116,7 @@ async fn a_created_source_reads_back_and_lists_by_name(harness: &Harness) {
 
     let mut upload = new_source("src-a", "Alpha");
     upload.origin = SourceOrigin::Upload;
-    upload.url = None;
+    upload.accounts.clear();
     upload.enabled = false;
     store
         .create_source(upload, now())
@@ -327,7 +328,7 @@ async fn stored_name(harness: &Harness, id: &str) -> Option<String> {
 
 async fn a_url_source_needs_an_encrypted_url(harness: &Harness) {
     let mut source = new_source("src-a", "No URL");
-    source.url = None;
+    source.accounts.clear();
     let error = harness
         .store
         .create_source(source, now())
@@ -357,13 +358,20 @@ async fn a_url_in_clear_never_enters_or_leaves_the_store(harness: &Harness) {
 
     // A row that holds a URL in clear, written behind the store, is not read
     // back: the error names the column, never the value.
-    harness
-        .exec(
-            "UPDATE ps_catalog_sources SET url_encrypted = {} WHERE id = 'src-a'",
-            vec![SqlArg::Text(clear.to_owned())],
-        )
-        .await;
+    for statement in [
+        "UPDATE ps_catalog_sources SET url_encrypted = {} WHERE id = 'src-a'",
+        "UPDATE ps_catalog_source_accounts SET url_encrypted = {} WHERE source_id = 'src-a'",
+    ] {
+        harness
+            .exec(statement, vec![SqlArg::Text(clear.to_owned())])
+            .await;
+    }
     let errors = [
+        harness
+            .store
+            .source_accounts(&["src-a".to_owned()])
+            .await
+            .expect_err("unreadable URL"),
         harness
             .store
             .get_source("src-a")
@@ -706,7 +714,7 @@ async fn an_uploaded_source_unarchives_disabled_without_a_schedule(harness: &Har
     let store = &harness.store;
     let mut upload = new_source("src-u", "Uploaded");
     upload.origin = SourceOrigin::Upload;
-    upload.url = None;
+    upload.accounts.clear();
     upload.enabled = false;
     store
         .create_source(upload, now())
@@ -828,5 +836,43 @@ async fn due_sources_are_served_by_their_partial_index(harness: &Harness) {
         plan.iter()
             .any(|step| step.contains("ps_idx_catalog_sources_due")),
         "{plan:?}"
+    );
+}
+
+async fn a_failed_account_insert_rolls_back_the_source(harness: &Harness) {
+    let existing = new_source("existing-source", "Existing provider");
+    let duplicate = existing.accounts[0].id.clone();
+    harness.store.create_source(existing, now()).await.unwrap();
+
+    let mut source = new_source("rolled-back", "Synthetic provider");
+    let mut second = source.accounts[0].clone();
+    second.id = duplicate;
+    second.position = 1;
+    source.accounts.push(second);
+    assert!(harness.store.create_source(source, now()).await.is_err());
+    assert!(
+        harness
+            .store
+            .get_source("rolled-back")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        harness
+            .store
+            .source_accounts(&["rolled-back".into()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        harness
+            .store
+            .source_accounts(&["existing-source".into()])
+            .await
+            .unwrap()
+            .len(),
+        1
     );
 }

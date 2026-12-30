@@ -742,6 +742,7 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
         0 => LinkOutcome::RetryAfter {
             wait: Some(Duration::from_millis(5)),
             message: "the file is still being prepared".into(),
+            reason: None,
         },
         _ => ready(&format!("{uri}/dl/one?token=late")),
     });
@@ -801,6 +802,7 @@ async fn restarted_catalog_job_fails_with_code_when_its_time_budget_is_spent() {
         let source = ScriptedLinks::new(|_, _| LinkOutcome::RetryAfter {
             wait: None,
             message: "fixture unavailable".into(),
+            reason: None,
         });
         let engine = engine_named(dir.path(), client_id, Some(source.clone()));
         engine.set_clock(Arc::new(move || wall));
@@ -841,6 +843,7 @@ impl LinkSource for PausedLookup {
             0 | 2 => LinkOutcome::RetryAfter {
                 wait: Some(Duration::from_secs(5)),
                 message: "fixture unavailable".into(),
+                reason: None,
             },
             _ => {
                 self.resolving.notify_one();
@@ -952,6 +955,7 @@ async fn catalog_link_retry_scenario(scenario: RetryScenario) {
                     None
                 },
                 message: "synthetic unavailable source".into(),
+                reason: None,
             }
         } else {
             ready(&format!("{url}/healthy"))

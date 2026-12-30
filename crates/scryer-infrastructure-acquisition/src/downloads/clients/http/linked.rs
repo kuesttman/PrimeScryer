@@ -115,6 +115,7 @@ pub(crate) enum LinkOutcome {
     RetryAfter {
         wait: Option<Duration>,
         message: String,
+        reason: Option<&'static str>,
     },
     /// No link will be had; the file fails with this reason.
     Refused {

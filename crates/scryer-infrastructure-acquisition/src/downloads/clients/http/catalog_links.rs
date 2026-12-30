@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use scryer_application::catalog_sources::offer_downloads::{
@@ -14,6 +15,8 @@ use tokio::sync::Notify;
 
 use super::engine::MAX_ACTIVE_JOBS;
 use super::linked::{LinkOutcome, LinkPurpose, LinkRequest, LinkSource, ResolvedLink};
+
+const ACCOUNT_RETRY_INTERVAL: Duration = Duration::from_secs(30);
 
 pub(crate) struct CatalogLinks {
     repository: Arc<dyn CatalogOfferDownloadRepository>,
@@ -148,8 +151,13 @@ impl LinkSource for CatalogLinks {
                 "the catalog transfer key is not valid".into(),
             )
         })?;
-        for attempt in 0..=super::engine::MAX_LINK_WAITS {
-            match self.repository.offer_transfer_ticket(id).await {
+        let mut failures = 0;
+        loop {
+            match self
+                .repository
+                .offer_transfer_ticket(id, self.resolver.now())
+                .await
+            {
                 Ok(Some(ticket)) => {
                     return Ok(Some(
                         self.source(ticket.source_id, ticket.connection_limit)
@@ -158,12 +166,18 @@ impl LinkSource for CatalogLinks {
                     ));
                 }
                 Ok(None) => break,
+                // Admission is cancellable and runs outside a transfer slot.
+                // While the operator renews an account, the job stays queued.
+                Err(error) if error.validation_reason() == Some(refusal::NO_ELIGIBLE_ACCOUNT) => {
+                    tokio::time::sleep(ACCOUNT_RETRY_INTERVAL).await;
+                }
                 Err(error) if error.validation_reason().is_some() => {
                     let code = error.validation_reason().expect("validation reason");
                     return Err(TransferError::Refused(code, refusal::describe(code).into()));
                 }
-                Err(_) if attempt < super::engine::MAX_LINK_WAITS => {
-                    tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                Err(_) if failures < super::engine::MAX_LINK_WAITS => {
+                    failures += 1;
+                    tokio::time::sleep(Duration::from_secs(5)).await;
                 }
                 Err(_) => break,
             }
@@ -181,14 +195,14 @@ impl LinkSource for CatalogLinks {
                 message: "the catalog transfer key is not valid".into(),
             };
         };
-        let ticket = match self.repository.offer_transfer_ticket(download_id).await {
+        let ticket = match self
+            .repository
+            .offer_transfer_ticket(download_id, self.resolver.now())
+            .await
+        {
             Ok(Some(ticket)) => ticket,
             Ok(None) => return unavailable(),
-            Err(error) => {
-                return error
-                    .validation_reason()
-                    .map_or_else(retry_link, refusal_outcome);
-            }
+            Err(error) => return ticket_refusal(error),
         };
         // A refused URL invalidates the playlist snapshot. A resume may
         // use a URL already read for this pending job.
@@ -204,6 +218,8 @@ impl LinkSource for CatalogLinks {
             .resolver
             .resolve(OfferUrlRequest {
                 source_id: ticket.source_id,
+                account_id: ticket.account_id.clone(),
+                account_expires_at: ticket.account_expires_at,
                 revision: ticket.revision,
                 encrypted_playlist: ticket.encrypted_playlist,
                 requested_key: ticket.offer_key,
@@ -211,6 +227,20 @@ impl LinkSource for CatalogLinks {
                 fresh: request.purpose == LinkPurpose::Refused,
             })
             .await;
+        // The selected account can change during the read, including at an
+        // expiration boundary where the source revision stays the same.
+        match self
+            .repository
+            .offer_transfer_ticket(download_id, self.resolver.now())
+            .await
+        {
+            Ok(Some(current))
+                if current.account_id == ticket.account_id
+                    && current.revision == ticket.revision => {}
+            Ok(Some(_)) => return retry_link(),
+            Ok(None) => return unavailable(),
+            Err(error) => return ticket_refusal(error),
+        }
         match result {
             Ok(url) => match reqwest::Url::parse(url.expose_raw()) {
                 Ok(url) => LinkOutcome::Ready(ResolvedLink::for_catalog(url)),
@@ -219,6 +249,7 @@ impl LinkSource for CatalogLinks {
             Err(error) if retryable_playlist_refusal(error) => LinkOutcome::RetryAfter {
                 wait: error.retry_after(),
                 message: refusal::describe(error.reason()).into(),
+                reason: Some(error.reason()),
             },
             Err(error) => refusal_outcome(error.reason()),
         }
@@ -246,12 +277,28 @@ fn retryable_playlist_refusal(
 ) -> bool {
     matches!(
         error.reason(),
-        refusal::FETCH_TIMEOUT | refusal::TRUNCATED | refusal::DESTINATION_UNRESOLVED
+        refusal::FETCH_TIMEOUT
+            | refusal::TRUNCATED
+            | refusal::DESTINATION_UNRESOLVED
+            | refusal::EDIT_CONFLICT
+            | refusal::SYNC_ABORTED
     ) || (error.reason() == refusal::FETCH_FAILED
         && matches!(
             error.status(),
             None | Some(408 | 429 | 500 | 502 | 503 | 504)
         ))
+}
+
+fn ticket_refusal(error: scryer_application::AppError) -> LinkOutcome {
+    match error.validation_reason() {
+        Some(refusal::NO_ELIGIBLE_ACCOUNT) => LinkOutcome::RetryAfter {
+            wait: Some(ACCOUNT_RETRY_INTERVAL),
+            message: refusal::describe(refusal::NO_ELIGIBLE_ACCOUNT).into(),
+            reason: Some(refusal::NO_ELIGIBLE_ACCOUNT),
+        },
+        Some(reason) => refusal_outcome(reason),
+        None => retry_link(),
+    }
 }
 
 fn refusal_outcome(reason: &'static str) -> LinkOutcome {
@@ -265,6 +312,7 @@ fn retry_link() -> LinkOutcome {
     LinkOutcome::RetryAfter {
         wait: None,
         message: "the catalog source is temporarily unavailable".into(),
+        reason: None,
     }
 }
 
@@ -281,7 +329,7 @@ mod tests {
     use futures_util::poll;
 
     use std::collections::HashSet;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
     use chrono::{DateTime, Utc};
     use scryer_application::{
@@ -302,6 +350,9 @@ mod tests {
     struct FixtureTicket {
         id: DownloadId,
         allowed: AtomicBool,
+        account: AtomicU8,
+        switch_on_pending_keys: Option<u8>,
+        offer_key: OfferKey,
     }
 
     fn fixture_key() -> OfferKey {
@@ -326,6 +377,7 @@ mod tests {
         async fn offer_transfer_ticket(
             &self,
             id: DownloadId,
+            _now: DateTime<Utc>,
         ) -> AppResult<Option<OfferTransferTicket>> {
             assert_eq!(id, self.id);
             if !self.allowed.load(Ordering::Relaxed) {
@@ -334,14 +386,23 @@ mod tests {
                 )
                 .into_app_error());
             }
+            let account = self.account.load(Ordering::Relaxed);
+            if account == 0 {
+                return Err(scryer_application::catalog_sources::CatalogRefusal::new(
+                    refusal::NO_ELIGIBLE_ACCOUNT,
+                )
+                .into_app_error());
+            }
             Ok(Some(OfferTransferTicket {
                 source_id: "fixture-source".into(),
+                account_id: format!("fixture-account-{account}"),
+                account_expires_at: None,
                 revision: 1,
                 encrypted_playlist: EncryptedSourceUrl::parse(
                     "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==".into(),
                 )
                 .unwrap(),
-                offer_key: fixture_key(),
+                offer_key: self.offer_key.clone(),
                 connection_limit: 1,
             }))
         }
@@ -357,7 +418,10 @@ mod tests {
             _: &str,
             _: i64,
         ) -> AppResult<HashSet<OfferKey>> {
-            Ok(HashSet::from([fixture_key()]))
+            if let Some(account) = self.switch_on_pending_keys {
+                self.account.store(account, Ordering::Relaxed);
+            }
+            Ok(HashSet::from([self.offer_key.clone()]))
         }
         async fn reconcile_offer_downloads(
             &self,
@@ -407,7 +471,12 @@ mod tests {
     fn playlist_refusals_retry_dns_and_timeouts_but_stop_on_policy() {
         use scryer_application::catalog_sources::refusal::CatalogRefusal;
 
-        for reason in [refusal::DESTINATION_UNRESOLVED, refusal::FETCH_TIMEOUT] {
+        for reason in [
+            refusal::DESTINATION_UNRESOLVED,
+            refusal::FETCH_TIMEOUT,
+            refusal::EDIT_CONFLICT,
+            refusal::SYNC_ABORTED,
+        ] {
             assert!(retryable_playlist_refusal(CatalogRefusal::new(reason)));
         }
         for reason in [
@@ -442,6 +511,9 @@ mod tests {
             let repository = Arc::new(FixtureTicket {
                 id,
                 allowed: AtomicBool::new(true),
+                account: AtomicU8::new(1),
+                switch_on_pending_keys: None,
+                offer_key: fixture_key(),
             });
             let fetcher = Arc::new(HttpCatalogListFetcher::for_fixture_ports(
                 Default::default(),
@@ -480,6 +552,114 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    #[tokio::test]
+    async fn discards_the_resolved_link_when_the_ticket_switches_accounts() {
+        use scryer_application::catalog_sources::{
+            domain::OfferKind,
+            key::offer_key,
+            offer::{NormalizedOffer, normalize_title},
+        };
+
+        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+            let server = MockServer::start().await;
+            let playlist = "#EXTM3U\n#EXTINF:-1,Example Film (2024)\nhttps://example.invalid/movie/demo/synthetic/1.mkv\n";
+            let offer_key = offer_key(&NormalizedOffer {
+                kind: OfferKind::Movie,
+                title_raw: "Example Film (2024)".into(),
+                title_normalized: normalize_title("Example Film"),
+                year: Some(2024),
+                season_number: None,
+                episode_number: None,
+                group_title: None,
+                tvg_id: None,
+                tvg_name: None,
+                resolution: None,
+                video_codec: None,
+                audio_hints: Default::default(),
+            });
+            Mock::given(method("GET"))
+                .respond_with(ResponseTemplate::new(200).set_body_string(playlist))
+                .expect(2)
+                .mount(&server)
+                .await;
+            let id = DownloadId::new();
+            let fetcher = Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+                Default::default(),
+                &[server.address().port()],
+            ));
+            let resolver = Arc::new(OfferUrlResolver::new(
+                fetcher,
+                Arc::new(FixtureCipher(server.uri())),
+                SyncLimits::default(),
+            ));
+            let repository = Arc::new(FixtureTicket {
+                id,
+                allowed: AtomicBool::new(true),
+                account: AtomicU8::new(1),
+                switch_on_pending_keys: Some(2),
+                offer_key,
+            });
+            let links = CatalogLinks::new(repository, resolver);
+            let key = offer_download_link_key(id);
+            let request = LinkRequest {
+                job_id: "fixture-job",
+                key: &key,
+                purpose: LinkPurpose::Start,
+            };
+            assert!(matches!(links.resolve(&request).await, LinkOutcome::RetryAfter { .. }));
+            assert!(matches!(links.resolve(&request).await, LinkOutcome::Ready(_)));
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn admission_waits_for_an_account_to_be_renewed() {
+        let id = DownloadId::new();
+        let repository = Arc::new(FixtureTicket {
+            id,
+            allowed: AtomicBool::new(true),
+            account: AtomicU8::new(0),
+            switch_on_pending_keys: None,
+            offer_key: fixture_key(),
+        });
+        let resolver = Arc::new(OfferUrlResolver::new(
+            Arc::new(HttpCatalogListFetcher::new()),
+            Arc::new(FixtureCipher("https://example.invalid/list.m3u".into())),
+            SyncLimits::default(),
+        ));
+        let links = CatalogLinks::new(repository.clone(), resolver);
+        let key = offer_download_link_key(id);
+        let request = LinkRequest {
+            job_id: "fixture-job",
+            key: &key,
+            purpose: LinkPurpose::Start,
+        };
+        assert!(matches!(
+            links.resolve(&request).await,
+            LinkOutcome::RetryAfter {
+                wait: Some(wait),
+                reason: Some(refusal::NO_ELIGIBLE_ACCOUNT),
+                ..
+            } if wait == ACCOUNT_RETRY_INTERVAL
+        ));
+        let waiting = links.admit(&key);
+        tokio::pin!(waiting);
+        assert!(poll!(&mut waiting).is_pending());
+        for _ in 0..super::super::engine::MAX_LINK_WAITS {
+            tokio::time::advance(ACCOUNT_RETRY_INTERVAL).await;
+            assert!(poll!(&mut waiting).is_pending());
+        }
+        repository.account.store(1, Ordering::Relaxed);
+        assert!(
+            tokio::time::timeout(Duration::from_mins(2), waiting)
+                .await
+                .unwrap()
+                .unwrap()
+                .is_some()
+        );
     }
 
     #[tokio::test]

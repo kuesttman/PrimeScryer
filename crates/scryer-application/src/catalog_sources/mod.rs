@@ -10,6 +10,7 @@
 //! the scheduled job. The source of
 //! truth is `docs/primescryer/DOMAIN-MODEL.md`.
 
+pub mod accounts;
 pub mod builder;
 pub mod compare;
 pub mod compare_phase;
