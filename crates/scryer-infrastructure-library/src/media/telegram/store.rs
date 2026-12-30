@@ -26,12 +26,23 @@ const INSERT: &str = "INSERT INTO ps_telegram_channels
     (id, kind, name, sort_name, username, restricted, videos, documents, inexact,
      level, content, score, reasons, generation, last_message_at, seen_at, account_id)";
 
-// Neither enabled nor library_id is owned by discovery.
+// Discovery owns neither enabled nor library_id. A failed count or sample
+// supplies NULL counts. Refresh presence but keep the entire last assessment.
 const UPSERT: &str = "ON CONFLICT(account_id, id) DO UPDATE SET
     kind = excluded.kind, name = excluded.name, sort_name = excluded.sort_name,
-    username = excluded.username, restricted = excluded.restricted, videos = excluded.videos,
-    documents = excluded.documents, inexact = excluded.inexact, level = excluded.level,
-    content = excluded.content, score = excluded.score, reasons = excluded.reasons,
+    username = excluded.username, restricted = excluded.restricted,
+    videos = COALESCE(excluded.videos, ps_telegram_channels.videos),
+    documents = COALESCE(excluded.documents, ps_telegram_channels.documents),
+    inexact = CASE WHEN excluded.videos IS NULL THEN ps_telegram_channels.inexact
+                   ELSE excluded.inexact END,
+    level = CASE WHEN excluded.videos IS NULL THEN ps_telegram_channels.level
+                 ELSE excluded.level END,
+    content = CASE WHEN excluded.videos IS NULL THEN ps_telegram_channels.content
+                   ELSE excluded.content END,
+    score = CASE WHEN excluded.videos IS NULL THEN ps_telegram_channels.score
+                 ELSE excluded.score END,
+    reasons = CASE WHEN excluded.videos IS NULL THEN ps_telegram_channels.reasons
+                   ELSE excluded.reasons END,
     generation = excluded.generation, last_message_at = excluded.last_message_at,
     seen_at = excluded.seen_at, present = 1,
     enabled = CASE WHEN ps_telegram_channels.resume_enabled = 1 THEN 1
@@ -129,19 +140,43 @@ impl Repository for Store {
         .transpose()
     }
 
+    async fn wait_until(&self) -> AppResult<Option<DateTime<Utc>>> {
+        let row = SqlRuntime::fetch_optional(
+            self.0.read_exec(),
+            "SELECT wait_until FROM ps_telegram_account WHERE id = 1",
+            &[],
+        )
+        .await?;
+        match row {
+            Some(row) => row.opt_timestamp("wait_until"),
+            None => Ok(None),
+        }
+    }
+
     async fn configure(
         &self,
         revision: i64,
         api: SealedSecret,
+        wait_until: Option<DateTime<Utc>>,
         now: DateTime<Utc>,
     ) -> AppResult<()> {
-        self.one("INSERT INTO ps_telegram_account (id, revision, api_encrypted, state, updated_at)
-            VALUES (1, {}, {}, 'DISCONNECTED', {})
-            ON CONFLICT(id) DO UPDATE SET revision = excluded.revision,
-            api_encrypted = excluded.api_encrypted, last_error = NULL, updated_at = excluded.updated_at
-            WHERE ps_telegram_account.state = 'DISCONNECTED'
-              AND ps_telegram_account.revision = excluded.revision - 1",
-            vec![I64(revision), Text(api.stored().into()), Timestamp(now)]).await
+        self.one(
+            "INSERT INTO ps_telegram_account
+             (id, revision, api_encrypted, state, wait_until, updated_at)
+             VALUES (1, {}, {}, 'DISCONNECTED', {}, {})
+             ON CONFLICT(id) DO UPDATE SET revision = excluded.revision,
+             api_encrypted = excluded.api_encrypted, wait_until = excluded.wait_until,
+             last_error = NULL, updated_at = excluded.updated_at
+             WHERE ps_telegram_account.state = 'DISCONNECTED'
+               AND ps_telegram_account.revision = excluded.revision - 1",
+            vec![
+                I64(revision),
+                Text(api.stored().into()),
+                OptTimestamp(wait_until),
+                Timestamp(now),
+            ],
+        )
+        .await
     }
 
     async fn connect(
@@ -154,13 +189,12 @@ impl Repository for Store {
         SqlRuntime::run_in_transaction(&self.0, "telegram_connect", move |tx| {
             let value = session.stored().to_owned();
             Box::pin(async move {
-                // Suspend only the previous inventory, keeping explicit choices.
+                // Restores retain inventories but omit the previous account row.
                 tx.execute(
                     "UPDATE ps_telegram_channels SET present = 0,
                      resume_enabled = CASE WHEN enabled = 1 THEN 1 ELSE resume_enabled END,
                      enabled = 0
-                     WHERE account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)
-                     AND account_id <> {} AND (present = 1 OR enabled = 1)",
+                     WHERE account_id <> {} AND (present = 1 OR enabled = 1)",
                     &[I64(account_id)],
                 )
                 .await?;

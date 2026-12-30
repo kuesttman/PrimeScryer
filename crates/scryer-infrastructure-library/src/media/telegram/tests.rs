@@ -36,12 +36,17 @@ struct Script {
     scan: Notify,
     shorter: AtomicBool,
     restored: AtomicBool,
+    offline: AtomicBool,
+    flood_login: AtomicBool,
     unconfirmed: AtomicBool,
     other_account: AtomicBool,
     panic_login: AtomicBool,
     panic_page: AtomicBool,
     entered_page: Notify,
     peer_after_failure: AtomicBool,
+    timeouts: AtomicBool,
+    recover_third: AtomicBool,
+    attempted: std::sync::Mutex<Vec<i64>>,
     truncated: AtomicBool,
     count_error: std::sync::Mutex<Option<&'static str>>,
     sample_error: std::sync::Mutex<Option<&'static str>>,
@@ -64,6 +69,12 @@ impl Gateway for Factory {
 #[async_trait]
 impl Client for Fake {
     async fn login(&mut self, step: Step, _: &CancellationToken) -> Remote<Challenge> {
+        if self.0.flood_login.load(Ordering::SeqCst) {
+            return Err(Failure::flood(u32::MAX));
+        }
+        if self.0.offline.load(Ordering::SeqCst) {
+            return Err(Failure::new(refusal::UNAVAILABLE));
+        }
         assert!(!self.0.panic_login.load(Ordering::SeqCst));
         let id = if self.0.other_account.load(Ordering::SeqCst) {
             18
@@ -84,6 +95,9 @@ impl Client for Fake {
     }
 
     fn session(&mut self) -> Remote<SecretText> {
+        if self.0.offline.load(Ordering::SeqCst) {
+            return Err(Failure::new(refusal::INVALID_STATE));
+        }
         Ok(SecretText::new("fixture-session"))
     }
 
@@ -104,7 +118,8 @@ impl Client for Fake {
             cancel.cancelled().await;
             panic!("synthetic failure during discovery cancellation");
         }
-        if self.1 == 1 && !self.2 {
+        let timeouts = self.0.timeouts.load(Ordering::SeqCst);
+        if !timeouts && self.1 == 1 && !self.2 {
             self.2 = true;
             return Err(Failure::flood(60));
         }
@@ -118,6 +133,14 @@ impl Client for Fake {
             restricted: false,
             last_message_at: None,
         };
+        if timeouts {
+            let ids = if self.1 == 1 { 1..=2 } else { 3..=7 };
+            return Ok(Page {
+                truncated: false,
+                more: self.1 == 1,
+                channels: ids.map(peer).collect(),
+            });
+        }
         let mut channels = vec![peer(self.1)];
         if self.0.peer_after_failure.load(Ordering::SeqCst) {
             channels.push(peer(2));
@@ -130,11 +153,23 @@ impl Client for Fake {
     }
 
     async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {
+        if self.0.timeouts.load(Ordering::SeqCst) {
+            self.0.attempted.lock().unwrap().push(id);
+            if id != 3 || !self.0.recover_third.load(Ordering::SeqCst) {
+                return Err(Failure::new(refusal::TIMEOUT));
+            }
+        }
         if let Some(code) = self.0.count_error.lock().unwrap().take() {
             return Err(Failure::new(code));
         }
         Ok(Counts {
-            videos: if id == 3 { 0 } else { 20 },
+            videos: if id == 3 {
+                0
+            } else if self.0.sample_error.lock().unwrap().is_some() {
+                99
+            } else {
+                20
+            },
             documents: 0,
             inexact: false,
         })
@@ -167,6 +202,28 @@ async fn login_and_wait(app: &Arc<TelegramService>, script: &Script) {
         .unwrap();
 }
 
+async fn consecutive_channel_timeouts(app: &Arc<TelegramService>, script: &Script) {
+    let mut progress = app.observe();
+    script.timeouts.store(true, Ordering::SeqCst);
+    for recover in [false, true] {
+        script.recover_third.store(recover, Ordering::SeqCst);
+        script.attempted.lock().unwrap().clear();
+        app.refresh().await.unwrap();
+        progress.wait_for(|p| !p.running).await.unwrap();
+        assert_eq!(progress.borrow().error, Some(refusal::TIMEOUT));
+        let expected = if recover { 6 } else { 3 };
+        assert_eq!(
+            *script.attempted.lock().unwrap(),
+            (1..=expected).collect::<Vec<i64>>()
+        );
+        let rows = app.list(Filter::default()).await.unwrap();
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|c| c.present));
+        assert_eq!(rows[0].videos, Some(20));
+    }
+    script.timeouts.store(false, Ordering::SeqCst);
+}
+
 async fn scenario(h: &Harness) {
     let script = Arc::new(Script::default());
     let clock = Arc::new(Clock(
@@ -187,6 +244,20 @@ async fn scenario(h: &Harness) {
     app.configure(123, SecretText::new("a".repeat(32)))
         .await
         .unwrap();
+    script.offline.store(true, Ordering::SeqCst);
+    script.unconfirmed.store(true, Ordering::SeqCst);
+    assert_eq!(
+        app.begin("owner", None)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::UNAVAILABLE)
+    );
+    let state = app.connection().await.unwrap();
+    assert_eq!(state.last_error.as_deref(), Some(refusal::UNAVAILABLE));
+    assert!(!state.revocation_pending);
+    script.offline.store(false, Ordering::SeqCst);
+    script.unconfirmed.store(false, Ordering::SeqCst);
     let mut progress = app.observe();
     let (first, second) = tokio::join!(app.begin("a", None), app.begin("b", None));
     let (winner, refused) = match (first, second) {
@@ -339,6 +410,12 @@ async fn scenario(h: &Harness) {
     script.shorter.store(true, Ordering::SeqCst);
     let deadline = progress.borrow().wait_until.unwrap();
     let app = build();
+    assert_eq!(
+        app.discovery_progress(true).await.unwrap().wait_until,
+        Some(deadline)
+    );
+    let without_wait = app.discovery_progress(false).await.unwrap();
+    assert_eq!(without_wait.wait_until, None);
     let mut progress = app.observe();
     app.refresh().await.unwrap();
     assert_eq!(progress.borrow().wait_until, Some(deadline));
@@ -351,18 +428,13 @@ async fn scenario(h: &Harness) {
     clock
         .0
         .send_modify(|at| *at += chrono::Duration::seconds(60));
-    progress
-        .wait_for(|p| !p.running && p.error == Some(refusal::TRUNCATED))
-        .await
-        .unwrap();
-    assert!(
-        app.list(Filter::default())
-            .await
-            .unwrap()
-            .iter()
-            .all(|c| c.present)
-    );
+    progress.wait_for(|p| !p.running).await.unwrap();
+    assert_eq!(progress.borrow().error, Some(refusal::TRUNCATED));
+    let rows = app.list(Filter::default()).await.unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|c| c.present));
     script.truncated.store(false, Ordering::SeqCst);
+    consecutive_channel_timeouts(&app, &script).await;
     for code in [refusal::INVALID_SESSION, refusal::UNAVAILABLE] {
         *script.count_error.lock().unwrap() = Some(code);
         app.refresh().await.unwrap();
@@ -379,9 +451,17 @@ async fn scenario(h: &Harness) {
         );
     }
     script.peer_after_failure.store(true, Ordering::SeqCst);
-    for code in [refusal::TIMEOUT, refusal::INVALID_RESPONSE] {
-        *script.count_error.lock().unwrap() = Some(code);
-        *script.sample_error.lock().unwrap() = Some(code);
+    let evidence =
+        "SELECT reasons, score FROM ps_telegram_channels WHERE account_id = 17 AND id = 1";
+    let before = h.rows(evidence, &[]).await;
+    for (counts, sample) in [
+        (Some(refusal::TIMEOUT), None),
+        (Some(refusal::INVALID_RESPONSE), None),
+        (None, Some(refusal::TIMEOUT)),
+        (None, Some(refusal::REJECTED)),
+    ] {
+        *script.count_error.lock().unwrap() = counts;
+        *script.sample_error.lock().unwrap() = sample;
         app.refresh().await.unwrap();
         progress
             .wait_for(|p| !p.running && p.pages == 1)
@@ -389,7 +469,18 @@ async fn scenario(h: &Harness) {
             .unwrap();
         assert_eq!(progress.borrow().error, None);
         let rows = app.list(Filter::default()).await.unwrap();
-        assert_eq!((rows[0].videos, rows[0].documents), (None, None));
+        assert_eq!((rows[0].videos, rows[0].documents), (Some(20), Some(0)));
+        assert!(rows[0].present && rows[0].enabled);
+        assert_eq!(rows[0].level, "SUGGESTED");
+        let after = h.rows(evidence, &[]).await;
+        assert_eq!(
+            after[0].text("reasons").unwrap(),
+            before[0].text("reasons").unwrap()
+        );
+        assert_eq!(
+            after[0].i64("score").unwrap(),
+            before[0].i64("score").unwrap()
+        );
         assert_eq!(progress.borrow().processed, 2);
         assert!(rows[1].present && rows[1].videos == Some(20));
     }
@@ -449,12 +540,35 @@ async fn scenario(h: &Harness) {
     app.destination(1, Some("movie_default_library".into()))
         .await
         .unwrap();
-    for alternate in [false, true, false] {
+    for (alternate, restore) in [
+        (false, false),
+        (true, false),
+        (false, false),
+        (true, true),
+        (false, false),
+    ] {
         app.logout(false).await.unwrap();
+        if restore {
+            // Portable backups keep the inventory but omit account credentials.
+            h.exec("DELETE FROM ps_telegram_account", vec![]).await;
+            assert_eq!(app.connection().await.unwrap().revision, 0);
+            app.configure(123, SecretText::new("a".repeat(32)))
+                .await
+                .unwrap();
+        }
         script.other_account.store(alternate, Ordering::SeqCst);
         login_and_wait(&app, &script).await;
         let rows = app.list(Filter::default()).await.unwrap();
         if alternate {
+            assert_eq!(
+                h.count(
+                    "SELECT COUNT(*) AS n FROM ps_telegram_channels
+                     WHERE account_id = 17 AND id = 1 AND resume_enabled = 1",
+                    &[]
+                )
+                .await,
+                1
+            );
             assert_eq!(rows.len(), 1);
             assert!(!rows[0].enabled && rows[0].library_id.is_none());
             assert_eq!(app.counts(None, None).await.unwrap().total, 1);
@@ -629,6 +743,59 @@ async fn scenario(h: &Harness) {
         .await,
         0
     );
+
+    flood_wait_across_restarts(&build, &script, &clock).await;
+}
+
+async fn flood_wait_across_restarts(
+    build: &impl Fn() -> Arc<TelegramService>,
+    script: &Script,
+    clock: &Clock,
+) {
+    // A huge wait stays bounded, survives a restart and cannot be bypassed
+    // by rotating just the hash for the same application.
+    let app = build();
+    script.flood_login.store(true, Ordering::SeqCst);
+    let deadline = clock.now() + chrono::Duration::hours(24);
+    let err = app.begin("owner", None).await.unwrap_err();
+    assert_eq!(err.validation_reason(), Some(refusal::FLOOD_WAIT));
+    assert_eq!(app.observe().borrow().wait_until, Some(deadline));
+    script.flood_login.store(false, Ordering::SeqCst);
+    let app = build();
+    assert_eq!(
+        app.discovery_progress(true).await.unwrap().wait_until,
+        Some(deadline)
+    );
+    app.configure(123, SecretText::new("b".repeat(32)))
+        .await
+        .unwrap();
+    let app = build();
+    clock
+        .0
+        .send_modify(|at| *at = deadline - chrono::Duration::seconds(1));
+    let err = app.begin("owner", None).await.unwrap_err();
+    assert_eq!(err.validation_reason(), Some(refusal::FLOOD_WAIT));
+    clock.0.send_replace(deadline);
+    assert_eq!(app.discovery_progress(true).await.unwrap().wait_until, None);
+    assert_eq!(
+        build().discovery_progress(true).await.unwrap().wait_until,
+        None
+    );
+
+    script.flood_login.store(true, Ordering::SeqCst);
+    let err = app.begin("owner", None).await.unwrap_err();
+    assert_eq!(err.validation_reason(), Some(refusal::FLOOD_WAIT));
+    script.flood_login.store(false, Ordering::SeqCst);
+    app.configure(456, SecretText::new("b".repeat(32)))
+        .await
+        .unwrap();
+    assert!(app.observe().borrow().wait_until.is_none());
+    assert_eq!(
+        build().discovery_progress(true).await.unwrap().wait_until,
+        None
+    );
+    app.begin("owner", None).await.unwrap();
+    app.cancel_login("owner").await.unwrap();
 }
 
 #[tokio::test]

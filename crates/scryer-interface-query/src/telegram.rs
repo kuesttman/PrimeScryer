@@ -167,11 +167,12 @@ impl TelegramQueries {
     /// Telegram discovery progress and rate limit deadline.
     async fn telegram_discovery(&self, ctx: &Context<'_>) -> GqlResult<TelegramDiscovery> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        let progress = app_from_ctx(ctx)?
+        let state = app_from_ctx(ctx)?
             .telegram()
             .map_err(to_gql_error)?
-            .observe();
-        let state = progress.borrow();
+            .discovery_progress(ctx.look_ahead().field("waitUntil").exists())
+            .await
+            .map_err(to_gql_error)?;
         Ok(TelegramDiscovery {
             running: state.running,
             pages: state.pages,
