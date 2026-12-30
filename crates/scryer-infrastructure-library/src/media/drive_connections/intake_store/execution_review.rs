@@ -77,7 +77,13 @@ async fn binding_current(mut exec: SqlExec<'_, '_>, context: &ReviewContext) -> 
     let Some(approved) = &context.archive_scope else {
         return Ok(false);
     };
-    Ok(archive_scope::snapshot(exec, &drive).await? == *approved)
+    let mut current = archive_scope::snapshot(exec, &drive).await?;
+    // Older approvals already froze an exact Drive survivor and destination.
+    // Compare their original binding evidence without requiring the new lookup index.
+    if approved.catalog_roots.is_none() {
+        current.catalog_roots = None;
+    }
+    Ok(current == *approved)
 }
 
 fn matches_drive(
@@ -326,13 +332,16 @@ impl ReviewRepository for IntakeStore {
             "SELECT d.sequence, d.decision, d.reason, d.details, g.id AS group_id,
                 g.sequence AS group_sequence, g.version, g.label, g.title_id, i.drive_file_id,
                 i.name_json, i.path, i.drive_parent_id, i.drive_mime_type, i.drive_version,
-                i.md5, i.size_bytes
+                i.md5, i.size_bytes, t.folder_path AS title_folder_path
              FROM ps_intake_plan_items d
              JOIN ps_intake_groups g ON g.batch_id = d.batch_id AND g.id = d.group_id
              JOIN ps_intake_items i ON i.batch_id = d.batch_id AND i.sequence = d.sequence
+             LEFT JOIN titles t ON t.id = g.title_id
+                AND (d.decision = 'IDENTICAL' OR (d.decision = 'KEEP' AND d.reason = {}))
              WHERE d.batch_id = {} AND d.sequence > {}
              ORDER BY d.sequence LIMIT {}",
             &[
+                text(refusal::EVIDENCE_MISSING),
                 text(&work.review.batch),
                 SqlArg::I64(work.cursor),
                 SqlArg::I64(INVENTORY_PAGE.into()),
@@ -356,10 +365,52 @@ impl ReviewRepository for IntakeStore {
                 details: deserialize(row, "details")?,
                 retained: None,
                 before: proof,
+                title_folder_path: row.opt_text("title_folder_path")?,
+                catalog_pair_current: false,
             })
         })
         .collect::<AppResult<Vec<_>>>()
         .map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))?;
+
+        // The plan may predate a catalog update. Check the known media IDs
+        // together, using the media_files primary key for this bounded page.
+        let catalog_ids: HashSet<_> = candidates
+            .iter()
+            .filter(|row| row.needs_catalog_survivor())
+            .filter_map(|row| row.details.pair.as_ref()?.media_file_id.clone())
+            .collect();
+        if !catalog_ids.is_empty() {
+            let args: Vec<_> = catalog_ids.iter().map(text).collect();
+            let catalog = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT id, title_id, file_path FROM media_files WHERE id IN ({})",
+                    placeholders(args.len())
+                ),
+                &args,
+            )
+            .await?
+            .iter()
+            .map(|row| {
+                Ok((
+                    row.text("id")?,
+                    (row.text("title_id")?, row.text("file_path")?),
+                ))
+            })
+            .collect::<AppResult<HashMap<_, _>>>()?;
+            for candidate in candidates
+                .iter_mut()
+                .filter(|row| row.needs_catalog_survivor())
+            {
+                candidate.catalog_pair_current =
+                    candidate.details.pair.as_ref().is_some_and(|pair| {
+                        let current = pair.media_file_id.as_ref().and_then(|id| catalog.get(id));
+                        current.is_some_and(|(title, path)| {
+                            pair.path == *path && candidate.group.title_id.as_ref() == Some(title)
+                        })
+                    });
+            }
+        }
 
         let survivor_id = |row: &Candidate| {
             row.details
@@ -482,6 +533,7 @@ impl ReviewRepository for IntakeStore {
                             }
                             let expiry = tx_time(tx, expires_at);
                             if ready {
+                                resolve_destination_conflicts(tx, id).await?;
                                 SqlRuntime::execute(
                                     SqlExec::Tx(tx),
                                     "UPDATE ps_intake_exec_reviews
@@ -686,7 +738,6 @@ async fn save_items(
 ) -> AppResult<()> {
     let mut groups = std::collections::HashMap::new();
     let mut values = Vec::with_capacity(items.len());
-    let mut keys = HashSet::new();
     for (group, item, key) in items {
         let required = item.action != Action::Keep
             && !(item.action == Action::Publish
@@ -699,7 +750,6 @@ async fn save_items(
             .or_insert((group, false, false));
         entry.1 |= required && item.reason.is_none();
         entry.2 |= required && item.reason.is_some();
-        keys.extend(key.iter().cloned());
         values.push(vec![
             text(id),
             SqlArg::I64(item.sequence),
@@ -733,23 +783,68 @@ async fn save_items(
     SqlRuntime::execute_batch_insert(tx,
         "INSERT INTO ps_intake_exec_items (review_id, sequence, group_id, action, snapshot, reason_code, destination_key)", 7, values, "",
     ).await?;
-    if !keys.is_empty() {
-        let conflict = format!("review_id = {{}} AND destination_key IN (
-                SELECT destination_key FROM ps_intake_exec_items WHERE review_id = {{}}
-                  AND destination_key IN ({}) AND destination_key IS NOT NULL GROUP BY destination_key HAVING COUNT(*) > 1
-            )", placeholders(keys.len()));
-        let mut args = vec![text(id), text(id), text(id)];
-        args.extend(keys.iter().map(text));
-        SqlRuntime::execute(SqlExec::Tx(tx), &format!("UPDATE ps_intake_exec_groups SET blocked = 1
-            WHERE review_id = {{}} AND group_id IN (SELECT group_id FROM ps_intake_exec_items WHERE {conflict})"), &args).await?;
-        args[0] = text(refusal::PLAN_DESTINATION_CONFLICT);
-        SqlRuntime::execute(
-            SqlExec::Tx(tx),
-            &format!("UPDATE ps_intake_exec_items SET reason_code = {{}} WHERE {conflict}"),
-            &args,
+    Ok(())
+}
+
+async fn resolve_destination_conflicts(tx: &mut SqlTx<'_>, id: &str) -> AppResult<()> {
+    let (md5, size) = if matches!(tx, SqlTx::Postgres(_)) {
+        (
+            "CAST(i.snapshot AS JSONB) -> 'before' ->> 'md5'",
+            "CAST(CAST(i.snapshot AS JSONB) -> 'before' ->> 'size' AS BIGINT)",
         )
-        .await?;
-    }
+    } else {
+        (
+            "json_extract(i.snapshot, '$.before.md5')",
+            "json_extract(i.snapshot, '$.before.size')",
+        )
+    };
+    // Resolve each destination once, across all pages, before the review can be selected.
+    let reason = refusal::PLAN_DESTINATION_CONFLICT;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "WITH duplicates AS MATERIALIZED (
+                SELECT destination_key FROM ps_intake_exec_items
+                WHERE review_id = {{}} AND destination_key IS NOT NULL
+                GROUP BY destination_key HAVING COUNT(*) > 1
+             ), collisions AS MATERIALIZED (
+                SELECT i.destination_key, MIN(i.sequence) AS first_sequence,
+                       COUNT(CASE WHEN i.action = 'ARCHIVE_IDENTICAL' AND i.reason_code IS NULL THEN 1 END) = COUNT(*)
+                           AND COUNT({md5}) = COUNT(*) AND MIN({md5}) = MAX({md5})
+                           AND COUNT({size}) = COUNT(*) AND MIN({size}) = MAX({size}) AS keep_first
+                FROM duplicates d JOIN ps_intake_exec_items i ON i.destination_key = d.destination_key
+                WHERE i.review_id = {{}} AND i.destination_key IS NOT NULL
+                GROUP BY i.destination_key
+             )
+             UPDATE ps_intake_exec_items AS i
+             SET action = CASE WHEN c.keep_first THEN 'KEEP' ELSE i.action END, reason_code = {{}}
+             FROM collisions c
+             WHERE i.review_id = {{}} AND i.destination_key = c.destination_key
+               AND (NOT c.keep_first OR i.sequence <> c.first_sequence)"
+        ),
+        &[text(id), text(id), text(reason), text(id)],
+    )
+    .await?;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        "WITH affected AS MATERIALIZED (
+             SELECT group_id, MAX(CASE WHEN action <> 'KEEP' THEN 1 ELSE 0 END) AS has_blocker
+             FROM ps_intake_exec_items
+             WHERE review_id = {} AND destination_key IS NOT NULL AND reason_code = {}
+             GROUP BY group_id
+         )
+         UPDATE ps_intake_exec_groups AS g SET
+             has_action = CASE WHEN EXISTS (
+                 SELECT 1 FROM ps_intake_exec_items i
+                 WHERE i.review_id = g.review_id AND i.group_id = g.group_id
+                   AND i.action <> 'KEEP' AND i.reason_code IS NULL
+             ) THEN 1 ELSE 0 END,
+             blocked = CASE WHEN a.has_blocker = 1 THEN 1 ELSE g.blocked END
+         FROM affected a
+         WHERE g.review_id = {} AND g.group_id = a.group_id",
+        &[text(id), text(reason), text(id)],
+    )
+    .await?;
     Ok(())
 }
 
