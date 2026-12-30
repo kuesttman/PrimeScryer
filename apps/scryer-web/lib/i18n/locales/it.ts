@@ -17669,6 +17669,53 @@ const it: LocaleDictionary = {
     "Gli elementi disponibili non bastano a identificare il titolo o l’episodio.",
   "intake.refusal.evidenceMissing":
     "Nell’inventario o nel catalogo mancano informazioni sul file.",
+  "intake.archive.setup": "Prepara Drive",
+  "intake.archive.discardPath": "Cartella degli scarti",
+  "intake.archive.libraryFolders": "Cartelle della libreria su questo Drive",
+  "intake.archive.proved": "Verificato",
+  "intake.archive.outside": "Fuori da questo Drive",
+  "intake.archive.markOutside": "Segna come esterno al Drive",
+  "intake.archive.protectionOnly": "Solo protezione della cartella",
+  "intake.archive.reproof": "Verifica di nuovo",
+  "intake.archive.missingBinding": "Nessuna cartella associata",
+  "intake.archive.approve": "Approva selezione",
+  "intake.archive.checkingDrive": "Verifica su Drive",
+  "intake.archive.partial": "Completato in parte",
+  "intake.archive.uncertain": "Incerto",
+  "intake.archive.notMoved": "Non spostato",
+  "intake.archive.diverged": "Modificato esternamente",
+  "intake.archive.execution": "Esecuzione",
+  "intake.archive.history": "Cronologia delle esecuzioni",
+  "intake.archive.originalRun": "Esecuzione originale",
+  "intake.archive.results": "Risultati per file",
+  "intake.archive.undoBatch": "Annulla lotto",
+  "intake.archive.undoGroup": "Annulla gruppo",
+  "intake.archive.undoRun": "Esecuzione di ripristino",
+  "intake.archive.closeDiverged": "Chiudi per divergenza",
+  "intake.archive.approvalHelp":
+    "Approva i gruppi selezionati. Non viene eliminato nulla e puoi annullare gli spostamenti dalla cronologia.",
+  "intake.archive.cancelHelp":
+    "Interrompe i nuovi spostamenti. Quelli già inviati verranno verificati su Drive.",
+  "intake.archive.closeHelp":
+    "Chiude l’esecuzione e conserva la cronologia. Il file modificato resta dov’è.",
+  "intake.archive.destination": "Destinazione: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Il numero di file e le dimensioni complessive della selezione non sono disponibili in questa revisione.",
+  "intake.archive.pageCounts": "Conteggi di questa pagina",
+  "intake.archive.plannedAfter": "Destinazione prevista: {{value}}",
+  "intake.archive.recorded": "Azioni registrate: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} file su {{total}} del campione corrispondono.",
+  "intake.archive.setupRequired":
+    "Controlla la cartella degli scarti e verifica le cartelle della libreria.",
+  "intake.archive.skippedHelp":
+    "Il file è stato saltato prima dell’invio di qualsiasi richiesta di spostamento.",
+  "intake.archive.undoHelp":
+    "Conferma per mettere in coda il ritorno dei file che possono essere riportati nelle cartelle originali.",
+  "intake.archive.versionChanged":
+    "I dati sono cambiati. Controlla le informazioni aggiornate prima di riprovare.",
+  "intake.archive.writeHelp":
+    "In {{accounts}}, scegli {{action}} per l’account principale.",
   "intake.execution.review": "Rivedi esecuzione",
   "intake.execution.readOnly":
     "Questa revisione mostra solo le modifiche proposte. Nessun file viene spostato.",

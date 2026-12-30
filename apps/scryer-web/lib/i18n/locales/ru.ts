@@ -17585,6 +17585,52 @@ const ru: LocaleDictionary = {
     "Недостаточно сведений для идентификации названия или эпизода.",
   "intake.refusal.evidenceMissing":
     "В описи или каталоге недостаточно сведений о файле.",
+  "intake.archive.setup": "Подготовка Диска",
+  "intake.archive.discardPath": "Папка для отбракованных файлов",
+  "intake.archive.libraryFolders": "Папки библиотеки на этом Диске",
+  "intake.archive.proved": "Проверено",
+  "intake.archive.outside": "За пределами этого Диска",
+  "intake.archive.markOutside": "Отметить как вне Диска",
+  "intake.archive.protectionOnly": "Защищена только папка",
+  "intake.archive.reproof": "Нужна повторная проверка",
+  "intake.archive.missingBinding": "Папка не привязана",
+  "intake.archive.approve": "Утвердить выбор",
+  "intake.archive.checkingDrive": "Проверка на Диске",
+  "intake.archive.partial": "Завершено частично",
+  "intake.archive.uncertain": "Неопределённо",
+  "intake.archive.notMoved": "Не перемещено",
+  "intake.archive.diverged": "Изменено извне",
+  "intake.archive.execution": "Выполнение",
+  "intake.archive.history": "История выполнения",
+  "intake.archive.originalRun": "Исходное выполнение",
+  "intake.archive.results": "Результаты по файлам",
+  "intake.archive.undoBatch": "Отменить пакет",
+  "intake.archive.undoGroup": "Отменить группу",
+  "intake.archive.undoRun": "Выполнение отмены",
+  "intake.archive.closeDiverged": "Завершить из-за расхождения",
+  "intake.archive.approvalHelp":
+    "Утвердите выбранные группы. Ничего не удаляется, а перемещения можно отменить из истории.",
+  "intake.archive.cancelHelp":
+    "Останавливает новые перемещения. Уже отправленные запросы будут проверены на Диске.",
+  "intake.archive.closeHelp":
+    "Завершает выполнение и сохраняет историю. Изменённый файл останется на месте.",
+  "intake.archive.destination": "Назначение: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Количество и общий размер выбранных файлов в этой проверке недоступны.",
+  "intake.archive.pageCounts": "Счётчики на этой странице",
+  "intake.archive.plannedAfter": "Планируемое назначение: {{value}}",
+  "intake.archive.recorded": "Записано действий: {{count}}",
+  "intake.archive.sample": "Совпало {{matched}} из {{total}} файлов выборки.",
+  "intake.archive.setupRequired":
+    "Проверьте папку отбракованных файлов и подтвердите папки библиотеки.",
+  "intake.archive.skippedHelp":
+    "Файл пропущен до отправки запроса на перемещение.",
+  "intake.archive.undoHelp":
+    "Подтвердите, чтобы поставить в очередь возврат файлов, которые можно вернуть в исходные папки.",
+  "intake.archive.versionChanged":
+    "Данные изменились. Проверьте обновлённую информацию перед новой попыткой.",
+  "intake.archive.writeHelp":
+    "В разделе «{{accounts}}» выберите «{{action}}» для основного аккаунта.",
   "intake.execution.review": "Проверить выполнение",
   "intake.execution.readOnly":
     "На этом этапе видны только предлагаемые изменения. Файлы не перемещаются.",

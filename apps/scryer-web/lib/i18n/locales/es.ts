@@ -17724,6 +17724,53 @@ const es: LocaleDictionary = {
     "No hay indicios suficientes para identificar el título o episodio.",
   "intake.refusal.evidenceMissing":
     "No hay datos suficientes sobre el archivo en el inventario o el catálogo.",
+  "intake.archive.setup": "Preparar Drive",
+  "intake.archive.discardPath": "Carpeta de descartados",
+  "intake.archive.libraryFolders": "Carpetas de la biblioteca en esta unidad",
+  "intake.archive.proved": "Verificado",
+  "intake.archive.outside": "Fuera de esta unidad",
+  "intake.archive.markOutside": "Marcar como fuera de la unidad",
+  "intake.archive.protectionOnly": "Solo se protege la carpeta",
+  "intake.archive.reproof": "Volver a verificar",
+  "intake.archive.missingBinding": "Sin carpeta vinculada",
+  "intake.archive.approve": "Aprobar selección",
+  "intake.archive.checkingDrive": "Comprobando Drive",
+  "intake.archive.partial": "Completado en parte",
+  "intake.archive.uncertain": "Incierto",
+  "intake.archive.notMoved": "Sin mover",
+  "intake.archive.diverged": "Modificado externamente",
+  "intake.archive.execution": "Ejecución",
+  "intake.archive.history": "Historial de ejecuciones",
+  "intake.archive.originalRun": "Ejecución original",
+  "intake.archive.results": "Resultados por archivo",
+  "intake.archive.undoBatch": "Deshacer lote",
+  "intake.archive.undoGroup": "Deshacer grupo",
+  "intake.archive.undoRun": "Ejecución de reversión",
+  "intake.archive.closeDiverged": "Cerrar por discrepancia",
+  "intake.archive.approvalHelp":
+    "Aprueba los grupos seleccionados. No se elimina nada y puedes deshacer los movimientos desde el historial.",
+  "intake.archive.cancelHelp":
+    "Detiene los nuevos movimientos. Se verificarán en Drive los movimientos ya enviados.",
+  "intake.archive.closeHelp":
+    "Cierra la ejecución y conserva el historial. El archivo modificado se quedará donde está.",
+  "intake.archive.destination": "Destino: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "El número de archivos y el tamaño total de la selección no están disponibles en esta revisión.",
+  "intake.archive.pageCounts": "Recuento de esta página",
+  "intake.archive.plannedAfter": "Destino previsto: {{value}}",
+  "intake.archive.recorded": "Acciones registradas: {{count}}",
+  "intake.archive.sample":
+    "Coincidieron {{matched}} de {{total}} archivos de la muestra.",
+  "intake.archive.setupRequired":
+    "Comprueba la carpeta de descartados y verifica las carpetas de la biblioteca.",
+  "intake.archive.skippedHelp":
+    "Este archivo se omitió antes de solicitar su traslado.",
+  "intake.archive.undoHelp":
+    "Confirma para poner en cola el regreso de los archivos que pueden volver a sus carpetas de origen.",
+  "intake.archive.versionChanged":
+    "Los datos cambiaron. Revisa la información actualizada antes de volver a intentarlo.",
+  "intake.archive.writeHelp":
+    "En {{accounts}}, elige {{action}} para la cuenta principal.",
   "intake.execution.review": "Revisar ejecución",
   "intake.execution.readOnly":
     "Esta revisión solo muestra los cambios propuestos. No se mueve ningún archivo.",

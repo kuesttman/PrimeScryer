@@ -17413,6 +17413,53 @@ const da: LocaleDictionary = {
     "Der er ikke tilstrækkelige oplysninger til at identificere titlen eller episoden.",
   "intake.refusal.evidenceMissing":
     "Inventaret eller kataloget indeholder ikke tilstrækkelige oplysninger om filen.",
+  "intake.archive.setup": "Klargør Drev",
+  "intake.archive.discardPath": "Mappe til frasorterede filer",
+  "intake.archive.libraryFolders": "Biblioteksmapper på dette drev",
+  "intake.archive.proved": "Bekræftet",
+  "intake.archive.outside": "Uden for dette drev",
+  "intake.archive.markOutside": "Markér som uden for drevet",
+  "intake.archive.protectionOnly": "Kun mappebeskyttelse",
+  "intake.archive.reproof": "Bekræft igen",
+  "intake.archive.missingBinding": "Ingen mappe valgt",
+  "intake.archive.approve": "Godkend valget",
+  "intake.archive.checkingDrive": "Kontrollerer Drev",
+  "intake.archive.partial": "Delvist fuldført",
+  "intake.archive.uncertain": "Usikkert",
+  "intake.archive.notMoved": "Ikke flyttet",
+  "intake.archive.diverged": "Ændret udefra",
+  "intake.archive.execution": "Kørsel",
+  "intake.archive.history": "Kørselshistorik",
+  "intake.archive.originalRun": "Oprindelig kørsel",
+  "intake.archive.results": "Filresultater",
+  "intake.archive.undoBatch": "Fortryd batch",
+  "intake.archive.undoGroup": "Fortryd gruppe",
+  "intake.archive.undoRun": "Fortrydelseskørsel",
+  "intake.archive.closeDiverged": "Luk ved afvigelse",
+  "intake.archive.approvalHelp":
+    "Godkend de valgte grupper. Intet slettes, og du kan fortryde flytninger i historikken.",
+  "intake.archive.cancelHelp":
+    "Stopper nye flytninger. Allerede afsendte flytninger kontrolleres i Drev.",
+  "intake.archive.closeHelp":
+    "Lukker kørslen og bevarer historikken. Den ændrede fil bliver liggende.",
+  "intake.archive.destination": "Destination: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Antallet af filer og den samlede størrelse for valget er ikke tilgængelige i denne gennemgang.",
+  "intake.archive.pageCounts": "Antal på denne side",
+  "intake.archive.plannedAfter": "Planlagt destination: {{value}}",
+  "intake.archive.recorded": "Registrerede handlinger: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} af {{total}} filer i stikprøven matchede.",
+  "intake.archive.setupRequired":
+    "Kontrollér mappen til frasorterede filer og bekræft biblioteksmapperne.",
+  "intake.archive.skippedHelp":
+    "Filen blev sprunget over, før en flytning blev sendt.",
+  "intake.archive.undoHelp":
+    "Bekræft for at sætte tilbageflytning af de mulige filer til deres oprindelige mapper i kø.",
+  "intake.archive.versionChanged":
+    "Dataene er ændret. Gennemgå de nye oplysninger, før du prøver igen.",
+  "intake.archive.writeHelp":
+    "Vælg {{action}} for hovedkontoen under {{accounts}}.",
   "intake.execution.review": "Gennemgå udførelse",
   "intake.execution.readOnly":
     "Gennemgangen viser kun foreslåede ændringer. Ingen filer flyttes.",

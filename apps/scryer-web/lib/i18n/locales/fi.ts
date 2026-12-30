@@ -17377,6 +17377,52 @@ const fi: LocaleDictionary = {
     "Tiedot eivät riitä nimikkeen tai jakson tunnistamiseen.",
   "intake.refusal.evidenceMissing":
     "Inventaario tai luettelo ei sisällä tarpeeksi tietoja tiedostosta.",
+  "intake.archive.setup": "Valmistele Drive",
+  "intake.archive.discardPath": "Hylättyjen kansio",
+  "intake.archive.libraryFolders": "Kirjastokansiot tässä Drivessa",
+  "intake.archive.proved": "Vahvistettu",
+  "intake.archive.outside": "Tämän Driven ulkopuolella",
+  "intake.archive.markOutside": "Merkitse Driven ulkopuolelle",
+  "intake.archive.protectionOnly": "Vain kansio suojattu",
+  "intake.archive.reproof": "Tarkista uudelleen",
+  "intake.archive.missingBinding": "Kansiota ei ole liitetty",
+  "intake.archive.approve": "Hyväksy valinta",
+  "intake.archive.checkingDrive": "Tarkistetaan Drivea",
+  "intake.archive.partial": "Osittain valmis",
+  "intake.archive.uncertain": "Epävarma",
+  "intake.archive.notMoved": "Ei siirretty",
+  "intake.archive.diverged": "Muokattu muualla",
+  "intake.archive.execution": "Ajo",
+  "intake.archive.history": "Ajohistoria",
+  "intake.archive.originalRun": "Alkuperäinen ajo",
+  "intake.archive.results": "Tiedostojen tulokset",
+  "intake.archive.undoBatch": "Kumoa erä",
+  "intake.archive.undoGroup": "Kumoa ryhmä",
+  "intake.archive.undoRun": "Kumoamisajo",
+  "intake.archive.closeDiverged": "Päätä poikkeaman vuoksi",
+  "intake.archive.approvalHelp":
+    "Hyväksy valitut ryhmät. Mitään ei poisteta, ja siirrot voi kumota historiasta.",
+  "intake.archive.cancelHelp":
+    "Pysäyttää uudet siirrot. Jo lähetetyt siirrot tarkistetaan Drivessa.",
+  "intake.archive.closeHelp":
+    "Päättää ajon ja säilyttää historian. Muuttunut tiedosto jää paikalleen.",
+  "intake.archive.destination": "Kohde: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Valinnan tiedostomäärä ja kokonaiskoko eivät ole saatavilla tässä tarkistuksessa.",
+  "intake.archive.pageCounts": "Tämän sivun määrät",
+  "intake.archive.plannedAfter": "Suunniteltu kohde: {{value}}",
+  "intake.archive.recorded": "Kirjatut toimet: {{count}}",
+  "intake.archive.sample": "Otoksen {{total}} tiedostosta {{matched}} täsmäsi.",
+  "intake.archive.setupRequired":
+    "Tarkista hylättyjen kansio ja vahvista kirjastokansiot.",
+  "intake.archive.skippedHelp":
+    "Tiedosto ohitettiin ennen siirtopyynnön lähettämistä.",
+  "intake.archive.undoHelp":
+    "Vahvista palautusjonoon lisääminen tiedostoille, jotka voidaan palauttaa alkuperäisiin kansioihinsa.",
+  "intake.archive.versionChanged":
+    "Tiedot muuttuivat. Tarkista päivitetyt tiedot ennen uutta yritystä.",
+  "intake.archive.writeHelp":
+    "Valitse päätilille {{action}} kohdassa {{accounts}}.",
   "intake.execution.review": "Tarkista suoritus",
   "intake.execution.readOnly":
     "Tarkistus näyttää vain ehdotetut muutokset. Tiedostoja ei siirretä.",

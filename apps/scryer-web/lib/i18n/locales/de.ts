@@ -17680,6 +17680,53 @@ const de: LocaleDictionary = {
     "Die Angaben reichen nicht aus, um den Titel oder die Folge zu identifizieren.",
   "intake.refusal.evidenceMissing":
     "Im Inventar oder Katalog fehlen Angaben zur Datei.",
+  "intake.archive.setup": "Drive vorbereiten",
+  "intake.archive.discardPath": "Ablageordner",
+  "intake.archive.libraryFolders": "Bibliotheksordner auf diesem Laufwerk",
+  "intake.archive.proved": "Bestätigt",
+  "intake.archive.outside": "Außerhalb dieses Laufwerks",
+  "intake.archive.markOutside": "Als außerhalb des Laufwerks markieren",
+  "intake.archive.protectionOnly": "Nur Ordnerschutz",
+  "intake.archive.reproof": "Erneut prüfen",
+  "intake.archive.missingBinding": "Kein Ordner zugeordnet",
+  "intake.archive.approve": "Auswahl freigeben",
+  "intake.archive.checkingDrive": "Drive wird geprüft",
+  "intake.archive.partial": "Teilweise abgeschlossen",
+  "intake.archive.uncertain": "Ungewiss",
+  "intake.archive.notMoved": "Nicht verschoben",
+  "intake.archive.diverged": "Extern geändert",
+  "intake.archive.execution": "Ausführung",
+  "intake.archive.history": "Ausführungsverlauf",
+  "intake.archive.originalRun": "Ursprüngliche Ausführung",
+  "intake.archive.results": "Dateiergebnisse",
+  "intake.archive.undoBatch": "Stapel rückgängig machen",
+  "intake.archive.undoGroup": "Gruppe rückgängig machen",
+  "intake.archive.undoRun": "Rückgängig-Ausführung",
+  "intake.archive.closeDiverged": "Bei Abweichung beenden",
+  "intake.archive.approvalHelp":
+    "Geben Sie die ausgewählten Gruppen frei. Es wird nichts gelöscht und Verschiebungen lassen sich über den Verlauf rückgängig machen.",
+  "intake.archive.cancelHelp":
+    "Stoppt weitere Verschiebungen. Bereits gesendete Aufträge werden auf Drive geprüft.",
+  "intake.archive.closeHelp":
+    "Beendet die Ausführung und behält den Verlauf bei. Die geänderte Datei bleibt an ihrem Ort.",
+  "intake.archive.destination": "Ziel: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Dateianzahl und Gesamtgröße der Auswahl sind in dieser Prüfung nicht verfügbar.",
+  "intake.archive.pageCounts": "Anzahlen auf dieser Seite",
+  "intake.archive.plannedAfter": "Vorgesehenes Ziel: {{value}}",
+  "intake.archive.recorded": "Erfasste Aktionen: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} von {{total}} Stichprobendateien stimmen überein.",
+  "intake.archive.setupRequired":
+    "Prüfen Sie den Ablageordner und verifizieren Sie die Bibliotheksordner.",
+  "intake.archive.skippedHelp":
+    "Die Datei wurde übersprungen, bevor eine Verschiebung gesendet wurde.",
+  "intake.archive.undoHelp":
+    "Mit der Bestätigung wird die Rückkehr der verfügbaren Dateien in ihre ursprünglichen Ordner eingeplant.",
+  "intake.archive.versionChanged":
+    "Die Daten haben sich geändert. Prüfen Sie die aktualisierten Informationen vor dem nächsten Versuch.",
+  "intake.archive.writeHelp":
+    "Wählen Sie unter {{accounts}} für das Hauptkonto die Option {{action}}.",
   "intake.execution.review": "Ausführung prüfen",
   "intake.execution.readOnly":
     "Diese Prüfung zeigt nur die geplanten Änderungen. Es werden keine Dateien verschoben.",

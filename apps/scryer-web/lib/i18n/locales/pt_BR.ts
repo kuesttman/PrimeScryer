@@ -17605,6 +17605,53 @@ const pt_BR: LocaleDictionary = {
     "Não há evidências suficientes para identificar o título ou episódio.",
   "intake.refusal.evidenceMissing":
     "Não há dados suficientes sobre o arquivo no inventário ou no catálogo.",
+  "intake.archive.setup": "Preparar o Drive",
+  "intake.archive.discardPath": "Pasta de Descartados",
+  "intake.archive.libraryFolders": "Pastas da biblioteca neste drive",
+  "intake.archive.proved": "Provado",
+  "intake.archive.outside": "Fora deste drive",
+  "intake.archive.markOutside": "Marcar como fora do drive",
+  "intake.archive.protectionOnly": "Só protege a pasta",
+  "intake.archive.reproof": "Precisa provar de novo",
+  "intake.archive.missingBinding": "Sem vínculo",
+  "intake.archive.approve": "Aprovar seleção",
+  "intake.archive.checkingDrive": "Verificando o Drive",
+  "intake.archive.partial": "Concluído em parte",
+  "intake.archive.uncertain": "Incerto",
+  "intake.archive.notMoved": "Não movido",
+  "intake.archive.diverged": "Alterado fora do Scryer",
+  "intake.archive.execution": "Execução",
+  "intake.archive.history": "Histórico de execuções",
+  "intake.archive.originalRun": "Execução original",
+  "intake.archive.results": "Resultados dos arquivos",
+  "intake.archive.undoBatch": "Desfazer lote",
+  "intake.archive.undoGroup": "Desfazer grupo",
+  "intake.archive.undoRun": "Execução do desfazer",
+  "intake.archive.closeDiverged": "Encerrar divergente",
+  "intake.archive.approvalHelp":
+    "Aprove os grupos selecionados. Nada é apagado e você pode desfazer os movimentos pelo histórico.",
+  "intake.archive.cancelHelp":
+    "Interrompe novos movimentos. Movimentos já enviados serão conferidos no Drive.",
+  "intake.archive.closeHelp":
+    "Encerra a execução e mantém o histórico. O arquivo alterado ficará onde está, sem ser tocado.",
+  "intake.archive.destination": "Destino: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "A quantidade de arquivos e o tamanho total da seleção não estão disponíveis nesta revisão.",
+  "intake.archive.pageCounts": "Contagem desta página",
+  "intake.archive.plannedAfter": "Destino previsto: {{value}}",
+  "intake.archive.recorded": "Ações registradas: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} de {{total}} arquivos da amostra conferiram.",
+  "intake.archive.setupRequired":
+    "Confira a pasta de Descartados e verifique as pastas da biblioteca.",
+  "intake.archive.skippedHelp":
+    "Este arquivo foi pulado antes de qualquer movimento ser enviado.",
+  "intake.archive.undoHelp":
+    "Confirme para colocar na fila o retorno dos arquivos que podem voltar às pastas de origem.",
+  "intake.archive.versionChanged":
+    "Os dados mudaram. Confira as informações atualizadas antes de tentar de novo.",
+  "intake.archive.writeHelp":
+    "Em {{accounts}}, escolha {{action}} para a conta principal.",
   "intake.execution.review": "Revisar execução",
   "intake.execution.readOnly":
     "Esta etapa só mostra as mudanças propostas. Nenhum arquivo é movido.",

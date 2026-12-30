@@ -17425,6 +17425,53 @@ const ja: LocaleDictionary = {
     "タイトルやエピソードを識別するための情報が不足しています。",
   "intake.refusal.evidenceMissing":
     "インベントリやカタログ内のファイル情報が不足しています。",
+  "intake.archive.setup": "ドライブの準備",
+  "intake.archive.discardPath": "除外ファイルの保存先",
+  "intake.archive.libraryFolders": "このドライブ上のライブラリフォルダー",
+  "intake.archive.proved": "確認済み",
+  "intake.archive.outside": "このドライブの外部",
+  "intake.archive.markOutside": "ドライブの外部に設定",
+  "intake.archive.protectionOnly": "フォルダーの保護のみ",
+  "intake.archive.reproof": "再確認が必要",
+  "intake.archive.missingBinding": "未設定",
+  "intake.archive.approve": "選択内容を承認",
+  "intake.archive.checkingDrive": "ドライブを確認中",
+  "intake.archive.partial": "一部完了",
+  "intake.archive.uncertain": "未確定",
+  "intake.archive.notMoved": "移動なし",
+  "intake.archive.diverged": "外部で変更済み",
+  "intake.archive.execution": "実行",
+  "intake.archive.history": "実行履歴",
+  "intake.archive.originalRun": "元の実行",
+  "intake.archive.results": "ファイルごとの結果",
+  "intake.archive.undoBatch": "バッチを元に戻す",
+  "intake.archive.undoGroup": "グループを元に戻す",
+  "intake.archive.undoRun": "取り消しの実行",
+  "intake.archive.closeDiverged": "不一致として終了",
+  "intake.archive.approvalHelp":
+    "選択したグループを承認します。ファイルは削除されません。履歴から移動を元に戻せます。",
+  "intake.archive.cancelHelp":
+    "新しい移動を停止します。送信済みの移動はドライブで確認します。",
+  "intake.archive.closeHelp":
+    "履歴を保持したまま実行を終了します。変更されたファイルはその場所に残ります。",
+  "intake.archive.destination": "移動先: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "このレビューでは選択したファイル数と合計サイズを取得できません。",
+  "intake.archive.pageCounts": "このページの件数",
+  "intake.archive.plannedAfter": "予定の移動先: {{value}}",
+  "intake.archive.recorded": "記録された操作: {{count}} 件",
+  "intake.archive.sample":
+    "サンプル {{total}} 件のうち {{matched}} 件が一致しました。",
+  "intake.archive.setupRequired":
+    "除外フォルダーを確認し、ライブラリフォルダーを検証してください。",
+  "intake.archive.skippedHelp":
+    "移動のリクエストが送信される前に、このファイルはスキップされました。",
+  "intake.archive.undoHelp":
+    "確認すると元のフォルダーに戻せるファイルの復元がキューに追加されます。",
+  "intake.archive.versionChanged":
+    "データが変わりました。再試行する前に最新の情報を確認してください。",
+  "intake.archive.writeHelp":
+    "「{{accounts}}」でメインアカウントの「{{action}}」を選択してください。",
   "intake.execution.review": "実行内容を確認",
   "intake.execution.readOnly":
     "この画面では変更案のみを表示します。ファイルは移動されません。",

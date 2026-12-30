@@ -34,6 +34,7 @@ import {
   mergeIntakePage,
   sameIntakeDraft,
 } from "@/lib/utils/intake-draft";
+import type { ExecutionRun } from "@/lib/utils/intake-execution-run";
 import { INTAKE_REFUSAL_KEYS } from "@/lib/utils/intake-refusal-keys";
 
 import {
@@ -261,7 +262,15 @@ function InventoryItems({ batchId }: { batchId: string }) {
   );
 }
 
-export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
+export function IntakeInventoryPanel({
+  roots,
+  writeEnabled,
+  onApproved,
+}: {
+  roots: DriveRoot[];
+  writeEnabled: boolean;
+  onApproved: (run: ExecutionRun) => void;
+}) {
   const client = useClient();
   const t = useTranslate();
   const [restoring, setRestoring] = React.useState(true);
@@ -837,13 +846,15 @@ export function IntakeInventoryPanel({ roots }: { roots: DriveRoot[] }) {
               </p>
             ) : null}
             <InventoryItems key={batch.id} batchId={batch.id} />
-            {currentBatch?.state === "READY" && folder ? (
+            {currentBatch?.state === "READY" && folder && root ? (
               <IntakeIdentificationPanel
                 key={currentBatch.id}
                 batchId={currentBatch.id}
                 revision={currentBatch.revision}
                 sourceFolder={folder.name}
-                sourceDrive={root?.driveName}
+                drive={root}
+                writeEnabled={writeEnabled}
+                onApproved={onApproved}
                 roots={roots}
               />
             ) : null}

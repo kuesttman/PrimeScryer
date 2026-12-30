@@ -182,3 +182,107 @@ export const setIntakeExecutionSelectionMutation = `mutation SetIntakeExecutionS
     groupIds: $groupIds, allEligible: $allEligible, selected: $selected
   ) { ${executionPreviewFields} }
 }`;
+
+const discardPathFields = "path version";
+const bindingFields = "libraryRootId path state version";
+const executionRunFields =
+  "id originalExecutionId state version effectCount reason createdAt";
+
+export const intakeDiscardPathQuery = `query IntakeDiscardPath($driveId: ID!) {
+  discard: intakeDiscardPath(driveId: $driveId) { ${discardPathFields} }
+}`;
+
+export const setIntakeDiscardPathMutation = `mutation SetIntakeDiscardPath(
+  $driveId: ID!, $path: String!, $expectedVersion: Long!
+) {
+  discard: setIntakeDiscardPath(driveId: $driveId, path: $path, expectedVersion: $expectedVersion) {
+    ${discardPathFields}
+  }
+}`;
+
+export const intakeLibraryDriveBindingsQuery = `query IntakeLibraryDriveBindings($driveId: ID!, $after: String) {
+  page: intakeLibraryDriveBindings(driveId: $driveId, after: $after, first: 25) {
+    items { ${bindingFields} }
+    nextCursor
+  }
+}`;
+
+export const setIntakeLibraryDriveBindingMutation = `mutation SetIntakeLibraryDriveBinding(
+  $driveId: ID!, $libraryRootId: ID!, $expectedVersion: Long!, $folderId: ID, $outsideDrive: Boolean!
+) {
+  binding: setIntakeLibraryDriveBinding(
+    driveId: $driveId, libraryRootId: $libraryRootId, expectedVersion: $expectedVersion,
+    folderId: $folderId, outsideDrive: $outsideDrive
+  ) { ${bindingFields} }
+}`;
+
+export const approveIntakeExecutionMutation = `mutation ApproveIntakeExecution(
+  $previewId: ID!, $expectedPlanVersion: Long!, $expectedSelectionVersion: Long!, $requestId: String!
+) {
+  run: approveIntakeExecution(
+    previewId: $previewId, expectedPlanVersion: $expectedPlanVersion,
+    expectedSelectionVersion: $expectedSelectionVersion, mode: SELECTED, requestId: $requestId
+  ) { ${executionRunFields} }
+}`;
+
+export const intakeExecutionQuery = `query IntakeExecution($id: ID!) {
+  run: intakeExecution(id: $id) { ${executionRunFields} }
+}`;
+
+export const intakeExecutionHistoryQuery = `query IntakeExecutionHistory($after: String) {
+  page: intakeExecutionHistory(after: $after, first: 25) {
+    items { id originalExecutionId state createdAt }
+    nextCursor
+  }
+}`;
+
+export const intakeExecutionEffectsQuery = `query IntakeExecutionEffects($executionId: ID!, $after: String) {
+  page: intakeExecutionEffects(executionId: $executionId, after: $after, first: 25) {
+    items {
+      sequence groupId state createsFolder destinationPath reason undoneByExecutionId
+      before { path }
+      after { path }
+    }
+    nextCursor
+  }
+}`;
+
+export const startIntakeExecutionMutation = `mutation StartIntakeExecution(
+  $executionId: ID!, $expectedVersion: Long!, $requestId: String!
+) {
+  run: startIntakeExecution(executionId: $executionId, expectedVersion: $expectedVersion, requestId: $requestId) {
+    ${executionRunFields}
+  }
+}`;
+
+export const pauseIntakeExecutionMutation = `mutation PauseIntakeExecution($executionId: ID!, $expectedVersion: Long!) {
+  run: pauseIntakeExecution(executionId: $executionId, expectedVersion: $expectedVersion) { ${executionRunFields} }
+}`;
+
+export const resumeIntakeExecutionMutation = `mutation ResumeIntakeExecution($executionId: ID!, $expectedVersion: Long!) {
+  run: resumeIntakeExecution(executionId: $executionId, expectedVersion: $expectedVersion) { ${executionRunFields} }
+}`;
+
+export const cancelIntakeExecutionMutation = `mutation CancelIntakeExecution($executionId: ID!, $expectedVersion: Long!) {
+  run: cancelIntakeExecution(executionId: $executionId, expectedVersion: $expectedVersion) { ${executionRunFields} }
+}`;
+
+export const closeDivergedIntakeExecutionMutation = `mutation CloseDivergedIntakeExecution($executionId: ID!, $expectedVersion: Long!) {
+  run: closeDivergedIntakeExecution(executionId: $executionId, expectedVersion: $expectedVersion) { ${executionRunFields} }
+}`;
+
+export const previewIntakeUndoQuery = `query PreviewIntakeUndo($executionId: ID!, $groupId: ID, $after: String) {
+  page: previewIntakeUndo(executionId: $executionId, groupId: $groupId, after: $after, first: 25) {
+    version
+    items { sequence origin { path } archived { path } reason undoneByExecutionId }
+    nextCursor
+  }
+}`;
+
+export const confirmIntakeUndoMutation = `mutation ConfirmIntakeUndo(
+  $executionId: ID!, $groupId: ID, $expectedVersion: Long!, $requestId: String!
+) {
+  run: confirmIntakeUndo(executionId: $executionId, groupId: $groupId, expectedVersion: $expectedVersion, requestId: $requestId) {
+    ${executionRunFields}
+  }
+}`;

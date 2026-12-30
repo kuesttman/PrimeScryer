@@ -17003,6 +17003,53 @@ const ko: LocaleDictionary = {
     "타이틀 또는 에피소드를 식별할 근거가 부족합니다.",
   "intake.refusal.evidenceMissing":
     "인벤토리 또는 카탈로그에 파일 정보가 부족합니다.",
+  "intake.archive.setup": "Drive 준비",
+  "intake.archive.discardPath": "제외 파일 보관 폴더",
+  "intake.archive.libraryFolders": "이 Drive의 라이브러리 폴더",
+  "intake.archive.proved": "확인됨",
+  "intake.archive.outside": "이 Drive 외부",
+  "intake.archive.markOutside": "Drive 외부로 표시",
+  "intake.archive.protectionOnly": "폴더만 보호됨",
+  "intake.archive.reproof": "다시 확인 필요",
+  "intake.archive.missingBinding": "연결된 폴더 없음",
+  "intake.archive.approve": "선택 승인",
+  "intake.archive.checkingDrive": "Drive 확인 중",
+  "intake.archive.partial": "일부 완료",
+  "intake.archive.uncertain": "불확실",
+  "intake.archive.notMoved": "이동되지 않음",
+  "intake.archive.diverged": "외부에서 변경됨",
+  "intake.archive.execution": "실행",
+  "intake.archive.history": "실행 기록",
+  "intake.archive.originalRun": "원래 실행",
+  "intake.archive.results": "파일별 결과",
+  "intake.archive.undoBatch": "일괄 작업 되돌리기",
+  "intake.archive.undoGroup": "그룹 되돌리기",
+  "intake.archive.undoRun": "되돌리기 실행",
+  "intake.archive.closeDiverged": "불일치로 종료",
+  "intake.archive.approvalHelp":
+    "선택한 그룹을 승인합니다. 파일은 삭제되지 않으며 기록에서 이동을 되돌릴 수 있습니다.",
+  "intake.archive.cancelHelp":
+    "새 이동을 중지합니다. 이미 요청한 이동은 Drive에서 확인합니다.",
+  "intake.archive.closeHelp":
+    "기록을 보존하고 실행을 종료합니다. 변경된 파일은 현재 위치에 그대로 둡니다.",
+  "intake.archive.destination": "대상: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "이 검토에서는 선택한 파일 수와 전체 크기를 확인할 수 없습니다.",
+  "intake.archive.pageCounts": "이 페이지의 집계",
+  "intake.archive.plannedAfter": "예정 대상: {{value}}",
+  "intake.archive.recorded": "기록된 작업: {{count}}개",
+  "intake.archive.sample":
+    "샘플 파일 {{total}}개 중 {{matched}}개가 일치했습니다.",
+  "intake.archive.setupRequired":
+    "제외 파일 보관 폴더를 확인하고 라이브러리 폴더를 검증하세요.",
+  "intake.archive.skippedHelp":
+    "이동 요청을 보내기 전에 이 파일을 건너뛰었습니다.",
+  "intake.archive.undoHelp":
+    "확인하면 원래 폴더로 돌려보낼 수 있는 파일의 복원 작업이 대기열에 추가됩니다.",
+  "intake.archive.versionChanged":
+    "데이터가 변경되었습니다. 다시 시도하기 전에 새 정보를 확인하세요.",
+  "intake.archive.writeHelp":
+    "{{accounts}}에서 기본 계정의 ‘{{action}}’을 선택하세요.",
   "intake.execution.review": "실행 검토",
   "intake.execution.readOnly":
     "이 검토에서는 제안된 변경 사항만 표시합니다. 파일은 이동하지 않습니다.",

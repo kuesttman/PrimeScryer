@@ -1,16 +1,19 @@
 import * as React from "react";
 import { useClient, useQuery } from "urql";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { DecisionTag } from "@/components/common/decision-tag";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  approveIntakeExecutionMutation,
   intakeExecutionCountsQuery,
   intakeExecutionGroupsQuery,
   intakeExecutionItemsQuery,
   setIntakeExecutionSelectionMutation,
 } from "@/lib/graphql/intake";
+import type { ExecutionRun } from "@/lib/utils/intake-execution-run";
 import { settleDriveAction, type DriveRoot } from "@/lib/utils/drive";
 import {
   applyExecutionSelection,
@@ -32,6 +35,11 @@ import {
 } from "@/lib/utils/intake-identification";
 
 import { CatalogComparisonPager } from "../catalog-sources/catalog-comparison-parts";
+import {
+  intakeDialogClass,
+  isExecutionVersionChanged,
+  useIntakeRunMutation,
+} from "./intake-execution-parts";
 import { FileLocationText } from "./intake-plan-results";
 
 const actions = {
@@ -368,6 +376,10 @@ function ReviewGroup({
 export function IntakeExecutionResults({
   ref,
   preview,
+  discardPath,
+  planVersion,
+  writeEnabled,
+  onApproved,
   readPreview,
   onPreview,
   onUnavailable,
@@ -377,6 +389,10 @@ export function IntakeExecutionResults({
   sourceDrive,
 }: {
   ref: React.Ref<HTMLDivElement>;
+  discardPath?: string;
+  planVersion: number;
+  writeEnabled: boolean;
+  onApproved: (run: ExecutionRun) => void;
   preview: ExecutionPreview;
   readPreview: (id: string) => Promise<ExecutionPreview>;
   onPreview: (next: ExecutionPreview) => void;
@@ -391,6 +407,11 @@ export function IntakeExecutionResults({
   const [guard] = React.useState(createIntakeRequestGuard);
   React.useEffect(() => () => guard.invalidate(), [guard]);
   const [busy, setBusy] = React.useState(false);
+  const selectionLock = React.useRef(false);
+  const approval = useIntakeRunMutation();
+  const [confirming, setConfirming] = React.useState(false);
+  const [approvalError, setApprovalError] = React.useState<Alert | null>(null);
+  const [selectionCleared, setSelectionCleared] = React.useState(false);
   const [syncState, setSyncState] = React.useState<"needed" | "done" | null>(
     null,
   );
@@ -445,6 +466,7 @@ export function IntakeExecutionResults({
     try {
       const next = await readPreview(preview.id);
       if (!current()) return;
+      setSelectionCleared(false);
       onPreview(next);
       if (next.state === "READY") {
         groups.reload();
@@ -461,7 +483,17 @@ export function IntakeExecutionResults({
   }
 
   async function select(selection: ExecutionSelection) {
-    if (busy || needsSync || groups.loading || !groups.page || !rows) return;
+    if (
+      selectionLock.current ||
+      approval.lock.current ||
+      busy ||
+      needsSync ||
+      groups.loading ||
+      !groups.page ||
+      !rows
+    )
+      return;
+    selectionLock.current = true;
     const current = guard.begin();
     setBusy(true);
     setSyncState(null);
@@ -476,8 +508,11 @@ export function IntakeExecutionResults({
           .toPromise(),
       "preview",
     );
+    selectionLock.current = false;
     if (!current()) return;
     if (result.ok) {
+      if (selection.selected || !selection.groupId)
+        setSelectionCleared(!selection.selected);
       onPreview(result.value);
       setConfirmed({
         page: groups.page,
@@ -494,7 +529,47 @@ export function IntakeExecutionResults({
     setBusy(false);
   }
 
-  const disabled = busy || needsSync || groups.loading || !groups.page;
+  const disabled =
+    busy || approval.busy || needsSync || groups.loading || !groups.page;
+  const approvalBlock = !writeEnabled
+    ? "intake.archive.writeHelp"
+    : !discardPath
+      ? "intake.archive.setupRequired"
+      : selectionCleared ||
+          (groups.number === 1 &&
+            !groups.page?.nextCursor &&
+            rows?.every((group) => !group.selected))
+        ? "intake.refusal.execEmptySelection"
+        : null;
+  const approvalReasonId = React.useId();
+  const canApprove = !disabled && !approvalBlock && state === "READY";
+
+  function approve() {
+    if (!canApprove || selectionLock.current || approval.lock.current) return;
+    setApprovalError(null);
+    const variables = {
+      previewId: preview.id,
+      expectedPlanVersion: planVersion,
+      expectedSelectionVersion: preview.selectionVersion,
+    };
+    void approval.send(
+      approveIntakeExecutionMutation,
+      variables,
+      async (result) => {
+        if (result.ok) {
+          setConfirming(false);
+          onApproved(result.value);
+        } else if (isExecutionVersionChanged(result.error)) {
+          setConfirming(false);
+          setSyncState("needed");
+          await sync();
+        } else {
+          setApprovalError({ value: result.error });
+        }
+      },
+      ["approve", preview.id, planVersion, preview.selectionVersion],
+    );
+  }
   const notice = {
     needed: "intake.refusal.execSelectionStale",
     done: "intake.execution.selectionReloaded",
@@ -573,7 +648,61 @@ export function IntakeExecutionResults({
           />
         ))}
       </ul>
-      <ReviewPages listing={groups} busy={busy || needsSync} />
+      <ReviewPages listing={groups} busy={busy || approval.busy || needsSync} />
+      {state !== "empty" ? (
+        <>
+          <Button
+            type="button"
+            size="sm"
+            disabled={!canApprove}
+            aria-describedby={approvalBlock ? approvalReasonId : undefined}
+            onClick={() => {
+              setApprovalError(null);
+              setConfirming(true);
+            }}
+          >
+            {t("intake.archive.approve")}
+          </Button>
+          {approvalBlock ? (
+            <p id={approvalReasonId} className="text-sm text-muted-foreground">
+              {t(approvalBlock, {
+                accounts: t("drive.accounts.title"),
+                action: t("drive.write.enable"),
+              })}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+      <ConfirmDialog
+        contentClassName={intakeDialogClass}
+        open={confirming}
+        title={t("intake.archive.approve")}
+        description={t("intake.archive.approvalHelp")}
+        confirmLabel={t("intake.archive.approve")}
+        cancelLabel={t("label.cancel")}
+        confirmButtonVariant="default"
+        confirmDisabled={!canApprove}
+        isBusy={approval.busy}
+        onCancel={() => {
+          if (!approval.lock.current) setConfirming(false);
+        }}
+        onConfirm={approve}
+      >
+        <div className="space-y-2 wrap-anywhere text-sm">
+          <p>
+            {t("intake.archive.destination", {
+              path: [sourceDrive, discardPath].filter(Boolean).join(" / "),
+            })}
+          </p>
+          <p>{t("intake.archive.noApprovalTotals")}</p>
+          {approvalError ? (
+            <ReviewError
+              error={approvalError.value}
+              fallbackKey="drive.actionFailed"
+            />
+          ) : null}
+        </div>
+      </ConfirmDialog>
     </div>
   );
 }

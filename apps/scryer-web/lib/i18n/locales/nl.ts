@@ -17513,6 +17513,53 @@ const nl: LocaleDictionary = {
     "Er is onvoldoende informatie om de titel of aflevering te identificeren.",
   "intake.refusal.evidenceMissing":
     "De inventaris of catalogus bevat onvoldoende gegevens over het bestand.",
+  "intake.archive.setup": "Drive voorbereiden",
+  "intake.archive.discardPath": "Map voor afgedankte bestanden",
+  "intake.archive.libraryFolders": "Bibliotheekmappen op deze Drive",
+  "intake.archive.proved": "Geverifieerd",
+  "intake.archive.outside": "Buiten deze Drive",
+  "intake.archive.markOutside": "Markeer als buiten deze Drive",
+  "intake.archive.protectionOnly": "Alleen mapbescherming",
+  "intake.archive.reproof": "Opnieuw verifiëren",
+  "intake.archive.missingBinding": "Geen map gekoppeld",
+  "intake.archive.approve": "Selectie goedkeuren",
+  "intake.archive.checkingDrive": "Drive controleren",
+  "intake.archive.partial": "Gedeeltelijk voltooid",
+  "intake.archive.uncertain": "Onzeker",
+  "intake.archive.notMoved": "Niet verplaatst",
+  "intake.archive.diverged": "Extern gewijzigd",
+  "intake.archive.execution": "Uitvoering",
+  "intake.archive.history": "Uitvoeringsgeschiedenis",
+  "intake.archive.originalRun": "Oorspronkelijke uitvoering",
+  "intake.archive.results": "Resultaten per bestand",
+  "intake.archive.undoBatch": "Batch ongedaan maken",
+  "intake.archive.undoGroup": "Groep ongedaan maken",
+  "intake.archive.undoRun": "Uitvoering herstelactie",
+  "intake.archive.closeDiverged": "Sluiten wegens afwijking",
+  "intake.archive.approvalHelp":
+    "Keur de geselecteerde groepen goed. Er wordt niets verwijderd en je kunt verplaatsingen ongedaan maken via de geschiedenis.",
+  "intake.archive.cancelHelp":
+    "Stopt nieuwe verplaatsingen. Al verstuurde verplaatsingen worden op Drive gecontroleerd.",
+  "intake.archive.closeHelp":
+    "Sluit de uitvoering en bewaart de geschiedenis. Het gewijzigde bestand blijft waar het is.",
+  "intake.archive.destination": "Bestemming: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Het aantal bestanden en de totale grootte van de selectie zijn in deze beoordeling niet beschikbaar.",
+  "intake.archive.pageCounts": "Aantallen op deze pagina",
+  "intake.archive.plannedAfter": "Geplande bestemming: {{value}}",
+  "intake.archive.recorded": "Vastgelegde acties: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} van de {{total}} bestanden in de steekproef kwamen overeen.",
+  "intake.archive.setupRequired":
+    "Controleer de map voor afgedankte bestanden en verifieer de bibliotheekmappen.",
+  "intake.archive.skippedHelp":
+    "Het bestand is overgeslagen voordat een verplaatsing werd aangevraagd.",
+  "intake.archive.undoHelp":
+    "Bevestig om bestanden die terug kunnen naar hun oorspronkelijke mappen in de wachtrij te plaatsen.",
+  "intake.archive.versionChanged":
+    "De gegevens zijn gewijzigd. Controleer de nieuwe gegevens voordat je het opnieuw probeert.",
+  "intake.archive.writeHelp":
+    "Kies onder {{accounts}} voor het hoofdaccount de optie {{action}}.",
   "intake.execution.review": "Uitvoering beoordelen",
   "intake.execution.readOnly":
     "Deze beoordeling toont alleen de voorgestelde wijzigingen. Er worden geen bestanden verplaatst.",

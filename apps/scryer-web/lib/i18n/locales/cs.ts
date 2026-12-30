@@ -17204,6 +17204,51 @@ const cs: LocaleDictionary = {
     "Pro identifikaci titulu nebo epizody není dostatek podkladů.",
   "intake.refusal.evidenceMissing":
     "V inventáři nebo katalogu není o souboru dost informací.",
+  "intake.archive.setup": "Připravit Disk",
+  "intake.archive.discardPath": "Složka odložených souborů",
+  "intake.archive.libraryFolders": "Složky knihovny na tomto disku",
+  "intake.archive.proved": "Ověřeno",
+  "intake.archive.outside": "Mimo tento disk",
+  "intake.archive.markOutside": "Označit jako mimo tento disk",
+  "intake.archive.protectionOnly": "Pouze ochrana složky",
+  "intake.archive.reproof": "Ověřit znovu",
+  "intake.archive.missingBinding": "Bez přiřazené složky",
+  "intake.archive.approve": "Schválit výběr",
+  "intake.archive.checkingDrive": "Kontrola Disku",
+  "intake.archive.partial": "Částečně dokončeno",
+  "intake.archive.uncertain": "Nejisté",
+  "intake.archive.notMoved": "Nepřesunuto",
+  "intake.archive.diverged": "Změněno zvenčí",
+  "intake.archive.execution": "Běh",
+  "intake.archive.history": "Historie běhů",
+  "intake.archive.originalRun": "Původní běh",
+  "intake.archive.results": "Výsledky souborů",
+  "intake.archive.undoBatch": "Vrátit dávku",
+  "intake.archive.undoGroup": "Vrátit skupinu",
+  "intake.archive.undoRun": "Běh vrácení",
+  "intake.archive.closeDiverged": "Ukončit po nesrovnalosti",
+  "intake.archive.approvalHelp":
+    "Schvalte vybrané skupiny. Nic se nesmaže a přesuny můžete vrátit z historie.",
+  "intake.archive.cancelHelp":
+    "Zastaví další přesuny. Už odeslané přesuny se ověří na Disku.",
+  "intake.archive.closeHelp":
+    "Ukončí běh a zachová historii. Změněný soubor zůstane na místě.",
+  "intake.archive.destination": "Cíl: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Počet souborů a celková velikost výběru nejsou v této kontrole k dispozici.",
+  "intake.archive.pageCounts": "Počty na této stránce",
+  "intake.archive.plannedAfter": "Plánovaný cíl: {{value}}",
+  "intake.archive.recorded": "Zaznamenané akce: {{count}}",
+  "intake.archive.sample": "Shoduje se {{matched}} z {{total}} souborů vzorku.",
+  "intake.archive.setupRequired":
+    "Zkontrolujte složku odložených souborů a ověřte složky knihovny.",
+  "intake.archive.skippedHelp": "Soubor byl přeskočen před odesláním přesunu.",
+  "intake.archive.undoHelp":
+    "Potvrzením zařadíte do fronty návrat souborů, které lze vrátit do původních složek.",
+  "intake.archive.versionChanged":
+    "Údaje se změnily. Před dalším pokusem zkontrolujte nové informace.",
+  "intake.archive.writeHelp":
+    "V části {{accounts}} zvolte pro hlavní účet možnost {{action}}.",
   "intake.execution.review": "Zkontrolovat provedení",
   "intake.execution.readOnly":
     "Kontrola pouze zobrazuje navrhované změny. Soubory se nepřesouvají.",

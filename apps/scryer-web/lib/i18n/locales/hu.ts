@@ -17464,6 +17464,52 @@ const hu: LocaleDictionary = {
     "Nincs elég adat a cím vagy az epizód azonosításához.",
   "intake.refusal.evidenceMissing":
     "A leltárban vagy a katalógusban nincs elegendő információ a fájlról.",
+  "intake.archive.setup": "A Drive előkészítése",
+  "intake.archive.discardPath": "Félretett fájlok mappája",
+  "intake.archive.libraryFolders": "A médiatár mappái ezen a Drive-on",
+  "intake.archive.proved": "Ellenőrizve",
+  "intake.archive.outside": "A Drive-on kívül",
+  "intake.archive.markOutside": "Megjelölés külsőként",
+  "intake.archive.protectionOnly": "Csak a mappa védett",
+  "intake.archive.reproof": "Újraellenőrzés szükséges",
+  "intake.archive.missingBinding": "Nincs társított mappa",
+  "intake.archive.approve": "Kijelölés jóváhagyása",
+  "intake.archive.checkingDrive": "Drive ellenőrzése",
+  "intake.archive.partial": "Részben befejezve",
+  "intake.archive.uncertain": "Bizonytalan",
+  "intake.archive.notMoved": "Nem lett áthelyezve",
+  "intake.archive.diverged": "Külső módosítás",
+  "intake.archive.execution": "Futtatás",
+  "intake.archive.history": "Futtatási előzmények",
+  "intake.archive.originalRun": "Eredeti futtatás",
+  "intake.archive.results": "Fájlonkénti eredmények",
+  "intake.archive.undoBatch": "Köteg visszavonása",
+  "intake.archive.undoGroup": "Csoport visszavonása",
+  "intake.archive.undoRun": "Visszavonási futtatás",
+  "intake.archive.closeDiverged": "Lezárás eltérés miatt",
+  "intake.archive.approvalHelp":
+    "Hagyja jóvá a kijelölt csoportokat. Semmi sem törlődik, az áthelyezések az előzményekből visszavonhatók.",
+  "intake.archive.cancelHelp":
+    "Leállítja az új áthelyezéseket. A már elküldött áthelyezéseket a Drive-on ellenőrizzük.",
+  "intake.archive.closeHelp":
+    "Lezárja a futtatást és megőrzi az előzményeket. A módosult fájl a helyén marad.",
+  "intake.archive.destination": "Cél: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Ebben az ellenőrzésben nem érhető el a kijelölt fájlok száma és összmérete.",
+  "intake.archive.pageCounts": "Darabszám ezen az oldalon",
+  "intake.archive.plannedAfter": "Tervezett cél: {{value}}",
+  "intake.archive.recorded": "Rögzített műveletek: {{count}}",
+  "intake.archive.sample": "A minta {{total}} fájljából {{matched}} egyezett.",
+  "intake.archive.setupRequired":
+    "Ellenőrizze a félretett fájlok mappáját és a médiatár mappáit.",
+  "intake.archive.skippedHelp":
+    "A fájlt már az áthelyezési kérés elküldése előtt kihagytuk.",
+  "intake.archive.undoHelp":
+    "Jóváhagyással sorba állítja az eredeti mappába visszatehető fájlokat.",
+  "intake.archive.versionChanged":
+    "Az adatok megváltoztak. Újrapróbálkozás előtt ellenőrizze a frissített információkat.",
+  "intake.archive.writeHelp":
+    "A(z) {{accounts}} résznél válassza a(z) {{action}} lehetőséget az elsődleges fiókhoz.",
   "intake.execution.review": "Végrehajtás áttekintése",
   "intake.execution.readOnly":
     "Az áttekintés csak a javasolt módosításokat mutatja. Egyetlen fájl sem kerül át másik helyre.",

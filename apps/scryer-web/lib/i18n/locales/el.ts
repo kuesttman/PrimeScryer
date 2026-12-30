@@ -17823,6 +17823,53 @@ const el: LocaleDictionary = {
     "Τα διαθέσιμα στοιχεία δεν επαρκούν για την ταυτοποίηση του τίτλου ή του επεισοδίου.",
   "intake.refusal.evidenceMissing":
     "Δεν υπάρχουν αρκετές πληροφορίες για το αρχείο στην απογραφή ή στον κατάλογο.",
+  "intake.archive.setup": "Προετοιμασία Drive",
+  "intake.archive.discardPath": "Φάκελος απορριφθέντων",
+  "intake.archive.libraryFolders": "Φάκελοι βιβλιοθήκης σε αυτό το Drive",
+  "intake.archive.proved": "Επαληθευμένο",
+  "intake.archive.outside": "Εκτός αυτού του Drive",
+  "intake.archive.markOutside": "Σήμανση ως εκτός Drive",
+  "intake.archive.protectionOnly": "Προστατεύεται μόνο ο φάκελος",
+  "intake.archive.reproof": "Νέα επαλήθευση",
+  "intake.archive.missingBinding": "Χωρίς αντιστοίχιση",
+  "intake.archive.approve": "Έγκριση επιλογής",
+  "intake.archive.checkingDrive": "Έλεγχος του Drive",
+  "intake.archive.partial": "Μερική ολοκλήρωση",
+  "intake.archive.uncertain": "Αβέβαιο",
+  "intake.archive.notMoved": "Δεν μετακινήθηκε",
+  "intake.archive.diverged": "Άλλαξε εξωτερικά",
+  "intake.archive.execution": "Εκτέλεση",
+  "intake.archive.history": "Ιστορικό εκτελέσεων",
+  "intake.archive.originalRun": "Αρχική εκτέλεση",
+  "intake.archive.results": "Αποτελέσματα αρχείων",
+  "intake.archive.undoBatch": "Αναίρεση παρτίδας",
+  "intake.archive.undoGroup": "Αναίρεση ομάδας",
+  "intake.archive.undoRun": "Εκτέλεση αναίρεσης",
+  "intake.archive.closeDiverged": "Κλείσιμο λόγω απόκλισης",
+  "intake.archive.approvalHelp":
+    "Εγκρίνετε τις επιλεγμένες ομάδες. Τίποτα δεν διαγράφεται και μπορείτε να αναιρέσετε τις μετακινήσεις από το ιστορικό.",
+  "intake.archive.cancelHelp":
+    "Σταματά τις νέες μετακινήσεις. Οι μετακινήσεις που έχουν ήδη σταλεί θα ελεγχθούν στο Drive.",
+  "intake.archive.closeHelp":
+    "Κλείνει την εκτέλεση και διατηρεί το ιστορικό. Το τροποποιημένο αρχείο παραμένει στη θέση του.",
+  "intake.archive.destination": "Προορισμός: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Ο αριθμός αρχείων και το συνολικό μέγεθος της επιλογής δεν είναι διαθέσιμα σε αυτόν τον έλεγχο.",
+  "intake.archive.pageCounts": "Μετρήσεις αυτής της σελίδας",
+  "intake.archive.plannedAfter": "Προβλεπόμενος προορισμός: {{value}}",
+  "intake.archive.recorded": "Καταγεγραμμένες ενέργειες: {{count}}",
+  "intake.archive.sample":
+    "Ταίριαξαν {{matched}} από τα {{total}} αρχεία του δείγματος.",
+  "intake.archive.setupRequired":
+    "Ελέγξτε τον φάκελο απορριφθέντων και επαληθεύστε τους φακέλους της βιβλιοθήκης.",
+  "intake.archive.skippedHelp":
+    "Το αρχείο παραλείφθηκε πριν σταλεί εντολή μετακίνησης.",
+  "intake.archive.undoHelp":
+    "Επιβεβαιώστε για να μπει στην ουρά η επιστροφή των διαθέσιμων αρχείων στους αρχικούς φακέλους.",
+  "intake.archive.versionChanged":
+    "Τα δεδομένα άλλαξαν. Ελέγξτε τις ενημερωμένες πληροφορίες πριν δοκιμάσετε ξανά.",
+  "intake.archive.writeHelp":
+    "Στην ενότητα {{accounts}}, επιλέξτε {{action}} για τον κύριο λογαριασμό.",
   "intake.execution.review": "Έλεγχος εκτέλεσης",
   "intake.execution.readOnly":
     "Ο έλεγχος δείχνει μόνο τις προτεινόμενες αλλαγές. Δεν μετακινείται κανένα αρχείο.",

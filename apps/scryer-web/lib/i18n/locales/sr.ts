@@ -17426,6 +17426,53 @@ const sr: LocaleDictionary = {
     "Nema dovoljno podataka za identifikaciju naslova ili epizode.",
   "intake.refusal.evidenceMissing":
     "U inventaru ili katalogu nema dovoljno podataka o datoteci.",
+  "intake.archive.setup": "Припремите Диск",
+  "intake.archive.discardPath": "Фасцикла одбачених датотека",
+  "intake.archive.libraryFolders": "Фасцикле библиотеке на овом диску",
+  "intake.archive.proved": "Проверено",
+  "intake.archive.outside": "Ван овог диска",
+  "intake.archive.markOutside": "Означи да је ван диска",
+  "intake.archive.protectionOnly": "Заштићена је само фасцикла",
+  "intake.archive.reproof": "Провери поново",
+  "intake.archive.missingBinding": "Нема повезане фасцикле",
+  "intake.archive.approve": "Одобри избор",
+  "intake.archive.checkingDrive": "Провера Диска",
+  "intake.archive.partial": "Делимично завршено",
+  "intake.archive.uncertain": "Неизвесно",
+  "intake.archive.notMoved": "Није премештено",
+  "intake.archive.diverged": "Измењено споља",
+  "intake.archive.execution": "Извршавање",
+  "intake.archive.history": "Историја извршавања",
+  "intake.archive.originalRun": "Првобитно извршавање",
+  "intake.archive.results": "Резултати по датотекама",
+  "intake.archive.undoBatch": "Опозови пакет",
+  "intake.archive.undoGroup": "Опозови групу",
+  "intake.archive.undoRun": "Извршавање опозива",
+  "intake.archive.closeDiverged": "Затвори због одступања",
+  "intake.archive.approvalHelp":
+    "Одобрите изабране групе. Ништа се не брише, а премештања можете опозвати из историје.",
+  "intake.archive.cancelHelp":
+    "Зауставља нова премештања. Већ послата премештања биће проверена на Диску.",
+  "intake.archive.closeHelp":
+    "Завршава извршавање и чува историју. Измењена датотека остаје на свом месту.",
+  "intake.archive.destination": "Одредиште: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Број датотека и укупна величина избора нису доступни у овом прегледу.",
+  "intake.archive.pageCounts": "Бројеви на овој страници",
+  "intake.archive.plannedAfter": "Планирано одредиште: {{value}}",
+  "intake.archive.recorded": "Забележене радње: {{count}}",
+  "intake.archive.sample":
+    "Подудара се {{matched}} од {{total}} датотека из узорка.",
+  "intake.archive.setupRequired":
+    "Проверите фасциклу одбачених датотека и потврдите фасцикле библиотеке.",
+  "intake.archive.skippedHelp":
+    "Датотека је прескочена пре слања захтева за премештање.",
+  "intake.archive.undoHelp":
+    "Потврдите да бисте ставили у ред повратак датотека које се могу вратити у првобитне фасцикле.",
+  "intake.archive.versionChanged":
+    "Подаци су промењени. Проверите ажуриране информације пре поновног покушаја.",
+  "intake.archive.writeHelp":
+    "У одељку {{accounts}} одаберите {{action}} за главни налог.",
   "intake.execution.review": "Proveri izvršavanje",
   "intake.execution.readOnly":
     "Ovaj pregled samo prikazuje predložene izmene. Nijedna datoteka se ne premešta.",

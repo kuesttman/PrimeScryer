@@ -17099,6 +17099,52 @@ const en: LocaleDictionary = {
     "There is insufficient evidence to identify the title or episode.",
   "intake.refusal.evidenceMissing":
     "There is insufficient information about the file in the inventory or catalog.",
+  "intake.archive.setup": "Set up Drive",
+  "intake.archive.discardPath": "Discard folder",
+  "intake.archive.libraryFolders": "Library folders on this drive",
+  "intake.archive.proved": "Verified",
+  "intake.archive.outside": "Outside this drive",
+  "intake.archive.markOutside": "Mark as outside this drive",
+  "intake.archive.protectionOnly": "Folder protected only",
+  "intake.archive.reproof": "Verify again",
+  "intake.archive.missingBinding": "No folder set",
+  "intake.archive.approve": "Approve selection",
+  "intake.archive.checkingDrive": "Checking Drive",
+  "intake.archive.partial": "Partially completed",
+  "intake.archive.uncertain": "Uncertain",
+  "intake.archive.notMoved": "Not moved",
+  "intake.archive.diverged": "Changed externally",
+  "intake.archive.execution": "Execution",
+  "intake.archive.history": "Execution history",
+  "intake.archive.originalRun": "Original execution",
+  "intake.archive.results": "File results",
+  "intake.archive.undoBatch": "Undo batch",
+  "intake.archive.undoGroup": "Undo group",
+  "intake.archive.undoRun": "Undo execution",
+  "intake.archive.closeDiverged": "Close after divergence",
+  "intake.archive.approvalHelp":
+    "Approve the selected groups. Nothing is deleted, and you can undo moves from the history.",
+  "intake.archive.cancelHelp":
+    "Stop new moves. Drive will be checked for any move already sent.",
+  "intake.archive.closeHelp":
+    "Close this execution and keep its history. The changed file will stay where it is.",
+  "intake.archive.destination": "Destination: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "The file count and total size of the selection are unavailable in this review.",
+  "intake.archive.pageCounts": "Counts for this page",
+  "intake.archive.plannedAfter": "Planned destination: {{value}}",
+  "intake.archive.recorded": "Recorded actions: {{count}}",
+  "intake.archive.sample": "{{matched}} of {{total}} sample files matched.",
+  "intake.archive.setupRequired":
+    "Check the discard folder and verify the library folders.",
+  "intake.archive.skippedHelp":
+    "This file was skipped before any move was sent.",
+  "intake.archive.undoHelp":
+    "Confirm to queue the return of the files that can go back to their original folders.",
+  "intake.archive.versionChanged":
+    "The data changed. Review the updated information before trying again.",
+  "intake.archive.writeHelp":
+    "Under {{accounts}}, choose {{action}} for the primary account.",
   "intake.execution.review": "Review execution",
   "intake.execution.readOnly":
     "This review only shows proposed changes. No files are moved.",

@@ -17788,6 +17788,53 @@ const fr: LocaleDictionary = {
     "Les éléments disponibles ne suffisent pas à identifier le titre ou l’épisode.",
   "intake.refusal.evidenceMissing":
     "L’inventaire ou le catalogue ne fournit pas assez d’informations sur le fichier.",
+  "intake.archive.setup": "Préparer Drive",
+  "intake.archive.discardPath": "Dossier des fichiers écartés",
+  "intake.archive.libraryFolders": "Dossiers de la bibliothèque sur ce Drive",
+  "intake.archive.proved": "Vérifié",
+  "intake.archive.outside": "Hors de ce Drive",
+  "intake.archive.markOutside": "Marquer comme hors de ce Drive",
+  "intake.archive.protectionOnly": "Dossier seulement protégé",
+  "intake.archive.reproof": "Vérifier de nouveau",
+  "intake.archive.missingBinding": "Aucun dossier associé",
+  "intake.archive.approve": "Approuver la sélection",
+  "intake.archive.checkingDrive": "Vérification sur Drive",
+  "intake.archive.partial": "Partiellement terminé",
+  "intake.archive.uncertain": "Incertain",
+  "intake.archive.notMoved": "Non déplacé",
+  "intake.archive.diverged": "Modifié à l’extérieur",
+  "intake.archive.execution": "Exécution",
+  "intake.archive.history": "Historique des exécutions",
+  "intake.archive.originalRun": "Exécution d’origine",
+  "intake.archive.results": "Résultats par fichier",
+  "intake.archive.undoBatch": "Annuler le lot",
+  "intake.archive.undoGroup": "Annuler le groupe",
+  "intake.archive.undoRun": "Exécution de l’annulation",
+  "intake.archive.closeDiverged": "Clore suite à un écart",
+  "intake.archive.approvalHelp":
+    "Approuvez les groupes sélectionnés. Aucun fichier n’est supprimé et vous pouvez annuler les déplacements depuis l’historique.",
+  "intake.archive.cancelHelp":
+    "Arrête les nouveaux déplacements. Les déplacements déjà demandés seront vérifiés sur Drive.",
+  "intake.archive.closeHelp":
+    "Clôt l’exécution et conserve l’historique. Le fichier modifié reste à sa place.",
+  "intake.archive.destination": "Destination : {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Le nombre de fichiers et la taille totale de la sélection sont indisponibles dans cette vérification.",
+  "intake.archive.pageCounts": "Totaux de cette page",
+  "intake.archive.plannedAfter": "Destination prévue : {{value}}",
+  "intake.archive.recorded": "Actions enregistrées : {{count}}",
+  "intake.archive.sample":
+    "{{matched}} fichiers sur {{total}} correspondent dans l’échantillon.",
+  "intake.archive.setupRequired":
+    "Vérifiez le dossier des fichiers écartés et confirmez les dossiers de la bibliothèque.",
+  "intake.archive.skippedHelp":
+    "Ce fichier a été ignoré avant l’envoi d’une demande de déplacement.",
+  "intake.archive.undoHelp":
+    "Confirmez pour mettre en file d’attente le retour des fichiers qui peuvent retrouver leur dossier d’origine.",
+  "intake.archive.versionChanged":
+    "Les données ont changé. Consultez les informations actualisées avant de réessayer.",
+  "intake.archive.writeHelp":
+    "Dans {{accounts}}, choisissez {{action}} pour le compte principal.",
   "intake.execution.review": "Examiner l’exécution",
   "intake.execution.readOnly":
     "Cette étape affiche les changements proposés. Aucun fichier n’est déplacé.",

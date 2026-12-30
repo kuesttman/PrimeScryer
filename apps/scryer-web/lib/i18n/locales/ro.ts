@@ -17756,6 +17756,53 @@ const ro: LocaleDictionary = {
     "Nu există suficiente indicii pentru a identifica titlul sau episodul.",
   "intake.refusal.evidenceMissing":
     "Inventarul sau catalogul nu conține suficiente informații despre fișier.",
+  "intake.archive.setup": "Pregătește Drive",
+  "intake.archive.discardPath": "Dosar pentru fișiere puse deoparte",
+  "intake.archive.libraryFolders": "Dosarele bibliotecii pe acest Drive",
+  "intake.archive.proved": "Verificat",
+  "intake.archive.outside": "În afara acestui Drive",
+  "intake.archive.markOutside": "Marchează ca fiind în afara Drive",
+  "intake.archive.protectionOnly": "Doar dosarul este protejat",
+  "intake.archive.reproof": "Verifică din nou",
+  "intake.archive.missingBinding": "Niciun dosar asociat",
+  "intake.archive.approve": "Aprobă selecția",
+  "intake.archive.checkingDrive": "Se verifică Drive",
+  "intake.archive.partial": "Finalizat parțial",
+  "intake.archive.uncertain": "Incert",
+  "intake.archive.notMoved": "Nemutat",
+  "intake.archive.diverged": "Modificat din exterior",
+  "intake.archive.execution": "Execuție",
+  "intake.archive.history": "Istoricul execuțiilor",
+  "intake.archive.originalRun": "Execuția inițială",
+  "intake.archive.results": "Rezultate pentru fișiere",
+  "intake.archive.undoBatch": "Anulează lotul",
+  "intake.archive.undoGroup": "Anulează grupul",
+  "intake.archive.undoRun": "Execuția anulării",
+  "intake.archive.closeDiverged": "Închide din cauza divergenței",
+  "intake.archive.approvalHelp":
+    "Aprobă grupurile selectate. Nu se șterge nimic, iar mutările se pot anula din istoric.",
+  "intake.archive.cancelHelp":
+    "Oprește mutările noi. Mutările deja cerute vor fi verificate pe Drive.",
+  "intake.archive.closeHelp":
+    "Închide execuția și păstrează istoricul. Fișierul modificat rămâne unde este.",
+  "intake.archive.destination": "Destinație: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Numărul de fișiere și dimensiunea totală a selecției nu sunt disponibile în această revizuire.",
+  "intake.archive.pageCounts": "Totaluri pentru această pagină",
+  "intake.archive.plannedAfter": "Destinație planificată: {{value}}",
+  "intake.archive.recorded": "Acțiuni înregistrate: {{count}}",
+  "intake.archive.sample":
+    "S-au potrivit {{matched}} din {{total}} fișiere din eșantion.",
+  "intake.archive.setupRequired":
+    "Controlează dosarul pentru fișiere puse deoparte și verifică dosarele bibliotecii.",
+  "intake.archive.skippedHelp":
+    "Fișierul a fost omis înainte de trimiterea vreunei cereri de mutare.",
+  "intake.archive.undoHelp":
+    "Confirmă pentru a pune în coadă revenirea fișierelor care pot fi mutate în dosarele inițiale.",
+  "intake.archive.versionChanged":
+    "Datele s-au schimbat. Verifică informațiile actualizate înainte de a reîncerca.",
+  "intake.archive.writeHelp":
+    "În {{accounts}}, alege {{action}} pentru contul principal.",
   "intake.execution.review": "Verifică executarea",
   "intake.execution.readOnly":
     "În această etapă sunt afișate doar modificările propuse. Niciun fișier nu este mutat.",

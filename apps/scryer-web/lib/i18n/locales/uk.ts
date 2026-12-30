@@ -17454,6 +17454,52 @@ const uk: LocaleDictionary = {
     "Недостатньо відомостей для ідентифікації назви або епізоду.",
   "intake.refusal.evidenceMissing":
     "В описі або каталозі недостатньо відомостей про файл.",
+  "intake.archive.setup": "Підготувати Диск",
+  "intake.archive.discardPath": "Тека для відкладених файлів",
+  "intake.archive.libraryFolders": "Теки бібліотеки на цьому Диску",
+  "intake.archive.proved": "Перевірено",
+  "intake.archive.outside": "Поза цим Диском",
+  "intake.archive.markOutside": "Позначити як поза Диском",
+  "intake.archive.protectionOnly": "Захищено лише теку",
+  "intake.archive.reproof": "Перевірити знову",
+  "intake.archive.missingBinding": "Теку не прив’язано",
+  "intake.archive.approve": "Схвалити вибір",
+  "intake.archive.checkingDrive": "Перевірка на Диску",
+  "intake.archive.partial": "Завершено частково",
+  "intake.archive.uncertain": "Невизначено",
+  "intake.archive.notMoved": "Не переміщено",
+  "intake.archive.diverged": "Змінено ззовні",
+  "intake.archive.execution": "Виконання",
+  "intake.archive.history": "Історія виконань",
+  "intake.archive.originalRun": "Початкове виконання",
+  "intake.archive.results": "Результати для файлів",
+  "intake.archive.undoBatch": "Скасувати пакет",
+  "intake.archive.undoGroup": "Скасувати групу",
+  "intake.archive.undoRun": "Виконання скасування",
+  "intake.archive.closeDiverged": "Завершити через розбіжність",
+  "intake.archive.approvalHelp":
+    "Схваліть вибрані групи. Нічого не буде видалено, а переміщення можна скасувати з історії.",
+  "intake.archive.cancelHelp":
+    "Зупиняє нові переміщення. Уже надіслані переміщення буде перевірено на Диску.",
+  "intake.archive.closeHelp":
+    "Завершує виконання і зберігає історію. Змінений файл залишиться на місці.",
+  "intake.archive.destination": "Призначення: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Кількість і загальний розмір вибраних файлів недоступні в цьому перегляді.",
+  "intake.archive.pageCounts": "Лічильники на цій сторінці",
+  "intake.archive.plannedAfter": "Заплановане призначення: {{value}}",
+  "intake.archive.recorded": "Записано дій: {{count}}",
+  "intake.archive.sample": "Збіглися {{matched}} з {{total}} файлів вибірки.",
+  "intake.archive.setupRequired":
+    "Перевірте теку відкладених файлів і підтвердьте теки бібліотеки.",
+  "intake.archive.skippedHelp":
+    "Цей файл пропущено до надсилання запиту на переміщення.",
+  "intake.archive.undoHelp":
+    "Підтвердьте, щоб додати в чергу повернення файлів, які можна повернути до початкових тек.",
+  "intake.archive.versionChanged":
+    "Дані змінилися. Перегляньте оновлені відомості перед наступною спробою.",
+  "intake.archive.writeHelp":
+    "У розділі «{{accounts}}» виберіть «{{action}}» для основного облікового запису.",
   "intake.execution.review": "Переглянути виконання",
   "intake.execution.readOnly":
     "На цьому етапі відображаються лише запропоновані зміни. Файли не переміщуються.",

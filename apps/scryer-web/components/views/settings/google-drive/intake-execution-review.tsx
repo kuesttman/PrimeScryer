@@ -1,10 +1,11 @@
 import * as React from "react";
-import { useClient } from "urql";
+import { useClient, useQuery } from "urql";
 
 import { Button } from "@/components/ui/button";
 import { useTranslate } from "@/lib/context/translate-context";
 import { graphQlErrorExtension } from "@/lib/graphql/error-message";
 import {
+  intakeDiscardPathQuery,
   intakeExecutionPreviewQuery,
   startIntakeExecutionPreviewMutation,
 } from "@/lib/graphql/intake";
@@ -20,8 +21,14 @@ import {
   type ExecutionPreview,
 } from "@/lib/utils/intake-execution-review";
 import { createIntakeRequestGuard } from "@/lib/utils/intake-identification";
+import type { ExecutionRun } from "@/lib/utils/intake-execution-run";
 import { intakeReasonKey } from "@/lib/utils/intake-refusal-keys";
 
+import { intakeNetwork } from "./intake-execution-parts";
+import {
+  IntakeExecutionSetup,
+  type DiscardPath,
+} from "./intake-execution-setup";
 import { IntakeExecutionResults } from "./intake-execution-results";
 
 const pollDelays = [1_000, 2_000, 4_000, 8_000];
@@ -31,7 +38,9 @@ export function IntakeExecutionReview({
   revision,
   planVersion,
   sourceFolder,
-  sourceDrive,
+  drive,
+  writeEnabled,
+  onApproved,
   roots,
   onPlanRefresh,
 }: {
@@ -39,19 +48,35 @@ export function IntakeExecutionReview({
   revision: number;
   planVersion: number;
   sourceFolder: string;
-  sourceDrive?: string;
+  drive: DriveRoot;
+  writeEnabled: boolean;
+  onApproved: (run: ExecutionRun) => void;
   roots: DriveRoot[];
   onPlanRefresh: () => void;
 }) {
   const t = useTranslate();
   const client = useClient();
   const id = React.useId();
+  const [discardResult, refreshDiscard] = useQuery<{ discard: DiscardPath }>({
+    query: intakeDiscardPathQuery,
+    variables: { driveId: drive.driveId },
+    ...intakeNetwork,
+  });
+  const [savedDiscard, setSavedDiscard] = React.useState<DiscardPath>();
+  const readDiscard = discardResult.error
+    ? undefined
+    : discardResult.data?.discard;
+  const discard =
+    readDiscard && savedDiscard && savedDiscard.version > readDiscard.version
+      ? savedDiscard
+      : readDiscard;
   const heading = React.useRef<HTMLHeadingElement>(null);
   const results = React.useRef<HTMLDivElement>(null);
   const requestId = React.useRef<string | null>(null);
   const [guard] = React.useState(createIntakeRequestGuard);
   const [preview, setPreview] = React.useState<ExecutionPreview | null>(null);
   const [starting, setStarting] = React.useState(false);
+  const startLock = React.useRef(false);
   const [error, setError] = React.useState<{ value: unknown } | null>(null);
   const [deadlineReached, setDeadlineReached] = React.useState<string | null>(
     null,
@@ -110,7 +135,8 @@ export function IntakeExecutionReview({
   });
 
   async function start() {
-    if (starting) return;
+    if (startLock.current) return;
+    startLock.current = true;
     poller.stop();
     const current = guard.begin();
     heading.current?.focus();
@@ -135,6 +161,7 @@ export function IntakeExecutionReview({
           .toPromise(),
       "preview",
     );
+    startLock.current = false;
     if (!current()) return;
     setStarting(false);
     if (!result.ok) {
@@ -164,6 +191,16 @@ export function IntakeExecutionReview({
       focusHeadingFromResults();
     }
     setPreview(next);
+  }
+
+  function scopeChanged() {
+    if (!preview && !startLock.current) return;
+    poller.stop();
+    guard.invalidate();
+    requestId.current = null;
+    setStarting(false);
+    setError(null);
+    setPreview((current) => current && { ...current, state: "STALE" });
   }
 
   function retry() {
@@ -200,6 +237,15 @@ export function IntakeExecutionReview({
   );
   return (
     <section aria-labelledby={id} className="min-w-0 space-y-3 border-t pt-3">
+      <IntakeExecutionSetup
+        drive={drive}
+        writeEnabled={writeEnabled}
+        discard={discard}
+        discardError={discardResult.error}
+        refreshDiscard={() => refreshDiscard(intakeNetwork)}
+        onDiscard={setSavedDiscard}
+        onChange={scopeChanged}
+      />
       <h5 id={id} ref={heading} tabIndex={-1} className="font-semibold">
         {t("intake.execution.review")}
       </h5>
@@ -240,7 +286,14 @@ export function IntakeExecutionReview({
           onUnavailable={acceptUnavailable}
           onPageChange={focusHeadingFromResults}
           sourceFolder={sourceFolder}
-          sourceDrive={sourceDrive}
+          sourceDrive={drive.driveName}
+          discardPath={discard?.path}
+          planVersion={planVersion}
+          writeEnabled={writeEnabled}
+          onApproved={(run) => {
+            setPreview({ ...preview, state: "SEALED" });
+            onApproved(run);
+          }}
           roots={roots}
         />
       ) : null}

@@ -17469,6 +17469,53 @@ const sv: LocaleDictionary = {
     "Det finns inte tillräckliga uppgifter för att identifiera titeln eller avsnittet.",
   "intake.refusal.evidenceMissing":
     "Inventeringen eller katalogen innehåller för lite information om filen.",
+  "intake.archive.setup": "Förbered Drive",
+  "intake.archive.discardPath": "Mapp för bortvalda filer",
+  "intake.archive.libraryFolders": "Biblioteksmappar på den här enheten",
+  "intake.archive.proved": "Verifierad",
+  "intake.archive.outside": "Utanför enheten",
+  "intake.archive.markOutside": "Markera som utanför enheten",
+  "intake.archive.protectionOnly": "Bara mappskydd",
+  "intake.archive.reproof": "Verifiera igen",
+  "intake.archive.missingBinding": "Ingen mapp kopplad",
+  "intake.archive.approve": "Godkänn urval",
+  "intake.archive.checkingDrive": "Kontrollerar Drive",
+  "intake.archive.partial": "Delvis slutförd",
+  "intake.archive.uncertain": "Osäkert",
+  "intake.archive.notMoved": "Inte flyttad",
+  "intake.archive.diverged": "Ändrad externt",
+  "intake.archive.execution": "Körning",
+  "intake.archive.history": "Körningshistorik",
+  "intake.archive.originalRun": "Ursprunglig körning",
+  "intake.archive.results": "Resultat per fil",
+  "intake.archive.undoBatch": "Ångra batch",
+  "intake.archive.undoGroup": "Ångra grupp",
+  "intake.archive.undoRun": "Ångerkörning",
+  "intake.archive.closeDiverged": "Avsluta vid avvikelse",
+  "intake.archive.approvalHelp":
+    "Godkänn de valda grupperna. Ingenting raderas och du kan ångra flyttarna från historiken.",
+  "intake.archive.cancelHelp":
+    "Stoppar nya flyttar. Redan skickade flyttar kontrolleras på Drive.",
+  "intake.archive.closeHelp":
+    "Avslutar körningen och sparar historiken. Den ändrade filen blir kvar där den är.",
+  "intake.archive.destination": "Mål: {{path}}",
+  "intake.archive.noApprovalTotals":
+    "Antal filer och total storlek för urvalet är inte tillgängliga i den här granskningen.",
+  "intake.archive.pageCounts": "Antal på denna sida",
+  "intake.archive.plannedAfter": "Planerat mål: {{value}}",
+  "intake.archive.recorded": "Registrerade åtgärder: {{count}}",
+  "intake.archive.sample":
+    "{{matched}} av {{total}} filer i stickprovet stämde överens.",
+  "intake.archive.setupRequired":
+    "Kontrollera mappen för bortvalda filer och verifiera biblioteksmapparna.",
+  "intake.archive.skippedHelp":
+    "Filen hoppades över innan någon flytt begärdes.",
+  "intake.archive.undoHelp":
+    "Bekräfta för att köa återställning av filer som kan återföras till sina ursprungliga mappar.",
+  "intake.archive.versionChanged":
+    "Uppgifterna ändrades. Kontrollera de uppdaterade uppgifterna innan du försöker igen.",
+  "intake.archive.writeHelp":
+    "Välj {{action}} för huvudkontot under {{accounts}}.",
   "intake.execution.review": "Granska utförandet",
   "intake.execution.readOnly":
     "Granskningen visar bara föreslagna ändringar. Inga filer flyttas.",
