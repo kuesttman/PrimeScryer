@@ -7,7 +7,11 @@ use crate::catalog_sources::{
     AcceptedTarget, CATALOG_COMPARE_V3, CompareOffer, LOCAL_FACTS_BATCH_MAX, LocalFacts,
     LocalFactsRequest, LocalTitle, LocalTitleKind, MatchVerdict, OfferKind, Possession, compare,
 };
-use crate::release_parser::{ParseDisposition, ParsedReleaseMetadata, parse_release_metadata};
+use crate::quality::release_parser::{neutral_release_analysis, project_analysis};
+use crate::release_parser::{
+    ParseDisposition, ParsedEpisodeMetadata, ParsedEpisodeReleaseType, ParsedReleaseMetadata,
+    ReleaseParseAnalysis,
+};
 
 use super::*;
 
@@ -24,7 +28,8 @@ pub(super) fn parse_name(name: &str) -> Result<NameFacts, &'static str> {
     if !is_standalone_video_file(Path::new(name)) {
         return Err(refusal::NOT_VIDEO);
     }
-    let parsed = parse_release_metadata(name);
+    let analysis = neutral_release_analysis(name);
+    let parsed = project_analysis(name, &analysis);
     let form = scryer_domain::title_spelling::title_lookup_form(&parsed.normalized_title);
     if form.is_empty() {
         return Err(refusal::IDENTITY_UNCERTAIN);
@@ -47,8 +52,10 @@ pub(super) fn parse_name(name: &str) -> Result<NameFacts, &'static str> {
                     && ep.air_date.is_none()
                     && ep.special_absolute_episode_numbers.is_empty()
                     && (rest.is_empty()
-                        || (parsed.disposition == ParseDisposition::Parsed
-                            && ep.season_part.is_none())) =>
+                        || (rest.len() < MAX_SPAN_EPISODES
+                            && ep.season_part.is_none()
+                            && (parsed.disposition == ParseDisposition::Parsed
+                                || readings_name_the_same_episodes(&analysis)))) =>
             {
                 additional_episodes.extend_from_slice(rest);
                 (Some(season), Some(*first), !rest.is_empty())
@@ -65,6 +72,44 @@ pub(super) fn parse_name(name: &str) -> Result<NameFacts, &'static str> {
         additional_episodes,
         unsupported,
     })
+}
+
+/// Files hold a few episodes; `S10E19-720` is a misread name, not a span.
+const MAX_SPAN_EPISODES: usize = 10;
+
+/// The parser calls a reading ambiguous when a rival scores this close.
+const RIVAL_MARGIN: i32 = 8;
+
+/// `S10E19-20` always has two close readings, a multi-episode file and a range
+/// pack, so the parser reports it as ambiguous. When every close reading has the
+/// same title, year, season and episodes, that label is the only doubt left. The
+/// label also shapes `raw`, which each reading spells its own way.
+fn readings_name_the_same_episodes(analysis: &ReleaseParseAnalysis) -> bool {
+    let Some(best) = analysis.best_candidate() else {
+        return false;
+    };
+    let episodes = |parsed: &ParsedReleaseMetadata| {
+        parsed
+            .episode
+            .as_ref()
+            .map(|episode| ParsedEpisodeMetadata {
+                release_type: ParsedEpisodeReleaseType::default(),
+                is_split_episode: false,
+                raw: None,
+                ..episode.clone()
+            })
+    };
+    let expected = episodes(&best.projected);
+    expected.is_some()
+        && analysis
+            .candidates
+            .iter()
+            .filter(|rival| best.raw_score.saturating_sub(rival.raw_score) < RIVAL_MARGIN)
+            .all(|rival| {
+                rival.projected.normalized_title == best.projected.normalized_title
+                    && rival.projected.year == best.projected.year
+                    && episodes(&rival.projected) == expected
+            })
 }
 
 impl NameFacts {
@@ -874,14 +919,53 @@ mod tests {
 
     #[test]
     fn a_literal_episode_span_can_only_match_for_archiving() {
-        let name = parse_name("Example Show (2020) S10E19-20.mkv").unwrap();
-        assert!(name.can_match_catalog(None));
-        assert!(name.can_match_catalog(Some(10)));
-        assert!(!name.can_match_catalog(Some(11)));
-        assert!(name.unsupported);
-        assert_eq!(name.season, Some(10));
-        assert_eq!(name.episode, Some(19));
-        assert_eq!(name.additional_episodes, [20]);
+        for raw in [
+            "Example Show (2020) S10E19-20.mkv",
+            "Example Show (2020) S10E19-E20.mkv",
+            "Example Show (2020) - S10E19E20 - [1080p, 8.3 Mbps] [AMZN.WEB-DL] [Dual, x264].mkv",
+            "Example.Show.2020.S10E19E20.1080p.WEB-DL.x264-GRP.mkv",
+        ] {
+            let name = parse_name(raw).unwrap();
+            assert!(name.can_match_catalog(None), "{raw}");
+            assert!(name.can_match_catalog(Some(10)), "{raw}");
+            assert!(!name.can_match_catalog(Some(11)), "{raw}");
+            assert!(name.unsupported, "{raw}");
+            assert_eq!(name.season, Some(10), "{raw}");
+            assert_eq!(name.episode, Some(19), "{raw}");
+            assert_eq!(name.additional_episodes, [20], "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_spaced_second_number_or_a_long_range_does_not_prove_an_episode_span() {
+        for raw in [
+            "Example Show (2020) S10E19 - 20.mkv",
+            "Example Show (2020) S10E19-29.mkv",
+            "Example Show S10E19-720.mkv",
+        ] {
+            let name = parse_name(raw).unwrap();
+            assert!(name.additional_episodes.is_empty(), "{raw}");
+            assert!(!name.can_match_catalog(None), "{raw}");
+        }
+    }
+
+    #[test]
+    fn close_readings_must_name_the_same_episodes() {
+        let analysis = neutral_release_analysis("Example Show (2020) S10E19-20.mkv");
+        assert!(readings_name_the_same_episodes(&analysis));
+        let best = analysis.best_candidate_index.unwrap();
+        let rival = (0..analysis.candidates.len())
+            .find(|index| *index != best)
+            .unwrap();
+        let score = analysis.candidates[best].raw_score;
+        for (gap, agrees) in [(RIVAL_MARGIN - 1, false), (RIVAL_MARGIN, true)] {
+            let mut analysis = analysis.clone();
+            let candidate = &mut analysis.candidates[rival];
+            candidate.raw_score = score - gap;
+            let episode = candidate.projected.episode.as_mut().unwrap();
+            episode.episode_numbers = vec![19];
+            assert_eq!(readings_name_the_same_episodes(&analysis), agrees, "{gap}");
+        }
     }
 
     #[derive(Default)]
