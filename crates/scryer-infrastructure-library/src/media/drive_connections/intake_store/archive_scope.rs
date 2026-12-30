@@ -17,11 +17,12 @@ use super::*;
 ///
 /// A Postgres language collation can ignore punctuation, so `/lib/A` may sort
 /// after `/lib0` and the upper bound would hide files. The constant comparison
-/// drops that bound there, and the exact prefix keeps the result the same.
+/// drops that bound there, and the exact prefix keeps the result the same. It
+/// compares digits because some languages sort them after the letters.
 fn under_root_sql(postgres: bool, lower: &str, upper: &str, prefix: &str) -> String {
     if postgres {
         format!(
-            "file_path >= {lower} AND ('/a' >= '0' OR file_path < {upper})
+            "file_path >= {lower} AND ('/9' >= '0' OR file_path < {upper})
              AND starts_with(file_path, {prefix})"
         )
     } else {
