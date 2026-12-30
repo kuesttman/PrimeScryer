@@ -243,6 +243,15 @@ pub const ACCOUNT_ORDER_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_ORDER_INVALID";
 /// No enabled account with a saved, unexpired address is available.
 pub const NO_ELIGIBLE_ACCOUNT: &str = "CATALOG_SOURCE_NO_ELIGIBLE_ACCOUNT";
 
+/// The provider rejected authentication for this account.
+pub const ACCOUNT_AUTH_REFUSED: &str = "CATALOG_SOURCE_ACCOUNT_AUTH_REFUSED";
+
+/// The provider refused another connection or rate-limited this account.
+pub const ACCOUNT_PROVIDER_LIMIT: &str = "CATALOG_SOURCE_ACCOUNT_PROVIDER_LIMIT";
+
+/// The account expired during a download attempt.
+pub const ACCOUNT_EXPIRED: &str = "CATALOG_SOURCE_ACCOUNT_EXPIRED";
+
 /// Every reason the area can name. Clients key translations on these, so
 /// adding, renaming, or removing one must be deliberate.
 pub const ALL: &[&str] = &[
@@ -252,6 +261,9 @@ pub const ALL: &[&str] = &[
     ACCOUNT_NOT_FOUND,
     ACCOUNT_ORDER_INVALID,
     NO_ELIGIBLE_ACCOUNT,
+    ACCOUNT_AUTH_REFUSED,
+    ACCOUNT_PROVIDER_LIMIT,
+    ACCOUNT_EXPIRED,
     NAME_REQUIRED,
     NAME_INVALID,
     NAME_TAKEN,
@@ -514,6 +526,9 @@ pub fn describe(reason: &str) -> &'static str {
         ACCOUNT_NOT_FOUND => "The account does not belong to this catalog source.",
         ACCOUNT_ORDER_INVALID => "Provide each account ID exactly once, in the desired order.",
         NO_ELIGIBLE_ACCOUNT => "No enabled account with a saved, unexpired address is available.",
+        ACCOUNT_AUTH_REFUSED => "The provider refused this account’s credentials.",
+        ACCOUNT_PROVIDER_LIMIT => "The provider limited this account’s connections.",
+        ACCOUNT_EXPIRED => "The account expired during the download.",
         NAME_REQUIRED => "the catalog source needs a name",
         NAME_INVALID => "the catalog source name is too long or contains a control character",
         NAME_TAKEN => "another catalog source already has this name",

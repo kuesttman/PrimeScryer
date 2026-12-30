@@ -17064,6 +17064,12 @@ const uk: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Введіть ім’я джерела каталогу.",
   "catalogSources.refusal.nameTaken":
     "Інше джерело каталогу вже має таке ім’я.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Постачальник відхилив облікові дані цього акаунта.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Постачальник обмежив з’єднання цього акаунта.",
+  "catalogSources.refusal.accountExpired":
+    "Термін дії акаунта сплив під час завантаження.",
   "catalogSources.refusal.noEligibleAccount":
     "Жоден увімкнений обліковий запис не має збереженої адреси з чинним строком дії.",
   "catalogSources.refusal.notFound": "Цього джерела каталогу більше не існує.",

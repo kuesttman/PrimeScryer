@@ -17120,6 +17120,12 @@ const nl: LocaleDictionary = {
     "Voer een naam in voor de catalogusbron.",
   "catalogSources.refusal.nameTaken":
     "Een andere catalogusbron heeft deze naam al.",
+  "catalogSources.refusal.accountAuthRefused":
+    "De aanbieder heeft de inloggegevens van dit account geweigerd.",
+  "catalogSources.refusal.accountProviderLimit":
+    "De aanbieder heeft de verbindingen van dit account beperkt.",
+  "catalogSources.refusal.accountExpired":
+    "Het account is verlopen tijdens het downloaden.",
   "catalogSources.refusal.noEligibleAccount":
     "Geen ingeschakeld account heeft een opgeslagen adres dat nog geldig is.",
   "catalogSources.refusal.notFound": "Deze catalogusbron bestaat niet meer.",

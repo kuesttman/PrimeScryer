@@ -17419,6 +17419,11 @@ const el: LocaleDictionary = {
     "Εισαγάγετε όνομα για την πηγή καταλόγου.",
   "catalogSources.refusal.nameTaken":
     "Μια άλλη πηγή καταλόγου έχει ήδη αυτό το όνομα.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Ο πάροχος απέρριψε τα διαπιστευτήρια αυτού του λογαριασμού.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Ο πάροχος περιόρισε τις συνδέσεις αυτού του λογαριασμού.",
+  "catalogSources.refusal.accountExpired": "Ο λογαριασμός έληξε κατά τη λήψη.",
   "catalogSources.refusal.noEligibleAccount":
     "Κανένας ενεργοποιημένος λογαριασμός δεν έχει αποθηκευμένη διεύθυνση που να ισχύει ακόμη.",
   "catalogSources.refusal.notFound": "Αυτή η πηγή καταλόγου δεν υπάρχει πλέον.",

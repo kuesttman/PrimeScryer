@@ -1,27 +1,37 @@
 //! Resolves catalog queue keys without retaining a media URL in the engine.
 
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, Weak};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogOfferDownloadRepository, parse_offer_download_link_key,
+    CatalogAccountTransferStatus, CatalogOfferDownloadRepository, CatalogTransferAccount,
+    CatalogTransferSettings, OfferTransferTicket, parse_offer_download_link_key,
 };
 use scryer_application::catalog_sources::offer_resolution::{OfferUrlRequest, OfferUrlResolver};
 use scryer_application::catalog_sources::refusal;
-use scryer_application::http_release_refusal;
+use scryer_application::{AppResult, http_release_refusal};
 use tokio::sync::Notify;
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 use super::engine::MAX_ACTIVE_JOBS;
 use super::linked::{LinkOutcome, LinkPurpose, LinkRequest, LinkSource, ResolvedLink};
+use super::transfer::{TransferError, catalog_account_refusal};
 
 const ACCOUNT_RETRY_INTERVAL: Duration = Duration::from_secs(30);
+const MAX_ACCOUNT_COOLDOWN: Duration = Duration::from_secs(300);
+const SETTINGS_ERROR_RETRY: Duration = Duration::from_secs(5);
 
 pub(crate) struct CatalogLinks {
     repository: Arc<dyn CatalogOfferDownloadRepository>,
     resolver: Arc<OfferUrlResolver>,
-    sources: Mutex<HashMap<String, Weak<CatalogConnections>>>,
+    // Catalog sources and their accounts have explicit configuration caps.
+    // Keep their last-use ordering and cooldown even when no job holds a slot.
+    sources: Mutex<HashMap<String, Arc<CatalogConnections>>>,
     #[cfg(feature = "test-support")]
     fixture_egress: Option<super::transfer::Egress>,
 }
@@ -51,6 +61,49 @@ impl CatalogLinks {
 
     pub(crate) fn invalidate_source(&self, source_id: &str) {
         self.resolver.invalidate_source(source_id);
+        if let Some(source) = self.sources().get(source_id) {
+            source.invalidate(None, true);
+        }
+    }
+
+    fn invalidate_account_settings(
+        &self,
+        source_id: &str,
+        account_id: Option<&str>,
+    ) -> Option<Arc<CatalogConnections>> {
+        if let Some(account_id) = account_id {
+            self.resolver.invalidate_account(source_id, account_id);
+        }
+        let source = self.sources().get(source_id).cloned();
+        if let Some(source) = &source {
+            source.invalidate(account_id, false);
+        }
+        source
+    }
+
+    pub(crate) async fn refresh_accounts(&self, source_id: &str, account_id: Option<&str>) {
+        let source = self.invalidate_account_settings(source_id, account_id);
+        if account_id.is_none()
+            && let Some(source) = source
+        {
+            // Legacy URL replacement does not name the account. Compare the
+            // saved revisions to cancel only the changed account, even if no
+            // download is currently waiting for a slot.
+            self.refresh_settings(source_id, &source).await;
+        }
+    }
+
+    pub(crate) fn transfer_status(
+        &self,
+        source_ids: &[String],
+    ) -> HashMap<String, CatalogAccountTransferStatus> {
+        let now = self.resolver.now();
+        let sources = self.sources();
+        source_ids
+            .iter()
+            .filter_map(|id| sources.get(id))
+            .flat_map(|source| source.status(now))
+            .collect()
     }
 
     pub(crate) fn forget_offers(
@@ -60,75 +113,361 @@ impl CatalogLinks {
         self.resolver.forget_offers(keys);
     }
 
-    fn source(&self, source_id: String, maximum: usize) -> Arc<CatalogConnections> {
-        let mut sources = self
-            .sources
+    fn sources(&self) -> MutexGuard<'_, HashMap<String, Arc<CatalogConnections>>> {
+        self.sources
             .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        sources.retain(|_, source| source.strong_count() != 0);
-        let source = sources.entry(source_id).or_default();
-        let connections = source.upgrade().unwrap_or_else(|| {
-            let connections = Arc::new(CatalogConnections::new(maximum));
-            *source = Arc::downgrade(&connections);
-            connections
-        });
-        connections.set_maximum(maximum);
-        connections
+            .unwrap_or_else(|error| error.into_inner())
+    }
+
+    async fn refresh_settings(&self, source_id: &str, source: &CatalogConnections) {
+        if {
+            let state = source.state();
+            state.settings.is_some() && Instant::now() < state.refresh_at
+        } {
+            return;
+        }
+        let _reader = source.settings_reader.lock().await;
+        let generation = {
+            let state = source.state();
+            if state.settings.is_some() && Instant::now() < state.refresh_at {
+                return;
+            }
+            state.generation
+        };
+        let settings = self.repository.catalog_transfer_settings(source_id).await;
+        let mut state = source.state();
+        if state.generation != generation {
+            return;
+        }
+        let delay = match &settings {
+            Ok(settings) => {
+                let now = self.resolver.now();
+                let accounts: HashMap<_, _> = settings
+                    .accounts
+                    .iter()
+                    .map(|account| (account.id.as_str(), account))
+                    .collect();
+                state.accounts.retain(|id, runtime| {
+                    let next = accounts.get(id.as_str()).copied();
+                    let changed = next.is_none_or(|account| {
+                        account.url_revision != runtime.url_revision
+                            || account.expires_at != runtime.expires_at
+                    });
+                    if changed {
+                        runtime.invalidate();
+                    }
+                    if changed
+                        || next
+                            .is_some_and(|account| account.expires_at.is_some_and(|at| at <= now))
+                    {
+                        self.resolver.invalidate_account(source_id, id);
+                    }
+                    if let Some(account) = next {
+                        runtime.url_revision = account.url_revision;
+                        runtime.expires_at = account.expires_at;
+                    }
+                    next.is_some() || runtime.active != 0
+                });
+                ACCOUNT_RETRY_INTERVAL
+            }
+            Err(error) if error.validation_reason().is_some() => {
+                for runtime in state.accounts.values_mut() {
+                    runtime.invalidate();
+                }
+                ACCOUNT_RETRY_INTERVAL
+            }
+            Err(_) => SETTINGS_ERROR_RETRY,
+        };
+        state.refresh_at = Instant::now() + delay;
+        state.settings = Some(settings.map_err(|error| error.validation_reason()));
+        source.changed.notify_waiters();
     }
 }
 
+#[derive(Default)]
 struct CatalogConnections {
-    counts: Mutex<(usize, usize)>,
+    state: Mutex<ConnectionState>,
+    settings_reader: tokio::sync::Mutex<()>,
+    wait_timer: tokio::sync::Mutex<()>,
     changed: Notify,
+    resolver: Weak<OfferUrlResolver>,
+}
+
+struct ConnectionState {
+    generation: u64,
+    settings: Option<Result<CatalogTransferSettings, Option<&'static str>>>,
+    refresh_at: Instant,
+    accounts: HashMap<String, AccountConnections>,
+    active: usize,
+    last_use: u64,
+}
+
+impl Default for ConnectionState {
+    fn default() -> Self {
+        Self {
+            generation: 0,
+            settings: None,
+            refresh_at: Instant::now(),
+            accounts: HashMap::new(),
+            active: 0,
+            last_use: 0,
+        }
+    }
+}
+
+#[derive(Default)]
+struct AccountConnections {
+    active: usize,
+    last_used: u64,
+    url_revision: i64,
+    expires_at: Option<DateTime<Utc>>,
+    changed: CancellationToken,
+    failures: u32,
+    cooldown: Option<(Instant, &'static str)>,
+}
+
+impl AccountConnections {
+    fn invalidate(&mut self) {
+        self.changed.cancel();
+        self.changed = CancellationToken::new();
+        self.cooldown = None;
+        self.failures = 0;
+    }
+}
+
+#[derive(Clone, Default)]
+pub(crate) struct CatalogRound {
+    tried: HashSet<String>,
+    last_reason: Option<&'static str>,
+    next: Option<Instant>,
+}
+
+enum Selection {
+    Reserved(Arc<CatalogTransferPermit>),
+    Waiting(Option<Instant>),
+    Exhausted {
+        reason: &'static str,
+        delay: Duration,
+    },
 }
 
 impl CatalogConnections {
-    fn new(maximum: usize) -> Self {
-        Self {
-            counts: Mutex::new((maximum, 0)),
-            changed: Notify::new(),
-        }
+    fn state(&self) -> MutexGuard<'_, ConnectionState> {
+        self.state.lock().unwrap_or_else(|error| error.into_inner())
     }
 
-    fn set_maximum(&self, maximum: usize) {
-        self.counts
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .0 = maximum;
+    fn invalidate(&self, account_id: Option<&str>, all: bool) {
+        let mut state = self.state();
+        state.generation += 1;
+        state.settings = None;
+        if all {
+            for account in state.accounts.values_mut() {
+                account.invalidate();
+            }
+        } else if let Some(id) = account_id
+            && let Some(account) = state.accounts.get_mut(id)
+        {
+            account.invalidate();
+        }
         self.changed.notify_waiters();
     }
 
-    async fn acquire(self: Arc<Self>) -> CatalogTransferPermit {
-        loop {
-            let changed = self.changed.notified();
-            tokio::pin!(changed);
-            changed.as_mut().enable();
-            {
-                let mut counts = self
-                    .counts
-                    .lock()
-                    .unwrap_or_else(|error| error.into_inner());
-                if counts.1 < counts.0 {
-                    counts.1 += 1;
-                    return CatalogTransferPermit(Arc::clone(&self));
-                }
+    fn status(&self, wall: DateTime<Utc>) -> HashMap<String, CatalogAccountTransferStatus> {
+        let now = Instant::now();
+        self.state()
+            .accounts
+            .iter()
+            .map(|(id, account)| {
+                let cooldown = account.cooldown.filter(|(until, _)| *until > now);
+                (
+                    id.clone(),
+                    CatalogAccountTransferStatus {
+                        active_transfers: account.active as i32,
+                        cooldown_until: cooldown.and_then(|(until, _)| {
+                            chrono::Duration::from_std(until - now)
+                                .ok()
+                                .and_then(|delay| wall.checked_add_signed(delay))
+                        }),
+                        cooldown_reason: cooldown.map(|(_, reason)| reason),
+                    },
+                )
+            })
+            .collect()
+    }
+
+    #[cfg(test)]
+    fn select(
+        self: &Arc<Self>,
+        source_id: &str,
+        limit: usize,
+        accounts: &[CatalogTransferAccount],
+        wall: DateTime<Utc>,
+        round: &CatalogRound,
+    ) -> Selection {
+        let mut state = self.state();
+        self.reserve(&mut state, source_id, limit, accounts, wall, round)
+    }
+
+    fn reserve(
+        self: &Arc<Self>,
+        state: &mut ConnectionState,
+        source_id: &str,
+        limit: usize,
+        accounts: &[CatalogTransferAccount],
+        wall: DateTime<Utc>,
+        round: &CatalogRound,
+    ) -> Selection {
+        let now = Instant::now();
+        let mut next = None;
+        let mut has_untried = false;
+        let mut best: Option<(&CatalogTransferAccount, usize, u64)> = None;
+        for account in accounts {
+            if account.expires_at.is_some_and(|at| at <= wall) {
+                continue;
             }
-            changed.await;
+            let untried = !round.tried.contains(&account.id);
+            has_untried |= untried;
+            let runtime = state.accounts.get(&account.id);
+            if let Some((until, _)) = runtime.and_then(|runtime| runtime.cooldown)
+                && until > now
+            {
+                next = Some(next.map_or(until, |current: Instant| current.min(until)));
+                continue;
+            }
+            let (active, used) = runtime.map_or((0, 0), |value| (value.active, value.last_used));
+            if !untried || active >= account.connections {
+                continue;
+            }
+            // Compare the ratios exactly, then oldest use, then display position.
+            if best.is_none_or(|(other, other_active, other_used)| {
+                (active * other.connections, used, account.position)
+                    < (
+                        other_active * account.connections,
+                        other_used,
+                        other.position,
+                    )
+            }) {
+                best = Some((account, active, used));
+            }
+        }
+        if !has_untried && let Some(reason) = round.last_reason {
+            return Selection::Exhausted {
+                reason,
+                delay: round
+                    .next
+                    .map_or(Duration::ZERO, |until| until.saturating_duration_since(now)),
+            };
+        }
+        if state.active < limit
+            && let Some((account, _, _)) = best
+        {
+            state.active += 1;
+            state.last_use += 1;
+            let runtime = state.accounts.entry(account.id.clone()).or_default();
+            runtime.active += 1;
+            runtime.last_used = state.last_use;
+            runtime.url_revision = account.url_revision;
+            runtime.expires_at = account.expires_at;
+            return Selection::Reserved(Arc::new(CatalogTransferPermit {
+                source: Arc::clone(self),
+                source_id: source_id.to_owned(),
+                account: account.clone(),
+                changed: runtime.changed.clone(),
+                expires_at: account
+                    .expires_at
+                    .map(|at| now + (at - wall).to_std().unwrap_or_default()),
+                failures: runtime.failures,
+            }));
+        }
+        Selection::Waiting(next)
+    }
+}
+
+/// A slot counted atomically against both the account and the source.
+pub(crate) struct CatalogTransferPermit {
+    source: Arc<CatalogConnections>,
+    source_id: String,
+    account: CatalogTransferAccount,
+    changed: CancellationToken,
+    expires_at: Option<Instant>,
+    failures: u32,
+}
+
+impl CatalogTransferPermit {
+    pub(crate) async fn account_changed(&self) -> TransferError {
+        let Some(expires_at) = self.expires_at else {
+            self.changed.cancelled().await;
+            return TransferError::CatalogAccountChanged;
+        };
+        tokio::select! {
+            biased;
+            () = tokio::time::sleep_until(expires_at) => TransferError::CatalogAccountRefused {
+                reason: refusal::ACCOUNT_EXPIRED,
+                wait: None,
+            },
+            () = self.changed.cancelled() => TransferError::CatalogAccountChanged,
+        }
+    }
+
+    pub(crate) fn refuse(
+        &self,
+        reason: &'static str,
+        wait: Option<Duration>,
+        round: &mut CatalogRound,
+    ) {
+        let mut state = self.source.state();
+        let runtime = state
+            .accounts
+            .get_mut(&self.account.id)
+            .expect("reserved account");
+        if self.changed.is_cancelled() {
+            return;
+        }
+        if reason == refusal::ACCOUNT_EXPIRED
+            && let Some(resolver) = self.source.resolver.upgrade()
+        {
+            resolver.invalidate_account(&self.source_id, &self.account.id);
+        }
+        // Simultaneous refusals of the same account belong to the same backoff step.
+        runtime.failures = runtime.failures.max(self.failures.saturating_add(1));
+        let delay = ACCOUNT_RETRY_INTERVAL
+            .saturating_mul(1 << (runtime.failures - 1).min(4))
+            .max(wait.unwrap_or_default())
+            .min(MAX_ACCOUNT_COOLDOWN);
+        let until = Instant::now() + delay;
+        let until = runtime
+            .cooldown
+            .map_or(until, |(previous, _)| previous.max(until));
+        runtime.cooldown = Some((until, reason));
+        round.tried.insert(self.account.id.clone());
+        round.last_reason = Some(reason);
+        round.next = Some(round.next.map_or(until, |previous| previous.min(until)));
+        self.source.changed.notify_waiters();
+    }
+
+    pub(crate) fn succeeded(&self) {
+        let mut state = self.source.state();
+        let runtime = state
+            .accounts
+            .get_mut(&self.account.id)
+            .expect("reserved account");
+        if !self.changed.is_cancelled() && runtime.failures == self.failures {
+            runtime.cooldown = None;
+            runtime.failures = 0;
         }
     }
 }
 
-/// Releases the source's active connection when the engine drops the link.
-pub(crate) struct CatalogTransferPermit(Arc<CatalogConnections>);
-
 impl Drop for CatalogTransferPermit {
     fn drop(&mut self) {
-        self.0
-            .counts
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .1 -= 1;
-        self.0.changed.notify_waiters();
+        let mut state = self.source.state();
+        state.active -= 1;
+        state
+            .accounts
+            .get_mut(&self.account.id)
+            .expect("reserved account")
+            .active -= 1;
+        self.source.changed.notify_waiters();
     }
 }
 
@@ -140,52 +479,103 @@ impl LinkSource for CatalogLinks {
         self.fixture_egress.clone()
     }
 
+    async fn catalog_source_id(&self, key: &str) -> AppResult<Option<String>> {
+        let Some(id) = parse_offer_download_link_key(key) else {
+            return Ok(None);
+        };
+        self.repository.offer_transfer_source(id).await
+    }
+
     async fn admit(
         &self,
         key: &str,
-    ) -> Result<Option<CatalogTransferPermit>, super::transfer::TransferError> {
-        use super::transfer::TransferError;
-        let id = parse_offer_download_link_key(key).ok_or_else(|| {
-            TransferError::Refused(
-                http_release_refusal::LINK_KEY_INVALID,
-                "the catalog transfer key is not valid".into(),
-            )
-        })?;
+        source_id: Option<&str>,
+        parked: &AtomicBool,
+        round: &CatalogRound,
+    ) -> Result<Option<Arc<CatalogTransferPermit>>, TransferError> {
+        let source_id = match source_id {
+            Some(source_id) => source_id.to_owned(),
+            None => match self.catalog_source_id(key).await {
+                Ok(Some(source_id)) => source_id,
+                Ok(None) => return Err(unavailable_error()),
+                Err(_) => {
+                    return Err(TransferError::DeferCatalogLink {
+                        delay: Some(SETTINGS_ERROR_RETRY),
+                        work: Duration::ZERO,
+                    });
+                }
+            },
+        };
+        let source = Arc::clone(self.sources().entry(source_id.clone()).or_insert_with(|| {
+            Arc::new(CatalogConnections {
+                resolver: Arc::downgrade(&self.resolver),
+                ..Default::default()
+            })
+        }));
         let mut failures = 0;
+        let mut failed_read = None;
         loop {
-            match self
-                .repository
-                .offer_transfer_ticket(id, self.resolver.now())
-                .await
-            {
-                Ok(Some(ticket)) => {
-                    return Ok(Some(
-                        self.source(ticket.source_id, ticket.connection_limit)
-                            .acquire()
-                            .await,
-                    ));
+            let changed = source.changed.notified();
+            tokio::pin!(changed);
+            changed.as_mut().enable();
+            self.refresh_settings(&source_id, &source).await;
+            let (deadline, selection) = {
+                let mut state = source.state();
+                let deadline = state.refresh_at;
+                match state.settings.take() {
+                    Some(Ok(settings)) => {
+                        let selection = source.reserve(
+                            &mut state,
+                            &source_id,
+                            settings.connection_limit,
+                            &settings.accounts,
+                            self.resolver.now(),
+                            round,
+                        );
+                        state.settings = Some(Ok(settings));
+                        (deadline, selection)
+                    }
+                    Some(Err(Some(reason))) => {
+                        state.settings = Some(Err(Some(reason)));
+                        return Err(TransferError::Refused(
+                            reason,
+                            refusal::describe(reason).into(),
+                        ));
+                    }
+                    Some(Err(None)) => {
+                        state.settings = Some(Err(None));
+                        if failed_read != Some(deadline) {
+                            failed_read = Some(deadline);
+                            failures += 1;
+                        }
+                        if failures > super::engine::MAX_LINK_WAITS {
+                            return Err(unavailable_error());
+                        }
+                        (deadline, Selection::Waiting(None))
+                    }
+                    None => continue,
                 }
-                Ok(None) => break,
-                // Admission is cancellable and runs outside a transfer slot.
-                // While the operator renews an account, the job stays queued.
-                Err(error) if error.validation_reason() == Some(refusal::NO_ELIGIBLE_ACCOUNT) => {
-                    tokio::time::sleep(ACCOUNT_RETRY_INTERVAL).await;
+            };
+            let wake_at = match selection {
+                Selection::Reserved(permit) => return Ok(Some(permit)),
+                Selection::Exhausted { reason, delay } => {
+                    return Err(TransferError::CatalogRoundRefused { reason, delay });
                 }
-                Err(error) if error.validation_reason().is_some() => {
-                    let code = error.validation_reason().expect("validation reason");
-                    return Err(TransferError::Refused(code, refusal::describe(code).into()));
-                }
-                Err(_) if failures < super::engine::MAX_LINK_WAITS => {
-                    failures += 1;
-                    tokio::time::sleep(Duration::from_secs(5)).await;
-                }
-                Err(_) => break,
+                Selection::Waiting(next) => next.map_or(deadline, |next| next.min(deadline)),
+            };
+            parked.store(true, Ordering::Release);
+            tokio::select! {
+                biased;
+                () = changed => {}
+                () = async {
+                    // One waiter keeps the source timer. Dropping it lets
+                    // another waiter take over, and each wake shares one read.
+                    let _timer = source.wait_timer.lock().await;
+                    tokio::time::sleep_until(wake_at).await;
+                    source.changed.notify_waiters();
+                } => {}
             }
         }
-        Err(TransferError::Refused(
-            http_release_refusal::LINK_UNAVAILABLE,
-            "the catalog transfer reservation is unavailable".into(),
-        ))
     }
 
     async fn resolve(&self, request: &LinkRequest<'_>) -> LinkOutcome {
@@ -195,17 +585,29 @@ impl LinkSource for CatalogLinks {
                 message: "the catalog transfer key is not valid".into(),
             };
         };
-        let ticket = match self
-            .repository
-            .offer_transfer_ticket(download_id, self.resolver.now())
-            .await
-        {
-            Ok(Some(ticket)) => ticket,
-            Ok(None) => return unavailable(),
-            Err(error) => return ticket_refusal(error),
+        let Some(permit) = request.catalog_permit else {
+            return unavailable();
         };
-        // A refused URL invalidates the playlist snapshot. A resume may
-        // use a URL already read for this pending job.
+        let read_ticket = || {
+            self.repository.offer_transfer_ticket(
+                download_id,
+                &permit.account.id,
+                self.resolver.now(),
+            )
+        };
+        let check = |ticket: &OfferTransferTicket| {
+            ticket.source_id == permit.source_id
+                && ticket.account_id == permit.account.id
+                && ticket.revision == permit.account.url_revision
+                && ticket.account_expires_at == permit.account.expires_at
+                && !permit.changed.is_cancelled()
+        };
+        let ticket = match read_ticket().await {
+            Ok(Some(ticket)) if check(&ticket) => ticket,
+            Ok(Some(_)) => return self.account_changed(permit),
+            Ok(None) => return unavailable(),
+            Err(error) => return self.ticket_error(permit, error),
+        };
         let pending_keys = match self
             .repository
             .pending_offer_transfer_keys(&ticket.source_id, MAX_ACTIVE_JOBS as i64)
@@ -216,36 +618,41 @@ impl LinkSource for CatalogLinks {
         };
         let result = self
             .resolver
-            .resolve(OfferUrlRequest {
-                source_id: ticket.source_id,
-                account_id: ticket.account_id.clone(),
-                account_expires_at: ticket.account_expires_at,
-                revision: ticket.revision,
-                encrypted_playlist: ticket.encrypted_playlist,
-                requested_key: ticket.offer_key,
-                pending_keys,
-                fresh: request.purpose == LinkPurpose::Refused,
-            })
+            .resolve_with_reservation(
+                OfferUrlRequest {
+                    source_id: ticket.source_id,
+                    account_id: ticket.account_id,
+                    account_expires_at: ticket.account_expires_at,
+                    revision: ticket.revision,
+                    encrypted_playlist: ticket.encrypted_playlist,
+                    requested_key: ticket.offer_key,
+                    pending_keys,
+                    fresh: request.purpose == LinkPurpose::Refused,
+                },
+                permit.clone(),
+            )
             .await;
-        // The selected account can change during the read, including at an
-        // expiration boundary where the source revision stays the same.
-        match self
-            .repository
-            .offer_transfer_ticket(download_id, self.resolver.now())
-            .await
-        {
-            Ok(Some(current))
-                if current.account_id == ticket.account_id
-                    && current.revision == ticket.revision => {}
-            Ok(Some(_)) => return retry_link(),
+        // Recheck the reserved account and the authorization after resolving.
+        match read_ticket().await {
+            Ok(Some(current)) if check(&current) => {}
+            Ok(Some(_)) => return self.account_changed(permit),
             Ok(None) => return unavailable(),
-            Err(error) => return ticket_refusal(error),
+            Err(error) => return self.ticket_error(permit, error),
         }
         match result {
             Ok(url) => match reqwest::Url::parse(url.expose_raw()) {
                 Ok(url) => LinkOutcome::Ready(ResolvedLink::for_catalog(url)),
                 Err(_) => refusal_outcome(refusal::URL_INVALID),
             },
+            Err(error)
+                if error.reason() == refusal::FETCH_FAILED
+                    && let Some(reason) = error.status().and_then(catalog_account_refusal) =>
+            {
+                LinkOutcome::AccountRefused {
+                    reason,
+                    wait: error.retry_after(),
+                }
+            }
             Err(error) if retryable_playlist_refusal(error) => LinkOutcome::RetryAfter {
                 wait: error.retry_after(),
                 message: refusal::describe(error.reason()).into(),
@@ -289,16 +696,40 @@ fn retryable_playlist_refusal(
         ))
 }
 
-fn ticket_refusal(error: scryer_application::AppError) -> LinkOutcome {
-    match error.validation_reason() {
-        Some(refusal::NO_ELIGIBLE_ACCOUNT) => LinkOutcome::RetryAfter {
-            wait: Some(ACCOUNT_RETRY_INTERVAL),
-            message: refusal::describe(refusal::NO_ELIGIBLE_ACCOUNT).into(),
-            reason: Some(refusal::NO_ELIGIBLE_ACCOUNT),
-        },
-        Some(reason) => refusal_outcome(reason),
-        None => retry_link(),
+impl CatalogLinks {
+    fn account_changed(&self, permit: &CatalogTransferPermit) -> LinkOutcome {
+        if !permit.changed.is_cancelled() {
+            self.invalidate_account_settings(&permit.source_id, Some(&permit.account.id));
+        }
+        LinkOutcome::AccountChanged
     }
+
+    fn ticket_error(
+        &self,
+        permit: &CatalogTransferPermit,
+        error: scryer_application::AppError,
+    ) -> LinkOutcome {
+        match error.validation_reason() {
+            Some(refusal::NO_ELIGIBLE_ACCOUNT) => self.account_changed(permit),
+            Some(refusal::ACCOUNT_EXPIRED) => {
+                self.resolver
+                    .invalidate_account(&permit.source_id, &permit.account.id);
+                LinkOutcome::AccountRefused {
+                    reason: refusal::ACCOUNT_EXPIRED,
+                    wait: None,
+                }
+            }
+            Some(reason) => refusal_outcome(reason),
+            None => retry_link(),
+        }
+    }
+}
+
+fn unavailable_error() -> TransferError {
+    TransferError::Refused(
+        http_release_refusal::LINK_UNAVAILABLE,
+        "the catalog transfer reservation is unavailable".into(),
+    )
 }
 
 fn refusal_outcome(reason: &'static str) -> LinkOutcome {
@@ -328,10 +759,6 @@ mod tests {
     use super::*;
     use futures_util::poll;
 
-    use std::collections::HashSet;
-    use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-
-    use chrono::{DateTime, Utc};
     use scryer_application::{
         AppResult,
         catalog_sources::{
@@ -345,18 +772,144 @@ mod tests {
         },
     };
     use scryer_domain::download_identity::DownloadId;
+    use std::sync::atomic::{AtomicU8, AtomicUsize};
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
+
+    fn account(id: usize, connections: usize) -> CatalogTransferAccount {
+        CatalogTransferAccount {
+            id: format!("account-{id}"),
+            url_revision: 1,
+            expires_at: None,
+            connections,
+            position: id as i32,
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn fifty_transfers_balance_evenly_and_release_both_limits() {
+        let source = Arc::new(CatalogConnections::default());
+        let accounts: Vec<_> = (0..5).map(|id| account(id, 10)).collect();
+        let now = Utc::now();
+        let mut counts = HashMap::new();
+        let mut held = Vec::new();
+        for _ in 0..50 {
+            let Selection::Reserved(permit) =
+                source.select("source", 50, &accounts, now, &CatalogRound::default())
+            else {
+                panic!("one of the 50 configured slots must be free");
+            };
+            *counts.entry(permit.account.id.clone()).or_insert(0) += 1;
+            held.push(permit);
+        }
+        assert_eq!(counts.len(), 5);
+        assert!(counts.values().all(|&count| count == 10));
+        assert!(matches!(
+            source.select("source", 51, &accounts, now, &CatalogRound::default()),
+            Selection::Waiting(_)
+        ));
+        held.pop();
+        assert!(matches!(
+            source.select("source", 49, &accounts, now, &CatalogRound::default()),
+            Selection::Waiting(_)
+        ));
+        drop(held);
+        assert!(
+            source
+                .status(now)
+                .values()
+                .all(|status| status.active_transfers == 0)
+        );
+        counts.clear();
+        for _ in 0..50 {
+            let Selection::Reserved(permit) =
+                source.select("source", 1, &accounts, now, &CatalogRound::default())
+            else {
+                panic!("the previous transfer released its slot");
+            };
+            *counts.entry(permit.account.id.clone()).or_insert(0) += 1;
+        }
+        assert!(counts.values().all(|&count| count == 10));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_round_skips_each_refused_account_and_backs_off_only_when_exhausted() {
+        let source = Arc::new(CatalogConnections::default());
+        let accounts = [account(0, 1), account(1, 1), account(2, 1)];
+        let now = Utc::now();
+        let mut round = CatalogRound::default();
+        for account in &accounts {
+            let Selection::Reserved(permit) = source.select("source", 3, &accounts, now, &round)
+            else {
+                panic!("an untried account must be selected");
+            };
+            assert_eq!(permit.account.id, account.id);
+            permit.refuse(refusal::ACCOUNT_PROVIDER_LIMIT, None, &mut round);
+            drop(permit);
+            let status = source.status(now);
+            assert_eq!(status[&account.id].active_transfers, 0);
+            assert_eq!(
+                status[&account.id].cooldown_reason,
+                Some(refusal::ACCOUNT_PROVIDER_LIMIT)
+            );
+        }
+        assert!(matches!(
+            source.select("source", 3, &accounts, now, &round),
+            Selection::Exhausted {
+                reason: refusal::ACCOUNT_PROVIDER_LIMIT,
+                ..
+            }
+        ));
+        assert!(matches!(
+            source.select("source", 3, &accounts, now, &CatalogRound::default()),
+            Selection::Waiting(Some(_))
+        ));
+    }
 
     struct FixtureTicket {
         id: DownloadId,
         allowed: AtomicBool,
         account: AtomicU8,
         switch_on_pending_keys: Option<u8>,
+        settings_reads: AtomicUsize,
         offer_key: OfferKey,
+    }
+
+    impl FixtureTicket {
+        fn enabled_accounts(&self) -> impl Iterator<Item = u8> {
+            let mask = self.account.load(Ordering::Relaxed);
+            (0..3).filter(move |index| mask & (1 << index) != 0)
+        }
+    }
+
+    fn fixture_account_id(index: u8) -> String {
+        format!("fixture-account-{}", index + 1)
     }
 
     fn fixture_key() -> OfferKey {
         OfferKey::parse(&"a".repeat(64)).unwrap()
+    }
+
+    fn example_film_key() -> OfferKey {
+        use scryer_application::catalog_sources::{
+            domain::OfferKind,
+            key::offer_key,
+            offer::{NormalizedOffer, normalize_title},
+        };
+
+        offer_key(&NormalizedOffer {
+            kind: OfferKind::Movie,
+            title_raw: "Example Film (2024)".into(),
+            title_normalized: normalize_title("Example Film"),
+            year: Some(2024),
+            season_number: None,
+            episode_number: None,
+            group_title: None,
+            tvg_id: None,
+            tvg_name: None,
+            resolution: None,
+            video_codec: None,
+            audio_hints: Default::default(),
+        })
     }
 
     #[async_trait]
@@ -377,6 +930,7 @@ mod tests {
         async fn offer_transfer_ticket(
             &self,
             id: DownloadId,
+            account_id: &str,
             _now: DateTime<Utc>,
         ) -> AppResult<Option<OfferTransferTicket>> {
             assert_eq!(id, self.id);
@@ -386,25 +940,57 @@ mod tests {
                 )
                 .into_app_error());
             }
-            let account = self.account.load(Ordering::Relaxed);
-            if account == 0 {
+            let account = self
+                .enabled_accounts()
+                .find(|account| fixture_account_id(*account) == account_id);
+            let Some(account) = account else {
                 return Err(scryer_application::catalog_sources::CatalogRefusal::new(
                     refusal::NO_ELIGIBLE_ACCOUNT,
                 )
                 .into_app_error());
-            }
+            };
+            let marker = char::from(b'A' + account);
             Ok(Some(OfferTransferTicket {
                 source_id: "fixture-source".into(),
-                account_id: format!("fixture-account-{account}"),
+                account_id: account_id.into(),
                 account_expires_at: None,
                 revision: 1,
-                encrypted_playlist: EncryptedSourceUrl::parse(
-                    "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==".into(),
-                )
+                encrypted_playlist: EncryptedSourceUrl::parse(format!(
+                    "enc:v1:{marker}AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=="
+                ))
                 .unwrap(),
                 offer_key: self.offer_key.clone(),
-                connection_limit: 1,
             }))
+        }
+
+        async fn offer_transfer_source(&self, id: DownloadId) -> AppResult<Option<String>> {
+            assert_eq!(self.id, id);
+            Ok(Some("fixture-source".into()))
+        }
+
+        async fn catalog_transfer_settings(
+            &self,
+            source_id: &str,
+        ) -> AppResult<CatalogTransferSettings> {
+            assert_eq!(source_id, "fixture-source");
+            self.settings_reads.fetch_add(1, Ordering::Relaxed);
+            if !self.allowed.load(Ordering::Relaxed) {
+                return Err(scryer_application::catalog_sources::CatalogRefusal::new(
+                    refusal::ACQUISITION_DISABLED,
+                )
+                .into_app_error());
+            }
+            let accounts = self
+                .enabled_accounts()
+                .map(|index| CatalogTransferAccount {
+                    id: fixture_account_id(index),
+                    ..account(index.into(), 1)
+                })
+                .collect();
+            Ok(CatalogTransferSettings {
+                connection_limit: 1,
+                accounts,
+            })
         }
         async fn offer_import_target(
             &self,
@@ -445,7 +1031,7 @@ mod tests {
             _: Option<&'static str>,
             _: DateTime<Utc>,
         ) -> AppResult<Option<(String, OfferKey)>> {
-            unreachable!("not a recovery fixture")
+            Ok(None)
         }
     }
 
@@ -464,6 +1050,316 @@ mod tests {
             _: &EncryptedSourceUrl,
         ) -> Result<SourceUrl, scryer_application::catalog_sources::CatalogRefusal> {
             SourceUrl::parse(&self.0)
+        }
+    }
+
+    #[tokio::test]
+    async fn transfer_tries_each_refused_account_before_deferring_the_round() {
+        use super::super::linked_tests::DownloadLog;
+        use super::super::state::HttpJobState;
+        use wiremock::matchers::path;
+
+        const SECRET: &str = "synthetic-account-address-marker";
+        const AVI: &[u8] = b"RIFF\x04\0\0\0AVI ";
+        let logs = DownloadLog::default();
+        let writer = logs.clone();
+        let _subscriber = tracing::subscriber::set_default(
+            tracing_subscriber::fmt()
+                .with_max_level(tracing::Level::INFO)
+                .with_writer(move || writer.clone())
+                .finish(),
+        );
+        tokio::time::timeout(Duration::from_secs(60), async {
+            for refusals in 1..=3 {
+                let server = MockServer::start().await;
+                let playlist = |marker: char| format!(
+                    "#EXTM3U\n#EXTINF:-1,Example Film (2024)\n{}/movie/{marker}/{SECRET}/1.avi\n",
+                    server.uri(),
+                );
+                for (index, (marker, status)) in [('A', 401), ('B', 458), ('C', 429)]
+                    .into_iter().enumerate()
+                {
+                    let requests = u64::from(index <= refusals);
+                    Mock::given(method("GET"))
+                        .and(path(format!("/playlist/{marker}")))
+                        .respond_with(ResponseTemplate::new(200).set_body_string(playlist(marker)))
+                        .expect(requests)
+                        .mount(&server)
+                        .await;
+                    let response = if index < refusals {
+                        ResponseTemplate::new(status)
+                            .insert_header("Retry-After", "120")
+                            .set_body_string(SECRET)
+                    } else {
+                        ResponseTemplate::new(200).set_body_bytes(AVI)
+                    };
+                    Mock::given(method("GET"))
+                        .and(path(format!("/movie/{marker}/{SECRET}/1.avi")))
+                        .respond_with(response)
+                        .expect(requests)
+                        .mount(&server)
+                        .await;
+                }
+
+                let dir = tempfile::tempdir().unwrap();
+                let (repository, links, engine) = transfer_fixture(dir.path(), &server, &[], 0b111);
+                let mut changes = engine.subscribe();
+                let job_id = engine.add_linked_job(film_request(repository.id)).await.unwrap();
+                let job = loop {
+                    let job = engine.job(&job_id).await.unwrap().unwrap();
+                    if job.state.is_terminal() || job.error_reason.is_some() {
+                        break job;
+                    }
+                    changes.changed().await.unwrap();
+                };
+                let statuses = links.transfer_status(&["fixture-source".into()]);
+                assert!(statuses.values().all(|status| status.active_transfers == 0));
+                assert_eq!(statuses.values().filter(|status| status.cooldown_reason.is_some()).count(), refusals);
+                if refusals == 3 {
+                    assert_eq!(job.state, HttpJobState::Queued);
+                    assert_eq!(job.error_reason.as_deref(), Some(refusal::ACCOUNT_PROVIDER_LIMIT));
+                    assert_eq!(job.catalog_retry.unwrap().waits, 1);
+                    let error = job.error.unwrap();
+                    assert_eq!(error, refusal::describe(refusal::ACCOUNT_PROVIDER_LIMIT));
+                    assert!(!error.contains(SECRET));
+                } else {
+                    assert_eq!(job.state, HttpJobState::Completed, "{:?}", job.error);
+                    assert_eq!(tokio::fs::read(&job.files[0].final_path).await.unwrap(), AVI);
+                }
+                engine.begin_shutdown();
+                engine.workers().wait().await;
+            }
+        }).await.unwrap();
+        let logs = logs.0.lock().unwrap();
+        assert!(
+            !logs
+                .windows(SECRET.len())
+                .any(|window| window == SECRET.as_bytes())
+        );
+    }
+
+    #[tokio::test]
+    async fn account_release_and_resume_after_a_checkpoint() {
+        use super::super::state::HttpJobState;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use wiremock::matchers::{header, path};
+
+        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        enum Stop {
+            Pause,
+            Remove,
+            Shutdown,
+            DisableAndResume,
+            DisableAndRestart,
+            DisableAndFail,
+        }
+
+        const AVI: &[u8] = b"RIFF\x10\0\0\0AVI synthetic data";
+        const OFFSET: usize = 12;
+        const ETAG: &str = "\"fixture-original\"";
+        for stop in [
+            Stop::Pause,
+            Stop::Remove,
+            Stop::Shutdown,
+            Stop::DisableAndResume,
+            Stop::DisableAndRestart,
+            Stop::DisableAndFail,
+        ] {
+            tokio::time::timeout(Duration::from_secs(60), async {
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let address = listener.local_addr().unwrap();
+                let media = tokio::spawn(async move {
+                    let (mut stream, _) = listener.accept().await.unwrap();
+                    let mut request = Vec::new();
+                    while !request.ends_with(b"\r\n\r\n") {
+                        request.push(stream.read_u8().await.unwrap());
+                    }
+                    let headers = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nETag: {ETAG}\r\nConnection: close\r\n\r\n", AVI.len());
+                    stream.write_all(headers.as_bytes()).await.unwrap();
+                    stream.write_all(&AVI[..OFFSET]).await.unwrap();
+                    let mut eof = [0];
+                    assert_eq!(stream.read(&mut eof).await.unwrap(), 0);
+                });
+                let server = MockServer::start().await;
+                let switching = matches!(stop, Stop::DisableAndResume | Stop::DisableAndRestart | Stop::DisableAndFail);
+                for (account, url, count) in [
+                    ('A', format!("http://{address}/movie/demo/first/1.avi"), 1),
+                    ('B', format!("{}/movie/demo/second/1.avi", server.uri()), u64::from(switching)),
+                ] {
+                    let playlist = format!("#EXTM3U\n#EXTINF:-1,Example Film (2024)\n{url}\n");
+                    Mock::given(method("GET")).and(path(format!("/playlist/{account}")))
+                        .respond_with(ResponseTemplate::new(200).set_body_string(playlist))
+                        .expect(count).mount(&server).await;
+                }
+                let range_response = if stop == Stop::DisableAndFail {
+                    ResponseTemplate::new(400)
+                } else {
+                    let mut response = ResponseTemplate::new(206)
+                        .insert_header("Content-Range", format!("bytes {OFFSET}-{}/{}", AVI.len() - 1, AVI.len()))
+                        .set_body_bytes(&AVI[OFFSET..]);
+                    if stop == Stop::DisableAndResume {
+                        response = response.insert_header("ETag", ETAG);
+                    }
+                    response
+                };
+                Mock::given(method("GET")).and(path("/movie/demo/second/1.avi"))
+                    .and(header("Range", format!("bytes={OFFSET}-").as_str()))
+                    .respond_with(range_response).with_priority(1)
+                    .expect(u64::from(switching)).mount(&server).await;
+                Mock::given(method("GET")).and(path("/movie/demo/second/1.avi"))
+                    .respond_with(ResponseTemplate::new(200).set_body_bytes(AVI)).with_priority(2)
+                    .expect(u64::from(stop == Stop::DisableAndRestart)).mount(&server).await;
+
+                let dir = tempfile::tempdir().unwrap();
+                let (repository, links, engine) = transfer_fixture(dir.path(), &server, &[address.port()], 0b11);
+                engine.set_checkpoint_cadence(1, Duration::from_hours(1));
+                let mut changes = engine.subscribe();
+                let id = engine.add_linked_job(film_request(repository.id)).await.unwrap();
+                let partial = loop {
+                    let job = engine.job(&id).await.unwrap().unwrap();
+                    assert_ne!(job.state, HttpJobState::Failed, "{:?}", job.error);
+                    if job.files[0].bytes_done == OFFSET as u64 {
+                        break job.files[0].part_path();
+                    }
+                    changes.changed().await.unwrap();
+                };
+                let source_ids = ["fixture-source".into()];
+                assert_eq!(links.transfer_status(&source_ids)[&fixture_account_id(0)].active_transfers, 1);
+                match stop {
+                    Stop::Pause => engine.pause(&id).await.unwrap(),
+                    Stop::Remove => engine.remove(&id, false).await.unwrap(),
+                    Stop::Shutdown => engine.begin_shutdown(),
+                    _ => {
+                        repository.account.store(0b10, Ordering::Relaxed);
+                        links.refresh_accounts("fixture-source", Some(&fixture_account_id(0))).await;
+                    }
+                }
+                media.await.unwrap();
+                if switching {
+                    let job = loop {
+                        let job = engine.job(&id).await.unwrap().unwrap();
+                        if job.state.is_terminal() { break job; }
+                        changes.changed().await.unwrap();
+                    };
+                    if stop == Stop::DisableAndFail {
+                        assert_eq!(job.state, HttpJobState::Failed);
+                        assert_eq!(tokio::fs::read(&partial).await.unwrap(), &AVI[..OFFSET]);
+                    } else {
+                        assert_eq!(job.state, HttpJobState::Completed, "{:?}", job.error);
+                        assert_eq!(job.files[0].attempt, if stop == Stop::DisableAndRestart { 2 } else { 1 });
+                        assert_eq!(tokio::fs::read(&job.files[0].final_path).await.unwrap(), AVI);
+                    }
+                } else {
+                    assert_eq!(tokio::fs::read(&partial).await.unwrap(), &AVI[..OFFSET]);
+                }
+                engine.begin_shutdown();
+                engine.workers().wait().await;
+                assert!(links.transfer_status(&source_ids).values().all(|status| status.active_transfers == 0));
+            }).await.unwrap_or_else(|_| panic!("fixture timed out for {stop:?}"));
+        }
+    }
+
+    fn transfer_fixture(
+        dir: &std::path::Path,
+        server: &MockServer,
+        extra_ports: &[u16],
+        enabled_accounts: u8,
+    ) -> (
+        Arc<FixtureTicket>,
+        Arc<CatalogLinks>,
+        Arc<super::super::engine::HttpEngine>,
+    ) {
+        use super::super::engine::{HttpEngine, HttpEngineLimits};
+        use super::super::transfer::Egress;
+
+        let repository = Arc::new(FixtureTicket {
+            id: DownloadId::new(),
+            allowed: AtomicBool::new(true),
+            account: AtomicU8::new(enabled_accounts),
+            switch_on_pending_keys: None,
+            settings_reads: AtomicUsize::new(0),
+            offer_key: example_film_key(),
+        });
+        let mut ports = vec![server.address().port()];
+        ports.extend_from_slice(extra_ports);
+        let fetcher = Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            Default::default(),
+            &ports,
+        ));
+        let resolver = Arc::new(OfferUrlResolver::new(
+            fetcher.clone(),
+            Arc::new(PlaylistFixtureCipher(server.uri())),
+            SyncLimits::default(),
+        ));
+        let links = Arc::new(CatalogLinks::new(repository.clone(), resolver));
+        let engine = HttpEngine::new_with_link_source(
+            "fixture-balance".into(),
+            dir.to_path_buf(),
+            HttpEngineLimits {
+                max_concurrent_downloads: 1,
+                max_connections_per_host: 1,
+                bandwidth_limit_kbps: None,
+            },
+            Egress::CatalogFixture(fetcher),
+            "fixture".into(),
+            None,
+            Some(links.clone()),
+        );
+        (repository, links, engine)
+    }
+
+    fn film_request(id: DownloadId) -> super::super::linked::LinkedJobRequest {
+        use super::super::linked::{LinkedFile, LinkedJobRequest};
+        use super::super::state::HttpFileRole;
+
+        LinkedJobRequest {
+            download_id: Some(id.to_wire()),
+            title_id: "fixture-title".into(),
+            title_name: "Example Film".into(),
+            facet: "movie".into(),
+            release_name: "Example.Film.2024".into(),
+            category: None,
+            job_folder: "example-film".into(),
+            files: vec![LinkedFile {
+                role: HttpFileRole::Media,
+                relative_path: "example-film.avi".into(),
+                link_key: offer_download_link_key(id),
+                size_bytes: None,
+                language: None,
+            }],
+            expected_size_bytes: None,
+            expected_duration_seconds: None,
+            verify: scryer_plugin_sdk::PluginHttpVerify {
+                require_video: false,
+                ..Default::default()
+            },
+            subtitle_required: false,
+        }
+    }
+
+    struct PlaylistFixtureCipher(String);
+
+    impl SourceUrlCipher for PlaylistFixtureCipher {
+        fn encrypt(
+            &self,
+            _: &SourceUrl,
+        ) -> Result<EncryptedSourceUrl, scryer_application::catalog_sources::CatalogRefusal>
+        {
+            unreachable!("only the reader is in use")
+        }
+
+        fn decrypt(
+            &self,
+            encrypted: &EncryptedSourceUrl,
+        ) -> Result<SourceUrl, scryer_application::catalog_sources::CatalogRefusal> {
+            let marker = encrypted
+                .stored()
+                .strip_prefix("enc:v1:")
+                .unwrap()
+                .chars()
+                .next()
+                .unwrap();
+            SourceUrl::parse(&format!("{}/playlist/{marker}", self.0))
         }
     }
 
@@ -513,6 +1409,7 @@ mod tests {
                 allowed: AtomicBool::new(true),
                 account: AtomicU8::new(1),
                 switch_on_pending_keys: None,
+                settings_reads: AtomicUsize::new(0),
                 offer_key: fixture_key(),
             });
             let fetcher = Arc::new(HttpCatalogListFetcher::for_fixture_ports(
@@ -526,12 +1423,19 @@ mod tests {
             ));
             let links = CatalogLinks::new(repository.clone(), resolver);
             let key = offer_download_link_key(id);
+            let parked = AtomicBool::new(false);
+            let round = CatalogRound::default();
+            let permit = links
+                .admit(&key, None, &parked, &round)
+                .await
+                .unwrap()
+                .unwrap();
             let request = LinkRequest {
                 job_id: "fixture-job",
                 key: &key,
                 purpose: LinkPurpose::Start,
+                catalog_permit: Some(&permit),
             };
-            let _permit = links.admit(&key).await.unwrap().unwrap();
             for (header, expected) in cases {
                 assert!(
                     matches!(
@@ -556,29 +1460,9 @@ mod tests {
 
     #[tokio::test]
     async fn discards_the_resolved_link_when_the_ticket_switches_accounts() {
-        use scryer_application::catalog_sources::{
-            domain::OfferKind,
-            key::offer_key,
-            offer::{NormalizedOffer, normalize_title},
-        };
-
         tokio::time::timeout(std::time::Duration::from_secs(60), async {
             let server = MockServer::start().await;
             let playlist = "#EXTM3U\n#EXTINF:-1,Example Film (2024)\nhttps://example.invalid/movie/demo/synthetic/1.mkv\n";
-            let offer_key = offer_key(&NormalizedOffer {
-                kind: OfferKind::Movie,
-                title_raw: "Example Film (2024)".into(),
-                title_normalized: normalize_title("Example Film"),
-                year: Some(2024),
-                season_number: None,
-                episode_number: None,
-                group_title: None,
-                tvg_id: None,
-                tvg_name: None,
-                resolution: None,
-                video_codec: None,
-                audio_hints: Default::default(),
-            });
             Mock::given(method("GET"))
                 .respond_with(ResponseTemplate::new(200).set_body_string(playlist))
                 .expect(2)
@@ -599,16 +1483,30 @@ mod tests {
                 allowed: AtomicBool::new(true),
                 account: AtomicU8::new(1),
                 switch_on_pending_keys: Some(2),
-                offer_key,
+                settings_reads: AtomicUsize::new(0),
+                offer_key: example_film_key(),
             });
             let links = CatalogLinks::new(repository, resolver);
             let key = offer_download_link_key(id);
+            let parked = AtomicBool::new(false);
+            let round = CatalogRound::default();
+            let permit = links.admit(&key, None, &parked, &round).await.unwrap().unwrap();
             let request = LinkRequest {
                 job_id: "fixture-job",
                 key: &key,
                 purpose: LinkPurpose::Start,
+                catalog_permit: Some(&permit),
             };
-            assert!(matches!(links.resolve(&request).await, LinkOutcome::RetryAfter { .. }));
+            assert!(matches!(links.resolve(&request).await, LinkOutcome::AccountChanged));
+            drop(permit);
+
+            let permit = links.admit(&key, None, &parked, &round).await.unwrap().unwrap();
+            let request = LinkRequest {
+                job_id: "fixture-job",
+                key: &key,
+                purpose: LinkPurpose::Start,
+                catalog_permit: Some(&permit),
+            };
             assert!(matches!(links.resolve(&request).await, LinkOutcome::Ready(_)));
         })
         .await
@@ -623,6 +1521,7 @@ mod tests {
             allowed: AtomicBool::new(true),
             account: AtomicU8::new(0),
             switch_on_pending_keys: None,
+            settings_reads: AtomicUsize::new(0),
             offer_key: fixture_key(),
         });
         let resolver = Arc::new(OfferUrlResolver::new(
@@ -632,54 +1531,177 @@ mod tests {
         ));
         let links = CatalogLinks::new(repository.clone(), resolver);
         let key = offer_download_link_key(id);
-        let request = LinkRequest {
-            job_id: "fixture-job",
-            key: &key,
-            purpose: LinkPurpose::Start,
-        };
-        assert!(matches!(
-            links.resolve(&request).await,
-            LinkOutcome::RetryAfter {
-                wait: Some(wait),
-                reason: Some(refusal::NO_ELIGIBLE_ACCOUNT),
-                ..
-            } if wait == ACCOUNT_RETRY_INTERVAL
-        ));
-        let waiting = links.admit(&key);
-        tokio::pin!(waiting);
-        assert!(poll!(&mut waiting).is_pending());
-        for _ in 0..super::super::engine::MAX_LINK_WAITS {
-            tokio::time::advance(ACCOUNT_RETRY_INTERVAL).await;
-            assert!(poll!(&mut waiting).is_pending());
-        }
+        let first_parked = AtomicBool::new(false);
+        let second_parked = AtomicBool::new(false);
+        let round = CatalogRound::default();
+        let first = links.admit(&key, None, &first_parked, &round);
+        let second = links.admit(&key, None, &second_parked, &round);
+        tokio::pin!(first, second);
+        assert!(poll!(&mut first).is_pending());
+        assert!(poll!(&mut second).is_pending());
+        assert!(first_parked.load(Ordering::Acquire));
+        assert!(second_parked.load(Ordering::Acquire));
+        assert_eq!(repository.settings_reads.load(Ordering::Relaxed), 1);
+
+        tokio::time::advance(ACCOUNT_RETRY_INTERVAL).await;
+        assert!(poll!(&mut second).is_pending());
+        assert!(poll!(&mut first).is_pending());
+        assert_eq!(repository.settings_reads.load(Ordering::Relaxed), 2);
+
         repository.account.store(1, Ordering::Relaxed);
-        assert!(
-            tokio::time::timeout(Duration::from_mins(2), waiting)
-                .await
-                .unwrap()
-                .unwrap()
-                .is_some()
-        );
+        links.invalidate_source("fixture-source");
+        let first = tokio::time::timeout(Duration::from_secs(1), first)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert!(poll!(&mut second).is_pending());
+        drop(first);
+        let second = tokio::time::timeout(Duration::from_secs(1), second)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        drop(second);
+        assert_eq!(repository.settings_reads.load(Ordering::Relaxed), 3);
     }
 
-    #[tokio::test]
-    async fn a_source_permit_limits_parallel_transfers_and_wakes_waiters() {
-        let source = Arc::new(CatalogConnections::new(1));
-        let first = Arc::clone(&source).acquire().await;
-        let waiting = Arc::clone(&source).acquire();
-        tokio::pin!(waiting);
-        assert!(poll!(&mut waiting).is_pending());
+    #[tokio::test(start_paused = true)]
+    async fn admissions_share_a_source_refusal_until_settings_change() {
+        let id = DownloadId::new();
+        let repository = Arc::new(FixtureTicket {
+            id,
+            allowed: AtomicBool::new(false),
+            account: AtomicU8::new(1),
+            switch_on_pending_keys: None,
+            settings_reads: AtomicUsize::new(0),
+            offer_key: fixture_key(),
+        });
+        let resolver = Arc::new(OfferUrlResolver::new(
+            Arc::new(HttpCatalogListFetcher::new()),
+            Arc::new(FixtureCipher("https://example.invalid/list.m3u".into())),
+            SyncLimits::default(),
+        ));
+        let links = CatalogLinks::new(repository.clone(), resolver);
+        let key = offer_download_link_key(id);
+        let round = CatalogRound::default();
+        let parked = AtomicBool::new(false);
+        tokio::time::timeout(Duration::from_secs(1), async {
+            for _ in 0..3 {
+                assert_eq!(
+                    links
+                        .admit(&key, None, &parked, &round)
+                        .await
+                        .err()
+                        .unwrap()
+                        .reason(),
+                    Some(refusal::ACQUISITION_DISABLED),
+                );
+            }
+            assert_eq!(repository.settings_reads.load(Ordering::Relaxed), 1);
+
+            repository.allowed.store(true, Ordering::Relaxed);
+            links.invalidate_source("fixture-source");
+            assert!(
+                links
+                    .admit(&key, None, &parked, &round)
+                    .await
+                    .unwrap()
+                    .is_some()
+            );
+            assert_eq!(repository.settings_reads.load(Ordering::Relaxed), 2);
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn rejection_cooldown_grows_up_to_the_maximum() {
+        let source = Arc::new(CatalogConnections::default());
+        let accounts = [account(0, 1)];
+        let mut now = DateTime::from_timestamp(1_900_000_000, 0).unwrap();
+        for seconds in [30, 60, 120, 240, 300, 300] {
+            let mut round = CatalogRound::default();
+            let Selection::Reserved(permit) = source.select("source", 1, &accounts, now, &round)
+            else {
+                panic!("previous cooldown expired");
+            };
+            permit.refuse(refusal::ACCOUNT_AUTH_REFUSED, None, &mut round);
+            drop(permit);
+            let status = source.status(now);
+            assert_eq!(
+                status[&accounts[0].id].cooldown_until,
+                Some(now + chrono::Duration::seconds(seconds))
+            );
+            assert!(matches!(source.select("source", 1, &accounts, now, &round),
+                Selection::Exhausted { reason: refusal::ACCOUNT_AUTH_REFUSED, delay }
+                    if delay == Duration::from_secs(seconds as u64)));
+            tokio::time::advance(Duration::from_secs(seconds as u64)).await;
+            now += chrono::Duration::seconds(seconds);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_expiring_reservation_refuses_and_leaves_the_other_account_available() {
+        let source = Arc::new(CatalogConnections::default());
+        let before = DateTime::from_timestamp(1_900_000_000, 0).unwrap();
+        let expiration = before + chrono::Duration::seconds(5);
+        let accounts = [
+            CatalogTransferAccount {
+                expires_at: Some(expiration),
+                ..account(0, 1)
+            },
+            account(1, 1),
+        ];
+        let mut round = CatalogRound::default();
+        let Selection::Reserved(first) = source.select("source", 1, &accounts, before, &round)
+        else {
+            panic!("first account is initially valid");
+        };
+        assert_eq!(first.account.id, accounts[0].id);
+        assert!(poll!(Box::pin(first.account_changed())).is_pending());
+        tokio::time::advance(Duration::from_secs(5)).await;
+        let error = tokio::time::timeout(Duration::from_secs(1), first.account_changed())
+            .await
+            .unwrap();
+        assert_eq!(error.reason(), Some(refusal::ACCOUNT_EXPIRED));
+        first.refuse(refusal::ACCOUNT_EXPIRED, None, &mut round);
         drop(first);
-        let second = tokio::time::timeout(std::time::Duration::from_secs(10), waiting)
-            .await
-            .unwrap();
-        let extra = Arc::clone(&source).acquire();
-        tokio::pin!(extra);
-        assert!(poll!(&mut extra).is_pending());
-        source.set_maximum(2);
-        let third = tokio::time::timeout(std::time::Duration::from_secs(10), extra)
-            .await
-            .unwrap();
-        drop((second, third));
+        let Selection::Reserved(second) = source.select("source", 1, &accounts, expiration, &round)
+        else {
+            panic!("second account can take over");
+        };
+        assert_eq!(second.account.id, accounts[1].id);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn editing_an_account_cancels_just_its_active_permit() {
+        let source = Arc::new(CatalogConnections::default());
+        let accounts = [account(0, 1), account(1, 1)];
+        let now = Utc::now();
+        let round = CatalogRound::default();
+        let Selection::Reserved(first) = source.select("source", 2, &accounts, now, &round) else {
+            panic!("first slot");
+        };
+        let Selection::Reserved(second) = source.select("source", 2, &accounts, now, &round) else {
+            panic!("second slot");
+        };
+        source.invalidate(Some(&first.account.id), false);
+        assert!(matches!(
+            tokio::time::timeout(Duration::from_secs(1), first.account_changed()).await,
+            Ok(TransferError::CatalogAccountChanged)
+        ));
+        assert!(poll!(Box::pin(second.account_changed())).is_pending());
+        drop(first);
+        let Selection::Waiting(_) = source.select("source", 2, &accounts[1..], now, &round) else {
+            panic!("a disabled account cannot supply the next slot");
+        };
+        drop(second);
+        assert!(
+            source
+                .status(now)
+                .values()
+                .all(|status| status.active_transfers == 0)
+        );
     }
 }

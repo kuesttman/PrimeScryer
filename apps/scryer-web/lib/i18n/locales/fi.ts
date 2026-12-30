@@ -16990,6 +16990,11 @@ const fi: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Anna luettelolähteelle nimi.",
   "catalogSources.refusal.nameTaken":
     "Toisella luettelolähteellä on jo sama nimi.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Palveluntarjoaja hylkäsi tämän tilin kirjautumistiedot.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Palveluntarjoaja rajoitti tämän tilin yhteyksiä.",
+  "catalogSources.refusal.accountExpired": "Tili vanheni latauksen aikana.",
   "catalogSources.refusal.noEligibleAccount":
     "Yhdelläkään käytössä olevalla tilillä ei ole tallennettua ja yhä voimassa olevaa osoitetta.",
   "catalogSources.refusal.notFound": "Tätä luettelolähdettä ei enää ole.",

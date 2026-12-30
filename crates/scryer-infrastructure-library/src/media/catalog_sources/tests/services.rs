@@ -2386,8 +2386,9 @@ async fn secrets_never_leave(harness: &Harness) {
         let OfferDownloadAdmission::Created(download_id) = admission else {
             panic!("expected an acquisition reservation, got {admission:?}");
         };
+        let settings = store.catalog_transfer_settings(&source.id).await.unwrap();
         let ticket = store
-            .offer_transfer_ticket(download_id, later(0))
+            .offer_transfer_ticket(download_id, &settings.accounts[0].id, later(0))
             .await
             .unwrap()
             .unwrap();
@@ -3011,7 +3012,7 @@ async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(har
     .await;
     let mut accounts = harness
         .store
-        .source_accounts(&[source.id.clone()])
+        .source_accounts(std::slice::from_ref(&source.id))
         .await
         .unwrap();
     accounts[1].url = Some(
@@ -3160,7 +3161,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
     .await;
     let mut accounts = harness
         .store
-        .source_accounts(&[source.id.clone()])
+        .source_accounts(std::slice::from_ref(&source.id))
         .await
         .unwrap();
     let expires_at = later(120);
@@ -3190,7 +3191,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
     assert_eq!(
         harness
             .store
-            .source_accounts(&[source.id.clone()])
+            .source_accounts(std::slice::from_ref(&source.id))
             .await
             .unwrap(),
         accounts
@@ -3217,7 +3218,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
             .unwrap();
         let edited = harness
             .store
-            .source_accounts(&[source.id.clone()])
+            .source_accounts(std::slice::from_ref(&source.id))
             .await
             .unwrap();
         assert_eq!(edited[0].label, "Renamed");
@@ -3483,13 +3484,20 @@ async fn transfer_uses_the_next_account_at_the_expiration_boundary(harness: &Har
 
     let first = harness
         .store
-        .offer_transfer_ticket(id, later(119))
+        .offer_transfer_ticket(id, &accounts[1].id, later(119))
         .await
         .unwrap()
         .unwrap();
+    let refusal = harness
+        .store
+        .offer_transfer_ticket(id, &accounts[1].id, expires_at)
+        .await;
+    assert!(
+        matches!(refusal, Err(error) if error.validation_reason() == Some(refusal::ACCOUNT_EXPIRED))
+    );
     let second = harness
         .store
-        .offer_transfer_ticket(id, expires_at)
+        .offer_transfer_ticket(id, &accounts[2].id, expires_at)
         .await
         .unwrap()
         .unwrap();
@@ -3497,6 +3505,15 @@ async fn transfer_uses_the_next_account_at_the_expiration_boundary(harness: &Har
     assert_eq!(second.account_id, accounts[2].id);
     assert_eq!(first.account_expires_at, Some(expires_at));
     assert_eq!(second.account_expires_at, None);
-    assert_eq!(first.revision, second.revision);
-    assert_eq!(first.connection_limit, second.connection_limit);
+    assert_eq!(first.revision, accounts[1].url_revision);
+    assert_eq!(second.revision, accounts[2].url_revision);
+    let settings = harness
+        .store
+        .catalog_transfer_settings(&source.id)
+        .await
+        .unwrap();
+    assert_eq!(settings.connection_limit, 1);
+    assert_eq!(settings.accounts.len(), 2);
+    assert_eq!(settings.accounts[0].id, first.account_id);
+    assert_eq!(settings.accounts[1].id, second.account_id);
 }

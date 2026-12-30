@@ -15371,6 +15371,9 @@ const zh_TW: LocaleDictionary = {
   "catalogSources.refusal.nameInvalid": "名稱超過 120 個字元或包含控制字元。",
   "catalogSources.refusal.nameRequired": "請輸入目錄來源的名稱。",
   "catalogSources.refusal.nameTaken": "已有其他目錄來源使用此名稱。",
+  "catalogSources.refusal.accountAuthRefused": "供應商拒絕了此帳號的登入憑證。",
+  "catalogSources.refusal.accountProviderLimit": "供應商限制了此帳號的連線。",
+  "catalogSources.refusal.accountExpired": "此帳號在下載期間已到期。",
   "catalogSources.refusal.noEligibleAccount":
     "沒有已啟用的帳號儲存了仍在有效期限內的網址。",
   "catalogSources.refusal.notFound": "此目錄來源已不存在。",

@@ -17039,6 +17039,11 @@ const sr: LocaleDictionary = {
     "Назив је дужи од 120 знакова или садржи контролни знак.",
   "catalogSources.refusal.nameRequired": "Унесите назив извора каталога.",
   "catalogSources.refusal.nameTaken": "Други извор каталога већ има тај назив.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Пружалац услуге је одбио податке за пријаву овог налога.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Пружалац услуге је ограничио везе овог налога.",
+  "catalogSources.refusal.accountExpired": "Налог је истекао током преузимања.",
   "catalogSources.refusal.noEligibleAccount":
     "Ниједан омогућен налог нема сачувану адресу која још важи.",
   "catalogSources.refusal.notFound": "Овај извор каталога више не постоји.",

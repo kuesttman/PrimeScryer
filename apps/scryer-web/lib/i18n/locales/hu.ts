@@ -17069,6 +17069,12 @@ const hu: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Adja meg a katalógusforrás nevét.",
   "catalogSources.refusal.nameTaken":
     "Ezt a nevet már használja egy másik katalógusforrás.",
+  "catalogSources.refusal.accountAuthRefused":
+    "A szolgáltató elutasította a fiók bejelentkezési adatait.",
+  "catalogSources.refusal.accountProviderLimit":
+    "A szolgáltató korlátozta a fiók kapcsolatait.",
+  "catalogSources.refusal.accountExpired":
+    "A fiók érvényessége letöltés közben lejárt.",
   "catalogSources.refusal.noEligibleAccount":
     "Egyetlen engedélyezett fióknak sincs mentett, még érvényes címe.",
   "catalogSources.refusal.notFound": "Ez a katalógusforrás már nem létezik.",

@@ -221,6 +221,8 @@ pub(crate) struct HttpJob {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub download_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_source_id: Option<String>,
     pub title_id: String,
     pub title_name: String,
     pub facet: String,

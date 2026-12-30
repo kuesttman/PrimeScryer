@@ -17061,6 +17061,11 @@ const nb: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Skriv inn et navn for katalogkilden.",
   "catalogSources.refusal.nameTaken":
     "En annen katalogkilde har allerede dette navnet.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Leverandøren avviste påloggingsopplysningene for denne kontoen.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Leverandøren begrenset tilkoblingene for denne kontoen.",
+  "catalogSources.refusal.accountExpired": "Kontoen utløp under nedlastingen.",
   "catalogSources.refusal.noEligibleAccount":
     "Ingen aktiverte kontoer har en lagret adresse som fortsatt er gyldig.",
   "catalogSources.refusal.notFound": "Denne katalogkilden finnes ikke lenger.",

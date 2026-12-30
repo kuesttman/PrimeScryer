@@ -20,6 +20,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -29,6 +30,7 @@ use scryer_plugin_sdk::{
     HttpResourceRole, HttpTransport, PluginHttpResource, PluginHttpValidators, PluginHttpVerify,
 };
 
+use super::catalog_links::{CatalogRound, CatalogTransferPermit};
 use super::state::{HttpFileRole, HttpJob, HttpJobFile, HttpJobState};
 
 /// Connections the engine opens for one resolved link at a time. Files are
@@ -60,12 +62,13 @@ pub(crate) enum LinkPurpose {
 }
 
 /// One request for a link.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy)]
 pub(crate) struct LinkRequest<'a> {
     pub job_id: &'a str,
     /// The key the owner planned the file with.
     pub key: &'a str,
     pub purpose: LinkPurpose,
+    pub catalog_permit: Option<&'a Arc<CatalogTransferPermit>>,
 }
 
 /// A URL resolved for one transfer. It is kept in memory only, and its
@@ -117,6 +120,13 @@ pub(crate) enum LinkOutcome {
         message: String,
         reason: Option<&'static str>,
     },
+    /// The reserved account refused this attempt.
+    AccountRefused {
+        reason: &'static str,
+        wait: Option<Duration>,
+    },
+    /// The account settings changed. Select again without charging a retry.
+    AccountChanged,
     /// No link will be had; the file fails with this reason.
     Refused {
         reason: &'static str,
@@ -133,11 +143,17 @@ pub(crate) trait LinkSource: Send + Sync {
         None
     }
 
+    async fn catalog_source_id(&self, _key: &str) -> AppResult<Option<String>> {
+        Ok(None)
+    }
+
     async fn admit(
         &self,
         _key: &str,
-    ) -> Result<Option<super::catalog_links::CatalogTransferPermit>, super::transfer::TransferError>
-    {
+        _source_id: Option<&str>,
+        _parked: &AtomicBool,
+        _round: &CatalogRound,
+    ) -> Result<Option<Arc<CatalogTransferPermit>>, super::transfer::TransferError> {
         Ok(None)
     }
 
@@ -395,6 +411,7 @@ pub(crate) fn plan_linked_job(
     Ok(HttpJob {
         id,
         download_id: request.download_id,
+        catalog_source_id: None,
         title_id: request.title_id,
         title_name: request.title_name,
         facet: request.facet,

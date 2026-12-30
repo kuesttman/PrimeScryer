@@ -17214,6 +17214,11 @@ const pt_BR: LocaleDictionary = {
     "Informe um nome para a fonte de catálogo.",
   "catalogSources.refusal.nameTaken":
     "Outra fonte de catálogo já tem este nome.",
+  "catalogSources.refusal.accountAuthRefused":
+    "O provedor recusou as credenciais desta conta.",
+  "catalogSources.refusal.accountProviderLimit":
+    "O provedor limitou as conexões desta conta.",
+  "catalogSources.refusal.accountExpired": "A conta venceu durante o download.",
   "catalogSources.refusal.noEligibleAccount":
     "Nenhuma conta habilitada tem um endereço salvo dentro da validade.",
   "catalogSources.refusal.notFound": "Esta fonte de catálogo não existe mais.",

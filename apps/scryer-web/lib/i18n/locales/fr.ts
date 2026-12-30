@@ -17388,6 +17388,12 @@ const fr: LocaleDictionary = {
     "Saisissez un nom pour la source de catalogue.",
   "catalogSources.refusal.nameTaken":
     "Une autre source de catalogue porte déjà ce nom.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Le fournisseur a refusé les identifiants de ce compte.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Le fournisseur a limité les connexions de ce compte.",
+  "catalogSources.refusal.accountExpired":
+    "Le compte a expiré pendant le téléchargement.",
   "catalogSources.refusal.noEligibleAccount":
     "Aucun compte activé ne possède d’adresse enregistrée encore valide.",
   "catalogSources.refusal.notFound": "Cette source de catalogue n’existe plus.",

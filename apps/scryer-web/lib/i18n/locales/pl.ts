@@ -17172,6 +17172,11 @@ const pl: LocaleDictionary = {
     "Nazwa ma ponad 120 znaków lub zawiera znak sterujący.",
   "catalogSources.refusal.nameRequired": "Podaj nazwę źródła katalogu.",
   "catalogSources.refusal.nameTaken": "Inne źródło katalogu ma już tę nazwę.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Dostawca odrzucił dane logowania tego konta.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Dostawca ograniczył połączenia tego konta.",
+  "catalogSources.refusal.accountExpired": "Konto wygasło podczas pobierania.",
   "catalogSources.refusal.noEligibleAccount":
     "Żadne włączone konto nie ma zapisanego adresu, który jest nadal ważny.",
   "catalogSources.refusal.notFound": "To źródło katalogu już nie istnieje.",

@@ -28,8 +28,9 @@ use crate::context::{
 use crate::types::{
     CatalogDecisionClearResultValue, CatalogListUpload, CatalogOfferDecisionPayload,
     CatalogOfferDecisionValue, CatalogRecomputeResultValue, CatalogSourceAccountInput,
-    CatalogSourceOriginValue, CatalogSourcePayload, CatalogSyncStartedPayload,
-    CreateCatalogSourceInput, UpdateCatalogSourceAccountInput, UpdateCatalogSourceInput,
+    CatalogSourceAccountPayload, CatalogSourceOriginValue, CatalogSourcePayload,
+    CatalogSyncStartedPayload, CreateCatalogSourceInput, UpdateCatalogSourceAccountInput,
+    UpdateCatalogSourceInput,
 };
 
 /// GraphQL's input coercion errors can echo the rejected value. Keep the
@@ -71,14 +72,26 @@ async fn source_payload(
     runtime: &CatalogSourcesRuntime,
     source: CatalogSource,
 ) -> GqlResult<CatalogSourcePayload> {
-    let accounts = if ctx.look_ahead().field("accounts").exists() {
+    let accounts_field = ctx.look_ahead().field("accounts");
+    let accounts = if accounts_field.exists() {
+        let ids = std::slice::from_ref(&source.id);
+        let mut status = if accounts_field.field("transferStatus").exists() {
+            app_from_ctx(ctx)?.catalog_account_transfer_status(ids)
+        } else {
+            Default::default()
+        };
         runtime
             .sources
-            .accounts(std::slice::from_ref(&source.id))
+            .accounts(ids)
             .await
             .map_err(to_gql_error)?
             .into_iter()
-            .map(Into::into)
+            .map(|account| {
+                let transfer_status = status.remove(&account.id).unwrap_or_default();
+                let mut payload = CatalogSourceAccountPayload::from(account);
+                payload.transfer_status = transfer_status.into();
+                payload
+            })
             .collect()
     } else {
         Vec::new()
@@ -97,12 +110,17 @@ async fn edit_accounts(
     let app = app_from_ctx(ctx)?;
     let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
     let edit = edit.map_err(|error| to_gql_error(error.into_app_error()))?;
+    let changed_account = match &edit {
+        AccountEdit::Update(id, _) | AccountEdit::Remove(id) => Some(id.clone()),
+        AccountEdit::Add(_) | AccountEdit::Reorder(_) => None,
+    };
     let source = runtime
         .sources
         .edit_accounts(source_id.as_str(), edit)
         .await
         .map_err(to_gql_error)?;
-    app.invalidate_catalog_offer_urls(&source.id);
+    app.refresh_catalog_offer_accounts(&source.id, changed_account.as_deref())
+        .await;
     source_payload(ctx, runtime, source).await
 }
 
@@ -357,8 +375,8 @@ impl CatalogSourceMutations {
             })
             .await
             .map_err(to_gql_error)?;
-        if !source.enabled || replaced_url {
-            app.invalidate_catalog_offer_urls(&source.id);
+        if replaced_url {
+            app.refresh_catalog_offer_accounts(&source.id, None).await;
         }
         source_payload(ctx, runtime, source).await
     }
@@ -434,7 +452,9 @@ impl CatalogSourceMutations {
             .configure_acquisition(id.as_str(), enabled, connections)
             .await
             .map_err(to_gql_error)?;
-        if !source.acquisition_enabled {
+        if source.acquisition_enabled {
+            app.refresh_catalog_offer_accounts(&source.id, None).await;
+        } else {
             app.invalidate_catalog_offer_urls(&source.id);
         }
         source_payload(ctx, runtime, source).await
@@ -474,6 +494,7 @@ impl CatalogSourceMutations {
             .unarchive(id.as_str())
             .await
             .map_err(to_gql_error)?;
+        app.refresh_catalog_offer_accounts(&source.id, None).await;
         source_payload(ctx, runtime, source).await
     }
 
