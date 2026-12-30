@@ -106,7 +106,7 @@ pub struct Run {
     pub library_ids: Vec<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Intent {
     pub group_version: i64,
     pub snapshot: Snapshot,
@@ -194,7 +194,7 @@ pub struct Locations {
     pub discard_path: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Effect {
     pub sequence: i64,
     pub group_id: String,
@@ -222,7 +222,19 @@ pub trait Repository: Send + Sync {
     ) -> AppResult<Run>;
 
     async fn next_dispatch(&self, now: DateTime<Utc>) -> AppResult<Option<worker::Work>>;
-    async fn checkpoint(&self, work: &worker::Work, change: worker::Change) -> AppResult<bool>;
+    /// Only Close has no target. The effect supplies the expected state and attempt.
+    async fn checkpoint(
+        &self,
+        work: &worker::Work,
+        effect: Option<&Effect>,
+        change: worker::Change,
+    ) -> AppResult<bool>;
+    /// Commit one bounded recovery pass and decide the run state only once.
+    async fn record_page(
+        &self,
+        work: &worker::Work,
+        observations: Vec<(i64, worker::Change)>,
+    ) -> AppResult<bool>;
     async fn prune_journal_chunk(&self, older_than: DateTime<Utc>) -> AppResult<bool>;
 
     async fn seal(
@@ -289,6 +301,7 @@ pub struct Execution {
     store: Arc<dyn Repository>,
     wake: Notify,
     dispatch: Mutex<u64>,
+    refused_checkpoint: std::sync::Mutex<Option<(String, i64)>>,
 }
 
 impl Execution {
@@ -297,6 +310,7 @@ impl Execution {
             store,
             wake: Notify::new(),
             dispatch: Mutex::new(0),
+            refused_checkpoint: std::sync::Mutex::new(None),
         }
     }
 

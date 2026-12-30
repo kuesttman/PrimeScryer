@@ -474,8 +474,28 @@ impl Repository for IntakeStore {
         dispatch::next(self, now).await
     }
 
-    async fn checkpoint(&self, work: &Work, change: Change) -> AppResult<bool> {
-        dispatch::checkpoint(self, work, change).await
+    async fn checkpoint(
+        &self,
+        work: &Work,
+        effect: Option<&Effect>,
+        change: Change,
+    ) -> AppResult<bool> {
+        dispatch::checkpoint(self, work, vec![(effect, change)]).await
+    }
+
+    async fn record_page(&self, work: &Work, observations: Vec<(i64, Change)>) -> AppResult<bool> {
+        let effects: HashMap<_, _> = work.effects.iter().map(|e| (e.sequence, e)).collect();
+        let mut records = Vec::with_capacity(observations.len());
+        for (sequence, change) in observations {
+            let Some(&effect) = effects.get(&sequence) else {
+                return Ok(false);
+            };
+            if !matches!(change, Change::Record { .. } | Change::Defer { .. }) {
+                return Ok(false);
+            }
+            records.push((Some(effect), change));
+        }
+        dispatch::checkpoint(self, work, records).await
     }
 
     async fn prune_journal_chunk(&self, older_than: DateTime<Utc>) -> AppResult<bool> {
@@ -572,6 +592,8 @@ impl Repository for IntakeStore {
                     SqlExec::Tx(tx), &context.inventory.source.drive_id,
                 ).await?.ok_or_else(|| refusal(refusal::EXEC_REVIEW_STALE))?.principal;
                 let binding = Binding {
+                    schedule: Default::default(),
+                    control_version: 0,
                     account_id: context.inventory.account_id.clone(),
                     credential_revision: context.inventory.credential_revision,
                     source: context.inventory.source.clone(),
