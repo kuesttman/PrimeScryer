@@ -36,8 +36,7 @@ export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "catalogSources.refusal.accountInputInvalid",
   CATALOG_SOURCE_ACCOUNT_LIMIT_REACHED:
     "catalogSources.refusal.accountLimitReached",
-  CATALOG_SOURCE_ACCOUNT_NOT_FOUND:
-    "catalogSources.refusal.accountNotFound",
+  CATALOG_SOURCE_ACCOUNT_NOT_FOUND: "catalogSources.refusal.accountNotFound",
   CATALOG_SOURCE_ACCOUNT_ORDER_INVALID:
     "catalogSources.refusal.accountOrderInvalid",
   CATALOG_SOURCE_NAME_REQUIRED: "catalogSources.refusal.nameRequired",
