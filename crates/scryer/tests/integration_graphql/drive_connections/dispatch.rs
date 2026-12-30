@@ -31,7 +31,7 @@ use super::*;
 
 const ACCOUNT: &str = "writer-account";
 const OTHER: &str = "other-account";
-const RUN: &str = "dispatch-fixture";
+const RUN: &str = "6f0c2f0e-5d3b-4c57-9a3e-1b7d0f4c8a21";
 const MD5: &str = "0123456789abcdef0123456789abcdef";
 
 struct Clock(Mutex<DateTime<Utc>>);
@@ -326,6 +326,15 @@ impl Fixture {
         let ctx = TestContext::new().await;
         let actor = User::new_admin("dispatch-owner");
         ctx.users.create(actor.clone()).await.unwrap();
+        // The worker reads the owner's permissions back from storage.
+        scryer_application::LibraryRepository::set_app_permission_mask_for_user(
+            &ctx.libraries,
+            &actor.id,
+            scryer_domain::AppPermissionMask::ALL,
+        )
+        .await
+        .unwrap();
+        super::super::seed_typed_settings_definitions(&ctx).await;
         let datastore = ctx.db.datastore();
         let journal = Arc::new(IntakeStore::new(datastore.clone()));
         let now = "2026-01-01T00:00:00Z".parse().unwrap();
@@ -643,7 +652,7 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
         fixture.step().await;
         fixture.step().await;
         let run = fixture.status(RUN).await;
-        assert_eq!(run.state, RunState::Done);
+        assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
         assert_eq!(*fixture.remote.source.lock().unwrap(), ("season".into(), 8));
         fixture
             .app
@@ -759,7 +768,13 @@ async fn intake_dispatch_lost_response_waits_for_operator_to_cancel() {
         fixture.remote.lose_reply.store(true, Ordering::SeqCst);
         let start = fixture.remote.clock.now();
         fixture.step().await;
-        assert_eq!(fixture.status(RUN).await.state, RunState::Reconciling);
+        let run = fixture.status(RUN).await;
+        assert_eq!(
+            run.state,
+            RunState::Reconciling,
+            "stopped by {:?}",
+            run.reason
+        );
         fixture.remote.clock.set(start + TimeDelta::seconds(599));
         fixture.step().await;
         assert_eq!(fixture.status(RUN).await.state, RunState::Reconciling);
@@ -891,7 +906,12 @@ async fn intake_dispatch_proves_created_folders_skips_changed_file_and_retries_r
         remote.lose_folder_reply.store(true, Ordering::SeqCst);
         fixture.step().await;
         let [title, leaf, changed_effect, source] = fixture.effects().await;
-        assert_eq!(title.state, EffectState::SentUnproved);
+        assert_eq!(
+            title.state,
+            EffectState::SentUnproved,
+            "stopped by {:?}",
+            title.reason
+        );
         assert_eq!(
             title.receipt.unwrap().folder_id.as_deref(),
             Some("generated-1")
