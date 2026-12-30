@@ -3874,9 +3874,11 @@ async fn explain_archive_totals(datastore: &StoreDatastore, review_id: &str) {
             execution::locations_sql(postgres, 2, true, true),
             vec![text("whole-a"), text("whole-b")],
             if postgres {
+                // Two batch indexes serve this lookup and tie on an empty table.
                 &[
                     "ps_intake_exec_runs_pkey",
-                    "ps_intake_batches_pkey",
+                    "Index Scan using ps_intake_batches_",
+                    "(id = r.batch_id)",
                     "ps_drive_roots_pkey",
                 ][..]
             } else {
