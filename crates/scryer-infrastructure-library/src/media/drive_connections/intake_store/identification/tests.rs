@@ -6748,6 +6748,103 @@ async fn execution_recovers_every_attempt_before_retry(harness: &Harness) {
     .expect("recovery finishes without a write client");
 }
 
+on_both_engines_with_catalog!(execution_refills_a_window_with_deferred_work);
+
+async fn execution_refills_a_window_with_deferred_work(harness: &Harness) {
+    use chrono::{SubsecRound, TimeDelta};
+    use scryer_application::intake::execution::{
+        EffectState, Repository,
+        worker::{Change, Next},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        allow_fixture_dispatch(harness, store, now).await;
+        let id = independent_dispatch(&fixture, &["library".to_owned()], now).await;
+        // Only the first two remain open. The next independent file is
+        // just beyond the current window, and shares its survivor with #1.
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_effects SET state = 'SKIPPED'
+             WHERE run_id = {} AND sequence BETWEEN 3 AND 64",
+                vec![text(&id)],
+            )
+            .await;
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(pending.effects.len(), 2);
+        let defer = Change::Defer {
+            reason: drive::UNAVAILABLE,
+            due: now + TimeDelta::seconds(37),
+        };
+        assert!(
+            store
+                .checkpoint(&pending, Some(&pending.effects[1]), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(
+            store
+                .checkpoint(&prepared, Some(&prepared.effects[1]), defer.clone())
+                .await
+                .unwrap()
+        );
+        let first = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(first.due, now);
+        assert!(
+            store
+                .checkpoint(&first, first.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(
+            store
+                .checkpoint(
+                    &prepared,
+                    prepared.effects.first(),
+                    Change::Record {
+                        state: EffectState::Skipped,
+                        reason: Some(refusal::EXEC_SOURCE_CHANGED),
+                        receipt: None,
+                        next: Next::Advance(now),
+                    }
+                )
+                .await
+                .unwrap()
+        );
+
+        let refill = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(refill.due, now);
+        assert_eq!(refill.effects[1].sequence, 65);
+        assert_eq!(refill.binding.schedule.waits[&2].attempts, 1);
+        assert!(
+            store
+                .checkpoint(&refill, Some(&refill.effects[1]), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(
+            store
+                .checkpoint(&prepared, Some(&prepared.effects[1]), defer)
+                .await
+                .unwrap()
+        );
+        let idle = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(idle.due, now + TimeDelta::seconds(37));
+        assert!(idle.effects.is_empty());
+        assert_eq!(idle.version, prepared.version + 1);
+        assert_eq!(
+            store.next_dispatch(now).await.unwrap().unwrap().version,
+            idle.version
+        );
+    })
+    .await
+    .expect("deferred work does not stall an independent refill");
+}
+
 on_both_engines_with_catalog!(execution_admits_independent_work_behind_a_gap);
 
 async fn execution_admits_independent_work_behind_a_gap(harness: &Harness) {

@@ -98,6 +98,7 @@ struct Remote {
     rate_limit_survivor: AtomicBool,
     delay_survivor: AtomicBool,
     lose_folder_reply: AtomicBool,
+    pause_at_recovery: AtomicBool,
     pause_at_proof: AtomicBool,
     pause_at_destination: AtomicBool,
     lose_reply: AtomicBool,
@@ -240,8 +241,11 @@ async fn item(
             .into_response();
     }
     if (id == "source"
-        && kind == ReadKind::FinalSource
-        && remote.pause_at_proof.swap(false, Ordering::SeqCst))
+        && kind == ReadKind::Review
+        && remote.pause_at_recovery.swap(false, Ordering::SeqCst))
+        || (id == "source"
+            && kind == ReadKind::FinalSource
+            && remote.pause_at_proof.swap(false, Ordering::SeqCst))
         || (id == "season"
             && kind == ReadKind::Destination
             && remote.pause_at_destination.swap(false, Ordering::SeqCst))
@@ -576,6 +580,7 @@ impl Fixture {
             rate_limit_survivor: AtomicBool::new(false),
             delay_survivor: AtomicBool::new(false),
             lose_folder_reply: AtomicBool::new(false),
+            pause_at_recovery: AtomicBool::new(false),
             pause_at_proof: AtomicBool::new(false),
             pause_at_destination: AtomicBool::new(false),
             lose_reply: AtomicBool::new(false),
@@ -1798,6 +1803,46 @@ async fn intake_dispatch_lost_response_waits_for_operator_to_cancel() {
 }
 
 #[tokio::test]
+async fn intake_dispatch_shutdown_during_recheck_preserves_resume() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        let remote = &fixture.remote;
+        remote.lose_reply.store(true, Ordering::SeqCst);
+        fixture.step().await;
+        remote
+            .clock
+            .set(remote.clock.now() + TimeDelta::minutes(11));
+        fixture.step().await;
+        let paused = fixture.status(RUN).await;
+        assert_eq!(paused.reason.as_deref(), Some(refusal::EXEC_RETRY_READY));
+        fixture.command(Command::Resume).await;
+        let resumed = fixture.status(RUN).await;
+
+        remote.pause_at_recovery.store(true, Ordering::SeqCst);
+        let token = tokio_util::sync::CancellationToken::new();
+        tokio::join!(fixture.parallel_step(1, &token), async {
+            remote.proof_requested.notified().await;
+            token.cancel();
+            remote.release_proof.notify_one();
+        });
+        assert_eq!(fixture.status(RUN).await.version, resumed.version);
+        assert_eq!(remote.patches.lock().unwrap().len(), 1);
+
+        let restarted = Execution::new(Arc::new(IntakeStore::new(fixture.datastore.clone())));
+        for _ in 0..2 {
+            restarted
+                .dispatch_page_for_test(&fixture.app, &fixture.drive)
+                .await
+                .unwrap();
+        }
+        assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+        assert_eq!(remote.patches.lock().unwrap().len(), 2);
+    })
+    .await
+    .expect("shutdown preserves the authorized retry across restart");
+}
+
+#[tokio::test]
 async fn intake_dispatch_resumes_a_diverged_move_from_a_fresh_read() {
     tokio::time::timeout(Duration::from_secs(60), async {
         let fixture = Fixture::new().await;
@@ -2160,12 +2205,10 @@ async fn intake_sparse_outside_binding_requires_reproof_when_catalog_changes() {
     }).await.expect("sparse outside binding fixture finishes");
 }
 
-#[tokio::test]
-async fn intake_dispatch_restored_armed_effect_is_read_only() {
-    tokio::time::timeout(Duration::from_secs(60), async {
-        let fixture = Fixture::new().await;
-        let store = &fixture.remote.journal;
-        let now = fixture.remote.clock.now();
+impl Fixture {
+    async fn arm_source(&self) {
+        let store = &self.remote.journal;
+        let now = self.remote.clock.now();
         let pending = store.next_dispatch(now).await.unwrap().unwrap();
         assert!(
             store
@@ -2191,6 +2234,16 @@ async fn intake_dispatch_restored_armed_effect_is_read_only() {
                 .await
                 .unwrap()
         );
+    }
+}
+
+#[tokio::test]
+async fn intake_dispatch_restored_armed_effect_is_read_only() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        let store = &fixture.remote.journal;
+        let now = fixture.remote.clock.now();
+        fixture.arm_source().await;
         SqlRuntime::execute_write(&fixture.datastore, "test_mark_intake_binding_restored",
             "UPDATE ps_intake_exec_runs SET binding = json_set(binding, '$.restored', json('true')),
                 reason_code = 'INTAKE_EXEC_RESTORED', version = version + 1 WHERE id = {}",
@@ -2649,6 +2702,173 @@ async fn exercise_intake_parallel_quota_keeps_retry_after_despite_a_later_succes
     })
     .await
     .expect("quota gates admission without replaying a success");
+}
+
+#[tokio::test]
+async fn intake_parallel_resume_proves_divergence_after_grant_change() {
+    exercise_resume_after_grant_change(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_intake_parallel_resume_proves_divergence_after_grant_change() {
+    exercise_resume_after_grant_change(true).await;
+}
+
+async fn exercise_resume_after_grant_change(pg: bool) {
+    tokio::time::timeout(
+        Duration::from_secs(240),
+        parallel_case(pg, 3, false, async |fixture, _rx| {
+            let remote = &fixture.remote;
+            let store = &remote.journal;
+            fixture.arm_source().await;
+            // Keep #2 pending and a separate claim on #3 until Cancel.
+            let armed = store
+                .next_dispatch(remote.clock.now())
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(
+                store
+                    .checkpoint(&armed, Some(&armed.effects[2]), Change::Prepare)
+                    .await
+                    .unwrap()
+            );
+            *remote.source.lock().unwrap() = ("title".into(), 8);
+            fixture.step().await;
+            assert_eq!(fixture.status(RUN).await.state, RunState::Paused);
+            let effects = store.effects(RUN, None, 0, 3).await.unwrap();
+            assert_eq!(effects[0].state, EffectState::Diverged);
+            assert_eq!(effects[1].state, EffectState::Pending);
+            assert_eq!(effects[2].state, EffectState::Prepared);
+
+            *remote.source.lock().unwrap() = ("season".into(), 9);
+            for (revision, enabled) in [(1, false), (2, true)] {
+                fixture
+                    .drive
+                    .set_write_access(&fixture.actor.id, ACCOUNT, revision, enabled)
+                    .await
+                    .unwrap();
+            }
+            fixture.command(Command::Resume).await;
+            fixture.step().await;
+            let effects = store.effects(RUN, None, 0, 3).await.unwrap();
+            assert_eq!(effects[0].state, EffectState::DriveConfirmed);
+            let after = effects[0].receipt.as_ref().unwrap().after.as_ref().unwrap();
+            assert_eq!(after.version.as_deref(), Some("9"));
+            assert_eq!(after.parent_id.as_deref(), Some("season"));
+
+            fixture
+                .parallel_step(1, &tokio_util::sync::CancellationToken::new())
+                .await;
+            let paused = fixture.status(RUN).await;
+            assert_eq!(paused.state, RunState::Paused);
+            assert_eq!(
+                paused.reason.as_deref(),
+                Some(refusal::EXEC_WRITE_GRANT_CHANGED)
+            );
+            let claims = async || {
+                SqlRuntime::fetch_optional(
+                    fixture.datastore.read_exec(),
+                    "SELECT sequence FROM ps_intake_exec_claims WHERE run_id = {} LIMIT 1",
+                    &[text(RUN)],
+                )
+                .await
+                .unwrap()
+                .map(|row| row.i64("sequence").unwrap())
+            };
+            assert_eq!(claims().await, Some(3));
+            fixture.command(Command::Cancel).await;
+            assert_eq!(fixture.status(RUN).await.state, RunState::Partial);
+            assert_eq!(claims().await, None);
+            assert!(fixture.step().await.is_none());
+            assert!(remote.writes.lock().unwrap().is_empty());
+        }),
+    )
+    .await
+    .expect("grant rotation allows proof and cancellation but no new PATCH");
+}
+
+#[tokio::test]
+async fn intake_parallel_resume_releases_a_refusal_beside_a_lost_send() {
+    exercise_resume_after_refusal(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_intake_parallel_resume_releases_a_refusal_beside_a_lost_send() {
+    exercise_resume_after_refusal(true).await;
+}
+
+async fn exercise_resume_after_refusal(pg: bool) {
+    use scryer_application::intake::execution::worker::Next as DispatchNext;
+
+    tokio::time::timeout(
+        Duration::from_secs(240),
+        parallel_case(pg, 2, false, async |fixture, mut rx| {
+            let remote = &fixture.remote;
+            let now = remote.clock.now();
+            let token = tokio_util::sync::CancellationToken::new();
+            remote.lose_reply.store(true, Ordering::SeqCst);
+            tokio::join!(fixture.parallel_step(1, &token), async {
+                let (id, reply) = rx.recv().await.unwrap();
+                assert_eq!(id, "source");
+                reply.send(StatusCode::OK).unwrap();
+            });
+            remote.clock.set(now + TimeDelta::seconds(5));
+            let page = remote
+                .journal
+                .next_dispatch(remote.clock.now())
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(page.effects[0].state, EffectState::SentUnproved);
+            assert!(
+                remote
+                    .journal
+                    .checkpoint(
+                        &page,
+                        Some(&page.effects[1]),
+                        Change::Record {
+                            state: EffectState::NotApplied,
+                            reason: Some(refusal::EXEC_ITEM_BUSY),
+                            receipt: None,
+                            next: DispatchNext::Pause,
+                        },
+                    )
+                    .await
+                    .unwrap()
+            );
+            remote.clock.set(now + TimeDelta::minutes(11));
+            fixture.step().await;
+            let paused = fixture.status(RUN).await;
+            assert_eq!(paused.state, RunState::Paused);
+            assert_eq!(paused.reason.as_deref(), Some(refusal::EXEC_ITEM_BUSY));
+
+            fixture.command(Command::Resume).await;
+            fixture.step().await;
+            let ready = fixture.status(RUN).await;
+            assert_eq!(ready.state, RunState::Paused);
+            assert_eq!(ready.reason.as_deref(), Some(refusal::EXEC_RETRY_READY));
+            assert_eq!(remote.patches.lock().unwrap().len(), 1);
+            fixture.command(Command::Resume).await;
+            for expected in ["source", "source-2"] {
+                tokio::join!(fixture.parallel_step(1, &token), async {
+                    let (id, reply) = rx.recv().await.unwrap();
+                    assert_eq!(id, expected);
+                    reply.send(StatusCode::OK).unwrap();
+                });
+            }
+            fixture.step().await;
+            assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+            let effects = remote.journal.effects(RUN, None, 0, 2).await.unwrap();
+            assert_eq!(effects[0].receipt.as_ref().unwrap().attempt, 2);
+            assert_eq!(effects[1].receipt.as_ref().unwrap().attempt, 1);
+            assert_eq!(remote.patches.lock().unwrap().len(), 3);
+        }),
+    )
+    .await
+    .expect("a pre-arm refusal expires on resume");
 }
 
 #[tokio::test]

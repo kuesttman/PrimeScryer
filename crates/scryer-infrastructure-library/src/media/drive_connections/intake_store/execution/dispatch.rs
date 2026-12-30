@@ -139,7 +139,7 @@ pub(super) async fn control(
             {
                 return Err(refusal(refusal::UNDO_ALREADY_PENDING));
             }
-            let page = if matches!(run.state, RunState::Copying | RunState::Approved) {
+            let mut page = if matches!(run.state, RunState::Copying | RunState::Approved) {
                 Vec::new()
             } else {
                 window(tx, &run.id, cursor).await?
@@ -164,6 +164,21 @@ pub(super) async fn control(
                     }
                 }
                 (Command::Resume, RunState::Paused) if !binding.restored => {
+                    // A pre-arm refusal has no receipt to scope its hold to
+                    // this control version. Expire it even on a read-only resume.
+                    let mut released = Vec::new();
+                    for (index, slot) in page.iter_mut().enumerate() {
+                        if slot.state == EffectState::NotApplied
+                            && slot.receipt.is_none()
+                            && slot.reason.is_some()
+                        {
+                            slot.reason = None;
+                            released.push(index);
+                        }
+                    }
+                    if !released.is_empty() {
+                        write_records(tx, &run.id, &page, &released).await?;
+                    }
                     if run.reason.as_deref() == Some(refusal::EXEC_CANCEL_REQUESTED) {
                         reason = Some(refusal::EXEC_CANCEL_REQUESTED);
                         RunState::Reconciling
@@ -265,7 +280,7 @@ impl Slot {
         match &self.receipt {
             Some(r) => r.progress == ReceiptProgress::Hold(control),
             // Before the first Arm there is no receipt to carry Hold.
-            // Prepare clears the reason when the operator resumes.
+            // Resume clears pre-arm refusals in the same transaction.
             None => {
                 (self.state.unresolved() || self.state == EffectState::NotApplied)
                     && self.reason.is_some()
@@ -804,7 +819,7 @@ async fn apply_records(
         .min_by_key(|w| w.due);
     let retry_at = next_wait.map(|w| w.due);
     step.attempts = next_wait.map_or(0, |w| w.attempts);
-    let (state, reason, due, closed) = if reading {
+    let (state, reason, mut due, closed) = if reading {
         let immediate = page.iter().any(|e| {
             e.state.unresolved()
                 && !e.held(control)
@@ -863,12 +878,76 @@ async fn apply_records(
     } else {
         (RunState::Running, None, Some(now), None)
     };
+    if due.is_some_and(|at| at > now)
+        && !draining
+        && !page.iter().any(|e| e.held(control))
+        && fence.schedule.quota_until.is_none_or(|at| at <= now)
+        && can_refill(tx, step, page, fence).await?
+    {
+        due = Some(now);
+    }
     release_claims(tx, &step.id, releases).await?;
     update_run(tx, step, state, reason, due, closed).await?;
     if let Some(parent) = parent.filter(|_| state.is_closed()) {
         super::undo::bump_original(tx, &parent).await?;
     }
     Ok(true)
+}
+
+// A prefix may have advanced past the page the worker saw. Only when
+// about to sleep, check the new bounded window for independent work.
+async fn can_refill(
+    tx: &mut SqlTx<'_>,
+    step: &Step,
+    page: &[Slot],
+    binding: &Binding,
+) -> AppResult<bool> {
+    let mut candidates = page.len() == DISPATCH_PAGE as usize && page[0].advances();
+    for slot in page {
+        if binding.schedule.waits.contains_key(&slot.sequence) {
+            continue;
+        }
+        match slot.state {
+            // Already reserved, so no sibling can block it.
+            EffectState::Prepared => return Ok(true),
+            EffectState::Pending | EffectState::NotApplied => candidates = true,
+            _ => {}
+        }
+    }
+    if !candidates {
+        return Ok(false);
+    }
+    let rows = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT sequence, intent FROM ps_intake_exec_effects
+         WHERE run_id = {} AND sequence > {} ORDER BY sequence LIMIT {}",
+        &[
+            text(&step.id),
+            SqlArg::I64(step.cursor),
+            SqlArg::I64(DISPATCH_PAGE),
+        ],
+    )
+    .await?;
+    let mut open = Vec::new();
+    let mut previous = page.iter().filter(|slot| slot.sequence > step.cursor);
+    for row in rows {
+        // Rows newly entering the window have never been admitted.
+        let state = match previous.next() {
+            Some(slot) if slot.advances() => continue,
+            Some(slot) => slot.state,
+            None => EffectState::Pending,
+        };
+        let intent: Intent = deserialize(&row, "intent")?;
+        if intent.create_folder && !open.is_empty() {
+            break;
+        }
+        let folder = intent.create_folder;
+        open.push((row.i64("sequence")?, state, intent));
+        if folder {
+            break;
+        }
+    }
+    Ok(binding.has_ready_effect(&open))
 }
 
 fn defer(binding: &mut Binding, sequence: i64, due: DateTime<Utc>, reason: Option<&str>) {

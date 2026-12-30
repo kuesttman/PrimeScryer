@@ -10,7 +10,7 @@ use tokio::sync::OnceCell;
 use tokio_util::sync::CancellationToken;
 use unicode_normalization::UnicodeNormalization;
 
-use super::{Effect, EffectState, Execution, RunState, check_access};
+use super::{Effect, EffectState, Execution, Intent, RunState, check_access};
 use crate::drive_connections::DriveConnections;
 use crate::drive_connections::refusal as drive_refusal;
 use crate::intake::archive_scope::CatalogPathMatch;
@@ -146,14 +146,18 @@ pub enum Next {
 }
 
 pub fn reservation_keys(effect: &Effect, drive: &str) -> Vec<(String, String, String)> {
-    let snapshot = &effect.intent.snapshot;
+    intent_keys(&effect.intent, drive)
+}
+
+fn intent_keys(intent: &Intent, drive: &str) -> Vec<(String, String, String)> {
+    let snapshot = &intent.snapshot;
     let mut keys = vec![("FILE".into(), drive.into(), snapshot.before.id.clone())];
     if let Some(survivor) = &snapshot.survivor
         && survivor.id != snapshot.before.id
     {
         keys.push(("FILE".into(), drive.into(), survivor.id.clone()));
     }
-    let destination = match &effect.intent.undo_destination {
+    let destination = match &intent.undo_destination {
         Some(origin) => origin
             .parent_id
             .as_ref()
@@ -219,28 +223,39 @@ struct Admissions {
 
 impl Admissions {
     fn new(work: &Work, now: DateTime<Utc>, retries: &HashSet<usize>) -> Self {
+        Self::build(
+            &work.binding.source.drive_id,
+            work.effects.iter().enumerate().map(|(i, effect)| {
+                let eligible = work.due_for(effect.sequence, now)
+                    && ((!effect.state.unresolved() && retries.is_empty()) || retries.contains(&i));
+                (effect.state, &effect.intent, eligible)
+            }),
+        )
+    }
+
+    fn build<'a>(
+        drive: &str,
+        entries: impl ExactSizeIterator<Item = (EffectState, &'a Intent, bool)> + Clone,
+    ) -> Self {
         let mut queue = Self {
             ready: Default::default(),
-            blockers: vec![0; work.effects.len()],
-            successors: vec![Vec::new(); work.effects.len()],
+            blockers: vec![0; entries.len()],
+            successors: vec![Vec::new(); entries.len()],
         };
         let mut tail = HashMap::new();
         // Outstanding claims take precedence over pending items after restart.
         for claimed in [true, false] {
-            for (i, effect) in work.effects.iter().enumerate() {
-                if (effect.state.unresolved() || effect.state == EffectState::Prepared) != claimed {
+            for (i, (state, intent, eligible)) in entries.clone().enumerate() {
+                if (state.unresolved() || state == EffectState::Prepared) != claimed {
                     continue;
                 }
-                for key in reservation_keys(effect, &work.binding.source.drive_id) {
+                for key in intent_keys(intent, drive) {
                     if let Some(previous) = tail.insert(key, i) {
                         queue.successors[previous].push(i);
                         queue.blockers[i] += 1;
                     }
                 }
-                if effect.state == EffectState::DriveConfirmed
-                    || !work.due_for(effect.sequence, now)
-                    || ((effect.state.unresolved() || !retries.is_empty()) && !retries.contains(&i))
-                {
+                if state == EffectState::DriveConfirmed || !eligible {
                     queue.blockers[i] += 1;
                 }
                 if queue.blockers[i] == 0 {
@@ -258,6 +273,19 @@ impl Admissions {
                 self.ready.insert(next);
             }
         }
+    }
+}
+
+impl Binding {
+    /// Use the dispatcher's claim order when deciding whether to sleep.
+    pub fn has_ready_effect(&self, window: &[(i64, EffectState, Intent)]) -> bool {
+        let entries = window.iter().map(|(sequence, state, intent)| {
+            let ready = !state.unresolved() && !self.schedule.waits.contains_key(sequence);
+            (*state, intent, ready)
+        });
+        !Admissions::build(&self.source.drive_id, entries)
+            .ready
+            .is_empty()
     }
 }
 
@@ -588,8 +616,9 @@ impl Execution {
         let mut records = Vec::new();
         for (index, change) in observations {
             let effect = &work.effects[index];
-            if !shutdown.is_cancelled()
-                && work.binding.schedule.retries.contains(&effect.sequence)
+            // Only Arm consumes an authorized retry. Recording this observation
+            // as another pause during shutdown would require a second Resume.
+            if work.binding.schedule.retries.contains(&effect.sequence)
                 && effect.state == EffectState::SentUnproved
                 && effect.reason.as_deref() == Some(refusal::EXEC_RETRY_READY)
                 && matches!(
@@ -629,7 +658,7 @@ impl Execution {
                 return Ok(None);
             }
         }
-        Ok(Some(retries))
+        Ok((!shutdown.is_cancelled()).then_some(retries))
     }
 
     async fn run_effect(
