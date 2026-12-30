@@ -182,6 +182,7 @@ pub(crate) enum TransferError {
     CatalogAccountRefused {
         reason: &'static str,
         wait: Option<Duration>,
+        retry_round: bool,
     },
     /// The media request was refused with 401 or 403.
     CatalogFileAuthRefused,
@@ -290,7 +291,11 @@ fn catalog_response_refusal(
         .get(header::RETRY_AFTER)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| parse_retry_after(value, now));
-    Some(TransferError::CatalogAccountRefused { reason, wait })
+    Some(TransferError::CatalogAccountRefused {
+        reason,
+        wait: wait.map(|delay| delay.min(super::catalog_links::MAX_ACCOUNT_COOLDOWN)),
+        retry_round: true,
+    })
 }
 
 fn judge_response_at(

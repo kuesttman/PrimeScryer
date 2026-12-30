@@ -20,6 +20,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
@@ -129,6 +130,8 @@ pub(crate) enum LinkOutcome {
     AccountRefused {
         reason: &'static str,
         wait: Option<Duration>,
+        /// The job can start another round after exhausting its current accounts.
+        retry_round: bool,
     },
     /// The account settings changed. Select again without charging a retry.
     AccountChanged,

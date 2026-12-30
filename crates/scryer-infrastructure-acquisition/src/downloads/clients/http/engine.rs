@@ -1325,8 +1325,12 @@ impl HttpEngine {
                     if !cancel.is_cancelled() {
                         let round = inner.catalog_rounds.entry(id.clone()).or_default();
                         match &result {
-                            Err(TransferError::CatalogAccountRefused { reason, wait }) => {
-                                permit.refuse(*reason, *wait, round);
+                            Err(TransferError::CatalogAccountRefused {
+                                reason,
+                                wait,
+                                retry_round,
+                            }) => {
+                                permit.refuse(*reason, *wait, *retry_round, round);
                             }
                             Err(TransferError::CatalogFileAuthRefused) => {
                                 permit.skip_refused_file(round);
@@ -1791,8 +1795,16 @@ impl HttpEngine {
             }
             match outcome {
                 LinkOutcome::Ready(link) => return Ok(link),
-                LinkOutcome::AccountRefused { reason, wait } => {
-                    return Err(TransferError::CatalogAccountRefused { reason, wait });
+                LinkOutcome::AccountRefused {
+                    reason,
+                    wait,
+                    retry_round,
+                } => {
+                    return Err(TransferError::CatalogAccountRefused {
+                        reason,
+                        wait,
+                        retry_round,
+                    });
                 }
                 LinkOutcome::AccountChanged => return Err(TransferError::CatalogAccountChanged),
                 LinkOutcome::Refused { reason, message } => {
