@@ -40,6 +40,15 @@ impl Store {
         })
     }
 
+    pub fn has_auth_key(&self) -> Result<bool> {
+        let data = self.data.lock().map_err(|_| Error::InvalidSession)?;
+        let dc = data
+            .dc_options
+            .get(&data.home_dc)
+            .ok_or(Error::InvalidSession)?;
+        Ok(dc.auth_key.is_some())
+    }
+
     pub fn export(&self) -> Result<Secret<Vec<u8>>> {
         let data = self.data.lock().map_err(|_| Error::InvalidSession)?;
         let key = data

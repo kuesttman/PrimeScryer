@@ -17,6 +17,7 @@ mod recycle_bin;
 mod request_rules;
 mod rules;
 mod subtitle;
+mod telegram;
 mod titles;
 mod toast_history;
 
@@ -65,6 +66,7 @@ pub struct MutationRoot(
     scryer_interface_settings::TranscodeExecutorMutations,
     lists::ListMutations,
     catalog_sources::CatalogSourceMutations,
+    telegram::TelegramMutations,
     drive_connections::DriveConnectionMutations,
     overlays::OverlayMutations,
     quality_profiles::QualityProfileMutations,

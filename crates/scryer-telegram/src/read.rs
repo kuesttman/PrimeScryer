@@ -69,6 +69,8 @@ pub struct ChannelPage {
     pub channels: Vec<Channel>,
     /// Follow this even when the filtered page is empty.
     pub next: Option<Cursor>,
+    /// Telegram reported more dialogs but traversal cannot continue safely.
+    pub truncated: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -99,11 +101,11 @@ impl Telegram {
             hash: 0,
         };
         let response = bounded(cancel, self.authorized()?.dialogs(request)).await?;
-        let (dialogs, chats, users, messages, more) = match response {
-            Dialogs::Dialogs(d) => (d.dialogs, d.chats, d.users, d.messages, false),
+        let (dialogs, chats, users, messages, total) = match response {
+            Dialogs::Dialogs(d) => (d.dialogs, d.chats, d.users, d.messages, None),
             Dialogs::Slice(d) => {
-                let more = !d.dialogs.is_empty() && d.count > d.dialogs.len() as i32;
-                (d.dialogs, d.chats, d.users, d.messages, more)
+                let count = usize::try_from(d.count).map_err(|_| Error::InvalidResponse)?;
+                (d.dialogs, d.chats, d.users, d.messages, Some(count))
             }
             Dialogs::NotModified(_) => return Err(Error::InvalidResponse),
         };
@@ -112,7 +114,7 @@ impl Telegram {
             // Folder summaries can refer to an actual dialog already on a page.
             Dialog::Folder(_) | Dialog::Community(_) => None,
         });
-        project(entries, chats, users, messages, more, after)
+        project(entries, chats, users, messages, total, after)
     }
 
     pub async fn media_counts(
@@ -219,7 +221,7 @@ pub(crate) fn project(
     chats: Vec<Chat>,
     users: Vec<User>,
     messages: Vec<Message>,
-    more: bool,
+    total: Option<usize>,
     after: Option<&Cursor>,
 ) -> Result<ChannelPage> {
     let mut chats: HashMap<_, _> = chats
@@ -289,6 +291,8 @@ pub(crate) fn project(
         });
     }
 
+    // The slice count covers all dialogs, including filtered private peers.
+    let more = total.is_some_and(|count| visited.len() < count);
     drop(visited);
     let next = if let Some(peer) = last
         && more
@@ -314,5 +318,9 @@ pub(crate) fn project(
     } else {
         None
     };
-    Ok(ChannelPage { channels, next })
+    Ok(ChannelPage {
+        channels,
+        truncated: more && next.is_none(),
+        next,
+    })
 }

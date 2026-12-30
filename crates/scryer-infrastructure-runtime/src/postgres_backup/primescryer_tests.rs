@@ -1603,3 +1603,32 @@ async fn assert_sqlite_intake_restore(
     assert_eq!(paused_due, 0);
     target.close().await;
 }
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_restore_clears_telegram_session_and_credentials() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let scratch = Scratch::create("postgres_telegram_restore")
+            .await
+            .expect("SCRYER_TEST_POSTGRES_URL is required");
+        let pool = scratch.pool();
+        sqlx::raw_sql(sqlite_side::TELEGRAM_FIXTURE)
+            .execute(pool)
+            .await
+            .unwrap();
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+        assert!(!counts.contains_key("ps_telegram_account"));
+        assert_eq!(counts.get("ps_telegram_channels"), Some(&1));
+
+        restore_parts(pool, &counts, &staging).await.unwrap();
+        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_telegram_account")
+            .fetch_one(pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining, 0);
+        scratch.finish().await;
+    })
+    .await
+    .expect("PostgreSQL Telegram backup and restore complete");
+}

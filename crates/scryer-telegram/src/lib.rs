@@ -63,6 +63,8 @@ pub struct Telegram {
     state: LoginState,
     // Idle can also mean the first request is in flight or its response was lost.
     login_started: bool,
+    login_account_id: Option<i64>,
+    pending_revocation: Option<Secret<Vec<u8>>>,
     qr_retry_at: Option<Instant>,
 }
 
@@ -90,6 +92,8 @@ impl Telegram {
             updates: None,
             state: LoginState::Authorized,
             login_started: false,
+            login_account_id: None,
+            pending_revocation: None,
             qr_retry_at: None,
         })
     }
@@ -100,12 +104,29 @@ impl Telegram {
             updates: Some(updates),
             state,
             login_started: false,
+            login_account_id: None,
+            pending_revocation: None,
             qr_retry_at: None,
         }
     }
 
     pub fn state(&self) -> &LoginState {
         &self.state
+    }
+
+    /// Stable owner returned in the authorization, independent of the public handle.
+    pub fn login_account_id(&self) -> Option<i64> {
+        self.login_account_id
+    }
+
+    /// Keep the key of an unconfirmed cancellation solely for a logout retry.
+    pub fn take_pending_revocation(&mut self) -> Option<Secret<Vec<u8>>> {
+        self.pending_revocation.take()
+    }
+
+    /// Only the public handle. Never expose the profile or the phone number.
+    pub async fn public_name(&mut self, cancel: &CancellationToken) -> Result<Option<String>> {
+        bounded(cancel, self.authorized()?.public_name()).await
     }
 
     /// Seal these bytes before persisting them.
@@ -137,12 +158,18 @@ impl Telegram {
             _ => {
                 // Cleanup must outlive the login's cancellation token and deadline.
                 let rpc = self.rpc.as_deref_mut().ok_or(Error::InvalidState)?;
-                matches!(
-                    timeout(Duration::from_secs(5), revoke(rpc)).await,
-                    Ok(Ok(()))
-                )
+                // A failed first connection may not even have created a key.
+                // Do not open a new connection just to log that one out.
+                matches!(rpc.store().has_auth_key(), Ok(false))
+                    || matches!(
+                        timeout(Duration::from_secs(5), revoke(rpc)).await,
+                        Ok(Ok(()))
+                    )
             }
         };
+        if !confirmed {
+            self.pending_revocation = self.rpc.as_ref().and_then(|rpc| rpc.store().export().ok());
+        }
         self.state = LoginState::Cancelled;
         self.updates = None;
         self.rpc = None;
@@ -282,7 +309,7 @@ impl Telegram {
             return Err(Error::InvalidState);
         }
         let rpc = self.rpc.as_mut().ok_or(Error::InvalidState)?;
-        let result = bounded(cancel, rpc.auth(Action::Password(value.expose()))).await;
+        let result = bounded(cancel, rpc.auth(Action::Password(value.expose(), cancel))).await;
         self.transition(result, None).await
     }
 
@@ -320,7 +347,8 @@ impl Telegram {
                 phone: phone.ok_or(Error::InvalidResponse)?,
                 hash,
             },
-            Ok(Outcome::Authorized) => {
+            Ok(Outcome::Authorized(id)) => {
+                self.login_account_id = Some(id);
                 self.updates = None;
                 LoginState::Authorized
             }

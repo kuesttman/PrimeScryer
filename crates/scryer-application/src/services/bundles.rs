@@ -339,6 +339,7 @@ pub struct AppServices {
     pub(crate) lists: AppListServices,
     /// PrimeScryer catalog sources; none when the assembly has no store.
     pub(crate) catalog_sources: Option<Arc<crate::catalog_sources::runtime::CatalogSourcesRuntime>>,
+    pub(crate) telegram: Option<Arc<crate::telegram::TelegramService>>,
     pub(crate) drive_connections: Option<Arc<crate::drive_connections::DriveConnections>>,
     pub(crate) poster_overlays: Option<crate::overlays::AppPosterOverlayServices>,
 }
@@ -583,6 +584,7 @@ impl AppServices {
             notifications: AppNotificationServices::Disabled,
             lists: AppListServices::disabled(),
             catalog_sources: None,
+            telegram: None,
             drive_connections: None,
             poster_overlays: None,
         }

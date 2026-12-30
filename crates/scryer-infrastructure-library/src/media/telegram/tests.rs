@@ -1,0 +1,822 @@
+//! Exercise the real cipher and repositories with no Telegram network or timers.
+use crate::drive_connections::KeyedDriveSecretCipher;
+use crate::encryption::EncryptionKey;
+use crate::media::catalog_sources::tests::Harness;
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use scryer_application::LibraryRepository;
+use scryer_application::drive_connections::SecretText;
+use scryer_application::telegram::*;
+use std::sync::{
+    Arc, RwLock,
+    atomic::{AtomicBool, Ordering},
+};
+use tokio::sync::{Notify, watch};
+use tokio_util::sync::CancellationToken;
+
+struct Clock(watch::Sender<DateTime<Utc>>);
+
+#[async_trait]
+impl TelegramClock for Clock {
+    fn now(&self) -> DateTime<Utc> {
+        *self.0.borrow()
+    }
+
+    async fn until(&self, end: DateTime<Utc>) {
+        self.0
+            .subscribe()
+            .wait_for(|now| *now >= end)
+            .await
+            .unwrap();
+    }
+}
+
+#[derive(Default)]
+struct Script {
+    scan: Notify,
+    shorter: AtomicBool,
+    restored: AtomicBool,
+    offline: AtomicBool,
+    flood_login: AtomicBool,
+    unconfirmed: AtomicBool,
+    other_account: AtomicBool,
+    panic_login: AtomicBool,
+    panic_page: AtomicBool,
+    entered_page: Notify,
+    peer_after_failure: AtomicBool,
+    timeouts: AtomicBool,
+    recover_third: AtomicBool,
+    attempted: std::sync::Mutex<Vec<i64>>,
+    truncated: AtomicBool,
+    count_error: std::sync::Mutex<Option<&'static str>>,
+    sample_error: std::sync::Mutex<Option<&'static str>>,
+}
+
+struct Fake(Arc<Script>, i64, bool);
+
+struct Factory(Arc<Script>);
+
+impl Gateway for Factory {
+    fn open(&self, _: i32, _: SecretText, session: Option<SecretText>) -> Remote<Box<dyn Client>> {
+        if let Some(value) = session {
+            assert_eq!(value.expose(), "fixture-session");
+            self.0.restored.store(true, Ordering::SeqCst);
+        }
+        Ok(Box::new(Fake(self.0.clone(), 0, false)))
+    }
+}
+
+#[async_trait]
+impl Client for Fake {
+    async fn login(&mut self, step: Step, _: &CancellationToken) -> Remote<Challenge> {
+        if self.0.flood_login.load(Ordering::SeqCst) {
+            return Err(Failure::flood(u32::MAX));
+        }
+        if self.0.offline.load(Ordering::SeqCst) {
+            return Err(Failure::new(refusal::UNAVAILABLE));
+        }
+        assert!(!self.0.panic_login.load(Ordering::SeqCst));
+        let id = if self.0.other_account.load(Ordering::SeqCst) {
+            18
+        } else {
+            17
+        };
+        Ok(match step {
+            Step::Qr => Challenge::Qr(SecretText::new("fixture-url"), 2_000_000_000),
+            Step::Advance => {
+                self.0.scan.notified().await;
+                Challenge::Authorized(id)
+            }
+            Step::Phone(_) => Challenge::Code,
+            Step::Code(_) => Challenge::Password,
+            Step::Password(value) if value.expose() == "correct" => Challenge::Authorized(id),
+            Step::Password(_) => return Err(Failure::new(refusal::INVALID_PASSWORD)),
+        })
+    }
+
+    fn session(&mut self) -> Remote<SecretText> {
+        if self.0.offline.load(Ordering::SeqCst) {
+            return Err(Failure::new(refusal::INVALID_STATE));
+        }
+        Ok(SecretText::new("fixture-session"))
+    }
+
+    async fn close(&mut self) -> Remote<()> {
+        if self.0.unconfirmed.load(Ordering::SeqCst) {
+            return Err(Failure::new(refusal::LOGOUT_UNCONFIRMED));
+        }
+        Ok(())
+    }
+
+    async fn public_name(&mut self, _: &CancellationToken) -> Remote<Option<String>> {
+        Ok(Some("fixture".into()))
+    }
+
+    async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page> {
+        if self.0.panic_page.load(Ordering::SeqCst) {
+            self.0.entered_page.notify_one();
+            cancel.cancelled().await;
+            panic!("synthetic failure during discovery cancellation");
+        }
+        let timeouts = self.0.timeouts.load(Ordering::SeqCst);
+        if !timeouts && self.1 == 1 && !self.2 {
+            self.2 = true;
+            return Err(Failure::flood(60));
+        }
+        self.1 += 1;
+        let peer = |id| Peer {
+            id,
+            name: format!("Filmes 1080p dublado {id}"),
+            username: None,
+            description: None,
+            kind: suggest::ChannelKind::Channel,
+            restricted: false,
+            last_message_at: None,
+        };
+        if timeouts {
+            let ids = if self.1 == 1 { 1..=2 } else { 3..=7 };
+            return Ok(Page {
+                truncated: false,
+                more: self.1 == 1,
+                channels: ids.map(peer).collect(),
+            });
+        }
+        let mut channels = vec![peer(self.1)];
+        if self.0.peer_after_failure.load(Ordering::SeqCst) {
+            channels.push(peer(2));
+        }
+        Ok(Page {
+            truncated: self.0.truncated.load(Ordering::SeqCst),
+            more: self.1 < 3 && !self.0.shorter.load(Ordering::SeqCst),
+            channels,
+        })
+    }
+
+    async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {
+        if self.0.timeouts.load(Ordering::SeqCst) {
+            self.0.attempted.lock().unwrap().push(id);
+            if id != 3 || !self.0.recover_third.load(Ordering::SeqCst) {
+                return Err(Failure::new(refusal::TIMEOUT));
+            }
+        }
+        if let Some(code) = self.0.count_error.lock().unwrap().take() {
+            return Err(Failure::new(code));
+        }
+        Ok(Counts {
+            videos: if id == 3 {
+                0
+            } else if self.0.sample_error.lock().unwrap().is_some() {
+                99
+            } else {
+                20
+            },
+            documents: 0,
+            inexact: false,
+        })
+    }
+
+    async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<String>> {
+        if let Some(code) = self.0.sample_error.lock().unwrap().take() {
+            return Err(Failure::new(code));
+        }
+        assert_ne!(id, 3, "a known empty dialog must not be sampled");
+        Ok(vec!["Example.2024.1080p.mkv".into()])
+    }
+}
+
+async fn login_and_wait(app: &Arc<TelegramService>, script: &Script) {
+    app.begin("owner", Some(SecretText::new("fixture-phone")))
+        .await
+        .unwrap();
+    app.submit("owner", Step::Code(SecretText::new("fixture-code")))
+        .await
+        .unwrap();
+    assert!(script.shorter.load(Ordering::SeqCst));
+    app.submit("owner", Step::Password(SecretText::new("correct")))
+        .await
+        .unwrap();
+    let mut progress = app.observe();
+    progress
+        .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
+        .await
+        .unwrap();
+}
+
+async fn consecutive_channel_timeouts(app: &Arc<TelegramService>, script: &Script) {
+    let mut progress = app.observe();
+    script.timeouts.store(true, Ordering::SeqCst);
+    for recover in [false, true] {
+        script.recover_third.store(recover, Ordering::SeqCst);
+        script.attempted.lock().unwrap().clear();
+        app.refresh().await.unwrap();
+        progress.wait_for(|p| !p.running).await.unwrap();
+        assert_eq!(progress.borrow().error, Some(refusal::TIMEOUT));
+        let expected = if recover { 6 } else { 3 };
+        assert_eq!(
+            *script.attempted.lock().unwrap(),
+            (1..=expected).collect::<Vec<i64>>()
+        );
+        let rows = app.list(Filter::default()).await.unwrap();
+        assert_eq!(rows.len(), 3);
+        assert!(rows.iter().all(|c| c.present));
+        assert_eq!(rows[0].videos, Some(20));
+    }
+    script.timeouts.store(false, Ordering::SeqCst);
+}
+
+async fn scenario(h: &Harness) {
+    let script = Arc::new(Script::default());
+    let clock = Arc::new(Clock(
+        watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+    ));
+    let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+        EncryptionKey::generate(),
+    )))));
+    let build = || {
+        Arc::new(TelegramService::new(
+            Arc::new(super::Store::new(h.datastore.clone())),
+            cipher.clone(),
+            Arc::new(Factory(script.clone())),
+            clock.clone(),
+        ))
+    };
+    let app = build();
+    app.configure(123, SecretText::new("a".repeat(32)))
+        .await
+        .unwrap();
+    script.offline.store(true, Ordering::SeqCst);
+    script.unconfirmed.store(true, Ordering::SeqCst);
+    assert_eq!(
+        app.begin("owner", None)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::UNAVAILABLE)
+    );
+    let state = app.connection().await.unwrap();
+    assert_eq!(state.last_error.as_deref(), Some(refusal::UNAVAILABLE));
+    assert!(!state.revocation_pending);
+    script.offline.store(false, Ordering::SeqCst);
+    script.unconfirmed.store(false, Ordering::SeqCst);
+    let mut progress = app.observe();
+    let (first, second) = tokio::join!(app.begin("a", None), app.begin("b", None));
+    let (winner, refused) = match (first, second) {
+        (Ok(()), Err(error)) => ("a", error),
+        (Err(error), Ok(())) => ("b", error),
+        _ => panic!("exactly one pending login must be admitted"),
+    };
+    assert_eq!(refused.validation_reason(), Some(refusal::BUSY));
+    app.cancel_login(winner).await.unwrap();
+    app.begin("owner", None).await.unwrap();
+    assert_eq!(app.login("owner").qr_url.unwrap().expose(), "fixture-url");
+    assert!(app.login("other").qr_url.is_none());
+    assert_eq!(
+        app.begin("other", None)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::BUSY)
+    );
+    assert_eq!(
+        app.cancel_login("other")
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::INVALID_STATE)
+    );
+    app.cancel_login("owner").await.unwrap();
+    assert!(app.login("owner").qr_url.is_none());
+    app.begin("owner", None).await.unwrap();
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::minutes(10));
+    progress
+        .wait_for(|p| p.error == Some(refusal::LOGIN_EXPIRED))
+        .await
+        .unwrap();
+    app.begin("owner", None).await.unwrap();
+    script.scan.notify_one();
+    progress
+        .wait_for(|p| p.wait_until.is_some() && p.pages == 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        app.refresh().await.unwrap_err().validation_reason(),
+        Some(refusal::BUSY)
+    );
+    assert_eq!(app.list(Filter::default()).await.unwrap().len(), 1);
+    assert_eq!(
+        app.connection().await.unwrap().public_name.as_deref(),
+        Some("fixture")
+    );
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    progress
+        .wait_for(|p| !p.running && p.pages == 3)
+        .await
+        .unwrap();
+    let rows = app
+        .list(Filter {
+            include_reasons: true,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|c| !c.reasons.is_empty()));
+    assert_eq!(
+        app.connection().await.unwrap().public_name.as_deref(),
+        Some("fixture")
+    );
+    assert!(rows.iter().all(|r| !r.enabled));
+    assert_eq!(rows[0].level, "SUGGESTED");
+    assert_eq!(rows[1].level, "SUGGESTED");
+    assert_eq!(rows[2].level, "MAYBE");
+    assert_eq!(app.enable_suggested(vec![1, 3]).await.unwrap(), 1);
+    let rows = app.list(Filter::default()).await.unwrap();
+    assert!(rows[0].enabled && !rows[1].enabled && !rows[2].enabled);
+    app.destination(1, Some("movie_default_library".into()))
+        .await
+        .unwrap();
+    let filtered = app
+        .list(Filter {
+            enabled: Some(false),
+            kind: Some("CHANNEL".into()),
+            level: None,
+            search: Some("FILMES".into()),
+            offset: Some(1),
+            limit: Some(1),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(filtered.len(), 1);
+    assert_eq!(filtered[0].id, 3);
+    let suggested = app
+        .list(Filter {
+            level: Some("SUGGESTED".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(suggested.len(), 2);
+    assert!(filtered[0].reasons.is_empty());
+    assert!(
+        app.list(Filter {
+            search: Some("%".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap()
+        .is_empty()
+    );
+    let stored = h
+        .rows(
+            "SELECT api_encrypted, session_encrypted FROM ps_telegram_account",
+            &[],
+        )
+        .await;
+    assert!(
+        !stored[0]
+            .text("api_encrypted")
+            .unwrap()
+            .contains(&"a".repeat(32))
+    );
+    assert!(
+        !stored[0]
+            .text("session_encrypted")
+            .unwrap()
+            .contains("fixture-session")
+    );
+    let app = build();
+    assert!(app.connection().await.unwrap().connected);
+    assert!(!app.observe().borrow().running);
+    assert!(!script.restored.load(Ordering::SeqCst));
+    app.refresh().await.unwrap();
+    let mut progress = app.observe();
+    progress.wait_for(|p| p.wait_until.is_some()).await.unwrap();
+    assert!(script.restored.load(Ordering::SeqCst));
+    app.cancel_discovery().await.unwrap();
+    assert_eq!(
+        app.list(Filter::default())
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.present)
+            .count(),
+        3
+    );
+    script.shorter.store(true, Ordering::SeqCst);
+    let deadline = progress.borrow().wait_until.unwrap();
+    let app = build();
+    assert_eq!(
+        app.discovery_progress(true).await.unwrap().wait_until,
+        Some(deadline)
+    );
+    let without_wait = app.discovery_progress(false).await.unwrap();
+    assert_eq!(without_wait.wait_until, None);
+    let mut progress = app.observe();
+    app.refresh().await.unwrap();
+    assert_eq!(progress.borrow().wait_until, Some(deadline));
+    assert_eq!(progress.borrow().pages, 0);
+    app.cancel_discovery().await.unwrap();
+    script.truncated.store(true, Ordering::SeqCst);
+    app.refresh().await.unwrap();
+    // A manual refresh must still respect the previous flood deadline.
+    assert!(progress.borrow().wait_until.is_some());
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    progress.wait_for(|p| !p.running).await.unwrap();
+    assert_eq!(progress.borrow().error, Some(refusal::TRUNCATED));
+    let rows = app.list(Filter::default()).await.unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(rows.iter().all(|c| c.present));
+    script.truncated.store(false, Ordering::SeqCst);
+    consecutive_channel_timeouts(&app, &script).await;
+    for code in [refusal::INVALID_SESSION, refusal::UNAVAILABLE] {
+        *script.count_error.lock().unwrap() = Some(code);
+        app.refresh().await.unwrap();
+        progress
+            .wait_for(|p| !p.running && p.error == Some(code))
+            .await
+            .unwrap();
+        assert!(
+            app.list(Filter::default())
+                .await
+                .unwrap()
+                .iter()
+                .all(|c| c.present)
+        );
+    }
+    script.peer_after_failure.store(true, Ordering::SeqCst);
+    let evidence =
+        "SELECT reasons, score FROM ps_telegram_channels WHERE account_id = 17 AND id = 1";
+    let before = h.rows(evidence, &[]).await;
+    for (counts, sample) in [
+        (Some(refusal::TIMEOUT), None),
+        (Some(refusal::INVALID_RESPONSE), None),
+        (None, Some(refusal::TIMEOUT)),
+        (None, Some(refusal::REJECTED)),
+    ] {
+        *script.count_error.lock().unwrap() = counts;
+        *script.sample_error.lock().unwrap() = sample;
+        app.refresh().await.unwrap();
+        progress
+            .wait_for(|p| !p.running && p.pages == 1)
+            .await
+            .unwrap();
+        assert_eq!(progress.borrow().error, None);
+        let rows = app.list(Filter::default()).await.unwrap();
+        assert_eq!((rows[0].videos, rows[0].documents), (Some(20), Some(0)));
+        assert!(rows[0].present && rows[0].enabled);
+        assert_eq!(rows[0].level, "SUGGESTED");
+        let after = h.rows(evidence, &[]).await;
+        assert_eq!(
+            after[0].text("reasons").unwrap(),
+            before[0].text("reasons").unwrap()
+        );
+        assert_eq!(
+            after[0].i64("score").unwrap(),
+            before[0].i64("score").unwrap()
+        );
+        assert_eq!(progress.borrow().processed, 2);
+        assert!(rows[1].present && rows[1].videos == Some(20));
+    }
+    script.peer_after_failure.store(false, Ordering::SeqCst);
+    app.refresh().await.unwrap();
+    progress
+        .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
+        .await
+        .unwrap();
+    let rows = app.list(Filter::default()).await.unwrap();
+    assert!(rows[0].enabled && rows[0].present && !rows[1].present);
+    assert_eq!(rows[0].library_id.as_deref(), Some("movie_default_library"));
+    assert_eq!(app.enable_suggested(vec![2]).await.unwrap(), 0);
+    let counts = app
+        .counts(Some("CHANNEL".into()), Some("@FILMES".into()))
+        .await
+        .unwrap();
+    assert_eq!(
+        (counts.total, counts.suggested, counts.maybe, counts.none),
+        (3, 2, 1, 0)
+    );
+    assert_eq!((counts.enabled, counts.absent), (1, 2));
+    for search in ["%", "_", "!"] {
+        assert_eq!(
+            app.counts(None, Some(search.into())).await.unwrap().total,
+            0
+        );
+    }
+    assert_eq!(
+        app.counts(Some("GROUP".into()), None).await.unwrap().total,
+        0
+    );
+    app.enable(1, false).await.unwrap();
+    app.destination(1, None).await.unwrap();
+    app.logout(false).await.unwrap();
+    assert!(!app.connection().await.unwrap().connected);
+    app.begin("owner", Some(SecretText::new("fixture-phone")))
+        .await
+        .unwrap();
+    app.submit("owner", Step::Code(SecretText::new("fixture-code")))
+        .await
+        .unwrap();
+    let err = app
+        .submit("owner", Step::Password(SecretText::new("wrong")))
+        .await
+        .unwrap_err();
+    assert_eq!(err.validation_reason(), Some(refusal::INVALID_PASSWORD));
+    assert!(!err.to_string().contains("wrong"));
+    app.submit("owner", Step::Password(SecretText::new("correct")))
+        .await
+        .unwrap();
+    progress
+        .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
+        .await
+        .unwrap();
+    app.enable(1, true).await.unwrap();
+    app.destination(1, Some("movie_default_library".into()))
+        .await
+        .unwrap();
+    for (alternate, restore) in [
+        (false, false),
+        (true, false),
+        (false, false),
+        (true, true),
+        (false, false),
+    ] {
+        app.logout(false).await.unwrap();
+        if restore {
+            // Portable backups keep the inventory but omit account credentials.
+            h.exec("DELETE FROM ps_telegram_account", vec![]).await;
+            assert_eq!(app.connection().await.unwrap().revision, 0);
+            app.configure(123, SecretText::new("a".repeat(32)))
+                .await
+                .unwrap();
+        }
+        script.other_account.store(alternate, Ordering::SeqCst);
+        login_and_wait(&app, &script).await;
+        let rows = app.list(Filter::default()).await.unwrap();
+        if alternate {
+            assert_eq!(
+                h.count(
+                    "SELECT COUNT(*) AS n FROM ps_telegram_channels
+                     WHERE account_id = 17 AND id = 1 AND resume_enabled = 1",
+                    &[]
+                )
+                .await,
+                1
+            );
+            assert_eq!(rows.len(), 1);
+            assert!(!rows[0].enabled && rows[0].library_id.is_none());
+            assert_eq!(app.counts(None, None).await.unwrap().total, 1);
+            assert!(
+                app.destination(2, Some("movie_default_library".into()))
+                    .await
+                    .is_err()
+            );
+            assert_eq!(
+                h.count(
+                    "SELECT COUNT(*) AS n FROM ps_telegram_channels
+                WHERE account_id = 17 AND present = 0 AND enabled = 0",
+                    &[]
+                )
+                .await,
+                3
+            );
+        } else {
+            assert_eq!(rows.len(), 3);
+            assert_eq!(rows[0].library_id.as_deref(), Some("movie_default_library"));
+            assert!(rows[0].enabled);
+        }
+    }
+    app.enable(1, false).await.unwrap();
+    let libraries = crate::media::libraries::store::LibraryStore::new(h.datastore.clone());
+    let mut library = libraries
+        .get_by_id("movie_default_library")
+        .await
+        .unwrap()
+        .unwrap();
+    library.id = "telegram-target".into();
+    library.name = "Telegram target".into();
+    library.slug = "telegram-target".into();
+    library.is_default = false;
+    library.roots.clear();
+    libraries.create(library, Vec::new()).await.unwrap();
+    app.destination(1, Some("telegram-target".into()))
+        .await
+        .unwrap();
+    app.destination(2, Some("movie_default_library".into()))
+        .await
+        .unwrap();
+    assert!(libraries.delete_library("telegram-target").await.unwrap());
+    let rows = app.list(Filter::default()).await.unwrap();
+    assert!(rows[0].library_id.is_none());
+    assert_eq!(rows[1].library_id.as_deref(), Some("movie_default_library"));
+    assert!(
+        app.destination(1, Some("telegram-target".into()))
+            .await
+            .is_err()
+    );
+
+    script.panic_page.store(true, Ordering::SeqCst);
+    app.refresh().await.unwrap();
+    script.entered_page.notified().await;
+    assert_eq!(
+        app.cancel_discovery()
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::UNAVAILABLE)
+    );
+    assert!(!progress.borrow().running);
+    assert_eq!(progress.borrow().error, Some(refusal::UNAVAILABLE));
+    script.panic_page.store(false, Ordering::SeqCst);
+    app.logout(false).await.unwrap();
+    script.panic_login.store(true, Ordering::SeqCst);
+    progress.mark_unchanged();
+    assert!(app.begin("owner", None).await.is_err());
+    progress.changed().await.unwrap();
+    assert_eq!(progress.borrow().error, Some(refusal::UNAVAILABLE));
+    script.panic_login.store(false, Ordering::SeqCst);
+    login_and_wait(&app, &script).await;
+    // Include departed dialogs in the cap. A rejected page must not update
+    // even the existing rows that appeared before its first new ID.
+    let store = super::Store::new(h.datastore.clone());
+    let mut existing = app.list(Filter::default()).await.unwrap()[0].clone();
+    h.exec(
+        "WITH RECURSIVE ids(n) AS (
+            SELECT 4 UNION ALL SELECT n + 1 FROM ids WHERE n < 10000
+         ) INSERT INTO ps_telegram_channels
+           (account_id, id, kind, name, sort_name, level, content, reasons, generation, seen_at)
+         SELECT 17, n, 'GROUP', 'Test', 'test', 'NONE', 'MIXED', '[]', 'seed', {} FROM ids",
+        vec![crate::queries::sql_runtime::SqlArg::Timestamp(clock.now())],
+    )
+    .await;
+    existing.name = "Changed".into();
+    let mut extra = existing.clone();
+    extra.id = 10_001;
+    let error = store
+        .save_page(1, "overflow", vec![existing, extra])
+        .await
+        .unwrap_err();
+    assert_eq!(error.validation_reason(), Some(refusal::CHANNEL_LIMIT));
+    assert_eq!(
+        h.count(
+            "SELECT COUNT(*) AS n FROM ps_telegram_channels WHERE generation = 'overflow'",
+            &[]
+        )
+        .await,
+        0
+    );
+    script.unconfirmed.store(true, Ordering::SeqCst);
+    assert_eq!(
+        app.logout(false).await.unwrap_err().validation_reason(),
+        Some(refusal::LOGOUT_UNCONFIRMED)
+    );
+    assert!(!app.connection().await.unwrap().connected);
+    let rows = app
+        .list(Filter {
+            search: Some("Filmes".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(!rows[0].enabled && rows[0].library_id.is_none());
+    let app = build();
+    assert!(app.connection().await.unwrap().revocation_pending);
+    assert!(app.refresh().await.is_err());
+    assert!(app.begin("owner", None).await.is_err());
+    assert!(
+        app.configure(42, SecretText::new("b".repeat(32)))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        h.count(
+            "SELECT COUNT(*) AS n FROM ps_telegram_account WHERE session_encrypted IS NOT NULL",
+            &[]
+        )
+        .await,
+        1
+    );
+    script.unconfirmed.store(false, Ordering::SeqCst);
+    script.restored.store(false, Ordering::SeqCst);
+    app.logout(false).await.unwrap();
+    assert!(script.restored.load(Ordering::SeqCst));
+    assert!(!app.connection().await.unwrap().revocation_pending);
+
+    app.begin("owner", None).await.unwrap();
+    script.unconfirmed.store(true, Ordering::SeqCst);
+    // Pause this caller until another operation has overwritten progress.
+    let cancellation = app.cancel_login("owner");
+    tokio::pin!(cancellation);
+    tokio::select! {
+        biased;
+        _ = &mut cancellation => panic!("login has not processed the cancellation yet"),
+        _ = std::future::ready(()) => {}
+    }
+    let mut latest = app.observe();
+    latest
+        .wait_for(|p| p.error == Some(refusal::LOGOUT_UNCONFIRMED))
+        .await
+        .unwrap();
+    assert!(app.connection().await.unwrap().revocation_pending);
+    app.logout(true).await.unwrap();
+    script.unconfirmed.store(false, Ordering::SeqCst);
+    app.begin("owner", None).await.unwrap();
+    app.cancel_login("owner").await.unwrap();
+    assert_eq!(latest.borrow().error, Some(refusal::CANCELLED));
+    assert_eq!(
+        cancellation.await.unwrap_err().validation_reason(),
+        Some(refusal::LOGOUT_UNCONFIRMED)
+    );
+    assert!(!app.connection().await.unwrap().revocation_pending);
+    assert_eq!(
+        h.count(
+            "SELECT COUNT(*) AS n FROM ps_telegram_account WHERE session_encrypted IS NOT NULL",
+            &[]
+        )
+        .await,
+        0
+    );
+
+    flood_wait_across_restarts(&build, &script, &clock).await;
+}
+
+async fn flood_wait_across_restarts(
+    build: &impl Fn() -> Arc<TelegramService>,
+    script: &Script,
+    clock: &Clock,
+) {
+    // A huge wait stays bounded, survives a restart and cannot be bypassed
+    // by rotating just the hash for the same application.
+    let app = build();
+    script.flood_login.store(true, Ordering::SeqCst);
+    let deadline = clock.now() + chrono::Duration::hours(24);
+    let err = app.begin("owner", None).await.unwrap_err();
+    assert_eq!(err.validation_reason(), Some(refusal::FLOOD_WAIT));
+    assert_eq!(app.observe().borrow().wait_until, Some(deadline));
+    script.flood_login.store(false, Ordering::SeqCst);
+    let app = build();
+    assert_eq!(
+        app.discovery_progress(true).await.unwrap().wait_until,
+        Some(deadline)
+    );
+    app.configure(123, SecretText::new("b".repeat(32)))
+        .await
+        .unwrap();
+    let app = build();
+    clock
+        .0
+        .send_modify(|at| *at = deadline - chrono::Duration::seconds(1));
+    let err = app.begin("owner", None).await.unwrap_err();
+    assert_eq!(err.validation_reason(), Some(refusal::FLOOD_WAIT));
+    clock.0.send_replace(deadline);
+    assert_eq!(app.discovery_progress(true).await.unwrap().wait_until, None);
+    assert_eq!(
+        build().discovery_progress(true).await.unwrap().wait_until,
+        None
+    );
+
+    script.flood_login.store(true, Ordering::SeqCst);
+    let err = app.begin("owner", None).await.unwrap_err();
+    assert_eq!(err.validation_reason(), Some(refusal::FLOOD_WAIT));
+    script.flood_login.store(false, Ordering::SeqCst);
+    app.configure(456, SecretText::new("b".repeat(32)))
+        .await
+        .unwrap();
+    assert!(app.observe().borrow().wait_until.is_none());
+    assert_eq!(
+        build().discovery_progress(true).await.unwrap().wait_until,
+        None
+    );
+    app.begin("owner", None).await.unwrap();
+    app.cancel_login("owner").await.unwrap();
+}
+
+#[tokio::test]
+async fn telegram_sqlite() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        scenario(&Harness::sqlite_with_catalog().await).await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn telegram_postgres() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::postgres_with_catalog("telegram")
+            .await
+            .expect("SCRYER_TEST_POSTGRES_URL is required");
+        scenario(&h).await;
+        h.finish().await;
+    })
+    .await
+    .unwrap();
+}

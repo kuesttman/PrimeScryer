@@ -26,6 +26,7 @@ mod duration;
 mod lists;
 mod missing_inventory;
 mod overlays;
+mod telegram;
 
 use scryer_interface_core as context;
 use scryer_interface_core::{
@@ -1078,6 +1079,7 @@ pub struct QueryRoot(
     IndexerErrorQueries,
     lists::ListQueries,
     catalog_sources::CatalogSourceQueries,
+    telegram::TelegramQueries,
     drive_connections::DriveConnectionQueries,
     overlays::OverlayQueries,
     duration::DurationSuspectQueries,

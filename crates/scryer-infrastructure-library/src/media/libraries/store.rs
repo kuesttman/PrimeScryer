@@ -342,9 +342,14 @@ impl LibraryRepository for LibraryStore {
                 let rows = tx
                     .execute(
                         "DELETE FROM libraries WHERE id = {}",
-                        &[SqlArg::Text(library_id)],
+                        &[SqlArg::Text(library_id.clone())],
                     )
                     .await?;
+                tx.execute(
+                    "UPDATE ps_telegram_channels SET library_id = NULL WHERE library_id = {}",
+                    &[SqlArg::Text(library_id)],
+                )
+                .await?;
                 crate::media::search::media_file_store::release::delete_removed_file_data_tx(
                     tx,
                     &release_files,
@@ -1068,6 +1073,12 @@ mod tests {
         )
         .await
         .expect("fresh migrations should apply");
+        scryer_infrastructure_datastore::ps_migrations::sqlite::run_ps_migrations(
+            &pool,
+            scryer_infrastructure_datastore::MigrationMode::Apply,
+        )
+        .await
+        .expect("fork migrations should apply");
         LibraryStore::new(StoreDatastore::Sqlite {
             pool,
             writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),

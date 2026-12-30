@@ -822,6 +822,11 @@ impl AppServicesBuilder {
         self.services.catalog_sources = Some(runtime);
         self
     }
+    pub fn with_telegram(mut self, service: Arc<crate::telegram::TelegramService>) -> Self {
+        self.services.telegram = Some(service);
+        self
+    }
+
     /// Not a required service: an assembly without it has no Drive screen.
     pub fn with_drive_connections(
         mut self,

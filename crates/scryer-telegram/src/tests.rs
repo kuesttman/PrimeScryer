@@ -22,6 +22,10 @@ struct Script {
 
 #[async_trait]
 impl Rpc for Script {
+    async fn public_name(&mut self) -> Result<Option<String>> {
+        Ok(Some("fixture".into()))
+    }
+
     fn store(&self) -> &Store {
         &self.store
     }
@@ -46,7 +50,7 @@ impl Rpc for Script {
                 assert_eq!((phone, hash, code), ("synthetic", "hash", "12345"));
                 "confirm"
             }
-            Action::Password(value) => {
+            Action::Password(value, _) => {
                 assert_eq!(value, "password");
                 "password"
             }
@@ -157,7 +161,7 @@ async fn qr_renews_before_expiry_then_migrates_on_scan_and_requires_password() {
             Ok(Outcome::Migrate(4, Secret::new(b"transfer".to_vec()))),
         ),
         ("import", Err(rpc_error(401, "SESSION_PASSWORD_NEEDED"))),
-        ("password", Ok(Outcome::Authorized)),
+        ("password", Ok(Outcome::Authorized(17))),
         ("logout", Ok(Outcome::LoggedOut)),
     ]);
     let cancel = CancellationToken::new();
@@ -183,6 +187,7 @@ async fn qr_renews_before_expiry_then_migrates_on_scan_and_requires_password() {
     assert!(matches!(client.state(), LoginState::Password));
     client.password(secret("password"), &cancel).await.unwrap();
     assert!(matches!(client.state(), LoginState::Authorized));
+    assert_eq!(client.login_account_id(), Some(17));
     client.logout(&cancel).await.unwrap();
     assert!(matches!(client.state(), LoginState::LoggedOut));
     assert!(matches!(client.export_session(), Err(Error::InvalidState)));
@@ -193,7 +198,7 @@ async fn expired_code_drops_the_challenge_and_allows_a_new_login() {
     let (mut client, _) = script([
         ("send", Ok(Outcome::Sent(secret("hash")))),
         ("confirm", Err(rpc_error(400, "PHONE_CODE_EXPIRED"))),
-        ("export", Ok(Outcome::Authorized)),
+        ("export", Ok(Outcome::Authorized(17))),
     ]);
     let cancel = CancellationToken::new();
     client
@@ -207,6 +212,7 @@ async fn expired_code_drops_the_challenge_and_allows_a_new_login() {
     assert!(matches!(client.state(), LoginState::Idle));
     client.start_qr(&cancel).await.unwrap();
     assert!(matches!(client.state(), LoginState::Authorized));
+    assert_eq!(client.login_account_id(), Some(17));
 }
 
 #[tokio::test(start_paused = true)]
@@ -236,7 +242,7 @@ async fn phone_code_and_password_can_be_retried_without_resending() {
         ("confirm", Err(rpc_error(400, "PHONE_CODE_INVALID"))),
         ("confirm", Err(rpc_error(401, "SESSION_PASSWORD_NEEDED"))),
         ("password", Err(rpc_error(400, "PASSWORD_HASH_INVALID"))),
-        ("password", Ok(Outcome::Authorized)),
+        ("password", Ok(Outcome::Authorized(17))),
     ]);
     let cancel = CancellationToken::new();
     assert_eq!(
@@ -263,6 +269,7 @@ async fn phone_code_and_password_can_be_retried_without_resending() {
     );
     client.password(secret("password"), &cancel).await.unwrap();
     assert!(matches!(client.state(), LoginState::Authorized));
+    assert_eq!(client.login_account_id(), Some(17));
 }
 
 #[tokio::test(start_paused = true)]
@@ -367,11 +374,12 @@ fn private_bot_and_self_peers_are_never_channels_even_with_colliding_ids() {
         vec![group_chat(7)],
         vec![tl::types::UserEmpty { id: 9 }.into()],
         vec![service_message(7)],
-        true,
+        Some(5),
         None,
     )
     .unwrap();
     assert_eq!(page.channels.len(), 1);
+    assert!(!page.truncated);
     assert_eq!(page.channels[0].id(), -7);
     assert_eq!(page.channels[0].kind, ChannelKind::Group);
     assert!(page.channels[0].restricted);
@@ -476,6 +484,34 @@ fn email_setup_does_not_issue_a_code_challenge() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn offline_login_without_a_key_needs_no_revocation() {
+    for action in ["send", "export"] {
+        let (mut client, _) = script([(action, Err(Error::Unavailable))]);
+        let cancel = CancellationToken::new();
+        let result = if action == "send" {
+            client.request_code(secret("synthetic"), &cancel).await
+        } else {
+            client.start_qr(&cancel).await
+        };
+        assert_eq!(result, Err(Error::Unavailable));
+        client.cancel().await.unwrap();
+        assert!(client.take_pending_revocation().is_none());
+        assert!(matches!(client.state(), LoginState::Cancelled));
+    }
+}
+
+async fn keyed_store() -> Store {
+    let store = Store::default();
+    let mut dc = store
+        .dc_option(store.home_dc_id().unwrap())
+        .unwrap()
+        .unwrap();
+    dc.auth_key = Some([42; 256]);
+    store.set_dc_option(&dc).await.unwrap();
+    store
+}
+
+#[tokio::test(start_paused = true)]
 async fn cancellation_during_auth_revokes_before_discarding_the_rpc() {
     for (action, state) in [
         ("export", LoginState::Idle),
@@ -492,6 +528,7 @@ async fn cancellation_during_auth_revokes_before_discarding_the_rpc() {
         let cancel = CancellationToken::new();
         let attempted = CancellationToken::new();
         let rpc = Script {
+            store: keyed_store().await,
             stall: Some((action, cancel.clone())),
             logout_attempted: attempted.clone(),
             steps: [("logout", Ok(Outcome::LoggedOut))].into(),
@@ -516,6 +553,7 @@ async fn cancellation_during_auth_revokes_before_discarding_the_rpc() {
 async fn login_timeout_also_revokes_even_on_the_first_request() {
     let attempted = CancellationToken::new();
     let rpc = Script {
+        store: keyed_store().await,
         stall: Some(("export", CancellationToken::new())),
         logout_attempted: attempted.clone(),
         steps: [("logout", Err(Error::InvalidSession))].into(),
@@ -534,7 +572,10 @@ async fn login_timeout_also_revokes_even_on_the_first_request() {
 
 #[tokio::test(start_paused = true)]
 async fn cancelled_login_reports_unconfirmed_logout_after_a_short_deadline() {
+    let store = keyed_store().await;
+    let expected = store.export().unwrap();
     let rpc = Script {
+        store,
         stall: Some(("logout", CancellationToken::new())),
         steps: [("export", qr())].into(),
         ..Default::default()
@@ -559,6 +600,9 @@ async fn cancelled_login_reports_unconfirmed_logout_after_a_short_deadline() {
     assert_eq!(start.elapsed(), Duration::from_secs(5));
     assert!(matches!(client.state(), LoginState::Cancelled));
     assert!(client.rpc.is_none());
+    assert!(matches!(client.export_session(), Err(Error::InvalidState)));
+    assert!(client.take_pending_revocation().unwrap().expose() == expected.expose());
+    assert!(client.take_pending_revocation().is_none());
 }
 
 #[tokio::test(start_paused = true)]
@@ -570,10 +614,16 @@ async fn manual_cancel_only_revokes_pending_logins_that_contacted_telegram() {
     cancelled.cancel();
     assert_eq!(untouched.start_qr(&cancelled).await, Err(Error::Cancelled));
     assert!(matches!(untouched.state(), LoginState::Cancelled));
-    let (mut client, _) = script([
-        ("send", Ok(Outcome::Sent(secret("hash")))),
-        ("logout", Err(Error::Unavailable)),
-    ]);
+    let rpc = Script {
+        store: keyed_store().await,
+        steps: [
+            ("send", Ok(Outcome::Sent(secret("hash")))),
+            ("logout", Err(Error::Unavailable)),
+        ]
+        .into(),
+        ..Default::default()
+    };
+    let (mut client, _) = scripted(rpc, LoginState::Idle);
     client
         .request_code(secret("synthetic"), &CancellationToken::new())
         .await
@@ -585,7 +635,7 @@ async fn manual_cancel_only_revokes_pending_logins_that_contacted_telegram() {
 #[tokio::test(start_paused = true)]
 async fn logout_retry_treats_invalid_session_as_success() {
     let (mut client, _) = script([
-        ("export", Ok(Outcome::Authorized)),
+        ("export", Ok(Outcome::Authorized(17))),
         ("logout", Err(Error::Timeout)),
         ("logout", Err(rpc_error(401, "AUTH_KEY_UNREGISTERED"))),
     ]);
@@ -603,7 +653,7 @@ async fn qr_flood_wait_blocks_even_a_queued_scan_until_the_deadline() {
     let (mut client, updates) = script([
         ("export", qr()),
         ("export", Err(flood)),
-        ("export", Ok(Outcome::Authorized)),
+        ("export", Ok(Outcome::Authorized(17))),
     ]);
     let cancel = CancellationToken::new();
     client.start_qr(&cancel).await.unwrap();
@@ -636,7 +686,7 @@ async fn qr_uses_short_renewal_for_clock_skew_only() {
                     expires_at,
                 }),
             ),
-            ("export", Ok(Outcome::Authorized)),
+            ("export", Ok(Outcome::Authorized(17))),
         ]);
         let cancel = CancellationToken::new();
         let start = Instant::now();
@@ -820,8 +870,12 @@ fn file_message(peer: i64, id: i32, name: &str) -> tl::enums::Message {
 }
 
 fn slice(ids: &[i64]) -> tl::enums::messages::Dialogs {
+    counted_slice(ids, 20_000)
+}
+
+fn counted_slice(ids: &[i64], count: i32) -> tl::enums::messages::Dialogs {
     tl::types::messages::DialogsSlice {
-        count: 20_000,
+        count,
         dialogs: ids
             .iter()
             .map(|&id| dialog(id, if id == 7 { 10 } else { 0 }))
@@ -861,6 +915,47 @@ async fn channels_keep_last_message_offsets_and_end_on_repeated_page() {
         .unwrap();
     assert!(last.channels.is_empty());
     assert!(last.next.is_none());
+    assert!(last.truncated);
+}
+
+#[tokio::test(start_paused = true)]
+async fn repeated_last_slice_uses_the_distinct_total_including_previous_pages() {
+    for (total, truncated) in [(3, false), (4, true)] {
+        let rpc = Script {
+            pages: [
+                (0, 0, 0, counted_slice(&[7, 8], 4)),
+                (8, 10, 123, counted_slice(&[8, 9], 4)),
+                (9, 10, 123, counted_slice(&[9], total)),
+            ]
+            .into(),
+            ..Default::default()
+        };
+        let (mut client, _) = scripted(rpc, LoginState::Authorized);
+        let cancel = CancellationToken::new();
+        let first = client.channels(None, &cancel).await.unwrap();
+        let second = client.channels(first.next.as_ref(), &cancel).await.unwrap();
+        assert_eq!(second.channels.len(), 1);
+        let last = client
+            .channels(second.next.as_ref(), &cancel)
+            .await
+            .unwrap();
+        assert!(last.channels.is_empty() && last.next.is_none());
+        assert_eq!(last.truncated, truncated);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn empty_slice_with_outstanding_dialogs_is_truncated() {
+    let rpc = Script {
+        pages: [(0, 0, 0, counted_slice(&[], 1))].into(),
+        ..Default::default()
+    };
+    let (mut client, _) = scripted(rpc, LoginState::Authorized);
+    let page = client
+        .channels(None, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert!(page.truncated && page.next.is_none());
 }
 
 #[tokio::test(start_paused = true)]
@@ -888,11 +983,18 @@ async fn channels_stop_on_no_new_dialog_even_when_the_cursor_changes() {
 
 #[tokio::test(start_paused = true)]
 async fn channels_stop_at_the_page_limit_even_when_every_page_is_new() {
+    for extra in [0, 1] {
+        check_page_limit(read::MAX_PAGES as i32 + extra).await;
+    }
+}
+
+async fn check_page_limit(total: i32) {
     let rpc = Script {
         pages: (1..=read::MAX_PAGES)
             .map(|n| {
                 let peer = n as i64 + 10;
-                (if n == 1 { 0 } else { peer - 1 }, 0, 0, slice(&[peer]))
+                let previous = if n == 1 { 0 } else { peer - 1 };
+                (previous, 0, 0, counted_slice(&[peer], total))
             })
             .collect(),
         ..Default::default()
@@ -903,6 +1005,10 @@ async fn channels_stop_at_the_page_limit_even_when_every_page_is_new() {
     for page in 1..=read::MAX_PAGES {
         let result = client.channels(cursor.as_ref(), &cancel).await.unwrap();
         assert_eq!(result.channels.len(), 1);
+        assert_eq!(
+            result.truncated,
+            page == read::MAX_PAGES && total > read::MAX_PAGES as i32
+        );
         cursor = result.next;
         assert_eq!(cursor.is_none(), page == read::MAX_PAGES);
     }
@@ -956,4 +1062,24 @@ async fn final_dialogs_page_supplies_the_peer_for_counts_and_both_searches() {
         files.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
         ["new.mkv", "video.mp4"]
     );
+}
+
+#[tokio::test]
+async fn cancellation_during_password_computation_prevents_the_send() {
+    let cancel = CancellationToken::new();
+    let stop = cancel.clone();
+    let result = tokio::time::timeout(
+        Duration::from_secs(30),
+        rpc::after_calculation(
+            &cancel,
+            move || {
+                stop.cancel();
+                Ok(())
+            },
+            |()| async { panic!("CheckPassword after cancellation") },
+        ),
+    )
+    .await
+    .unwrap();
+    assert!(matches!(result, Err(Error::Cancelled)));
 }
