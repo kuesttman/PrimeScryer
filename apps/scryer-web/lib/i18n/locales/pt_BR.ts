@@ -17405,6 +17405,7 @@ const pt_BR: LocaleDictionary = {
   "telegram.signIn": "Entrar no Telegram",
   "telegram.credentials": "Credenciais da API",
   "telegram.stored": "Credenciais guardadas",
+  "telegram.disconnected": "A conta do Telegram está desconectada.",
   "telegram.connected": "Conta conectada",
   "telegram.secure":
     "A sessão fica cifrada no servidor e nunca aparece na tela.",
@@ -17431,10 +17432,13 @@ const pt_BR: LocaleDictionary = {
   "telegram.verify": "Confirmar código",
   "telegram.expires": "Vence em {{time}}",
   "telegram.inventory": "Seus canais e grupos",
+  "telegram.suggestionAvailability":
+    "O total de sugestões pode incluir canais e grupos que saíram da conta. Só é possível ativar os que ainda fazem parte dela.",
   "telegram.privacy":
     "Só o que você ligar é monitorado. Conversas privadas não entram na lista.",
   "telegram.refresh": "Atualizar lista",
-  "telegram.progress": "Buscando canais e grupos · {{count}} processados",
+  "telegram.progress": "Buscando canais e grupos · {{amount}} processados",
+  "telegram.progress.one": "Buscando canais e grupos · {{amount}} processado",
   "telegram.wait": "O Telegram pediu uma pausa de {{time}}",
   "telegram.search": "Buscar canal ou grupo",
   "telegram.level": "Nível da sugestão",
@@ -17446,7 +17450,8 @@ const pt_BR: LocaleDictionary = {
   "telegram.maybe": "Talvez",
   "telegram.none": "Sem sugestão",
   "telegram.channel": "Canal",
-  "telegram.activate": "Ativar os {{count}} sugeridos",
+  "telegram.activate": "Ativar {{count}} sugeridos",
+  "telegram.activate.one": "Ativar {{count}} sugerido",
   "telegram.absent": "Saiu da conta",
   "telegram.restricted": "Encaminhamento restrito",
   "telegram.reason.content": "Termos de mídia",

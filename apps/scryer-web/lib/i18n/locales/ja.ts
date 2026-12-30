@@ -17228,6 +17228,7 @@ const ja: LocaleDictionary = {
   "telegram.signIn": "Telegram にサインイン",
   "telegram.credentials": "API 認証情報",
   "telegram.stored": "認証情報を保存しました",
+  "telegram.disconnected": "Telegram アカウントは切断されています。",
   "telegram.connected": "アカウント接続済み",
   "telegram.secure":
     "セッションはサーバー上で暗号化され、ここには表示されません。",
@@ -17254,10 +17255,14 @@ const ja: LocaleDictionary = {
   "telegram.verify": "コードを確認",
   "telegram.expires": "有効期限まで {{time}}",
   "telegram.inventory": "自分のチャンネルとグループ",
+  "telegram.suggestionAvailability":
+    "おすすめの件数には、アカウントから外れたチャットも含まれる場合があります。有効にできるのは現在アカウントにあるチャットのみです。",
   "telegram.privacy":
     "有効にしたチャットだけを監視します。個人チャットは対象外です。",
   "telegram.refresh": "一覧を更新",
-  "telegram.progress": "チャンネルとグループを検索中 · {{count}} 件処理済み",
+  "telegram.progress": "チャンネルとグループを検索中 · {{amount}} 件処理済み",
+  "telegram.progress.one":
+    "チャンネルとグループを検索中 · {{amount}} 件処理済み",
   "telegram.wait": "Telegram からの要求により {{time}} 一時停止します",
   "telegram.search": "チャンネルまたはグループを検索",
   "telegram.level": "おすすめ度",
@@ -17269,7 +17274,8 @@ const ja: LocaleDictionary = {
   "telegram.maybe": "候補",
   "telegram.none": "おすすめなし",
   "telegram.channel": "チャンネル",
-  "telegram.activate": "おすすめのチャットを有効にする（{{count}} 件）",
+  "telegram.activate": "おすすめのチャット {{count}} 件を有効にする",
+  "telegram.activate.one": "おすすめのチャット {{count}} 件を有効にする",
   "telegram.absent": "このアカウントでは参加していません",
   "telegram.restricted": "転送制限あり",
   "telegram.reason.content": "メディア関連のキーワード",

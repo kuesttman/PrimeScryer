@@ -17181,6 +17181,7 @@ const fi: LocaleDictionary = {
   "telegram.signIn": "Kirjaudu Telegramiin",
   "telegram.credentials": "API-tunnukset",
   "telegram.stored": "Tunnukset tallennettu",
+  "telegram.disconnected": "Telegram-tilin yhteys on katkaistu.",
   "telegram.connected": "Tili yhdistetty",
   "telegram.secure":
     "Istunto salataan palvelimella, eikä sitä koskaan näytetä tässä.",
@@ -17206,10 +17207,15 @@ const fi: LocaleDictionary = {
   "telegram.verify": "Vahvista koodi",
   "telegram.expires": "Voimassa vielä {{time}}",
   "telegram.inventory": "Kanavasi ja ryhmäsi",
+  "telegram.suggestionAvailability":
+    "Ehdotusten määrään voi sisältyä keskusteluja, joita ei enää ole tilillä. Vain tilillä olevat keskustelut voi ottaa käyttöön.",
   "telegram.privacy":
     "Vain käyttöön otettuja keskusteluja seurataan. Yksityiset keskustelut jätetään pois.",
   "telegram.refresh": "Päivitä luettelo",
-  "telegram.progress": "Haetaan kanavia ja ryhmiä · Käsitelty {{count}}",
+  "telegram.progress":
+    "Haetaan kanavia ja ryhmiä · {{amount}} keskustelua käsitelty",
+  "telegram.progress.one":
+    "Haetaan kanavia ja ryhmiä · {{amount}} keskustelu käsitelty",
   "telegram.wait": "Telegram pyysi taukoa, jonka kesto on {{time}}",
   "telegram.search": "Etsi kanavaa tai ryhmää",
   "telegram.level": "Suositustaso",
@@ -17221,7 +17227,8 @@ const fi: LocaleDictionary = {
   "telegram.maybe": "Ehkä",
   "telegram.none": "Ei suositusta",
   "telegram.channel": "Kanava",
-  "telegram.activate": "Ota suositellut keskustelut käyttöön ({{count}})",
+  "telegram.activate": "Ota käyttöön {{count}} suositeltua keskustelua",
+  "telegram.activate.one": "Ota käyttöön {{count}} suositeltu keskustelu",
   "telegram.absent": "Ei enää tällä tilillä",
   "telegram.restricted": "Edelleenlähetystä rajoitettu",
   "telegram.reason.content": "Mediaan liittyvät avainsanat",

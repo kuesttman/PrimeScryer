@@ -17262,6 +17262,7 @@ const hu: LocaleDictionary = {
   "telegram.signIn": "Bejelentkezés a Telegramba",
   "telegram.credentials": "API-hitelesítő adatok",
   "telegram.stored": "Hitelesítő adatok mentve",
+  "telegram.disconnected": "A Telegram-fiók nincs csatlakoztatva.",
   "telegram.connected": "Fiók csatlakoztatva",
   "telegram.secure":
     "A munkamenetet a szerver titkosítja, és itt soha nem jeleníti meg.",
@@ -17287,11 +17288,15 @@ const hu: LocaleDictionary = {
   "telegram.verify": "Kód megerősítése",
   "telegram.expires": "Lejáratig hátralévő idő {{time}}",
   "telegram.inventory": "Saját csatornák és csoportok",
+  "telegram.suggestionAvailability":
+    "A javaslatok számába azok a csevegések is beleszámíthatnak, amelyek már nincsenek a fiókban. Csak a fiókban lévő csevegések engedélyezhetők.",
   "telegram.privacy":
     "Csak az engedélyezett csevegéseket figyeljük. A privát beszélgetések kimaradnak.",
   "telegram.refresh": "Lista frissítése",
   "telegram.progress":
-    "Csatornák és csoportok keresése · {{count}} feldolgozva",
+    "Csatornák és csoportok keresése · {{amount}} csevegés feldolgozva",
+  "telegram.progress.one":
+    "Csatornák és csoportok keresése · {{amount}} csevegés feldolgozva",
   "telegram.wait": "A Telegram {{time}} hosszúságú szünetet kért",
   "telegram.search": "Csatorna vagy csoport keresése",
   "telegram.level": "Ajánlási szint",
@@ -17303,7 +17308,8 @@ const hu: LocaleDictionary = {
   "telegram.maybe": "Talán",
   "telegram.none": "Nincs javaslat",
   "telegram.channel": "Csatorna",
-  "telegram.activate": "Javasolt csevegések engedélyezése ({{count}})",
+  "telegram.activate": "{{count}} javasolt csevegés engedélyezése",
+  "telegram.activate.one": "{{count}} javasolt csevegés engedélyezése",
   "telegram.absent": "Már nem tartozik ehhez a fiókhoz",
   "telegram.restricted": "A továbbítás korlátozott",
   "telegram.reason.content": "Médiával kapcsolatos kulcsszavak",

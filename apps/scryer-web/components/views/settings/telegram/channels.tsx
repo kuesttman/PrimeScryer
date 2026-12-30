@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Search } from "lucide-react";
 import type { Client } from "@urql/core";
 import { Panel } from "@/components/common/panel";
@@ -24,6 +31,7 @@ import {
   levels,
   canSuggest,
   selectedSuggestions,
+  restoreTelegramFocus,
   TELEGRAM_REASON_KEYS,
   type Channel,
   type Cursor,
@@ -215,24 +223,39 @@ export function TelegramChannels({
   const [history, setHistory] = useState<Cursor[]>([]);
   const [excluded, setExcluded] = useState(() => new Set<string>());
   const list = useRef<HTMLUListElement>(null);
-  // A refreshed filter can legitimately remove the focused row, or the
-  // batch action can disappear after the last suggestion is enabled.
-  const keepListFocus = useCallback((node: HTMLElement | null) => {
-    if (!node) return;
-    return () => {
-      if (node.contains(document.activeElement))
-        list.current?.focus({ preventScroll: true });
-    };
-  }, []);
-  const cursor = history.at(-1) ?? null;
-  const { counts, page, libraries, failure, refreshing } = useInventory(
-    client,
-    visible,
-    discovery,
-    version,
-    filters,
-    cursor,
+  const keepListFocus = useCallback(
+    (node: HTMLElement | null) => restoreTelegramFocus(node, list),
+    [],
   );
+  const navigating = useRef<HTMLButtonElement | null>(null);
+  const navigate = (button: HTMLButtonElement, next: Cursor[]) => {
+    navigating.current = button;
+    setHistory(next);
+  };
+  const cursor = history.at(-1) ?? null;
+  const { counts, page, pageNumber, libraries, failure, refreshing } =
+    useInventory(
+      client,
+      visible,
+      discovery,
+      version,
+      filters,
+      cursor,
+      history.length + 1,
+    );
+  useLayoutEffect(() => {
+    if (!navigating.current || !page || refreshing) return;
+    const button = navigating.current;
+    navigating.current = null;
+    // Retry can already have moved focus to the list.
+    if (
+      button === document.activeElement ||
+      document.activeElement === list.current
+    ) {
+      list.current?.focus({ preventScroll: true });
+      list.current?.scrollIntoView({ block: "start" });
+    }
+  }, [page, refreshing]);
   const libraryMap = useMemo(
     () => new Map(libraries?.map((lib) => [lib.id, lib])),
     [libraries],
@@ -240,6 +263,7 @@ export function TelegramChannels({
   const rows = page?.rows ?? [];
   const selected = selectedSuggestions(rows, excluded);
   const change = (delta: Filters) => {
+    navigating.current = null;
     setFilters((previous) => ({ ...previous, ...delta }));
     setHistory([]);
   };
@@ -251,7 +275,7 @@ export function TelegramChannels({
   }, [term, filters.search]);
   // Native disabled would blur the active control before the update returns.
   const blocked = busy || refreshing || term !== filters.search || !counts;
-  const canActivate = !blocked && selected.length > 0;
+  const refreshDisabled = busy || discovery.running || waiting;
   const levelCounts = {
     SUGGESTED: counts?.suggested,
     MAYBE: counts?.maybe,
@@ -279,14 +303,25 @@ export function TelegramChannels({
       </dl>
       <Panel
         flush
+        data-telegram-focus
+        tabIndex={-1}
+        aria-label={t("telegram.inventory")}
         title={t("telegram.inventory")}
-        description={t("telegram.privacy")}
+        description={
+          <>
+            {t("telegram.privacy")}
+            {counts && counts.suggested > 0 && counts.absent > 0 && (
+              <> {t("telegram.suggestionAvailability")}</>
+            )}
+          </>
+        }
         actions={
           connected && (
             <Button
               size="sm"
               variant="outline"
-              disabled={busy || discovery.running || waiting}
+              ref={refreshDisabled ? undefined : restoreTelegramFocus}
+              disabled={refreshDisabled}
               onClick={() => void run(api.refreshMutation)}
             >
               {t("telegram.refresh")}
@@ -369,7 +404,12 @@ export function TelegramChannels({
             className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm text-[var(--scry-danger-text)]"
           >
             {t(failure.error!)}
-            <Button variant="outline" size="sm" onClick={failure.retry}>
+            <Button
+              ref={keepListFocus}
+              variant="outline"
+              size="sm"
+              onClick={failure.retry}
+            >
               {t("label.retry")}
             </Button>
           </p>
@@ -379,24 +419,30 @@ export function TelegramChannels({
             {t(!page ? "label.loading" : "status.nothingFound")}
           </p>
         )}
-        {rows.some(canSuggest) && (
+        {selected.length > 0 && (
           <div ref={keepListFocus} className="px-4 pb-3">
             <Button
               className="h-auto max-w-full whitespace-normal aria-disabled:opacity-50"
-              aria-disabled={!canActivate}
+              aria-disabled={blocked}
               onClick={() =>
-                canActivate &&
-                void run(api.suggestionsMutation, { ids: selected })
+                !blocked && void run(api.suggestionsMutation, { ids: selected })
               }
             >
-              {t("telegram.activate", { count: format(selected.length) })}
+              {t("telegram.activate", { count: selected.length })}
             </Button>
           </div>
         )}
-        <ul ref={list} tabIndex={-1} aria-label={t("telegram.channels")}>
+        <ul
+          data-telegram-focus
+          ref={list}
+          tabIndex={-1}
+          aria-label={t("telegram.channels")}
+        >
           {rows.map((channel) => (
             <li
-              ref={keepListFocus}
+              ref={restoreTelegramFocus}
+              data-telegram-focus
+              tabIndex={-1}
               key={channel.id}
               className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t px-4 py-3"
             >
@@ -427,6 +473,11 @@ export function TelegramChannels({
                   aria-label={t("title.monitorAction") + " · " + channel.name}
                   checked={channel.enabled}
                   className="aria-disabled:opacity-50"
+                  ref={
+                    !channel.present && !channel.enabled
+                      ? undefined
+                      : restoreTelegramFocus
+                  }
                   disabled={!channel.present && !channel.enabled}
                   aria-disabled={
                     blocked || (!channel.present && !channel.enabled)
@@ -441,27 +492,36 @@ export function TelegramChannels({
             </li>
           ))}
         </ul>
-        {(history.length > 0 || page?.next) && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3">
+        {((pageNumber ?? 1) > 1 || page?.next) && (
+          <div
+            ref={keepListFocus}
+            className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3"
+          >
             <Button
               size="sm"
               variant="outline"
-              disabled={blocked || !history.length}
-              onClick={() => setHistory(history.slice(0, -1))}
+              aria-disabled={blocked || !history.length}
+              className="aria-disabled:opacity-50"
+              onClick={(event) => {
+                if (!blocked && history.length > 0)
+                  navigate(event.currentTarget, history.slice(0, -1));
+              }}
             >
               {t("pendingImports.prev")}
             </Button>
             <span role="status" className="text-sm">
               {t("catalogSources.pageNumber", {
-                page: format(history.length + 1),
+                page: format(pageNumber ?? 1),
               })}
             </span>
             <Button
               size="sm"
               variant="outline"
-              disabled={blocked || !page?.next}
-              onClick={() => {
-                if (page?.next) setHistory([...history, page.next]);
+              aria-disabled={blocked || !page?.next}
+              className="aria-disabled:opacity-50"
+              onClick={(event) => {
+                if (!blocked && page?.next)
+                  navigate(event.currentTarget, [...history, page.next]);
               }}
             >
               {t("pendingImports.next")}

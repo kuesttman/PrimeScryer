@@ -17274,6 +17274,7 @@ const sv: LocaleDictionary = {
   "telegram.signIn": "Logga in på Telegram",
   "telegram.credentials": "API-uppgifter",
   "telegram.stored": "Inloggningsuppgifter sparade",
+  "telegram.disconnected": "Telegram-kontot är frånkopplat.",
   "telegram.connected": "Kontot är anslutet",
   "telegram.secure": "Sessionen krypteras på servern och visas aldrig här.",
   "telegram.disconnect": "Koppla från",
@@ -17297,10 +17298,15 @@ const sv: LocaleDictionary = {
   "telegram.verify": "Bekräfta kod",
   "telegram.expires": "Går ut om {{time}}",
   "telegram.inventory": "Dina kanaler och grupper",
+  "telegram.suggestionAvailability":
+    "Antalet förslag kan omfatta chattar som inte längre finns på kontot. Bara chattar som finns kvar på kontot kan aktiveras.",
   "telegram.privacy":
     "Endast aktiverade chattar övervakas. Privata konversationer ingår inte.",
   "telegram.refresh": "Uppdatera listan",
-  "telegram.progress": "Söker efter kanaler och grupper · {{count}} bearbetade",
+  "telegram.progress":
+    "Söker efter kanaler och grupper · {{amount}} chattar bearbetade",
+  "telegram.progress.one":
+    "Söker efter kanaler och grupper · {{amount}} chatt bearbetad",
   "telegram.wait": "Telegram har begärt en paus på {{time}}",
   "telegram.search": "Sök efter en kanal eller grupp",
   "telegram.level": "Rekommendationsnivå",
@@ -17312,7 +17318,8 @@ const sv: LocaleDictionary = {
   "telegram.maybe": "Kanske",
   "telegram.none": "Inga förslag",
   "telegram.channel": "Kanal",
-  "telegram.activate": "Aktivera föreslagna chattar ({{count}})",
+  "telegram.activate": "Aktivera {{count}} föreslagna chattar",
+  "telegram.activate.one": "Aktivera {{count}} föreslagen chatt",
   "telegram.absent": "Finns inte längre på kontot",
   "telegram.restricted": "Begränsad vidarebefordran",
   "telegram.reason.content": "Nyckelord för media",

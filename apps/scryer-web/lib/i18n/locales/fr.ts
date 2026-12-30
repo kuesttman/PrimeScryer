@@ -17591,6 +17591,7 @@ const fr: LocaleDictionary = {
   "telegram.signIn": "Se connecter à Telegram",
   "telegram.credentials": "Identifiants de l’API",
   "telegram.stored": "Identifiants enregistrés",
+  "telegram.disconnected": "Le compte Telegram est déconnecté.",
   "telegram.connected": "Compte connecté",
   "telegram.secure":
     "La session est chiffrée sur le serveur et ne s’affiche jamais ici.",
@@ -17617,10 +17618,15 @@ const fr: LocaleDictionary = {
   "telegram.verify": "Confirmer le code",
   "telegram.expires": "Expire dans {{time}}",
   "telegram.inventory": "Vos chaînes et groupes",
+  "telegram.suggestionAvailability":
+    "Le nombre de suggestions peut inclure des discussions qui ne figurent plus dans le compte. Seules celles qui y figurent encore peuvent être activées.",
   "telegram.privacy":
     "Seules les discussions activées sont surveillées. Les conversations privées sont exclues.",
   "telegram.refresh": "Actualiser la liste",
-  "telegram.progress": "Recherche de chaînes et de groupes · {{count}} traités",
+  "telegram.progress":
+    "Recherche de chaînes et de groupes · {{amount}} discussions traitées",
+  "telegram.progress.one":
+    "Recherche de chaînes et de groupes · {{amount}} discussion traitée",
   "telegram.wait": "Telegram a demandé une pause de {{time}}",
   "telegram.search": "Rechercher une chaîne ou un groupe",
   "telegram.level": "Niveau de recommandation",
@@ -17632,7 +17638,8 @@ const fr: LocaleDictionary = {
   "telegram.maybe": "Peut-être",
   "telegram.none": "Aucune suggestion",
   "telegram.channel": "Chaîne",
-  "telegram.activate": "Activer les discussions suggérées ({{count}})",
+  "telegram.activate": "Activer {{count}} discussions suggérées",
+  "telegram.activate.one": "Activer {{count}} discussion suggérée",
   "telegram.absent": "Ne figure plus dans ce compte",
   "telegram.restricted": "Transfert restreint",
   "telegram.reason.content": "Mots-clés multimédias",

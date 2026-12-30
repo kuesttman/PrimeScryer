@@ -17218,6 +17218,7 @@ const da: LocaleDictionary = {
   "telegram.signIn": "Log ind på Telegram",
   "telegram.credentials": "API-oplysninger",
   "telegram.stored": "Oplysninger gemt",
+  "telegram.disconnected": "Telegram-kontoen er afbrudt.",
   "telegram.connected": "Konto tilsluttet",
   "telegram.secure": "Sessionen er krypteret på serveren og vises aldrig her.",
   "telegram.disconnect": "Afbryd forbindelsen",
@@ -17243,10 +17244,15 @@ const da: LocaleDictionary = {
   "telegram.verify": "Bekræft kode",
   "telegram.expires": "Udløber om {{time}}",
   "telegram.inventory": "Dine kanaler og grupper",
+  "telegram.suggestionAvailability":
+    "Antallet af forslag kan omfatte chats, der ikke længere er på kontoen. Kun chats, der stadig er på kontoen, kan aktiveres.",
   "telegram.privacy":
     "Kun aktiverede chats overvåges. Private samtaler er udeladt.",
   "telegram.refresh": "Opdater liste",
-  "telegram.progress": "Søger efter kanaler og grupper · {{count}} behandlet",
+  "telegram.progress":
+    "Søger efter kanaler og grupper · {{amount}} chats behandlet",
+  "telegram.progress.one":
+    "Søger efter kanaler og grupper · {{amount}} chat behandlet",
   "telegram.wait": "Telegram har bedt om en pause på {{time}}",
   "telegram.search": "Find en kanal eller gruppe",
   "telegram.level": "Anbefalingsniveau",
@@ -17258,7 +17264,8 @@ const da: LocaleDictionary = {
   "telegram.maybe": "Måske",
   "telegram.none": "Intet forslag",
   "telegram.channel": "Kanal",
-  "telegram.activate": "Aktivér foreslåede chats ({{count}})",
+  "telegram.activate": "Aktivér {{count}} foreslåede chats",
+  "telegram.activate.one": "Aktivér {{count}} foreslået chat",
   "telegram.absent": "Ikke længere på denne konto",
   "telegram.restricted": "Videresendelse begrænset",
   "telegram.reason.content": "Nøgleord om medier",

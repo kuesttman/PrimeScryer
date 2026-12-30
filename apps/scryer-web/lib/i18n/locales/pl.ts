@@ -17369,6 +17369,7 @@ const pl: LocaleDictionary = {
   "telegram.signIn": "Zaloguj się do Telegrama",
   "telegram.credentials": "Dane uwierzytelniające API",
   "telegram.stored": "Zapisano dane uwierzytelniające",
+  "telegram.disconnected": "Konto Telegram jest odłączone.",
   "telegram.connected": "Konto połączone",
   "telegram.secure":
     "Sesja jest szyfrowana na serwerze i nigdy nie jest tu wyświetlana.",
@@ -17395,10 +17396,17 @@ const pl: LocaleDictionary = {
   "telegram.verify": "Potwierdź kod",
   "telegram.expires": "Wygaśnie za {{time}}",
   "telegram.inventory": "Twoje kanały i grupy",
+  "telegram.suggestionAvailability":
+    "Liczba sugestii może obejmować czaty, których już nie ma na koncie. Włączyć można tylko czaty nadal obecne na koncie.",
   "telegram.privacy":
     "Monitorowane są tylko włączone czaty. Rozmowy prywatne są pomijane.",
   "telegram.refresh": "Odśwież listę",
-  "telegram.progress": "Wyszukiwanie kanałów i grup · Przetworzono {{count}}",
+  "telegram.progress":
+    "Wyszukiwanie kanałów i grup · Przetworzono {{amount}} czatów",
+  "telegram.progress.one":
+    "Wyszukiwanie kanałów i grup · Przetworzono {{amount}} czat",
+  "telegram.progress.few":
+    "Wyszukiwanie kanałów i grup · Przetworzono {{amount}} czaty",
   "telegram.wait": "Telegram wymaga przerwy na {{time}}",
   "telegram.search": "Znajdź kanał lub grupę",
   "telegram.level": "Poziom rekomendacji",
@@ -17410,7 +17418,9 @@ const pl: LocaleDictionary = {
   "telegram.maybe": "Być może",
   "telegram.none": "Brak rekomendacji",
   "telegram.channel": "Kanał",
-  "telegram.activate": "Włącz polecane czaty ({{count}})",
+  "telegram.activate": "Włącz {{count}} polecanych czatów",
+  "telegram.activate.one": "Włącz {{count}} polecany czat",
+  "telegram.activate.few": "Włącz {{count}} polecane czaty",
   "telegram.absent": "Konto już nie należy do tego czatu",
   "telegram.restricted": "Przekazywanie ograniczone",
   "telegram.reason.content": "Słowa kluczowe dotyczące multimediów",

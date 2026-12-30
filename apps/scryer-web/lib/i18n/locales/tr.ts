@@ -16955,6 +16955,7 @@ const tr: LocaleDictionary = {
   "telegram.signIn": "Telegram'da oturum aç",
   "telegram.credentials": "API kimlik bilgileri",
   "telegram.stored": "Kimlik bilgileri kaydedildi",
+  "telegram.disconnected": "Telegram hesabının bağlantısı kesildi.",
   "telegram.connected": "Hesap bağlandı",
   "telegram.secure": "Oturum sunucuda şifrelenir ve burada asla gösterilmez.",
   "telegram.disconnect": "Bağlantıyı kes",
@@ -16980,11 +16981,15 @@ const tr: LocaleDictionary = {
   "telegram.verify": "Kodu doğrula",
   "telegram.expires": "Kalan süre {{time}}",
   "telegram.inventory": "Kanallarınız ve gruplarınız",
+  "telegram.suggestionAvailability":
+    "Öneri sayısına artık hesapta olmayan sohbetler de dahil olabilir. Yalnızca hâlâ hesapta olan sohbetler etkinleştirilebilir.",
   "telegram.privacy":
     "Yalnızca etkinleştirilen sohbetler izlenir. Özel konuşmalar dahil edilmez.",
   "telegram.refresh": "Listeyi yenile",
   "telegram.progress":
-    "Kanallar ve gruplar aranıyor · {{count}} tanesi işlendi",
+    "Kanallar ve gruplar aranıyor · {{amount}} sohbet işlendi",
+  "telegram.progress.one":
+    "Kanallar ve gruplar aranıyor · {{amount}} sohbet işlendi",
   "telegram.wait": "Telegram {{time}} süreyle beklemenizi istedi",
   "telegram.search": "Kanal veya grup ara",
   "telegram.level": "Öneri düzeyi",
@@ -16996,7 +17001,8 @@ const tr: LocaleDictionary = {
   "telegram.maybe": "Olabilir",
   "telegram.none": "Öneri yok",
   "telegram.channel": "Kanal",
-  "telegram.activate": "Önerilen sohbetleri etkinleştir ({{count}})",
+  "telegram.activate": "Önerilen {{count}} sohbeti etkinleştir",
+  "telegram.activate.one": "Önerilen {{count}} sohbeti etkinleştir",
   "telegram.absent": "Artık bu hesapta yok",
   "telegram.restricted": "İletme kısıtlı",
   "telegram.reason.content": "Medya anahtar sözcükleri",

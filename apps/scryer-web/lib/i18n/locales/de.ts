@@ -17476,6 +17476,7 @@ const de: LocaleDictionary = {
   "telegram.signIn": "Bei Telegram anmelden",
   "telegram.credentials": "API-Zugangsdaten",
   "telegram.stored": "Zugangsdaten gespeichert",
+  "telegram.disconnected": "Die Verbindung zum Telegram-Konto ist getrennt.",
   "telegram.connected": "Konto verbunden",
   "telegram.secure":
     "Die Sitzung ist auf dem Server verschlüsselt und wird hier nie angezeigt.",
@@ -17502,10 +17503,15 @@ const de: LocaleDictionary = {
   "telegram.verify": "Code bestätigen",
   "telegram.expires": "Läuft in {{time}} ab",
   "telegram.inventory": "Deine Kanäle und Gruppen",
+  "telegram.suggestionAvailability":
+    "Die Anzahl der Vorschläge kann auch Chats enthalten, die nicht mehr zum Konto gehören. Nur noch vorhandene Chats lassen sich aktivieren.",
   "telegram.privacy":
     "Nur aktivierte Chats werden überwacht. Private Unterhaltungen sind ausgeschlossen.",
   "telegram.refresh": "Liste aktualisieren",
-  "telegram.progress": "Suche nach Kanälen und Gruppen · {{count}} verarbeitet",
+  "telegram.progress":
+    "Suche nach Kanälen und Gruppen · {{amount}} Chats verarbeitet",
+  "telegram.progress.one":
+    "Suche nach Kanälen und Gruppen · {{amount}} Chat verarbeitet",
   "telegram.wait": "Telegram hat eine Pause von {{time}} angefordert",
   "telegram.search": "Kanal oder Gruppe suchen",
   "telegram.level": "Empfehlungsstufe",
@@ -17517,7 +17523,8 @@ const de: LocaleDictionary = {
   "telegram.maybe": "Vielleicht",
   "telegram.none": "Kein Vorschlag",
   "telegram.channel": "Kanal",
-  "telegram.activate": "Vorgeschlagene Chats aktivieren ({{count}})",
+  "telegram.activate": "{{count}} vorgeschlagene Chats aktivieren",
+  "telegram.activate.one": "{{count}} vorgeschlagenen Chat aktivieren",
   "telegram.absent": "Nicht mehr in diesem Konto",
   "telegram.restricted": "Weiterleitung eingeschränkt",
   "telegram.reason.content": "Medienbegriffe",

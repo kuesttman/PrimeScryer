@@ -213,6 +213,7 @@ export function useInventory(
   version: number,
   filters: Filters,
   cursor: Cursor | null,
+  pageNumber: number,
 ) {
   const { kind, search } = filters;
   const { running, processed } = discovery;
@@ -249,11 +250,13 @@ export function useInventory(
       },
       snapshot.counts,
     );
-    return { page, version: snapshot.version };
-  }, [client, filters, cursor, snapshot]);
+    return { page, version: snapshot.version, pageNumber };
+  }, [client, filters, cursor, pageNumber, snapshot]);
   const page = useRead(
     visible && snapshot?.version === version,
-    JSON.stringify([filters, cursor]),
+    // A cursor change refreshes the current selection. Only a different
+    // filter makes the previous rows irrelevant.
+    JSON.stringify(filters),
     loadPage,
   );
   const loadLibraries = useCallback(async () => {
@@ -272,7 +275,10 @@ export function useInventory(
   return {
     counts: snapshot?.counts,
     page: page.data?.page,
-    refreshing: !!page.data && page.data.version !== version,
+    pageNumber: page.data?.pageNumber,
+    refreshing:
+      !!page.data &&
+      (page.data.version !== version || page.data.pageNumber !== pageNumber),
     libraries: libraries.data,
     failure,
   };

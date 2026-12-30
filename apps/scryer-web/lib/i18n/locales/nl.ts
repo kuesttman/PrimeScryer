@@ -17315,6 +17315,7 @@ const nl: LocaleDictionary = {
   "telegram.signIn": "Inloggen bij Telegram",
   "telegram.credentials": "API-inloggegevens",
   "telegram.stored": "Inloggegevens opgeslagen",
+  "telegram.disconnected": "Het Telegram-account is niet verbonden.",
   "telegram.connected": "Account gekoppeld",
   "telegram.secure":
     "De sessie wordt op de server versleuteld en hier nooit weergegeven.",
@@ -17341,10 +17342,14 @@ const nl: LocaleDictionary = {
   "telegram.verify": "Code bevestigen",
   "telegram.expires": "Verloopt over {{time}}",
   "telegram.inventory": "Je kanalen en groepen",
+  "telegram.suggestionAvailability":
+    "Het aantal suggesties kan chats bevatten die niet meer bij het account horen. Alleen chats die nog bij het account horen, kunnen worden ingeschakeld.",
   "telegram.privacy":
     "Alleen ingeschakelde chats worden gevolgd. Privégesprekken zijn uitgesloten.",
   "telegram.refresh": "Lijst vernieuwen",
-  "telegram.progress": "Kanalen en groepen zoeken · {{count}} verwerkt",
+  "telegram.progress": "Kanalen en groepen zoeken · {{amount}} chats verwerkt",
+  "telegram.progress.one":
+    "Kanalen en groepen zoeken · {{amount}} chat verwerkt",
   "telegram.wait": "Telegram heeft om een pauze van {{time}} gevraagd",
   "telegram.search": "Een kanaal of groep zoeken",
   "telegram.level": "Aanbevelingsniveau",
@@ -17356,7 +17361,8 @@ const nl: LocaleDictionary = {
   "telegram.maybe": "Misschien",
   "telegram.none": "Geen suggestie",
   "telegram.channel": "Kanaal",
-  "telegram.activate": "Voorgestelde chats inschakelen ({{count}})",
+  "telegram.activate": "{{count}} voorgestelde chats inschakelen",
+  "telegram.activate.one": "{{count}} voorgestelde chat inschakelen",
   "telegram.absent": "Niet meer in dit account",
   "telegram.restricted": "Doorsturen beperkt",
   "telegram.reason.content": "Trefwoorden voor media",

@@ -17621,6 +17621,7 @@ const el: LocaleDictionary = {
   "telegram.signIn": "Σύνδεση στο Telegram",
   "telegram.credentials": "Διαπιστευτήρια API",
   "telegram.stored": "Τα διαπιστευτήρια αποθηκεύτηκαν",
+  "telegram.disconnected": "Ο λογαριασμός Telegram έχει αποσυνδεθεί.",
   "telegram.connected": "Ο λογαριασμός συνδέθηκε",
   "telegram.secure":
     "Η συνεδρία κρυπτογραφείται στον διακομιστή και δεν εμφανίζεται ποτέ εδώ.",
@@ -17647,11 +17648,15 @@ const el: LocaleDictionary = {
   "telegram.verify": "Επιβεβαίωση κωδικού",
   "telegram.expires": "Λήγει σε {{time}}",
   "telegram.inventory": "Τα κανάλια και οι ομάδες σας",
+  "telegram.suggestionAvailability":
+    "Το πλήθος των προτάσεων μπορεί να περιλαμβάνει συνομιλίες που δεν ανήκουν πλέον στον λογαριασμό. Μόνο όσες παραμένουν σε αυτόν μπορούν να ενεργοποιηθούν.",
   "telegram.privacy":
     "Παρακολουθούνται μόνο οι ενεργοποιημένες συνομιλίες. Οι ιδιωτικές συνομιλίες εξαιρούνται.",
   "telegram.refresh": "Ανανέωση λίστας",
   "telegram.progress":
-    "Αναζήτηση καναλιών και ομάδων · Έγινε επεξεργασία {{count}}",
+    "Αναζήτηση καναλιών και ομάδων · Έγινε επεξεργασία {{amount}} συνομιλιών",
+  "telegram.progress.one":
+    "Αναζήτηση καναλιών και ομάδων · Έγινε επεξεργασία {{amount}} συνομιλίας",
   "telegram.wait": "Το Telegram ζήτησε παύση για {{time}}",
   "telegram.search": "Αναζήτηση καναλιού ή ομάδας",
   "telegram.level": "Επίπεδο πρότασης",
@@ -17663,7 +17668,8 @@ const el: LocaleDictionary = {
   "telegram.maybe": "Ίσως",
   "telegram.none": "Χωρίς πρόταση",
   "telegram.channel": "Κανάλι",
-  "telegram.activate": "Ενεργοποίηση προτεινόμενων συνομιλιών ({{count}})",
+  "telegram.activate": "Ενεργοποίηση {{count}} προτεινόμενων συνομιλιών",
+  "telegram.activate.one": "Ενεργοποίηση {{count}} προτεινόμενης συνομιλίας",
   "telegram.absent": "Δεν ανήκει πλέον σε αυτόν τον λογαριασμό",
   "telegram.restricted": "Περιορισμένη προώθηση",
   "telegram.reason.content": "Λέξεις-κλειδιά πολυμέσων",

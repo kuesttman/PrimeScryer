@@ -150,6 +150,44 @@ export type Channel = {
   libraryId: string | null;
   reasons: { code: string; count: number; total: number | null }[];
 };
+
+export function discoveryProgress(
+  processed: number,
+  format: (value: number) => string,
+) {
+  // Use the base plural at zero (pt-BR groups 0 with 1 in Intl.PluralRules).
+  return { count: processed || undefined, amount: format(processed) };
+}
+
+export function focusTarget<T>(
+  ownsFocus: boolean,
+  fallback: T | null,
+  next?: T | null,
+  previous?: T | null,
+) {
+  return ownsFocus ? (next ?? previous ?? fallback) : null;
+}
+
+// Attach this ref only while a control is enabled. React detaches it
+// before removing the node or applying disabled, while focus is observable.
+export function restoreTelegramFocus(
+  node: HTMLElement | null,
+  fallback?: { current: HTMLElement | null },
+) {
+  if (!node) return;
+  return () => {
+    const row = node.tagName === "LI";
+    focusTarget(
+      node.contains(node.ownerDocument.activeElement),
+      fallback?.current ??
+        node.parentElement?.closest<HTMLElement>("[data-telegram-focus]") ??
+        null,
+      row ? (node.nextElementSibling as HTMLElement | null) : null,
+      row ? (node.previousElementSibling as HTMLElement | null) : null,
+    )?.focus({ preventScroll: true });
+  };
+}
+
 export function canSuggest(channel: Channel) {
   return channel.level === "SUGGESTED" && channel.present && !channel.enabled;
 }

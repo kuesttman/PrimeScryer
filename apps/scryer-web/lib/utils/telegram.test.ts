@@ -2,12 +2,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { buildSchema, executeSync, parse, validate } from "graphql";
+import { loadLocaleDictionary, t } from "../i18n/index.ts";
 import en from "../i18n/locales/en.ts";
 import * as operations from "../graphql/telegram.ts";
 import {
   TELEGRAM_REFUSAL_KEYS,
   TELEGRAM_REASON_KEYS,
   errorKey,
+  focusTarget,
+  restoreTelegramFocus,
+  discoveryProgress,
   destinationChoices,
   clock,
   remaining,
@@ -325,4 +329,67 @@ test("timers remain readable across minute boundaries", () => {
     "1:00",
     "10:01",
   ]);
+});
+
+test("Telegram counts agree with the selected and processed amounts", async () => {
+  await loadLocaleDictionary("pt_BR");
+  const format = new Intl.NumberFormat("pt-BR").format;
+  const progress = (count: number) =>
+    t("telegram.progress", "pt_BR", discoveryProgress(count, format));
+  assert.equal(
+    t("telegram.activate", "pt_BR", { count: 1 }),
+    "Ativar 1 sugerido",
+  );
+  assert.equal(
+    t("telegram.activate", "pt_BR", { count: 2 }),
+    "Ativar 2 sugeridos",
+  );
+  assert.match(progress(0), /0 processados$/);
+  assert.match(progress(1), /1 processado$/);
+  assert.match(progress(1200), /1\.200 processados$/);
+  await loadLocaleDictionary("rus");
+  for (const [count, noun] of [
+    [1, "чат"],
+    [2, "чата"],
+    [11, "чатов"],
+    [21, "чат"],
+  ] as const) {
+    assert.ok(t("telegram.activate", "rus", { count }).endsWith(" " + noun));
+  }
+});
+
+test("focus follows the removed channel, falls back at the end, and respects focus elsewhere", () => {
+  const list = "list";
+  assert.equal(focusTarget(true, list, "next", "previous"), "next");
+  assert.equal(focusTarget(true, list, null, "previous"), "previous");
+  assert.equal(focusTarget(true, list, null, null), list);
+  assert.equal(focusTarget(true, "section"), "section");
+  assert.equal(focusTarget(false, list, "next", "previous"), null);
+  assert.equal(focusTarget(false, "section"), null);
+});
+
+test("ref cleanup checks focus at removal, including disabled switches and a row's descendants", () => {
+  const focused: string[] = [];
+  const target = (id: string) => ({ focus: () => focused.push(id) });
+  const button = {};
+  const ownerDocument = { activeElement: button };
+  const node = {
+    ownerDocument,
+    contains: (element: unknown) => element === button,
+    tagName: "BUTTON",
+    parentElement: { closest: () => target("row") },
+    nextElementSibling: target("unrelated sibling"),
+  };
+  const detach = () => restoreTelegramFocus(node as unknown as HTMLElement)!;
+  const disable = detach();
+  disable();
+  const afterTab = detach();
+  ownerDocument.activeElement = {};
+  afterTab();
+  node.tagName = "LI";
+  node.nextElementSibling = target("next row");
+  const removeRow = detach();
+  ownerDocument.activeElement = button;
+  removeRow();
+  assert.deepEqual(focused, ["row", "next row"]);
 });

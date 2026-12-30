@@ -17466,6 +17466,7 @@ const it: LocaleDictionary = {
   "telegram.signIn": "Accedi a Telegram",
   "telegram.credentials": "Credenziali API",
   "telegram.stored": "Credenziali salvate",
+  "telegram.disconnected": "L’account Telegram è disconnesso.",
   "telegram.connected": "Account connesso",
   "telegram.secure":
     "La sessione è cifrata sul server e non viene mai mostrata qui.",
@@ -17492,10 +17493,14 @@ const it: LocaleDictionary = {
   "telegram.verify": "Conferma codice",
   "telegram.expires": "Scade tra {{time}}",
   "telegram.inventory": "I tuoi canali e gruppi",
+  "telegram.suggestionAvailability":
+    "Il totale dei suggerimenti può includere chat non più presenti nell’account. Solo le chat ancora presenti possono essere abilitate.",
   "telegram.privacy":
     "Vengono monitorate solo le chat abilitate. Le conversazioni private sono escluse.",
   "telegram.refresh": "Aggiorna elenco",
-  "telegram.progress": "Ricerca di canali e gruppi · {{count}} elaborati",
+  "telegram.progress": "Ricerca di canali e gruppi · {{amount}} chat elaborate",
+  "telegram.progress.one":
+    "Ricerca di canali e gruppi · {{amount}} chat elaborata",
   "telegram.wait": "Telegram ha richiesto una pausa di {{time}}",
   "telegram.search": "Cerca un canale o un gruppo",
   "telegram.level": "Livello di suggerimento",
@@ -17507,7 +17512,8 @@ const it: LocaleDictionary = {
   "telegram.maybe": "Forse",
   "telegram.none": "Nessun suggerimento",
   "telegram.channel": "Canale",
-  "telegram.activate": "Abilita le chat suggerite ({{count}})",
+  "telegram.activate": "Abilita {{count}} chat suggerite",
+  "telegram.activate.one": "Abilita {{count}} chat suggerita",
   "telegram.absent": "Non fa più parte di questo account",
   "telegram.restricted": "Inoltro limitato",
   "telegram.reason.content": "Parole chiave multimediali",

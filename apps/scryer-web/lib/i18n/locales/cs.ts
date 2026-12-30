@@ -17014,6 +17014,7 @@ const cs: LocaleDictionary = {
   "telegram.signIn": "Přihlásit se k Telegramu",
   "telegram.credentials": "Přístupové údaje k API",
   "telegram.stored": "Údaje uloženy",
+  "telegram.disconnected": "Účet Telegramu je odpojený.",
   "telegram.connected": "Účet připojen",
   "telegram.secure":
     "Relace je na serveru zašifrovaná a nikdy se zde nezobrazuje.",
@@ -17039,10 +17040,17 @@ const cs: LocaleDictionary = {
   "telegram.verify": "Potvrdit kód",
   "telegram.expires": "Platnost vyprší za {{time}}",
   "telegram.inventory": "Vaše kanály a skupiny",
+  "telegram.suggestionAvailability":
+    "Počet návrhů může zahrnovat i chaty, které už na účtu nejsou. Povolit lze pouze chaty, které na účtu stále jsou.",
   "telegram.privacy":
     "Sledují se jen povolené chaty. Soukromé konverzace jsou vyloučeny.",
   "telegram.refresh": "Aktualizovat seznam",
-  "telegram.progress": "Vyhledávání kanálů a skupin · Zpracováno {{count}}",
+  "telegram.progress":
+    "Vyhledávání kanálů a skupin · Zpracováno {{amount}} chatů",
+  "telegram.progress.one":
+    "Vyhledávání kanálů a skupin · Zpracován {{amount}} chat",
+  "telegram.progress.few":
+    "Vyhledávání kanálů a skupin · Zpracovány {{amount}} chaty",
   "telegram.wait": "Telegram požaduje přestávku na {{time}}",
   "telegram.search": "Najít kanál nebo skupinu",
   "telegram.level": "Úroveň doporučení",
@@ -17054,7 +17062,9 @@ const cs: LocaleDictionary = {
   "telegram.maybe": "Možná",
   "telegram.none": "Bez doporučení",
   "telegram.channel": "Kanál",
-  "telegram.activate": "Povolit doporučené chaty ({{count}})",
+  "telegram.activate": "Povolit {{count}} doporučených chatů",
+  "telegram.activate.one": "Povolit {{count}} doporučený chat",
+  "telegram.activate.few": "Povolit {{count}} doporučené chaty",
   "telegram.absent": "Už není součástí účtu",
   "telegram.restricted": "Přeposílání omezeno",
   "telegram.reason.content": "Klíčová slova médií",

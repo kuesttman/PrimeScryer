@@ -7,7 +7,13 @@ import { TelegramChannels } from "@/components/views/settings/telegram/channels"
 import { useTranslate } from "@/lib/context/translate-context";
 import { stopMutation } from "@/lib/graphql/telegram";
 import { useTelegram } from "@/lib/hooks/use-telegram";
-import { clock, errorKey, remaining } from "@/lib/utils/telegram";
+import {
+  clock,
+  discoveryProgress,
+  errorKey,
+  remaining,
+  restoreTelegramFocus,
+} from "@/lib/utils/telegram";
 
 export function SettingsTelegramContainer({
   canManageSystemSettings,
@@ -69,7 +75,13 @@ export function SettingsTelegramContainer({
     />
   );
   return (
-    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+    <div
+      data-telegram-focus
+      tabIndex={-1}
+      role="region"
+      aria-label={t("settings.telegram")}
+      className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
+    >
       {error &&
         !(pending && error === "telegram.refusal.logoutUnconfirmed") && (
           <div
@@ -78,7 +90,12 @@ export function SettingsTelegramContainer({
           >
             {t(error)}
             {readError && (
-              <Button size="sm" variant="outline" onClick={retry}>
+              <Button
+                ref={restoreTelegramFocus}
+                size="sm"
+                variant="outline"
+                onClick={retry}
+              >
                 {t("label.retry")}
               </Button>
             )}
@@ -94,11 +111,15 @@ export function SettingsTelegramContainer({
                 className="size-4 motion-safe:animate-spin"
               />
               <span role="status" className="flex-1">
-                {t("telegram.progress", { count: format(discovery.processed) })}
+                {t(
+                  "telegram.progress",
+                  discoveryProgress(discovery.processed, format),
+                )}
               </span>
               <Button
                 size="sm"
                 variant="outline"
+                ref={busy ? undefined : restoreTelegramFocus}
                 disabled={busy}
                 onClick={() => void run(stopMutation)}
               >
@@ -116,6 +137,14 @@ export function SettingsTelegramContainer({
           )}
           {!canManageSystemSettings ? (
             <>
+              {!connected && !pending && (
+                <p
+                  role="status"
+                  className="text-sm text-[var(--scry-warning-text)]"
+                >
+                  {t("telegram.disconnected")}
+                </p>
+              )}
               {pending && (
                 <p
                   role="alert"
@@ -143,7 +172,11 @@ export function SettingsTelegramContainer({
                   {t("telegram.channels")}
                 </TabsTrigger>
               </TabsList>
-              <TabsContent value="connection" className={panelStyle}>
+              <TabsContent
+                data-telegram-focus
+                value="connection"
+                className={panelStyle}
+              >
                 <TelegramConnection
                   status={status}
                   run={run}

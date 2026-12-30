@@ -14,6 +14,7 @@ import {
   loginStep,
   qrPath,
   remaining,
+  restoreTelegramFocus,
   type TelegramStatus,
 } from "@/lib/utils/telegram";
 
@@ -87,7 +88,12 @@ function LoginInput({
   const t = useTranslate();
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (step !== "IDLE" && !disabled) input.current?.focus();
+    if (
+      step !== "IDLE" &&
+      !disabled &&
+      document.activeElement === document.body
+    )
+      input.current?.focus();
   }, [step, disabled]);
   const fields = {
     IDLE: ["telegram.number", "telegram.send", api.loginMutation, "phone"],
@@ -166,6 +172,8 @@ function QrChallenge({ uri }: { uri: string | null }) {
 export function TelegramConnection({ status, busy, waiting, run, now }: Props) {
   const t = useTranslate();
   const [confirm, setConfirm] = useState<"disconnect" | "forget" | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const confirmedTarget = useRef<HTMLElement | null>(null);
   const [phone, setPhone] = useState(false);
   const { telegramConnection: account, telegramLogin: login } = status;
   if (!login) return null;
@@ -179,6 +187,7 @@ export function TelegramConnection({ status, busy, waiting, run, now }: Props) {
         size="sm"
         variant="outline"
         disabled={disabled}
+        ref={trigger}
         onClick={() => setConfirm(choice)}
       >
         {action}
@@ -191,7 +200,19 @@ export function TelegramConnection({ status, busy, waiting, run, now }: Props) {
         cancelLabel={t("label.cancel")}
         confirmDisabled={disabled}
         onCancel={() => setConfirm(null)}
+        onCloseAutoFocus={(event) => {
+          const target = confirmedTarget.current;
+          if (!target) return;
+          confirmedTarget.current = null;
+          event.preventDefault();
+          if (document.activeElement === document.body)
+            target.focus({ preventScroll: true });
+        }}
         onConfirm={() => {
+          // The trigger may be disabled or gone by the time Radix closes.
+          confirmedTarget.current =
+            trigger.current?.closest<HTMLElement>("[data-telegram-focus]") ??
+            null;
           setConfirm(null);
           return run(api.logoutMutation, { forget: confirm === "forget" });
         }}
@@ -207,6 +228,7 @@ export function TelegramConnection({ status, busy, waiting, run, now }: Props) {
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
+            ref={disabled ? undefined : restoreTelegramFocus}
             disabled={disabled}
             onClick={() => void run(api.logoutMutation, { forget: false })}
           >
@@ -314,6 +336,7 @@ export function TelegramConnection({ status, busy, waiting, run, now }: Props) {
               )}
               <Button
                 variant="outline"
+                ref={busy ? undefined : restoreTelegramFocus}
                 disabled={busy}
                 onClick={() => void run(api.cancelMutation)}
               >

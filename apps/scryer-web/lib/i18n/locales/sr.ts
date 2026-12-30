@@ -17235,6 +17235,7 @@ const sr: LocaleDictionary = {
   "telegram.signIn": "Пријави се на Telegram",
   "telegram.credentials": "Приступни подаци за API",
   "telegram.stored": "Приступни подаци су сачувани",
+  "telegram.disconnected": "Telegram налог није повезан.",
   "telegram.connected": "Налог је повезан",
   "telegram.secure":
     "Сесија је шифрована на серверу и овде се никада не приказује.",
@@ -17261,10 +17262,16 @@ const sr: LocaleDictionary = {
   "telegram.verify": "Потврди код",
   "telegram.expires": "Истиче за {{time}}",
   "telegram.inventory": "Твоји канали и групе",
+  "telegram.suggestionAvailability":
+    "Број предлога може да обухвати и ћаскања која више нису на налогу. Могу се омогућити само ћаскања која су још на налогу.",
   "telegram.privacy":
     "Прате се само омогућена ћаскања. Приватни разговори су изузети.",
   "telegram.refresh": "Освежи листу",
-  "telegram.progress": "Претрага канала и група · Обрађено {{count}}",
+  "telegram.progress": "Претрага канала и група · Обрађено {{amount}} ћаскања",
+  "telegram.progress.one":
+    "Претрага канала и група · Обрађено {{amount}} ћаскање",
+  "telegram.progress.few":
+    "Претрага канала и група · Обрађена {{amount}} ћаскања",
   "telegram.wait": "Telegram је затражио паузу од {{time}}",
   "telegram.search": "Пронађи канал или групу",
   "telegram.level": "Ниво препоруке",
@@ -17276,7 +17283,9 @@ const sr: LocaleDictionary = {
   "telegram.maybe": "Можда",
   "telegram.none": "Без предлога",
   "telegram.channel": "Канал",
-  "telegram.activate": "Омогући предложена ћаскања ({{count}})",
+  "telegram.activate": "Омогући {{count}} предложених ћаскања",
+  "telegram.activate.one": "Омогући {{count}} предложено ћаскање",
+  "telegram.activate.few": "Омогући {{count}} предложена ћаскања",
   "telegram.absent": "Налог више није члан",
   "telegram.restricted": "Прослеђивање је ограничено",
   "telegram.reason.content": "Кључне речи за медије",

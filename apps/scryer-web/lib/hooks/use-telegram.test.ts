@@ -29,6 +29,10 @@ function fixture() {
     return !prev || next.some((v, j) => v !== prev[j]);
   }
   const react = {
+    useRef(initial: unknown) {
+      const i = index++;
+      return (state[i] ??= { current: initial });
+    },
     useState(initial: unknown) {
       const i = index++;
       if (!(i in state)) state[i] = initial;
@@ -121,6 +125,7 @@ function inventoryFixture() {
         version,
         filter,
         cursor,
+        cursor ? 2 : 1,
       );
     },
     async respond(query: string, data: object | null) {
@@ -175,10 +180,7 @@ test("inventory keeps the same counts and page until the mutation refresh replac
   assert.equal(updated.refreshing, false);
   assert.equal(updated.counts?.enabled, 1);
   assert.equal(updated.page?.rows[0].enabled, true);
-  assert.equal(
-    render(1, {}, { level: "SUGGESTED", offset: 50 }).page,
-    undefined,
-  );
+  assert.equal(render(1, { enabled: false }).page, undefined);
   const changed = render(1, { search: "other" });
   assert.equal(changed.counts, undefined);
   assert.equal(changed.page, undefined);
@@ -251,4 +253,45 @@ test("pending revocation replaces login and only confirms forget after an explic
   render().get("telegram.forget")!.onClick!();
   await render().get("dialog")!.onConfirm!();
   assert.deepEqual(calls[1], [api.logoutMutation, { forget: true }]);
+});
+
+test("navigation keeps the displayed page through loading and retry in both directions", async () => {
+  const { render, respond } = inventoryFixture();
+  const cursor = { level: "SUGGESTED", offset: 50 } as const;
+  const filters = {};
+  render(0, filters);
+  await respond(api.countsQuery, {
+    telegramChannelCounts: {
+      total: 51,
+      suggested: 51,
+      maybe: 0,
+      none: 0,
+      absent: 0,
+      enabled: 0,
+    },
+  });
+  render(0, filters);
+  const firstRows = Array.from({ length: 50 }, (_, id) => ({ id: String(id) }));
+  await respond(api.channelsQuery, { telegramChannels: firstRows });
+  const first = render(0, filters);
+  await respond(api.librariesQuery, { libraries: [] });
+  assert.deepEqual(first.page?.next, cursor);
+  const loading = render(0, filters, cursor);
+  assert.equal(loading.page, first.page);
+  assert.equal(loading.refreshing, true);
+  assert.equal(loading.pageNumber, 1);
+  await respond(api.channelsQuery, null);
+  const failed = render(0, filters, cursor);
+  assert.equal(failed.page, first.page);
+  assert.ok(failed.failure);
+  failed.failure.retry();
+  assert.equal(render(0, filters, cursor).page, first.page);
+  await respond(api.channelsQuery, { telegramChannels: [{ id: "50" }] });
+  const second = render(0, filters, cursor);
+  assert.equal(second.page?.rows[0].id, "50");
+  assert.equal(second.refreshing, false);
+  assert.equal(second.pageNumber, 2);
+  assert.equal(render(0, filters).page, second.page);
+  await respond(api.channelsQuery, { telegramChannels: firstRows });
+  assert.deepEqual(render(0, filters).page, first.page);
 });

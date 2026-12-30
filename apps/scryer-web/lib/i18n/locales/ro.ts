@@ -17559,6 +17559,7 @@ const ro: LocaleDictionary = {
   "telegram.signIn": "Autentificare în Telegram",
   "telegram.credentials": "Date de autentificare API",
   "telegram.stored": "Date de autentificare salvate",
+  "telegram.disconnected": "Contul Telegram este deconectat.",
   "telegram.connected": "Cont conectat",
   "telegram.secure":
     "Sesiunea este criptată pe server și nu este afișată niciodată aici.",
@@ -17585,10 +17586,16 @@ const ro: LocaleDictionary = {
   "telegram.verify": "Confirmă codul",
   "telegram.expires": "Expiră în {{time}}",
   "telegram.inventory": "Canalele și grupurile tale",
+  "telegram.suggestionAvailability":
+    "Numărul de sugestii poate include conversații care nu mai sunt în cont. Pot fi activate doar cele care sunt încă în cont.",
   "telegram.privacy":
     "Sunt monitorizate doar conversațiile activate. Conversațiile private sunt excluse.",
   "telegram.refresh": "Actualizează lista",
-  "telegram.progress": "Se caută canale și grupuri · Procesate {{count}}",
+  "telegram.progress": "Se caută canale și grupuri · Procesate {{amount}}",
+  "telegram.progress.one":
+    "Se caută canale și grupuri · {{amount}} conversație procesată",
+  "telegram.progress.few":
+    "Se caută canale și grupuri · {{amount}} conversații procesate",
   "telegram.wait": "Telegram a solicitat o pauză de {{time}}",
   "telegram.search": "Caută un canal sau un grup",
   "telegram.level": "Nivel de recomandare",
@@ -17600,7 +17607,9 @@ const ro: LocaleDictionary = {
   "telegram.maybe": "Poate",
   "telegram.none": "Fără recomandare",
   "telegram.channel": "Canal",
-  "telegram.activate": "Activează conversațiile recomandate ({{count}})",
+  "telegram.activate": "Activează {{count}} de conversații recomandate",
+  "telegram.activate.one": "Activează {{count}} conversație recomandată",
+  "telegram.activate.few": "Activează {{count}} conversații recomandate",
   "telegram.absent": "Nu mai face parte din acest cont",
   "telegram.restricted": "Redirecționare restricționată",
   "telegram.reason.content": "Cuvinte-cheie media",

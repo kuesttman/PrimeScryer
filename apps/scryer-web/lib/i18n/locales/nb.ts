@@ -17255,6 +17255,7 @@ const nb: LocaleDictionary = {
   "telegram.signIn": "Logg på Telegram",
   "telegram.credentials": "API-legitimasjon",
   "telegram.stored": "Legitimasjonen er lagret",
+  "telegram.disconnected": "Telegram-kontoen er frakoblet.",
   "telegram.connected": "Konto tilkoblet",
   "telegram.secure": "Økten er kryptert på serveren og vises aldri her.",
   "telegram.disconnect": "Koble fra",
@@ -17279,10 +17280,15 @@ const nb: LocaleDictionary = {
   "telegram.verify": "Bekreft kode",
   "telegram.expires": "Utløper om {{time}}",
   "telegram.inventory": "Kanalene og gruppene dine",
+  "telegram.suggestionAvailability":
+    "Antall forslag kan omfatte chatter som ikke lenger finnes på kontoen. Bare chatter som fortsatt finnes på kontoen, kan aktiveres.",
   "telegram.privacy":
     "Bare aktiverte chatter overvåkes. Private samtaler er utelatt.",
   "telegram.refresh": "Oppdater liste",
-  "telegram.progress": "Søker etter kanaler og grupper · {{count}} behandlet",
+  "telegram.progress":
+    "Søker etter kanaler og grupper · {{amount}} chatter behandlet",
+  "telegram.progress.one":
+    "Søker etter kanaler og grupper · {{amount}} chat behandlet",
   "telegram.wait": "Telegram ba om en pause på {{time}}",
   "telegram.search": "Finn en kanal eller gruppe",
   "telegram.level": "Anbefalingsnivå",
@@ -17294,7 +17300,8 @@ const nb: LocaleDictionary = {
   "telegram.maybe": "Kanskje",
   "telegram.none": "Ingen forslag",
   "telegram.channel": "Kanal",
-  "telegram.activate": "Aktiver foreslåtte chatter ({{count}})",
+  "telegram.activate": "Aktiver {{count}} foreslåtte chatter",
+  "telegram.activate.one": "Aktiver {{count}} foreslått chat",
   "telegram.absent": "Ikke lenger på denne kontoen",
   "telegram.restricted": "Videresending begrenset",
   "telegram.reason.content": "Nøkkelord om medier",
