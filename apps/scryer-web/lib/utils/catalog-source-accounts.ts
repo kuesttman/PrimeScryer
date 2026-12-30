@@ -422,13 +422,10 @@ export async function saveAccountChanges(
             uncertain: true,
           }));
     if (result.kind === "stop" || result.kind === "failed") {
-      // Address resolution consumes the ID before persistence, even on refusal.
-      // Local validation and step-up run before address resolution.
-      const consumed =
-        (change.kind === "add" || change.kind === "update") &&
-        change.input.analysisId &&
-        result.errorKey !== "error.mfaStepUpRequired";
-      const draft = consumed ? { ...row, fileAnalysis: undefined } : row;
+      const draft =
+        result.errorKey === "catalogSources.refusal.fileAnalysisInvalid"
+          ? { ...row, fileAnalysis: undefined }
+          : row;
       if (result.kind === "stop") {
         results[index] = draft;
         break;

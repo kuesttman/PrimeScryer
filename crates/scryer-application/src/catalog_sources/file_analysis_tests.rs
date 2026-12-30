@@ -65,6 +65,34 @@ fn one_divergence_is_final_even_when_followed_by_matching_entries() {
 }
 
 #[test]
+fn a_live_classification_does_not_hide_conflicting_account_evidence() {
+    for path in [
+        "movie/B/senha/2.m3u8",
+        "movie/B/senha/2.mp4",
+        "series/B/senha/2.m3u8",
+        "opaque/2.mp4",
+    ] {
+        let list = format!(
+            "{MOVIE}#EXTINF:-1 group-title=\"Canal\",Film B\nhttps://fixture.invalid:8443/{path}\n"
+        );
+        assert!(
+            inspect(list.as_bytes(), MAX_LIST_BYTES)
+                .unwrap()
+                .credentials
+                .is_none()
+        );
+    }
+    let short = LIVE.replace("/live/", "/");
+    let list = format!("{MOVIE}{short}");
+    assert!(
+        inspect(list.as_bytes(), MAX_LIST_BYTES)
+            .unwrap()
+            .credentials
+            .is_some()
+    );
+}
+
+#[test]
 fn servers_are_capped_and_rejections_counted() {
     let mut list = String::from("#EXTM3U\n#EXTINF:-1,Bad\nnot-a-url\n");
     for n in 0..=MAX_SERVERS {
@@ -136,35 +164,135 @@ async fn analyses_are_exclusive_per_user_and_tickets_are_private_expiring_and_si
     assert!(files.begin("two").is_ok());
     drop(permit);
     assert!(files.begin("one").is_ok());
-    let issue = || {
-        files
-            .finish("one", inspect(MOVIE.as_bytes(), MAX_LIST_BYTES).unwrap())
-            .unwrap()
-            .analysis_id
-            .unwrap()
-    };
-    let first = issue();
-    let second = issue();
+    let first = issue(&files, "one");
+    let second = issue(&files, "one");
     let invalid = |user: &str, id: &str| {
         assert_eq!(
-            files.take(user, id).unwrap_err().reason(),
+            files.reservations(user).reserve(id).unwrap_err().reason(),
             refusal::FILE_ANALYSIS_INVALID
         );
     };
     invalid("two", &first);
-    assert!(files.take("one", &first).is_ok());
+    let mut request = files.reservations("one");
+    request.reserve(&first).unwrap();
     invalid("one", &first);
+    assert!(request.reserve(&first).is_err());
+    drop(request);
+    let mut retry = files.reservations("one");
+    retry.reserve(&first).unwrap();
+    retry.commit();
+    invalid("one", &first);
+
+    let mut cancelled = files.reservations("one");
+    cancelled.reserve(&second).unwrap();
+    clock.0.store(599, std::sync::atomic::Ordering::SeqCst);
+    drop(cancelled);
+    assert!(files.reservations("one").reserve(&second).is_ok());
     clock.0.store(600, std::sync::atomic::Ordering::SeqCst);
     invalid("one", &second);
-    for _ in 0..MAX_PENDING {
-        issue();
+}
+
+fn issue(files: &Arc<FileAnalyses>, owner: &str) -> String {
+    files
+        .finish(owner, inspect(MOVIE.as_bytes(), MAX_LIST_BYTES).unwrap())
+        .unwrap()
+        .analysis_id
+        .unwrap()
+}
+
+#[tokio::test]
+async fn fifth_upload_replaces_only_the_owners_oldest_available_analysis() {
+    let files = Arc::new(FileAnalyses::new(Arc::new(Clock::default())));
+    let other = issue(&files, "other");
+    let first = issue(&files, "one");
+    let second = issue(&files, "one");
+    let third = issue(&files, "one");
+    let fourth = issue(&files, "one");
+    assert!(files.begin("one").is_ok());
+    // A cancelled upload must not evict an existing ID on admission.
+    assert!(files.reservations("one").reserve(&first).is_ok());
+    let fifth = issue(&files, "one");
+    assert!(files.reservations("other").reserve(&other).is_ok());
+    let mut saving = files.reservations("one");
+    assert!(saving.reserve(&first).is_err());
+    for id in [&second, &third, &fourth, &fifth] {
+        saving.reserve(id).unwrap();
     }
     assert_eq!(
+        files.begin("one").err().unwrap().reason(),
+        refusal::FILE_ANALYSIS_BUSY
+    );
+    drop(saving);
+    assert!(files.begin("one").is_ok());
+}
+
+struct UnreadBody;
+
+#[async_trait::async_trait]
+impl CatalogListBody for UnreadBody {
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, CatalogRefusal> {
+        panic!("the pending limit must be checked before reading")
+    }
+}
+
+#[tokio::test]
+async fn pending_capacity_is_checked_before_reading_and_never_evicts_another_owner() {
+    let files = Arc::new(FileAnalyses::new(Arc::new(Clock::default())));
+    for owner in 0..16 {
+        for _ in 0..4 {
+            issue(&files, &owner.to_string());
+        }
+    }
+    assert_eq!(
+        tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            files.analyze("new", Box::new(UnreadBody))
+        )
+        .await
+        .unwrap()
+        .err()
+        .unwrap()
+        .reason(),
+        refusal::FILE_ANALYSIS_BUSY
+    );
+    assert_eq!(
         files
-            .finish("one", inspect(MOVIE.as_bytes(), MAX_LIST_BYTES).unwrap())
+            .finish("new", inspect(MOVIE.as_bytes(), MAX_LIST_BYTES).unwrap())
             .err()
             .unwrap()
             .reason(),
         refusal::FILE_ANALYSIS_BUSY
     );
+    assert!(files.begin("0").is_ok());
+    issue(&files, "0");
+}
+
+#[tokio::test]
+async fn only_four_analyses_can_run_at_once() {
+    let files = Arc::new(FileAnalyses::new(Arc::new(Clock::default())));
+    let slots = ["one", "two", "three", "four"].map(|owner| files.begin(owner).unwrap());
+    assert_eq!(
+        files.begin("five").err().unwrap().reason(),
+        refusal::FILE_ANALYSIS_BUSY
+    );
+    drop(slots);
+    assert!(files.begin("five").is_ok());
+}
+
+#[tokio::test]
+async fn live_only_is_distinct_from_a_mixed_playlist() {
+    let files = Arc::new(FileAnalyses::new(Arc::new(Clock::default())));
+    let summary = files
+        .finish("one", inspect(LIVE.as_bytes(), MAX_LIST_BYTES).unwrap())
+        .unwrap();
+    assert_eq!(summary.reason, Some(refusal::FILE_NO_MOVIES_OR_SERIES));
+    assert!(!summary.convertible);
+    assert!(summary.analysis_id.is_none());
+}
+
+#[test]
+fn escapes_that_are_not_text_do_not_become_a_password() {
+    let list = MOVIE.replace("test%23pass", "test%FFpass");
+    let result = inspect(list.as_bytes(), MAX_LIST_BYTES).unwrap();
+    assert!(result.credentials.is_none());
 }

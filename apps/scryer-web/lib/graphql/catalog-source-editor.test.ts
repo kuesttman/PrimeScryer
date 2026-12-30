@@ -331,7 +331,7 @@ test("a successful file conversion creates and then replaces a normal Xtream acc
   );
 });
 
-test("a source-level refusal consumes only the file that was submitted, while MFA consumes none", async () => {
+test("a source-level refusal and MFA both preserve the analyses for retry", async () => {
   const source = newSource();
   const first = analyzedAccount();
   const second = {
@@ -344,7 +344,7 @@ test("a source-level refusal consumes only the file that was submitted, while MF
     mockClient(() => failure("CATALOG_SOURCE_NAME_TAKEN")),
     editor,
   );
-  assert.equal(refused.editor.accounts[0].fileAnalysis, undefined);
+  assert.deepEqual(refused.editor.accounts[0].fileAnalysis, first.fileAnalysis);
   assert.equal(refused.editor.accounts[1].fileAnalysis?.analysisId, "other");
   const challenged = await saveCatalogSourceEditor(
     mockClient(() => ({
@@ -361,4 +361,26 @@ test("a source-level refusal consumes only the file that was submitted, while MF
     "single-use",
   );
   assert.equal(challenged.editor.accounts[1].fileAnalysis?.analysisId, "other");
+});
+
+test("the account limit preserves the same analysis ID for retry", async () => {
+  const file = analyzedAccount();
+  const draft = { ...newSource().draft, id: "existing" };
+  const submitted: unknown[] = [];
+  const client = mockClient((_doc, vars) => {
+    submitted.push((vars.input as { analysisId: string }).analysisId);
+    return failure("CATALOG_SOURCE_ACCOUNT_LIMIT_REACHED");
+  });
+  const result = await saveCatalogSourceEditor(client, {
+    draft,
+    baseline: draft,
+    accounts: [file],
+  });
+  assert.equal(
+    result.editor.accounts[0].errorKey,
+    "catalogSources.refusal.accountLimitReached",
+  );
+  assert.deepEqual(result.editor.accounts[0].fileAnalysis, file.fileAnalysis);
+  await saveCatalogSourceEditor(client, result.editor);
+  assert.deepEqual(submitted, ["single-use", "single-use"]);
 });

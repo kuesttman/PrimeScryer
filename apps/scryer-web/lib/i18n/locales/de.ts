@@ -17205,7 +17205,7 @@ const de: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U-Datei",
   "catalogSources.accounts.chooseFile":
     "Wähle eine .m3u-, .m3u8- oder .gz-Datei mit bis zu 512 MiB aus oder ziehe sie hierher.",
-  "catalogSources.accounts.fileProgress": "Hochladen ({{percent}} %)",
+  "catalogSources.accounts.fileProgress": "Datei wird hochgeladen…",
   "catalogSources.accounts.analyzingFile": "Datei wird analysiert…",
   "catalogSources.accounts.fileSummary":
     "Filme: {{movies}} · Folgen: {{episodes}} · Ignorierte Live-Kanäle: {{live}} · Abgelehnte Einträge: {{rejected}} · Server: {{servers}}",
@@ -17213,6 +17213,10 @@ const de: LocaleDictionary = {
     "Speichere innerhalb von 10 Minuten, um die Wiedergabeliste in ein Xtream-Konto umzuwandeln. Die Datei wird nicht aufbewahrt.",
   "catalogSources.accounts.fileRequired":
     "Lade eine M3U-Datei hoch und warte vor dem Speichern auf das Ergebnis der Analyse.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Diese Wiedergabeliste enthält nur Live-Sender. Sie enthält keine Filme oder Serien.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Der Upload wurde unterbrochen oder hat zu lange gedauert. Versuche es erneut.",
   "catalogSources.refusal.fileNotConvertible":
     "Diese Liste enthält mehrere Konten oder entspricht nicht dem Xtream-Format. Ab der nächsten Version kannst du Dateien speichern.",
   "catalogSources.refusal.fileAnalysisInvalid":

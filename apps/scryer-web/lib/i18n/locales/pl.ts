@@ -17106,7 +17106,7 @@ const pl: LocaleDictionary = {
   "catalogSources.accounts.file": "Plik M3U",
   "catalogSources.accounts.chooseFile":
     "Wybierz lub przeciągnij tutaj plik .m3u, .m3u8 lub .gz o rozmiarze do 512 MiB",
-  "catalogSources.accounts.fileProgress": "Przesyłanie {{percent}}%",
+  "catalogSources.accounts.fileProgress": "Przesyłanie pliku…",
   "catalogSources.accounts.analyzingFile": "Analizowanie pliku…",
   "catalogSources.accounts.fileSummary":
     "Filmy: {{movies}} · Odcinki: {{episodes}} · Pominięte kanały na żywo: {{live}} · Odrzucone wpisy: {{rejected}} · Serwery: {{servers}}",
@@ -17114,6 +17114,10 @@ const pl: LocaleDictionary = {
     "Zapisz zmiany w ciągu 10 minut, aby przekształcić listę w konto Xtream. Plik nie zostanie zachowany.",
   "catalogSources.accounts.fileRequired":
     "Prześlij plik M3U i poczekaj na zakończenie analizy przed zapisaniem zmian.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Ta lista zawiera tylko kanały na żywo. Nie ma na niej filmów ani seriali.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Przesyłanie zostało przerwane lub trwało zbyt długo. Spróbuj ponownie.",
   "catalogSources.refusal.fileNotConvertible":
     "Ta lista łączy kilka kont lub jest niezgodna z formatem Xtream. Następna wersja umożliwi przechowywanie plików.",
   "catalogSources.refusal.fileAnalysisInvalid":

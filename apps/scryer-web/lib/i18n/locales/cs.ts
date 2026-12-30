@@ -16757,7 +16757,7 @@ const cs: LocaleDictionary = {
   "catalogSources.accounts.file": "Soubor M3U",
   "catalogSources.accounts.chooseFile":
     "Vyberte nebo sem přetáhněte soubor .m3u, .m3u8 nebo .gz o velikosti až 512 MiB",
-  "catalogSources.accounts.fileProgress": "Nahrávání {{percent}} %",
+  "catalogSources.accounts.fileProgress": "Nahrávání souboru…",
   "catalogSources.accounts.analyzingFile": "Probíhá analýza souboru…",
   "catalogSources.accounts.fileSummary":
     "Filmy: {{movies}} · Epizody: {{episodes}} · Přeskočené živé kanály: {{live}} · Odmítnuté položky: {{rejected}} · Servery: {{servers}}",
@@ -16765,6 +16765,10 @@ const cs: LocaleDictionary = {
     "Uložte změny do 10 minut a seznam se převede na účet Xtream. Soubor se neuloží.",
   "catalogSources.accounts.fileRequired":
     "Nahrajte soubor M3U a před uložením počkejte na dokončení analýzy.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Seznam obsahuje pouze živé kanály. Neobsahuje žádné filmy ani seriály.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Nahrávání bylo přerušeno nebo vypršel časový limit. Zkuste to znovu.",
   "catalogSources.refusal.fileNotConvertible":
     "Tento seznam kombinuje více účtů nebo neodpovídá formátu Xtream. Příští verze umožní ukládání souborů.",
   "catalogSources.refusal.fileAnalysisInvalid":

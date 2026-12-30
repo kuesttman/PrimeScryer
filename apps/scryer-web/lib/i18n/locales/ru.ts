@@ -17131,7 +17131,7 @@ const ru: LocaleDictionary = {
   "catalogSources.accounts.file": "Файл M3U",
   "catalogSources.accounts.chooseFile":
     "Выберите или перетащите сюда файл .m3u, .m3u8 или .gz размером до 512 MiB",
-  "catalogSources.accounts.fileProgress": "Загрузка {{percent}} %",
+  "catalogSources.accounts.fileProgress": "Загрузка файла…",
   "catalogSources.accounts.analyzingFile": "Анализ файла…",
   "catalogSources.accounts.fileSummary":
     "Фильмы: {{movies}} · Эпизоды: {{episodes}} · Пропущено каналов прямого эфира: {{live}} · Отклонено записей: {{rejected}} · Серверы: {{servers}}",
@@ -17139,6 +17139,10 @@ const ru: LocaleDictionary = {
     "Сохраните изменения в течение 10 минут, чтобы преобразовать плейлист в учётную запись Xtream. Файл не будет сохранён.",
   "catalogSources.accounts.fileRequired":
     "Загрузите файл M3U и дождитесь завершения анализа перед сохранением.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "В этом плейлисте только каналы прямого эфира. Фильмов и сериалов нет.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Загрузка прервана или превышено время ожидания. Повторите попытку.",
   "catalogSources.refusal.fileNotConvertible":
     "Плейлист объединяет несколько учётных записей или не соответствует формату Xtream. В следующей версии можно будет хранить файлы.",
   "catalogSources.refusal.fileAnalysisInvalid":

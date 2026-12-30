@@ -16559,7 +16559,7 @@ const ko: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U 파일",
   "catalogSources.accounts.chooseFile":
     "512 MiB 이하의 .m3u, .m3u8 또는 .gz 파일을 선택하거나 여기로 끌어다 놓으세요",
-  "catalogSources.accounts.fileProgress": "업로드 중({{percent}}%)",
+  "catalogSources.accounts.fileProgress": "파일 업로드 중…",
   "catalogSources.accounts.analyzingFile": "파일 분석 중…",
   "catalogSources.accounts.fileSummary":
     "영화: {{movies}} · 에피소드: {{episodes}} · 건너뛴 실시간 채널: {{live}} · 거부된 항목: {{rejected}} · 서버: {{servers}}",
@@ -16567,6 +16567,10 @@ const ko: LocaleDictionary = {
     "10분 이내에 저장하면 재생 목록이 Xtream 계정으로 변환됩니다. 파일 자체는 보관되지 않습니다.",
   "catalogSources.accounts.fileRequired":
     "M3U 파일을 업로드하고 분석이 끝난 후에 저장하세요.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "이 재생목록에는 실시간 채널만 있습니다. 영화나 시리즈가 없습니다.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "업로드가 중단되었거나 시간이 초과되었습니다. 다시 시도하세요.",
   "catalogSources.refusal.fileNotConvertible":
     "이 재생 목록에는 여러 계정이 섞여 있거나 Xtream 형식을 따르지 않는 항목이 있습니다. 다음 버전부터 파일을 보관할 수 있습니다.",
   "catalogSources.refusal.fileAnalysisInvalid":

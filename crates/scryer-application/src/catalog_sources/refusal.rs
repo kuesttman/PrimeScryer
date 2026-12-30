@@ -76,6 +76,10 @@ pub const BODY_TOO_LARGE: &str = "CATALOG_SOURCE_BODY_TOO_LARGE";
 
 /// File analysis needs an authenticated, full session.
 pub const FILE_AUTHENTICATION_REQUIRED: &str = "CATALOG_SOURCE_FILE_AUTHENTICATION_REQUIRED";
+/// The playlist contains only live channels.
+pub const FILE_NO_MOVIES_OR_SERIES: &str = "CATALOG_SOURCE_FILE_NO_MOVIES_OR_SERIES";
+/// The upload timed out or ended before the file was received.
+pub const FILE_UPLOAD_INTERRUPTED: &str = "CATALOG_SOURCE_FILE_UPLOAD_INTERRUPTED";
 /// The file does not describe a single Xtream account.
 pub const FILE_NOT_CONVERTIBLE: &str = "CATALOG_SOURCE_FILE_NOT_CONVERTIBLE";
 /// The file analysis is missing, expired or already used.
@@ -275,6 +279,8 @@ pub const ACCOUNT_RESPONSE_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_RESPONSE_INVA
 /// adding, renaming, or removing one must be deliberate.
 pub const ALL: &[&str] = &[
     FILE_AUTHENTICATION_REQUIRED,
+    FILE_NO_MOVIES_OR_SERIES,
+    FILE_UPLOAD_INTERRUPTED,
     FILE_NOT_CONVERTIBLE,
     FILE_ANALYSIS_INVALID,
     FILE_ANALYSIS_BUSY,
@@ -548,6 +554,10 @@ pub fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
 pub fn describe(reason: &str) -> &'static str {
     match reason {
         FILE_AUTHENTICATION_REQUIRED => "A full session is required to analyze a file.",
+        FILE_NO_MOVIES_OR_SERIES => {
+            "This playlist contains only live channels, with no movies or series."
+        }
+        FILE_UPLOAD_INTERRUPTED => "The file upload was interrupted or timed out. Try again.",
         FILE_NOT_CONVERTIBLE => "The file does not describe a single Xtream account.",
         FILE_ANALYSIS_INVALID => "The file analysis is missing, expired or already used.",
         FILE_ANALYSIS_BUSY => "Another analysis is running or the file analysis limit was reached.",

@@ -17015,7 +17015,7 @@ const sv: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U-fil",
   "catalogSources.accounts.chooseFile":
     "Välj en .m3u-, .m3u8- eller .gz-fil på högst 512 MiB eller dra den hit",
-  "catalogSources.accounts.fileProgress": "Laddar upp {{percent}} %",
+  "catalogSources.accounts.fileProgress": "Laddar upp fil…",
   "catalogSources.accounts.analyzingFile": "Analyserar filen…",
   "catalogSources.accounts.fileSummary":
     "Filmer: {{movies}} · Avsnitt: {{episodes}} · Ignorerade direktsända kanaler: {{live}} · Avvisade poster: {{rejected}} · Servrar: {{servers}}",
@@ -17023,6 +17023,10 @@ const sv: LocaleDictionary = {
     "Spara inom 10 minuter för att omvandla spellistan till ett Xtream-konto. Filen sparas inte.",
   "catalogSources.accounts.fileRequired":
     "Ladda upp en M3U-fil och vänta tills analysen är klar innan du sparar.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Den här spellistan innehåller bara direktsända kanaler. Den saknar filmer och serier.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Uppladdningen avbröts eller tog för lång tid. Försök igen.",
   "catalogSources.refusal.fileNotConvertible":
     "Listan blandar flera konton eller följer inte Xtream-formatet. I nästa version kan du spara filer.",
   "catalogSources.refusal.fileAnalysisInvalid":

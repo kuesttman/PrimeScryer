@@ -16976,7 +16976,7 @@ const sr: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U датотека",
   "catalogSources.accounts.chooseFile":
     "Изаберите или превуците овде датотеку .m3u, .m3u8 или .gz величине до 512 MiB",
-  "catalogSources.accounts.fileProgress": "Отпремање {{percent}}%",
+  "catalogSources.accounts.fileProgress": "Отпремање датотеке…",
   "catalogSources.accounts.analyzingFile": "Анализа датотеке…",
   "catalogSources.accounts.fileSummary":
     "Филмови: {{movies}} · Епизоде: {{episodes}} · Прескочени канали уживо: {{live}} · Одбијене ставке: {{rejected}} · Сервери: {{servers}}",
@@ -16984,6 +16984,10 @@ const sr: LocaleDictionary = {
     "Сачувајте измене у року од 10 минута да бисте претворили листу у Xtream налог. Датотека неће бити сачувана.",
   "catalogSources.accounts.fileRequired":
     "Отпремите M3U датотеку и сачекајте да се анализа заврши пре чувања.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Ова листа садржи само канале уживо. Нема филмова ни серија.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Отпремање је прекинуто или је истекло време чекања. Покушајте поново.",
   "catalogSources.refusal.fileNotConvertible":
     "Ова листа обједињује више налога или не прати Xtream формат. Следећа верзија ће омогућити чување датотека.",
   "catalogSources.refusal.fileAnalysisInvalid":

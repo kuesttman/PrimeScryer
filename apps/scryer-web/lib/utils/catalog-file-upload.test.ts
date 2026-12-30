@@ -41,6 +41,8 @@ function upload(token: string | null = "synthetic") {
     },
     aborted: false,
     onabort() {},
+    ontimeout() {},
+    onerror() {},
     onload() {},
   };
   const result = analyzeCatalogFile({
@@ -77,7 +79,7 @@ test("cancellation aborts the upload and a late response cannot restore the ID",
 
 test("failure handling uses only known codes and refuses malformed summaries", async () => {
   const { request, result } = upload();
-  request.status = 409;
+  request.status = 429;
   request.response = {
     reason: "CATALOG_SOURCE_FILE_ANALYSIS_BUSY",
     message: "untrusted",
@@ -133,4 +135,16 @@ test("an authless session sends its web proof and a successful response keeps on
   request.response = { ...summary, unexpected: "untrusted" };
   request.onload();
   assert.deepEqual(await result, { analysis: summary });
+});
+
+test("an interrupted upload is distinct from malformed playlist content", async () => {
+  for (const event of ["ontimeout", "onerror", "onload"] as const) {
+    const { request, result } = upload();
+    request.status = 408;
+    request.response = { reason: "CATALOG_SOURCE_FILE_UPLOAD_INTERRUPTED" };
+    request[event]();
+    assert.deepEqual(await result, {
+      errorKey: "catalogSources.refusal.fileUploadInterrupted",
+    });
+  }
 });

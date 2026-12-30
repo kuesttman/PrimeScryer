@@ -11,6 +11,7 @@ use async_graphql::{
 };
 use scryer_application::AppError;
 use scryer_application::catalog_sources::accounts::{AccountEdit, CatalogSourceAccount};
+use scryer_application::catalog_sources::file_analysis::FileReservations;
 use scryer_application::catalog_sources::offer_downloads::{
     OfferDownloadInput, OfferDownloadTargetInput,
 };
@@ -116,19 +117,20 @@ fn source_with_accounts(
 async fn edit_accounts(
     ctx: &Context<'_>,
     source_id: ID,
-    resolve: impl FnOnce(&CatalogSourcesRuntime, &str) -> Result<AccountEdit, CatalogRefusal> + Send,
+    resolve: impl FnOnce(&mut FileReservations<'_>) -> Result<AccountEdit, CatalogRefusal> + Send,
 ) -> GqlResult<CatalogSourcePayload> {
     let actor = require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
     let app = app_from_ctx(ctx)?;
     let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
-    let edit = resolve(runtime, &actor.id).map_err(|error| to_gql_error(error.into_app_error()))?;
+    let mut analyses = runtime.files.reservations(&actor.id);
+    let edit = resolve(&mut analyses).map_err(|error| to_gql_error(error.into_app_error()))?;
     let changed_account = match &edit {
         AccountEdit::Update(id, _) | AccountEdit::Remove(id) => Some(id.clone()),
         AccountEdit::Add(_) | AccountEdit::Reorder(_) => None,
     };
     let source = runtime
         .sources
-        .edit_accounts(source_id.as_str(), edit)
+        .edit_accounts_with_analyses(source_id.as_str(), edit, Some(analyses))
         .await
         .map_err(to_gql_error)?;
     app.refresh_catalog_offer_accounts(&source.id, changed_account.as_deref())
@@ -323,6 +325,7 @@ impl CatalogSourceMutations {
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
         let input = input.0;
+        let mut analyses = runtime.files.reservations(&actor.id);
         let origin = match (input.origin, input.url, input.accounts) {
             (CatalogSourceOriginValue::Url, url, None) => {
                 NewSourceOrigin::Url(url.unwrap_or_default())
@@ -330,7 +333,7 @@ impl CatalogSourceMutations {
             (CatalogSourceOriginValue::Url, None, Some(accounts)) => NewSourceOrigin::Accounts(
                 accounts
                     .into_iter()
-                    .map(|account| account.into_domain(&runtime.files, &actor.id))
+                    .map(|account| account.into_domain(&mut analyses))
                     .collect::<Result<Vec<_>, _>>()
                     .map_err(|error| to_gql_error(error.into_app_error()))?,
             ),
@@ -347,14 +350,15 @@ impl CatalogSourceMutations {
         };
         let source = runtime
             .sources
-            .create(
+            .create_with_analyses(
                 NewSourceInput {
                     name: input.name,
                     origin,
                     sync_interval_seconds: input.sync_interval_seconds,
                     enabled: input.enabled.unwrap_or(true),
                 },
-                Some(actor.id),
+                Some(actor.id.clone()),
+                Some(analyses),
             )
             .await
             .map_err(to_gql_error)?;
@@ -400,11 +404,8 @@ impl CatalogSourceMutations {
             CatalogSourceAccountInput,
         >,
     ) -> GqlResult<CatalogSourcePayload> {
-        edit_accounts(ctx, source_id, move |runtime, owner| {
-            input
-                .0
-                .into_domain(&runtime.files, owner)
-                .map(AccountEdit::Add)
+        edit_accounts(ctx, source_id, move |analyses| {
+            input.0.into_domain(analyses).map(AccountEdit::Add)
         })
         .await
     }
@@ -419,10 +420,10 @@ impl CatalogSourceMutations {
             UpdateCatalogSourceAccountInput,
         >,
     ) -> GqlResult<CatalogSourcePayload> {
-        edit_accounts(ctx, source_id, move |runtime, owner| {
+        edit_accounts(ctx, source_id, move |analyses| {
             input
                 .0
-                .into_domain(&runtime.files, owner)
+                .into_domain(analyses)
                 .map(|input| AccountEdit::Update(account_id.to_string(), input))
         })
         .await
@@ -453,7 +454,7 @@ impl CatalogSourceMutations {
         #[graphql(desc = "ID of the source.")] source_id: ID,
         #[graphql(desc = "ID of the account to remove.")] account_id: ID,
     ) -> GqlResult<CatalogSourcePayload> {
-        edit_accounts(ctx, source_id, move |_, _| {
+        edit_accounts(ctx, source_id, move |_| {
             Ok(AccountEdit::Remove(account_id.to_string()))
         })
         .await
@@ -467,7 +468,7 @@ impl CatalogSourceMutations {
         #[graphql(desc = "All account IDs in the desired selection order.")] account_ids: Vec<ID>,
     ) -> GqlResult<CatalogSourcePayload> {
         let ids = account_ids.into_iter().map(|id| id.to_string()).collect();
-        edit_accounts(ctx, source_id, move |_, _| Ok(AccountEdit::Reorder(ids))).await
+        edit_accounts(ctx, source_id, move |_| Ok(AccountEdit::Reorder(ids))).await
     }
 
     /// Configure acquisition authorization and concurrency for a catalog source.

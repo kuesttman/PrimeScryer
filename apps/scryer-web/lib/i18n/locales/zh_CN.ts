@@ -15282,7 +15282,7 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U 文件",
   "catalogSources.accounts.chooseFile":
     "选择一个不超过 512 MiB 的 .m3u、.m3u8 或 .gz 文件，或将其拖到此处",
-  "catalogSources.accounts.fileProgress": "正在上传 {{percent}}%",
+  "catalogSources.accounts.fileProgress": "正在上传文件…",
   "catalogSources.accounts.analyzingFile": "正在分析文件…",
   "catalogSources.accounts.fileSummary":
     "电影：{{movies}} · 集数：{{episodes}} · 已忽略的直播频道：{{live}} · 已拒绝的条目：{{rejected}} · 服务器：{{servers}}",
@@ -15290,6 +15290,9 @@ const zh_CN: LocaleDictionary = {
     "在 10 分钟内保存即可将播放列表转换为 Xtream 账号。系统不会保留该文件。",
   "catalogSources.accounts.fileRequired":
     "请先上传 M3U 文件，等待分析完成后再保存。",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "此播放列表仅包含直播频道，没有电影或剧集。",
+  "catalogSources.refusal.fileUploadInterrupted": "上传已中断或超时，请重试。",
   "catalogSources.refusal.fileNotConvertible":
     "此播放列表混用了多个账号或不符合 Xtream 格式。下一版本将支持保存文件。",
   "catalogSources.refusal.fileAnalysisInvalid":

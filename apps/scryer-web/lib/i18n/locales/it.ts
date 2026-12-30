@@ -17200,7 +17200,7 @@ const it: LocaleDictionary = {
   "catalogSources.accounts.file": "File M3U",
   "catalogSources.accounts.chooseFile":
     "Scegli o trascina qui un file .m3u, .m3u8 o .gz fino a 512 MiB",
-  "catalogSources.accounts.fileProgress": "Caricamento al {{percent}}%",
+  "catalogSources.accounts.fileProgress": "Caricamento del file…",
   "catalogSources.accounts.analyzingFile": "Analisi del file…",
   "catalogSources.accounts.fileSummary":
     "Film: {{movies}} · Episodi: {{episodes}} · Canali in diretta ignorati: {{live}} · Voci rifiutate: {{rejected}} · Server: {{servers}}",
@@ -17208,6 +17208,10 @@ const it: LocaleDictionary = {
     "Salva entro 10 minuti per convertire la playlist in un account Xtream. Il file non verrà conservato.",
   "catalogSources.accounts.fileRequired":
     "Carica un file M3U e attendi la fine dell’analisi prima di salvare.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Questa playlist contiene solo canali in diretta. Non ci sono film né serie.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Il caricamento si è interrotto o ha richiesto troppo tempo. Riprova.",
   "catalogSources.refusal.fileNotConvertible":
     "Questa playlist contiene più account o non rispetta il formato Xtream. La prossima versione consentirà di conservare i file.",
   "catalogSources.refusal.fileAnalysisInvalid":

@@ -17053,7 +17053,7 @@ const nl: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U-bestand",
   "catalogSources.accounts.chooseFile":
     "Kies een .m3u-, .m3u8- of .gz-bestand van maximaal 512 MiB of sleep het hierheen",
-  "catalogSources.accounts.fileProgress": "Uploaden ({{percent}}%)",
+  "catalogSources.accounts.fileProgress": "Bestand uploaden…",
   "catalogSources.accounts.analyzingFile": "Bestand analyseren…",
   "catalogSources.accounts.fileSummary":
     "Films: {{movies}} · Afleveringen: {{episodes}} · Genegeerde livekanalen: {{live}} · Geweigerde vermeldingen: {{rejected}} · Servers: {{servers}}",
@@ -17061,6 +17061,10 @@ const nl: LocaleDictionary = {
     "Sla binnen 10 minuten op om de afspeellijst om te zetten in een Xtream-account. Het bestand wordt niet bewaard.",
   "catalogSources.accounts.fileRequired":
     "Upload een M3U-bestand en wacht met opslaan tot de analyse klaar is.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Deze afspeellijst bevat alleen livezenders. Er staan geen films of series in.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Het uploaden is onderbroken of duurde te lang. Probeer het opnieuw.",
   "catalogSources.refusal.fileNotConvertible":
     "Deze lijst bevat meerdere accounts of volgt de Xtream-indeling niet. Vanaf de volgende versie kun je bestanden bewaren.",
   "catalogSources.refusal.fileAnalysisInvalid":

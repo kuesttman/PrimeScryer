@@ -17297,7 +17297,7 @@ const ro: LocaleDictionary = {
   "catalogSources.accounts.file": "Fișier M3U",
   "catalogSources.accounts.chooseFile":
     "Alege sau trage aici un fișier .m3u, .m3u8 sau .gz de cel mult 512 MiB",
-  "catalogSources.accounts.fileProgress": "Se încarcă {{percent}}%",
+  "catalogSources.accounts.fileProgress": "Se încarcă fișierul…",
   "catalogSources.accounts.analyzingFile": "Se analizează fișierul…",
   "catalogSources.accounts.fileSummary":
     "Filme: {{movies}} · Episoade: {{episodes}} · Canale în direct ignorate: {{live}} · Intrări respinse: {{rejected}} · Servere: {{servers}}",
@@ -17305,6 +17305,10 @@ const ro: LocaleDictionary = {
     "Salvează în următoarele 10 minute pentru a converti lista într-un cont Xtream. Fișierul nu va fi păstrat.",
   "catalogSources.accounts.fileRequired":
     "Încarcă un fișier M3U și așteaptă finalizarea analizei înainte de a salva.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Această listă conține doar canale în direct. Nu conține filme sau seriale.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Încărcarea a fost întreruptă sau a durat prea mult. Încearcă din nou.",
   "catalogSources.refusal.fileNotConvertible":
     "Această listă combină mai multe conturi sau nu respectă formatul Xtream. Versiunea următoare va permite păstrarea fișierelor.",
   "catalogSources.refusal.fileAnalysisInvalid":

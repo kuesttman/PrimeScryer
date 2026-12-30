@@ -42,17 +42,17 @@ impl Upload {
 #[async_graphql::async_trait::async_trait]
 impl CatalogListBody for Upload {
     async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, CatalogRefusal> {
-        let invalid = || CatalogRefusal::new(refusal::FILE_INVALID);
+        let interrupted = || CatalogRefusal::new(refusal::FILE_UPLOAD_INTERRUPTED);
         if self.buffered.is_empty() {
             self.buffered = match timeout(IDLE_TIMEOUT, self.stream.next()).await {
                 Ok(Some(Ok(bytes))) => bytes,
                 Ok(None) if self.remaining.unwrap_or_default() == 0 => return Ok(None),
-                _ => return Err(invalid()),
+                _ => return Err(interrupted()),
             };
             if let Some(remaining) = &mut self.remaining {
                 *remaining = remaining
                     .checked_sub(self.buffered.len() as u64)
-                    .ok_or_else(invalid)?;
+                    .ok_or_else(interrupted)?;
             }
         }
         let size = self.buffered.len().min(64 * 1024);
@@ -120,6 +120,7 @@ async fn analyze(state: &AuthState, headers: HeaderMap, peer: SocketAddr, body: 
         Ok(Ok(summary)) => Json(summary).into_response(),
         Ok(Err(error)) => {
             let status = match error.reason() {
+                refusal::FILE_UPLOAD_INTERRUPTED => StatusCode::REQUEST_TIMEOUT,
                 refusal::FILE_ANALYSIS_BUSY => StatusCode::TOO_MANY_REQUESTS,
                 refusal::FILE_TOO_LARGE => StatusCode::PAYLOAD_TOO_LARGE,
                 _ => StatusCode::BAD_REQUEST,
@@ -130,7 +131,10 @@ async fn analyze(state: &AuthState, headers: HeaderMap, peer: SocketAddr, body: 
             )
                 .into_response()
         }
-        Err(_) => refused(StatusCode::REQUEST_TIMEOUT, refusal::FILE_INVALID),
+        Err(_) => refused(
+            StatusCode::REQUEST_TIMEOUT,
+            refusal::FILE_UPLOAD_INTERRUPTED,
+        ),
     }
 }
 

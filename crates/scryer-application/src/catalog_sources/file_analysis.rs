@@ -1,6 +1,6 @@
 //! A preview never starts a sync. Keep only counts, bounded server fingerprints
 //! and (until the first mismatch) the single candidate account.
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashSet, VecDeque};
 use std::fmt;
 use std::io::{BufReader, Read};
 use std::sync::{Arc, Mutex};
@@ -21,6 +21,7 @@ use crate::helpers::{HashDomain, blake3_identity_bytes};
 const MAX_SERVERS: usize = 64;
 const MAX_RUNNING: usize = 4;
 const MAX_PENDING: usize = 64;
+const MAX_PER_OWNER: usize = 4;
 const TTL: chrono::Duration = chrono::Duration::minutes(10);
 
 fn invalid() -> CatalogRefusal {
@@ -45,11 +46,11 @@ impl fmt::Debug for Credentials {
 }
 
 impl Credentials {
-    fn address(self) -> AccountAddress {
+    fn address(&self) -> AccountAddress {
         AccountAddress::Xtream {
-            server: self.server.to_string(),
-            username: self.username.to_string(),
-            password: self.password.to_string(),
+            server: self.server.clone(),
+            username: self.username.clone(),
+            password: self.password.clone(),
         }
     }
 
@@ -96,8 +97,12 @@ fn credential(raw: &str) -> Option<Zeroizing<String>> {
     }) {
         return None;
     }
-    let value =
-        Zeroizing::new(super::secrets::percent_decode(raw).unwrap_or_else(|| raw.to_owned()));
+    // Escapes that do not decode to text would be stored as a wrong password.
+    let value = Zeroizing::new(match super::secrets::percent_decode(raw) {
+        Some(decoded) => decoded,
+        None if raw.contains('%') => return None,
+        None => raw.to_owned(),
+    });
     if value.trim().is_empty() || value.contains('\u{fffd}') || value.chars().any(char::is_control)
     {
         return None;
@@ -124,7 +129,19 @@ impl Inspection {
             ItemOutcome::Refused(error) => return Err(error),
             ItemOutcome::Rejected(EntryRejection::LiveChannel) => {
                 self.live += 1;
-                return Ok(());
+                // Group names and segmented extensions are only hints. Both
+                // /live/ and the short Xtream path have a Live URL kind.
+                if let M3uItem::Entry(entry) = item
+                    && matches!(
+                        &entry.url_facts.format,
+                        UrlFormat::XtreamPath {
+                            kind: XtreamKind::Live,
+                            ..
+                        }
+                    )
+                {
+                    return Ok(());
+                }
             }
             ItemOutcome::Offer(offer) => match offer.kind {
                 OfferKind::Movie => self.movies += 1,
@@ -175,12 +192,21 @@ impl Inspection {
     }
 }
 
+fn read_error(error: std::io::Error) -> CatalogRefusal {
+    // BodyReader preserves the transport refusal inside the I/O error.
+    error
+        .get_ref()
+        .and_then(|cause| cause.downcast_ref::<CatalogRefusal>())
+        .copied()
+        .unwrap_or_else(invalid)
+}
+
 fn inspect(reader: impl Read, limit: u64) -> Result<Inspection, CatalogRefusal> {
     // Probe one byte past the wire limit. A plain Take(limit) would turn
     // truncation at a member or entry boundary into a successful EOF.
     let mut wire = reader.take(limit + 1);
     let mut magic = [0; 2];
-    wire.read_exact(&mut magic).map_err(|_| invalid())?;
+    wire.read_exact(&mut magic).map_err(read_error)?;
     let input = magic.as_slice().chain(&mut wire);
     let result = if magic == [0x1f, 0x8b] {
         parse(MultiGzDecoder::new(input), limit)
@@ -202,6 +228,7 @@ fn parse(reader: impl Read, limit: u64) -> Result<Inspection, CatalogRefusal> {
     let mut result = Inspection::default();
     for item in parser.by_ref() {
         let item = item.map_err(|error| match error {
+            M3uError::Read(error) => read_error(error),
             M3uError::TotalBytesExceeded { .. } => CatalogRefusal::new(refusal::FILE_TOO_LARGE),
             _ => invalid(),
         })?;
@@ -233,6 +260,8 @@ pub struct FileSummary {
 }
 
 struct Pending {
+    id: String,
+    reserved: bool,
     owner: String,
     expires: DateTime<Utc>,
     credentials: Credentials,
@@ -241,8 +270,88 @@ struct Pending {
 #[derive(Default)]
 struct State {
     running: HashSet<String>,
-    pending: HashMap<String, Pending>,
+    pending: VecDeque<Pending>,
     expiring: bool,
+}
+
+impl State {
+    // Check before reading the body and again before insertion. Only evict
+    // after a successful analysis, in insertion order even for equal clocks.
+    fn replacement(
+        &mut self,
+        owner: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<usize>, CatalogRefusal> {
+        self.pending.retain(|entry| entry.expires > now);
+        if self
+            .pending
+            .iter()
+            .filter(|entry| entry.owner == owner)
+            .count()
+            >= MAX_PER_OWNER
+        {
+            return self
+                .pending
+                .iter()
+                .position(|entry| entry.owner == owner && !entry.reserved)
+                .map(Some)
+                .ok_or_else(busy);
+        }
+        if self.pending.len() >= MAX_PENDING {
+            return Err(busy());
+        }
+        Ok(None)
+    }
+}
+
+/// All file IDs used by one mutation. Dropping a failed or cancelled
+/// mutation releases its reservations without changing their deadlines.
+pub struct FileReservations<'a> {
+    files: &'a FileAnalyses,
+    owner: &'a str,
+    ids: HashSet<String>,
+}
+
+impl FileReservations<'_> {
+    pub fn reserve(&mut self, id: &str) -> Result<AccountAddress, CatalogRefusal> {
+        let mut state = self.files.state.lock().unwrap_or_else(|e| e.into_inner());
+        let now = self.files.clock.now();
+        let entry = state
+            .pending
+            .iter_mut()
+            .find(|entry| {
+                entry.id == id
+                    && entry.owner == self.owner
+                    && !entry.reserved
+                    && entry.expires > now
+            })
+            .ok_or_else(|| CatalogRefusal::new(refusal::FILE_ANALYSIS_INVALID))?;
+        self.ids.insert(entry.id.clone());
+        entry.reserved = true;
+        Ok(entry.credentials.address())
+    }
+
+    pub(super) fn commit(mut self) {
+        if !self.ids.is_empty() {
+            let mut state = self.files.state.lock().unwrap_or_else(|e| e.into_inner());
+            state.pending.retain(|entry| !self.ids.contains(&entry.id));
+            self.ids.clear();
+        }
+    }
+}
+
+impl Drop for FileReservations<'_> {
+    fn drop(&mut self) {
+        if self.ids.is_empty() {
+            return;
+        }
+        let mut state = self.files.state.lock().unwrap_or_else(|e| e.into_inner());
+        for entry in &mut state.pending {
+            if self.ids.contains(&entry.id) {
+                entry.reserved = false;
+            }
+        }
+    }
 }
 
 /// One bounded store per catalog runtime. Both transports share it.
@@ -274,6 +383,7 @@ impl FileAnalyses {
 
     fn begin(self: &Arc<Self>, owner: &str) -> Result<Permit, CatalogRefusal> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        state.replacement(owner, self.clock.now())?;
         if state.running.len() >= MAX_RUNNING || !state.running.insert(owner.to_owned()) {
             return Err(busy());
         }
@@ -302,22 +412,22 @@ impl FileAnalyses {
         owner: &str,
         result: Inspection,
     ) -> Result<FileSummary, CatalogRefusal> {
-        let analysis_id = if let Some(credentials) = result.credentials {
+        let live_only =
+            result.live > 0 && result.movies == 0 && result.episodes == 0 && result.rejected == 0;
+        let analysis_id = if let Some(credentials) = result.credentials.filter(|_| !live_only) {
             let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
             let now = self.clock.now();
-            state.pending.retain(|_, entry| entry.expires > now);
-            if state.pending.len() >= MAX_PENDING {
-                return Err(busy());
+            if let Some(index) = state.replacement(owner, now)? {
+                state.pending.remove(index);
             }
             let id = uuid::Uuid::new_v4().to_string();
-            state.pending.insert(
-                id.clone(),
-                Pending {
-                    owner: owner.to_owned(),
-                    expires: now + TTL,
-                    credentials,
-                },
-            );
+            state.pending.push_back(Pending {
+                id: id.clone(),
+                reserved: false,
+                owner: owner.to_owned(),
+                expires: now + TTL,
+                credentials,
+            });
             if !state.expiring {
                 state.expiring = true;
                 Self::expire(Arc::downgrade(self));
@@ -334,9 +444,11 @@ impl FileAnalyses {
             servers: result.servers.len(),
             servers_capped: result.servers_capped,
             convertible: analysis_id.is_some(),
-            reason: analysis_id
-                .is_none()
-                .then_some(refusal::FILE_NOT_CONVERTIBLE),
+            reason: analysis_id.is_none().then_some(if live_only {
+                refusal::FILE_NO_MOVIES_OR_SERIES
+            } else {
+                refusal::FILE_NOT_CONVERTIBLE
+            }),
             analysis_id,
         })
     }
@@ -349,8 +461,8 @@ impl FileAnalyses {
                 let delay = {
                     let mut state = files.state.lock().unwrap_or_else(|e| e.into_inner());
                     let now = files.clock.now();
-                    state.pending.retain(|_, entry| entry.expires > now);
-                    let Some(next) = state.pending.values().map(|entry| entry.expires).min() else {
+                    state.pending.retain(|entry| entry.expires > now);
+                    let Some(next) = state.pending.iter().map(|entry| entry.expires).min() else {
                         state.expiring = false;
                         return;
                     };
@@ -363,19 +475,21 @@ impl FileAnalyses {
     }
 
     /// Called only after the configuration permission and step-up checks.
-    pub fn take(&self, owner: &str, id: &str) -> Result<AccountAddress, CatalogRefusal> {
-        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        let now = self.clock.now();
-        state.pending.retain(|_, entry| entry.expires > now);
-        if state
-            .pending
-            .get(id)
-            .is_some_and(|entry| entry.owner == owner)
-            && let Some(entry) = state.pending.remove(id)
-        {
-            return Ok(entry.credentials.address());
+    pub fn reservations<'a>(&'a self, owner: &'a str) -> FileReservations<'a> {
+        FileReservations {
+            files: self,
+            owner,
+            ids: HashSet::new(),
         }
-        Err(CatalogRefusal::new(refusal::FILE_ANALYSIS_INVALID))
+    }
+
+    #[cfg(feature = "test-support")]
+    pub fn is_running_for_test(&self, owner: &str) -> bool {
+        self.state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .running
+            .contains(owner)
     }
 }
 

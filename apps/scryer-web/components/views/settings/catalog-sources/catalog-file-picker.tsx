@@ -29,7 +29,7 @@ export function CatalogFilePicker({ analysis, onAnalysis }: Props) {
   const status =
     percent === 100
       ? t("catalogSources.accounts.analyzingFile")
-      : t("catalogSources.accounts.fileProgress", { percent: percent ?? 0 });
+      : t("catalogSources.accounts.fileProgress");
 
   // Switching kinds, closing the card and dismissing the dialog all unmount this picker.
   React.useLayoutEffect(() => () => active.current?.abort(), []);
@@ -140,7 +140,7 @@ export function CatalogFilePicker({ analysis, onAnalysis }: Props) {
       </div>
       {busy ? (
         <>
-          <Progress value={percent} aria-label={status} />
+          <Progress value={percent} max={100} aria-label={status} />
           <Button
             type="button"
             variant="outline"

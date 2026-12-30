@@ -29,6 +29,8 @@ function readResult(
 ): UploadResult {
   if (status === 401) return { errorKey: "error.authenticationRequired" };
   if (status === 403) return { errorKey: "status.permissionDenied" };
+  if (status === 408)
+    return { errorKey: "catalogSources.refusal.fileUploadInterrupted" };
   if (status === 413)
     return { errorKey: "catalogSources.refusal.fileTooLarge" };
   if (status < 200 || status >= 300 || !data) {
@@ -108,7 +110,7 @@ export function analyzeCatalogFile({
     request.onload = () =>
       resolve(readResult(request.status, request.response));
     request.onerror = request.ontimeout = () =>
-      resolve({ errorKey: "catalogSources.uploadError" });
+      resolve({ errorKey: "catalogSources.refusal.fileUploadInterrupted" });
     request.onabort = () => resolve(null);
     signal.addEventListener("abort", () => request.abort(), { once: true });
     request.send(file);

@@ -16998,7 +16998,7 @@ const uk: LocaleDictionary = {
   "catalogSources.accounts.file": "Файл M3U",
   "catalogSources.accounts.chooseFile":
     "Виберіть або перетягніть сюди файл .m3u, .m3u8 чи .gz розміром до 512 MiB",
-  "catalogSources.accounts.fileProgress": "Передавання {{percent}} %",
+  "catalogSources.accounts.fileProgress": "Передавання файлу…",
   "catalogSources.accounts.analyzingFile": "Аналіз файлу…",
   "catalogSources.accounts.fileSummary":
     "Фільми: {{movies}} · Епізоди: {{episodes}} · Пропущено каналів прямого ефіру: {{live}} · Відхилено записів: {{rejected}} · Сервери: {{servers}}",
@@ -17006,6 +17006,10 @@ const uk: LocaleDictionary = {
     "Збережіть зміни протягом 10 хвилин, щоб перетворити список відтворення на обліковий запис Xtream. Файл не зберігатиметься.",
   "catalogSources.accounts.fileRequired":
     "Передайте файл M3U й дочекайтеся завершення аналізу перед збереженням.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "У цьому списку відтворення лише канали прямого ефіру. Фільмів і серіалів немає.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Передавання перервано або минув час очікування. Спробуйте ще раз.",
   "catalogSources.refusal.fileNotConvertible":
     "Цей список поєднує кілька облікових записів або не відповідає формату Xtream. У наступній версії можна буде зберігати файли.",
   "catalogSources.refusal.fileAnalysisInvalid":

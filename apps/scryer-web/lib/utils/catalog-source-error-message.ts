@@ -31,6 +31,10 @@ import {
  */
 export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   CATALOG_SOURCE_FILE_AUTHENTICATION_REQUIRED: "error.authenticationRequired",
+  CATALOG_SOURCE_FILE_NO_MOVIES_OR_SERIES:
+    "catalogSources.refusal.fileNoMoviesOrSeries",
+  CATALOG_SOURCE_FILE_UPLOAD_INTERRUPTED:
+    "catalogSources.refusal.fileUploadInterrupted",
   CATALOG_SOURCE_FILE_NOT_CONVERTIBLE:
     "catalogSources.refusal.fileNotConvertible",
   CATALOG_SOURCE_FILE_ANALYSIS_INVALID:

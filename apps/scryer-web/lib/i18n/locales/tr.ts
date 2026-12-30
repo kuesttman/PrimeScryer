@@ -16706,7 +16706,7 @@ const tr: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U dosyası",
   "catalogSources.accounts.chooseFile":
     "En fazla 512 MiB boyutunda bir .m3u, .m3u8 veya .gz dosyası seçin ya da buraya sürükleyin",
-  "catalogSources.accounts.fileProgress": "Yükleniyor %{{percent}}",
+  "catalogSources.accounts.fileProgress": "Dosya yükleniyor…",
   "catalogSources.accounts.analyzingFile": "Dosya analiz ediliyor…",
   "catalogSources.accounts.fileSummary":
     "Filmler: {{movies}} · Bölümler: {{episodes}} · Atlanan canlı kanallar: {{live}} · Reddedilen girdiler: {{rejected}} · Sunucular: {{servers}}",
@@ -16714,6 +16714,10 @@ const tr: LocaleDictionary = {
     "Listeyi Xtream hesabına dönüştürmek için 10 dakika içinde kaydedin. Dosya saklanmayacak.",
   "catalogSources.accounts.fileRequired":
     "Bir M3U dosyası yükleyin ve kaydetmeden önce analizin tamamlanmasını bekleyin.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Bu oynatma listesinde yalnızca canlı kanallar var. Film veya dizi yok.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Yükleme kesintiye uğradı veya zaman aşımına uğradı. Tekrar deneyin.",
   "catalogSources.refusal.fileNotConvertible":
     "Bu liste birden fazla hesap içeriyor veya Xtream biçimine uymuyor. Sonraki sürümde dosyaları saklayabileceksiniz.",
   "catalogSources.refusal.fileAnalysisInvalid":

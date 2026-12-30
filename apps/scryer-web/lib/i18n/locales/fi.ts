@@ -16923,7 +16923,7 @@ const fi: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U-tiedosto",
   "catalogSources.accounts.chooseFile":
     "Valitse tai vedä tähän enintään 512 MiB:n kokoinen .m3u-, .m3u8- tai .gz-tiedosto",
-  "catalogSources.accounts.fileProgress": "Lähetetään {{percent}} %",
+  "catalogSources.accounts.fileProgress": "Lähetetään tiedostoa…",
   "catalogSources.accounts.analyzingFile": "Analysoidaan tiedostoa…",
   "catalogSources.accounts.fileSummary":
     "Elokuvat: {{movies}} · Jaksot: {{episodes}} · Ohitetut suorat kanavat: {{live}} · Hylätyt merkinnät: {{rejected}} · Palvelimet: {{servers}}",
@@ -16931,6 +16931,10 @@ const fi: LocaleDictionary = {
     "Tallenna 10 minuutin kuluessa, niin soittolista muunnetaan Xtream-tiliksi. Tiedostoa ei säilytetä.",
   "catalogSources.accounts.fileRequired":
     "Lähetä M3U-tiedosto ja odota analyysin valmistumista ennen tallentamista.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Tässä soittolistassa on vain suoria kanavia. Siinä ei ole elokuvia eikä sarjoja.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Lähetys keskeytyi tai aikakatkaistiin. Yritä uudelleen.",
   "catalogSources.refusal.fileNotConvertible":
     "Listalla on useita tilejä tai se ei noudata Xtream-muotoa. Seuraavassa versiossa voit tallentaa tiedostoja.",
   "catalogSources.refusal.fileAnalysisInvalid":

@@ -17002,7 +17002,7 @@ const hu: LocaleDictionary = {
   "catalogSources.accounts.file": "M3U-fájl",
   "catalogSources.accounts.chooseFile":
     "Válassz ki vagy húzz ide egy legfeljebb 512 MiB méretű .m3u, .m3u8 vagy .gz fájlt",
-  "catalogSources.accounts.fileProgress": "Feltöltés {{percent}}%",
+  "catalogSources.accounts.fileProgress": "Fájl feltöltése…",
   "catalogSources.accounts.analyzingFile": "Fájl elemzése…",
   "catalogSources.accounts.fileSummary":
     "Filmek: {{movies}} · Epizódok: {{episodes}} · Kihagyott élő csatornák: {{live}} · Elutasított bejegyzések: {{rejected}} · Kiszolgálók: {{servers}}",
@@ -17010,6 +17010,10 @@ const hu: LocaleDictionary = {
     "Mentsd a módosításokat 10 percen belül, hogy a lejátszási lista Xtream-fiókká alakuljon. A fájlt nem őrizzük meg.",
   "catalogSources.accounts.fileRequired":
     "Tölts fel egy M3U-fájlt, és mentés előtt várd meg az elemzés végét.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Ez a lejátszási lista csak élő csatornákat tartalmaz. Nincsenek benne filmek vagy sorozatok.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "A feltöltés megszakadt vagy túllépte az időkorlátot. Próbálja újra.",
   "catalogSources.refusal.fileNotConvertible":
     "A lista több fiókot egyesít, vagy nem felel meg az Xtream formátumának. A következő verzióban már tárolhatsz fájlokat.",
   "catalogSources.refusal.fileAnalysisInvalid":

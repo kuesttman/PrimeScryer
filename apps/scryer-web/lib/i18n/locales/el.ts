@@ -17351,7 +17351,7 @@ const el: LocaleDictionary = {
   "catalogSources.accounts.file": "Αρχείο M3U",
   "catalogSources.accounts.chooseFile":
     "Επιλέξτε ή σύρετε εδώ ένα αρχείο .m3u, .m3u8 ή .gz έως 512 MiB",
-  "catalogSources.accounts.fileProgress": "Μεταφόρτωση {{percent}}%",
+  "catalogSources.accounts.fileProgress": "Μεταφόρτωση αρχείου…",
   "catalogSources.accounts.analyzingFile": "Ανάλυση αρχείου…",
   "catalogSources.accounts.fileSummary":
     "Ταινίες: {{movies}} · Επεισόδια: {{episodes}} · Ζωντανά κανάλια που παραλείφθηκαν: {{live}} · Καταχωρίσεις που απορρίφθηκαν: {{rejected}} · Διακομιστές: {{servers}}",
@@ -17359,6 +17359,10 @@ const el: LocaleDictionary = {
     "Αποθηκεύστε εντός 10 λεπτών για να μετατρέψετε τη λίστα σε λογαριασμό Xtream. Το αρχείο δεν θα αποθηκευτεί.",
   "catalogSources.accounts.fileRequired":
     "Μεταφορτώστε ένα αρχείο M3U και περιμένετε να ολοκληρωθεί η ανάλυση πριν αποθηκεύσετε.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Η λίστα περιέχει μόνο ζωντανά κανάλια. Δεν περιέχει ταινίες ή σειρές.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Η μεταφόρτωση διακόπηκε ή έληξε το χρονικό όριο. Δοκιμάστε ξανά.",
   "catalogSources.refusal.fileNotConvertible":
     "Αυτή η λίστα συνδυάζει πολλούς λογαριασμούς ή δεν ακολουθεί τη μορφή Xtream. Η επόμενη έκδοση θα επιτρέπει την αποθήκευση αρχείων.",
   "catalogSources.refusal.fileAnalysisInvalid":
