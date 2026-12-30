@@ -294,12 +294,11 @@ enum Prepared {
     Complete(Outcome),
 }
 
-/// A write receipt backed by the proof collected at preparation time. Record
-/// the dispatch checkpoint promptly. The receipt holds the writer's pacing
-/// lock, so do not call the same writer while holding it.
+/// Single-use proof with reserved HTTP capacity. No mutex spans preflight,
+/// the durable checkpoint or the response.
 pub struct PreparedDriveMove<'a> {
     writer: &'a DriveWriter,
-    pace: tokio::sync::MutexGuard<'a, Pace>,
+    slot: super::RequestSlot<'a>,
     request: reqwest::RequestBuilder,
     expires_at: tokio::time::Instant,
     create_folder: bool,
@@ -332,9 +331,14 @@ impl PreparedDriveMove<'_> {
     /// Sends once after the caller commits its checkpoint. The receipt is
     /// single-use. A successful response still requires independent proof.
     pub async fn dispatch(self) -> DriveMoveDispatch {
+        self.dispatch_guarded(()).await
+    }
+
+    /// Consume the control guard only after handing the mutation to HTTP.
+    pub async fn dispatch_guarded(self, guard: impl Send) -> DriveMoveDispatch {
         let Self {
             writer,
-            mut pace,
+            slot,
             request,
             expires_at,
             create_folder,
@@ -342,11 +346,44 @@ impl PreparedDriveMove<'_> {
         if tokio::time::Instant::now() >= expires_at {
             return DriveMoveDispatch::Expired;
         }
-        let attempt = writer.send_prepared(request, &mut pace).await;
+        if let Some(delay) = writer.quota_remaining() {
+            return DriveMoveDispatch::Rejected(limited(delay));
+        }
+        slot.sent();
+        let client = &writer.writer;
+        let attempt = client
+            .send_guarded::<serde::de::IgnoredAny>(
+                request,
+                REQUEST_TIMEOUT,
+                Source::Mutation,
+                guard,
+            )
+            .await;
+        if matches!(attempt, Err(Attempt::Answered { status: 401, .. })) {
+            client.token.lock().await.current = None;
+        }
         if matches!(attempt, Err(Attempt::Retired)) {
             return DriveMoveDispatch::NotSent;
         }
-        match writer.interpret(attempt, &mut pace) {
+        let mut pace = Pace {
+            failures: client.read_budget.traffic().quota_failures,
+            ..Default::default()
+        };
+        let reply = writer.interpret(attempt, &mut pace);
+        if let Err(Outcome::Refused {
+            code: codes::DRIVE_RATE_LIMITED,
+            ..
+        }) = reply
+        {
+            client.read_budget.throttle(&client.environment, pace.delay);
+            client.read_budget.traffic().quota_failures = pace.failures;
+        } else {
+            let mut traffic = client.read_budget.traffic();
+            if traffic.remaining().is_zero() {
+                traffic.quota_failures = 0;
+            }
+        }
+        match reply {
             Ok(Reply::Confirm) => DriveMoveDispatch::Accepted,
             Ok(Reply::ExistingId) if create_folder => DriveMoveDispatch::Accepted,
             Ok(Reply::Uncertain | Reply::ExistingId) => DriveMoveDispatch::Uncertain,
@@ -527,29 +564,71 @@ impl DriveWriter {
             .await
     }
 
+    pub fn is_retired(&self) -> bool {
+        self.writer.is_retired()
+    }
+
+    /// For a newly loaded page, observe any outstanding cooldown (including
+    /// one set by a reader). Do not hold the dispatch fence during the wait.
+    pub async fn wait_for_quota(&self) -> Result<(), DriveWriteOutcome> {
+        let pending = {
+            let traffic = self.writer.read_budget.traffic();
+            traffic
+                .quota
+                .as_ref()
+                .map(|(clock, ..)| (clock.clone(), traffic.remaining()))
+        };
+        if let Some((clock, delay)) = pending
+            && !delay.is_zero()
+        {
+            if delay > super::MAX_BACKOFF {
+                return Err(limited(delay));
+            }
+            self.writer
+                .while_in_use(clock.sleep(delay))
+                .await
+                .ok_or(DriveError::CredentialInvalid)?;
+        }
+        Ok(())
+    }
+
+    /// A concurrent success never shortens another request's quota delay.
+    pub fn quota_remaining(&self) -> Option<Duration> {
+        let remaining = self.writer.read_budget.traffic().remaining();
+        (!remaining.is_zero()).then_some(remaining)
+    }
+
     async fn prepare_dispatch(
         &self,
         change: Change<'_>,
         to: &DriveWriteDestination,
     ) -> Proof<PreparedDriveMove<'_>> {
-        let pace = self.write_turn(change, to).await?;
+        self.validate_change(change, to)?;
+        if let Some(remaining) = self.quota_remaining() {
+            return Err(limited(remaining));
+        }
         match self.prepare_with_budget(change, to).await? {
-            Prepared::Request(request) => Ok(PreparedDriveMove {
-                writer: self,
-                pace,
-                request,
-                expires_at: tokio::time::Instant::now() + MOVE_RECEIPT_LIFETIME,
-                create_folder: matches!(change, Change::Create(_)),
-            }),
+            Prepared::Request(request) => {
+                let expires_at = tokio::time::Instant::now() + MOVE_RECEIPT_LIFETIME;
+                let slot = tokio::time::timeout_at(
+                    expires_at - MOVE_RECEIPT_LIFETIME / 3,
+                    self.writer.read_budget.slot(),
+                )
+                .await
+                .map_err(|_| limited(MIN_WRITE_INTERVAL))?;
+                Ok(PreparedDriveMove {
+                    writer: self,
+                    slot,
+                    request,
+                    expires_at,
+                    create_folder: matches!(change, Change::Create(_)),
+                })
+            }
             Prepared::Complete(outcome) => Err(outcome),
         }
     }
 
-    async fn write_turn(
-        &self,
-        change: Change<'_>,
-        to: &DriveWriteDestination,
-    ) -> Proof<tokio::sync::MutexGuard<'_, Pace>> {
+    fn validate_change(&self, change: Change<'_>, to: &DriveWriteDestination) -> Proof<()> {
         self.writer.refuse_if_retired()?;
         checked_id(change.id())?;
         if to.name.trim().is_empty()
@@ -557,6 +636,15 @@ impl DriveWriter {
         {
             return Err(DriveError::RequestInvalid.into());
         }
+        Ok(())
+    }
+
+    async fn write_turn(
+        &self,
+        change: Change<'_>,
+        to: &DriveWriteDestination,
+    ) -> Proof<tokio::sync::MutexGuard<'_, Pace>> {
+        self.validate_change(change, to)?;
         let clock = &self.writer.environment.clock;
         // Queueing and cooldown share the request timeout. The holder keeps
         // its turn through confirmation so the next intent reads settled proof.
@@ -599,6 +687,7 @@ impl DriveWriter {
         request: reqwest::RequestBuilder,
         pace: &mut Pace,
     ) -> Result<serde::de::IgnoredAny, Attempt> {
+        self.writer.read_budget.slot().await.sent();
         let attempt = self
             .writer
             .send::<serde::de::IgnoredAny>(request, REQUEST_TIMEOUT, Source::Mutation)

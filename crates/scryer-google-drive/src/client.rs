@@ -43,11 +43,84 @@ const MAX_DRIVE_PAGE_SIZE: u32 = 100;
 pub const MAX_CONCURRENT_READS_PER_ACCOUNT: usize = 8;
 
 /// Shared by the read-only and writer clients of the same connected account.
-pub struct DriveReadBudget(Semaphore);
+pub struct DriveReadBudget(Semaphore, std::sync::Mutex<AccountTraffic>);
+
+#[derive(Default)]
+struct AccountTraffic {
+    sent: std::collections::VecDeque<tokio::time::Instant>,
+    reserved: usize,
+    quota: Option<(Arc<dyn Clock>, Instant, Duration)>,
+    quota_failures: u32,
+}
+
+impl AccountTraffic {
+    fn remaining(&self) -> Duration {
+        self.quota
+            .as_ref()
+            .map_or(Duration::ZERO, |(clock, started, delay)| {
+                delay.saturating_sub(clock.now().saturating_duration_since(*started))
+            })
+    }
+}
+
+// Reserve capacity before taking the control fence. Charge the rolling
+// window on transport handoff, never for abandoned preparations.
+struct RequestSlot<'a>(&'a DriveReadBudget);
+
+impl RequestSlot<'_> {
+    fn sent(self) {
+        self.0.traffic().sent.push_back(tokio::time::Instant::now());
+    }
+}
+
+impl Drop for RequestSlot<'_> {
+    fn drop(&mut self) {
+        self.0.traffic().reserved -= 1;
+    }
+}
+
+impl DriveReadBudget {
+    fn traffic(&self) -> std::sync::MutexGuard<'_, AccountTraffic> {
+        self.1.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    async fn slot(&self) -> RequestSlot<'_> {
+        // 50 requests in any rolling second, including retries and mutations.
+        loop {
+            let wake = {
+                let mut traffic = self.traffic();
+                let now = tokio::time::Instant::now();
+                while traffic
+                    .sent
+                    .front()
+                    .is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(1))
+                {
+                    traffic.sent.pop_front();
+                }
+                if traffic.sent.len() + traffic.reserved < 50 {
+                    traffic.reserved += 1;
+                    return RequestSlot(self);
+                }
+                traffic.sent.front().copied().unwrap_or(now) + Duration::from_secs(1)
+            };
+            tokio::time::sleep_until(wake).await;
+        }
+    }
+
+    fn throttle(&self, env: &Environment, delay: Duration) {
+        let mut traffic = self.traffic();
+        if delay > traffic.remaining() {
+            traffic.quota = Some((env.clock.clone(), env.clock.now(), delay));
+        }
+    }
+}
 
 impl Default for DriveReadBudget {
     fn default() -> Self {
-        Self(Semaphore::new(MAX_CONCURRENT_READS_PER_ACCOUNT))
+        Self(
+            Semaphore::new(MAX_CONCURRENT_READS_PER_ACCOUNT),
+            Default::default(),
+        )
     }
 }
 
@@ -556,17 +629,25 @@ impl DriveClient {
                 .map_err(|_| DriveError::RateLimited { attempts })?
                 .ok_or(DriveError::CredentialInvalid)?
                 .expect("the account read semaphore is never closed");
+            let slot = tokio::time::timeout(remaining(), self.read_budget.slot())
+                .await
+                .map_err(|_| DriveError::RateLimited { attempts })?;
             let timeout = remaining();
             if timeout.is_zero() {
                 return Err(ended(DriveError::Unavailable { attempts }, limited));
             }
             attempts += 1;
             let request = self.environment.http.get(url.clone()).bearer_auth(token);
+            slot.sent();
             let failed = match self.send(request, timeout, source).await {
                 Ok(answer) => return Ok(answer),
                 Err(failed) => failed,
             };
             drop(permit);
+            let hint = match &failed {
+                Attempt::Answered { retry_after, .. } => *retry_after,
+                _ => None,
+            };
             match self.judge(source, failed) {
                 Failure::TokenRefused if !renewed => {
                     renewed = true;
@@ -577,7 +658,7 @@ impl DriveClient {
                 Failure::TokenRefused => return Err(DriveError::AuthFailed),
                 failure => {
                     limited |= deadline.is_some() && matches!(failure, Failure::Quota);
-                    self.wait_or_give_up(failure, attempts, deadline)
+                    self.wait_or_give_up(failure, attempts, deadline, hint)
                         .await
                         .map_err(|error| ended(error, limited))?;
                 }
@@ -674,6 +755,10 @@ impl DriveClient {
             let timeout = deadline
                 .saturating_duration_since(requested_at)
                 .min(REQUEST_TIMEOUT);
+            let slot = tokio::time::timeout(timeout, self.read_budget.slot())
+                .await
+                .map_err(|_| DriveError::RateLimited { attempts })?;
+            slot.sent();
             let (answer, source) = match &self.credential {
                 Credential::ServiceAccount(credential) => {
                     let assertion = credential.signed_assertion(
@@ -715,8 +800,12 @@ impl DriveClient {
             match answer {
                 Ok(answer) => return Ok((answer, requested_at)),
                 Err(failed) => {
+                    let hint = match &failed {
+                        Attempt::Answered { retry_after, .. } => *retry_after,
+                        _ => None,
+                    };
                     let failure = self.judge(source, failed);
-                    self.wait_or_give_up(failure, attempts, Some(deadline))
+                    self.wait_or_give_up(failure, attempts, Some(deadline), hint)
                         .await?;
                 }
             }
@@ -729,6 +818,16 @@ impl DriveClient {
         timeout: Duration,
         source: Source,
     ) -> Result<T, Attempt> {
+        self.send_guarded(request, timeout, source, ()).await
+    }
+
+    async fn send_guarded<T: DeserializeOwned>(
+        &self,
+        request: reqwest::RequestBuilder,
+        timeout: Duration,
+        source: Source,
+        guard: impl Send,
+    ) -> Result<T, Attempt> {
         #[cfg(test)]
         if let Some(pause) = &self.environment.before_dispatch
             && pause.armed.load(Ordering::Acquire)
@@ -740,7 +839,16 @@ impl DriveClient {
         let answer = self
             .while_in_use(async {
                 dispatched = true;
-                self.environment.exchange(request, timeout, source).await
+                let mut guard = Some(guard);
+                let mut exchange = pin!(self.environment.exchange(request, timeout, source));
+                poll_fn(|cx| {
+                    let answer = exchange.as_mut().poll(cx);
+                    // The first poll hands the request to reqwest under both
+                    // the retirement mark and the caller's control fence.
+                    drop(guard.take());
+                    answer
+                })
+                .await
             })
             .await;
         answer.unwrap_or(Err(if dispatched {
@@ -795,6 +903,7 @@ impl DriveClient {
         failure: Failure,
         attempts: u32,
         deadline: Option<Instant>,
+        retry_after: Option<Duration>,
     ) -> Result<(), DriveError> {
         let exhausted = match failure {
             Failure::Quota => DriveError::RateLimited { attempts },
@@ -802,9 +911,14 @@ impl DriveClient {
             Failure::TokenRefused => return Err(DriveError::AuthFailed),
             Failure::Final(error) => return Err(error),
         };
-        let step = self.environment.backoff(attempts);
-        let too_late =
-            deadline.is_some_and(|deadline| self.environment.clock.now() + step >= deadline);
+        let mut step = self.environment.backoff(attempts);
+        if matches!(failure, Failure::Quota) {
+            step = step.max(retry_after.unwrap_or_default());
+            self.read_budget.throttle(&self.environment, step);
+        }
+        let too_late = deadline.is_some_and(|deadline| {
+            step >= deadline.saturating_duration_since(self.environment.clock.now())
+        }) || step > MAX_BACKOFF;
         if attempts >= MAX_ATTEMPTS || too_late {
             tracing::warn!(
                 code = exhausted.code(),
@@ -916,6 +1030,33 @@ mod read_budget_tests {
     use tokio::sync::Barrier;
     use wiremock::matchers::path;
     use wiremock::{Mock, ResponseTemplate};
+
+    #[tokio::test(start_paused = true)]
+    async fn account_window_charges_handoffs_and_returns_unused_reservations() {
+        use std::task::{Context, Waker};
+        let budget = DriveReadBudget::default();
+        drop(budget.slot().await);
+        for _ in 0..50 {
+            budget.slot().await.sent();
+        }
+        let mut next = pin!(budget.slot());
+        assert!(
+            next.as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+                .is_pending()
+        );
+        tokio::time::advance(Duration::from_millis(999)).await;
+        assert!(
+            next.as_mut()
+                .poll(&mut Context::from_waker(Waker::noop()))
+                .is_pending()
+        );
+        tokio::time::advance(Duration::from_millis(1)).await;
+        tokio::time::timeout(Duration::from_secs(1), next)
+            .await
+            .unwrap()
+            .sent();
+    }
 
     #[tokio::test]
     async fn eight_reads_in_backoff_leave_room_for_a_ninth() {

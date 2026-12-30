@@ -490,7 +490,7 @@ impl Repository for IntakeStore {
             let Some(&effect) = effects.get(&sequence) else {
                 return Ok(false);
             };
-            if !matches!(change, Change::Record { .. }) {
+            if !matches!(change, Change::Record { .. } | Change::Defer { .. }) {
                 return Ok(false);
             }
             records.push((Some(effect), change));
@@ -592,6 +592,7 @@ impl Repository for IntakeStore {
                     SqlExec::Tx(tx), &context.inventory.source.drive_id,
                 ).await?.ok_or_else(|| refusal(refusal::EXEC_REVIEW_STALE))?.principal;
                 let binding = Binding {
+                    schedule: Default::default(),
                     control_version: 0,
                     account_id: context.inventory.account_id.clone(),
                     credential_revision: context.inventory.credential_revision,
