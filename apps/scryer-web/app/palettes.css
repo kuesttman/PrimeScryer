@@ -8,10 +8,6 @@ html:not(.dark) [data-ui="episode-progress"] {
   --scry-info-solid: #0369a1;
 }
 
-html[data-palette="SCRYER_DEFAULT"] {
-  --primary-foreground: #000000;
-}
-
 html:is(
   [data-palette="SLATE"],
   [data-palette="EMBER"],
@@ -90,6 +86,8 @@ html[data-palette="EMBER"] {
 }
 
 html[data-palette="PAPYRUS"] {
+  --scry-warning-text: #7d3906;
+  --destructive: #9f1c1c;
   --palette-page: #d8d0c4;
   --palette-surface: #ece6dc;
   --palette-ink: #37312b;
@@ -99,7 +97,7 @@ html[data-palette="PAPYRUS"] {
   --scry-accent-rgb: 128, 99, 75;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 85%, black);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 85%, black);
-  --scry-muted: color-mix(in srgb, var(--palette-ink) 78%, var(--palette-page));
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 82%, var(--palette-page));
 }
 
 html[data-palette="PAPYRUS"]
@@ -409,7 +407,7 @@ html:is(
   --scry-text3: var(--palette-ink);
   --scry-text4: var(--scry-muted);
   --scry-muted2: var(--scry-muted);
-  --scry-muted3: var(--scry-muted);
+  --scry-muted3: color-mix(in srgb, var(--scry-muted) 98%, transparent);
   --scry-faint: var(--scry-muted);
   --scry-faint2: var(--scry-muted);
   --scry-faint3: var(--scry-muted);
@@ -998,6 +996,7 @@ html.dark[data-style="GLASS"] {
 
 /* Classic has no palette variables of its own; Square and Glass read them. */
 html:is([data-palette="CLASSIC"], [data-palette="SCRYER_DEFAULT"]) {
+  --palette-on-accent: #000000;
   --palette-page: #f4f6fb;
   --palette-surface: #ffffff;
   --palette-ink: #16203a;
@@ -1018,18 +1017,19 @@ html[data-palette="ARCTIC"] {
   --scry-accent-rgb: 0, 113, 227;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
-  --scry-muted: rgba(60, 60, 67, 0.7);
+  --scry-muted: rgba(60, 60, 67, 0.78);
 }
 
 html.dark[data-palette="ARCTIC"] {
   --palette-page: #0e141c;
   --palette-surface: #172231;
   --palette-ink: #f5f5f7;
+  --palette-on-accent: #000000;
   --scry-accent: #0a84ff;
   --scry-accent-rgb: 10, 132, 255;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 55%, white);
-  --scry-muted: rgba(235, 235, 245, 0.62);
+  --scry-muted: rgba(235, 235, 245, 0.66);
 }
 
 /* Dune: a wave palette, light or dark. */
@@ -1062,6 +1062,7 @@ html[data-palette="SEQUOIA"] {
   --palette-page: #e8eee8;
   --palette-surface: #f7faf7;
   --palette-ink: #18231b;
+  --palette-on-accent: #000000;
   --scry-accent: #248a3d;
   --scry-accent-rgb: 36, 138, 61;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
@@ -1098,6 +1099,7 @@ html.dark[data-palette="DUSK"] {
   --palette-page: #131119;
   --palette-surface: #211c2b;
   --palette-ink: #f3eff8;
+  --palette-on-accent: #000000;
   --scry-accent: #bf5af2;
   --scry-accent-rgb: 191, 90, 242;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
@@ -1145,7 +1147,7 @@ html.dark[data-palette="PSYCHOSIS"] {
   --scry-accent-rgb: 249, 233, 0;
   --scry-accent2: #64ff33;
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
-  --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 64%, transparent);
 }
 
 /* Neon: cyan and magenta. */
@@ -1153,6 +1155,7 @@ html[data-palette="NEON"] {
   --palette-page: #eef3f8;
   --palette-surface: #fbfdff;
   --palette-ink: #152030;
+  --palette-on-accent: #000000;
   --scry-accent: #0089a6;
   --scry-accent-rgb: 0, 137, 166;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
@@ -1178,11 +1181,12 @@ html[data-palette="REACTOR"] {
   --palette-page: #f8f2ea;
   --palette-surface: #fefbf6;
   --palette-ink: #2b1f12;
+  --palette-on-accent: #000000;
   --scry-accent: #b86e00;
   --scry-accent-rgb: 184, 110, 0;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 88%, black);
-  --scry-muted: color-mix(in srgb, var(--palette-ink) 66%, transparent);
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 67%, transparent);
 }
 
 html.dark[data-palette="REACTOR"] {
@@ -1203,6 +1207,7 @@ html[data-palette="ACID"] {
   --palette-page: #eef6f0;
   --palette-surface: #fbfefc;
   --palette-ink: #14241a;
+  --palette-on-accent: #000000;
   --scry-accent: #2f8a0a;
   --scry-accent-rgb: 47, 138, 10;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
@@ -1246,6 +1251,36 @@ html.dark[data-palette="SYNTHWAVE"] {
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
   --scry-accent-text: color-mix(in srgb, var(--scry-accent) 60%, white);
   --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
+}
+
+/* Inset fields over the darkest end of the Glass wallpaper. */
+html:not(.dark)[data-style="GLASS"]:is(
+    [data-palette="CLASSIC"],
+    [data-palette="SCRYER_DEFAULT"],
+    [data-palette="SLATE"],
+    [data-palette="EMBER"]
+  ) {
+  --scry-warning-text: #8f4207;
+  --destructive: #b72020;
+}
+
+html:not(.dark)[data-style="GLASS"]:is(
+    [data-palette="CLASSIC"],
+    [data-palette="SCRYER_DEFAULT"]
+  ) {
+  --scry-muted: #535d75;
+}
+
+html:not(.dark)[data-style="GLASS"]:is(
+    [data-palette="ARCTIC"],
+    [data-palette="DUNE"],
+    [data-palette="SEQUOIA"],
+    [data-palette="DUSK"],
+    [data-palette="LAGOON"]
+  ) {
+  --scry-muted: color-mix(in srgb, var(--palette-ink) 79%, transparent);
+  --scry-warning-text: #672f05;
+  --destructive: #831717;
 }
 
 /* Under Glass, the wave palettes are glass tinted with their own surface

@@ -29,6 +29,31 @@ function defaultFractionDigits(scaled: number): number {
   return scaled >= 10 ? 0 : 1;
 }
 
+// Large tables reuse the same few precisions. Keep only the active UI language.
+const formatters = new Map<number, Intl.NumberFormat>();
+let language = "en";
+
+function formatValue(value: number, digits: number): string {
+  const lang =
+    typeof document === "undefined"
+      ? "en"
+      : document.documentElement.lang || "en";
+  if (language !== lang) {
+    formatters.clear();
+    language = lang;
+  }
+  let formatter = formatters.get(digits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(language.replace("_", "-"), {
+      useGrouping: false,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    });
+    formatters.set(digits, formatter);
+  }
+  return formatter.format(value);
+}
+
 /**
  * Scale a byte count to its unit. Returns null for a count that is not a
  * finite, non-negative number.
@@ -59,7 +84,7 @@ export function scaleByteCount(
       : typeof fractionDigits === "number"
         ? fractionDigits
         : (fractionDigits ?? defaultFractionDigits)(scaled, unit);
-  return { value: scaled.toFixed(digits), unit };
+  return { value: formatValue(scaled, digits), unit };
 }
 
 /** A byte count as `<value> <unit>`, or `—` when the count is unusable. */

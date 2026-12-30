@@ -54,6 +54,8 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const contentRef = useRef<HTMLElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   if (!open) {
@@ -74,13 +76,17 @@ export function ConfirmDialog({
           <DialogPrimitive.Content
             asChild
             onOpenAutoFocus={(event) => {
-              // Keep focus off the confirm button so a stray Enter cannot confirm.
               event.preventDefault();
               restoreFocusRef.current =
                 document.activeElement instanceof HTMLElement
                   ? document.activeElement
                   : null;
-              contentRef.current?.focus();
+              const target = isBusy
+                ? contentRef
+                : confirmButtonVariant === "destructive" || confirmDisabled
+                  ? cancelRef
+                  : confirmRef;
+              target.current?.focus();
             }}
             onCloseAutoFocus={(event) => {
               const restoreTarget = restoreFocusRef.current;
@@ -122,6 +128,7 @@ export function ConfirmDialog({
               ) : null}
               <div className="flex shrink-0 justify-end gap-2">
                 <Button
+                  ref={cancelRef}
                   id={cancelButtonId}
                   type="button"
                   variant="secondary"
@@ -142,6 +149,7 @@ export function ConfirmDialog({
                   </Button>
                 ) : null}
                 <Button
+                  ref={confirmRef}
                   id={confirmButtonId}
                   type="button"
                   variant={confirmButtonVariant}
