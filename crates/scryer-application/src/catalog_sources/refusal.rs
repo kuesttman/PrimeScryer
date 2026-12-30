@@ -74,6 +74,19 @@ pub const BODY_TOO_LARGE: &str = "CATALOG_SOURCE_BODY_TOO_LARGE";
 
 // Content.
 
+/// File analysis needs an authenticated, full session.
+pub const FILE_AUTHENTICATION_REQUIRED: &str = "CATALOG_SOURCE_FILE_AUTHENTICATION_REQUIRED";
+/// The file does not describe a single Xtream account.
+pub const FILE_NOT_CONVERTIBLE: &str = "CATALOG_SOURCE_FILE_NOT_CONVERTIBLE";
+/// The file analysis is missing, expired or already used.
+pub const FILE_ANALYSIS_INVALID: &str = "CATALOG_SOURCE_FILE_ANALYSIS_INVALID";
+/// Another analysis is running or the file analysis limit was reached.
+pub const FILE_ANALYSIS_BUSY: &str = "CATALOG_SOURCE_FILE_ANALYSIS_BUSY";
+/// The M3U file is invalid or incomplete.
+pub const FILE_INVALID: &str = "CATALOG_SOURCE_FILE_INVALID";
+/// The uploaded or expanded file exceeds 512 MiB.
+pub const FILE_TOO_LARGE: &str = "CATALOG_SOURCE_FILE_TOO_LARGE";
+
 /// The content is not an M3U playlist.
 pub const NOT_M3U: &str = "CATALOG_SOURCE_NOT_M3U";
 /// The content is an HLS manifest, not a catalog.
@@ -261,6 +274,12 @@ pub const ACCOUNT_RESPONSE_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_RESPONSE_INVA
 /// Every reason the area can name. Clients key translations on these, so
 /// adding, renaming, or removing one must be deliberate.
 pub const ALL: &[&str] = &[
+    FILE_AUTHENTICATION_REQUIRED,
+    FILE_NOT_CONVERTIBLE,
+    FILE_ANALYSIS_INVALID,
+    FILE_ANALYSIS_BUSY,
+    FILE_INVALID,
+    FILE_TOO_LARGE,
     ACCOUNT_INPUT_INVALID,
     ACCOUNT_CONNECTIONS_INVALID,
     ACCOUNT_LIMIT_REACHED,
@@ -528,6 +547,12 @@ pub fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
 /// repeats input.
 pub fn describe(reason: &str) -> &'static str {
     match reason {
+        FILE_AUTHENTICATION_REQUIRED => "A full session is required to analyze a file.",
+        FILE_NOT_CONVERTIBLE => "The file does not describe a single Xtream account.",
+        FILE_ANALYSIS_INVALID => "The file analysis is missing, expired or already used.",
+        FILE_ANALYSIS_BUSY => "Another analysis is running or the file analysis limit was reached.",
+        FILE_INVALID => "The M3U file is invalid or incomplete.",
+        FILE_TOO_LARGE => "The uploaded or expanded file exceeds 512 MiB.",
         ACCOUNT_INPUT_INVALID => "The account label, address or credentials are invalid.",
         ACCOUNT_CONNECTIONS_INVALID => "An account must allow between 1 and 50 connections.",
         ACCOUNT_LIMIT_REACHED => "A catalog source can have at most 50 accounts.",
