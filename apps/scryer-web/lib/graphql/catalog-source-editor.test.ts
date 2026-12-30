@@ -11,6 +11,7 @@ import { saveCatalogSourceEditor } from "./catalog-source-editor.ts";
 import {
   addCatalogSourceAccountMutation,
   createCatalogSourceMutation,
+  updateCatalogSourceAccountMutation,
 } from "./catalog-sources.ts";
 
 function newSource() {
@@ -230,4 +231,134 @@ test("a coded refusal can be sent again; an internal error stays unconfirmed", a
       code,
     );
   }
+});
+
+function analyzedAccount() {
+  return {
+    ...newAccountDraft("file", "Demo"),
+    kind: "M3U_FILE" as const,
+    fileAnalysis: {
+      movies: 1,
+      episodes: 0,
+      live: 0,
+      rejected: 0,
+      servers: 1,
+      serversCapped: false,
+      convertible: true,
+      analysisId: "single-use",
+      reason: null,
+    },
+  };
+}
+
+test("an expired file analysis is flagged on its own card and cannot be resubmitted", async () => {
+  const source = newSource();
+  const file = analyzedAccount();
+  const sent: unknown[] = [];
+  const client = mockClient((_document, vars) => {
+    sent.push(vars.input);
+    return failure("CATALOG_SOURCE_FILE_ANALYSIS_INVALID");
+  });
+  const result = await saveCatalogSourceEditor(client, {
+    ...source,
+    accounts: [file],
+  });
+  assert.equal(
+    result.editor.accounts[0].errorKey,
+    "catalogSources.refusal.fileAnalysisInvalid",
+  );
+  assert.equal(result.editor.accounts[0].fileAnalysis, undefined);
+  await saveCatalogSourceEditor(client, result.editor);
+  assert.equal(sent.length, 1);
+});
+
+test("a successful file conversion creates and then replaces a normal Xtream account", async () => {
+  const source = newSource();
+  const account = {
+    ...savedAccount("1"),
+    label: "Demo",
+    kind: "XTREAM" as const,
+  };
+  const requests: unknown[] = [];
+  const client = mockClient((document, vars) => {
+    if (document === createCatalogSourceMutation) {
+      requests.push((vars.input as { accounts: unknown[] }).accounts[0]);
+      return {
+        data: {
+          createCatalogSource: {
+            id: "source",
+            name: source.draft.name,
+            accounts: [account],
+          },
+        },
+      };
+    }
+    if (document === updateCatalogSourceAccountMutation) {
+      requests.push(vars.input);
+      return { data: { updateCatalogSourceAccount: { accounts: [account] } } };
+    }
+    return {};
+  });
+  const file = analyzedAccount();
+  const created = await saveCatalogSourceEditor(client, {
+    ...source,
+    accounts: [file],
+  });
+  const row = created.editor.accounts[0];
+  assert.equal(row.saved?.kind, "XTREAM");
+  assert.equal(row.fileAnalysis, undefined);
+  const replaced = await saveCatalogSourceEditor(client, {
+    ...created.editor,
+    accounts: [
+      {
+        ...row,
+        kind: "M3U_FILE",
+        replacing: true,
+        fileAnalysis: { ...file.fileAnalysis, analysisId: "second" },
+      },
+    ],
+  });
+  assert.equal(replaced.editor.accounts[0].fileAnalysis, undefined);
+  assert.deepEqual(
+    requests,
+    ["single-use", "second"].map((analysisId) => ({
+      label: "Demo",
+      kind: "XTREAM",
+      enabled: true,
+      connections: 1,
+      analysisId,
+    })),
+  );
+});
+
+test("a source-level refusal consumes only the file that was submitted, while MFA consumes none", async () => {
+  const source = newSource();
+  const first = analyzedAccount();
+  const second = {
+    ...first,
+    key: "file-2",
+    fileAnalysis: { ...first.fileAnalysis, analysisId: "other" },
+  };
+  const editor = { ...source, accounts: [first, second] };
+  const refused = await saveCatalogSourceEditor(
+    mockClient(() => failure("CATALOG_SOURCE_NAME_TAKEN")),
+    editor,
+  );
+  assert.equal(refused.editor.accounts[0].fileAnalysis, undefined);
+  assert.equal(refused.editor.accounts[1].fileAnalysis?.analysisId, "other");
+  const challenged = await saveCatalogSourceEditor(
+    mockClient(() => ({
+      error: new CombinedError({
+        graphQLErrors: [
+          { message: "Confirm", extensions: { code: "MFA_STEP_UP_REQUIRED" } },
+        ],
+      }),
+    })),
+    editor,
+  );
+  assert.equal(
+    challenged.editor.accounts[0].fileAnalysis?.analysisId,
+    "single-use",
+  );
+  assert.equal(challenged.editor.accounts[1].fileAnalysis?.analysisId, "other");
 });

@@ -16995,6 +16995,27 @@ const uk: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Обліковий запис {{number}}",
   "catalogSources.accounts.name": "Коротка назва (необов’язково)",
   "catalogSources.accounts.m3u": "Адреса M3U",
+  "catalogSources.accounts.file": "Файл M3U",
+  "catalogSources.accounts.chooseFile":
+    "Виберіть або перетягніть сюди файл .m3u, .m3u8 чи .gz розміром до 512 MiB",
+  "catalogSources.accounts.fileProgress": "Передавання {{percent}} %",
+  "catalogSources.accounts.analyzingFile": "Аналіз файлу…",
+  "catalogSources.accounts.fileSummary":
+    "Фільми: {{movies}} · Епізоди: {{episodes}} · Пропущено каналів прямого ефіру: {{live}} · Відхилено записів: {{rejected}} · Сервери: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Збережіть зміни протягом 10 хвилин, щоб перетворити список відтворення на обліковий запис Xtream. Файл не зберігатиметься.",
+  "catalogSources.accounts.fileRequired":
+    "Передайте файл M3U й дочекайтеся завершення аналізу перед збереженням.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Цей список поєднує кілька облікових записів або не відповідає формату Xtream. У наступній версії можна буде зберігати файли.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Результат аналізу недійсний або застарілий. Передайте файл ще раз.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Дочекайтеся завершення поточного аналізу й повторіть спробу.",
+  "catalogSources.refusal.fileInvalid":
+    "Не вдалося проаналізувати файл. Перевірте формат і повторіть спробу.",
+  "catalogSources.refusal.fileTooLarge":
+    "Розмір файлу не має перевищувати 512 MiB навіть після розпакування.",
   "catalogSources.accounts.server": "Сервер Xtream",
   "catalogSources.accounts.expiration": "Строк дії (необов’язково)",
   "catalogSources.accounts.validUntil": "Діє до {{date}}",

@@ -16973,6 +16973,27 @@ const sr: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Налог {{number}}",
   "catalogSources.accounts.name": "Кратак назив (опционо)",
   "catalogSources.accounts.m3u": "M3U адреса",
+  "catalogSources.accounts.file": "M3U датотека",
+  "catalogSources.accounts.chooseFile":
+    "Изаберите или превуците овде датотеку .m3u, .m3u8 или .gz величине до 512 MiB",
+  "catalogSources.accounts.fileProgress": "Отпремање {{percent}}%",
+  "catalogSources.accounts.analyzingFile": "Анализа датотеке…",
+  "catalogSources.accounts.fileSummary":
+    "Филмови: {{movies}} · Епизоде: {{episodes}} · Прескочени канали уживо: {{live}} · Одбијене ставке: {{rejected}} · Сервери: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Сачувајте измене у року од 10 минута да бисте претворили листу у Xtream налог. Датотека неће бити сачувана.",
+  "catalogSources.accounts.fileRequired":
+    "Отпремите M3U датотеку и сачекајте да се анализа заврши пре чувања.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Ова листа обједињује више налога или не прати Xtream формат. Следећа верзија ће омогућити чување датотека.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Резултат анализе је истекао или није важећи. Поново отпремите датотеку.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Сачекајте да се текућа анализа заврши пре него што покушате поново.",
+  "catalogSources.refusal.fileInvalid":
+    "Анализа датотеке није успела. Проверите формат и покушајте поново.",
+  "catalogSources.refusal.fileTooLarge":
+    "Ограничење од 512 MiB важи и након распакивања.",
   "catalogSources.accounts.server": "Xtream сервер",
   "catalogSources.accounts.expiration": "Истек (опционо)",
   "catalogSources.accounts.validUntil": "Важи до {{date}}",

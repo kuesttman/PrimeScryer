@@ -16999,6 +16999,27 @@ const hu: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "{{number}}. fiók",
   "catalogSources.accounts.name": "Rövid név (nem kötelező)",
   "catalogSources.accounts.m3u": "M3U-cím",
+  "catalogSources.accounts.file": "M3U-fájl",
+  "catalogSources.accounts.chooseFile":
+    "Válassz ki vagy húzz ide egy legfeljebb 512 MiB méretű .m3u, .m3u8 vagy .gz fájlt",
+  "catalogSources.accounts.fileProgress": "Feltöltés {{percent}}%",
+  "catalogSources.accounts.analyzingFile": "Fájl elemzése…",
+  "catalogSources.accounts.fileSummary":
+    "Filmek: {{movies}} · Epizódok: {{episodes}} · Kihagyott élő csatornák: {{live}} · Elutasított bejegyzések: {{rejected}} · Kiszolgálók: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Mentsd a módosításokat 10 percen belül, hogy a lejátszási lista Xtream-fiókká alakuljon. A fájlt nem őrizzük meg.",
+  "catalogSources.accounts.fileRequired":
+    "Tölts fel egy M3U-fájlt, és mentés előtt várd meg az elemzés végét.",
+  "catalogSources.refusal.fileNotConvertible":
+    "A lista több fiókot egyesít, vagy nem felel meg az Xtream formátumának. A következő verzióban már tárolhatsz fájlokat.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Az elemzés eredménye lejárt vagy érvénytelen. Töltsd fel újra a fájlt.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Várd meg a folyamatban lévő elemzés végét, majd próbáld újra.",
+  "catalogSources.refusal.fileInvalid":
+    "Nem sikerült elemezni a fájlt. Ellenőrizd a formátumot, és próbáld újra.",
+  "catalogSources.refusal.fileTooLarge":
+    "Az 512 MiB-os korlát a kicsomagolás után is érvényes.",
   "catalogSources.accounts.server": "Xtream-kiszolgáló",
   "catalogSources.accounts.expiration": "Lejárat (nem kötelező)",
   "catalogSources.accounts.validUntil": "Érvényes eddig: {{date}}",

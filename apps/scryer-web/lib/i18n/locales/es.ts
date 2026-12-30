@@ -17257,6 +17257,27 @@ const es: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Cuenta {{number}}",
   "catalogSources.accounts.name": "Nombre corto (opcional)",
   "catalogSources.accounts.m3u": "Dirección M3U",
+  "catalogSources.accounts.file": "Archivo M3U",
+  "catalogSources.accounts.chooseFile":
+    "Elige o arrastra aquí un archivo .m3u, .m3u8 o .gz de hasta 512 MiB",
+  "catalogSources.accounts.fileProgress": "Subiendo {{percent}} %",
+  "catalogSources.accounts.analyzingFile": "Analizando el archivo…",
+  "catalogSources.accounts.fileSummary":
+    "Películas: {{movies}} · Episodios: {{episodes}} · Canales en directo ignorados: {{live}} · Entradas rechazadas: {{rejected}} · Servidores: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Guarda los cambios en los próximos 10 minutos para convertir la lista en una cuenta de Xtream. No se conservará el archivo.",
+  "catalogSources.accounts.fileRequired":
+    "Sube un archivo M3U y espera a que termine el análisis antes de guardar.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Esta lista mezcla cuentas o no sigue el formato de Xtream. La próxima versión permitirá almacenar archivos.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "El análisis ha caducado o no es válido. Vuelve a subir el archivo.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Espera a que termine el análisis en curso antes de volver a intentarlo.",
+  "catalogSources.refusal.fileInvalid":
+    "No se pudo analizar este archivo. Comprueba el formato y vuelve a intentarlo.",
+  "catalogSources.refusal.fileTooLarge":
+    "El límite es de 512 MiB, incluso después de la descompresión.",
   "catalogSources.accounts.server": "Servidor Xtream",
   "catalogSources.accounts.expiration": "Caducidad (opcional)",
   "catalogSources.accounts.validUntil": "Válida hasta {{date}}",

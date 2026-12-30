@@ -17103,6 +17103,27 @@ const pl: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Konto {{number}}",
   "catalogSources.accounts.name": "Krótka nazwa (opcjonalna)",
   "catalogSources.accounts.m3u": "Adres M3U",
+  "catalogSources.accounts.file": "Plik M3U",
+  "catalogSources.accounts.chooseFile":
+    "Wybierz lub przeciągnij tutaj plik .m3u, .m3u8 lub .gz o rozmiarze do 512 MiB",
+  "catalogSources.accounts.fileProgress": "Przesyłanie {{percent}}%",
+  "catalogSources.accounts.analyzingFile": "Analizowanie pliku…",
+  "catalogSources.accounts.fileSummary":
+    "Filmy: {{movies}} · Odcinki: {{episodes}} · Pominięte kanały na żywo: {{live}} · Odrzucone wpisy: {{rejected}} · Serwery: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Zapisz zmiany w ciągu 10 minut, aby przekształcić listę w konto Xtream. Plik nie zostanie zachowany.",
+  "catalogSources.accounts.fileRequired":
+    "Prześlij plik M3U i poczekaj na zakończenie analizy przed zapisaniem zmian.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Ta lista łączy kilka kont lub jest niezgodna z formatem Xtream. Następna wersja umożliwi przechowywanie plików.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Wynik analizy wygasł lub jest nieprawidłowy. Prześlij plik ponownie.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Przed kolejną próbą poczekaj na zakończenie bieżącej analizy.",
+  "catalogSources.refusal.fileInvalid":
+    "Nie udało się przeanalizować pliku. Sprawdź format i spróbuj ponownie.",
+  "catalogSources.refusal.fileTooLarge":
+    "Limit 512 MiB obowiązuje również po rozpakowaniu.",
   "catalogSources.accounts.server": "Serwer Xtream",
   "catalogSources.accounts.expiration": "Termin ważności (opcjonalny)",
   "catalogSources.accounts.validUntil": "Ważne do {{date}}",

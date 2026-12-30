@@ -16653,6 +16653,27 @@ const en: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Account {{number}}",
   "catalogSources.accounts.name": "Short name (optional)",
   "catalogSources.accounts.m3u": "M3U address",
+  "catalogSources.accounts.file": "M3U file",
+  "catalogSources.accounts.chooseFile":
+    "Choose or drop a .m3u, .m3u8 or .gz file up to 512 MiB",
+  "catalogSources.accounts.fileProgress": "Uploading {{percent}}%",
+  "catalogSources.accounts.analyzingFile": "Analyzing file…",
+  "catalogSources.accounts.fileSummary":
+    "Movies: {{movies}} · Episodes: {{episodes}} · Live channels ignored: {{live}} · Rejected entries: {{rejected}} · Servers: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Save within 10 minutes to convert this playlist to an Xtream account. The file will not be stored.",
+  "catalogSources.accounts.fileRequired":
+    "Upload an M3U file and wait for the analysis before saving.",
+  "catalogSources.refusal.fileNotConvertible":
+    "This playlist mixes accounts or does not follow the Xtream format. The next version will let you store files.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "The analysis has expired or is invalid. Upload the file again.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Wait for the current analysis to finish before trying again.",
+  "catalogSources.refusal.fileInvalid":
+    "Could not analyze this file. Check the format and try again.",
+  "catalogSources.refusal.fileTooLarge":
+    "The file must be 512 MiB or smaller, even after decompression.",
   "catalogSources.accounts.server": "Xtream server",
   "catalogSources.accounts.expiration": "Expiration (optional)",
   "catalogSources.accounts.validUntil": "Valid until {{date}}",

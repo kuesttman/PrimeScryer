@@ -30,6 +30,14 @@ import {
  * keeps the code alone and these translations never need the facts.
  */
 export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  CATALOG_SOURCE_FILE_AUTHENTICATION_REQUIRED: "error.authenticationRequired",
+  CATALOG_SOURCE_FILE_NOT_CONVERTIBLE:
+    "catalogSources.refusal.fileNotConvertible",
+  CATALOG_SOURCE_FILE_ANALYSIS_INVALID:
+    "catalogSources.refusal.fileAnalysisInvalid",
+  CATALOG_SOURCE_FILE_ANALYSIS_BUSY: "catalogSources.refusal.fileAnalysisBusy",
+  CATALOG_SOURCE_FILE_INVALID: "catalogSources.refusal.fileInvalid",
+  CATALOG_SOURCE_FILE_TOO_LARGE: "catalogSources.refusal.fileTooLarge",
   CATALOG_SOURCE_ACCOUNT_CHECK_UNSUPPORTED:
     "catalogSources.refusal.accountCheckUnsupported",
   CATALOG_SOURCE_ACCOUNT_RESPONSE_INVALID:

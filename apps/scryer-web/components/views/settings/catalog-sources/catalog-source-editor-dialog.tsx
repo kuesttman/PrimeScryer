@@ -23,6 +23,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import {
   MAX_CATALOG_SOURCE_ACCOUNTS,
   type CatalogAccountDraft,
+  accountFilePending,
   addAccountDraft,
 } from "@/lib/utils/catalog-source-accounts";
 import type {
@@ -44,7 +45,7 @@ type CatalogSourceEditorDialogProps = {
   saveBlocked?: boolean;
   error: string | null;
   onChange: (draft: CatalogSourceDraft) => void;
-  onAccountsChange: (accounts: CatalogAccountDraft[]) => void;
+  onAccountsChange: React.Dispatch<React.SetStateAction<CatalogAccountDraft[]>>;
   checking: string | null;
   onCheck: (accountId: string) => void;
   onRetryAccounts: () => void;
@@ -81,6 +82,7 @@ export function CatalogSourceEditorDialog({
   const removedByConfirmation = React.useRef(false);
   const editing = draft?.id != null;
   const isUrlSource = draft?.origin === "URL";
+  const filePending = isUrlSource && accounts?.some(accountFilePending);
   const atLimit =
     (accounts?.filter((row) => !row.removing).length ?? 0) >=
     MAX_CATALOG_SOURCE_ACCOUNTS;
@@ -200,6 +202,7 @@ export function CatalogSourceEditorDialog({
                 !saving &&
                 !checking &&
                 !saveBlocked &&
+                !filePending &&
                 (!isUrlSource || accounts)
               ) {
                 onSubmit();
@@ -240,9 +243,18 @@ export function CatalogSourceEditorDialog({
                   id="settings-catalog-source-origin"
                   label={t("catalogSources.columnOrigin")}
                   value={draft.origin}
-                  onValueChange={(value) =>
-                    update("origin", value as CatalogSourceOrigin)
-                  }
+                  onValueChange={(value) => {
+                    if (value === "UPLOAD") {
+                      onAccountsChange((current) =>
+                        current.map((row) =>
+                          row.fileAnalysis
+                            ? { ...row, fileAnalysis: undefined }
+                            : row,
+                        ),
+                      );
+                    }
+                    update("origin", value as CatalogSourceOrigin);
+                  }}
                   options={[
                     { value: "URL", label: t("catalogSources.originUrl") },
                     {
@@ -334,9 +346,12 @@ export function CatalogSourceEditorDialog({
                             now={now}
                             onChange={(changed) => {
                               setNow(Date.now());
-                              onAccountsChange(
-                                accounts.map((item) =>
-                                  item.key === row.key ? changed : item,
+                              // File analysis may finish after other edits. Merge into the current draft.
+                              onAccountsChange((current) =>
+                                current.map((item) =>
+                                  item.key === row.key
+                                    ? { ...item, ...changed }
+                                    : item,
                                 ),
                               );
                             }}
@@ -410,6 +425,7 @@ export function CatalogSourceEditorDialog({
               saving ||
               !!checking ||
               saveBlocked ||
+              filePending ||
               (isUrlSource && accounts === null)
             }
           >

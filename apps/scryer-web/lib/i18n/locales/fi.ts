@@ -16920,6 +16920,27 @@ const fi: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Tili {{number}}",
   "catalogSources.accounts.name": "Lyhyt nimi (valinnainen)",
   "catalogSources.accounts.m3u": "M3U-osoite",
+  "catalogSources.accounts.file": "M3U-tiedosto",
+  "catalogSources.accounts.chooseFile":
+    "Valitse tai vedä tähän enintään 512 MiB:n kokoinen .m3u-, .m3u8- tai .gz-tiedosto",
+  "catalogSources.accounts.fileProgress": "Lähetetään {{percent}} %",
+  "catalogSources.accounts.analyzingFile": "Analysoidaan tiedostoa…",
+  "catalogSources.accounts.fileSummary":
+    "Elokuvat: {{movies}} · Jaksot: {{episodes}} · Ohitetut suorat kanavat: {{live}} · Hylätyt merkinnät: {{rejected}} · Palvelimet: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Tallenna 10 minuutin kuluessa, niin soittolista muunnetaan Xtream-tiliksi. Tiedostoa ei säilytetä.",
+  "catalogSources.accounts.fileRequired":
+    "Lähetä M3U-tiedosto ja odota analyysin valmistumista ennen tallentamista.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Listalla on useita tilejä tai se ei noudata Xtream-muotoa. Seuraavassa versiossa voit tallentaa tiedostoja.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Analyysi on vanhentunut tai virheellinen. Lähetä tiedosto uudelleen.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Odota nykyisen analyysin valmistumista ennen kuin yrität uudelleen.",
+  "catalogSources.refusal.fileInvalid":
+    "Tiedoston analysointi epäonnistui. Tarkista muoto ja yritä uudelleen.",
+  "catalogSources.refusal.fileTooLarge":
+    "Tiedoston koko saa olla enintään 512 MiB myös purkamisen jälkeen.",
   "catalogSources.accounts.server": "Xtream-palvelin",
   "catalogSources.accounts.expiration": "Vanhenemisaika (valinnainen)",
   "catalogSources.accounts.validUntil": "Voimassa {{date}} asti",

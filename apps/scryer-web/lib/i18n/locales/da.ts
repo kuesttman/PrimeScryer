@@ -16959,6 +16959,27 @@ const da: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Konto {{number}}",
   "catalogSources.accounts.name": "Kort navn (valgfrit)",
   "catalogSources.accounts.m3u": "M3U-adresse",
+  "catalogSources.accounts.file": "M3U-fil",
+  "catalogSources.accounts.chooseFile":
+    "Vælg en .m3u-, .m3u8- eller .gz-fil på højst 512 MiB, eller træk den hertil",
+  "catalogSources.accounts.fileProgress": "Uploader {{percent}} %",
+  "catalogSources.accounts.analyzingFile": "Analyserer fil…",
+  "catalogSources.accounts.fileSummary":
+    "Film: {{movies}} · Afsnit: {{episodes}} · Ignorerede livekanaler: {{live}} · Afviste poster: {{rejected}} · Servere: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Gem inden for 10 minutter for at konvertere afspilningslisten til en Xtream-konto. Filen bliver ikke gemt.",
+  "catalogSources.accounts.fileRequired":
+    "Upload en M3U-fil, og vent med at gemme, til analysen er færdig.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Listen blander flere konti eller følger ikke Xtream-formatet. I næste version kan du gemme filer.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Analysen er udløbet eller ugyldig. Upload filen igen.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Vent, til den aktuelle analyse er færdig, før du prøver igen.",
+  "catalogSources.refusal.fileInvalid":
+    "Filen kunne ikke analyseres. Kontrollér formatet, og prøv igen.",
+  "catalogSources.refusal.fileTooLarge":
+    "Grænsen er 512 MiB, også efter udpakning.",
   "catalogSources.accounts.server": "Xtream-server",
   "catalogSources.accounts.expiration": "Udløb (valgfrit)",
   "catalogSources.accounts.validUntil": "Gyldig til {{date}}",

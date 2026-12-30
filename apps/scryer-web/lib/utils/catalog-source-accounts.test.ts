@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   accountChange,
+  accountKindPatch,
   accountDraftBlank,
   accountStatus,
   accountSummary,
@@ -359,5 +360,82 @@ test("using the provider date clears only the manual override and keeps the conf
     assert.equal(change.input.expiresAt, null);
     assert.equal(change.input.connections, saved.connections);
     assert.equal(change.input.xtream, undefined);
+  }
+});
+
+const fileAnalysis = {
+  movies: 1,
+  episodes: 2,
+  live: 3,
+  rejected: 4,
+  servers: 1,
+  serversCapped: false,
+  convertible: true,
+  analysisId: "synthetic-analysis",
+  reason: null,
+};
+
+test("a file draft cannot save before analysis, after cancellation, or for mixed playlists", () => {
+  const row = { ...draft("1"), kind: "M3U_FILE" as const };
+  for (const analysis of [
+    undefined,
+    {
+      ...fileAnalysis,
+      convertible: false,
+      reason: "CATALOG_SOURCE_FILE_NOT_CONVERTIBLE",
+      analysisId: null,
+    },
+    { ...fileAnalysis, analysisId: null },
+  ]) {
+    assert.equal(
+      accountChange({ ...row, fileAnalysis: analysis }).kind,
+      "invalid",
+    );
+  }
+});
+
+test("an analyzed file creates or replaces Xtream credentials using only its single-use ID", () => {
+  const file = { kind: "M3U_FILE" as const, fileAnalysis };
+  const row = { ...newAccountDraft("1", "Demo"), ...file };
+  assert.equal(accountDraftBlank(row), false);
+  const input = {
+    kind: "XTREAM",
+    label: "Demo",
+    enabled: true,
+    connections: 1,
+    analysisId: fileAnalysis.analysisId,
+  };
+  assert.deepEqual(
+    accountChange({
+      ...row,
+      server: "stale",
+      username: "stale",
+      password: "stale",
+      url: "stale",
+    }),
+    { kind: "add", input },
+  );
+  assert.deepEqual(
+    accountChange({ ...draftFromAccount(saved), replacing: true, ...file }),
+    {
+      kind: "update",
+      accountId: saved.id,
+      input: { ...input, connections: 2 },
+    },
+  );
+  assert.equal(addAccountDraft([row], "2", "Demo 2")?.fileAnalysis, undefined);
+});
+
+test("switching account kind discards an analyzed file even on switching back", () => {
+  const file = {
+    ...draftFromAccount(saved),
+    kind: "M3U_FILE" as const,
+    fileAnalysis,
+  };
+  for (const kind of ["M3U_URL", "XTREAM"] as const) {
+    const switched = { ...file, ...accountKindPatch(file, kind) };
+    assert.equal(switched.fileAnalysis, undefined);
+    const back = { ...switched, ...accountKindPatch(switched, "M3U_FILE") };
+    assert.equal(accountChange(back).kind, "invalid");
   }
 });
