@@ -16684,6 +16684,38 @@ const tr: LocaleDictionary = {
     "Görsel sunucusu artık bu görseli sunmuyor. Başka birini seçin.",
   "titleArtwork.refusal.fetchFailed":
     "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
+  "catalogSources.accounts.required": "En az bir hesap ekleyin.",
+  "catalogSources.accounts.disabled": "Devre dışı",
+  "catalogSources.accounts.title": "Hesaplar",
+  "catalogSources.accounts.add": "Hesap ekle",
+  "catalogSources.accounts.defaultName": "Hesap {{number}}",
+  "catalogSources.accounts.name": "Kısa ad (isteğe bağlı)",
+  "catalogSources.accounts.m3u": "M3U adresi",
+  "catalogSources.accounts.server": "Xtream sunucusu",
+  "catalogSources.accounts.expiration": "Bitiş zamanı (isteğe bağlı)",
+  "catalogSources.accounts.validUntil": "{{date}} tarihine kadar geçerli",
+  "catalogSources.accounts.clearExpiration": "Bitiş zamanını temizle",
+  "catalogSources.accounts.invalidExpiration":
+    "Geçerli bir yerel tarih ve saat girin.",
+  "catalogSources.accounts.alreadyExpired": "Bu hesabın süresi zaten dolmuş.",
+  "catalogSources.accounts.connections": "Eşzamanlı bağlantılar",
+  "catalogSources.accounts.stored": "Kayıtlı",
+  "catalogSources.accounts.replace": "Değiştir",
+  "catalogSources.accounts.expired": "Süresi doldu",
+  "catalogSources.accounts.expiring": "{{count}} gün içinde sona eriyor",
+  "catalogSources.accounts.waiting": "Bekliyor",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} kullanımda",
+  "catalogSources.accounts.total": "{{count}} hesap",
+  "catalogSources.accounts.activeCount": "{{count}} etkin",
+  "catalogSources.accounts.expiredCount": "{{count}} süresi dolmuş",
+  "catalogSources.accounts.removeTitle": "Bu hesap kaldırılsın mı?",
+  "catalogSources.accounts.removeDescription":
+    "Kaydettiğinizde hesap kaldırılacak.",
+  "catalogSources.accounts.saveError": "Bu hesap kaydedilemedi.",
+  "catalogSources.accounts.unconfirmed":
+    "Kayıt doğrulanamadı. Yeniden denemeden önce kaynağı tekrar açıp kontrol edin.",
+  "catalogSources.accounts.expiring.one": "{{count}} gün içinde sona eriyor",
+  "catalogSources.accounts.total.one": "{{count}} hesap",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Hesap başına 1 ile 50 arasında bağlantıya izin verin.",
   "catalogSources.refusal.accountInputInvalid":

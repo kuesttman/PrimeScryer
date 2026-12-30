@@ -26,10 +26,12 @@ import {
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
+import { accountSummary } from "@/lib/utils/catalog-source-accounts";
 import { catalogSourceReasonText } from "@/lib/utils/catalog-source-error-message";
 import {
   type CatalogListLoad,
   type CatalogSource,
+  type CatalogSourceListItem,
   catalogListView,
   catalogPagerShown,
 } from "@/lib/utils/catalog-sources";
@@ -44,7 +46,8 @@ const MUTED_TEXT_CLASS = "text-[var(--scry-muted3)]";
 const STATE_TEXT_CLASS = `p-4 text-sm sm:p-5 ${MUTED_TEXT_CLASS}`;
 
 type CatalogSourcesSectionProps = {
-  load: CatalogListLoad<CatalogSource>;
+  load: CatalogListLoad<CatalogSourceListItem>;
+  now: number;
   pageNumber: number;
   includeArchived: boolean;
   syncingIds: ReadonlySet<string>;
@@ -64,6 +67,7 @@ type CatalogSourcesSectionProps = {
 
 export function CatalogSourcesSection({
   load,
+  now,
   pageNumber,
   includeArchived,
   syncingIds,
@@ -139,8 +143,14 @@ export function CatalogSourcesSection({
                 : t("catalogSources.empty")}
           </p>
         ) : (
-          <Table overflow="clip" layout="fixed" density="dense">
-            <TableHeader>
+          <Table
+            role="table"
+            overflow="clip"
+            layout="fixed"
+            density="dense"
+            className="max-md:block"
+          >
+            <TableHeader role="rowgroup" className="max-md:sr-only">
               <TableRow className="border-[var(--scry-border3)] bg-[var(--scry-inset)] hover:bg-[var(--scry-inset)]">
                 <TableHead
                   className={`w-[26%] font-semibold ${MUTED_TEXT_CLASS}`}
@@ -160,20 +170,25 @@ export function CatalogSourcesSection({
                 </TableActionsHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody role="rowgroup" className="max-md:block">
               {(load.page?.items ?? []).map((source) => {
                 const archived = source.archivedAt !== null;
                 const syncing = syncingIds.has(source.id);
                 const busy = busyId === source.id;
+                const summary =
+                  source.origin === "URL"
+                    ? accountSummary(source.accounts, now)
+                    : null;
                 return (
                   <TableRow
+                    role="row"
                     data-ui="settings-table-row"
                     key={source.id}
                     id={selectorId("settings-catalog-source-row", source.id)}
-                    className="border-[var(--scry-border3)] align-top hover:bg-[var(--scry-rowHover)]"
+                    className="border-[var(--scry-border3)] align-top hover:bg-[var(--scry-rowHover)] max-md:block max-md:py-2"
                   >
-                    <TableCell className="space-y-1">
-                      <div className="truncate font-medium text-[var(--scry-ink2)]">
+                    <TableCell role="cell" className="space-y-1 max-md:block">
+                      <div className="font-medium break-words text-[var(--scry-ink2)] md:truncate">
                         {source.name}
                       </div>
                       <div className="flex flex-wrap gap-1">
@@ -193,17 +208,36 @@ export function CatalogSourcesSection({
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell className={`space-y-1 ${MUTED_TEXT_CLASS}`}>
+                    <TableCell
+                      role="cell"
+                      className={`space-y-1 max-md:block ${MUTED_TEXT_CLASS}`}
+                    >
                       <div className="text-[var(--scry-ink2)]">
                         {source.origin === "URL"
                           ? t("catalogSources.originUrl")
                           : t("catalogSources.originUpload")}
                       </div>
-                      {source.origin === "URL" ? (
-                        <div>
-                          {source.hasUrl
-                            ? t("catalogSources.urlStored")
-                            : t("catalogSources.urlMissing")}
+                      {summary ? (
+                        <div className="break-words">
+                          {[
+                            t("catalogSources.accounts.total", {
+                              count: summary.total,
+                            }),
+                            t("catalogSources.accounts.activeCount", {
+                              count: summary.active,
+                            }),
+                            summary.expired > 0
+                              ? t("catalogSources.accounts.expiredCount", {
+                                  count: summary.expired,
+                                })
+                              : null,
+                            t("catalogSources.accounts.inUse", {
+                              used: summary.inUse,
+                              capacity: summary.capacity,
+                            }),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                         </div>
                       ) : null}
                       {source.origin === "URL" && !archived ? (
@@ -216,7 +250,10 @@ export function CatalogSourcesSection({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableCell className={`space-y-1 ${MUTED_TEXT_CLASS}`}>
+                    <TableCell
+                      role="cell"
+                      className={`space-y-1 max-md:block ${MUTED_TEXT_CLASS}`}
+                    >
                       {source.lastSyncOutcome === null ? (
                         <div>{t("catalogSources.neverSynced")}</div>
                       ) : (
@@ -270,8 +307,11 @@ export function CatalogSourcesSection({
                         </div>
                       ) : null}
                     </TableCell>
-                    <TableActionsCell className="w-52">
-                      <div className="flex items-center justify-center gap-1">
+                    <TableActionsCell
+                      role="cell"
+                      className="w-52 max-md:block max-md:w-full"
+                    >
+                      <div className="flex flex-wrap items-center justify-start gap-1 max-md:[&_button]:size-11 md:justify-center">
                         {archived ? null : source.origin === "URL" ? (
                           <IconButton
                             id={selectorId(

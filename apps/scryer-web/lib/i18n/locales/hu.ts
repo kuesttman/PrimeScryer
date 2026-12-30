@@ -16981,6 +16981,38 @@ const hu: LocaleDictionary = {
     "A képkiszolgáló már nem szolgálja ki ezt a képet. Válasszon másikat.",
   "titleArtwork.refusal.fetchFailed":
     "A képet most nem sikerült letölteni. Semmi sem változott; próbálja újra kicsit később.",
+  "catalogSources.accounts.required": "Adj hozzá legalább egy fiókot.",
+  "catalogSources.accounts.disabled": "Kikapcsolva",
+  "catalogSources.accounts.title": "Fiókok",
+  "catalogSources.accounts.add": "Fiók hozzáadása",
+  "catalogSources.accounts.defaultName": "{{number}}. fiók",
+  "catalogSources.accounts.name": "Rövid név (nem kötelező)",
+  "catalogSources.accounts.m3u": "M3U-cím",
+  "catalogSources.accounts.server": "Xtream-kiszolgáló",
+  "catalogSources.accounts.expiration": "Lejárat (nem kötelező)",
+  "catalogSources.accounts.validUntil": "Érvényes eddig: {{date}}",
+  "catalogSources.accounts.clearExpiration": "Lejárat törlése",
+  "catalogSources.accounts.invalidExpiration":
+    "Adj meg érvényes helyi dátumot és időpontot.",
+  "catalogSources.accounts.alreadyExpired": "Ez a fiók már lejárt.",
+  "catalogSources.accounts.connections": "Egyidejű kapcsolatok",
+  "catalogSources.accounts.stored": "Tárolva",
+  "catalogSources.accounts.replace": "Csere",
+  "catalogSources.accounts.expired": "Lejárt",
+  "catalogSources.accounts.expiring": "{{count}} nap múlva lejár",
+  "catalogSources.accounts.waiting": "Várakozik",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} használatban",
+  "catalogSources.accounts.total": "{{count}} fiók",
+  "catalogSources.accounts.activeCount": "{{count}} aktív",
+  "catalogSources.accounts.expiredCount": "{{count}} lejárt",
+  "catalogSources.accounts.removeTitle": "Eltávolítod ezt a fiókot?",
+  "catalogSources.accounts.removeDescription":
+    "A fiók mentéskor lesz eltávolítva.",
+  "catalogSources.accounts.saveError": "A fiókot nem sikerült menteni.",
+  "catalogSources.accounts.unconfirmed":
+    "A mentést nem sikerült megerősíteni. Újabb próbálkozás előtt nyisd meg újra a forrást, és ellenőrizd.",
+  "catalogSources.accounts.expiring.one": "{{count}} nap múlva lejár",
+  "catalogSources.accounts.total.one": "{{count}} fiók",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Fiókonként 1–50 kapcsolatot engedélyezhet.",
   "catalogSources.refusal.accountInputInvalid":

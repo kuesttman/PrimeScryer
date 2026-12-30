@@ -1,3 +1,4 @@
+import type { CatalogAccountSummaryItem } from "./catalog-source-accounts.ts";
 import type { DomainEvent } from "../reactive/domain-event-feed.ts";
 
 // Rules of Settings > Catalog sources that hold without a screen: the form,
@@ -14,7 +15,6 @@ export type CatalogSource = {
   id: string;
   name: string;
   origin: CatalogSourceOrigin;
-  hasUrl: boolean;
   enabled: boolean;
   syncIntervalSeconds: number;
   nextSyncAt: string | null;
@@ -25,6 +25,10 @@ export type CatalogSource = {
   lastSyncEntriesAccepted: number | null;
   lastSyncEntriesRejected: number | null;
   archivedAt: string | null;
+};
+
+export type CatalogSourceListItem = CatalogSource & {
+  accounts: CatalogAccountSummaryItem[];
 };
 
 export type CatalogSnapshot = {
@@ -63,16 +67,11 @@ const MIN_INTERVAL_HOURS = 1;
 const MAX_INTERVAL_HOURS = 720;
 const DEFAULT_INTERVAL_HOURS = 24;
 
-/**
- * What the form holds. `url` is what the operator typed in this session:
- * it starts empty, also when editing a source that has a URL, because the
- * server never returns it.
- */
+/** The provider settings, edited independently from its accounts. */
 export type CatalogSourceDraft = {
   id: string | null;
   name: string;
   origin: CatalogSourceOrigin;
-  url: string;
   intervalHours: string;
   enabled: boolean;
 };
@@ -82,7 +81,6 @@ export function emptyCatalogSourceDraft(): CatalogSourceDraft {
     id: null,
     name: "",
     origin: "URL",
-    url: "",
     intervalHours: String(DEFAULT_INTERVAL_HOURS),
     enabled: true,
   };
@@ -95,7 +93,6 @@ export function draftFromCatalogSource(
     id: source.id,
     name: source.name,
     origin: source.origin,
-    url: "",
     intervalHours: String(source.syncIntervalSeconds / SECONDS_PER_HOUR),
     enabled: source.origin === "URL" && source.enabled,
   };
@@ -104,7 +101,6 @@ export function draftFromCatalogSource(
 export type CreateCatalogSourceInput = {
   name: string;
   origin: CatalogSourceOrigin;
-  url?: string;
   syncIntervalSeconds: number;
   enabled: boolean;
 };
@@ -112,7 +108,6 @@ export type CreateCatalogSourceInput = {
 export type UpdateCatalogSourceInput = {
   id: string;
   name: string;
-  url?: string;
   syncIntervalSeconds: number;
   enabled: boolean;
 };
@@ -125,8 +120,7 @@ export type CatalogSourceInputResult =
 /**
  * The mutation input for a draft, or the reason it cannot be sent. The checks
  * repeat the server's cheap ones so the form answers at once; the server
- * still decides. A blank URL while editing keeps the stored one: the input
- * leaves `url` out, which is how the API keeps it.
+ * still decides.
  */
 export function catalogSourceInputFromDraft(
   draft: CatalogSourceDraft,
@@ -148,23 +142,15 @@ export function catalogSourceInputFromDraft(
     };
   }
   const syncIntervalSeconds = Math.round(hours * SECONDS_PER_HOUR);
-  const url = draft.url.trim();
   const isUrlSource = draft.origin === "URL";
   const enabled = isUrlSource && draft.enabled;
 
   if (draft.id === null) {
-    if (isUrlSource && url === "") {
-      return {
-        kind: "invalid",
-        errorKey: "catalogSources.refusal.urlRequired",
-      };
-    }
     return {
       kind: "create",
       input: {
         name,
         origin: draft.origin,
-        ...(isUrlSource ? { url } : {}),
         syncIntervalSeconds,
         enabled,
       },
@@ -175,7 +161,6 @@ export function catalogSourceInputFromDraft(
     input: {
       id: draft.id,
       name,
-      ...(isUrlSource && url !== "" ? { url } : {}),
       syncIntervalSeconds,
       enabled,
     },

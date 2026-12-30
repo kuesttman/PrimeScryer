@@ -16945,6 +16945,39 @@ const ja: LocaleDictionary = {
     "画像ホストはこのアートワークを提供しなくなりました。別のものを選択してください。",
   "titleArtwork.refusal.fetchFailed":
     "現在このアートワークを取得できません。何も変更されていません。しばらくしてからもう一度お試しください。",
+  "catalogSources.accounts.required": "アカウントを1件以上追加してください。",
+  "catalogSources.accounts.disabled": "無効",
+  "catalogSources.accounts.title": "アカウント",
+  "catalogSources.accounts.add": "アカウントを追加",
+  "catalogSources.accounts.defaultName": "アカウント {{number}}",
+  "catalogSources.accounts.name": "表示名（任意）",
+  "catalogSources.accounts.m3u": "M3U アドレス",
+  "catalogSources.accounts.server": "Xtream サーバー",
+  "catalogSources.accounts.expiration": "有効期限（任意）",
+  "catalogSources.accounts.validUntil": "有効期限: {{date}}",
+  "catalogSources.accounts.clearExpiration": "有効期限をクリア",
+  "catalogSources.accounts.invalidExpiration":
+    "有効なローカル日時を入力してください。",
+  "catalogSources.accounts.alreadyExpired":
+    "このアカウントはすでに期限切れです。",
+  "catalogSources.accounts.connections": "同時接続数",
+  "catalogSources.accounts.stored": "保存済み",
+  "catalogSources.accounts.replace": "変更",
+  "catalogSources.accounts.expired": "期限切れ",
+  "catalogSources.accounts.expiring": "あと {{count}} 日で期限切れ",
+  "catalogSources.accounts.waiting": "待機中",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} 使用中",
+  "catalogSources.accounts.total": "{{count}} 件のアカウント",
+  "catalogSources.accounts.activeCount": "有効 {{count}} 件",
+  "catalogSources.accounts.expiredCount": "期限切れ {{count}} 件",
+  "catalogSources.accounts.removeTitle": "このアカウントを削除しますか？",
+  "catalogSources.accounts.removeDescription":
+    "保存すると、このアカウントが削除されます。",
+  "catalogSources.accounts.saveError": "このアカウントを保存できませんでした。",
+  "catalogSources.accounts.unconfirmed":
+    "保存を確認できませんでした。再試行する前にソースを開き直して確認してください。",
+  "catalogSources.accounts.expiring.one": "あと {{count}} 日で期限切れ",
+  "catalogSources.accounts.total.one": "{{count}} 件のアカウント",
   "catalogSources.refusal.accountConnectionsInvalid":
     "アカウントごとに1～50件の接続を許可してください。",
   "catalogSources.refusal.accountInputInvalid":
