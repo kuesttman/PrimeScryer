@@ -17299,6 +17299,16 @@ const fr: LocaleDictionary = {
     "L'hébergeur d'images ne fournit plus cette illustration. Choisissez-en une autre.",
   "titleArtwork.refusal.fetchFailed":
     "Impossible de récupérer cette illustration pour le moment. Rien n'a été modifié ; réessayez dans un instant.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Autorisez de 1 à 50 connexions par compte.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Vérifiez le libellé, l’adresse et les identifiants du compte.",
+  "catalogSources.refusal.accountLimitReached":
+    "Une source peut comporter jusqu’à 50 comptes.",
+  "catalogSources.refusal.accountNotFound":
+    "Ce compte n’appartient pas à cette source.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Indiquez chaque compte une seule fois dans l’ordre souhaité.",
   "catalogSources.refusal.archived": "Cette source de catalogue est archivée.",
   "catalogSources.refusal.bodyTooLarge":
     "La liste dépasse la taille qu’une synchronisation peut lire (64 Mio pour un fichier envoyé).",
@@ -17378,6 +17388,14 @@ const fr: LocaleDictionary = {
     "Saisissez un nom pour la source de catalogue.",
   "catalogSources.refusal.nameTaken":
     "Une autre source de catalogue porte déjà ce nom.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Le fournisseur a refusé les identifiants de ce compte.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Le fournisseur a limité les connexions de ce compte.",
+  "catalogSources.refusal.accountExpired":
+    "Le compte a expiré pendant le téléchargement.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Aucun compte activé ne possède d’adresse enregistrée encore valide.",
   "catalogSources.refusal.notFound": "Cette source de catalogue n’existe plus.",
   "catalogSources.refusal.notM3u":
     "Le contenu n’est pas une liste de lecture M3U.",

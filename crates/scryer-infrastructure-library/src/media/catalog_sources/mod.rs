@@ -16,6 +16,7 @@
 //! literally. Errors never carry a URL, a source name, a title or a column
 //! value.
 
+mod accounts;
 mod cipher;
 mod comparison;
 mod decisions;

@@ -500,12 +500,7 @@ fn source_rows_keep_their_invariants() {
 
     let mut url_without_url = source();
     url_without_url.url_encrypted = None;
-    assert_eq!(
-        url_without_url.validate(),
-        Err(DomainViolation::Invariant {
-            rule: "url_origin_requires_url"
-        })
-    );
+    assert_eq!(url_without_url.validate(), Ok(()));
 
     let mut archived = source();
     archived.archived_at = Some(at(10));

@@ -50,26 +50,25 @@ fn a_list_is_written_in_batches_of_one_thousand() {
     assert_eq!(batches, vec![1_000, 1_000, 500]);
     assert_eq!(built.summary.entries_accepted, 2_500);
     assert_eq!(built.bytes_read, i64::try_from(list.len()).expect("small"));
-    assert!(built.looks_like_m3u);
     assert!(!built.fingerprint.is_empty());
 }
 
 #[test]
 fn the_end_of_the_reading_tells_empty_from_foreign() {
-    let (header_only, batches) = build(b"#EXTM3U\n", MAX_LIST_BYTES);
-    let header_only = header_only.expect("an empty list reads");
-    assert!(batches.is_empty());
-    assert_eq!(header_only.summary.entries_accepted, 0);
-    assert!(header_only.looks_like_m3u, "an empty M3U list is EMPTY");
-
-    let (nothing, _) = build(b"", MAX_LIST_BYTES);
-    assert!(nothing.expect("an empty body reads").looks_like_m3u);
-
-    let (html, _) = build(b"<html><body>a page</body></html>\n", MAX_LIST_BYTES);
-    assert!(
-        !html.expect("a page reads").looks_like_m3u,
-        "a page is NOT_M3U"
-    );
+    let cases: [(&[u8], &str); 3] = [
+        (b"#EXTM3U\n", refusal::EMPTY),
+        (b"", refusal::EMPTY),
+        (b"<html><body>a page</body></html>\n", refusal::NOT_M3U),
+    ];
+    for (body, expected) in cases {
+        let (result, batches) = build(body, MAX_LIST_BYTES);
+        let Err(BuildStop::NoOffers(error, counts)) = result else {
+            panic!("expected {expected} with no offers, got {result:?}");
+        };
+        assert_eq!(error.reason(), expected);
+        assert_eq!(counts.entries_accepted, 0);
+        assert!(batches.is_empty());
+    }
 }
 
 #[test]

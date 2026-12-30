@@ -16736,6 +16736,16 @@ const cs: LocaleDictionary = {
     "Server s obrázky tuto grafiku už neposkytuje. Vyberte jinou.",
   "titleArtwork.refusal.fetchFailed":
     "Grafiku teď nelze stáhnout. Nic se nezměnilo; zkuste to za chvíli znovu.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Povolte 1 až 50 připojení na účet.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Zkontrolujte název účtu, adresu a přihlašovací údaje.",
+  "catalogSources.refusal.accountLimitReached":
+    "Zdroj může mít nejvýše 50 účtů.",
+  "catalogSources.refusal.accountNotFound":
+    "Tento účet nepatří k danému zdroji.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Uveďte každý účet právě jednou v požadovaném pořadí.",
   "catalogSources.refusal.archived": "Tento zdroj katalogu je archivovaný.",
   "catalogSources.refusal.bodyTooLarge":
     "Seznam je větší, než může synchronizace načíst (u nahraného souboru 64 MiB).",
@@ -16811,6 +16821,14 @@ const cs: LocaleDictionary = {
     "Název je delší než 120 znaků nebo obsahuje řídicí znak.",
   "catalogSources.refusal.nameRequired": "Zadejte název zdroje katalogu.",
   "catalogSources.refusal.nameTaken": "Tento název už má jiný zdroj katalogu.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Poskytovatel odmítl přihlašovací údaje tohoto účtu.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Poskytovatel omezil počet připojení tohoto účtu.",
+  "catalogSources.refusal.accountExpired":
+    "Platnost účtu vypršela během stahování.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Žádný povolený účet nemá uloženou adresu s platnou dobou použitelnosti.",
   "catalogSources.refusal.notFound": "Tento zdroj katalogu už neexistuje.",
   "catalogSources.refusal.notM3u": "Obsah není seznam skladeb M3U.",
   "catalogSources.refusal.offerKeyInvalid": "Klíč položky není platný.",

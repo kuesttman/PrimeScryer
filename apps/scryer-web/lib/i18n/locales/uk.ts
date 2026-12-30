@@ -16976,6 +16976,16 @@ const uk: LocaleDictionary = {
     "Сервер зображень більше не надає це зображення. Виберіть інше.",
   "titleArtwork.refusal.fetchFailed":
     "Зараз не вдалося отримати це зображення. Нічого не змінено; спробуйте ще раз трохи згодом.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Дозвольте від 1 до 50 підключень на обліковий запис.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Перевірте мітку, адресу й облікові дані облікового запису.",
+  "catalogSources.refusal.accountLimitReached":
+    "Джерело може мати до 50 облікових записів.",
+  "catalogSources.refusal.accountNotFound":
+    "Цей обліковий запис не належить джерелу.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Укажіть кожен обліковий запис рівно один раз у потрібному порядку.",
   "catalogSources.refusal.archived": "Це джерело каталогу архівовано.",
   "catalogSources.refusal.bodyTooLarge":
     "Список перевищує граничний розмір для однієї синхронізації (64 МіБ для вивантаженого файлу).",
@@ -17054,6 +17064,14 @@ const uk: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Введіть ім’я джерела каталогу.",
   "catalogSources.refusal.nameTaken":
     "Інше джерело каталогу вже має таке ім’я.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Постачальник відхилив облікові дані цього акаунта.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Постачальник обмежив з’єднання цього акаунта.",
+  "catalogSources.refusal.accountExpired":
+    "Термін дії акаунта сплив під час завантаження.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Жоден увімкнений обліковий запис не має збереженої адреси з чинним строком дії.",
   "catalogSources.refusal.notFound": "Цього джерела каталогу більше не існує.",
   "catalogSources.refusal.notM3u": "Вміст не є списком відтворення M3U.",
   "catalogSources.refusal.offerKeyInvalid": "Ключ запису недійсний.",

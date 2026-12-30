@@ -16684,6 +16684,15 @@ const tr: LocaleDictionary = {
     "Görsel sunucusu artık bu görseli sunmuyor. Başka birini seçin.",
   "titleArtwork.refusal.fetchFailed":
     "Bu görsel şu anda alınamadı. Hiçbir şey değişmedi; biraz sonra tekrar deneyin.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Hesap başına 1 ile 50 arasında bağlantıya izin verin.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Hesap etiketini, adresini ve kimlik bilgilerini kontrol edin.",
+  "catalogSources.refusal.accountLimitReached":
+    "Bir kaynakta en fazla 50 hesap olabilir.",
+  "catalogSources.refusal.accountNotFound": "Bu hesap kaynağa ait değil.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Her hesabı istediğiniz sırada tam bir kez belirtin.",
   "catalogSources.refusal.archived": "Bu katalog kaynağı arşivlenmiş.",
   "catalogSources.refusal.bodyTooLarge":
     "Liste, tek eşitlemede okunabilecek boyutu aşıyor (yüklenen dosyalar için 64 MiB).",
@@ -16759,6 +16768,14 @@ const tr: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Katalog kaynağı için bir ad girin.",
   "catalogSources.refusal.nameTaken":
     "Başka bir katalog kaynağı bu adı zaten kullanıyor.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Sağlayıcı bu hesabın kimlik bilgilerini reddetti.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Sağlayıcı bu hesabın bağlantılarını sınırladı.",
+  "catalogSources.refusal.accountExpired":
+    "İndirme sırasında hesabın süresi doldu.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Etkin hesapların hiçbirinde kayıtlı ve süresi dolmamış bir adres yok.",
   "catalogSources.refusal.notFound": "Bu katalog kaynağı artık yok.",
   "catalogSources.refusal.notM3u": "İçerik bir M3U oynatma listesi değil.",
   "catalogSources.refusal.offerKeyInvalid": "Kayıt anahtarı geçersiz.",

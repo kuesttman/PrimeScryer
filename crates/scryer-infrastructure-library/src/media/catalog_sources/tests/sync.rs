@@ -161,7 +161,10 @@ async fn a_claim_builds_and_a_second_claim_fails_the_orphan(harness: &Harness) {
     assert_eq!(claimed.generation, 1);
     assert_eq!(claimed.url_revision, 0);
     assert_eq!(
-        claimed.url.as_ref().map(EncryptedSourceUrl::stored),
+        claimed.accounts[0]
+            .url
+            .as_ref()
+            .map(EncryptedSourceUrl::stored),
         Some(sealed("src-a").as_str())
     );
     assert_eq!(

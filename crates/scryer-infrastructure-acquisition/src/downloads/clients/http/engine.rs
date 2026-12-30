@@ -24,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
 use tracing::{info, warn};
 
+use super::catalog_links::{CatalogRound, CatalogTransferPermit};
 use super::linked::{
     LinkOutcome, LinkPurpose, LinkRequest, LinkSource, LinkedJobRequest, ResolvedLink,
     plan_linked_job,
@@ -71,6 +72,7 @@ struct EngineInner {
     // This job counts toward admission before the writer publishes it.
     pending_catalog_job: Option<PendingCatalogJob>,
     catalog_retries: HashMap<String, CatalogLinkRetry>,
+    catalog_rounds: HashMap<String, CatalogRound>,
 }
 
 struct PendingCatalogJob {
@@ -185,8 +187,11 @@ fn catalog_retry_exhausted() -> TransferError {
 }
 
 enum CatalogAdmission {
-    Waiting(CancellationToken),
-    Ready(Result<Option<super::catalog_links::CatalogTransferPermit>, TransferError>),
+    Waiting {
+        cancel: CancellationToken,
+        parked: Arc<AtomicBool>,
+    },
+    Ready(Result<Option<Arc<CatalogTransferPermit>>, TransferError>),
 }
 
 struct RunningJob {
@@ -672,16 +677,28 @@ impl HttpEngine {
     }
 
     fn check_admission(&self, inner: &EngineInner, job: &HttpJob) -> AppResult<()> {
-        let active = inner
+        let admissions = self.catalog_admissions();
+        let mut active = usize::from(inner.pending_catalog_job.is_some());
+        let mut same_source = 0;
+        for existing in inner
             .document
             .jobs
             .iter()
             .filter(|job| !job.state.is_terminal())
-            .count()
-            + usize::from(inner.pending_catalog_job.is_some());
-        if active >= self.queue_limits.active {
+        {
+            let parked = matches!(
+                admissions.get(&existing.id),
+                Some(CatalogAdmission::Waiting { parked, .. }) if parked.load(Ordering::Acquire)
+            );
+            active += usize::from(!parked);
+            same_source += usize::from(
+                job.catalog_source_id.is_some()
+                    && job.catalog_source_id == existing.catalog_source_id,
+            );
+        }
+        if active >= self.queue_limits.active || same_source >= self.queue_limits.active {
             return Err(AppError::download_submit_unavailable(format!(
-                "the HTTP downloader already holds {} unfinished downloads",
+                "the HTTP downloader reached its limit of {} unfinished downloads for this queue or source",
                 self.queue_limits.active
             )));
         }
@@ -786,12 +803,12 @@ impl HttpEngine {
         self: &Arc<Self>,
         request: LinkedJobRequest,
     ) -> AppResult<String> {
-        if self.link_source.get().is_none() {
-            return Err(AppError::validation_refused(
+        let source = self.link_source.get().ok_or_else(|| {
+            AppError::validation_refused(
                 scryer_application::http_release_refusal::LINK_SOURCE_UNAVAILABLE,
                 "this downloader cannot resolve download links",
-            ));
-        }
+            )
+        })?;
         let catalog_id = request.files.first().and_then(|file| {
             scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
                 &file.link_key,
@@ -804,7 +821,12 @@ impl HttpEngine {
         {
             return Ok(id);
         }
-        let job = plan_linked_job(request, &self.download_dir, id.clone(), Utc::now())?;
+        let mut job = plan_linked_job(request, &self.download_dir, id.clone(), Utc::now())?;
+        if catalog_id.is_some()
+            && let Some(key) = job.files[0].link_key.as_deref()
+        {
+            job.catalog_source_id = source.catalog_source_id(key).await?;
+        }
         super::check_download_dir(&self.download_dir).await?;
         self.add_job(job).await.map_err(|error| {
             if catalog_id.is_some()
@@ -921,12 +943,15 @@ impl HttpEngine {
                 let checkpoint = retry.checkpoint();
                 find_job_mut(&mut inner.document, id)?.catalog_retry = Some(checkpoint);
             }
-            if let Some(CatalogAdmission::Waiting(cancel)) = self.catalog_admissions().remove(id) {
+            if let Some(CatalogAdmission::Waiting { cancel, .. }) =
+                self.catalog_admissions().remove(id)
+            {
                 cancel.cancel();
             }
             if let Some(running) = inner.running.get(id) {
                 running.cancel.cancel();
             }
+            inner.catalog_rounds.remove(id);
         }
         self.persist().await
     }
@@ -962,7 +987,9 @@ impl HttpEngine {
         self.ensure_started().await?;
         let (removed, running, link) = {
             let mut inner = self.inner.lock().await;
-            if let Some(CatalogAdmission::Waiting(cancel)) = self.catalog_admissions().remove(id) {
+            if let Some(CatalogAdmission::Waiting { cancel, .. }) =
+                self.catalog_admissions().remove(id)
+            {
                 cancel.cancel();
             }
             let running = inner.running.get(id);
@@ -975,6 +1002,7 @@ impl HttpEngine {
             let removed = job.is_some();
             inner.document.jobs.retain(|job| job.id != id);
             inner.catalog_retries.remove(id);
+            inner.catalog_rounds.remove(id);
             (removed, running, link)
         };
         if !removed {
@@ -1044,7 +1072,7 @@ impl HttpEngine {
 
     fn clear_catalog_admissions(&self) {
         for (_, admission) in self.catalog_admissions().drain() {
-            if let CatalogAdmission::Waiting(cancel) = admission {
+            if let CatalogAdmission::Waiting { cancel, .. } = admission {
                 cancel.cancel();
             }
         }
@@ -1070,35 +1098,49 @@ impl HttpEngine {
             .document
             .jobs
             .iter()
-            .filter(|job| {
+            .enumerate()
+            .filter(|(_, job)| {
                 job.state == HttpJobState::Queued
                     && !inner.running.contains_key(&job.id)
-                    && inner.catalog_retries.get(&job.id).is_none_or(|retry| retry.next_attempt <= now)
+                    && inner
+                        .catalog_retries
+                        .get(&job.id)
+                        .is_none_or(|retry| retry.next_attempt <= now)
             })
-            .map(|job| {
-                let key = job.files.iter().filter_map(|file| file.link_key.as_deref()).find(|key| {
-                    scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(key).is_some()
-                });
-                (job.id.clone(), key.map(str::to_owned))
-            })
+            .map(|(index, _)| index)
             .collect::<Vec<_>>();
         let mut admissions = self.catalog_admissions();
         if self.shutdown.is_cancelled() || !self.is_enabled() {
             return;
         }
-        for (id, catalog_key) in candidates {
+        for index in candidates {
+            let job = &inner.document.jobs[index];
+            let id = job.id.clone();
+            let catalog_key = job.files.iter().filter_map(|file| file.link_key.as_deref()).find(|key| {
+                scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(key).is_some()
+            });
             let has_slot = inner.running.len() < limits.max_concurrent_downloads.max(1);
             let admission = match (catalog_key, self.link_source.get()) {
                 (Some(key), Some(source)) => match admissions.get(&id) {
                     None if has_slot => {
                         let cancel = self.shutdown.child_token();
-                        admissions.insert(id.clone(), CatalogAdmission::Waiting(cancel.clone()));
+                        let parked = Arc::new(AtomicBool::new(false));
+                        admissions.insert(
+                            id.clone(),
+                            CatalogAdmission::Waiting {
+                                cancel: cancel.clone(),
+                                parked: Arc::clone(&parked),
+                            },
+                        );
+                        let key = key.to_owned();
+                        let source_id = job.catalog_source_id.clone();
+                        let round = inner.catalog_rounds.get(&id).cloned().unwrap_or_default();
                         let engine = Arc::clone(self);
                         let source = Arc::clone(source);
                         self.tasks.spawn(async move {
                             let permit = tokio::select! {
                                 () = cancel.cancelled() => return,
-                                permit = source.admit(&key) => permit,
+                                permit = source.admit(&key, source_id.as_deref(), &parked, &round) => permit,
                             };
                             {
                                 let inner = engine.inner.lock().await;
@@ -1134,16 +1176,9 @@ impl HttpEngine {
             let admission_host = if !matches!(&admission, Ok(None)) {
                 None
             } else {
-                inner
-                    .document
-                    .jobs
+                job.files
                     .iter()
-                    .find(|job| job.id == id)
-                    .and_then(|job| {
-                        job.files
-                            .iter()
-                            .find(|file| !file.complete && file.skipped_error.is_none())
-                    })
+                    .find(|file| !file.complete && file.skipped_error.is_none())
                     .and_then(|file| url::Url::parse(&file.resource.url).ok())
                     .and_then(|url| {
                         url.host_str()
@@ -1168,12 +1203,13 @@ impl HttpEngine {
                 started_bytes: AtomicU64::new(0),
                 retry_at: std::sync::atomic::AtomicI64::new(0),
             });
-            if let Some(job) = inner.document.jobs.iter_mut().find(|job| job.id == id) {
-                live.started_bytes
-                    .store(job.durable_bytes(), Ordering::Relaxed);
-                job.state = HttpJobState::Downloading;
-                job.updated_at = Utc::now();
-            }
+            let job = &mut inner.document.jobs[index];
+            live.started_bytes
+                .store(job.durable_bytes(), Ordering::Relaxed);
+            job.state = HttpJobState::Downloading;
+            job.error = None;
+            job.error_reason = None;
+            job.updated_at = Utc::now();
             inner.running.insert(
                 id.clone(),
                 RunningJob {
@@ -1206,6 +1242,7 @@ impl HttpEngine {
         cancel: &CancellationToken,
         delay: Option<Duration>,
         work: Duration,
+        reason: Option<&'static str>,
     ) -> Result<tokio::time::Instant, TransferError> {
         let mut inner = self.inner.lock().await;
         if cancel.is_cancelled() {
@@ -1217,7 +1254,14 @@ impl HttpEngine {
             .catalog_retries
             .entry(id.to_owned())
             .or_insert_with(|| CatalogLinkRetry::new(now));
-        let deadline = retry.defer(now, wall, delay, work)?;
+        let deadline = retry.defer(now, wall, delay, work).map_err(|error| {
+            reason.map_or(error, |reason| {
+                TransferError::Refused(
+                    reason,
+                    scryer_application::catalog_sources::refusal::describe(reason).into(),
+                )
+            })
+        })?;
         let checkpoint = retry.checkpoint();
         let job = find_job_mut(&mut inner.document, id).map_err(|_| TransferError::Cancelled)?;
         if job.state != HttpJobState::Downloading {
@@ -1225,6 +1269,11 @@ impl HttpEngine {
         }
         job.state = HttpJobState::Queued;
         job.catalog_retry = Some(checkpoint);
+        if let Some(reason) = reason {
+            job.error_reason = Some(reason.into());
+            job.error = Some(scryer_application::catalog_sources::refusal::describe(reason).into());
+            inner.catalog_rounds.remove(id);
+        }
         Ok(deadline)
     }
 
@@ -1258,18 +1307,73 @@ impl HttpEngine {
         id: String,
         cancel: CancellationToken,
         live: Arc<LiveProgress>,
-        admission: Result<Option<super::catalog_links::CatalogTransferPermit>, TransferError>,
+        admission: Result<Option<Arc<CatalogTransferPermit>>, TransferError>,
         retrying: bool,
     ) {
         if !retrying && let Err(error) = self.persist().await {
             warn!(client_id = self.client_id.as_str(), error = %error, "HTTP downloader could not record a started download");
         }
         let mut outcome = match admission {
-            Ok(_permit) => self.transfer_job(&id, &cancel, &live).await,
+            Ok(Some(permit)) => {
+                let result = self.transfer_job(&id, &cancel, &live, Some(&permit)).await;
+                if matches!(
+                    result,
+                    Err(TransferError::CatalogAccountRefused { .. }
+                        | TransferError::CatalogFileAuthRefused)
+                ) {
+                    let mut inner = self.inner.lock().await;
+                    if !cancel.is_cancelled() {
+                        let round = inner.catalog_rounds.entry(id.clone()).or_default();
+                        match &result {
+                            Err(TransferError::CatalogAccountRefused {
+                                reason,
+                                wait,
+                                retry_round,
+                            }) => {
+                                permit.refuse(reason, *wait, *retry_round, round);
+                            }
+                            Err(TransferError::CatalogFileAuthRefused) => {
+                                permit.skip_refused_file(round);
+                            }
+                            _ => unreachable!("matched catalog refusals"),
+                        }
+                    }
+                }
+                result
+            }
+            Ok(None) => self.transfer_job(&id, &cancel, &live, None).await,
             Err(error) => Err(error),
         };
-        if let Err(TransferError::DeferCatalogLink { delay, work }) = &outcome {
-            let deferred = self.defer_catalog_job(&id, &cancel, *delay, *work).await;
+        if matches!(
+            outcome,
+            Err(TransferError::CatalogAccountChanged
+                | TransferError::CatalogAccountRefused { .. }
+                | TransferError::CatalogFileAuthRefused)
+        ) {
+            let mut inner = self.inner.lock().await;
+            if !cancel.is_cancelled() {
+                if let Ok(job) = find_job_mut(&mut inner.document, &id) {
+                    job.state = HttpJobState::Queued;
+                }
+                inner.running.remove(&id);
+                drop(inner);
+                self.revision.send_modify(|revision| *revision += 1);
+                self.schedule().await;
+                return;
+            }
+            outcome = Err(TransferError::Cancelled);
+        }
+        let deferral = match &outcome {
+            Err(TransferError::DeferCatalogLink { delay, work }) => Some((*delay, *work, None)),
+            Err(TransferError::CatalogRoundRefused { reason, delay }) => {
+                Some((Some(*delay), Duration::ZERO, Some(*reason)))
+            }
+            _ => None,
+        };
+        if let Some((delay, work, reason)) = deferral {
+            let deferred = self
+                .defer_catalog_job(&id, &cancel, delay, work, reason)
+                .await;
             outcome = match deferred {
                 Ok(deadline) => match self.persist().await {
                     Ok(()) => {
@@ -1334,6 +1438,7 @@ impl HttpEngine {
                 };
             if !found || finished_link.is_some() {
                 inner.catalog_retries.remove(&id);
+                inner.catalog_rounds.remove(&id);
             }
             (found, finished_link)
         };
@@ -1383,6 +1488,7 @@ impl HttpEngine {
         id: &str,
         cancel: &CancellationToken,
         live: &Arc<LiveProgress>,
+        catalog_permit: Option<&Arc<CatalogTransferPermit>>,
     ) -> Result<(), TransferError> {
         let timeouts = TransferTimeouts::load(self.settings.get().map(Arc::as_ref)).await;
         let (file_count, output_dir) = {
@@ -1428,6 +1534,9 @@ impl HttpEngine {
                 index += 1;
                 continue;
             }
+            if cancel.is_cancelled() {
+                return Err(TransferError::Cancelled);
+            }
             if !self.is_enabled() {
                 // Disabled between files: the finished ones stay finished
                 // and the job waits in the queue for the client to return.
@@ -1470,7 +1579,10 @@ impl HttpEngine {
             };
             let transferred = match file.link_key.clone() {
                 None => transfer_file(&context, &mut file).await,
-                Some(key) => self.transfer_linked(&context, id, &key, &mut file).await,
+                Some(key) => {
+                    self.transfer_linked(&context, id, &key, &mut file, catalog_permit)
+                        .await
+                }
             };
             match transferred {
                 Ok(()) => index += 1,
@@ -1483,7 +1595,11 @@ impl HttpEngine {
                     live.current_file_bytes.store(0, Ordering::Relaxed);
                 }
                 Err(
-                    error @ (TransferError::Cancelled | TransferError::DeferCatalogLink { .. }),
+                    error @ (TransferError::Cancelled
+                    | TransferError::DeferCatalogLink { .. }
+                    | TransferError::CatalogAccountChanged
+                    | TransferError::CatalogAccountRefused { .. }
+                    | TransferError::CatalogFileAuthRefused),
                 ) => {
                     return Err(error);
                 }
@@ -1523,6 +1639,7 @@ impl HttpEngine {
         job_id: &str,
         key: &str,
         file: &mut HttpJobFile,
+        catalog_permit: Option<&Arc<CatalogTransferPermit>>,
     ) -> Result<(), TransferError> {
         let Some(source) = self.link_source.get() else {
             return Err(TransferError::Refused(
@@ -1536,11 +1653,41 @@ impl HttpEngine {
             LinkPurpose::Start
         };
         let mut refreshes = 0u32;
+        let mut refreshed_file_auth = false;
         loop {
             let link = self
-                .resolve_link(source.as_ref(), context.cancel, job_id, key, purpose)
+                .resolve_link(
+                    source.as_ref(),
+                    context.cancel,
+                    job_id,
+                    key,
+                    purpose,
+                    catalog_permit,
+                )
                 .await?;
-            match transfer_file_from(context, file, Some(link.url())).await {
+            match transfer_file_from(context, file, Some(link.url()), catalog_permit.is_some())
+                .await
+            {
+                Err(TransferError::CatalogFileAuthRefused) => {
+                    if !refreshed_file_auth {
+                        refreshed_file_auth = true;
+                        purpose = LinkPurpose::Refused;
+                        continue;
+                    }
+                    if !context.cancel.is_cancelled()
+                        && let (Some(permit), Some(offer_key)) =
+                            (catalog_permit, link.catalog_offer())
+                    {
+                        permit.file_refused(offer_key.clone());
+                    }
+                    return Err(TransferError::CatalogFileAuthRefused);
+                }
+                Ok(()) => {
+                    if let Some(permit) = catalog_permit {
+                        permit.succeeded();
+                    }
+                    return Ok(());
+                }
                 Err(error @ (TransferError::Forbidden(_) | TransferError::Rejected(_))) => {
                     drop(link);
                     refreshes += 1;
@@ -1576,11 +1723,13 @@ impl HttpEngine {
         job_id: &str,
         key: &str,
         purpose: LinkPurpose,
+        catalog_permit: Option<&Arc<CatalogTransferPermit>>,
     ) -> Result<ResolvedLink, TransferError> {
         let request = LinkRequest {
             job_id,
             key,
             purpose,
+            catalog_permit,
         };
         let catalog =
             scryer_application::catalog_sources::offer_downloads::parse_offer_download_link_key(
@@ -1626,15 +1775,42 @@ impl HttpEngine {
                     return Err(TransferError::Cancelled);
                 }
                 if let Some(retry) = inner.catalog_retries.get_mut(job_id) {
-                    retry.charge_lookup(tokio::time::Instant::now());
+                    let now = tokio::time::Instant::now();
+                    if matches!(
+                        &outcome,
+                        LinkOutcome::RetryAfter {
+                            reason: Some(
+                                scryer_application::catalog_sources::refusal::NO_ELIGIBLE_ACCOUNT
+                            ),
+                            ..
+                        }
+                    ) {
+                        // Operator renewal suspends the provider retry budget.
+                        // Admission handles further account checks while queued.
+                        *retry = CatalogLinkRetry::new(now);
+                    } else {
+                        retry.charge_lookup(now);
+                    }
                 }
             }
             match outcome {
                 LinkOutcome::Ready(link) => return Ok(link),
+                LinkOutcome::AccountRefused {
+                    reason,
+                    wait,
+                    retry_round,
+                } => {
+                    return Err(TransferError::CatalogAccountRefused {
+                        reason,
+                        wait,
+                        retry_round,
+                    });
+                }
+                LinkOutcome::AccountChanged => return Err(TransferError::CatalogAccountChanged),
                 LinkOutcome::Refused { reason, message } => {
                     return Err(TransferError::Refused(reason, message));
                 }
-                LinkOutcome::RetryAfter { wait, message } => {
+                LinkOutcome::RetryAfter { wait, message, .. } => {
                     if catalog {
                         return Err(TransferError::DeferCatalogLink {
                             delay: wait,
@@ -2109,6 +2285,34 @@ mod catalog_retry_tests {
         }
     }
 
+    #[tokio::test]
+    async fn parked_downloads_leave_admission_room_for_other_sources() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+        let mut inner = engine.inner.lock().await;
+        let mut job = super::super::tests::seeded_job(dir.path(), "", 0);
+        job.catalog_source_id = Some("source-without-accounts".into());
+        let mut admissions = engine.catalog_admissions();
+        for index in 0..engine.queue_limits.active {
+            let mut parked_job = job.clone();
+            parked_job.id = format!("parked-{index}");
+            parked_job.download_id = None;
+            inner.document.jobs.push(parked_job.clone());
+            admissions.insert(
+                parked_job.id,
+                CatalogAdmission::Waiting {
+                    cancel: CancellationToken::new(),
+                    parked: Arc::new(AtomicBool::new(true)),
+                },
+            );
+        }
+        drop(admissions);
+        let refused = engine.check_admission(&inner, &job).unwrap_err();
+        assert_eq!(refused.validation_reason(), None, "{refused}");
+        job.catalog_source_id = Some("source-with-a-free-account".into());
+        assert!(engine.check_admission(&inner, &job).is_ok());
+    }
+
     async fn fixture_deferral(
         checkpoint: &JobCheckpoint<'_>,
         request_started: tokio::time::Instant,
@@ -2124,6 +2328,7 @@ mod catalog_retry_tests {
                 &CancellationToken::new(),
                 Some(Duration::from_secs(5)),
                 checkpoint.retry_work_since(request_started),
+                None,
             )
             .await?;
         engine.persist().await.unwrap();
@@ -2157,7 +2362,7 @@ mod catalog_retry_tests {
             let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
             let (id, mut file) = add_catalog_fixture(&engine).await;
             engine
-                .defer_catalog_job(&id, &CancellationToken::new(), None, Duration::ZERO)
+                .defer_catalog_job(&id, &CancellationToken::new(), None, Duration::ZERO, None)
                 .await
                 .unwrap();
             engine.persist().await.unwrap();
@@ -2200,7 +2405,7 @@ mod catalog_retry_tests {
                 },
             );
             let deadline = engine
-                .defer_catalog_job(&id, &cancel, Some(MAX_LINK_WAIT), Duration::ZERO)
+                .defer_catalog_job(&id, &cancel, Some(MAX_LINK_WAIT), Duration::ZERO, None)
                 .await
                 .unwrap();
             engine.remove(&id, false).await.unwrap();
@@ -2230,6 +2435,7 @@ mod catalog_retry_tests {
                     LinkOutcome::RetryAfter {
                         wait: None,
                         message: "fixture offline".into(),
+                        reason: None,
                     }
                 }
             }
@@ -2367,6 +2573,78 @@ mod catalog_retry_tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn no_eligible_account_restarts_the_catalog_retry_budget() {
+        use scryer_application::catalog_sources::refusal::NO_ELIGIBLE_ACCOUNT;
+
+        struct NoEligibleAccount;
+
+        #[async_trait]
+        impl LinkSource for NoEligibleAccount {
+            async fn resolve(&self, _: &LinkRequest<'_>) -> LinkOutcome {
+                LinkOutcome::RetryAfter {
+                    wait: Some(Duration::from_secs(30)),
+                    message: "fixture account expired".into(),
+                    reason: Some(NO_ELIGIBLE_ACCOUNT),
+                }
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
+        let (id, file) = add_catalog_fixture(&engine).await;
+        let key = file.link_key.unwrap();
+        let cancel = CancellationToken::new();
+
+        tokio::time::timeout(Duration::from_mins(1), async {
+            {
+                let mut inner = engine.inner.lock().await;
+                let mut retry = CatalogLinkRetry::new(tokio::time::Instant::now());
+                retry.spent = MAX_CATALOG_RETRY_TIME - Duration::from_secs(1);
+                retry.waits = MAX_CATALOG_RETRY_WAITS;
+                inner.catalog_retries.insert(id.clone(), retry);
+                find_job_mut(&mut inner.document, &id).unwrap().state = HttpJobState::Downloading;
+            }
+
+            let result = engine
+                .resolve_link(
+                    &NoEligibleAccount,
+                    &cancel,
+                    &id,
+                    &key,
+                    LinkPurpose::Start,
+                    None,
+                )
+                .await;
+            let Err(TransferError::DeferCatalogLink { delay, work }) = result else {
+                panic!("expected the catalog download to defer for account renewal");
+            };
+            assert_eq!(delay, Some(Duration::from_secs(30)));
+            let deadline = engine
+                .defer_catalog_job(&id, &cancel, delay, work, None)
+                .await
+                .unwrap();
+            {
+                let inner = engine.inner.lock().await;
+                let retry = inner.catalog_retries[&id].checkpoint();
+                assert_eq!(retry.spent, Duration::ZERO);
+                assert_eq!(retry.waits, 1);
+                assert_eq!(retry.cooldown, Duration::from_secs(30));
+            }
+
+            tokio::time::advance(deadline - tokio::time::Instant::now()).await;
+            let renewed = LinkAnswers(AtomicU64::new(1));
+            assert!(
+                engine
+                    .resolve_link(&renewed, &cancel, &id, &key, LinkPurpose::Start, None)
+                    .await
+                    .is_ok()
+            );
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn catalog_link_refresh_after_long_transfer_gets_a_fresh_retry_budget() {
         let dir = tempfile::tempdir().unwrap();
         let engine = catalog_fixture_engine(dir.path(), fixture_clock()).await;
@@ -2374,7 +2652,7 @@ mod catalog_retry_tests {
         let key = file.link_key.clone().unwrap();
         let source = LinkAnswers(AtomicU64::new(0));
         let cancel = CancellationToken::new();
-        let resolve = |purpose| engine.resolve_link(&source, &cancel, &id, &key, purpose);
+        let resolve = |purpose| engine.resolve_link(&source, &cancel, &id, &key, purpose, None);
         let checkpoint = JobCheckpoint {
             engine: &engine,
             job_id: &id,

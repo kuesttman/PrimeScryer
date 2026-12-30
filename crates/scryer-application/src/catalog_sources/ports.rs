@@ -16,6 +16,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use chrono::{DateTime, Utc};
 
+use super::accounts::CatalogSourceAccount;
 use super::builder::BuildSummary;
 use super::domain::{
     BUILD_BATCH_SIZE, CatalogOffer, CatalogSnapshot, CatalogSource, ComparisonStatus,
@@ -110,8 +111,8 @@ pub struct NewCatalogSource {
     pub adapter: SourceAdapter,
     /// Where the list comes from.
     pub origin: SourceOrigin,
-    /// The encrypted URL; a URL source must have one.
-    pub url: Option<EncryptedSourceUrl>,
+    /// The initial accounts, in position order.
+    pub accounts: Vec<CatalogSourceAccount>,
     /// Destinations it may reach.
     pub network_policy: NetworkPolicy,
     /// Sync interval.
@@ -197,8 +198,8 @@ pub struct ClaimedSnapshot {
     /// The URL revision it reads; activation requires the source to still be
     /// on it.
     pub url_revision: i64,
-    /// The encrypted URL of that revision, for a URL source.
-    pub url: Option<EncryptedSourceUrl>,
+    /// The accounts at that revision, in position order.
+    pub accounts: Vec<CatalogSourceAccount>,
     /// A `building` snapshot of the source the claim found and failed with
     /// `CATALOG_SOURCE_SYNC_INTERRUPTED`, in the same transaction.
     pub interrupted_snapshot_id: Option<String>,
@@ -467,8 +468,24 @@ pub trait CatalogSourceRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<SourceWriteOutcome>;
 
+    /// Accounts grouped by source and ordered by position, in one read.
+    async fn source_accounts(&self, source_ids: &[String]) -> AppResult<Vec<CatalogSourceAccount>>;
+
+    /// Replaces the ordered account set if the source name and revision
+    /// still match the values used to validate the account settings.
+    async fn write_source_accounts(
+        &self,
+        source: &CatalogSource,
+        accounts: Vec<CatalogSourceAccount>,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome>;
+
     /// One source.
     async fn get_source(&self, id: &str) -> AppResult<Option<CatalogSource>>;
+
+    /// The current URL revision of an unarchived source. Account edits
+    /// update the account set and this revision in the same transaction.
+    async fn unarchived_source_revision(&self, id: &str) -> AppResult<Option<i64>>;
 
     /// Updates the acquisition authorization and transfer limit on an active source.
     async fn configure_source_acquisition(

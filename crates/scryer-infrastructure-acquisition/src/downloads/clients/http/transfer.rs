@@ -178,6 +178,21 @@ pub(crate) enum TransferError {
         delay: Option<Duration>,
         work: Duration,
     },
+    /// A refusal attributable to the reserved account or its playlist.
+    CatalogAccountRefused {
+        reason: &'static str,
+        wait: Option<Duration>,
+        retry_round: bool,
+    },
+    /// The media request was refused with 401 or 403.
+    CatalogFileAuthRefused,
+    /// The current account settings changed. Reserve again.
+    CatalogAccountChanged,
+    /// All accounts in the current round refused. Begin another round after a delay.
+    CatalogRoundRefused {
+        reason: &'static str,
+        delay: Duration,
+    },
     /// Retrying cannot help.
     Permanent(String),
     /// An actionable refusal, persisted separately from its explanation.
@@ -193,7 +208,10 @@ pub(crate) enum TransferError {
 impl TransferError {
     pub(crate) fn reason(&self) -> Option<&'static str> {
         match self {
-            Self::Refused(reason, _) => Some(reason),
+            Self::Refused(reason, _)
+            | Self::CatalogAccountRefused { reason, .. }
+            | Self::CatalogRoundRefused { reason, .. } => Some(reason),
+            Self::CatalogFileAuthRefused => Some(http_release_refusal::LINK_REFUSED),
             _ => None,
         }
     }
@@ -206,7 +224,12 @@ impl TransferError {
             | Self::Refused(_, message)
             | Self::Forbidden(message)
             | Self::Rejected(message) => message.clone(),
-            Self::DeferCatalogLink { .. } | Self::Cancelled => String::new(),
+            Self::CatalogAccountRefused { reason, .. }
+            | Self::CatalogRoundRefused { reason, .. } => catalog_refusal::describe(reason).into(),
+            Self::CatalogFileAuthRefused => "the provider refused the file’s download link".into(),
+            Self::CatalogAccountChanged | Self::DeferCatalogLink { .. } | Self::Cancelled => {
+                String::new()
+            }
         }
     }
 }
@@ -245,6 +268,34 @@ pub(crate) fn judge_response(
     request: &RangeRequest,
 ) -> ResponseVerdict {
     judge_response_at(status, headers, request, chrono::Utc::now(), false)
+}
+
+pub(super) fn catalog_account_refusal(status: u16) -> Option<&'static str> {
+    match status {
+        401 | 403 => Some(catalog_refusal::ACCOUNT_AUTH_REFUSED),
+        429 | 458 => Some(catalog_refusal::ACCOUNT_PROVIDER_LIMIT),
+        _ => None,
+    }
+}
+
+fn catalog_response_refusal(
+    status: StatusCode,
+    headers: &HeaderMap,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Option<TransferError> {
+    if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+        return Some(TransferError::CatalogFileAuthRefused);
+    }
+    let reason = catalog_account_refusal(status.as_u16())?;
+    let wait = headers
+        .get(header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| parse_retry_after(value, now));
+    Some(TransferError::CatalogAccountRefused {
+        reason,
+        wait: wait.map(|delay| delay.min(super::catalog_links::MAX_ACCOUNT_COOLDOWN)),
+        retry_round: true,
+    })
 }
 
 fn judge_response_at(
@@ -393,6 +444,43 @@ fn judge_response_at(
 #[cfg(test)]
 mod catalog_response_tests {
     use super::*;
+
+    #[test]
+    fn only_account_refusals_should_trigger_account_failover() {
+        for status in [401, 403] {
+            assert_eq!(
+                catalog_response_refusal(
+                    StatusCode::from_u16(status).unwrap(),
+                    &HeaderMap::new(),
+                    chrono::Utc::now(),
+                ),
+                Some(TransferError::CatalogFileAuthRefused),
+            );
+        }
+        for status in [429, 458] {
+            assert!(matches!(
+                catalog_response_refusal(
+                    StatusCode::from_u16(status).unwrap(),
+                    &HeaderMap::new(),
+                    chrono::Utc::now(),
+                ),
+                Some(TransferError::CatalogAccountRefused {
+                    reason: catalog_refusal::ACCOUNT_PROVIDER_LIMIT,
+                    ..
+                })
+            ));
+        }
+        for status in [404, 408, 500, 503] {
+            assert!(!matches!(
+                catalog_response_refusal(
+                    StatusCode::from_u16(status).unwrap(),
+                    &HeaderMap::new(),
+                    chrono::Utc::now(),
+                ),
+                Some(TransferError::CatalogAccountRefused { .. })
+            ));
+        }
+    }
 
     #[test]
     fn catalog_resume_requires_the_same_validator_and_content_range() {
@@ -1070,7 +1158,7 @@ pub(crate) async fn transfer_file(
     context: &TransferContext<'_>,
     file: &mut HttpJobFile,
 ) -> Result<(), TransferError> {
-    transfer_file_from(context, file, None).await
+    transfer_file_from(context, file, None, false).await
 }
 
 /// [`transfer_file`], fetching from `link` instead of the resource's own URL
@@ -1084,6 +1172,7 @@ pub(crate) async fn transfer_file_from(
     context: &TransferContext<'_>,
     file: &mut HttpJobFile,
     link: Option<&reqwest::Url>,
+    reserved_account: bool,
 ) -> Result<(), TransferError> {
     let catalog_offer = is_catalog_offer(file);
     if file.complete {
@@ -1184,6 +1273,12 @@ pub(crate) async fn transfer_file_from(
         };
 
         let status = response.status();
+        if reserved_account
+            && let Some(error) =
+                catalog_response_refusal(status, response.headers(), (context.clock)())
+        {
+            return Err(error);
+        }
         let offset = match judge_response_at(
             status,
             response.headers(),

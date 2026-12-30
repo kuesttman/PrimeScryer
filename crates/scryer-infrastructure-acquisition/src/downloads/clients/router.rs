@@ -2495,6 +2495,26 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
     }
 
+    async fn refresh_catalog_offer_accounts(&self, source_id: &str, account_id: Option<&str>) {
+        if let Some(links) = &self.catalog_offer_links {
+            links.refresh_accounts(source_id, account_id).await;
+        }
+    }
+
+    fn catalog_account_transfer_status(
+        &self,
+        source_ids: &[String],
+    ) -> std::collections::HashMap<
+        String,
+        scryer_application::catalog_sources::offer_downloads::CatalogAccountTransferStatus,
+    > {
+        self.catalog_offer_links
+            .as_ref()
+            .map_or_else(std::collections::HashMap::new, |links| {
+                links.transfer_status(source_ids)
+            })
+    }
+
     fn forget_catalog_offer_urls(
         &self,
         keys: Vec<(String, scryer_application::catalog_sources::OfferKey)>,

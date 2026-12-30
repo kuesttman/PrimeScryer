@@ -522,8 +522,9 @@ async fn postgres_restore_of_a_full_bundle_clears_and_reimports_fork_tables() {
 // Migration 0001: the catalog tables in a real backup
 // ---------------------------------------------------------------------------
 
-const CATALOG_TABLES: [&str; 7] = [
+const CATALOG_TABLES: [&str; 8] = [
     "ps_catalog_sources",
+    "ps_catalog_source_accounts",
     "ps_catalog_source_snapshots",
     "ps_catalog_offers",
     "ps_catalog_matches",
@@ -539,6 +540,12 @@ INSERT INTO ps_catalog_sources
      next_sync_at, last_generation, created_by_user_id, created_at, updated_at)
 VALUES ('source-a', 'Fonte A', 'm3u', 'url', 'synthetic-ciphertext', 1, 86400,
         '2026-01-02T00:00:00.000Z', 1, 'user-a',
+        '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+INSERT INTO ps_catalog_source_accounts
+    (id, source_id, label, kind, url_encrypted, url_revision, expires_at,
+     expires_origin, position, created_at, updated_at)
+VALUES ('account-a', 'source-a', 'Main', 'xtream', 'synthetic-ciphertext', 1,
+        '2026-02-01T00:00:00.000Z', 'manual', 0,
         '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
 INSERT INTO ps_catalog_source_snapshots
     (id, source_id, generation, trigger_source, status, url_revision, entries_read,
@@ -849,7 +856,7 @@ async fn postgres_restore_from_before_offer_downloads_clears_local_links() {
     let counts = export_parts(
         pool,
         BACKUP_TABLE_CATALOG,
-        &["ps_catalog_offer_downloads"],
+        &["ps_catalog_offer_downloads", "ps_catalog_source_accounts"],
         &staging,
     )
     .await;
@@ -877,6 +884,15 @@ async fn postgres_restore_from_before_offer_downloads_clears_local_links() {
         0
     );
     assert_eq!(ids(pool, "ps_catalog_sources").await, ["source-a"]);
+    let accounts: Vec<(String, String, i64)> =
+        sqlx::query_as("SELECT id, url_encrypted, url_revision FROM ps_catalog_source_accounts")
+            .fetch_all(pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        accounts,
+        [("legacy:source-a".into(), "synthetic-ciphertext".into(), 1)]
+    );
     let acquisition: (i32, i32) = sqlx::query_as(
         "SELECT acquisition_enabled, acquisition_connections FROM ps_catalog_sources WHERE id = 'source-a'",
     )

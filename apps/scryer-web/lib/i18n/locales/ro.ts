@@ -17276,6 +17276,15 @@ const ro: LocaleDictionary = {
     "Serverul de imagini nu mai oferă această imagine. Alege alta.",
   "titleArtwork.refusal.fetchFailed":
     "Imaginea nu a putut fi descărcată acum. Nu s-a schimbat nimic; încearcă din nou în curând.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Permite între 1 și 50 de conexiuni per cont.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Verifică eticheta, adresa și datele de autentificare ale contului.",
+  "catalogSources.refusal.accountLimitReached":
+    "O sursă poate avea până la 50 de conturi.",
+  "catalogSources.refusal.accountNotFound": "Acest cont nu aparține sursei.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Indică fiecare cont o singură dată, în ordinea dorită.",
   "catalogSources.refusal.archived": "Această sursă de catalog este arhivată.",
   "catalogSources.refusal.bodyTooLarge":
     "Lista depășește dimensiunea permisă pentru o sincronizare (64 MiB pentru un fișier încărcat).",
@@ -17353,6 +17362,14 @@ const ro: LocaleDictionary = {
     "Introdu un nume pentru sursa de catalog.",
   "catalogSources.refusal.nameTaken":
     "O altă sursă de catalog are deja acest nume.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Furnizorul a respins datele de autentificare ale acestui cont.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Furnizorul a limitat conexiunile acestui cont.",
+  "catalogSources.refusal.accountExpired":
+    "Contul a expirat în timpul descărcării.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Niciun cont activat nu are o adresă salvată care să fie încă valabilă.",
   "catalogSources.refusal.notFound": "Această sursă de catalog nu mai există.",
   "catalogSources.refusal.notM3u": "Conținutul nu este o listă de redare M3U.",
   "catalogSources.refusal.offerKeyInvalid": "Cheia intrării nu este validă.",

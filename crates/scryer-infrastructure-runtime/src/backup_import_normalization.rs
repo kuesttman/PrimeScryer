@@ -10,6 +10,15 @@ use serde_json::{Map as JsonMap, Value as JsonValue};
 use std::io::{BufRead as _, BufReader};
 use std::path::Path;
 
+// Pre-0026 bundles carry the encrypted first address on the parent only.
+pub(crate) const RESTORE_LEGACY_CATALOG_ACCOUNTS: &str =
+    "INSERT INTO ps_catalog_source_accounts (
+        id, source_id, label, kind, url_encrypted, url_revision, position, created_at, updated_at
+     )
+     SELECT 'legacy:' || id, id, name, 'm3u_url', url_encrypted, url_revision, 0, created_at, updated_at
+     FROM ps_catalog_sources
+     WHERE origin = 'url' AND url_encrypted IS NOT NULL";
+
 // Prune against the restored catalog after checking the manifest's raw row counts.
 // Old bundles can omit these tables and leave local editorial rows behind.
 pub(crate) const MISSING_INVENTORY_ORPHAN_CLEANUP: &[(&str, &str)] = &[

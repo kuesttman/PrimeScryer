@@ -6,13 +6,20 @@
 use std::sync::Arc;
 
 use async_graphql::{
-    Context, Enum, ID, InputObject, InputValueResult, Scalar, ScalarType, SimpleObject, Value,
+    Context, Enum, ID, InputObject, InputValueResult, MaybeUndefined, Scalar, ScalarType,
+    SimpleObject, Value,
 };
 use chrono::{DateTime, Utc};
+use scryer_application::catalog_sources::accounts::{
+    AccountAddress, AccountInput, AccountKind, AccountUpdate, CatalogSourceAccount,
+    ExpirationOrigin,
+};
 use scryer_application::catalog_sources::comparison_ports::{
     ClearOutcome, ComparisonPage, ComparisonPageWarning, ComparisonRow, ComparisonState,
     RecomputeOutcome, SourceComparisonState, VerdictCounts,
 };
+use scryer_application::catalog_sources::offer_downloads::CatalogAccountTransferStatus;
+use scryer_application::catalog_sources::{CatalogRefusal, refusal};
 use scryer_application::catalog_sources::{
     CatalogReviewDecision, CatalogSnapshot, CatalogSource, ComparisonStatus, MatchCandidate,
     MatchVerdict, OfferKind, ReviewDecision, SnapshotStatus, SourceOrigin, StartedSync,
@@ -145,6 +152,230 @@ impl CatalogSyncTriggerValue {
     }
 }
 
+/// How an account receives its playlist address.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum CatalogSourceAccountKind {
+    /// A direct M3U playlist URL.
+    #[graphql(name = "M3U_URL")]
+    M3uUrl,
+    /// A playlist URL built from Xtream credentials.
+    Xtream,
+}
+
+impl From<AccountKind> for CatalogSourceAccountKind {
+    fn from(value: AccountKind) -> Self {
+        match value {
+            AccountKind::M3uUrl => Self::M3uUrl,
+            AccountKind::Xtream => Self::Xtream,
+        }
+    }
+}
+
+impl From<CatalogSourceAccountKind> for AccountKind {
+    fn from(value: CatalogSourceAccountKind) -> Self {
+        match value {
+            CatalogSourceAccountKind::M3uUrl => Self::M3uUrl,
+            CatalogSourceAccountKind::Xtream => Self::Xtream,
+        }
+    }
+}
+
+/// Who supplied the expiration of an account.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+pub enum CatalogSourceExpirationOrigin {
+    /// Set by the operator.
+    Manual,
+    /// Reported by the provider.
+    Provider,
+}
+
+/// Current download usage and provider cooldown for one catalog source account.
+#[derive(SimpleObject, Default, Clone)]
+pub struct CatalogSourceAccountTransferStatusPayload {
+    /// Transfers currently holding a connection slot on this account.
+    pub active_transfers: i32,
+    /// UTC time when the provider cooldown ends, or null when there is no cooldown.
+    pub cooldown_until: Option<DateTime<Utc>>,
+    /// Reason code for the current provider cooldown, or null.
+    pub cooldown_reason: Option<String>,
+}
+
+impl From<CatalogAccountTransferStatus> for CatalogSourceAccountTransferStatusPayload {
+    fn from(status: CatalogAccountTransferStatus) -> Self {
+        Self {
+            active_transfers: status.active_transfers,
+            cooldown_until: status.cooldown_until,
+            cooldown_reason: status.cooldown_reason.map(str::to_owned),
+        }
+    }
+}
+
+/// One account of a catalog source.
+#[derive(SimpleObject, Clone)]
+pub struct CatalogSourceAccountPayload {
+    /// ID of the account.
+    pub id: ID,
+    /// Display label of the account.
+    pub label: String,
+    /// How the account receives its playlist address.
+    pub kind: CatalogSourceAccountKind,
+    /// Whether an address is stored.
+    pub has_url: bool,
+    /// Expiration instant, or null. Expired accounts are not used.
+    pub expires_at: Option<DateTime<Utc>>,
+    /// Who supplied the expiration, or null.
+    pub expires_origin: Option<CatalogSourceExpirationOrigin>,
+    /// Configured simultaneous connection limit for the account.
+    pub connections: i32,
+    /// Whether the account is enabled for selection.
+    pub enabled: bool,
+    /// Zero-based priority within the source.
+    pub position: i32,
+    /// When the account was last checked, or null.
+    pub checked_at: Option<DateTime<Utc>>,
+    /// Reason code of the last account check, or null.
+    pub check_reason: Option<String>,
+    /// When the account was created.
+    pub created_at: DateTime<Utc>,
+    /// When the account was last updated.
+    pub updated_at: DateTime<Utc>,
+    /// Live download usage and cooldown for this account.
+    pub transfer_status: CatalogSourceAccountTransferStatusPayload,
+}
+
+impl From<CatalogSourceAccount> for CatalogSourceAccountPayload {
+    fn from(account: CatalogSourceAccount) -> Self {
+        Self {
+            id: ID::from(account.id),
+            label: account.label,
+            kind: account.kind.into(),
+            has_url: account.url.is_some(),
+            expires_at: account.expiration.map(|expiry| expiry.at),
+            expires_origin: account.expiration.map(|expiry| match expiry.origin {
+                ExpirationOrigin::Manual => CatalogSourceExpirationOrigin::Manual,
+                ExpirationOrigin::Provider => CatalogSourceExpirationOrigin::Provider,
+            }),
+            connections: account.connections,
+            enabled: account.enabled,
+            position: account.position,
+            checked_at: account.checked_at,
+            check_reason: account.check_reason.map(str::to_owned),
+            created_at: account.created_at,
+            updated_at: account.updated_at,
+            transfer_status: CatalogSourceAccountTransferStatusPayload::default(),
+        }
+    }
+}
+
+/// Xtream credentials and server address. The API never returns these values.
+#[derive(InputObject)]
+pub struct CatalogSourceXtreamInput {
+    /// Base URL of the Xtream server, including any port and path prefix.
+    #[graphql(secret)]
+    pub server: String,
+    /// Username of the Xtream account.
+    #[graphql(secret)]
+    pub username: String,
+    /// Password of the Xtream account.
+    #[graphql(secret)]
+    pub password: String,
+}
+
+/// Settings for a new catalog source account.
+#[derive(InputObject)]
+pub struct CatalogSourceAccountInput {
+    /// Display label of the account.
+    pub label: String,
+    /// How the account receives its playlist address.
+    pub kind: CatalogSourceAccountKind,
+    /// Playlist URL for M3U_URL. The API never returns it.
+    #[graphql(secret)]
+    pub url: Option<String>,
+    /// Server and credentials for XTREAM. The API never returns them.
+    #[graphql(secret)]
+    pub xtream: Option<CatalogSourceXtreamInput>,
+    /// Expiration instant. Expired accounts are not used.
+    pub expires_at: Option<DateTime<Utc>>,
+    /// Configured simultaneous connection limit, from 1 to 50.
+    #[graphql(default = 1)]
+    pub connections: i32,
+    /// Whether the account is enabled for selection.
+    #[graphql(default = true)]
+    pub enabled: bool,
+}
+
+impl CatalogSourceAccountInput {
+    pub fn into_domain(self) -> Result<AccountInput, CatalogRefusal> {
+        Ok(AccountInput {
+            label: self.label,
+            kind: self.kind.into(),
+            address: account_address(self.kind, self.url, self.xtream)?,
+            expires_at: self.expires_at,
+            connections: self.connections,
+            enabled: self.enabled,
+        })
+    }
+}
+
+/// Settings for editing a catalog source account.
+#[derive(InputObject)]
+pub struct UpdateCatalogSourceAccountInput {
+    /// Display label of the account.
+    pub label: String,
+    /// How the account receives its playlist address.
+    pub kind: CatalogSourceAccountKind,
+    /// Replacement playlist URL for M3U_URL. Omit both address fields to keep the saved address.
+    #[graphql(secret)]
+    pub url: Option<String>,
+    /// Replacement Xtream server and credentials. Omit both address fields to keep the saved address.
+    #[graphql(secret)]
+    pub xtream: Option<CatalogSourceXtreamInput>,
+    /// Expiration instant. Omit to keep it, except for provider expiration when replacing the address. Pass null to clear it.
+    pub expires_at: MaybeUndefined<DateTime<Utc>>,
+    /// Configured simultaneous connection limit, from 1 to 50.
+    pub connections: i32,
+    /// Whether the account is enabled for selection.
+    pub enabled: bool,
+}
+
+impl UpdateCatalogSourceAccountInput {
+    pub fn into_domain(self) -> Result<AccountUpdate, CatalogRefusal> {
+        Ok(AccountInput {
+            label: self.label,
+            kind: self.kind.into(),
+            address: account_address(self.kind, self.url, self.xtream)?,
+            expires_at: match self.expires_at {
+                MaybeUndefined::Undefined => None,
+                MaybeUndefined::Null => Some(None),
+                MaybeUndefined::Value(at) => Some(Some(at)),
+            },
+            connections: self.connections,
+            enabled: self.enabled,
+        })
+    }
+}
+
+fn account_address(
+    kind: CatalogSourceAccountKind,
+    url: Option<String>,
+    xtream: Option<CatalogSourceXtreamInput>,
+) -> Result<Option<AccountAddress>, CatalogRefusal> {
+    match (kind, url, xtream) {
+        (_, None, None) => Ok(None),
+        (CatalogSourceAccountKind::M3uUrl, Some(url), None) => {
+            Ok(Some(AccountAddress::M3uUrl(url)))
+        }
+        (CatalogSourceAccountKind::Xtream, None, Some(xtream)) => {
+            Ok(Some(AccountAddress::Xtream {
+                server: xtream.server,
+                username: xtream.username,
+                password: xtream.password,
+            }))
+        }
+        _ => Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID)),
+    }
+}
+
 /// A catalog source. Its URL is never returned.
 #[derive(SimpleObject, Clone)]
 pub struct CatalogSourcePayload {
@@ -184,6 +415,8 @@ pub struct CatalogSourcePayload {
     pub created_at: DateTime<Utc>,
     /// When the source's settings last changed.
     pub updated_at: DateTime<Utc>,
+    /// Accounts in selection order.
+    pub accounts: Vec<CatalogSourceAccountPayload>,
 }
 
 impl CatalogSourcePayload {
@@ -209,6 +442,7 @@ impl CatalogSourcePayload {
             archived_at: source.archived_at,
             created_at: source.created_at,
             updated_at: source.updated_at,
+            accounts: Vec::new(),
         }
     }
 }
@@ -362,9 +596,11 @@ pub struct CreateCatalogSourceInput {
     pub name: String,
     /// Where the list comes from.
     pub origin: CatalogSourceOriginValue,
-    /// The list's URL, for a URL source only. It is stored encrypted and never returned.
+    /// Legacy address for the first account. Supply either this field or accounts.
     #[graphql(secret)]
     pub url: Option<String>,
+    /// Initial accounts, in selection order. Only URL sources have accounts.
+    pub accounts: Option<Vec<CatalogSourceAccountInput>>,
     /// How often the schedule syncs the source, in seconds; the default when omitted.
     pub sync_interval_seconds: Option<i64>,
     /// Whether the schedule syncs the source; defaults to true. An uploaded
@@ -379,7 +615,7 @@ pub struct UpdateCatalogSourceInput {
     pub id: ID,
     /// Display name.
     pub name: String,
-    /// A new URL; omitted keeps the stored one. It is stored encrypted and never returned.
+    /// A new M3U URL for the first account. Omit to keep the stored address.
     #[graphql(secret)]
     pub url: Option<String>,
     /// How often the schedule syncs the source, in seconds.

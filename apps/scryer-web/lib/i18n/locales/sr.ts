@@ -16955,6 +16955,15 @@ const sr: LocaleDictionary = {
     "Сервер слика више не нуди ову слику. Изаберите другу.",
   "titleArtwork.refusal.fetchFailed":
     "Слику тренутно није могуће преузети. Ништа није промењено; покушајте поново ускоро.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Дозволите од 1 до 50 веза по налогу.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Проверите ознаку, адресу и податке за пријаву налога.",
+  "catalogSources.refusal.accountLimitReached":
+    "Извор може имати до 50 налога.",
+  "catalogSources.refusal.accountNotFound": "Овај налог не припада извору.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Наведите сваки налог тачно једном, жељеним редоследом.",
   "catalogSources.refusal.archived": "Овај извор каталога је архивиран.",
   "catalogSources.refusal.bodyTooLarge":
     "Листа премашује ограничење за једну синхронизацију (64 MiB за отпремљену датотеку).",
@@ -17030,6 +17039,13 @@ const sr: LocaleDictionary = {
     "Назив је дужи од 120 знакова или садржи контролни знак.",
   "catalogSources.refusal.nameRequired": "Унесите назив извора каталога.",
   "catalogSources.refusal.nameTaken": "Други извор каталога већ има тај назив.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Пружалац услуге је одбио податке за пријаву овог налога.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Пружалац услуге је ограничио везе овог налога.",
+  "catalogSources.refusal.accountExpired": "Налог је истекао током преузимања.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Ниједан омогућен налог нема сачувану адресу која још важи.",
   "catalogSources.refusal.notFound": "Овај извор каталога више не постоји.",
   "catalogSources.refusal.notM3u": "Садржај није M3U листа за репродукцију.",
   "catalogSources.refusal.offerKeyInvalid": "Кључ ставке није важећи.",

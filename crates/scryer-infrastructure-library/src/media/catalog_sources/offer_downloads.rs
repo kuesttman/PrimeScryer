@@ -5,19 +5,20 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::offer_downloads::{
-    CatalogOfferDownloadRepository, CatalogOfferJobState, CatalogOfferJobs, ClosedOfferBatch,
-    MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission, OfferDownloadCandidate, OfferDownloadFacts,
-    OfferDownloadReservation, OfferDownloadTarget, OfferImportLock, OfferTransferTicket,
+    CatalogOfferDownloadRepository, CatalogOfferJobState, CatalogOfferJobs, CatalogTransferAccount,
+    CatalogTransferSettings, ClosedOfferBatch, MAX_OFFER_DOWNLOAD_BATCH, OfferDownloadAdmission,
+    OfferDownloadCandidate, OfferDownloadFacts, OfferDownloadReservation, OfferDownloadTarget,
+    OfferImportLock, OfferTransferTicket,
 };
 use scryer_application::catalog_sources::{
-    CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, refusal,
+    CatalogRefusal, OfferKey, SourceOrigin, key::KEY_VERSION, ports::EncryptedSourceUrl, refusal,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::download_identity::DownloadId;
 
 use super::{
-    CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_narrow_int, opt_source_url,
-    time_arg, unreadable,
+    CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_narrow_int, time_arg,
+    unreadable,
 };
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
 use scryer_infrastructure_sql::runtime::StoreDatastore;
@@ -318,6 +319,51 @@ impl OfferImportLock for SqliteOfferImportLock {
     async fn release(self: Box<Self>) {}
 }
 
+fn check_transfer_source(row: &scryer_infrastructure_sql::runtime::SqlRow) -> AppResult<()> {
+    let reason = if row.opt_timestamp("archived_at")?.is_some() {
+        refusal::ARCHIVED
+    } else if row.text("origin")? != SourceOrigin::Url.as_str() {
+        refusal::ACQUISITION_UPLOAD_UNAVAILABLE
+    } else if narrow_int(row, "acquisition_enabled")? == 0 {
+        refusal::ACQUISITION_DISABLED
+    } else {
+        return Ok(());
+    };
+    Err(CatalogRefusal::new(reason).into_app_error())
+}
+
+fn transfer_limit(row: &scryer_infrastructure_sql::runtime::SqlRow) -> AppResult<usize> {
+    usize::try_from(narrow_int(row, "acquisition_connections")?)
+        .map_err(|_| unreadable("acquisition_connections"))
+}
+
+fn decode_transfer_ticket(
+    row: &scryer_infrastructure_sql::runtime::SqlRow,
+    now: DateTime<Utc>,
+) -> AppResult<OfferTransferTicket> {
+    check_transfer_source(row)?;
+    if row.i64("offer_key_version")? != KEY_VERSION {
+        return Err(CatalogRefusal::new(refusal::OFFER_KEY_INVALID).into_app_error());
+    }
+    let stored_playlist = row
+        .opt_text("url_encrypted")?
+        .ok_or_else(|| CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT).into_app_error())?;
+    let encrypted_playlist = EncryptedSourceUrl::parse(stored_playlist)
+        .map_err(|_| CatalogRefusal::new(refusal::URL_UNREADABLE).into_app_error())?;
+    let account_expires_at = row.opt_timestamp("account_expires_at")?;
+    if account_expires_at.is_some_and(|at| at <= now) {
+        return Err(CatalogRefusal::new(refusal::ACCOUNT_EXPIRED).into_app_error());
+    }
+    Ok(OfferTransferTicket {
+        source_id: row.text("source_id")?,
+        account_id: row.text("account_id")?,
+        account_expires_at,
+        revision: row.i64("url_revision")?,
+        encrypted_playlist,
+        offer_key: OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))?,
+    })
+}
+
 #[async_trait]
 impl CatalogOfferDownloadRepository for CatalogSourceStore {
     async fn try_lock_offer_import(
@@ -464,51 +510,80 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         .await
     }
 
+    async fn offer_transfer_source(&self, download_id: DownloadId) -> AppResult<Option<String>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT source_id FROM ps_catalog_offer_downloads
+             WHERE download_id = {} AND closed_at IS NULL",
+            &[SqlArg::Text(download_id.as_str())],
+        )
+        .await?;
+        row.map(|row| row.text("source_id")).transpose()
+    }
+
+    async fn catalog_transfer_settings(
+        &self,
+        source_id: &str,
+    ) -> AppResult<CatalogTransferSettings> {
+        let rows = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT s.origin, s.archived_at, s.acquisition_enabled, s.acquisition_connections,
+                    a.id AS account_id, a.url_revision, a.expires_at, a.connections, a.position
+             FROM ps_catalog_sources s
+             LEFT JOIN ps_catalog_source_accounts a ON a.source_id = s.id
+               AND a.enabled = 1 AND a.url_encrypted IS NOT NULL
+             WHERE s.id = {}
+             ORDER BY a.position, a.id LIMIT 50",
+            &[SqlArg::Text(source_id.to_owned())],
+        )
+        .await?;
+        let source = rows
+            .first()
+            .ok_or_else(|| CatalogRefusal::new(refusal::ARCHIVED).into_app_error())?;
+        check_transfer_source(source)?;
+        let connection_limit = transfer_limit(source)?;
+        let mut accounts = Vec::with_capacity(rows.len());
+        for row in &rows {
+            if let Some(id) = row.opt_text("account_id")? {
+                accounts.push(CatalogTransferAccount {
+                    id,
+                    url_revision: row.i64("url_revision")?,
+                    expires_at: row.opt_timestamp("expires_at")?,
+                    connections: usize::try_from(narrow_int(row, "connections")?)
+                        .map_err(|_| unreadable("connections"))?,
+                    position: narrow_int(row, "position")? as i32,
+                });
+            }
+        }
+        Ok(CatalogTransferSettings {
+            connection_limit,
+            accounts,
+        })
+    }
+
     async fn offer_transfer_ticket(
         &self,
         download_id: DownloadId,
+        account_id: &str,
+        now: DateTime<Utc>,
     ) -> AppResult<Option<OfferTransferTicket>> {
-        let Some(row) = SqlRuntime::fetch_optional(
+        let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT d.source_id, d.offer_key, d.offer_key_version,
-                    s.origin, s.url_encrypted, s.url_revision, s.archived_at,
-                    s.acquisition_enabled, s.acquisition_connections
+            "SELECT d.source_id, d.offer_key, d.offer_key_version, s.origin, s.archived_at,
+                    s.acquisition_enabled, a.url_encrypted,
+                    a.id AS account_id, a.expires_at AS account_expires_at, a.url_revision
              FROM ps_catalog_offer_downloads d
              JOIN ps_catalog_sources s ON s.id = d.source_id
+             LEFT JOIN ps_catalog_source_accounts a ON a.id = {} AND a.source_id = s.id
+                 AND a.enabled = 1 AND a.url_encrypted IS NOT NULL
              WHERE d.download_id = {} AND d.closed_at IS NULL",
-            &[SqlArg::Text(download_id.as_str())],
+            &[
+                SqlArg::Text(account_id.to_owned()),
+                SqlArg::Text(download_id.as_str()),
+            ],
         )
-        .await?
-        else {
-            return Ok(None);
-        };
-        if row.opt_timestamp("archived_at")?.is_some() {
-            return Err(CatalogRefusal::new(refusal::ARCHIVED).into_app_error());
-        }
-        if row.text("origin")? != SourceOrigin::Url.as_str() {
-            return Err(
-                CatalogRefusal::new(refusal::ACQUISITION_UPLOAD_UNAVAILABLE).into_app_error()
-            );
-        }
-        if narrow_int(&row, "acquisition_enabled")? == 0 {
-            return Err(CatalogRefusal::new(refusal::ACQUISITION_DISABLED).into_app_error());
-        }
-        if row.i64("offer_key_version")? != KEY_VERSION {
-            return Err(CatalogRefusal::new(refusal::OFFER_KEY_INVALID).into_app_error());
-        }
-        let encrypted_playlist = opt_source_url(&row)?
-            .ok_or_else(|| CatalogRefusal::new(refusal::URL_REQUIRED).into_app_error())?;
-        let offer_key =
-            OfferKey::parse(&row.text("offer_key")?).map_err(|_| unreadable("offer_key"))?;
-        let connection_limit = usize::try_from(narrow_int(&row, "acquisition_connections")?)
-            .map_err(|_| unreadable("acquisition_connections"))?;
-        Ok(Some(OfferTransferTicket {
-            source_id: row.text("source_id")?,
-            revision: row.i64("url_revision")?,
-            encrypted_playlist,
-            offer_key,
-            connection_limit,
-        }))
+        .await?;
+        row.map(|row| decode_transfer_ticket(&row, now)).transpose()
     }
 
     async fn offer_import_target(

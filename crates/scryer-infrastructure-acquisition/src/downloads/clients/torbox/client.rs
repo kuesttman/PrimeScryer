@@ -1758,12 +1758,14 @@ fn link_outcome_for(error: TorboxError) -> LinkOutcome {
         return LinkOutcome::RetryAfter {
             wait: Some(wait),
             message,
+            reason: None,
         };
     }
     match error.into_app_error() {
         AppError::TemporaryUnavailable { retry_after, .. } => LinkOutcome::RetryAfter {
             wait: Some(retry_after.unwrap_or(super::api::TORBOX_DEFAULT_SERVER_FAULT_RETRY)),
             message,
+            reason: None,
         },
         other => LinkOutcome::Refused {
             reason: other.reason().unwrap_or(torbox_refusal::REMOTE_FAILED),

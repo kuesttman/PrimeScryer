@@ -425,6 +425,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_catalog_source_accounts",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_catalog_source_snapshots",
         classification: BackupTableClassification::Export,
     },
@@ -2002,8 +2006,10 @@ fn validate_upstream_table_set(
                     table.as_str(),
                     "ps_file_tag_rule_work" | "ps_file_tag_rule_unreached"
                 )
-                || table.as_str() == "ps_catalog_offer_downloads"
-                    && manifest_tables.contains("ps_catalog_sources"))
+                || matches!(
+                    table.as_str(),
+                    "ps_catalog_offer_downloads" | "ps_catalog_source_accounts"
+                ) && manifest_tables.contains("ps_catalog_sources"))
         })
         .cloned()
         .collect::<Vec<_>>();
@@ -2090,10 +2096,11 @@ fn preserved_primescryer_tables(
         })
         .cloned()
         .collect();
-    // Replacing the sources also clears download links created after older
-    // bundles were exported. An upstream bundle still preserves both tables.
+    // Replacing sources also replaces their download links and accounts.
+    // The restore rebuilds accounts from the parent addresses in older bundles.
     if manifest_tables.contains("ps_catalog_sources") {
         preserved.remove("ps_catalog_offer_downloads");
+        preserved.remove("ps_catalog_source_accounts");
     }
     // Release data describes the files of the catalog it was read from. A
     // bundle that restores the catalog without it clears it, and the backfill
@@ -2274,6 +2281,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
             "created_at",
             "updated_at",
         ],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_source_accounts",
+        references: &["ps_catalog_sources"],
+        instants: &["expires_at", "checked_at", "created_at", "updated_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_source_snapshots",

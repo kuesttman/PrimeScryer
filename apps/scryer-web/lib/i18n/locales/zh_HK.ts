@@ -15282,6 +15282,14 @@ const zh_HK: LocaleDictionary = {
     "圖片伺服器已不再提供此圖片。請選擇其他圖片。",
   "titleArtwork.refusal.fetchFailed":
     "暫時無法取得此圖片。未有作出任何更改，請稍後再試。",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "每個帳戶可允許 1 至 50 個連線。",
+  "catalogSources.refusal.accountInputInvalid":
+    "請檢查帳戶標籤、網址和登入資料。",
+  "catalogSources.refusal.accountLimitReached": "每個來源最多可有 50 個帳戶。",
+  "catalogSources.refusal.accountNotFound": "此帳戶不屬於該來源。",
+  "catalogSources.refusal.accountOrderInvalid":
+    "請按所需次序列出所有帳戶，每個帳戶只列一次。",
   "catalogSources.refusal.archived": "此目錄來源已歸檔。",
   "catalogSources.refusal.bodyTooLarge":
     "清單超過了同步可讀取的大小（上傳的檔案最多 64 MiB）。",
@@ -15344,6 +15352,11 @@ const zh_HK: LocaleDictionary = {
   "catalogSources.refusal.nameInvalid": "名稱超過 120 個字元或包含控制字元。",
   "catalogSources.refusal.nameRequired": "請輸入目錄來源的名稱。",
   "catalogSources.refusal.nameTaken": "已有其他目錄來源使用此名稱。",
+  "catalogSources.refusal.accountAuthRefused": "供應商拒絕了此帳戶的登入憑證。",
+  "catalogSources.refusal.accountProviderLimit": "供應商限制了此帳戶的連線。",
+  "catalogSources.refusal.accountExpired": "此帳戶在下載期間已到期。",
+  "catalogSources.refusal.noEligibleAccount":
+    "沒有已啟用的帳戶儲存了尚未過期的網址。",
   "catalogSources.refusal.notFound": "此目錄來源已不存在。",
   "catalogSources.refusal.notM3u": "內容不是 M3U 播放清單。",
   "catalogSources.refusal.offerKeyInvalid": "項目鍵無效。",

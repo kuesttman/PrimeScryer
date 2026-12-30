@@ -16635,6 +16635,16 @@ const en: LocaleDictionary = {
     "The image host no longer serves that artwork. Pick another one.",
   "titleArtwork.refusal.fetchFailed":
     "That artwork could not be fetched right now. Nothing was changed; try again shortly.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Allow 1 to 50 connections per account.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Check the account label, address and credentials.",
+  "catalogSources.refusal.accountLimitReached":
+    "A source can have up to 50 accounts.",
+  "catalogSources.refusal.accountNotFound":
+    "This account does not belong to the source.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "List every account exactly once in the desired order.",
   "catalogSources.refusal.archived": "This catalog source is archived.",
   "catalogSources.refusal.bodyTooLarge":
     "The list is larger than a sync may read (64 MiB for an uploaded file).",
@@ -16711,6 +16721,14 @@ const en: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Enter a name for the catalog source.",
   "catalogSources.refusal.nameTaken":
     "Another catalog source already has this name.",
+  "catalogSources.refusal.accountAuthRefused":
+    "The provider refused this account’s credentials.",
+  "catalogSources.refusal.accountProviderLimit":
+    "The provider limited this account’s connections.",
+  "catalogSources.refusal.accountExpired":
+    "The account expired during the download.",
+  "catalogSources.refusal.noEligibleAccount":
+    "No enabled account has a saved, unexpired address.",
   "catalogSources.refusal.notFound": "This catalog source no longer exists.",
   "catalogSources.refusal.notM3u": "The content is not an M3U playlist.",
   "catalogSources.refusal.offerKeyInvalid": "The entry key is not valid.",

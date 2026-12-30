@@ -17239,6 +17239,16 @@ const es: LocaleDictionary = {
     "El servidor de imágenes ya no ofrece esa imagen. Elige otra.",
   "titleArtwork.refusal.fetchFailed":
     "No se pudo obtener esa imagen ahora mismo. No se ha cambiado nada; inténtalo de nuevo en un momento.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Permite de 1 a 50 conexiones por cuenta.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Revisa la etiqueta, la dirección y las credenciales de la cuenta.",
+  "catalogSources.refusal.accountLimitReached":
+    "Una fuente puede tener hasta 50 cuentas.",
+  "catalogSources.refusal.accountNotFound":
+    "Esta cuenta no pertenece a la fuente.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Indica cada cuenta una sola vez y en el orden deseado.",
   "catalogSources.refusal.archived": "Esta fuente de catálogo está archivada.",
   "catalogSources.refusal.bodyTooLarge":
     "La lista es más grande de lo que una sincronización puede leer (64 MiB para un archivo subido).",
@@ -17318,6 +17328,14 @@ const es: LocaleDictionary = {
     "Escribe un nombre para la fuente de catálogo.",
   "catalogSources.refusal.nameTaken":
     "Otra fuente de catálogo ya tiene este nombre.",
+  "catalogSources.refusal.accountAuthRefused":
+    "El proveedor rechazó las credenciales de esta cuenta.",
+  "catalogSources.refusal.accountProviderLimit":
+    "El proveedor limitó las conexiones de esta cuenta.",
+  "catalogSources.refusal.accountExpired":
+    "La cuenta caducó durante la descarga.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Ninguna cuenta habilitada tiene una dirección guardada que siga vigente.",
   "catalogSources.refusal.notFound": "Esta fuente de catálogo ya no existe.",
   "catalogSources.refusal.notM3u":
     "El contenido no es una lista de reproducción M3U.",

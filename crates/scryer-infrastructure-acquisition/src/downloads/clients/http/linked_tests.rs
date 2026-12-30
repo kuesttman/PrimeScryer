@@ -742,6 +742,7 @@ async fn a_source_asking_to_wait_is_waited_out_and_asked_again() {
         0 => LinkOutcome::RetryAfter {
             wait: Some(Duration::from_millis(5)),
             message: "the file is still being prepared".into(),
+            reason: None,
         },
         _ => ready(&format!("{uri}/dl/one?token=late")),
     });
@@ -801,6 +802,7 @@ async fn restarted_catalog_job_fails_with_code_when_its_time_budget_is_spent() {
         let source = ScriptedLinks::new(|_, _| LinkOutcome::RetryAfter {
             wait: None,
             message: "fixture unavailable".into(),
+            reason: None,
         });
         let engine = engine_named(dir.path(), client_id, Some(source.clone()));
         engine.set_clock(Arc::new(move || wall));
@@ -841,6 +843,7 @@ impl LinkSource for PausedLookup {
             0 | 2 => LinkOutcome::RetryAfter {
                 wait: Some(Duration::from_secs(5)),
                 message: "fixture unavailable".into(),
+                reason: None,
             },
             _ => {
                 self.resolving.notify_one();
@@ -952,6 +955,7 @@ async fn catalog_link_retry_scenario(scenario: RetryScenario) {
                     None
                 },
                 message: "synthetic unavailable source".into(),
+                reason: None,
             }
         } else {
             ready(&format!("{url}/healthy"))
@@ -1072,7 +1076,7 @@ async fn catalog_link_retry_scenario(scenario: RetryScenario) {
 }
 
 #[derive(Clone, Default)]
-struct DownloadLog(Arc<std::sync::Mutex<Vec<u8>>>);
+pub(super) struct DownloadLog(pub(super) Arc<std::sync::Mutex<Vec<u8>>>);
 
 impl std::io::Write for DownloadLog {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -1600,6 +1604,7 @@ async fn catalog_transfer_refuses_forbidden_redirect_and_unrecognized_bytes() {
 }
 
 struct GatedCatalogAdmission {
+    parked_key: String,
     entered: tokio::sync::Semaphore,
     release: tokio::sync::Semaphore,
     url: String,
@@ -1607,13 +1612,30 @@ struct GatedCatalogAdmission {
 
 #[async_trait]
 impl LinkSource for GatedCatalogAdmission {
+    async fn catalog_source_id(&self, key: &str) -> scryer_application::AppResult<Option<String>> {
+        let source = if key == self.parked_key {
+            "parked"
+        } else {
+            "independent"
+        };
+        Ok(Some(source.into()))
+    }
+
     async fn admit(
         &self,
-        _: &str,
-    ) -> Result<Option<super::catalog_links::CatalogTransferPermit>, super::transfer::TransferError>
-    {
-        self.entered.add_permits(1);
-        self.release.acquire().await.unwrap().forget();
+        key: &str,
+        _: Option<&str>,
+        parked: &std::sync::atomic::AtomicBool,
+        _: &super::catalog_links::CatalogRound,
+    ) -> Result<
+        Option<Arc<super::catalog_links::CatalogTransferPermit>>,
+        super::transfer::TransferError,
+    > {
+        if key == self.parked_key {
+            parked.store(true, std::sync::atomic::Ordering::Release);
+            self.entered.add_permits(1);
+            self.release.acquire().await.unwrap().forget();
+        }
         Ok(None)
     }
 
@@ -1627,11 +1649,13 @@ async fn a_job_waiting_for_catalog_admission_leaves_the_global_slot_free() {
     let server = MockServer::start().await;
     Mock::given(method("GET"))
         .and(path("/body"))
-        .respond_with(ResponseTemplate::new(200).set_body_bytes(BODY.to_vec()))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"RIFF\x04\0\0\0AVI ".to_vec()))
         .expect(1)
         .mount(&server)
         .await;
+    let catalog_id = DownloadId::new();
     let links = Arc::new(GatedCatalogAdmission {
+        parked_key: offer_download_link_key(catalog_id),
         entered: tokio::sync::Semaphore::new(0),
         release: tokio::sync::Semaphore::new(0),
         url: format!("{}/body", server.uri()),
@@ -1645,12 +1669,14 @@ async fn a_job_waiting_for_catalog_admission_leaves_the_global_slot_free() {
             max_connections_per_host: 1,
             bandwidth_limit_kbps: None,
         },
-        Egress::Direct,
+        Egress::CatalogFixture(Arc::new(HttpCatalogListFetcher::for_fixture_ports(
+            Default::default(),
+            &[server.address().port()],
+        ))),
         "direct".into(),
         None,
         Some(links.clone()),
     );
-    let catalog_id = DownloadId::new();
     let mut catalog = job_request(
         "catalog-waiting",
         vec![media("fixture.avi", &offer_download_link_key(catalog_id))],
@@ -1663,10 +1689,17 @@ async fn a_job_waiting_for_catalog_admission_leaves_the_global_slot_free() {
         .unwrap()
         .forget();
 
+    let other_id = DownloadId::new();
     let mut independent = job_request(
         "independent-source",
-        vec![media("fixture.avi", "ordinary-link")],
+        vec![file(
+            HttpFileRole::Media,
+            "fixture.avi",
+            &offer_download_link_key(other_id),
+            None,
+        )],
     );
+    independent.download_id = Some(other_id.to_wire());
     independent.verify.require_video = false;
     let id = engine.add_linked_job(independent).await.unwrap();
     let done = wait_for(&engine, &id, |job| job.state.is_terminal()).await;

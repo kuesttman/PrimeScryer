@@ -425,10 +425,35 @@ pub enum OfferDownloadAdmission {
 /// The source and identity needed to start one reserved transfer.
 pub struct OfferTransferTicket {
     pub source_id: String,
+    pub account_id: String,
+    pub account_expires_at: Option<DateTime<Utc>>,
     pub revision: i64,
     pub encrypted_playlist: EncryptedSourceUrl,
     pub offer_key: OfferKey,
+}
+
+/// The settings needed to reserve a transfer without opening a playlist.
+#[derive(Clone, PartialEq, Eq)]
+pub struct CatalogTransferAccount {
+    pub id: String,
+    pub url_revision: i64,
+    pub expires_at: Option<DateTime<Utc>>,
+    pub connections: usize,
+    pub position: i32,
+}
+
+/// A source's download ceiling and its enabled accounts with stored addresses.
+pub struct CatalogTransferSettings {
     pub connection_limit: usize,
+    pub accounts: Vec<CatalogTransferAccount>,
+}
+
+/// In-memory usage and provider cooldown for one account.
+#[derive(Default)]
+pub struct CatalogAccountTransferStatus {
+    pub active_transfers: i32,
+    pub cooldown_until: Option<DateTime<Utc>>,
+    pub cooldown_reason: Option<&'static str>,
 }
 
 /// The durable native queue state of an offer request.
@@ -494,11 +519,21 @@ pub trait CatalogOfferDownloadRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<Vec<OfferDownloadAdmission>>;
 
-    /// Resolves a persisted queue key back to its source settings without
-    /// decrypting the playlist URL.
+    /// Looks up the source of an open transfer without loading settings or addresses.
+    async fn offer_transfer_source(&self, download_id: DownloadId) -> AppResult<Option<String>>;
+
+    /// Reads download settings once for all waiters of a source.
+    async fn catalog_transfer_settings(
+        &self,
+        source_id: &str,
+    ) -> AppResult<CatalogTransferSettings>;
+
+    /// Revalidates the requested account on an open transfer and returns its playlist.
     async fn offer_transfer_ticket(
         &self,
         download_id: DownloadId,
+        account_id: &str,
+        now: DateTime<Utc>,
     ) -> AppResult<Option<OfferTransferTicket>>;
 
     /// Reads the original import target even after the transfer reservation closes.

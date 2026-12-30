@@ -17,7 +17,8 @@ use scryer_interface_core::{app_from_ctx, require_app_permission, to_gql_error};
 use scryer_interface_media::types::{
     CatalogComparisonPagePayload, CatalogMatchVerdictValue, CatalogOfferDecisionPagePayload,
     CatalogOfferDecisionPayload, CatalogSnapshotPagePayload, CatalogSnapshotPayload,
-    CatalogSourceComparisonPayload, CatalogSourcePagePayload, CatalogSourcePayload,
+    CatalogSourceAccountPayload, CatalogSourceComparisonPayload, CatalogSourcePagePayload,
+    CatalogSourcePayload,
 };
 
 /// The generation a snapshot page cursor names, or
@@ -189,10 +190,35 @@ impl CatalogSourceQueries {
         } else {
             Vec::new()
         };
+        let mut accounts = std::collections::HashMap::<_, Vec<_>>::new();
+        let accounts_field = ctx.look_ahead().field("items").field("accounts");
+        if accounts_field.exists() {
+            let ids = sources
+                .iter()
+                .map(|source| source.id.clone())
+                .collect::<Vec<_>>();
+            let mut status = if accounts_field.field("transferStatus").exists() {
+                app.catalog_account_transfer_status(&ids)
+            } else {
+                Default::default()
+            };
+            for account in runtime.sources.accounts(&ids).await.map_err(to_gql_error)? {
+                let transfer_status = status.remove(&account.id).unwrap_or_default();
+                let source_id = account.source_id.clone();
+                let mut payload = CatalogSourceAccountPayload::from(account);
+                payload.transfer_status = transfer_status.into();
+                accounts.entry(source_id).or_default().push(payload);
+            }
+        }
         Ok(CatalogSourcePagePayload {
             items: sources
                 .into_iter()
-                .map(CatalogSourcePayload::from_domain)
+                .map(|source| {
+                    let selected = accounts.remove(&source.id).unwrap_or_default();
+                    let mut payload = CatalogSourcePayload::from_domain(source);
+                    payload.accounts = selected;
+                    payload
+                })
                 .collect(),
             next_cursor,
             comparisons,
@@ -213,7 +239,33 @@ impl CatalogSourceQueries {
             .get(id.as_str())
             .await
             .map_err(to_gql_error)?;
-        Ok(CatalogSourcePayload::from_domain(source))
+        let accounts_field = ctx.look_ahead().field("accounts");
+        let accounts = if accounts_field.exists() {
+            let ids = std::slice::from_ref(&source.id);
+            let mut status = if accounts_field.field("transferStatus").exists() {
+                app.catalog_account_transfer_status(ids)
+            } else {
+                Default::default()
+            };
+            runtime
+                .sources
+                .accounts(ids)
+                .await
+                .map_err(to_gql_error)?
+                .into_iter()
+                .map(|account| {
+                    let transfer_status = status.remove(&account.id).unwrap_or_default();
+                    let mut payload = CatalogSourceAccountPayload::from(account);
+                    payload.transfer_status = transfer_status.into();
+                    payload
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut payload = CatalogSourcePayload::from_domain(source);
+        payload.accounts = accounts;
+        Ok(payload)
     }
 
     /// A catalog source's snapshots, newest first.

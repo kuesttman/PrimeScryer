@@ -320,7 +320,27 @@ impl CatalogSourceRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
+    async fn source_accounts(
+        &self,
+        _source_ids: &[String],
+    ) -> AppResult<Vec<crate::catalog_sources::accounts::CatalogSourceAccount>> {
+        unimplemented!("unused by comparison worker tests")
+    }
+
+    async fn write_source_accounts(
+        &self,
+        _source: &crate::catalog_sources::CatalogSource,
+        _accounts: Vec<crate::catalog_sources::accounts::CatalogSourceAccount>,
+        _now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        unimplemented!("unused by comparison worker tests")
+    }
+
     async fn get_source(&self, _id: &str) -> AppResult<Option<CatalogSource>> {
+        unimplemented!("unused by comparison worker tests")
+    }
+
+    async fn unarchived_source_revision(&self, _id: &str) -> AppResult<Option<i64>> {
         unimplemented!("unused by comparison worker tests")
     }
 

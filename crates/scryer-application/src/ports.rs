@@ -17343,6 +17343,18 @@ pub trait DownloadClient: Send + Sync {
     /// Invalidates pending offer URLs after a catalog source stops supplying downloads.
     fn invalidate_catalog_offer_urls(&self, _source_id: &str) {}
 
+    /// Wakes transfers to pick up source settings and invalidates a changed account, if given.
+    async fn refresh_catalog_offer_accounts(&self, _source_id: &str, _account_id: Option<&str>) {}
+
+    /// Reports download usage and provider cooldowns for the requested sources.
+    fn catalog_account_transfer_status(
+        &self,
+        _source_ids: &[String],
+    ) -> HashMap<String, crate::catalog_sources::offer_downloads::CatalogAccountTransferStatus>
+    {
+        HashMap::new()
+    }
+
     /// Releases the URLs warmed for reservations that have been closed.
     fn forget_catalog_offer_urls(&self, _keys: Vec<(String, crate::catalog_sources::OfferKey)>) {}
 

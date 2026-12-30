@@ -30,6 +30,15 @@ import {
  * keeps the code alone and these translations never need the facts.
  */
 export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  CATALOG_SOURCE_ACCOUNT_CONNECTIONS_INVALID:
+    "catalogSources.refusal.accountConnectionsInvalid",
+  CATALOG_SOURCE_ACCOUNT_INPUT_INVALID:
+    "catalogSources.refusal.accountInputInvalid",
+  CATALOG_SOURCE_ACCOUNT_LIMIT_REACHED:
+    "catalogSources.refusal.accountLimitReached",
+  CATALOG_SOURCE_ACCOUNT_NOT_FOUND: "catalogSources.refusal.accountNotFound",
+  CATALOG_SOURCE_ACCOUNT_ORDER_INVALID:
+    "catalogSources.refusal.accountOrderInvalid",
   CATALOG_SOURCE_NAME_REQUIRED: "catalogSources.refusal.nameRequired",
   CATALOG_SOURCE_NAME_INVALID: "catalogSources.refusal.nameInvalid",
   CATALOG_SOURCE_NAME_TAKEN: "catalogSources.refusal.nameTaken",
@@ -101,6 +110,13 @@ export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   CATALOG_SOURCE_SYNC_SUPERSEDED: "catalogSources.refusal.syncSuperseded",
   CATALOG_SOURCE_SYNC_INTERRUPTED: "catalogSources.refusal.syncInterrupted",
   CATALOG_SOURCE_SYNC_ABORTED: "catalogSources.refusal.syncAborted",
+  CATALOG_SOURCE_ACCOUNT_AUTH_REFUSED:
+    "catalogSources.refusal.accountAuthRefused",
+  CATALOG_SOURCE_ACCOUNT_PROVIDER_LIMIT:
+    "catalogSources.refusal.accountProviderLimit",
+  CATALOG_SOURCE_ACCOUNT_EXPIRED: "catalogSources.refusal.accountExpired",
+  CATALOG_SOURCE_NO_ELIGIBLE_ACCOUNT:
+    "catalogSources.refusal.noEligibleAccount",
   CATALOG_SOURCE_NOT_FOUND: "catalogSources.refusal.notFound",
   CATALOG_SOURCE_UPLOAD_HAS_NO_URL: "catalogSources.refusal.uploadHasNoUrl",
   CATALOG_SOURCE_UPLOAD_INVALID: "catalogSources.refusal.uploadInvalid",

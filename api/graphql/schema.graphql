@@ -2923,6 +2923,134 @@ enum CatalogSnapshotStatus {
 }
 
 """
+Settings for a new catalog source account.
+"""
+input CatalogSourceAccountInput {
+	"""
+	Display label of the account.
+	"""
+	label: String!
+	"""
+	How the account receives its playlist address.
+	"""
+	kind: CatalogSourceAccountKind!
+	"""
+	Playlist URL for M3U_URL. The API never returns it.
+	"""
+	url: String
+	"""
+	Server and credentials for XTREAM. The API never returns them.
+	"""
+	xtream: CatalogSourceXtreamInput
+	"""
+	Expiration instant. Expired accounts are not used.
+	"""
+	expiresAt: DateTime
+	"""
+	Configured simultaneous connection limit, from 1 to 50.
+	"""
+	connections: Int! = 1
+	"""
+	Whether the account is enabled for selection.
+	"""
+	enabled: Boolean! = true
+}
+
+"""
+How an account receives its playlist address.
+"""
+enum CatalogSourceAccountKind {
+	"""
+	A direct M3U playlist URL.
+	"""
+	M3U_URL
+	"""
+	A playlist URL built from Xtream credentials.
+	"""
+	XTREAM
+}
+
+"""
+One account of a catalog source.
+"""
+type CatalogSourceAccountPayload {
+	"""
+	ID of the account.
+	"""
+	id: ID!
+	"""
+	Display label of the account.
+	"""
+	label: String!
+	"""
+	How the account receives its playlist address.
+	"""
+	kind: CatalogSourceAccountKind!
+	"""
+	Whether an address is stored.
+	"""
+	hasUrl: Boolean!
+	"""
+	Expiration instant, or null. Expired accounts are not used.
+	"""
+	expiresAt: DateTime
+	"""
+	Who supplied the expiration, or null.
+	"""
+	expiresOrigin: CatalogSourceExpirationOrigin
+	"""
+	Configured simultaneous connection limit for the account.
+	"""
+	connections: Int!
+	"""
+	Whether the account is enabled for selection.
+	"""
+	enabled: Boolean!
+	"""
+	Zero-based priority within the source.
+	"""
+	position: Int!
+	"""
+	When the account was last checked, or null.
+	"""
+	checkedAt: DateTime
+	"""
+	Reason code of the last account check, or null.
+	"""
+	checkReason: String
+	"""
+	When the account was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When the account was last updated.
+	"""
+	updatedAt: DateTime!
+	"""
+	Live download usage and cooldown for this account.
+	"""
+	transferStatus: CatalogSourceAccountTransferStatusPayload!
+}
+
+"""
+Current download usage and provider cooldown for one catalog source account.
+"""
+type CatalogSourceAccountTransferStatusPayload {
+	"""
+	Transfers currently holding a connection slot on this account.
+	"""
+	activeTransfers: Int!
+	"""
+	UTC time when the provider cooldown ends, or null when there is no cooldown.
+	"""
+	cooldownUntil: DateTime
+	"""
+	Reason code for the current provider cooldown, or null.
+	"""
+	cooldownReason: String
+}
+
+"""
 The comparison state of one catalog source's active snapshot, listed
 with a page of sources.
 """
@@ -2935,6 +3063,20 @@ type CatalogSourceComparisonPayload {
 	The comparison state of its active snapshot.
 	"""
 	comparison: CatalogComparisonStatePayload!
+}
+
+"""
+Who supplied the expiration of an account.
+"""
+enum CatalogSourceExpirationOrigin {
+	"""
+	Set by the operator.
+	"""
+	MANUAL
+	"""
+	Reported by the provider.
+	"""
+	PROVIDER
 }
 
 """
@@ -3047,6 +3189,28 @@ type CatalogSourcePayload {
 	When the source's settings last changed.
 	"""
 	updatedAt: DateTime!
+	"""
+	Accounts in selection order.
+	"""
+	accounts: [CatalogSourceAccountPayload!]!
+}
+
+"""
+Xtream credentials and server address. The API never returns these values.
+"""
+input CatalogSourceXtreamInput {
+	"""
+	Base URL of the Xtream server, including any port and path prefix.
+	"""
+	server: String!
+	"""
+	Username of the Xtream account.
+	"""
+	username: String!
+	"""
+	Password of the Xtream account.
+	"""
+	password: String!
 }
 
 """
@@ -3625,9 +3789,13 @@ input CreateCatalogSourceInput {
 	"""
 	origin: CatalogSourceOrigin!
 	"""
-	The list's URL, for a URL source only. It is stored encrypted and never returned.
+	Legacy address for the first account. Supply either this field or accounts.
 	"""
 	url: String
+	"""
+	Initial accounts, in selection order. Only URL sources have accounts.
+	"""
+	accounts: [CatalogSourceAccountInput!]
 	"""
 	How often the schedule syncs the source, in seconds; the default when omitted.
 	"""
@@ -30868,6 +31036,62 @@ type MutationRoot {
 		input: UpdateCatalogSourceInput!
 	): CatalogSourcePayload!
 	"""
+	Add an account at the end of a source's selection order.
+	"""
+	addCatalogSourceAccount(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		Settings for the new account.
+		"""
+		input: CatalogSourceAccountInput!
+	): CatalogSourcePayload!
+	"""
+	Change an account's settings.
+	"""
+	updateCatalogSourceAccount(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		ID of the account to update.
+		"""
+		accountId: ID!,
+		"""
+		New settings for the account.
+		"""
+		input: UpdateCatalogSourceAccountInput!
+	): CatalogSourcePayload!
+	"""
+	Remove an account from a catalog source.
+	"""
+	removeCatalogSourceAccount(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		ID of the account to remove.
+		"""
+		accountId: ID!
+	): CatalogSourcePayload!
+	"""
+	Replace a source's account order with the complete list of account IDs.
+	"""
+	reorderCatalogSourceAccounts(
+		"""
+		ID of the source.
+		"""
+		sourceId: ID!,
+		"""
+		All account IDs in the desired selection order.
+		"""
+		accountIds: [ID!]!
+	): CatalogSourcePayload!
+	"""
 	Configure acquisition authorization and concurrency for a catalog source.
 	"""
 	configureCatalogSourceAcquisition(
@@ -51972,6 +52196,40 @@ input UpdateBackupSettingsInput {
 }
 
 """
+Settings for editing a catalog source account.
+"""
+input UpdateCatalogSourceAccountInput {
+	"""
+	Display label of the account.
+	"""
+	label: String!
+	"""
+	How the account receives its playlist address.
+	"""
+	kind: CatalogSourceAccountKind!
+	"""
+	Replacement playlist URL for M3U_URL. Omit both address fields to keep the saved address.
+	"""
+	url: String
+	"""
+	Replacement Xtream server and credentials. Omit both address fields to keep the saved address.
+	"""
+	xtream: CatalogSourceXtreamInput
+	"""
+	Expiration instant. Omit to keep it, except for provider expiration when replacing the address. Pass null to clear it.
+	"""
+	expiresAt: DateTime
+	"""
+	Configured simultaneous connection limit, from 1 to 50.
+	"""
+	connections: Int!
+	"""
+	Whether the account is enabled for selection.
+	"""
+	enabled: Boolean!
+}
+
+"""
 New settings of a catalog source.
 """
 input UpdateCatalogSourceInput {
@@ -51984,7 +52242,7 @@ input UpdateCatalogSourceInput {
 	"""
 	name: String!
 	"""
-	A new URL; omitted keeps the stored one. It is stored encrypted and never returned.
+	A new M3U URL for the first account. Omit to keep the stored address.
 	"""
 	url: String
 	"""

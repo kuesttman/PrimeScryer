@@ -3,13 +3,19 @@
 //! form login is on; syncs, decisions and recomputes do not. A source's URL
 //! is accepted on input and never returned.
 
-use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
+use std::borrow::Cow;
+
+use async_graphql::{
+    Context, Enum, ID, InputObject, InputType, InputValueError, InputValueResult, Object,
+    Result as GqlResult, SimpleObject, Value, registry::Registry,
+};
 use scryer_application::AppError;
+use scryer_application::catalog_sources::accounts::AccountEdit;
 use scryer_application::catalog_sources::offer_downloads::{
     OfferDownloadInput, OfferDownloadTargetInput,
 };
 use scryer_application::catalog_sources::{
-    CatalogOfferDownloadResult, CatalogRefusal, CatalogSourcesRuntime, DecideInput,
+    CatalogOfferDownloadResult, CatalogRefusal, CatalogSource, CatalogSourcesRuntime, DecideInput,
     EditSourceInput, NewSourceInput, NewSourceOrigin, SourceUrlInput, SyncInput, SyncStart,
     SyncTrigger, refusal,
 };
@@ -21,13 +27,101 @@ use crate::context::{
 };
 use crate::types::{
     CatalogDecisionClearResultValue, CatalogListUpload, CatalogOfferDecisionPayload,
-    CatalogOfferDecisionValue, CatalogRecomputeResultValue, CatalogSourceOriginValue,
-    CatalogSourcePayload, CatalogSyncStartedPayload, CreateCatalogSourceInput,
+    CatalogOfferDecisionValue, CatalogRecomputeResultValue, CatalogSourceAccountInput,
+    CatalogSourceAccountPayload, CatalogSourceOriginValue, CatalogSourcePayload,
+    CatalogSyncStartedPayload, CreateCatalogSourceInput, UpdateCatalogSourceAccountInput,
     UpdateCatalogSourceInput,
 };
 
+/// GraphQL's input coercion errors can echo the rejected value. Keep the
+/// public input type but suppress that value before the error reaches a caller.
+struct SecretCatalogInput<T>(T);
+
+impl<T: InputType> InputType for SecretCatalogInput<T> {
+    type RawValueType = T::RawValueType;
+
+    fn type_name() -> Cow<'static, str> {
+        T::type_name()
+    }
+
+    fn create_type_info(registry: &mut Registry) -> String {
+        T::create_type_info(registry)
+    }
+
+    fn parse(value: Option<Value>) -> InputValueResult<Self> {
+        T::parse(value)
+            .map(Self)
+            .map_err(|_| InputValueError::custom("Invalid catalog source input."))
+    }
+
+    fn to_value(&self) -> Value {
+        Value::Null
+    }
+
+    fn as_raw_value(&self) -> Option<&Self::RawValueType> {
+        self.0.as_raw_value()
+    }
+}
+
 fn refused(reason: &'static str) -> async_graphql::Error {
     to_gql_error(CatalogRefusal::new(reason).into_app_error())
+}
+
+async fn source_payload(
+    ctx: &Context<'_>,
+    runtime: &CatalogSourcesRuntime,
+    source: CatalogSource,
+) -> GqlResult<CatalogSourcePayload> {
+    let accounts_field = ctx.look_ahead().field("accounts");
+    let accounts = if accounts_field.exists() {
+        let ids = std::slice::from_ref(&source.id);
+        let mut status = if accounts_field.field("transferStatus").exists() {
+            app_from_ctx(ctx)?.catalog_account_transfer_status(ids)
+        } else {
+            Default::default()
+        };
+        runtime
+            .sources
+            .accounts(ids)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|account| {
+                let transfer_status = status.remove(&account.id).unwrap_or_default();
+                let mut payload = CatalogSourceAccountPayload::from(account);
+                payload.transfer_status = transfer_status.into();
+                payload
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let mut payload = CatalogSourcePayload::from_domain(source);
+    payload.accounts = accounts;
+    Ok(payload)
+}
+
+async fn edit_accounts(
+    ctx: &Context<'_>,
+    source_id: ID,
+    edit: Result<AccountEdit, CatalogRefusal>,
+) -> GqlResult<CatalogSourcePayload> {
+    require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+    let app = app_from_ctx(ctx)?;
+    let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+    let edit = edit.map_err(|error| to_gql_error(error.into_app_error()))?;
+    let changed_account = match &edit {
+        AccountEdit::Update(id, _) | AccountEdit::Remove(id) => Some(id.clone()),
+        AccountEdit::Add(_) | AccountEdit::Reorder(_) => None,
+    };
+    let source = runtime
+        .sources
+        .edit_accounts(source_id.as_str(), edit)
+        .await
+        .map_err(to_gql_error)?;
+    app.refresh_catalog_offer_accounts(&source.id, changed_account.as_deref())
+        .await;
+    source_payload(ctx, runtime, source).await
 }
 
 /// The error of an outcome the comparison service did not turn into one
@@ -208,16 +302,34 @@ impl CatalogSourceMutations {
     async fn create_catalog_source(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "The new source.")] input: CreateCatalogSourceInput,
+        #[graphql(desc = "The new source.", secret)] input: SecretCatalogInput<
+            CreateCatalogSourceInput,
+        >,
     ) -> GqlResult<CatalogSourcePayload> {
         let actor =
             require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
-        let origin = match (input.origin, input.url) {
-            (CatalogSourceOriginValue::Url, url) => NewSourceOrigin::Url(url.unwrap_or_default()),
-            (CatalogSourceOriginValue::Upload, None) => NewSourceOrigin::Upload,
-            (CatalogSourceOriginValue::Upload, Some(_)) => {
+        let input = input.0;
+        let origin = match (input.origin, input.url, input.accounts) {
+            (CatalogSourceOriginValue::Url, url, None) => {
+                NewSourceOrigin::Url(url.unwrap_or_default())
+            }
+            (CatalogSourceOriginValue::Url, None, Some(accounts)) => NewSourceOrigin::Accounts(
+                accounts
+                    .into_iter()
+                    .map(CatalogSourceAccountInput::into_domain)
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(|error| to_gql_error(error.into_app_error()))?,
+            ),
+            (CatalogSourceOriginValue::Url, Some(_), Some(_)) => {
+                return Err(refused(refusal::ACCOUNT_INPUT_INVALID));
+            }
+            (CatalogSourceOriginValue::Upload, None, None) => NewSourceOrigin::Upload,
+            (CatalogSourceOriginValue::Upload, None, Some(accounts)) if accounts.is_empty() => {
+                NewSourceOrigin::Upload
+            }
+            (CatalogSourceOriginValue::Upload, _, _) => {
                 return Err(refused(refusal::UPLOAD_HAS_NO_URL));
             }
         };
@@ -234,18 +346,21 @@ impl CatalogSourceMutations {
             )
             .await
             .map_err(to_gql_error)?;
-        Ok(CatalogSourcePayload::from_domain(source))
+        source_payload(ctx, runtime, source).await
     }
 
     /// Change a catalog source's settings.
     async fn update_catalog_source(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "The source and its new settings.")] input: UpdateCatalogSourceInput,
+        #[graphql(desc = "The source and its new settings.", secret)] input: SecretCatalogInput<
+            UpdateCatalogSourceInput,
+        >,
     ) -> GqlResult<CatalogSourcePayload> {
         require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
+        let input = input.0;
         let replaced_url = input.url.is_some();
         let source = runtime
             .sources
@@ -260,10 +375,65 @@ impl CatalogSourceMutations {
             })
             .await
             .map_err(to_gql_error)?;
-        if !source.enabled || replaced_url {
-            app.invalidate_catalog_offer_urls(&source.id);
+        if replaced_url {
+            app.refresh_catalog_offer_accounts(&source.id, None).await;
         }
-        Ok(CatalogSourcePayload::from_domain(source))
+        source_payload(ctx, runtime, source).await
+    }
+
+    /// Add an account at the end of a source's selection order.
+    async fn add_catalog_source_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "Settings for the new account.", secret)] input: SecretCatalogInput<
+            CatalogSourceAccountInput,
+        >,
+    ) -> GqlResult<CatalogSourcePayload> {
+        edit_accounts(ctx, source_id, input.0.into_domain().map(AccountEdit::Add)).await
+    }
+
+    /// Change an account's settings.
+    async fn update_catalog_source_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "ID of the account to update.")] account_id: ID,
+        #[graphql(desc = "New settings for the account.", secret)] input: SecretCatalogInput<
+            UpdateCatalogSourceAccountInput,
+        >,
+    ) -> GqlResult<CatalogSourcePayload> {
+        let edit = input
+            .0
+            .into_domain()
+            .map(|input| AccountEdit::Update(account_id.to_string(), input));
+        edit_accounts(ctx, source_id, edit).await
+    }
+
+    /// Remove an account from a catalog source.
+    async fn remove_catalog_source_account(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "ID of the account to remove.")] account_id: ID,
+    ) -> GqlResult<CatalogSourcePayload> {
+        edit_accounts(
+            ctx,
+            source_id,
+            Ok(AccountEdit::Remove(account_id.to_string())),
+        )
+        .await
+    }
+
+    /// Replace a source's account order with the complete list of account IDs.
+    async fn reorder_catalog_source_accounts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "ID of the source.")] source_id: ID,
+        #[graphql(desc = "All account IDs in the desired selection order.")] account_ids: Vec<ID>,
+    ) -> GqlResult<CatalogSourcePayload> {
+        let ids = account_ids.into_iter().map(|id| id.to_string()).collect();
+        edit_accounts(ctx, source_id, Ok(AccountEdit::Reorder(ids))).await
     }
 
     /// Configure acquisition authorization and concurrency for a catalog source.
@@ -282,10 +452,12 @@ impl CatalogSourceMutations {
             .configure_acquisition(id.as_str(), enabled, connections)
             .await
             .map_err(to_gql_error)?;
-        if !source.acquisition_enabled {
+        if source.acquisition_enabled {
+            app.refresh_catalog_offer_accounts(&source.id, None).await;
+        } else {
             app.invalidate_catalog_offer_urls(&source.id);
         }
-        Ok(CatalogSourcePayload::from_domain(source))
+        source_payload(ctx, runtime, source).await
     }
 
     /// Archive a catalog source: it stops syncing at once and its decisions stay.
@@ -304,7 +476,7 @@ impl CatalogSourceMutations {
             .await
             .map_err(to_gql_error)?;
         app.invalidate_catalog_offer_urls(&source.id);
-        Ok(CatalogSourcePayload::from_domain(source))
+        source_payload(ctx, runtime, source).await
     }
 
     /// Bring an archived catalog source back. A URL source comes back enabled
@@ -322,7 +494,8 @@ impl CatalogSourceMutations {
             .unarchive(id.as_str())
             .await
             .map_err(to_gql_error)?;
-        Ok(CatalogSourcePayload::from_domain(source))
+        app.refresh_catalog_offer_accounts(&source.id, None).await;
+        source_payload(ctx, runtime, source).await
     }
 
     /// Sync a URL catalog source now. Answers once the sync started; the

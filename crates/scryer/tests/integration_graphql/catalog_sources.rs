@@ -652,6 +652,14 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
             acquisitionEnabled acquisitionConnections
         }
     }";
+    let account_operations = [
+        r#"mutation($id: ID!) { addCatalogSourceAccount(sourceId: $id,
+            input: {label: "Fixture", kind: M3U_URL, url: "https://example.invalid/list"}) { id } }"#,
+        r#"mutation($id: ID!) { updateCatalogSourceAccount(sourceId: $id, accountId: "account",
+            input: {label: "Fixture", kind: M3U_URL, connections: 1, enabled: false}) { id } }"#,
+        r#"mutation($id: ID!) { removeCatalogSourceAccount(sourceId: $id, accountId: "account") { id } }"#,
+        r#"mutation($id: ID!) { reorderCatalogSourceAccounts(sourceId: $id, accountIds: []) { id } }"#,
+    ];
     let operations = [
         (configure, json!({ "id": "source-1", "connections": 1 })),
         ("{ catalogSources { nextCursor } }", json!({})),
@@ -706,7 +714,10 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
         (CLEAR, json!({ "id": "source-1", "key": "a".repeat(64) })),
         (RECOMPUTE, id.clone()),
     ];
-    for (query, variables) in operations {
+    for (query, variables) in operations
+        .into_iter()
+        .chain(account_operations.map(|query| (query, id.clone())))
+    {
         let refused = refusal_of(harness.execute(as_restricted(query, variables)).await);
         assert_eq!(
             refused["reason"], "AUTHORIZATION_ACTION_PERMISSION_DENIED",
@@ -786,6 +797,14 @@ async fn catalog_source_operations_need_catalog_permission_and_settings_need_ste
         }))
         .await;
     let source_id = url_source["id"].as_str().unwrap();
+    for query in account_operations {
+        let refused = refusal_of(
+            harness
+                .execute(without_step_up(query, json!({"id": source_id})))
+                .await,
+        );
+        assert_eq!(refused["code"], "MFA_STEP_UP_REQUIRED", "{query}");
+    }
     let refused = refusal_of(
         harness
             .execute(without_step_up(
@@ -5433,6 +5452,28 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     let created = &created["downloadCatalogOffers"][0];
     assert_eq!(created["status"], "CREATED", "{created}");
     harness.list_server.wait_for_received(next_request).await;
+    let usage = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        harness.data(
+            "query($id: ID!) {
+                catalogSource(id: $id) { accounts { id transferStatus { ...Usage } } }
+                catalogSources { items { accounts { id transferStatus { ...Usage } } } }
+            }
+            fragment Usage on CatalogSourceAccountTransferStatusPayload {
+                activeTransfers cooldownUntil cooldownReason
+            }",
+            json!({ "id": source_id }),
+        ),
+    )
+    .await
+    .unwrap();
+    let accounts = &usage["catalogSource"]["accounts"];
+    assert_eq!(accounts, &usage["catalogSources"]["items"][0]["accounts"]);
+    assert_eq!(accounts.as_array().unwrap().len(), 1);
+    assert_eq!(
+        accounts[0]["transferStatus"],
+        json!({ "activeTransfers": 1, "cooldownUntil": null, "cooldownReason": null })
+    );
     let existing = harness.data(DOWNLOAD, first).await;
     let existing = &existing["downloadCatalogOffers"][0];
     assert_eq!(existing["status"], "EXISTING", "{existing}");
@@ -5493,20 +5534,27 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
             .await
             .unwrap();
     }
+    let settings = repository
+        .catalog_transfer_settings(source_id)
+        .await
+        .unwrap();
+    let account = &settings.accounts[0];
     let first_ticket = repository
-        .offer_transfer_ticket(first_id)
+        .offer_transfer_ticket(first_id, &account.id, chrono::Utc::now())
         .await
         .unwrap()
         .unwrap();
     let second_ticket = repository
-        .offer_transfer_ticket(second_id)
+        .offer_transfer_ticket(second_id, &account.id, chrono::Utc::now())
         .await
         .unwrap()
         .unwrap();
     harness.list_server.set_open(true);
     let request = |requested_key, fresh| OfferUrlRequest {
         source_id: source_id.into(),
+        account_id: first_ticket.account_id.clone(),
         revision: first_ticket.revision,
+        account_expires_at: first_ticket.account_expires_at,
         encrypted_playlist: first_ticket.encrypted_playlist.clone(),
         requested_key,
         pending_keys: [
@@ -5595,5 +5643,200 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
             reads + 1,
             "{mutation} evicts the warmed URL"
         );
+    }
+}
+
+#[tokio::test]
+async fn catalog_source_accounts_are_atomic_ordered_and_secret() {
+    let harness = Harness::new(films(2), true).await;
+    let create = "mutation($input: CreateCatalogSourceInput!) {
+        createCatalogSource(input: $input) { id hasUrl accounts { id label kind hasUrl position } }
+    }";
+    let account = json!({
+        "label": "Primary", "kind": "XTREAM",
+        "xtream": { "server": "https://example.com:8443/provider",
+                    "username": "invented&user", "password": "invented#pass" }
+    });
+    let second = json!({
+        "label": "Secondary", "kind": "M3U_URL", "url": "https://example.com/secondary"
+    });
+    let input = |accounts: Vec<Value>| {
+        json!({
+            "input": { "name": "Synthetic provider", "origin": "URL", "accounts": accounts }
+        })
+    };
+    let mut malformed = account.clone();
+    malformed["xtream"]["password"] = json!(["invented#pass"]);
+    let response = harness
+        .execute(harness.request(create, input(vec![malformed])))
+        .await;
+    assert_eq!(response.errors.len(), 1);
+    assert!(!response.errors[0].message.contains("invented#pass"));
+    let failed = harness
+        .refusal(
+            create,
+            input(vec![
+                account.clone(),
+                json!({
+                    "label": "Invalid", "kind": "XTREAM",
+                    "xtream": { "server": "https://example.com/?invented#pass",
+                                "username": "invented&user", "password": "invented#pass" }
+                }),
+            ]),
+        )
+        .await;
+    assert_eq!(failed["reason"], "CATALOG_SOURCE_ACCOUNT_INPUT_INVALID");
+    let listed = harness
+        .data(
+            "{ catalogSources { items { id accounts { id } } } }",
+            json!({}),
+        )
+        .await;
+    assert_eq!(listed["catalogSources"]["items"], json!([]));
+    let failed = harness
+        .refusal(create, input(vec![second.clone(); 51]))
+        .await;
+    assert_eq!(failed["reason"], "CATALOG_SOURCE_ACCOUNT_LIMIT_REACHED");
+
+    let created = harness.data(create, input(vec![account, second])).await;
+    let source = &created["createCatalogSource"];
+    let first = &source["accounts"][0];
+    let second = &source["accounts"][1];
+    assert_eq!(source["hasUrl"], true);
+    assert_eq!(first["kind"], "XTREAM");
+    assert_eq!(first["position"], 0);
+    assert_eq!(second["position"], 1);
+    let usage = harness
+        .data(
+            "query($id: ID!) {
+                catalogSource(id: $id) { accounts { id usage: transferStatus { ...Usage } } }
+                catalogSources { items { accounts { id usage: transferStatus { ...Usage } } } }
+            }
+            fragment Usage on CatalogSourceAccountTransferStatusPayload {
+                activeTransfers cooldownUntil cooldownReason
+            }",
+            json!({ "id": source["id"] }),
+        )
+        .await;
+    let accounts = &usage["catalogSource"]["accounts"];
+    assert_eq!(accounts, &usage["catalogSources"]["items"][0]["accounts"]);
+    assert_eq!(
+        accounts[0]["usage"],
+        json!({ "activeTransfers": 0, "cooldownUntil": null, "cooldownReason": null })
+    );
+    let moved = harness
+        .data(
+            "mutation($s: ID!, $a: [ID!]!) {
+        reorderCatalogSourceAccounts(sourceId: $s, accountIds: $a) {
+            accounts { id position }
+        }
+    }",
+            json!({ "s": source["id"], "a": [second["id"], first["id"]] }),
+        )
+        .await;
+    assert_eq!(
+        moved["reorderCatalogSourceAccounts"]["accounts"][0]["id"],
+        second["id"]
+    );
+    let update = "mutation($s: ID!, $a: ID!, $input: UpdateCatalogSourceAccountInput!) {
+            updateCatalogSourceAccount(sourceId: $s, accountId: $a, input: $input) {
+                accounts { id enabled expiresAt expiresOrigin hasUrl connections }
+            }
+        }";
+    let edited = harness
+        .data(
+            update,
+            json!({ "s": source["id"], "a": first["id"], "input": {
+                "label": "Renewed", "kind": "XTREAM", "expiresAt": "2040-01-01T00:00:00Z",
+                "connections": 50, "enabled": false
+            }}),
+        )
+        .await;
+    let edited = &edited["updateCatalogSourceAccount"]["accounts"][1];
+    assert_eq!(edited["expiresOrigin"], "MANUAL");
+    assert_eq!(edited["hasUrl"], true);
+    assert_eq!(edited["connections"], 50);
+    assert_eq!(edited["enabled"], false);
+    let settings = json!({
+        "label": "Renamed", "kind": "XTREAM", "connections": 50, "enabled": false
+    });
+    for field in ["enabled", "connections"] {
+        let mut omitted = settings.clone();
+        omitted.as_object_mut().unwrap().remove(field);
+        let response = harness
+            .execute(harness.request(
+                update,
+                json!({
+                    "s": source["id"], "a": first["id"], "input": omitted
+                }),
+            ))
+            .await;
+        assert_eq!(response.errors.len(), 1, "{field} must be required");
+    }
+    let renamed = harness
+        .data(
+            update,
+            json!({
+                "s": source["id"], "a": first["id"], "input": settings
+            }),
+        )
+        .await;
+    let renamed = &renamed["updateCatalogSourceAccount"]["accounts"][1];
+    assert_eq!(renamed["expiresAt"], edited["expiresAt"]);
+    assert_eq!(renamed["expiresOrigin"], "MANUAL");
+    assert_eq!(renamed["hasUrl"], true);
+    assert_eq!(renamed["enabled"], false);
+    let mut settings = settings;
+    settings["expiresAt"] = Value::Null;
+    let cleared = harness
+        .data(
+            update,
+            json!({
+                "s": source["id"], "a": first["id"], "input": settings
+            }),
+        )
+        .await;
+    let cleared = &cleared["updateCatalogSourceAccount"]["accounts"][1];
+    assert_eq!(cleared["expiresAt"], Value::Null);
+    assert_eq!(cleared["expiresOrigin"], Value::Null);
+
+    let remaining = harness
+        .data(
+            "mutation($s: ID!, $a: ID!) {
+        removeCatalogSourceAccount(sourceId: $s, accountId: $a) {
+            hasUrl accounts { id position }
+        }
+    }",
+            json!({ "s": source["id"], "a": second["id"] }),
+        )
+        .await;
+    assert_eq!(
+        remaining["removeCatalogSourceAccount"]["accounts"][0]["position"],
+        0
+    );
+
+    let add = "mutation($s: ID!, $input: CatalogSourceAccountInput!) {
+        addCatalogSourceAccount(sourceId: $s, input: $input) { accounts { id position } }
+    }";
+    let added = harness
+        .data(
+            add,
+            json!({ "s": source["id"], "input": {
+                "label": "Replacement", "kind": "M3U_URL", "url": "https://example.com/replacement"
+            }}),
+        )
+        .await;
+    assert_eq!(
+        added["addCatalogSourceAccount"]["accounts"][1]["position"],
+        1
+    );
+    let transcript = harness.transcript.lock().unwrap();
+    for secret in [
+        "invented&user",
+        "invented#pass",
+        "invented%26user",
+        "invented%23pass",
+    ] {
+        assert!(!transcript.contains(secret));
     }
 }

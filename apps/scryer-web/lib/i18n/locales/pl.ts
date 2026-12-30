@@ -17085,6 +17085,16 @@ const pl: LocaleDictionary = {
     "Serwer obrazów nie udostępnia już tej grafiki. Wybierz inną.",
   "titleArtwork.refusal.fetchFailed":
     "Nie udało się teraz pobrać tej grafiki. Nic nie zostało zmienione; spróbuj ponownie za chwilę.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Zezwól na od 1 do 50 połączeń na konto.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Sprawdź etykietę, adres i dane logowania konta.",
+  "catalogSources.refusal.accountLimitReached":
+    "Źródło może mieć maksymalnie 50 kont.",
+  "catalogSources.refusal.accountNotFound":
+    "To konto nie należy do tego źródła.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Podaj każde konto dokładnie raz w żądanej kolejności.",
   "catalogSources.refusal.archived": "To źródło katalogu jest zarchiwizowane.",
   "catalogSources.refusal.bodyTooLarge":
     "Lista przekracza limit rozmiaru dla jednej synchronizacji (64 MiB dla przesłanego pliku).",
@@ -17162,6 +17172,13 @@ const pl: LocaleDictionary = {
     "Nazwa ma ponad 120 znaków lub zawiera znak sterujący.",
   "catalogSources.refusal.nameRequired": "Podaj nazwę źródła katalogu.",
   "catalogSources.refusal.nameTaken": "Inne źródło katalogu ma już tę nazwę.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Dostawca odrzucił dane logowania tego konta.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Dostawca ograniczył połączenia tego konta.",
+  "catalogSources.refusal.accountExpired": "Konto wygasło podczas pobierania.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Żadne włączone konto nie ma zapisanego adresu, który jest nadal ważny.",
   "catalogSources.refusal.notFound": "To źródło katalogu już nie istnieje.",
   "catalogSources.refusal.notM3u": "Zawartość nie jest listą odtwarzania M3U.",
   "catalogSources.refusal.offerKeyInvalid": "Klucz pozycji jest nieprawidłowy.",

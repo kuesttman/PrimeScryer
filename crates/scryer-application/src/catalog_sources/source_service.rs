@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
 
+use super::accounts::{AccountInput, AccountKind, MAX_SOURCE_ACCOUNTS};
 use super::comparison_service::{checked_id, checked_limit};
 use super::domain::{
     CatalogSnapshot, CatalogSource, DEFAULT_SYNC_INTERVAL_SECONDS, MAX_SOURCE_NAME_CHARS,
@@ -22,8 +23,8 @@ use super::domain::{
     SyncInterval, check_text,
 };
 use super::ports::{
-    CatalogSourceEdit, CatalogSourceReadRepository, CatalogSourceRepository, EncryptedSourceUrl,
-    NewCatalogSource, SourceUrlChange, SourceWriteOutcome,
+    CatalogSourceEdit, CatalogSourceReadRepository, CatalogSourceRepository, NewCatalogSource,
+    SourceUrlChange, SourceWriteOutcome,
 };
 use super::refusal::{self, CatalogRefusal};
 use super::runtime_ports::{
@@ -32,11 +33,17 @@ use super::runtime_ports::{
 use super::secrets::{SourceUrl, validate_source_name};
 use crate::{AppError, AppResult};
 
+#[path = "account_service.rs"]
+mod accounts;
+use accounts::{PreparedAccount, validate_label};
+
 /// Where a new source reads its list from.
 #[derive(Clone, PartialEq, Eq)]
 pub enum NewSourceOrigin {
     /// A URL fetched on schedule or on demand.
     Url(String),
+    /// The ordered accounts of a URL source.
+    Accounts(Vec<AccountInput>),
     /// Lists the operator uploads.
     Upload,
 }
@@ -46,6 +53,7 @@ impl fmt::Debug for NewSourceOrigin {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Url(_) => f.write_str("Url(<redacted>)"),
+            Self::Accounts(_) => f.write_str("Accounts(<redacted>)"),
             Self::Upload => f.write_str("Upload"),
         }
     }
@@ -124,19 +132,6 @@ fn refused(reason: &'static str) -> AppError {
     CatalogRefusal::new(reason).into_app_error()
 }
 
-/// The stored URL of a source, as the store's envelope.
-fn stored_url(source: &CatalogSource) -> AppResult<Option<EncryptedSourceUrl>> {
-    source
-        .url_encrypted
-        .clone()
-        .map(|stored| {
-            EncryptedSourceUrl::parse(stored).map_err(|_| {
-                AppError::Repository("catalog sources: a stored URL is not sealed".to_owned())
-            })
-        })
-        .transpose()
-}
-
 impl CatalogSourceService {
     /// Applies the history cutoff to closed catalog offer requests.
     pub(crate) async fn prune_closed_offer_downloads(
@@ -175,14 +170,46 @@ impl CatalogSourceService {
         input: NewSourceInput,
         created_by_user_id: Option<String>,
     ) -> AppResult<CatalogSource> {
-        let url = match &input.origin {
-            NewSourceOrigin::Url(raw) => {
-                Some(SourceUrl::parse(raw).map_err(CatalogRefusal::into_app_error)?)
+        let (origin, accounts) = match input.origin {
+            NewSourceOrigin::Url(raw) => (
+                SourceOrigin::Url,
+                vec![PreparedAccount {
+                    url: Some(SourceUrl::parse(&raw).map_err(CatalogRefusal::into_app_error)?),
+                    input: AccountInput {
+                        label: input.name.trim().to_owned(),
+                        kind: AccountKind::M3uUrl,
+                        address: None,
+                        expires_at: None,
+                        connections: 1,
+                        enabled: true,
+                    },
+                }],
+            ),
+            NewSourceOrigin::Accounts(accounts) => {
+                if accounts.is_empty() {
+                    return Err(refused(refusal::URL_REQUIRED));
+                }
+                if accounts.len() > MAX_SOURCE_ACCOUNTS {
+                    return Err(refused(refusal::ACCOUNT_LIMIT_REACHED));
+                }
+                let accounts = accounts
+                    .into_iter()
+                    .map(PreparedAccount::new)
+                    .collect::<AppResult<Vec<_>>>()?;
+                (SourceOrigin::Url, accounts)
             }
-            NewSourceOrigin::Upload => None,
+            NewSourceOrigin::Upload => (SourceOrigin::Upload, Vec::new()),
         };
-        let name = validate_source_name(&input.name, url.as_ref().map(SourceUrl::expose_raw))
-            .map_err(CatalogRefusal::into_app_error)?;
+        let name =
+            validate_source_name(&input.name, None).map_err(CatalogRefusal::into_app_error)?;
+        for account in &accounts {
+            let url = account
+                .url
+                .as_ref()
+                .ok_or_else(|| refused(refusal::URL_REQUIRED))?;
+            validate_source_name(name.as_str(), Some(url.expose_raw()))
+                .map_err(CatalogRefusal::into_app_error)?;
+        }
         let interval = SyncInterval::new(
             input
                 .sync_interval_seconds
@@ -192,31 +219,29 @@ impl CatalogSourceService {
         if self.sources.count_sources().await? >= MAX_SOURCES {
             return Err(refused(refusal::LIMIT_REACHED));
         }
-        let sealed = url
-            .as_ref()
-            .map(|url| self.cipher.encrypt(url))
-            .transpose()
-            .map_err(CatalogRefusal::into_app_error)?;
-        let origin = match input.origin {
-            NewSourceOrigin::Url(_) => SourceOrigin::Url,
-            NewSourceOrigin::Upload => SourceOrigin::Upload,
-        };
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = self.clock.now();
+        let accounts = accounts
+            .into_iter()
+            .enumerate()
+            .map(|(position, account)| self.new_account(&id, account, position, now))
+            .collect::<AppResult<Vec<_>>>()?;
         let source = self
             .sources
             .create_source(
                 NewCatalogSource {
-                    id: uuid::Uuid::new_v4().to_string(),
+                    id,
                     name,
                     adapter: SourceAdapter::M3u,
                     origin,
-                    url: sealed,
+                    accounts,
                     network_policy: NetworkPolicy::PublicOnly,
                     sync_interval: interval,
                     enabled: input.enabled && origin == SourceOrigin::Url,
                     next_sync_at: None,
                     created_by_user_id,
                 },
-                self.clock.now(),
+                now,
             )
             .await?;
         self.changed(&source.id, SourceChange::Created).await;
@@ -240,34 +265,38 @@ impl CatalogSourceService {
         if current.archived_at.is_some() {
             return Err(refused(refusal::ARCHIVED));
         }
-        let (url, change) = match &input.url {
+        let replacement = match &input.url {
             SourceUrlInput::Replace(_) if current.origin == SourceOrigin::Upload => {
                 return Err(refused(refusal::UPLOAD_HAS_NO_URL));
             }
             SourceUrlInput::Replace(raw) => {
-                let url = SourceUrl::parse(raw).map_err(CatalogRefusal::into_app_error)?;
-                (Some(url), None)
+                Some(SourceUrl::parse(raw).map_err(CatalogRefusal::into_app_error)?)
             }
-            SourceUrlInput::Keep => {
-                let url = stored_url(&current)?
-                    .map(|sealed| self.cipher.decrypt(&sealed))
-                    .transpose()
-                    .map_err(CatalogRefusal::into_app_error)?;
-                (url, Some(SourceUrlChange::Keep))
-            }
+            SourceUrlInput::Keep => None,
         };
-        let name = validate_source_name(&input.name, url.as_ref().map(SourceUrl::expose_raw))
-            .map_err(CatalogRefusal::into_app_error)?;
+        let name =
+            validate_source_name(&input.name, replacement.as_ref().map(SourceUrl::expose_raw))
+                .map_err(CatalogRefusal::into_app_error)?;
+        if current.origin == SourceOrigin::Url {
+            let accounts = self.accounts(std::slice::from_ref(&current.id)).await?;
+            for (position, account) in accounts.iter().enumerate() {
+                if position == 0 && replacement.is_some() {
+                    validate_label(&account.label, replacement.as_ref())?;
+                } else if let Some(url) = self.open_account(account)? {
+                    validate_source_name(name.as_str(), Some(url.expose_raw()))
+                        .map_err(CatalogRefusal::into_app_error)?;
+                }
+            }
+        }
         let interval = SyncInterval::new(input.sync_interval_seconds)
             .map_err(CatalogRefusal::into_app_error)?;
-        let change = match (change, &url) {
-            (Some(keep), _) => keep,
-            (None, Some(url)) => SourceUrlChange::Replace(
+        let change = match replacement {
+            Some(url) => SourceUrlChange::Replace(
                 self.cipher
-                    .encrypt(url)
+                    .encrypt(&url)
                     .map_err(CatalogRefusal::into_app_error)?,
             ),
-            (None, None) => SourceUrlChange::Keep,
+            None => SourceUrlChange::Keep,
         };
         let outcome = self
             .sources

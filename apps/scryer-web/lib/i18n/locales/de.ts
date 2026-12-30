@@ -17183,6 +17183,16 @@ const de: LocaleDictionary = {
     "Der Bildserver liefert dieses Artwork nicht mehr aus. Wähle ein anderes.",
   "titleArtwork.refusal.fetchFailed":
     "Das Artwork konnte gerade nicht abgerufen werden. Nichts wurde geändert; versuche es gleich noch einmal.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Erlaube 1 bis 50 Verbindungen pro Konto.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Prüfe den Kontonamen, die Adresse und die Zugangsdaten.",
+  "catalogSources.refusal.accountLimitReached":
+    "Eine Quelle kann bis zu 50 Konten haben.",
+  "catalogSources.refusal.accountNotFound":
+    "Dieses Konto gehört nicht zu dieser Quelle.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Gib jedes Konto genau einmal in der gewünschten Reihenfolge an.",
   "catalogSources.refusal.archived": "Diese Katalogquelle ist archiviert.",
   "catalogSources.refusal.bodyTooLarge":
     "Die Liste ist größer, als eine Synchronisierung lesen darf (64 MiB bei einer hochgeladenen Datei).",
@@ -17263,6 +17273,14 @@ const de: LocaleDictionary = {
     "Gib einen Namen für die Katalogquelle ein.",
   "catalogSources.refusal.nameTaken":
     "Eine andere Katalogquelle hat bereits diesen Namen.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Der Anbieter hat die Zugangsdaten dieses Kontos abgelehnt.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Der Anbieter hat die Verbindungen dieses Kontos begrenzt.",
+  "catalogSources.refusal.accountExpired":
+    "Das Konto ist während des Downloads abgelaufen.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Kein aktiviertes Konto hat eine gespeicherte, noch gültige Adresse.",
   "catalogSources.refusal.notFound":
     "Diese Katalogquelle existiert nicht mehr.",
   "catalogSources.refusal.notM3u": "Der Inhalt ist keine M3U-Wiedergabeliste.",

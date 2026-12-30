@@ -17032,6 +17032,16 @@ const nl: LocaleDictionary = {
     "De afbeeldingshost levert dit artwork niet meer. Kies een ander.",
   "titleArtwork.refusal.fetchFailed":
     "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Sta 1 tot 50 verbindingen per account toe.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Controleer het accountlabel, het adres en de inloggegevens.",
+  "catalogSources.refusal.accountLimitReached":
+    "Een bron kan maximaal 50 accounts hebben.",
+  "catalogSources.refusal.accountNotFound":
+    "Dit account hoort niet bij de bron.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Geef elk account precies één keer op in de gewenste volgorde.",
   "catalogSources.refusal.archived": "Deze catalogusbron is gearchiveerd.",
   "catalogSources.refusal.bodyTooLarge":
     "De lijst is groter dan een synchronisatie mag lezen (64 MiB voor een geüpload bestand).",
@@ -17110,6 +17120,14 @@ const nl: LocaleDictionary = {
     "Voer een naam in voor de catalogusbron.",
   "catalogSources.refusal.nameTaken":
     "Een andere catalogusbron heeft deze naam al.",
+  "catalogSources.refusal.accountAuthRefused":
+    "De aanbieder heeft de inloggegevens van dit account geweigerd.",
+  "catalogSources.refusal.accountProviderLimit":
+    "De aanbieder heeft de verbindingen van dit account beperkt.",
+  "catalogSources.refusal.accountExpired":
+    "Het account is verlopen tijdens het downloaden.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Geen ingeschakeld account heeft een opgeslagen adres dat nog geldig is.",
   "catalogSources.refusal.notFound": "Deze catalogusbron bestaat niet meer.",
   "catalogSources.refusal.notM3u": "De inhoud is geen M3U-afspeellijst.",
   "catalogSources.refusal.offerKeyInvalid":

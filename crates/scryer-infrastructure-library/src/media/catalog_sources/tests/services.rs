@@ -16,6 +16,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::catalog_sources::accounts::{
+    AccountAddress, AccountEdit, AccountExpiration, AccountInput, AccountKind, ExpirationOrigin,
+};
 use scryer_application::catalog_sources::comparison_ports::{
     BatchWriteOutcome, CatalogComparisonReadRepository, CatalogComparisonRepository,
     CatalogDecisionRepository, ClearOutcome, ComparisonBatch, ComparisonBatchWrite, ComparisonPage,
@@ -369,9 +372,32 @@ impl CatalogSourceRepository for RecordingStore {
         self.inner.edit_source(edit, now).await
     }
 
+    async fn source_accounts(
+        &self,
+        source_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::catalog_sources::accounts::CatalogSourceAccount>> {
+        self.inner.source_accounts(source_ids).await
+    }
+
+    async fn write_source_accounts(
+        &self,
+        source: &CatalogSource,
+        accounts: Vec<scryer_application::catalog_sources::accounts::CatalogSourceAccount>,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        self.inner
+            .write_source_accounts(source, accounts, now)
+            .await
+    }
+
     async fn get_source(&self, id: &str) -> AppResult<Option<CatalogSource>> {
         self.note("get_source");
         self.inner.get_source(id).await
+    }
+
+    async fn unarchived_source_revision(&self, id: &str) -> AppResult<Option<i64>> {
+        self.note("unarchived_source_revision");
+        self.inner.unarchived_source_revision(id).await
     }
 
     async fn configure_source_acquisition(
@@ -922,6 +948,16 @@ on_both_engines!(
     sources_refuse_without_a_key_and_past_the_limit,
     sources_tell_an_unreadable_url_from_a_missing_key,
     sync_activates_then_replaces,
+    migrated_account_still_fetches_with_the_original_ciphertext,
+    sync_skips_expired_accounts_and_tries_the_next_after_auth_refusal,
+    sync_tries_the_next_account_after_an_unreadable_or_useless_playlist,
+    sync_does_not_contact_an_account_disabled_during_the_first_read,
+    account_edits_preserve_provider_expiration_and_refuse_a_stale_write,
+    replacing_an_account_address_clears_only_provider_expiration,
+    legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed,
+    sync_pauses_when_all_accounts_are_expired,
+    source_accounts_accept_fifty_and_refuse_a_fifty_first,
+    transfer_uses_the_next_account_at_the_expiration_boundary,
     sync_failures_carry_their_code,
     sync_of_an_upload_runs_end_to_end,
     uploads_are_refused_by_origin_and_size_before_a_claim,
@@ -2350,8 +2386,9 @@ async fn secrets_never_leave(harness: &Harness) {
         let OfferDownloadAdmission::Created(download_id) = admission else {
             panic!("expected an acquisition reservation, got {admission:?}");
         };
+        let settings = store.catalog_transfer_settings(&source.id).await.unwrap();
         let ticket = store
-            .offer_transfer_ticket(download_id)
+            .offer_transfer_ticket(download_id, &settings.accounts[0].id, later(0))
             .await
             .unwrap()
             .unwrap();
@@ -2368,6 +2405,8 @@ async fn secrets_never_leave(harness: &Harness) {
         let url = resolver
             .resolve(OfferUrlRequest {
                 source_id: ticket.source_id,
+                account_id: ticket.account_id,
+                account_expires_at: ticket.account_expires_at,
                 revision: ticket.revision,
                 encrypted_playlist: ticket.encrypted_playlist,
                 requested_key: ticket.offer_key,
@@ -2850,4 +2889,631 @@ async fn cancellation_interrupts_due_sync_without_failing_or_postponing_source(h
         Some(area.clock.now() + chrono::Duration::seconds(900)),
         "first real failure after interruption must use consecutive=0 (900s) backoff"
     );
+}
+
+fn fixture_account(label: &str, url: &str, expires_at: Option<DateTime<Utc>>) -> AccountInput {
+    AccountInput {
+        label: label.to_owned(),
+        kind: AccountKind::M3uUrl,
+        address: Some(AccountAddress::M3uUrl(url.to_owned())),
+        expires_at,
+        connections: 1,
+        enabled: true,
+    }
+}
+
+async fn source_with_accounts(area: &Area, accounts: Vec<AccountInput>) -> CatalogSource {
+    area.runtime
+        .sources
+        .create(
+            NewSourceInput {
+                name: "Synthetic provider".to_owned(),
+                origin: NewSourceOrigin::Accounts(accounts),
+                sync_interval_seconds: None,
+                enabled: true,
+            },
+            None,
+        )
+        .await
+        .unwrap()
+}
+
+async fn migrated_account_still_fetches_with_the_original_ciphertext(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let raw = "https://example.com/get.php?username=fixture-user&password=fixture-pass";
+    let source = source_with_accounts(&area, vec![fixture_account("Fixture", raw, None)]).await;
+    // Restore the shape of a pre-0026 source, then run the migration's
+    // data statement over its original encryption envelope.
+    harness
+        .exec(
+            "DELETE FROM ps_catalog_source_accounts WHERE source_id = {}",
+            vec![SqlArg::Text(source.id.clone())],
+        )
+        .await;
+    let migration = if harness.postgres_engine() {
+        include_str!(
+            "../../../../../scryer/src/db/primescryer/postgres/0026_catalog_source_accounts.sql"
+        )
+    } else {
+        include_str!(
+            "../../../../../scryer/src/db/primescryer/sqlite/0026_catalog_source_accounts.sql"
+        )
+    };
+    let insert = migration.find("INSERT INTO").unwrap();
+    harness.exec(&migration[insert..], vec![]).await;
+    let accounts = area
+        .runtime
+        .sources
+        .accounts(std::slice::from_ref(&source.id))
+        .await
+        .unwrap();
+    assert_eq!(accounts[0].id, format!("legacy:{}", source.id));
+    assert_eq!(
+        accounts[0].url.as_ref().map(EncryptedSourceUrl::stored),
+        source.url_encrypted.as_deref()
+    );
+    let outcome = bounded(
+        "migrated account sync",
+        area.sync(&source.id, films("Fixture", 2), false),
+    )
+    .await;
+    assert_eq!(activated(&outcome), (1, 2));
+    assert_eq!(area.fetcher.opened_urls(), [raw]);
+}
+
+async fn sync_skips_expired_accounts_and_tries_the_next_after_auth_refusal(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let at_expiration = area.clock.now();
+    let rejected = "https://example.com/rejected.m3u";
+    let working = "https://example.com/working.m3u";
+    let mut disabled = fixture_account("Disabled", "https://example.com/disabled.m3u", None);
+    disabled.enabled = false;
+    let source = source_with_accounts(
+        &area,
+        vec![
+            disabled,
+            fixture_account(
+                "Expired",
+                "https://example.com/expired.m3u",
+                Some(at_expiration),
+            ),
+            fixture_account("Rejected", rejected, None),
+            fixture_account("Working", working, None),
+        ],
+    )
+    .await;
+    area.fetcher.push(Reply::Refuse(
+        CatalogRefusal::new(refusal::FETCH_FAILED).with_status(401),
+    ));
+    let outcome = bounded(
+        "account failover",
+        area.sync(&source.id, films("Fixture", 2), false),
+    )
+    .await;
+    assert_eq!(activated(&outcome), (1, 2));
+    assert_eq!(area.fetcher.opened_urls(), [rejected, working]);
+}
+
+async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let first = "https://example.com/first.m3u";
+    let second = "https://example.com/second.m3u";
+    let third = "https://example.com/third.m3u";
+    let last = "https://example.com/last.m3u";
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("First", first, None),
+            fixture_account("Second", second, None),
+            fixture_account("Third", third, None),
+            fixture_account("Last", last, None),
+        ],
+    )
+    .await;
+    let mut accounts = harness
+        .store
+        .source_accounts(std::slice::from_ref(&source.id))
+        .await
+        .unwrap();
+    accounts[1].url = Some(
+        EncryptedSourceUrl::parse("enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==".into())
+            .unwrap(),
+    );
+    assert!(matches!(
+        harness
+            .store
+            .write_source_accounts(&source, accounts, area.clock.now())
+            .await
+            .unwrap(),
+        SourceWriteOutcome::Written(_)
+    ));
+
+    area.fetcher.push(Reply::Body(chunked(b"#EXTM3U\n", 4096)));
+    area.fetcher
+        .push(Reply::Body(chunked(b"<html>Sign in</html>\n", 4096)));
+    let outcome = bounded(
+        "playlist failover",
+        area.sync(&source.id, films("Fixture", 4), false),
+    )
+    .await;
+    assert_eq!(activated(&outcome), (1, 4));
+    assert_eq!(area.fetcher.opened_urls(), [first, third, last]);
+    assert_eq!(
+        area.store
+            .writes()
+            .iter()
+            .filter(|&&call| call == "write_offer_batch")
+            .count(),
+        1
+    );
+
+    area.fetcher
+        .push(Reply::Body(chunked(b"<html>Sign in</html>\n", 4096)));
+    area.fetcher.push(Reply::Refuse(
+        CatalogRefusal::new(refusal::FETCH_FAILED).with_status(403),
+    ));
+    let outcome = bounded(
+        "all accounts fail",
+        area.sync(&source.id, b"#EXTM3U\n".to_vec(), false),
+    )
+    .await;
+    assert_eq!(failed(&outcome), refusal::NOT_M3U);
+    assert_eq!(&area.fetcher.opened_urls()[3..], [first, third, last]);
+    assert_eq!(
+        area.store
+            .active_entries_accepted(&source.id)
+            .await
+            .unwrap(),
+        Some(4)
+    );
+
+    area.store.clear();
+    let outcome = bounded(
+        "mass withdrawal",
+        area.sync(&source.id, films("Fixture", 1), false),
+    )
+    .await;
+    assert_eq!(failed(&outcome), refusal::MASS_WITHDRAWAL);
+    assert_eq!(&area.fetcher.opened_urls()[6..], [first]);
+    assert!(!area.store.calls().contains(&"unarchived_source_revision"));
+    assert_eq!(
+        area.store
+            .active_entries_accepted(&source.id)
+            .await
+            .unwrap(),
+        Some(4)
+    );
+}
+
+async fn sync_does_not_contact_an_account_disabled_during_the_first_read(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let first = "https://example.com/first.m3u";
+    let second = "https://example.com/second.m3u";
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("First", first, None),
+            fixture_account("Second", second, None),
+        ],
+    )
+    .await;
+    let accounts = harness
+        .store
+        .source_accounts(std::slice::from_ref(&source.id))
+        .await
+        .unwrap();
+    let release = Arc::new(tokio::sync::Notify::new());
+    area.fetcher
+        .push(Reply::Held(chunked(b"#EXTM3U\n", 4_096), release.clone()));
+    area.fetcher
+        .push(Reply::Body(chunked(&films("Fixture", 2), 4_096)));
+    let started = bounded(
+        "claim the snapshot",
+        area.runtime
+            .sync
+            .start(&source.id, SyncTrigger::Manual, SyncInput::fetch(false)),
+    )
+    .await
+    .unwrap();
+    let SyncStart::Started(started) = started else {
+        panic!("expected a started sync");
+    };
+    bounded("the first playlist opens", area.fetcher.opened.notified()).await;
+    bounded(
+        "disable the second account",
+        area.runtime.sources.edit_accounts(
+            &source.id,
+            AccountEdit::Update(
+                accounts[1].id.clone(),
+                AccountInput {
+                    label: accounts[1].label.clone(),
+                    kind: accounts[1].kind,
+                    address: None,
+                    expires_at: None,
+                    enabled: false,
+                    connections: accounts[1].connections,
+                },
+            ),
+        ),
+    )
+    .await
+    .unwrap();
+    release.notify_one();
+
+    let outcome = bounded("the superseded sync completes", started.outcome())
+        .await
+        .unwrap();
+    assert_eq!(area.fetcher.opened_urls(), [first]);
+    assert_eq!(failed(&outcome), refusal::SYNC_SUPERSEDED);
+    assert!(!area.store.writes().contains(&"write_offer_batch"));
+}
+
+async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = source_with_accounts(
+        &area,
+        vec![fixture_account(
+            "Original",
+            "https://example.com/list.m3u",
+            None,
+        )],
+    )
+    .await;
+    let mut accounts = harness
+        .store
+        .source_accounts(std::slice::from_ref(&source.id))
+        .await
+        .unwrap();
+    let expires_at = later(120);
+    let expiration = Some(AccountExpiration {
+        at: expires_at,
+        origin: ExpirationOrigin::Provider,
+    });
+    accounts[0].expiration = expiration;
+    let SourceWriteOutcome::Written(current) = harness
+        .store
+        .write_source_accounts(&source, accounts.clone(), area.clock.now())
+        .await
+        .unwrap()
+    else {
+        panic!("expected the first write to win");
+    };
+    let mut stale = accounts.clone();
+    stale[0].label = "Stale label".into();
+    assert!(matches!(
+        harness
+            .store
+            .write_source_accounts(&source, stale, area.clock.now())
+            .await
+            .unwrap(),
+        SourceWriteOutcome::Stale
+    ));
+    assert_eq!(
+        harness
+            .store
+            .source_accounts(std::slice::from_ref(&source.id))
+            .await
+            .unwrap(),
+        accounts
+    );
+    let original = &accounts[0];
+    for expires_at in [None, Some(Some(expires_at))] {
+        area.runtime
+            .sources
+            .edit_accounts(
+                &current.id,
+                AccountEdit::Update(
+                    original.id.clone(),
+                    AccountInput {
+                        label: "Renamed".into(),
+                        kind: original.kind,
+                        address: None,
+                        expires_at,
+                        enabled: false,
+                        connections: 2,
+                    },
+                ),
+            )
+            .await
+            .unwrap();
+        let edited = harness
+            .store
+            .source_accounts(std::slice::from_ref(&source.id))
+            .await
+            .unwrap();
+        assert_eq!(edited[0].label, "Renamed");
+        assert_eq!(edited[0].expiration, expiration);
+        assert_eq!(edited[0].url, original.url);
+        assert!(!edited[0].enabled);
+    }
+}
+
+async fn replacing_an_account_address_clears_only_provider_expiration(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let expires_at = later(120);
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("Provider", "https://example.com/provider.m3u", None),
+            fixture_account("Manual", "https://example.com/manual.m3u", Some(expires_at)),
+        ],
+    )
+    .await;
+    let ids = std::slice::from_ref(&source.id);
+    let mut accounts = harness.store.source_accounts(ids).await.unwrap();
+    accounts[0].expiration = Some(AccountExpiration {
+        at: expires_at,
+        origin: ExpirationOrigin::Provider,
+    });
+    assert!(matches!(
+        harness
+            .store
+            .write_source_accounts(&source, accounts.clone(), area.clock.now())
+            .await
+            .unwrap(),
+        SourceWriteOutcome::Written(_)
+    ));
+
+    for account in &accounts {
+        bounded(
+            "replace the account address",
+            area.runtime.sources.edit_accounts(
+                &source.id,
+                AccountEdit::Update(
+                    account.id.clone(),
+                    AccountInput {
+                        label: account.label.clone(),
+                        kind: account.kind,
+                        address: Some(AccountAddress::M3uUrl(
+                            "https://example.com/replacement.m3u".into(),
+                        )),
+                        expires_at: None,
+                        enabled: account.enabled,
+                        connections: account.connections,
+                    },
+                ),
+            ),
+        )
+        .await
+        .unwrap();
+    }
+
+    let edited = harness.store.source_accounts(ids).await.unwrap();
+    assert_eq!(edited[0].expiration, None);
+    assert_eq!(
+        edited[1].expiration,
+        Some(AccountExpiration {
+            at: expires_at,
+            origin: ExpirationOrigin::Manual,
+        })
+    );
+}
+
+async fn legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed(
+    harness: &Harness,
+) {
+    let area = Area::new(harness).recovered().await;
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("First", "https://example.com/first.m3u", None),
+            fixture_account("Second", "https://example.com/second.m3u", None),
+        ],
+    )
+    .await;
+    let ids = std::slice::from_ref(&source.id);
+    let original = harness.store.source_accounts(ids).await.unwrap();
+    let replacement = "https://example.com/replacement.m3u";
+    let changed = area
+        .runtime
+        .sources
+        .edit(EditSourceInput {
+            id: source.id.clone(),
+            name: source.name.as_str().into(),
+            url: SourceUrlInput::Replace(replacement.into()),
+            sync_interval_seconds: 7200,
+            enabled: true,
+        })
+        .await
+        .unwrap();
+    let accounts = harness.store.source_accounts(ids).await.unwrap();
+    assert_eq!(accounts.len(), 2);
+    assert_eq!(accounts[0].id, original[0].id);
+    assert_ne!(accounts[0].url, original[0].url);
+    assert_eq!(
+        accounts[0].url.as_ref().map(EncryptedSourceUrl::stored),
+        changed.url_encrypted.as_deref()
+    );
+    assert_eq!(accounts[1], original[1]);
+    let outcome = bounded(
+        "legacy URL sync",
+        area.sync(&source.id, films("Fixture", 2), false),
+    )
+    .await;
+    assert_eq!(activated(&outcome), (1, 2));
+    assert_eq!(area.fetcher.opened_urls(), [replacement]);
+
+    for account in accounts {
+        let changed = area
+            .runtime
+            .sources
+            .edit_accounts(&source.id, AccountEdit::Remove(account.id))
+            .await
+            .unwrap();
+        if account.position == 1 {
+            assert!(changed.url_encrypted.is_none());
+        }
+    }
+    assert!(harness.store.source_accounts(ids).await.unwrap().is_empty());
+}
+
+async fn sync_pauses_when_all_accounts_are_expired(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("Expired", "https://example.com/expired.m3u", Some(later(1))),
+            fixture_account(
+                "Expired at the boundary",
+                "https://example.com/limit.m3u",
+                Some(area.clock.now()),
+            ),
+        ],
+    )
+    .await;
+    let outcome = bounded(
+        "sync with expired accounts",
+        area.runtime
+            .sync
+            .run(&source.id, SyncTrigger::Schedule, SyncInput::scheduled()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(failed(&outcome), refusal::NO_ELIGIBLE_ACCOUNT);
+    assert!(area.fetcher.opened_urls().is_empty());
+    assert!(
+        area.store
+            .sources_due(area.clock.now(), 5)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    area.runtime
+        .sources
+        .edit_accounts(
+            &source.id,
+            AccountEdit::Add(fixture_account(
+                "Renewed",
+                "https://example.com/renewed.m3u",
+                None,
+            )),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        area.store.sources_due(area.clock.now(), 5).await.unwrap(),
+        [source.id]
+    );
+}
+
+async fn source_accounts_accept_fifty_and_refuse_a_fifty_first(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let accounts = (1..=50)
+        .map(|number| {
+            fixture_account(
+                &format!("Fixture {number}"),
+                "https://example.com/fixture.m3u",
+                None,
+            )
+        })
+        .collect();
+    let source = source_with_accounts(&area, accounts).await;
+    let error = area
+        .runtime
+        .sources
+        .edit_accounts(
+            &source.id,
+            AccountEdit::Add(fixture_account(
+                "Extra",
+                "https://example.com/extra.m3u",
+                None,
+            )),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(reason(&error), Some(refusal::ACCOUNT_LIMIT_REACHED));
+    let accounts = area.runtime.sources.accounts(&[source.id]).await.unwrap();
+    assert_eq!(accounts.len(), 50);
+    assert_eq!(accounts[49].position, 49);
+}
+
+async fn transfer_uses_the_next_account_at_the_expiration_boundary(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let expires_at = later(120);
+    let mut disabled = fixture_account("Disabled", "https://example.com/disabled.m3u", None);
+    disabled.enabled = false;
+    let source = source_with_accounts(
+        &area,
+        vec![
+            disabled,
+            fixture_account("First", "https://example.com/first.m3u", Some(expires_at)),
+            fixture_account("Second", "https://example.com/second.m3u", None),
+        ],
+    )
+    .await;
+    let accounts = area
+        .runtime
+        .sources
+        .accounts(std::slice::from_ref(&source.id))
+        .await
+        .unwrap();
+    bounded(
+        "initial sync",
+        area.sync(&source.id, films("Fixture", 2), false),
+    )
+    .await;
+    area.runtime
+        .sources
+        .configure_acquisition(&source.id, true, 1)
+        .await
+        .unwrap();
+    let offer = area
+        .store
+        .active_offer_page(OfferPageRequest {
+            source_id: source.id.clone(),
+            after: None,
+            title_prefix: None,
+            limit: Some(1),
+        })
+        .await
+        .unwrap()
+        .offers
+        .pop()
+        .unwrap();
+    let target = OfferDownloadTarget::new("synthetic-target".into(), Vec::new()).unwrap();
+    let reservation = OfferDownloadReservation::new(offer, target).unwrap();
+    let admission = harness
+        .store
+        .reserve_offer_download(reservation, area.clock.now())
+        .await
+        .unwrap();
+    let OfferDownloadAdmission::Created(id) = admission else {
+        panic!("expected a reservation, got {admission:?}");
+    };
+
+    let first = harness
+        .store
+        .offer_transfer_ticket(id, &accounts[1].id, later(119))
+        .await
+        .unwrap()
+        .unwrap();
+    let refusal = harness
+        .store
+        .offer_transfer_ticket(id, &accounts[1].id, expires_at)
+        .await;
+    assert!(
+        matches!(refusal, Err(error) if error.validation_reason() == Some(refusal::ACCOUNT_EXPIRED))
+    );
+    let second = harness
+        .store
+        .offer_transfer_ticket(id, &accounts[2].id, expires_at)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(first.account_id, accounts[1].id);
+    assert_eq!(second.account_id, accounts[2].id);
+    assert_eq!(first.account_expires_at, Some(expires_at));
+    assert_eq!(second.account_expires_at, None);
+    assert_eq!(first.revision, accounts[1].url_revision);
+    assert_eq!(second.revision, accounts[2].url_revision);
+    let settings = harness
+        .store
+        .catalog_transfer_settings(&source.id)
+        .await
+        .unwrap();
+    assert_eq!(settings.connection_limit, 1);
+    assert_eq!(settings.accounts.len(), 2);
+    assert_eq!(settings.accounts[0].id, first.account_id);
+    assert_eq!(settings.accounts[1].id, second.account_id);
 }

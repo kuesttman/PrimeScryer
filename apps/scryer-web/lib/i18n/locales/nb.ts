@@ -16974,6 +16974,16 @@ const nb: LocaleDictionary = {
     "Bildeverten leverer ikke lenger dette bildet. Velg et annet.",
   "titleArtwork.refusal.fetchFailed":
     "Bildet kunne ikke hentes akkurat nå. Ingenting ble endret; prøv igjen om litt.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Tillat 1 til 50 tilkoblinger per konto.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Kontroller kontonavnet, adressen og påloggingsopplysningene.",
+  "catalogSources.refusal.accountLimitReached":
+    "En kilde kan ha opptil 50 kontoer.",
+  "catalogSources.refusal.accountNotFound":
+    "Denne kontoen tilhører ikke kilden.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Oppgi hver konto nøyaktig én gang i ønsket rekkefølge.",
   "catalogSources.refusal.archived": "Denne katalogkilden er arkivert.",
   "catalogSources.refusal.bodyTooLarge":
     "Listen overskrider grensen for én synkronisering (64 MiB for en opplastet fil).",
@@ -17051,6 +17061,13 @@ const nb: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Skriv inn et navn for katalogkilden.",
   "catalogSources.refusal.nameTaken":
     "En annen katalogkilde har allerede dette navnet.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Leverandøren avviste påloggingsopplysningene for denne kontoen.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Leverandøren begrenset tilkoblingene for denne kontoen.",
+  "catalogSources.refusal.accountExpired": "Kontoen utløp under nedlastingen.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Ingen aktiverte kontoer har en lagret adresse som fortsatt er gyldig.",
   "catalogSources.refusal.notFound": "Denne katalogkilden finnes ikke lenger.",
   "catalogSources.refusal.notM3u": "Innholdet er ikke en M3U-spilleliste.",
   "catalogSources.refusal.offerKeyInvalid": "Oppføringsnøkkelen er ugyldig.",

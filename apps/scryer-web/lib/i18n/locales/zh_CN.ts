@@ -15262,6 +15262,13 @@ const zh_CN: LocaleDictionary = {
     "图片服务器已不再提供此图片。请选择其他图片。",
   "titleArtwork.refusal.fetchFailed":
     "暂时无法获取此图片。未做任何更改，请稍后重试。",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "每个账号可允许 1 至 50 个连接。",
+  "catalogSources.refusal.accountInputInvalid": "请检查账号标签、地址和凭据。",
+  "catalogSources.refusal.accountLimitReached": "每个来源最多可有 50 个账号。",
+  "catalogSources.refusal.accountNotFound": "此账号不属于该来源。",
+  "catalogSources.refusal.accountOrderInvalid":
+    "请按所需顺序列出所有账号，每个账号仅列出一次。",
   "catalogSources.refusal.archived": "此目录源已归档。",
   "catalogSources.refusal.bodyTooLarge":
     "列表超过了同步可读取的大小（上传的文件最多 64 MiB）。",
@@ -15323,6 +15330,11 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.refusal.nameInvalid": "名称超过 120 个字符或包含控制字符。",
   "catalogSources.refusal.nameRequired": "请输入目录源的名称。",
   "catalogSources.refusal.nameTaken": "已有其他目录源使用此名称。",
+  "catalogSources.refusal.accountAuthRefused": "提供商拒绝了此账号的凭据。",
+  "catalogSources.refusal.accountProviderLimit": "提供商限制了此账号的连接。",
+  "catalogSources.refusal.accountExpired": "此账号在下载期间已过期。",
+  "catalogSources.refusal.noEligibleAccount":
+    "没有已启用的账号保存着尚未过期的地址。",
   "catalogSources.refusal.notFound": "此目录源已不存在。",
   "catalogSources.refusal.notM3u": "内容不是 M3U 播放列表。",
   "catalogSources.refusal.offerKeyInvalid": "条目键无效。",

@@ -17329,6 +17329,16 @@ const el: LocaleDictionary = {
     "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
   "titleArtwork.refusal.fetchFailed":
     "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Επιτρέψτε 1 έως 50 συνδέσεις ανά λογαριασμό.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Ελέγξτε την ετικέτα, τη διεύθυνση και τα διαπιστευτήρια του λογαριασμού.",
+  "catalogSources.refusal.accountLimitReached":
+    "Μια πηγή μπορεί να έχει έως 50 λογαριασμούς.",
+  "catalogSources.refusal.accountNotFound":
+    "Αυτός ο λογαριασμός δεν ανήκει στην πηγή.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Καταχωρίστε κάθε λογαριασμό ακριβώς μία φορά με την επιθυμητή σειρά.",
   "catalogSources.refusal.archived":
     "Αυτή η πηγή καταλόγου έχει αρχειοθετηθεί.",
   "catalogSources.refusal.bodyTooLarge":
@@ -17409,6 +17419,13 @@ const el: LocaleDictionary = {
     "Εισαγάγετε όνομα για την πηγή καταλόγου.",
   "catalogSources.refusal.nameTaken":
     "Μια άλλη πηγή καταλόγου έχει ήδη αυτό το όνομα.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Ο πάροχος απέρριψε τα διαπιστευτήρια αυτού του λογαριασμού.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Ο πάροχος περιόρισε τις συνδέσεις αυτού του λογαριασμού.",
+  "catalogSources.refusal.accountExpired": "Ο λογαριασμός έληξε κατά τη λήψη.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Κανένας ενεργοποιημένος λογαριασμός δεν έχει αποθηκευμένη διεύθυνση που να ισχύει ακόμη.",
   "catalogSources.refusal.notFound": "Αυτή η πηγή καταλόγου δεν υπάρχει πλέον.",
   "catalogSources.refusal.notM3u":
     "Το περιεχόμενο δεν είναι λίστα αναπαραγωγής M3U.",

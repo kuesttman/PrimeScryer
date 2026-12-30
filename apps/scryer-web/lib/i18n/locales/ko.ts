@@ -16538,6 +16538,16 @@ const ko: LocaleDictionary = {
     "이미지 호스트가 더 이상 이 아트워크를 제공하지 않습니다. 다른 것을 선택하세요.",
   "titleArtwork.refusal.fetchFailed":
     "지금은 이 아트워크를 가져올 수 없습니다. 변경된 내용은 없습니다. 잠시 후 다시 시도하세요.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "계정당 연결을 1개에서 50개까지 허용하세요.",
+  "catalogSources.refusal.accountInputInvalid":
+    "계정의 이름, 주소 및 인증 정보를 확인하세요.",
+  "catalogSources.refusal.accountLimitReached":
+    "소스에는 계정을 최대 50개까지 추가할 수 있습니다.",
+  "catalogSources.refusal.accountNotFound":
+    "이 계정은 해당 소스에 속하지 않습니다.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "원하는 순서대로 각 계정을 한 번씩 지정하세요.",
   "catalogSources.refusal.archived": "이 카탈로그 소스는 보관되어 있습니다.",
   "catalogSources.refusal.bodyTooLarge":
     "목록이 동기화에서 읽을 수 있는 크기보다 큽니다(업로드한 파일은 64MiB까지).",
@@ -16613,6 +16623,14 @@ const ko: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "카탈로그 소스 이름을 입력하세요.",
   "catalogSources.refusal.nameTaken":
     "다른 카탈로그 소스가 이미 이 이름을 사용합니다.",
+  "catalogSources.refusal.accountAuthRefused":
+    "공급자가 이 계정의 인증 정보를 거부했습니다.",
+  "catalogSources.refusal.accountProviderLimit":
+    "공급자가 이 계정의 연결을 제한했습니다.",
+  "catalogSources.refusal.accountExpired":
+    "다운로드 중에 계정이 만료되었습니다.",
+  "catalogSources.refusal.noEligibleAccount":
+    "활성화된 계정 중 유효한 주소가 저장된 계정이 없습니다.",
   "catalogSources.refusal.notFound":
     "이 카탈로그 소스는 더 이상 존재하지 않습니다.",
   "catalogSources.refusal.notM3u": "내용이 M3U 재생 목록이 아닙니다.",

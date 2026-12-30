@@ -3,6 +3,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::catalog_sources::accounts::CatalogSourceAccount;
 use scryer_application::catalog_sources::domain::{MAX_SOURCES, check_id};
 use scryer_application::catalog_sources::ports::{
     CatalogSourceEdit, CatalogSourceRepository, MAX_DUE_SOURCES, NewCatalogSource, SourceUrlChange,
@@ -11,6 +12,10 @@ use scryer_application::catalog_sources::ports::{
 use scryer_application::catalog_sources::{CatalogRefusal, CatalogSource, SourceOrigin, refusal};
 use scryer_application::{AppError, AppResult};
 
+use super::accounts::{
+    read_accounts, remove_other_accounts, replace_first_address, store_accounts,
+    validate_account_set,
+};
 use super::{
     CatalogSourceStore, SOURCE_COLUMNS, UniqueSite, execute_unique, is_postgres_tx, lock_source,
     narrow_int, opt_time_arg, source_from_row, source_in_tx, time_arg,
@@ -82,8 +87,12 @@ impl CatalogSourceRepository for CatalogSourceStore {
             ("id", Some(source.id.as_str())),
             ("created_by_user_id", source.created_by_user_id.as_deref()),
         ])?;
-        // Invariant 7: a URL source has an encrypted URL.
-        if source.origin == SourceOrigin::Url && source.url.is_none() {
+        validate_account_set(&source.id, source.origin, &source.accounts)?;
+        let first_url = source
+            .accounts
+            .first()
+            .and_then(|account| account.url.as_ref());
+        if source.origin == SourceOrigin::Url && first_url.is_none() {
             return Err(CatalogRefusal::new(refusal::URL_REQUIRED).into_app_error());
         }
         let postgres = self.postgres();
@@ -99,7 +108,7 @@ impl CatalogSourceRepository for CatalogSourceStore {
             SqlArg::Text(source.name.as_str().to_owned()),
             SqlArg::Text(source.adapter.as_str().to_owned()),
             SqlArg::Text(source.origin.as_str().to_owned()),
-            SqlArg::OptText(source.url.as_ref().map(|url| url.stored().to_owned())),
+            SqlArg::OptText(first_url.map(|url| url.stored().to_owned())),
             SqlArg::I64(i64::from(source.enabled)),
             SqlArg::Text(source.network_policy.as_str().to_owned()),
             SqlArg::I64(source.sync_interval.seconds()),
@@ -109,15 +118,18 @@ impl CatalogSourceRepository for CatalogSourceStore {
             time_arg(postgres, now),
         ];
         let id = source.id;
+        let accounts = source.accounts;
         SqlRuntime::run_in_transaction(&self.datastore, "create_catalog_source", move |tx| {
             let args = args.clone();
             let id = id.clone();
+            let accounts = accounts.clone();
             Box::pin(async move {
                 let inserted =
                     SqlRuntime::fetch_optional(SqlExec::Tx(tx), INSERT_SOURCE_SQL, &args).await?;
                 if inserted.is_none() {
                     return Err(name_taken());
                 }
+                store_accounts(tx, &accounts, false).await?;
                 source_in_tx(tx, &id).await?.ok_or_else(source_missing)
             })
         })
@@ -136,7 +148,7 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 let Some(row) = lock_source(
                     tx,
                     &edit.id,
-                    "archived_at, enabled, network_policy, next_sync_at, url_revision",
+                    "archived_at, enabled, network_policy, next_sync_at, url_revision, origin",
                 )
                 .await?
                 else {
@@ -187,6 +199,14 @@ impl CatalogSourceRepository for CatalogSourceStore {
                         true,
                     ),
                 };
+                if let SourceUrlChange::Replace(url) = &edit.url {
+                    if row.text("origin")? != SourceOrigin::Url.as_str() {
+                        return Err(
+                            CatalogRefusal::new(refusal::UPLOAD_HAS_NO_URL).into_app_error()
+                        );
+                    }
+                    replace_first_address(tx, &edit.id, edit.name.as_str(), url, now).await?;
+                }
                 let bump = i64::from(url_changed || policy_changed);
                 let mut args = vec![SqlArg::Text(edit.name.as_str().to_owned())];
                 args.extend(url_arg);
@@ -216,6 +236,63 @@ impl CatalogSourceRepository for CatalogSourceStore {
         .await
     }
 
+    async fn source_accounts(&self, source_ids: &[String]) -> AppResult<Vec<CatalogSourceAccount>> {
+        read_accounts(self.datastore.read_exec(), source_ids).await
+    }
+
+    async fn write_source_accounts(
+        &self,
+        source: &CatalogSource,
+        accounts: Vec<CatalogSourceAccount>,
+        now: DateTime<Utc>,
+    ) -> AppResult<SourceWriteOutcome> {
+        validate_account_set(&source.id, source.origin, &accounts)?;
+        let source_id = source.id.clone();
+        let expected_revision = source.url_revision;
+        let expected_name = source.name.as_str().to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "write_catalog_source_accounts", move |tx| {
+            let source_id = source_id.clone();
+            let expected_name = expected_name.clone();
+            let accounts = accounts.clone();
+            Box::pin(async move {
+                let Some(row) = lock_source(tx, &source_id, "archived_at, name, origin, url_revision").await?
+                else {
+                    return Ok(SourceWriteOutcome::NotFound);
+                };
+                if row.opt_timestamp("archived_at")?.is_some() {
+                    return Ok(SourceWriteOutcome::Archived);
+                }
+                if row.text("origin")? != SourceOrigin::Url.as_str() {
+                    return Err(CatalogRefusal::new(refusal::UPLOAD_HAS_NO_URL).into_app_error());
+                }
+                if row.i64("url_revision")? != expected_revision || row.text("name")? != expected_name {
+                    return Ok(SourceWriteOutcome::Stale);
+                }
+                remove_other_accounts(tx, &source_id, &accounts).await?;
+                store_accounts(tx, &accounts, true).await?;
+                let first_url = accounts.first().and_then(|account| account.url.as_ref());
+                let wake = accounts.iter().any(|account| account.eligible_at(now)).then_some(now);
+                let postgres = is_postgres_tx(tx);
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE ps_catalog_sources SET url_encrypted = {}, url_revision = url_revision + 1,
+                        updated_at = {},
+                        next_sync_at = CASE WHEN enabled = 1 THEN COALESCE(next_sync_at, {}) END
+                     WHERE id = {}",
+                    &[
+                        SqlArg::OptText(first_url.map(|url| url.stored().to_owned())),
+                        time_arg(postgres, now),
+                        opt_time_arg(postgres, wake),
+                        SqlArg::Text(source_id.clone()),
+                    ],
+                ).await?;
+                let source = source_in_tx(tx, &source_id).await?.ok_or_else(source_missing)?;
+                Ok(SourceWriteOutcome::Written(Box::new(source)))
+            })
+        })
+        .await
+    }
+
     async fn get_source(&self, id: &str) -> AppResult<Option<CatalogSource>> {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -224,6 +301,16 @@ impl CatalogSourceRepository for CatalogSourceStore {
         )
         .await?;
         row.as_ref().map(source_from_row).transpose()
+    }
+
+    async fn unarchived_source_revision(&self, id: &str) -> AppResult<Option<i64>> {
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT url_revision FROM ps_catalog_sources WHERE id = {} AND archived_at IS NULL",
+            &[SqlArg::Text(id.to_owned())],
+        )
+        .await?;
+        row.as_ref().map(|row| row.i64("url_revision")).transpose()
     }
 
     async fn configure_source_acquisition(

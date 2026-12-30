@@ -1010,9 +1010,9 @@ impl CatalogSource {
         check_optional_reason("last_sync_reason", self.last_sync_reason)?;
         check_optional_id("archived_by_user_id", self.archived_by_user_id.as_deref())?;
         check_optional_id("created_by_user_id", self.created_by_user_id.as_deref())?;
-        if self.origin == SourceOrigin::Url && self.url_encrypted.is_none() {
+        if self.origin == SourceOrigin::Upload && self.url_encrypted.is_some() {
             return Err(DomainViolation::Invariant {
-                rule: "url_origin_requires_url",
+                rule: "upload_origin_has_no_url",
             });
         }
         if self.archived_at.is_some() && (self.enabled || self.next_sync_at.is_some()) {

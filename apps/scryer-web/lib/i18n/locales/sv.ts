@@ -16994,6 +16994,16 @@ const sv: LocaleDictionary = {
     "Bildvärden levererar inte längre den bilden. Välj en annan.",
   "titleArtwork.refusal.fetchFailed":
     "Det gick inte att hämta bilden just nu. Inget ändrades; försök igen om en stund.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Tillåt 1 till 50 anslutningar per konto.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Kontrollera kontots etikett, adress och inloggningsuppgifter.",
+  "catalogSources.refusal.accountLimitReached":
+    "En källa kan ha upp till 50 konton.",
+  "catalogSources.refusal.accountNotFound":
+    "Det här kontot tillhör inte källan.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Ange varje konto exakt en gång i önskad ordning.",
   "catalogSources.refusal.archived": "Den här katalogkällan är arkiverad.",
   "catalogSources.refusal.bodyTooLarge":
     "Listan överskrider gränsen för en synkronisering (64 MiB för en uppladdad fil).",
@@ -17070,6 +17080,14 @@ const sv: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Ange ett namn för katalogkällan.",
   "catalogSources.refusal.nameTaken":
     "En annan katalogkälla har redan det här namnet.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Leverantören avvisade inloggningsuppgifterna för det här kontot.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Leverantören begränsade anslutningarna för det här kontot.",
+  "catalogSources.refusal.accountExpired":
+    "Kontot upphörde att gälla under nedladdningen.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Inget aktiverat konto har en sparad adress som fortfarande är giltig.",
   "catalogSources.refusal.notFound": "Den här katalogkällan finns inte längre.",
   "catalogSources.refusal.notM3u": "Innehållet är inte en M3U-spellista.",
   "catalogSources.refusal.offerKeyInvalid": "Postens nyckel är ogiltig.",

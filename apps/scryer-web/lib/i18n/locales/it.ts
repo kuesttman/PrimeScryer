@@ -17179,6 +17179,16 @@ const it: LocaleDictionary = {
     "L'host delle immagini non fornisce più questa immagine. Scegline un'altra.",
   "titleArtwork.refusal.fetchFailed":
     "Impossibile recuperare l'immagine in questo momento. Non è stato modificato nulla; riprova tra poco.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Consenti da 1 a 50 connessioni per account.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Controlla l’etichetta, l’indirizzo e le credenziali dell’account.",
+  "catalogSources.refusal.accountLimitReached":
+    "Una fonte può avere fino a 50 account.",
+  "catalogSources.refusal.accountNotFound":
+    "Questo account non appartiene alla fonte.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Elenca ogni account una sola volta nell’ordine desiderato.",
   "catalogSources.refusal.archived": "Questa fonte del catalogo è archiviata.",
   "catalogSources.refusal.bodyTooLarge":
     "La lista è più grande di quanto una sincronizzazione possa leggere (64 MiB per un file caricato).",
@@ -17257,6 +17267,14 @@ const it: LocaleDictionary = {
     "Inserisci un nome per la fonte del catalogo.",
   "catalogSources.refusal.nameTaken":
     "Un’altra fonte del catalogo ha già questo nome.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Il fornitore ha rifiutato le credenziali di questo account.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Il fornitore ha limitato le connessioni di questo account.",
+  "catalogSources.refusal.accountExpired":
+    "L’account è scaduto durante il download.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Nessun account abilitato ha un indirizzo salvato ancora valido.",
   "catalogSources.refusal.notFound":
     "Questa fonte del catalogo non esiste più.",
   "catalogSources.refusal.notM3u": "Il contenuto non è una playlist M3U.",

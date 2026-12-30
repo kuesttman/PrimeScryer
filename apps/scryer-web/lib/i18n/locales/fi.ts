@@ -16902,6 +16902,15 @@ const fi: LocaleDictionary = {
     "Kuvapalvelin ei enää tarjoa tätä kuvaa. Valitse toinen.",
   "titleArtwork.refusal.fetchFailed":
     "Kuvaa ei voitu hakea juuri nyt. Mitään ei muutettu; yritä hetken päästä uudelleen.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Salli 1–50 yhteyttä tiliä kohti.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Tarkista tilin nimi, osoite ja tunnistetiedot.",
+  "catalogSources.refusal.accountLimitReached":
+    "Lähteellä voi olla enintään 50 tiliä.",
+  "catalogSources.refusal.accountNotFound": "Tämä tili ei kuulu lähteeseen.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Luettele jokainen tili kerran halutussa järjestyksessä.",
   "catalogSources.refusal.archived": "Tämä luettelolähde on arkistoitu.",
   "catalogSources.refusal.bodyTooLarge":
     "Luettelo ylittää yhden synkronoinnin kokorajan (ladatulle tiedostolle 64 MiB).",
@@ -16981,6 +16990,13 @@ const fi: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Anna luettelolähteelle nimi.",
   "catalogSources.refusal.nameTaken":
     "Toisella luettelolähteellä on jo sama nimi.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Palveluntarjoaja hylkäsi tämän tilin kirjautumistiedot.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Palveluntarjoaja rajoitti tämän tilin yhteyksiä.",
+  "catalogSources.refusal.accountExpired": "Tili vanheni latauksen aikana.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Yhdelläkään käytössä olevalla tilillä ei ole tallennettua ja yhä voimassa olevaa osoitetta.",
   "catalogSources.refusal.notFound": "Tätä luettelolähdettä ei enää ole.",
   "catalogSources.refusal.notM3u": "Sisältö ei ole M3U-soittolista.",
   "catalogSources.refusal.offerKeyInvalid": "Kohteen avain on virheellinen.",

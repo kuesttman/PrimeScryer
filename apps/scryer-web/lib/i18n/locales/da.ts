@@ -16941,6 +16941,15 @@ const da: LocaleDictionary = {
     "Billedværten leverer ikke længere det billede. Vælg et andet.",
   "titleArtwork.refusal.fetchFailed":
     "Billedet kunne ikke hentes lige nu. Intet blev ændret; prøv igen om lidt.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Tillad 1 til 50 forbindelser pr. konto.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Kontrollér kontoens navn, adresse og loginoplysninger.",
+  "catalogSources.refusal.accountLimitReached":
+    "En kilde kan have op til 50 konti.",
+  "catalogSources.refusal.accountNotFound": "Denne konto tilhører ikke kilden.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Angiv hver konto præcis én gang i den ønskede rækkefølge.",
   "catalogSources.refusal.archived": "Denne katalogkilde er arkiveret.",
   "catalogSources.refusal.bodyTooLarge":
     "Listen overstiger grænsen for én synkronisering (64 MiB for en uploadet fil).",
@@ -17018,6 +17027,13 @@ const da: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Angiv et navn til katalogkilden.",
   "catalogSources.refusal.nameTaken":
     "En anden katalogkilde har allerede dette navn.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Udbyderen afviste denne kontos loginoplysninger.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Udbyderen begrænsede denne kontos forbindelser.",
+  "catalogSources.refusal.accountExpired": "Kontoen udløb under download.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Ingen aktiveret konto har en gemt adresse, der stadig er gyldig.",
   "catalogSources.refusal.notFound": "Denne katalogkilde findes ikke længere.",
   "catalogSources.refusal.notM3u": "Indholdet er ikke en M3U-afspilningsliste.",
   "catalogSources.refusal.offerKeyInvalid": "Postens nøgle er ugyldig.",

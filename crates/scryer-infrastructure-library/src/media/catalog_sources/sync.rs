@@ -18,9 +18,8 @@ use scryer_application::catalog_sources::{
 };
 use scryer_application::{AppError, AppResult};
 
-use super::{
-    CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, opt_source_url, time_arg,
-};
+use super::accounts::accounts_in_tx;
+use super::{CatalogSourceStore, is_postgres_tx, lock_source, narrow_int, time_arg};
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx};
 
@@ -297,7 +296,7 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                 let Some(row) = lock_source(
                     tx,
                     &claim.source_id,
-                    "archived_at, enabled, url_revision, last_generation, url_encrypted",
+                    "archived_at, enabled, url_revision, last_generation",
                 )
                 .await?
                 else {
@@ -339,7 +338,11 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                     None => None,
                 };
                 let url_revision = row.i64("url_revision")?;
-                let url = opt_source_url(&row)?;
+                let accounts = if claim.trigger == SyncTrigger::Upload {
+                    Vec::new()
+                } else {
+                    accounts_in_tx(tx, &claim.source_id).await?
+                };
                 let generation = row
                     .i64("last_generation")?
                     .checked_add(1)
@@ -376,7 +379,7 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                     snapshot_id: claim.snapshot_id,
                     generation,
                     url_revision,
-                    url,
+                    accounts,
                     interrupted_snapshot_id,
                 }))
             })
@@ -594,7 +597,8 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                 let schedule = !source.archived
                     && source.enabled
                     && source.url_revision == snapshot.url_revision;
-                let next_sync_at = if schedule {
+                let wait_for_account_change = schedule && reason == refusal::NO_ELIGIBLE_ACCOUNT;
+                let next_sync_at = if schedule && !wait_for_account_change {
                     let previous = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
                         PREVIOUS_STATUSES_SQL,
@@ -626,6 +630,7 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                 };
                 let (schedule_set, mut schedule_args) = match next_sync_at {
                     Some(next) => (", next_sync_at = {}", vec![time_arg(postgres, next)]),
+                    None if wait_for_account_change => (", next_sync_at = NULL", Vec::new()),
                     None => ("", Vec::new()),
                 };
                 let mut args = vec![

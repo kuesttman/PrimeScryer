@@ -16981,6 +16981,16 @@ const hu: LocaleDictionary = {
     "A képkiszolgáló már nem szolgálja ki ezt a képet. Válasszon másikat.",
   "titleArtwork.refusal.fetchFailed":
     "A képet most nem sikerült letölteni. Semmi sem változott; próbálja újra kicsit később.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Fiókonként 1–50 kapcsolatot engedélyezhet.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Ellenőrizze a fiók címkéjét, címét és bejelentkezési adatait.",
+  "catalogSources.refusal.accountLimitReached":
+    "Egy forráshoz legfeljebb 50 fiók tartozhat.",
+  "catalogSources.refusal.accountNotFound":
+    "Ez a fiók nem tartozik a forráshoz.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Minden fiókot pontosan egyszer, a kívánt sorrendben adjon meg.",
   "catalogSources.refusal.archived": "Ez a katalógusforrás archiválva van.",
   "catalogSources.refusal.bodyTooLarge":
     "A lista meghaladja az egy szinkronizálás során beolvasható méretet (feltöltött fájlnál 64 MiB).",
@@ -17059,6 +17069,14 @@ const hu: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Adja meg a katalógusforrás nevét.",
   "catalogSources.refusal.nameTaken":
     "Ezt a nevet már használja egy másik katalógusforrás.",
+  "catalogSources.refusal.accountAuthRefused":
+    "A szolgáltató elutasította a fiók bejelentkezési adatait.",
+  "catalogSources.refusal.accountProviderLimit":
+    "A szolgáltató korlátozta a fiók kapcsolatait.",
+  "catalogSources.refusal.accountExpired":
+    "A fiók érvényessége letöltés közben lejárt.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Egyetlen engedélyezett fióknak sincs mentett, még érvényes címe.",
   "catalogSources.refusal.notFound": "Ez a katalógusforrás már nem létezik.",
   "catalogSources.refusal.notM3u": "A tartalom nem M3U-lejátszási lista.",
   "catalogSources.refusal.offerKeyInvalid": "A bejegyzés kulcsa érvénytelen.",

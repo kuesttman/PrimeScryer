@@ -17109,6 +17109,16 @@ const ru: LocaleDictionary = {
     "Сервер изображений больше не отдаёт это изображение. Выберите другое.",
   "titleArtwork.refusal.fetchFailed":
     "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
+  "catalogSources.refusal.accountConnectionsInvalid":
+    "Разрешите от 1 до 50 подключений на аккаунт.",
+  "catalogSources.refusal.accountInputInvalid":
+    "Проверьте метку, адрес и учётные данные аккаунта.",
+  "catalogSources.refusal.accountLimitReached":
+    "У источника может быть до 50 аккаунтов.",
+  "catalogSources.refusal.accountNotFound":
+    "Этот аккаунт не относится к источнику.",
+  "catalogSources.refusal.accountOrderInvalid":
+    "Укажите каждый аккаунт ровно один раз в нужном порядке.",
   "catalogSources.refusal.archived":
     "Этот источник каталога находится в архиве.",
   "catalogSources.refusal.bodyTooLarge":
@@ -17186,6 +17196,14 @@ const ru: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Введите название источника каталога.",
   "catalogSources.refusal.nameTaken":
     "Это название уже занято другим источником каталога.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Поставщик отклонил учётные данные этого аккаунта.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Поставщик ограничил подключения для этого аккаунта.",
+  "catalogSources.refusal.accountExpired":
+    "Срок действия аккаунта истёк во время загрузки.",
+  "catalogSources.refusal.noEligibleAccount":
+    "Ни у одного включённого аккаунта нет сохранённого адреса с действующим сроком.",
   "catalogSources.refusal.notFound": "Этого источника каталога больше нет.",
   "catalogSources.refusal.notM3u": "Содержимое не является плейлистом M3U.",
   "catalogSources.refusal.offerKeyInvalid": "Недопустимый ключ записи.",
