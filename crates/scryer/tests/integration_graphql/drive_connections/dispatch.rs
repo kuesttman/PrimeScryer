@@ -1398,6 +1398,8 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
         let run = fixture.status(RUN).await;
         assert_eq!(run.state, RunState::Done, "paused by {:?}", run.reason);
         assert_eq!(*fixture.remote.source.lock().unwrap(), ("season".into(), 8));
+        // Drive advances a moved file again on its own, seconds later.
+        fixture.remote.source.lock().unwrap().1 += 1;
         fixture
             .app
             .update_library(
@@ -1482,7 +1484,7 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
         assert_move_proofs(&fixture.remote.requests.lock().unwrap(), "incoming");
         assert_eq!(
             *fixture.remote.source.lock().unwrap(),
-            ("incoming".into(), 9)
+            ("incoming".into(), 10)
         );
         assert_eq!(
             *fixture.remote.patches.lock().unwrap(),

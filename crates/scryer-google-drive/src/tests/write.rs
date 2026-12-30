@@ -145,6 +145,7 @@ struct Script {
     source_version: AtomicU64,
     copy_version: AtomicU64,
     applied: AtomicBool,
+    edited: AtomicBool,
 }
 
 impl Script {
@@ -156,6 +157,7 @@ impl Script {
             source_version: AtomicU64::new(7),
             copy_version: AtomicU64::new(1),
             applied: AtomicBool::new(false),
+            edited: AtomicBool::new(false),
         }
     }
 
@@ -240,7 +242,11 @@ impl Script {
             }
             _ => return None,
         };
-        Some(resource(value))
+        let mut value = resource(value);
+        if path == "/drive/v3/files/source" && self.edited.load(Ordering::SeqCst) {
+            value["md5Checksum"] = json!("ffffffffffffffffffffffffffffffff");
+        }
+        Some(value)
     }
 }
 
@@ -409,6 +415,7 @@ async fn concurrent_source_edit_after_the_final_read_is_divergence() {
             .await
             .unwrap();
         script.source_version.fetch_add(1, Ordering::SeqCst);
+        script.edited.store(true, Ordering::SeqCst);
         pause.release.notify_one();
     };
     let (outcome, ()) = tokio::join!(Op::Move.run(&writer), edit);
@@ -1100,7 +1107,7 @@ async fn inspecting_a_move_reads_only_the_file_even_after_writer_retirement() {
         script.source_version.store(8, Ordering::SeqCst);
         assert!(
             matches!(reader.inspect_move(&source, &destination).await.unwrap(),
-            DriveMoveInspection::Diverged(item) if item.version == Some(9))
+            DriveMoveInspection::After(item) if item.version == Some(9))
         );
         let calls = fake.requests_to("/drive/v3/files/source").await;
         assert_eq!(calls.len(), 3);
