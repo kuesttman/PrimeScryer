@@ -825,6 +825,8 @@ async fn missing_inventory_reads_unmonitored_catalog_with_acquisition_enabled() 
             .collect::<Vec<_>>(),
         ["film"]
     );
+    // An open export keeps its snapshot, which holds the in-memory database's connection.
+    drop(export);
     let created: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM wanted_items")
         .fetch_one(db)
         .await
