@@ -144,19 +144,19 @@ impl AccountAddress {
     }
 }
 
-/// Settings supplied by the operator. An omitted address preserves the
-/// current secret on edit. An omitted expiration clears the expiration.
+/// Settings supplied by the operator. The expiration type distinguishes
+/// creation from an edit that can keep, clear or replace the expiration.
 #[derive(Clone, PartialEq, Eq)]
-pub struct AccountInput {
+pub struct AccountInput<Expiration = Option<DateTime<Utc>>> {
     pub label: String,
     pub kind: AccountKind,
     pub address: Option<AccountAddress>,
-    pub expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Expiration,
     pub connections: i32,
     pub enabled: bool,
 }
 
-impl fmt::Debug for AccountInput {
+impl<Expiration> fmt::Debug for AccountInput<Expiration> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("AccountInput")
             .field("kind", &self.kind)
@@ -164,10 +164,14 @@ impl fmt::Debug for AccountInput {
     }
 }
 
+/// Account settings on edit. An absent expiration keeps the stored value,
+/// an explicit null clears it, and a timestamp sets it.
+pub type AccountUpdate = AccountInput<Option<Option<DateTime<Utc>>>>;
+
 /// One operator change to the ordered accounts of a source.
 pub enum AccountEdit {
     Add(AccountInput),
-    Update(String, AccountInput),
+    Update(String, AccountUpdate),
     Remove(String),
     Reorder(Vec<String>),
 }

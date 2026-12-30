@@ -14,13 +14,13 @@ use chrono::{DateTime, Utc};
 
 const MAX_ACCOUNT_LABEL: usize = 120;
 
-pub(super) struct PreparedAccount {
-    pub(super) input: AccountInput,
+pub(super) struct PreparedAccount<Expiration = Option<DateTime<Utc>>> {
+    pub(super) input: AccountInput<Expiration>,
     pub(super) url: Option<SourceUrl>,
 }
 
-impl PreparedAccount {
-    pub(super) fn new(mut input: AccountInput) -> AppResult<Self> {
+impl<Expiration> PreparedAccount<Expiration> {
+    pub(super) fn new(mut input: AccountInput<Expiration>) -> AppResult<Self> {
         input.label = input.label.trim().to_owned();
         if check_text("label", &input.label, 1, MAX_ACCOUNT_LABEL).is_err() {
             return Err(refused(refusal::ACCOUNT_INPUT_INVALID));
@@ -110,7 +110,11 @@ impl CatalogSourceService {
                 }
                 account.kind = input.input.kind;
                 account.label = input.input.label;
-                account.expiration = manual_expiration(input.input.expires_at);
+                if let Some(at) = input.input.expires_at
+                    && at != account.expiration.map(|expiration| expiration.at)
+                {
+                    account.expiration = manual_expiration(at);
+                }
                 account.connections = input.input.connections;
                 account.enabled = input.input.enabled;
                 account.updated_at = now;

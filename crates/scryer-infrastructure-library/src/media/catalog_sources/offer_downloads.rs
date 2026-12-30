@@ -472,7 +472,8 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         let Some(row) = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT d.source_id, d.offer_key, d.offer_key_version,
-                    s.origin, a.url_encrypted, a.id AS account_id, s.url_revision, s.archived_at,
+                    s.origin, a.url_encrypted, a.id AS account_id, a.expires_at AS account_expires_at,
+                    s.url_revision, s.archived_at,
                     s.acquisition_enabled, s.acquisition_connections
              FROM ps_catalog_offer_downloads d
              JOIN ps_catalog_sources s ON s.id = d.source_id
@@ -515,6 +516,7 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         Ok(Some(OfferTransferTicket {
             source_id: row.text("source_id")?,
             account_id: row.text("account_id")?,
+            account_expires_at: row.opt_timestamp("account_expires_at")?,
             revision: row.i64("url_revision")?,
             encrypted_playlist,
             offer_key,

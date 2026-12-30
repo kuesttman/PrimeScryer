@@ -29,7 +29,7 @@ use crate::types::{
     CatalogDecisionClearResultValue, CatalogListUpload, CatalogOfferDecisionPayload,
     CatalogOfferDecisionValue, CatalogRecomputeResultValue, CatalogSourceAccountInput,
     CatalogSourceOriginValue, CatalogSourcePayload, CatalogSyncStartedPayload,
-    CreateCatalogSourceInput, UpdateCatalogSourceInput,
+    CreateCatalogSourceInput, UpdateCatalogSourceAccountInput, UpdateCatalogSourceInput,
 };
 
 /// GraphQL's input coercion errors can echo the rejected value. Keep the
@@ -382,7 +382,7 @@ impl CatalogSourceMutations {
         #[graphql(desc = "ID of the source.")] source_id: ID,
         #[graphql(desc = "ID of the account to update.")] account_id: ID,
         #[graphql(desc = "New settings for the account.", secret)] input: SecretCatalogInput<
-            CatalogSourceAccountInput,
+            UpdateCatalogSourceAccountInput,
         >,
     ) -> GqlResult<CatalogSourcePayload> {
         let edit = input

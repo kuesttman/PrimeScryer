@@ -2923,8 +2923,7 @@ enum CatalogSnapshotStatus {
 }
 
 """
-Account settings. An edit can keep the stored address by omitting both
-address fields. Omit the expiration to clear it.
+Settings for a new catalog source account.
 """
 input CatalogSourceAccountInput {
 	"""
@@ -31042,7 +31041,7 @@ type MutationRoot {
 		"""
 		New settings for the account.
 		"""
-		input: CatalogSourceAccountInput!
+		input: UpdateCatalogSourceAccountInput!
 	): CatalogSourcePayload!
 	"""
 	Remove an account from a catalog source.
@@ -52172,6 +52171,40 @@ input UpdateBackupSettingsInput {
 	Filesystem path used for custom backups.
 	"""
 	customBackupPath: String
+}
+
+"""
+Settings for editing a catalog source account.
+"""
+input UpdateCatalogSourceAccountInput {
+	"""
+	Display label of the account.
+	"""
+	label: String!
+	"""
+	How the account receives its playlist address.
+	"""
+	kind: CatalogSourceAccountKind!
+	"""
+	Replacement playlist URL for M3U_URL. Omit both address fields to keep the saved address.
+	"""
+	url: String
+	"""
+	Replacement Xtream server and credentials. Omit both address fields to keep the saved address.
+	"""
+	xtream: CatalogSourceXtreamInput
+	"""
+	Expiration instant. Omit to keep it or pass null to clear it.
+	"""
+	expiresAt: DateTime
+	"""
+	Configured simultaneous connection limit, from 1 to 50.
+	"""
+	connections: Int!
+	"""
+	Whether the account is enabled for selection.
+	"""
+	enabled: Boolean!
 }
 
 """

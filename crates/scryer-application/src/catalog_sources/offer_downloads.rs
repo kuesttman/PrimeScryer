@@ -426,6 +426,7 @@ pub enum OfferDownloadAdmission {
 pub struct OfferTransferTicket {
     pub source_id: String,
     pub account_id: String,
+    pub account_expires_at: Option<DateTime<Utc>>,
     pub revision: i64,
     pub encrypted_playlist: EncryptedSourceUrl,
     pub offer_key: OfferKey,

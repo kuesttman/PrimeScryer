@@ -2517,6 +2517,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "CatalogRejectionCountPayload",
         "CatalogSyncStartedPayload",
         "CreateCatalogSourceInput",
+        "UpdateCatalogSourceAccountInput",
         "UpdateCatalogSourceInput",
         "CatalogSourceOrigin",
         "CatalogSyncOutcome",
@@ -2646,7 +2647,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // The undo preview and its effects add two objects: 1538->1540.
         // Intake review, journal and drive totals add four objects: 1540->1544.
         // Catalog source accounts add a payload, two inputs and two enums: 1544->1549.
-        1549,
+        // Editing a catalog source account adds its own input: 1549->1550.
+        1550,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2892,7 +2894,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds one input: 326->327.
     // Tagged media files add one input: 327->328.
     // Intake identification: 328->331.
-    assert_eq!(kind_count("INPUT_OBJECT"), 338);
+    assert_eq!(kind_count("INPUT_OBJECT"), 339);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

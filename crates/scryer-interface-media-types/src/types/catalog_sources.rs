@@ -6,11 +6,13 @@
 use std::sync::Arc;
 
 use async_graphql::{
-    Context, Enum, ID, InputObject, InputValueResult, Scalar, ScalarType, SimpleObject, Value,
+    Context, Enum, ID, InputObject, InputValueResult, MaybeUndefined, Scalar, ScalarType,
+    SimpleObject, Value,
 };
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::accounts::{
-    AccountAddress, AccountInput, AccountKind, CatalogSourceAccount, ExpirationOrigin,
+    AccountAddress, AccountInput, AccountKind, AccountUpdate, CatalogSourceAccount,
+    ExpirationOrigin,
 };
 use scryer_application::catalog_sources::comparison_ports::{
     ClearOutcome, ComparisonPage, ComparisonPageWarning, ComparisonRow, ComparisonState,
@@ -254,8 +256,7 @@ pub struct CatalogSourceXtreamInput {
     pub password: String,
 }
 
-/// Account settings. An edit can keep the stored address by omitting both
-/// address fields. Omit the expiration to clear it.
+/// Settings for a new catalog source account.
 #[derive(InputObject)]
 pub struct CatalogSourceAccountInput {
     /// Display label of the account.
@@ -280,28 +281,73 @@ pub struct CatalogSourceAccountInput {
 
 impl CatalogSourceAccountInput {
     pub fn into_domain(self) -> Result<AccountInput, CatalogRefusal> {
-        let address = match (self.kind, self.url, self.xtream) {
-            (_, None, None) => None,
-            (CatalogSourceAccountKind::M3uUrl, Some(url), None) => {
-                Some(AccountAddress::M3uUrl(url))
-            }
-            (CatalogSourceAccountKind::Xtream, None, Some(xtream)) => {
-                Some(AccountAddress::Xtream {
-                    server: xtream.server,
-                    username: xtream.username,
-                    password: xtream.password,
-                })
-            }
-            _ => return Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID)),
-        };
         Ok(AccountInput {
             label: self.label,
             kind: self.kind.into(),
-            address,
+            address: account_address(self.kind, self.url, self.xtream)?,
             expires_at: self.expires_at,
             connections: self.connections,
             enabled: self.enabled,
         })
+    }
+}
+
+/// Settings for editing a catalog source account.
+#[derive(InputObject)]
+pub struct UpdateCatalogSourceAccountInput {
+    /// Display label of the account.
+    pub label: String,
+    /// How the account receives its playlist address.
+    pub kind: CatalogSourceAccountKind,
+    /// Replacement playlist URL for M3U_URL. Omit both address fields to keep the saved address.
+    #[graphql(secret)]
+    pub url: Option<String>,
+    /// Replacement Xtream server and credentials. Omit both address fields to keep the saved address.
+    #[graphql(secret)]
+    pub xtream: Option<CatalogSourceXtreamInput>,
+    /// Expiration instant. Omit to keep it or pass null to clear it.
+    pub expires_at: MaybeUndefined<DateTime<Utc>>,
+    /// Configured simultaneous connection limit, from 1 to 50.
+    pub connections: i32,
+    /// Whether the account is enabled for selection.
+    pub enabled: bool,
+}
+
+impl UpdateCatalogSourceAccountInput {
+    pub fn into_domain(self) -> Result<AccountUpdate, CatalogRefusal> {
+        Ok(AccountInput {
+            label: self.label,
+            kind: self.kind.into(),
+            address: account_address(self.kind, self.url, self.xtream)?,
+            expires_at: match self.expires_at {
+                MaybeUndefined::Undefined => None,
+                MaybeUndefined::Null => Some(None),
+                MaybeUndefined::Value(at) => Some(Some(at)),
+            },
+            connections: self.connections,
+            enabled: self.enabled,
+        })
+    }
+}
+
+fn account_address(
+    kind: CatalogSourceAccountKind,
+    url: Option<String>,
+    xtream: Option<CatalogSourceXtreamInput>,
+) -> Result<Option<AccountAddress>, CatalogRefusal> {
+    match (kind, url, xtream) {
+        (_, None, None) => Ok(None),
+        (CatalogSourceAccountKind::M3uUrl, Some(url), None) => {
+            Ok(Some(AccountAddress::M3uUrl(url)))
+        }
+        (CatalogSourceAccountKind::Xtream, None, Some(xtream)) => {
+            Ok(Some(AccountAddress::Xtream {
+                server: xtream.server,
+                username: xtream.username,
+                password: xtream.password,
+            }))
+        }
+        _ => Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID)),
     }
 }
 

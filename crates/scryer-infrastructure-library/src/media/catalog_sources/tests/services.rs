@@ -17,7 +17,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::catalog_sources::accounts::{
-    AccountAddress, AccountEdit, AccountInput, AccountKind,
+    AccountAddress, AccountEdit, AccountExpiration, AccountInput, AccountKind, ExpirationOrigin,
 };
 use scryer_application::catalog_sources::comparison_ports::{
     BatchWriteOutcome, CatalogComparisonReadRepository, CatalogComparisonRepository,
@@ -945,6 +945,9 @@ on_both_engines!(
     sync_activates_then_replaces,
     migrated_account_still_fetches_with_the_original_ciphertext,
     sync_skips_expired_accounts_and_tries_the_next_after_auth_refusal,
+    sync_tries_the_next_account_after_an_unreadable_or_useless_playlist,
+    account_edits_preserve_provider_expiration_and_refuse_a_stale_write,
+    legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed,
     sync_pauses_when_all_accounts_are_expired,
     source_accounts_accept_fifty_and_refuse_a_fifty_first,
     transfer_uses_the_next_account_at_the_expiration_boundary,
@@ -2395,6 +2398,7 @@ async fn secrets_never_leave(harness: &Harness) {
             .resolve(OfferUrlRequest {
                 source_id: ticket.source_id,
                 account_id: ticket.account_id,
+                account_expires_at: ticket.account_expires_at,
                 revision: ticket.revision,
                 encrypted_playlist: ticket.encrypted_playlist,
                 requested_key: ticket.offer_key,
@@ -2954,9 +2958,12 @@ async fn sync_skips_expired_accounts_and_tries_the_next_after_auth_refusal(harne
     let at_expiration = area.clock.now();
     let rejected = "https://example.com/rejected.m3u";
     let working = "https://example.com/working.m3u";
+    let mut disabled = fixture_account("Disabled", "https://example.com/disabled.m3u", None);
+    disabled.enabled = false;
     let source = source_with_accounts(
         &area,
         vec![
+            disabled,
             fixture_account(
                 "Expired",
                 "https://example.com/expired.m3u",
@@ -2977,6 +2984,230 @@ async fn sync_skips_expired_accounts_and_tries_the_next_after_auth_refusal(harne
     .await;
     assert_eq!(activated(&outcome), (1, 2));
     assert_eq!(area.fetcher.opened_urls(), [rejected, working]);
+}
+
+async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let first = "https://example.com/first.m3u";
+    let second = "https://example.com/second.m3u";
+    let third = "https://example.com/third.m3u";
+    let last = "https://example.com/last.m3u";
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("First", first, None),
+            fixture_account("Second", second, None),
+            fixture_account("Third", third, None),
+            fixture_account("Last", last, None),
+        ],
+    )
+    .await;
+    let mut accounts = harness
+        .store
+        .source_accounts(&[source.id.clone()])
+        .await
+        .unwrap();
+    accounts[1].url = Some(
+        EncryptedSourceUrl::parse("enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==".into())
+            .unwrap(),
+    );
+    assert!(matches!(
+        harness
+            .store
+            .write_source_accounts(&source, accounts, area.clock.now())
+            .await
+            .unwrap(),
+        SourceWriteOutcome::Written(_)
+    ));
+
+    area.fetcher.push(Reply::Body(chunked(b"#EXTM3U\n", 4096)));
+    area.fetcher
+        .push(Reply::Body(chunked(b"<html>Sign in</html>\n", 4096)));
+    let outcome = bounded(
+        "playlist failover",
+        area.sync(&source.id, films("Fixture", 4), false),
+    )
+    .await;
+    assert_eq!(activated(&outcome), (1, 4));
+    assert_eq!(area.fetcher.opened_urls(), [first, third, last]);
+    assert_eq!(
+        area.store
+            .writes()
+            .iter()
+            .filter(|&&call| call == "write_offer_batch")
+            .count(),
+        1
+    );
+
+    area.fetcher.push(Reply::Body(chunked(b"#EXTM3U\n", 4096)));
+    area.fetcher
+        .push(Reply::Body(chunked(b"<html>Sign in</html>\n", 4096)));
+    let outcome = bounded(
+        "all accounts fail",
+        area.sync(&source.id, b"#EXTM3U\n".to_vec(), false),
+    )
+    .await;
+    assert_eq!(failed(&outcome), refusal::EMPTY);
+    assert_eq!(
+        area.store
+            .active_entries_accepted(&source.id)
+            .await
+            .unwrap(),
+        Some(4)
+    );
+
+    let outcome = bounded(
+        "mass withdrawal",
+        area.sync(&source.id, films("Fixture", 1), false),
+    )
+    .await;
+    assert_eq!(failed(&outcome), refusal::MASS_WITHDRAWAL);
+    assert_eq!(&area.fetcher.opened_urls()[6..], [first]);
+    assert_eq!(
+        area.store
+            .active_entries_accepted(&source.id)
+            .await
+            .unwrap(),
+        Some(4)
+    );
+}
+
+async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(harness: &Harness) {
+    let area = Area::new(harness).recovered().await;
+    let source = source_with_accounts(
+        &area,
+        vec![fixture_account(
+            "Original",
+            "https://example.com/list.m3u",
+            None,
+        )],
+    )
+    .await;
+    let mut accounts = harness
+        .store
+        .source_accounts(&[source.id.clone()])
+        .await
+        .unwrap();
+    let expires_at = later(120);
+    let expiration = Some(AccountExpiration {
+        at: expires_at,
+        origin: ExpirationOrigin::Provider,
+    });
+    accounts[0].expiration = expiration;
+    let SourceWriteOutcome::Written(current) = harness
+        .store
+        .write_source_accounts(&source, accounts.clone(), area.clock.now())
+        .await
+        .unwrap()
+    else {
+        panic!("expected the first write to win");
+    };
+    let mut stale = accounts.clone();
+    stale[0].label = "Stale label".into();
+    assert!(matches!(
+        harness
+            .store
+            .write_source_accounts(&source, stale, area.clock.now())
+            .await
+            .unwrap(),
+        SourceWriteOutcome::Stale
+    ));
+    assert_eq!(
+        harness
+            .store
+            .source_accounts(&[source.id.clone()])
+            .await
+            .unwrap(),
+        accounts
+    );
+    let original = &accounts[0];
+    for expires_at in [None, Some(Some(expires_at))] {
+        area.runtime
+            .sources
+            .edit_accounts(
+                &current.id,
+                AccountEdit::Update(
+                    original.id.clone(),
+                    AccountInput {
+                        label: "Renamed".into(),
+                        kind: original.kind,
+                        address: None,
+                        expires_at,
+                        enabled: false,
+                        connections: 2,
+                    },
+                ),
+            )
+            .await
+            .unwrap();
+        let edited = harness
+            .store
+            .source_accounts(&[source.id.clone()])
+            .await
+            .unwrap();
+        assert_eq!(edited[0].label, "Renamed");
+        assert_eq!(edited[0].expiration, expiration);
+        assert_eq!(edited[0].url, original.url);
+        assert!(!edited[0].enabled);
+    }
+}
+
+async fn legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed(
+    harness: &Harness,
+) {
+    let area = Area::new(harness).recovered().await;
+    let source = source_with_accounts(
+        &area,
+        vec![
+            fixture_account("First", "https://example.com/first.m3u", None),
+            fixture_account("Second", "https://example.com/second.m3u", None),
+        ],
+    )
+    .await;
+    let ids = std::slice::from_ref(&source.id);
+    let original = harness.store.source_accounts(ids).await.unwrap();
+    let replacement = "https://example.com/replacement.m3u";
+    let changed = area
+        .runtime
+        .sources
+        .edit(EditSourceInput {
+            id: source.id.clone(),
+            name: source.name.as_str().into(),
+            url: SourceUrlInput::Replace(replacement.into()),
+            sync_interval_seconds: 7200,
+            enabled: true,
+        })
+        .await
+        .unwrap();
+    let accounts = harness.store.source_accounts(ids).await.unwrap();
+    assert_eq!(accounts.len(), 2);
+    assert_eq!(accounts[0].id, original[0].id);
+    assert_ne!(accounts[0].url, original[0].url);
+    assert_eq!(
+        accounts[0].url.as_ref().map(EncryptedSourceUrl::stored),
+        changed.url_encrypted.as_deref()
+    );
+    assert_eq!(accounts[1], original[1]);
+    let outcome = bounded(
+        "legacy URL sync",
+        area.sync(&source.id, films("Fixture", 2), false),
+    )
+    .await;
+    assert_eq!(activated(&outcome), (1, 2));
+    assert_eq!(area.fetcher.opened_urls(), [replacement]);
+
+    for account in accounts {
+        let changed = area
+            .runtime
+            .sources
+            .edit_accounts(&source.id, AccountEdit::Remove(account.id))
+            .await
+            .unwrap();
+        if account.position == 1 {
+            assert!(changed.url_encrypted.is_none());
+        }
+    }
+    assert!(harness.store.source_accounts(ids).await.unwrap().is_empty());
 }
 
 async fn sync_pauses_when_all_accounts_are_expired(harness: &Harness) {
@@ -3063,9 +3294,12 @@ async fn source_accounts_accept_fifty_and_refuse_a_fifty_first(harness: &Harness
 async fn transfer_uses_the_next_account_at_the_expiration_boundary(harness: &Harness) {
     let area = Area::new(harness).recovered().await;
     let expires_at = later(120);
+    let mut disabled = fixture_account("Disabled", "https://example.com/disabled.m3u", None);
+    disabled.enabled = false;
     let source = source_with_accounts(
         &area,
         vec![
+            disabled,
             fixture_account("First", "https://example.com/first.m3u", Some(expires_at)),
             fixture_account("Second", "https://example.com/second.m3u", None),
         ],
@@ -3123,8 +3357,10 @@ async fn transfer_uses_the_next_account_at_the_expiration_boundary(harness: &Har
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(first.account_id, accounts[0].id);
-    assert_eq!(second.account_id, accounts[1].id);
+    assert_eq!(first.account_id, accounts[1].id);
+    assert_eq!(second.account_id, accounts[2].id);
+    assert_eq!(first.account_expires_at, Some(expires_at));
+    assert_eq!(second.account_expires_at, None);
     assert_eq!(first.revision, second.revision);
     assert_eq!(first.connection_limit, second.connection_limit);
 }

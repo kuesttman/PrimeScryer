@@ -1626,7 +1626,22 @@ impl HttpEngine {
                     return Err(TransferError::Cancelled);
                 }
                 if let Some(retry) = inner.catalog_retries.get_mut(job_id) {
-                    retry.charge_lookup(tokio::time::Instant::now());
+                    let now = tokio::time::Instant::now();
+                    if matches!(
+                        &outcome,
+                        LinkOutcome::RetryAfter {
+                            reason: Some(
+                                scryer_application::catalog_sources::refusal::NO_ELIGIBLE_ACCOUNT
+                            ),
+                            ..
+                        }
+                    ) {
+                        // Operator renewal suspends the provider retry budget.
+                        // Admission handles further account checks while queued.
+                        *retry = CatalogLinkRetry::new(now);
+                    } else {
+                        retry.charge_lookup(now);
+                    }
                 }
             }
             match outcome {
@@ -1634,7 +1649,7 @@ impl HttpEngine {
                 LinkOutcome::Refused { reason, message } => {
                     return Err(TransferError::Refused(reason, message));
                 }
-                LinkOutcome::RetryAfter { wait, message } => {
+                LinkOutcome::RetryAfter { wait, message, .. } => {
                     if catalog {
                         return Err(TransferError::DeferCatalogLink {
                             delay: wait,
@@ -2230,6 +2245,7 @@ mod catalog_retry_tests {
                     LinkOutcome::RetryAfter {
                         wait: None,
                         message: "fixture offline".into(),
+                        reason: None,
                     }
                 }
             }

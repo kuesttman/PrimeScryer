@@ -272,6 +272,8 @@ fn no_counts() -> SnapshotCounts {
 enum BuildStop {
     /// A refusal of the area, with the counts so far.
     Refused(CatalogRefusal, SnapshotCounts),
+    /// A complete read with no offers to write.
+    NoOffers(CatalogRefusal, SnapshotCounts),
     /// The snapshot is no longer `building`: stop without a terminal.
     NotBuilding,
     /// The store or the reading task failed; its text is dropped.
@@ -286,9 +288,6 @@ struct Built {
     bytes_read: i64,
     /// `#EXTINF` lines accepted with a tolerated comma before attributes.
     tolerated_extinf: u64,
-    /// The body is empty, or the parser saw an `#EXTM3U` header or an
-    /// entry: an M3U list, even if nothing in it was kept.
-    looks_like_m3u: bool,
 }
 
 impl CatalogSourceSyncService {
@@ -595,7 +594,9 @@ impl SyncWork {
                 self.finish(claimed, built, input.allow_mass_withdrawal, stop.as_ref())
                     .await
             }
-            Err(BuildStop::Refused(refusal, counts)) => self.fail(claimed, refusal, counts).await,
+            Err(BuildStop::Refused(refusal, counts) | BuildStop::NoOffers(refusal, counts)) => {
+                self.fail(claimed, refusal, counts).await
+            }
             Err(BuildStop::Aborted(counts)) => {
                 self.fail(claimed, CatalogRefusal::new(refusal::SYNC_ABORTED), counts)
                     .await
@@ -606,62 +607,86 @@ impl SyncWork {
         }
     }
 
-    async fn open_account_list(
-        &self,
-        claimed: &ClaimedSnapshot,
-        stop: Option<&CancellationToken>,
-    ) -> Result<(SourceUrl, Box<dyn CatalogListBody>), CatalogRefusal> {
-        let mut last_refusal = CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT);
-        for account in &claimed.accounts {
-            if !account.eligible_at(self.ports.clock.now()) {
-                continue;
-            }
-            let Some(sealed) = &account.url else {
-                continue;
-            };
-            let url = self.ports.cipher.decrypt(sealed)?;
-            let opened = match stop {
-                Some(stop) => tokio::select! {
-                    biased;
-                    _ = stop.cancelled() => {
-                        return Err(CatalogRefusal::new(refusal::SYNC_INTERRUPTED));
-                    }
-                    opened = self.ports.fetcher.open(&url) => opened,
-                },
-                None => self.ports.fetcher.open(&url).await,
-            };
-            match opened {
-                Ok(body) => return Ok((url, body)),
-                Err(error)
-                    if error.reason() == refusal::FETCH_FAILED
-                        && matches!(error.status(), Some(401 | 403)) =>
-                {
-                    last_refusal = error;
-                }
-                Err(error) => return Err(error),
-            }
-        }
-        Err(last_refusal)
-    }
-
-    /// Step 3: opens the list and reads it to its end on the blocking pool,
-    /// writing each batch as it fills.
+    /// Step 3: try eligible accounts in order. Only a refusal that leaves
+    /// the building snapshot untouched may fall through to another account.
     async fn read_list(
         &self,
         claimed: &ClaimedSnapshot,
         upload: Option<UploadedBytes>,
         stop: Option<CancellationToken>,
     ) -> Result<Built, BuildStop> {
-        let (config_url, body): (Option<SourceUrl>, Box<dyn CatalogListBody>) = match upload {
-            Some(bytes) => (None, Box::new(UploadedListBody::new(bytes))),
-            None => {
-                let (url, body) = self
-                    .open_account_list(claimed, stop.as_ref())
-                    .await
-                    .map_err(|refusal| BuildStop::Refused(refusal, no_counts()))?;
-                (Some(url), body)
+        if let Some(bytes) = upload {
+            return self
+                .read_body(claimed, None, Box::new(UploadedListBody::new(bytes)), stop)
+                .await;
+        }
+        let mut first_refusal = None;
+        for account in &claimed.accounts {
+            if stop.as_ref().is_some_and(CancellationToken::is_cancelled) {
+                return Err(BuildStop::Refused(
+                    CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+                    no_counts(),
+                ));
             }
-        };
+            if !account.eligible_at(self.ports.clock.now()) {
+                continue;
+            }
+            let Some(sealed) = &account.url else {
+                continue;
+            };
+            let url = match self.ports.cipher.decrypt(sealed) {
+                Ok(url) => url,
+                Err(error) => {
+                    first_refusal.get_or_insert((error, no_counts()));
+                    continue;
+                }
+            };
+            let opened = match stop.as_ref() {
+                Some(stop) => tokio::select! {
+                    biased;
+                    _ = stop.cancelled() => {
+                        return Err(BuildStop::Refused(
+                            CatalogRefusal::new(refusal::SYNC_INTERRUPTED),
+                            no_counts(),
+                        ));
+                    }
+                    opened = self.ports.fetcher.open(&url) => opened,
+                },
+                None => self.ports.fetcher.open(&url).await,
+            };
+            match opened {
+                Ok(body) => match self.read_body(claimed, Some(url), body, stop.clone()).await {
+                    Err(BuildStop::NoOffers(error, counts)) => {
+                        first_refusal.get_or_insert((error, counts));
+                    }
+                    result => return result,
+                },
+                Err(error)
+                    if error.reason() == refusal::FETCH_FAILED
+                        && matches!(error.status(), Some(401 | 403)) =>
+                {
+                    first_refusal.get_or_insert((error, no_counts()));
+                }
+                Err(error) => return Err(BuildStop::Refused(error, no_counts())),
+            }
+        }
+        let (error, counts) = first_refusal.unwrap_or_else(|| {
+            (
+                CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT),
+                no_counts(),
+            )
+        });
+        Err(BuildStop::Refused(error, counts))
+    }
+
+    /// Reads one body on the blocking pool, writing each batch as it fills.
+    async fn read_body(
+        &self,
+        claimed: &ClaimedSnapshot,
+        config_url: Option<SourceUrl>,
+        body: Box<dyn CatalogListBody>,
+        stop: Option<CancellationToken>,
+    ) -> Result<Built, BuildStop> {
         // The configured URL joins the sanitizer's needles; it stays in
         // memory and is never logged.
         let config_raw = config_url.map(|url| url.expose_raw().to_owned());
@@ -721,16 +746,6 @@ impl SyncWork {
                 .await;
         }
         let accepted = built.summary.entries_accepted;
-        if accepted == 0 {
-            let reason = if built.looks_like_m3u {
-                refusal::EMPTY
-            } else {
-                refusal::NOT_M3U
-            };
-            return self
-                .fail(claimed, CatalogRefusal::new(reason), counts)
-                .await;
-        }
         let previous = match self
             .ports
             .reads
@@ -987,12 +1002,23 @@ fn build_snapshot<R: BufRead>(
             SnapshotCounts::from_summary(&builder.summary(), bytes(read)),
         ));
     }
+    let summary = builder.summary();
+    if summary.entries_accepted == 0 {
+        let reason = if read == 0 || stats.header_lines > 0 || stats.entries_accepted > 0 {
+            refusal::EMPTY
+        } else {
+            refusal::NOT_M3U
+        };
+        return Err(BuildStop::NoOffers(
+            CatalogRefusal::new(reason),
+            SnapshotCounts::from_summary(&summary, bytes(read)),
+        ));
+    }
     Ok(Built {
-        summary: builder.summary(),
+        summary,
         fingerprint: builder.fingerprint(),
         bytes_read: bytes(read),
         tolerated_extinf: stats.tolerated_extinf,
-        looks_like_m3u: read == 0 || stats.header_lines > 0 || stats.entries_accepted > 0,
     })
 }
 
