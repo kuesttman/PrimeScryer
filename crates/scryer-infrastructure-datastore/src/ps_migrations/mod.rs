@@ -350,6 +350,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0028_telegram.sql"),
         postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0028_telegram.sql"),
     },
+    PsMigration {
+        version: 29,
+        description: "download_services",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0029_download_services.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0029_download_services.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

@@ -63,6 +63,11 @@ pub struct ImportColumnRule {
 pub fn strip_nonportable_backup_fields(table: &str, object: &mut JsonMap<String, JsonValue>) {
     if table == "plugin_installations" {
         object.remove("wasm_bytes");
+    } else if table == "ps_download_services" {
+        object.remove("key_encrypted");
+        object.remove("checked_at");
+        object.remove("result_code");
+        object.insert("enabled".into(), JsonValue::from(0));
     }
 }
 
@@ -849,6 +854,14 @@ mod tests {
             Some(&JsonValue::String("{\"name\":\"demo\"}".to_string()))
         );
         assert_eq!(object.get("is_enabled"), Some(&JsonValue::Bool(true)));
+    }
+
+    #[test]
+    fn download_service_backup_has_no_key_and_restores_disabled() {
+        let mut row = json!({"name":"Fixture","key_encrypted":"sealed","enabled":1,
+            "checked_at":"2026-01-01T00:00:00Z","result_code":"SERVICE_OK"});
+        strip_nonportable_backup_fields("ps_download_services", row.as_object_mut().unwrap());
+        assert_eq!(row, json!({"name":"Fixture","enabled":0}));
     }
 
     #[test]

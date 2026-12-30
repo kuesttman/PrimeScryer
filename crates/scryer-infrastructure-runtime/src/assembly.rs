@@ -1305,6 +1305,20 @@ impl DatastoreAssembly {
         Arc::new(ListStore::new(self.datastore(), encryption_key))
     }
 
+    fn download_service(&self) -> Arc<scryer_application::download_service::Service> {
+        let key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        let store = scryer_infrastructure_library::download_service::DownloadServiceStore::new(
+            self.datastore(),
+            key,
+        );
+        Arc::new(scryer_application::download_service::Service::new(
+            Arc::new(store),
+        ))
+    }
+
     /// PrimeScryer catalog sources over their store, with the URL sealed by
     /// the configuration-secret key, the local catalog facts read from the
     /// upstream tables, and events published to the domain event stream once
@@ -1961,6 +1975,7 @@ impl DatastoreAssembly {
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
+                .with_download_service(self.download_service())
                 .with_drive_connections(self.drive_connections())
                 .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
@@ -2109,6 +2124,7 @@ impl DatastoreAssembly {
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
+                .with_download_service(self.download_service())
                 .with_drive_connections(self.drive_connections())
                 .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(

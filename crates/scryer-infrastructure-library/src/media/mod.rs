@@ -3,6 +3,7 @@ pub mod arr_compat_store;
 pub mod canonical_tags;
 pub mod catalog_local_facts;
 pub mod catalog_sources;
+pub mod download_service;
 pub mod drive_connections;
 pub(crate) mod episode_air;
 pub(crate) mod episode_lookup_retry;

@@ -155,6 +155,9 @@ const SettingsAcquisitionSourcesContainer = lazy(async () => ({
     await import("@/components/containers/settings/settings-acquisition-sources-container")
   ).SettingsAcquisitionSourcesContainer,
 }));
+const SettingsDownloadService = lazy(
+  () => import("@/components/containers/settings/settings-download-service"),
+);
 const SettingsCatalogSourcesContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-catalog-sources-container")
@@ -557,6 +560,12 @@ export const SettingsContainer = memo(function SettingsContainer({
       visible: canManageCatalogSettings,
     },
     {
+      section: "downloadService" as const,
+      label: t("downloadService.title"),
+      icon: Download,
+      visible: canManageCatalogSettings,
+    },
+    {
       section: "catalogSources" as const,
       label: t("settings.catalogSources"),
       icon: Link2,
@@ -649,7 +658,9 @@ export const SettingsContainer = memo(function SettingsContainer({
     ? t(posterOverlayTab.labelKey)
     : settingsSection === "acquisitionSources"
       ? t("settings.sources")
-      : settingsSectionLabel;
+      : settingsSection === "downloadService"
+        ? t("downloadService.title")
+        : settingsSectionLabel;
   const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
@@ -754,6 +765,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "qualityProfiles" &&
                   settingsSection !== "delayProfiles" &&
                   settingsSection !== "titleTags" &&
+                  settingsSection !== "downloadService" &&
                   settingsSection !== "catalogSources" &&
                   settingsSection !== "acquisitionSources" &&
                   settingsSection !== "googleDrive" &&
@@ -940,6 +952,10 @@ export const SettingsContainer = memo(function SettingsContainer({
                         {t("status.permissionDenied")}
                       </p>
                     )
+                  ) : settingsSection === "downloadService" ? (
+                    <SettingsDownloadService
+                      canEdit={canManageSystemSettings}
+                    />
                   ) : settingsSection === "catalogSources" ? (
                     <SettingsCatalogSourcesContainer />
                   ) : settingsSection === "googleDrive" ? (
