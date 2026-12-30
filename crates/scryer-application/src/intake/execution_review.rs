@@ -1788,11 +1788,15 @@ async fn archive_parent(
     // finish all GETs before any LIST. Keep errors in their original positions.
     let ids = std::iter::once(Some(source.drive_id.as_str()))
         .chain(snapshot.folders.iter().map(|segment| segment.id.as_deref()));
-    let mut folders = stream::iter(ids)
+    // Building the futures first keeps the borrowing closure out of the await,
+    // so the worker's future stays `Send`. None starts before it is polled.
+    let gets: Vec<_> = ids
         .map(|id| async move {
             let id = id.ok_or(Block(refusal::EXEC_DESTINATION_MISSING))?;
             reads.get(id, DriveItemKind::Folder).await
         })
+        .collect();
+    let mut folders = stream::iter(gets)
         .buffered(MAX_CONCURRENT_READS_PER_ACCOUNT)
         .collect::<Vec<_>>()
         .await
