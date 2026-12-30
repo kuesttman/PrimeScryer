@@ -16947,10 +16947,14 @@ const ja: LocaleDictionary = {
     "現在このアートワークを取得できません。何も変更されていません。しばらくしてからもう一度お試しください。",
   "catalogSources.refusal.accountConnectionsInvalid":
     "アカウントごとに1～50件の接続を許可してください。",
-  "catalogSources.refusal.accountInputInvalid": "アカウントのラベル、アドレス、認証情報を確認してください。",
-  "catalogSources.refusal.accountLimitReached": "1つのソースには最大50件のアカウントを登録できます。",
-  "catalogSources.refusal.accountNotFound": "このアカウントはこのソースに属していません。",
-  "catalogSources.refusal.accountOrderInvalid": "すべてのアカウントを希望する順序で1回ずつ指定してください。",
+  "catalogSources.refusal.accountInputInvalid":
+    "アカウントのラベル、アドレス、認証情報を確認してください。",
+  "catalogSources.refusal.accountLimitReached":
+    "1つのソースには最大50件のアカウントを登録できます。",
+  "catalogSources.refusal.accountNotFound":
+    "このアカウントはこのソースに属していません。",
+  "catalogSources.refusal.accountOrderInvalid":
+    "すべてのアカウントを希望する順序で1回ずつ指定してください。",
   "catalogSources.refusal.archived":
     "このカタログソースはアーカイブされています。",
   "catalogSources.refusal.bodyTooLarge":
@@ -17031,7 +17035,8 @@ const ja: LocaleDictionary = {
     "カタログソースの名前を入力してください。",
   "catalogSources.refusal.nameTaken":
     "この名前は別のカタログソースで使われています。",
-  "catalogSources.refusal.noEligibleAccount": "有効なアカウントに、期限内のアドレスが保存されていません。",
+  "catalogSources.refusal.noEligibleAccount":
+    "有効なアカウントに、期限内のアドレスが保存されていません。",
   "catalogSources.refusal.notFound": "このカタログソースはもう存在しません。",
   "catalogSources.refusal.notM3u": "内容が M3U プレイリストではありません。",
   "catalogSources.refusal.offerKeyInvalid": "項目のキーが無効です。",
