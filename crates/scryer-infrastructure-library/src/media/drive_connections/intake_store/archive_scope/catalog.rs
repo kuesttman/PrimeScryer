@@ -198,8 +198,13 @@ mod tests {
                 // An empty table makes every plan cost the same. Give the
                 // planner a catalog where only the path index is cheap.
                 for setting in [
-                    "INSERT INTO titles (id, library_id, name, facet, created_at)
-                     VALUES ('plan-title', 'movie_default_library', 'Plan', 'movie', now())",
+                    "INSERT INTO library_roots (id, library_id, path, normalized_path,
+                        is_default, created_at, updated_at)
+                     VALUES ('plan-root', 'movie_default_library', '/fixtures', '/fixtures',
+                        false, now(), now())",
+                    "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                     VALUES ('plan-title', 'movie_default_library', 'plan-root', 'Plan', 'movie',
+                        now())",
                     "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
                      SELECT 'plan-' || n, 'plan-title', '/fixtures/' || n || '.mkv', 10, now()
                      FROM generate_series(1, 5000) n",
