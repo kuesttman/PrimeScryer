@@ -14,6 +14,7 @@ use scryer_domain::{
 };
 use serde::{Deserialize, Serialize};
 use tracing::warn;
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::disk::{Disk, EntryKind, Removal, Remove};
 
@@ -6305,18 +6306,48 @@ pub(crate) fn render_episode_folder_name(
     };
     let mut tokens = build_title_folder_tokens(title, title.metadata().year);
     tokens.insert("season".to_string(), season.to_string());
-    tokens.insert(
-        "season_name".to_string(),
-        title
-            .optional_naming_text(season_name.unwrap_or_default())
-            .to_string(),
-    );
-    let rendered = render_title_folder_template_components(template, &tokens, colon_replacement);
+    tokens.insert("season_name".to_string(), String::new());
+    let season_name = title.optional_naming_text(season_name.unwrap_or_default());
+    let without_name = (season != 0 && !season_name.is_empty() && template.contains("season_name"))
+        .then(|| render_title_folder_template_components(template, &tokens, colon_replacement))
+        .filter(|folder| {
+            let label = season_folder_label_key(season_name);
+            let number = label
+                .strip_prefix("temporada")
+                .or_else(|| label.strip_suffix("ªtemporada"))
+                .unwrap_or(&label);
+            label == season_folder_label_key(folder)
+                || number == tokens["season"].as_str()
+                || super::workflow::scan_title_files::recognize_season_folder_name(&label)
+                    == Some(season)
+        });
+    let rendered = without_name.unwrap_or_else(|| {
+        tokens.insert("season_name".to_string(), season_name.to_string());
+        render_title_folder_template_components(template, &tokens, colon_replacement)
+    });
     if rendered.is_empty() {
         render_title_folder_with_colons(default_template, &tokens, colon_replacement)
     } else {
         rendered
     }
+}
+
+fn season_folder_label_key(value: &str) -> String {
+    let mut chars = value
+        .nfd()
+        .filter(|ch| !ch.is_whitespace() && !is_combining_mark(*ch))
+        .flat_map(char::to_lowercase)
+        .peekable();
+    let mut key = String::new();
+    let mut in_number = false;
+    while let Some(ch) = chars.next() {
+        if ch == '0' && !in_number && chars.peek().is_some_and(char::is_ascii_digit) {
+            continue;
+        }
+        key.push(ch);
+        in_number = ch.is_ascii_digit();
+    }
+    key
 }
 
 pub(crate) fn configured_title_folder_path(
