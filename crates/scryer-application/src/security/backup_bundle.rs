@@ -2285,7 +2285,13 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_catalog_source_accounts",
         references: &["ps_catalog_sources"],
-        instants: &["expires_at", "checked_at", "created_at", "updated_at"],
+        instants: &[
+            "expires_at",
+            "checked_at",
+            "created_at",
+            "updated_at",
+            "provider_expires_at",
+        ],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_source_snapshots",
