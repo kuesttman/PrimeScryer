@@ -17273,6 +17273,12 @@ const de: LocaleDictionary = {
     "Gib einen Namen für die Katalogquelle ein.",
   "catalogSources.refusal.nameTaken":
     "Eine andere Katalogquelle hat bereits diesen Namen.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Der Anbieter hat die Zugangsdaten dieses Kontos abgelehnt.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Der Anbieter hat die Verbindungen dieses Kontos begrenzt.",
+  "catalogSources.refusal.accountExpired":
+    "Das Konto ist während des Downloads abgelaufen.",
   "catalogSources.refusal.noEligibleAccount":
     "Kein aktiviertes Konto hat eine gespeicherte, noch gültige Adresse.",
   "catalogSources.refusal.notFound":

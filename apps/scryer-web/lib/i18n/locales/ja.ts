@@ -17035,6 +17035,12 @@ const ja: LocaleDictionary = {
     "カタログソースの名前を入力してください。",
   "catalogSources.refusal.nameTaken":
     "この名前は別のカタログソースで使われています。",
+  "catalogSources.refusal.accountAuthRefused":
+    "プロバイダーがこのアカウントの認証情報を拒否しました。",
+  "catalogSources.refusal.accountProviderLimit":
+    "プロバイダーがこのアカウントの接続を制限しました。",
+  "catalogSources.refusal.accountExpired":
+    "ダウンロード中にアカウントの有効期限が切れました。",
   "catalogSources.refusal.noEligibleAccount":
     "有効なアカウントに、期限内のアドレスが保存されていません。",
   "catalogSources.refusal.notFound": "このカタログソースはもう存在しません。",

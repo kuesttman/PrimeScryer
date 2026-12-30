@@ -15330,6 +15330,9 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.refusal.nameInvalid": "名称超过 120 个字符或包含控制字符。",
   "catalogSources.refusal.nameRequired": "请输入目录源的名称。",
   "catalogSources.refusal.nameTaken": "已有其他目录源使用此名称。",
+  "catalogSources.refusal.accountAuthRefused": "提供商拒绝了此账号的凭据。",
+  "catalogSources.refusal.accountProviderLimit": "提供商限制了此账号的连接。",
+  "catalogSources.refusal.accountExpired": "此账号在下载期间已过期。",
   "catalogSources.refusal.noEligibleAccount":
     "没有已启用的账号保存着尚未过期的地址。",
   "catalogSources.refusal.notFound": "此目录源已不存在。",

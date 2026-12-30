@@ -5452,6 +5452,28 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
     let created = &created["downloadCatalogOffers"][0];
     assert_eq!(created["status"], "CREATED", "{created}");
     harness.list_server.wait_for_received(next_request).await;
+    let usage = tokio::time::timeout(
+        crate::common::WAIT_UNTIL_TIMEOUT,
+        harness.data(
+            "query($id: ID!) {
+                catalogSource(id: $id) { accounts { id transferStatus { ...Usage } } }
+                catalogSources { items { accounts { id transferStatus { ...Usage } } } }
+            }
+            fragment Usage on CatalogSourceAccountTransferStatusPayload {
+                activeTransfers cooldownUntil cooldownReason
+            }",
+            json!({ "id": source_id }),
+        ),
+    )
+    .await
+    .unwrap();
+    let accounts = &usage["catalogSource"]["accounts"];
+    assert_eq!(accounts, &usage["catalogSources"]["items"][0]["accounts"]);
+    assert_eq!(accounts.as_array().unwrap().len(), 1);
+    assert_eq!(
+        accounts[0]["transferStatus"],
+        json!({ "activeTransfers": 1, "cooldownUntil": null, "cooldownReason": null })
+    );
     let existing = harness.data(DOWNLOAD, first).await;
     let existing = &existing["downloadCatalogOffers"][0];
     assert_eq!(existing["status"], "EXISTING", "{existing}");
@@ -5512,13 +5534,18 @@ async fn download_catalog_offers_creates_reuses_and_replaces_orphaned_reservatio
             .await
             .unwrap();
     }
+    let settings = repository
+        .catalog_transfer_settings(source_id)
+        .await
+        .unwrap();
+    let account = &settings.accounts[0];
     let first_ticket = repository
-        .offer_transfer_ticket(first_id, chrono::Utc::now())
+        .offer_transfer_ticket(first_id, &account.id, chrono::Utc::now())
         .await
         .unwrap()
         .unwrap();
     let second_ticket = repository
-        .offer_transfer_ticket(second_id, chrono::Utc::now())
+        .offer_transfer_ticket(second_id, &account.id, chrono::Utc::now())
         .await
         .unwrap()
         .unwrap();
@@ -5679,6 +5706,24 @@ async fn catalog_source_accounts_are_atomic_ordered_and_secret() {
     assert_eq!(first["kind"], "XTREAM");
     assert_eq!(first["position"], 0);
     assert_eq!(second["position"], 1);
+    let usage = harness
+        .data(
+            "query($id: ID!) {
+                catalogSource(id: $id) { accounts { id usage: transferStatus { ...Usage } } }
+                catalogSources { items { accounts { id usage: transferStatus { ...Usage } } } }
+            }
+            fragment Usage on CatalogSourceAccountTransferStatusPayload {
+                activeTransfers cooldownUntil cooldownReason
+            }",
+            json!({ "id": source["id"] }),
+        )
+        .await;
+    let accounts = &usage["catalogSource"]["accounts"];
+    assert_eq!(accounts, &usage["catalogSources"]["items"][0]["accounts"]);
+    assert_eq!(
+        accounts[0]["usage"],
+        json!({ "activeTransfers": 0, "cooldownUntil": null, "cooldownReason": null })
+    );
     let moved = harness
         .data(
             "mutation($s: ID!, $a: [ID!]!) {

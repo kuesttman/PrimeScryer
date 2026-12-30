@@ -213,6 +213,7 @@ pub(super) fn seeded_job(download_dir: &Path, url: &str, bytes_done: u64) -> Htt
     HttpJob {
         id: "seeded-item".into(),
         download_id: Some(uuid::Uuid::new_v4().to_string()),
+        catalog_source_id: None,
         title_id: "title-synthetic".into(),
         title_name: "Synthetic Show".into(),
         facet: "series".into(),
@@ -3203,7 +3204,7 @@ async fn catalog_with_no_file_number_starts_fresh_and_publishes_from_its_handle(
             clock: super::transfer::system_clock(),
             media_check: None,
         };
-        super::transfer::transfer_file_from(&context, &mut file, Some(&url))
+        super::transfer::transfer_file_from(&context, &mut file, Some(&url), false)
             .await
             .unwrap();
         assert!(file.complete);

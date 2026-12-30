@@ -17267,6 +17267,12 @@ const it: LocaleDictionary = {
     "Inserisci un nome per la fonte del catalogo.",
   "catalogSources.refusal.nameTaken":
     "Un’altra fonte del catalogo ha già questo nome.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Il fornitore ha rifiutato le credenziali di questo account.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Il fornitore ha limitato le connessioni di questo account.",
+  "catalogSources.refusal.accountExpired":
+    "L’account è scaduto durante il download.",
   "catalogSources.refusal.noEligibleAccount":
     "Nessun account abilitato ha un indirizzo salvato ancora valido.",
   "catalogSources.refusal.notFound":

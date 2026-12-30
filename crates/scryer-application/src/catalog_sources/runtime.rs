@@ -204,6 +204,27 @@ impl crate::AppUseCase {
             .invalidate_catalog_offer_urls(source_id);
     }
 
+    /// Wake transfers after a settings change, with the changed account if applicable.
+    pub async fn refresh_catalog_offer_accounts(&self, source_id: &str, account_id: Option<&str>) {
+        self.services
+            .integrations
+            .download_client
+            .refresh_catalog_offer_accounts(source_id, account_id)
+            .await;
+    }
+
+    /// Current usage and provider cooldowns for accounts of the requested sources.
+    pub fn catalog_account_transfer_status(
+        &self,
+        source_ids: &[String],
+    ) -> std::collections::HashMap<String, super::offer_downloads::CatalogAccountTransferStatus>
+    {
+        self.services
+            .integrations
+            .download_client
+            .catalog_account_transfer_status(source_ids)
+    }
+
     pub(crate) fn forget_catalog_offer_urls(&self, keys: Vec<(String, super::OfferKey)>) {
         if !keys.is_empty() {
             self.services

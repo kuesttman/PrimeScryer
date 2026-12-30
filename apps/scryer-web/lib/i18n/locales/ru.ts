@@ -17196,6 +17196,12 @@ const ru: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Введите название источника каталога.",
   "catalogSources.refusal.nameTaken":
     "Это название уже занято другим источником каталога.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Поставщик отклонил учётные данные этого аккаунта.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Поставщик ограничил подключения для этого аккаунта.",
+  "catalogSources.refusal.accountExpired":
+    "Срок действия аккаунта истёк во время загрузки.",
   "catalogSources.refusal.noEligibleAccount":
     "Ни у одного включённого аккаунта нет сохранённого адреса с действующим сроком.",
   "catalogSources.refusal.notFound": "Этого источника каталога больше нет.",

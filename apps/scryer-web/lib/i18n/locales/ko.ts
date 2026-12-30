@@ -16623,6 +16623,12 @@ const ko: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "카탈로그 소스 이름을 입력하세요.",
   "catalogSources.refusal.nameTaken":
     "다른 카탈로그 소스가 이미 이 이름을 사용합니다.",
+  "catalogSources.refusal.accountAuthRefused":
+    "공급자가 이 계정의 인증 정보를 거부했습니다.",
+  "catalogSources.refusal.accountProviderLimit":
+    "공급자가 이 계정의 연결을 제한했습니다.",
+  "catalogSources.refusal.accountExpired":
+    "다운로드 중에 계정이 만료되었습니다.",
   "catalogSources.refusal.noEligibleAccount":
     "활성화된 계정 중 유효한 주소가 저장된 계정이 없습니다.",
   "catalogSources.refusal.notFound":

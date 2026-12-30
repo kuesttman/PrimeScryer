@@ -16768,6 +16768,12 @@ const tr: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Katalog kaynağı için bir ad girin.",
   "catalogSources.refusal.nameTaken":
     "Başka bir katalog kaynağı bu adı zaten kullanıyor.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Sağlayıcı bu hesabın kimlik bilgilerini reddetti.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Sağlayıcı bu hesabın bağlantılarını sınırladı.",
+  "catalogSources.refusal.accountExpired":
+    "İndirme sırasında hesabın süresi doldu.",
   "catalogSources.refusal.noEligibleAccount":
     "Etkin hesapların hiçbirinde kayıtlı ve süresi dolmamış bir adres yok.",
   "catalogSources.refusal.notFound": "Bu katalog kaynağı artık yok.",

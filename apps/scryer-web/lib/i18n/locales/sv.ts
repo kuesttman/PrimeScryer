@@ -17080,6 +17080,12 @@ const sv: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Ange ett namn för katalogkällan.",
   "catalogSources.refusal.nameTaken":
     "En annan katalogkälla har redan det här namnet.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Leverantören avvisade inloggningsuppgifterna för det här kontot.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Leverantören begränsade anslutningarna för det här kontot.",
+  "catalogSources.refusal.accountExpired":
+    "Kontot upphörde att gälla under nedladdningen.",
   "catalogSources.refusal.noEligibleAccount":
     "Inget aktiverat konto har en sparad adress som fortfarande är giltig.",
   "catalogSources.refusal.notFound": "Den här katalogkällan finns inte längre.",

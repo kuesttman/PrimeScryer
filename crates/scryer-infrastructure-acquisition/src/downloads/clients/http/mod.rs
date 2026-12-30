@@ -607,6 +607,7 @@ impl DownloadClient for HttpDownloadClient {
                 .download_id
                 .as_ref()
                 .map(scryer_domain::download_identity::DownloadId::to_wire),
+            catalog_source_id: None,
             title_id: request.title.id.clone(),
             title_name: request.title.name.clone(),
             facet: facet.as_str().to_string(),
@@ -877,11 +878,12 @@ pub(crate) fn queue_item_for(
             },
         );
     let failed = job.state == HttpJobState::Failed;
+    let show_reason = failed || (retry_wait.is_some() && job.error_reason.is_some());
     DownloadQueueItem {
         supports_pause: true,
         supports_resume: true,
         client_job_protocol: None,
-        attention_reason_code: if failed {
+        attention_reason_code: if show_reason {
             job.error_reason.clone()
         } else {
             None
@@ -907,7 +909,7 @@ pub(crate) fn queue_item_for(
         queued_at: Some(job.queued_at.to_rfc3339()),
         last_updated_at: Some(job.updated_at.to_rfc3339()),
         attention_required: failed,
-        attention_reason: if failed { job.error.clone() } else { None },
+        attention_reason: if show_reason { job.error.clone() } else { None },
         download_client_item_id: job.id.clone(),
         download_id: job.download_id.clone(),
         import_status: None,

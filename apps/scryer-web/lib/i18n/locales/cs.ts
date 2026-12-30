@@ -16821,6 +16821,12 @@ const cs: LocaleDictionary = {
     "Název je delší než 120 znaků nebo obsahuje řídicí znak.",
   "catalogSources.refusal.nameRequired": "Zadejte název zdroje katalogu.",
   "catalogSources.refusal.nameTaken": "Tento název už má jiný zdroj katalogu.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Poskytovatel odmítl přihlašovací údaje tohoto účtu.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Poskytovatel omezil počet připojení tohoto účtu.",
+  "catalogSources.refusal.accountExpired":
+    "Platnost účtu vypršela během stahování.",
   "catalogSources.refusal.noEligibleAccount":
     "Žádný povolený účet nemá uloženou adresu s platnou dobou použitelnosti.",
   "catalogSources.refusal.notFound": "Tento zdroj katalogu už neexistuje.",

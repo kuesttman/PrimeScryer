@@ -3026,6 +3026,28 @@ type CatalogSourceAccountPayload {
 	When the account was last updated.
 	"""
 	updatedAt: DateTime!
+	"""
+	Live download usage and cooldown for this account.
+	"""
+	transferStatus: CatalogSourceAccountTransferStatusPayload!
+}
+
+"""
+Current download usage and provider cooldown for one catalog source account.
+"""
+type CatalogSourceAccountTransferStatusPayload {
+	"""
+	Transfers currently holding a connection slot on this account.
+	"""
+	activeTransfers: Int!
+	"""
+	UTC time when the provider cooldown ends, or null when there is no cooldown.
+	"""
+	cooldownUntil: DateTime
+	"""
+	Reason code for the current provider cooldown, or null.
+	"""
+	cooldownReason: String
 }
 
 """

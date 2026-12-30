@@ -16721,6 +16721,12 @@ const en: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Enter a name for the catalog source.",
   "catalogSources.refusal.nameTaken":
     "Another catalog source already has this name.",
+  "catalogSources.refusal.accountAuthRefused":
+    "The provider refused this account’s credentials.",
+  "catalogSources.refusal.accountProviderLimit":
+    "The provider limited this account’s connections.",
+  "catalogSources.refusal.accountExpired":
+    "The account expired during the download.",
   "catalogSources.refusal.noEligibleAccount":
     "No enabled account has a saved, unexpired address.",
   "catalogSources.refusal.notFound": "This catalog source no longer exists.",

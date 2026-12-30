@@ -18,6 +18,7 @@ use scryer_application::catalog_sources::comparison_ports::{
     ClearOutcome, ComparisonPage, ComparisonPageWarning, ComparisonRow, ComparisonState,
     RecomputeOutcome, SourceComparisonState, VerdictCounts,
 };
+use scryer_application::catalog_sources::offer_downloads::CatalogAccountTransferStatus;
 use scryer_application::catalog_sources::{CatalogRefusal, refusal};
 use scryer_application::catalog_sources::{
     CatalogReviewDecision, CatalogSnapshot, CatalogSource, ComparisonStatus, MatchCandidate,
@@ -188,6 +189,27 @@ pub enum CatalogSourceExpirationOrigin {
     Provider,
 }
 
+/// Current download usage and provider cooldown for one catalog source account.
+#[derive(SimpleObject, Default, Clone)]
+pub struct CatalogSourceAccountTransferStatusPayload {
+    /// Transfers currently holding a connection slot on this account.
+    pub active_transfers: i32,
+    /// UTC time when the provider cooldown ends, or null when there is no cooldown.
+    pub cooldown_until: Option<DateTime<Utc>>,
+    /// Reason code for the current provider cooldown, or null.
+    pub cooldown_reason: Option<String>,
+}
+
+impl From<CatalogAccountTransferStatus> for CatalogSourceAccountTransferStatusPayload {
+    fn from(status: CatalogAccountTransferStatus) -> Self {
+        Self {
+            active_transfers: status.active_transfers,
+            cooldown_until: status.cooldown_until,
+            cooldown_reason: status.cooldown_reason.map(str::to_owned),
+        }
+    }
+}
+
 /// One account of a catalog source.
 #[derive(SimpleObject, Clone)]
 pub struct CatalogSourceAccountPayload {
@@ -217,6 +239,8 @@ pub struct CatalogSourceAccountPayload {
     pub created_at: DateTime<Utc>,
     /// When the account was last updated.
     pub updated_at: DateTime<Utc>,
+    /// Live download usage and cooldown for this account.
+    pub transfer_status: CatalogSourceAccountTransferStatusPayload,
 }
 
 impl From<CatalogSourceAccount> for CatalogSourceAccountPayload {
@@ -238,6 +262,7 @@ impl From<CatalogSourceAccount> for CatalogSourceAccountPayload {
             check_reason: account.check_reason.map(str::to_owned),
             created_at: account.created_at,
             updated_at: account.updated_at,
+            transfer_status: CatalogSourceAccountTransferStatusPayload::default(),
         }
     }
 }

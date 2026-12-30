@@ -2508,6 +2508,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "CatalogSourceAccountInput",
         "CatalogSourceAccountKind",
         "CatalogSourceAccountPayload",
+        "CatalogSourceAccountTransferStatusPayload",
         "CatalogSourceExpirationOrigin",
         "CatalogSourceXtreamInput",
         "CatalogSourcePayload",
@@ -2648,7 +2649,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Intake review, journal and drive totals add four objects: 1540->1544.
         // Catalog source accounts add a payload, two inputs and two enums: 1544->1549.
         // Editing a catalog source account adds its own input: 1549->1550.
-        1550,
+        // Live transfer usage adds the account status payload.
+        1551,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2840,7 +2842,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Drive diagnostics add two payloads: 804->806.
     // The execution review adds seven payloads: 806->813.
     // Improvements and their title groups add six objects: 818->824.
-    assert_eq!(kind_count("OBJECT"), 834);
+    assert_eq!(kind_count("OBJECT"), 835);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

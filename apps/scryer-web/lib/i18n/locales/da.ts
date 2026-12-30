@@ -17027,6 +17027,11 @@ const da: LocaleDictionary = {
   "catalogSources.refusal.nameRequired": "Angiv et navn til katalogkilden.",
   "catalogSources.refusal.nameTaken":
     "En anden katalogkilde har allerede dette navn.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Udbyderen afviste denne kontos loginoplysninger.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Udbyderen begrænsede denne kontos forbindelser.",
+  "catalogSources.refusal.accountExpired": "Kontoen udløb under download.",
   "catalogSources.refusal.noEligibleAccount":
     "Ingen aktiveret konto har en gemt adresse, der stadig er gyldig.",
   "catalogSources.refusal.notFound": "Denne katalogkilde findes ikke længere.",

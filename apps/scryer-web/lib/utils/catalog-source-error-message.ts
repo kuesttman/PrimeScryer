@@ -110,6 +110,11 @@ export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   CATALOG_SOURCE_SYNC_SUPERSEDED: "catalogSources.refusal.syncSuperseded",
   CATALOG_SOURCE_SYNC_INTERRUPTED: "catalogSources.refusal.syncInterrupted",
   CATALOG_SOURCE_SYNC_ABORTED: "catalogSources.refusal.syncAborted",
+  CATALOG_SOURCE_ACCOUNT_AUTH_REFUSED:
+    "catalogSources.refusal.accountAuthRefused",
+  CATALOG_SOURCE_ACCOUNT_PROVIDER_LIMIT:
+    "catalogSources.refusal.accountProviderLimit",
+  CATALOG_SOURCE_ACCOUNT_EXPIRED: "catalogSources.refusal.accountExpired",
   CATALOG_SOURCE_NO_ELIGIBLE_ACCOUNT:
     "catalogSources.refusal.noEligibleAccount",
   CATALOG_SOURCE_NOT_FOUND: "catalogSources.refusal.notFound",

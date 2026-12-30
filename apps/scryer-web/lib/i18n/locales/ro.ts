@@ -17362,6 +17362,12 @@ const ro: LocaleDictionary = {
     "Introdu un nume pentru sursa de catalog.",
   "catalogSources.refusal.nameTaken":
     "O altă sursă de catalog are deja acest nume.",
+  "catalogSources.refusal.accountAuthRefused":
+    "Furnizorul a respins datele de autentificare ale acestui cont.",
+  "catalogSources.refusal.accountProviderLimit":
+    "Furnizorul a limitat conexiunile acestui cont.",
+  "catalogSources.refusal.accountExpired":
+    "Contul a expirat în timpul descărcării.",
   "catalogSources.refusal.noEligibleAccount":
     "Niciun cont activat nu are o adresă salvată care să fie încă valabilă.",
   "catalogSources.refusal.notFound": "Această sursă de catalog nu mai există.",
