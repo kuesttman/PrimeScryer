@@ -1315,31 +1315,25 @@ impl HttpEngine {
         }
         let mut outcome = match admission {
             Ok(Some(permit)) => {
-                let transfer_cancel = cancel.child_token();
-                let transfer = self.transfer_job(&id, &transfer_cancel, &live, Some(&permit));
-                tokio::pin!(transfer);
-                let result = tokio::select! {
-                    biased;
-                    result = &mut transfer => result,
-                    change = permit.account_changed() => {
-                        transfer_cancel.cancel();
-                        match transfer.await {
-                            Err(TransferError::Cancelled) => Err(change),
-                            result => result,
-                        }
-                    }
-                };
-                if let Err(TransferError::CatalogAccountRefused { reason, wait }) = &result {
+                let result = self.transfer_job(&id, &cancel, &live, Some(&permit)).await;
+                if matches!(
+                    result,
+                    Err(TransferError::CatalogAccountRefused { .. }
+                        | TransferError::CatalogFileAuthRefused)
+                ) {
                     let mut inner = self.inner.lock().await;
                     if !cancel.is_cancelled() {
-                        permit.refuse(
-                            *reason,
-                            *wait,
-                            inner.catalog_rounds.entry(id.clone()).or_default(),
-                        );
+                        let round = inner.catalog_rounds.entry(id.clone()).or_default();
+                        match &result {
+                            Err(TransferError::CatalogAccountRefused { reason, wait }) => {
+                                permit.refuse(*reason, *wait, round);
+                            }
+                            Err(TransferError::CatalogFileAuthRefused) => {
+                                permit.skip_refused_file(round);
+                            }
+                            _ => unreachable!("matched catalog refusals"),
+                        }
                     }
-                } else if result.is_ok() {
-                    permit.succeeded();
                 }
                 result
             }
@@ -1348,7 +1342,9 @@ impl HttpEngine {
         };
         if matches!(
             outcome,
-            Err(TransferError::CatalogAccountChanged | TransferError::CatalogAccountRefused { .. })
+            Err(TransferError::CatalogAccountChanged
+                | TransferError::CatalogAccountRefused { .. }
+                | TransferError::CatalogFileAuthRefused)
         ) {
             let mut inner = self.inner.lock().await;
             if !cancel.is_cancelled() {
@@ -1598,7 +1594,8 @@ impl HttpEngine {
                     error @ (TransferError::Cancelled
                     | TransferError::DeferCatalogLink { .. }
                     | TransferError::CatalogAccountChanged
-                    | TransferError::CatalogAccountRefused { .. }),
+                    | TransferError::CatalogAccountRefused { .. }
+                    | TransferError::CatalogFileAuthRefused),
                 ) => {
                     return Err(error);
                 }
@@ -1652,6 +1649,7 @@ impl HttpEngine {
             LinkPurpose::Start
         };
         let mut refreshes = 0u32;
+        let mut refreshed_file_auth = false;
         loop {
             let link = self
                 .resolve_link(
@@ -1666,6 +1664,26 @@ impl HttpEngine {
             match transfer_file_from(context, file, Some(link.url()), catalog_permit.is_some())
                 .await
             {
+                Err(TransferError::CatalogFileAuthRefused) => {
+                    if !refreshed_file_auth {
+                        refreshed_file_auth = true;
+                        purpose = LinkPurpose::Refused;
+                        continue;
+                    }
+                    if !context.cancel.is_cancelled()
+                        && let (Some(permit), Some(offer_key)) =
+                            (catalog_permit, link.catalog_offer())
+                    {
+                        permit.file_refused(offer_key.clone());
+                    }
+                    return Err(TransferError::CatalogFileAuthRefused);
+                }
+                Ok(()) => {
+                    if let Some(permit) = catalog_permit {
+                        permit.succeeded();
+                    }
+                    return Ok(());
+                }
                 Err(error @ (TransferError::Forbidden(_) | TransferError::Rejected(_))) => {
                     drop(link);
                     refreshes += 1;

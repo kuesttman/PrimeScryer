@@ -25,6 +25,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::catalog_sources::OfferKey;
 use scryer_application::{AppError, AppResult, http_release_refusal};
 use scryer_plugin_sdk::{
     HttpResourceRole, HttpTransport, PluginHttpResource, PluginHttpValidators, PluginHttpVerify,
@@ -75,22 +76,26 @@ pub(crate) struct LinkRequest<'a> {
 /// debug form names the host alone, so it cannot reach a log by accident.
 pub(crate) struct ResolvedLink {
     url: reqwest::Url,
-    redact_host: bool,
+    catalog_offer: Option<OfferKey>,
 }
 
 impl ResolvedLink {
     pub(crate) fn new(url: reqwest::Url) -> Self {
         Self {
             url,
-            redact_host: false,
+            catalog_offer: None,
         }
     }
 
-    pub(crate) fn for_catalog(url: reqwest::Url) -> Self {
+    pub(crate) fn for_catalog(url: reqwest::Url, offer_key: OfferKey) -> Self {
         Self {
             url,
-            redact_host: true,
+            catalog_offer: Some(offer_key),
         }
+    }
+
+    pub(crate) fn catalog_offer(&self) -> Option<&OfferKey> {
+        self.catalog_offer.as_ref()
     }
 
     pub(crate) fn url(&self) -> &reqwest::Url {
@@ -101,7 +106,7 @@ impl ResolvedLink {
 impl std::fmt::Debug for ResolvedLink {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut link = formatter.debug_struct("ResolvedLink");
-        if self.redact_host {
+        if self.catalog_offer.is_some() {
             return link.finish_non_exhaustive();
         }
         link.field("host", &self.url.host_str().unwrap_or_default())

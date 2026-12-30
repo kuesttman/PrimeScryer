@@ -178,11 +178,13 @@ pub(crate) enum TransferError {
         delay: Option<Duration>,
         work: Duration,
     },
-    /// The reserved catalog account was refused by the provider or expired.
+    /// A refusal attributable to the reserved account or its playlist.
     CatalogAccountRefused {
         reason: &'static str,
         wait: Option<Duration>,
     },
+    /// The media request was refused with 401 or 403.
+    CatalogFileAuthRefused,
     /// The current account settings changed. Reserve again.
     CatalogAccountChanged,
     /// All accounts in the current round refused. Begin another round after a delay.
@@ -208,6 +210,7 @@ impl TransferError {
             Self::Refused(reason, _)
             | Self::CatalogAccountRefused { reason, .. }
             | Self::CatalogRoundRefused { reason, .. } => Some(reason),
+            Self::CatalogFileAuthRefused => Some(http_release_refusal::LINK_REFUSED),
             _ => None,
         }
     }
@@ -222,6 +225,7 @@ impl TransferError {
             | Self::Rejected(message) => message.clone(),
             Self::CatalogAccountRefused { reason, .. }
             | Self::CatalogRoundRefused { reason, .. } => catalog_refusal::describe(reason).into(),
+            Self::CatalogFileAuthRefused => "the provider refused the file’s download link".into(),
             Self::CatalogAccountChanged | Self::DeferCatalogLink { .. } | Self::Cancelled => {
                 String::new()
             }
@@ -278,6 +282,9 @@ fn catalog_response_refusal(
     headers: &HeaderMap,
     now: chrono::DateTime<chrono::Utc>,
 ) -> Option<TransferError> {
+    if matches!(status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN) {
+        return Some(TransferError::CatalogFileAuthRefused);
+    }
     let reason = catalog_account_refusal(status.as_u16())?;
     let wait = headers
         .get(header::RETRY_AFTER)
@@ -435,20 +442,27 @@ mod catalog_response_tests {
 
     #[test]
     fn only_account_refusals_should_trigger_account_failover() {
-        for (status, reason) in [
-            (401, catalog_refusal::ACCOUNT_AUTH_REFUSED),
-            (403, catalog_refusal::ACCOUNT_AUTH_REFUSED),
-            (429, catalog_refusal::ACCOUNT_PROVIDER_LIMIT),
-            (458, catalog_refusal::ACCOUNT_PROVIDER_LIMIT),
-        ] {
+        for status in [401, 403] {
+            assert_eq!(
+                catalog_response_refusal(
+                    StatusCode::from_u16(status).unwrap(),
+                    &HeaderMap::new(),
+                    chrono::Utc::now(),
+                ),
+                Some(TransferError::CatalogFileAuthRefused),
+            );
+        }
+        for status in [429, 458] {
             assert!(matches!(
                 catalog_response_refusal(
                     StatusCode::from_u16(status).unwrap(),
                     &HeaderMap::new(),
                     chrono::Utc::now(),
                 ),
-                Some(TransferError::CatalogAccountRefused { reason: actual, .. })
-                    if actual == reason
+                Some(TransferError::CatalogAccountRefused {
+                    reason: catalog_refusal::ACCOUNT_PROVIDER_LIMIT,
+                    ..
+                })
             ));
         }
         for status in [404, 408, 500, 503] {
