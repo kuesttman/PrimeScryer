@@ -1523,6 +1523,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(mutation_field_names.contains(&"pauseIntakeExecution"));
     assert!(mutation_field_names.contains(&"resumeIntakeExecution"));
     assert!(mutation_field_names.contains(&"cancelIntakeExecution"));
+    assert!(mutation_field_names.contains(&"closeDivergedIntakeExecution"));
     assert!(mutation_field_names.contains(&"confirmIntakeUndo"));
     assert!(mutation_field_names.contains(&"approveIntakeExecution"));
     assert!(mutation_field_names.contains(&"setIntakeLibraryDriveBinding"));
@@ -1530,7 +1531,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"intakeLibraryDriveBindings"));
     assert!(query_field_names.contains(&"intakeDiscardPath"));
     assert_eq!(
-        mutation_field_count, 436,
+        mutation_field_count, 437,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

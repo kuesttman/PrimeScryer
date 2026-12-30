@@ -5,8 +5,9 @@ use scryer_google_drive::{DriveItem, DriveWriteDestination, DriveWriteParent, Dr
 use serde::{Deserialize, Serialize};
 use unicode_normalization::UnicodeNormalization;
 
-use super::{Execution, InventoryList, Run, journal_cursor, libraries, page};
-use crate::intake::execution_review::{Proof, Reads, ReviewContext, ReviewDrive, single_parent};
+use super::{Execution, InventoryList, Run, journal_cursor, libraries, page, worker::Binding};
+use crate::intake::archive_scope::{ArchiveDrive, ArchiveScope};
+use crate::intake::execution_review::{Proof, Reads, ReviewContext, single_parent};
 use crate::intake::{identification::check_group_id, inventory::check_id, refusal};
 use crate::{AppResult, AppUseCase};
 
@@ -51,6 +52,61 @@ fn check_scope(scope: &UndoScope) -> AppResult<()> {
     Ok(())
 }
 
+impl Binding {
+    pub fn undo_discard_path(&self) -> AppResult<&str> {
+        self.undo_discard
+            .as_deref()
+            .or_else(|| {
+                self.context
+                    .as_ref()?
+                    .archive_scope
+                    .as_ref()
+                    .map(|scope| scope.discard.path.as_str())
+            })
+            .ok_or_else(|| refusal::execution_boundary(refusal::EXEC_REVIEW_STALE))
+    }
+
+    pub fn check_undo_drive(&self, drive: &ArchiveDrive) -> AppResult<()> {
+        let inventory = &drive.inventory;
+        // Older journals can only attest the exact credential revision.
+        let same_principal = self.principal.as_ref().map_or(
+            self.credential_revision == inventory.credential_revision,
+            |principal| principal == &drive.principal,
+        );
+        if self.account_id != inventory.account_id
+            || self.source.drive_id != inventory.source.drive_id
+            || !same_principal
+        {
+            return Err(refusal::execution_boundary(refusal::EXEC_REVIEW_STALE));
+        }
+        Ok(())
+    }
+
+    pub fn current_undo_context(
+        &self,
+        drive: ArchiveDrive,
+        scope: ArchiveScope,
+    ) -> AppResult<ReviewContext> {
+        if !scope.complete {
+            return Err(refusal::execution_boundary(
+                refusal::EXEC_ROOT_BINDING_REQUIRED,
+            ));
+        }
+        let mut inventory = drive.inventory;
+        // This anchor belongs to the proof of the original relative path.
+        inventory
+            .source
+            .folder_id
+            .clone_from(&self.source.folder_id);
+        Ok(ReviewContext {
+            format: 1,
+            inventory,
+            routes: vec![],
+            archive_scope: Some(scope),
+        })
+    }
+}
+
 impl Execution {
     pub async fn preview_undo(
         &self,
@@ -76,24 +132,17 @@ impl Execution {
             .await?;
         let mut effects = page(review.items, first, &prefix, |item| item.sequence);
         if verify_live && effects.items.iter().any(|item| item.reason.is_none()) {
-            let context = review
-                .binding
-                .context
-                .as_ref()
-                .ok_or_else(|| refusal::execution_boundary(refusal::EXEC_REVIEW_STALE))?;
             let drive = app.drive_connections()?;
+            let store = &drive.intake_execution_review()?.store;
+            let connected = store.archive_drive(&review.binding.source.drive_id).await?;
+            review.binding.check_undo_drive(&connected)?;
+            let scope = store.archive_scope(&connected).await?;
+            let context = review.binding.current_undo_context(connected, scope)?;
+            let discard = review.binding.undo_discard_path()?;
             let scope = context
                 .archive_scope
                 .as_ref()
-                .ok_or_else(|| refusal::execution_boundary(refusal::EXEC_ROOT_BINDING_REQUIRED))?;
-            if !scope.complete
-                || !drive
-                    .intake_execution_review()?
-                    .binding_current(context)
-                    .await?
-            {
-                return Err(refusal::execution_boundary(refusal::EXEC_REVIEW_STALE));
-            }
+                .expect("current inverse scope");
             let reader = drive.review_reader(&context.inventory).await?;
             let protected: Vec<_> = scope.protected_folders.keys().cloned().collect();
             let result = tokio::time::timeout(crate::intake::PAGE_BUDGET, async {
@@ -112,9 +161,10 @@ impl Execution {
                     item.reason = match &item.archived {
                         Some(archived) => preflight(
                             &mut reads,
-                            context,
+                            &context,
                             archived,
                             &item.origin,
+                            discard,
                             &protected,
                             true,
                         )
@@ -131,6 +181,9 @@ impl Execution {
             result?;
         }
         let current = self.store.get(&actor.id, &scope.run_id).await?;
+        if current.undo_expired {
+            return Err(refusal::execution_boundary(refusal::UNDO_EXPIRED));
+        }
         if current.version != original.version || review.run.version != original.version {
             return Err(refusal::execution_boundary(refusal::EXEC_VERSION_CHANGED));
         }
@@ -165,25 +218,25 @@ pub(in crate::intake) async fn preflight(
     context: &ReviewContext,
     archived: &Proof,
     origin: &Proof,
+    discard: &str,
     protected: &[String],
     check_name: bool,
 ) -> Result<(DriveWriteSnapshot, DriveWriteDestination), &'static str> {
     let source = &context.inventory.source;
     let origin_error = refusal::UNDO_ORIGIN_MISSING;
     let changed = refusal::UNDO_EFFECT_CHANGED;
-    let file = reads.file(&archived.id).await.map_err(|_| changed)?;
+    let file = reads
+        .file(&archived.id)
+        .await
+        .map_err(|block| block.for_execution(changed))?;
     if archived.id != origin.id || !archived.matches(&file) {
         return Err(changed);
     }
     let archive_parent = archived.parent_id.as_deref().ok_or(changed)?;
-    let archive_chain = reads.chain(archive_parent).await.map_err(|_| changed)?;
-    let discard = context
-        .archive_scope
-        .as_ref()
-        .ok_or(changed)?
-        .discard
-        .path
-        .as_str();
+    let archive_chain = reads
+        .chain(archive_parent)
+        .await
+        .map_err(|block| block.for_execution(changed))?;
     let discard = crate::intake::discard_path::parse_discard_path(discard).map_err(|_| changed)?;
     let path = archive_chain
         .iter()
@@ -204,7 +257,10 @@ pub(in crate::intake) async fn preflight(
         return Err(changed);
     }
     let parent_id = origin.parent_id.as_deref().ok_or(origin_error)?;
-    let chain = reads.chain(parent_id).await.map_err(|_| origin_error)?;
+    let chain = reads
+        .chain(parent_id)
+        .await
+        .map_err(|block| block.for_execution(origin_error))?;
     let entry = chain
         .iter()
         .position(|folder| folder.id == source.folder_id)

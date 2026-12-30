@@ -17688,6 +17688,8 @@ const ru: LocaleDictionary = {
     "Выберите папку или укажите, что корневая папка библиотеки находится вне этого диска.",
   "intake.refusal.execBindingSampleInsufficient":
     "В каталоге недостаточно файлов, чтобы проверить корневую папку библиотеки.",
+  "intake.refusal.execBindingSampleMixed":
+    "Часть файлов из выборки каталога найдена на этом Диске, а остальные отсутствуют.",
   "intake.refusal.execBindingSampleMismatch":
     "Файлы из каталога не совпали с файлами в выбранной папке на Диске.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17734,6 +17736,8 @@ const ru: LocaleDictionary = {
     "Исходный файл больше не соответствует утверждённым данным проверки.",
   "intake.refusal.execSurvivorUnproved":
     "Не удалось проверить утверждённую сохраняемую копию.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Путь и размер исходного файла совпадают с файлом из каталога, который не удалось подтвердить как сохраняемую копию.",
   "intake.refusal.execSourcePublished":
     "Исходный файл находится в опубликованной библиотеке.",
   "intake.refusal.execRetryReady":
@@ -17744,6 +17748,8 @@ const ru: LocaleDictionary = {
     "Для приостановки нужно проверить возможную запись на Диск.",
   "intake.refusal.execCancelRequested":
     "Для отмены нужно проверить возможную запись на Диск.",
+  "intake.refusal.undoExpired":
+    "Срок хранения журнала выполнения истёк. Эту операцию больше нельзя отменить.",
   "intake.refusal.undoNotAvailable":
     "Нет подтверждённых перемещений, которые можно отменить.",
   "intake.refusal.undoEffectChanged":

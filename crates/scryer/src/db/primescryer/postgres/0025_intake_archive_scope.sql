@@ -15,6 +15,7 @@ CREATE TABLE ps_intake_library_drive_bindings (
     proof_id TEXT NOT NULL,
     folder_id TEXT,
     folder_proof TEXT,
+    sparse_file_count BIGINT CHECK (sparse_file_count IS NULL OR (sparse_file_count IN (0, 1) AND folder_id IS NOT NULL)),
     verified BIGINT NOT NULL CHECK (verified IN (0, 1)),
     CHECK ((folder_id IS NULL AND folder_proof IS NULL)
         OR (folder_id IS NOT NULL AND folder_proof IS NOT NULL)),
@@ -25,6 +26,10 @@ CREATE INDEX ps_intake_profiles_drive_id ON ps_intake_profiles ((CAST(source AS 
 
 -- Keep inverse links with the original proof. History retention may prune
 -- the inverse run first, so the audit ID deliberately has no foreign key.
+-- Freeze undo before retention can remove the first page of a journal.
+ALTER TABLE ps_intake_exec_runs ADD COLUMN undo_expired BIGINT NOT NULL DEFAULT 0
+    CHECK (undo_expired IN (0, 1));
+
 ALTER TABLE ps_intake_exec_effects ADD COLUMN undone_by_run_id TEXT;
 
 CREATE INDEX ps_intake_exec_undo_work ON ps_intake_exec_runs (next_run_at, id)

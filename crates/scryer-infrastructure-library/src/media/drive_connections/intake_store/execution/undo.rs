@@ -87,6 +87,9 @@ async fn original(exec: SqlExec<'_, '_>, owner: &str, id: &str) -> AppResult<Sql
     )
     .await?
     .ok_or_else(|| refusal(refusal::EXEC_NOT_FOUND))?;
+    if row.i64("undo_expired")? != 0 {
+        return Err(refusal(refusal::UNDO_EXPIRED));
+    }
     if row.opt_text("parent_run_id")?.is_some() {
         return Err(refusal(refusal::UNDO_NOT_AVAILABLE));
     }
@@ -158,15 +161,35 @@ pub(super) async fn confirm(
             if active(SqlExec::Tx(tx), &original.id).await? {
                 return Err(refusal(refusal::UNDO_ALREADY_PENDING));
             }
-            let mut binding: Binding = deserialize(&row, "binding")?;
-            if binding.restored {
+            let original_binding: Binding = deserialize(&row, "binding")?;
+            if original_binding.restored {
                 return Err(refusal(refusal::EXEC_RESTORED));
             }
             if candidates(SqlExec::Tx(tx), &request.scope, i64::MAX, 1, true).await?.is_empty() {
                 return Err(refusal(refusal::UNDO_NOT_AVAILABLE));
             }
-            binding.write_revision = write_revision(tx, &binding.account_id, binding.credential_revision).await?;
-            binding.start = None;
+            super::super::super::store::lock(tx).await?;
+            let connected = super::super::archive_scope::connected_drive(
+                SqlExec::Tx(tx), &original_binding.source.drive_id,
+            ).await?.ok_or_else(|| refusal(refusal::EXEC_REVIEW_STALE))?;
+            original_binding.check_undo_drive(&connected)?;
+            let scope = super::super::archive_scope::snapshot(SqlExec::Tx(tx), &connected).await?;
+            let principal = connected.principal.clone();
+            let context = original_binding.current_undo_context(connected, scope)?;
+            let inventory = &context.inventory;
+            let grant = write_revision(tx, &inventory.account_id, inventory.credential_revision)
+                .await?.ok_or_else(|| refusal(refusal::EXEC_WRITE_GRANT_CHANGED))?;
+            let binding = Binding {
+                account_id: inventory.account_id.clone(),
+                credential_revision: inventory.credential_revision,
+                source: inventory.source.clone(),
+                context: Some(context),
+                start: None,
+                write_revision: Some(grant),
+                restored: false,
+                principal: Some(principal),
+                undo_discard: Some(original_binding.undo_discard_path()?.to_owned()),
+            };
             let id = uuid::Uuid::new_v4().to_string();
             let created_at = now.trunc_subsecs(3);
             let created = tx_time(tx, created_at);
@@ -181,7 +204,7 @@ pub(super) async fn confirm(
             // Publishing a new inverse changes the preview even before it runs.
             bump_original(tx, &original.id).await?;
             Ok(Run { id, batch_id: original.batch_id, review_id: None, parent_run_id: Some(original.id), version: 1,
-                state: RunState::Copying, effect_count: 0, reason: None, created_at,
+                state: RunState::Copying, effect_count: 0, undo_expired: false, reason: None, created_at,
                 library_ids: original.library_ids })
         })
     }).await

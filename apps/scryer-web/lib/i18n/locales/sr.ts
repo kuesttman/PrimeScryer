@@ -17527,6 +17527,8 @@ const sr: LocaleDictionary = {
     "Изаберите фасциклу или наведите да коренска фасцикла библиотеке није на овом диску.",
   "intake.refusal.execBindingSampleInsufficient":
     "Нема довољно каталогизованих датотека за проверу коренске фасцикле библиотеке.",
+  "intake.refusal.execBindingSampleMixed":
+    "Неки узорци из каталога пронађени су на овом Диску, а други недостају.",
   "intake.refusal.execBindingSampleMismatch":
     "Каталогизоване датотеке се не подударају са изабраном фасциклом на Диску.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17573,6 +17575,8 @@ const sr: LocaleDictionary = {
     "Izvorna datoteka više ne odgovara odobrenim dokazima.",
   "intake.refusal.execSurvivorUnproved":
     "Odobrena kopija za čuvanje nije mogla da se proveri.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Путања и величина изворне датотеке поклапају се са датотеком у каталогу за коју није потврђено да је задржана копија.",
   "intake.refusal.execSourcePublished":
     "Izvorna datoteka je u objavljenoj biblioteci.",
   "intake.refusal.execRetryReady":
@@ -17583,6 +17587,8 @@ const sr: LocaleDictionary = {
     "Pauziranje čeka proveru mogućeg upisa na Drive.",
   "intake.refusal.execCancelRequested":
     "Otkazivanje čeka proveru mogućeg upisa na Drive.",
+  "intake.refusal.undoExpired":
+    "Дневник извршавања је истекао. Ова радња се више не може опозвати.",
   "intake.refusal.undoNotAvailable":
     "Nema potvrđenih premeštanja koja se mogu poništiti.",
   "intake.refusal.undoEffectChanged":

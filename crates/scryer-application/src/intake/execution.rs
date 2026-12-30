@@ -80,6 +80,7 @@ pub enum Command {
     Pause,
     Resume,
     Cancel,
+    CloseDiverged,
 }
 
 #[derive(Clone, Debug)]
@@ -98,6 +99,7 @@ pub struct Run {
     pub state: RunState,
     pub version: i64,
     pub effect_count: i64,
+    pub undo_expired: bool,
     pub reason: Option<String>,
     pub created_at: DateTime<Utc>,
     pub library_ids: Vec<String>,
@@ -126,6 +128,7 @@ pub enum EffectState {
     SentUnproved,
     DriveConfirmed,
     NotApplied,
+    Skipped,
     Diverged,
 }
 
@@ -138,6 +141,7 @@ impl EffectState {
             Self::SentUnproved => "SENT_UNPROVED",
             Self::DriveConfirmed => "DRIVE_CONFIRMED",
             Self::NotApplied => "NOT_APPLIED",
+            Self::Skipped => "SKIPPED",
             Self::Diverged => "DIVERGED",
         }
     }
@@ -150,6 +154,7 @@ impl EffectState {
             "SENT_UNPROVED" => Ok(Self::SentUnproved),
             "DRIVE_CONFIRMED" => Ok(Self::DriveConfirmed),
             "NOT_APPLIED" => Ok(Self::NotApplied),
+            "SKIPPED" => Ok(Self::Skipped),
             "DIVERGED" => Ok(Self::Diverged),
             _ => Err(AppError::Repository("invalid intake effect state".into())),
         }

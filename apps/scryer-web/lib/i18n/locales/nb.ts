@@ -17552,6 +17552,8 @@ const nb: LocaleDictionary = {
     "Velg en mappe, eller oppgi at rotmappen til biblioteket ligger utenfor denne stasjonen.",
   "intake.refusal.execBindingSampleInsufficient":
     "Det er for få katalogiserte filer til å bekrefte rotmappen til biblioteket.",
+  "intake.refusal.execBindingSampleMixed":
+    "Noen av stikkprøvene fra katalogen ble funnet i denne Disken, mens andre manglet.",
   "intake.refusal.execBindingSampleMismatch":
     "De katalogiserte filene samsvarte ikke med den valgte Drive-mappen.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17598,6 +17600,8 @@ const nb: LocaleDictionary = {
     "Kildefilen samsvarer ikke lenger med den godkjente dokumentasjonen.",
   "intake.refusal.execSurvivorUnproved":
     "Den godkjente kopien som skulle beholdes, kunne ikke verifiseres.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Kildens filbane og størrelse samsvarer med en fil i katalogen som ikke kunne bekreftes som kopien som beholdes.",
   "intake.refusal.execSourcePublished":
     "Kildefilen ligger i et publisert bibliotek.",
   "intake.refusal.execRetryReady":
@@ -17608,6 +17612,8 @@ const nb: LocaleDictionary = {
     "Pausen venter på bekreftelse av en mulig skriving til Drive.",
   "intake.refusal.execCancelRequested":
     "Avbrytelsen venter på bekreftelse av en mulig skriving til Drive.",
+  "intake.refusal.undoExpired":
+    "Kjøringsloggen er utløpt. Kjøringen kan ikke lenger angres.",
   "intake.refusal.undoNotAvailable":
     "Det finnes ingen bekreftede flyttinger å angre.",
   "intake.refusal.undoEffectChanged":

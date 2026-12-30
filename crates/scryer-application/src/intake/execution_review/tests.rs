@@ -98,9 +98,18 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
             .await
             .unwrap()
             .unwrap();
+        assert_eq!(proved.sparse_count, None);
+        for count in [0, 1] {
+            let protected = prove_binding(&drive, "drive", Some("library"), &samples[..count])
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(protected.sparse_count, Some(count as i64));
+            assert_eq!(protected.ancestry, proved.ancestry);
+        }
         for (folder, sample, reason) in [
             (
-                Some("library"),
+                None,
                 &samples[..1],
                 refusal::EXEC_BINDING_SAMPLE_INSUFFICIENT,
             ),
@@ -110,6 +119,17 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
                 refusal::EXEC_BINDING_SAMPLE_MISMATCH,
             ),
             (None, &samples[..], refusal::EXEC_BINDING_PRESENT_ON_DRIVE),
+            (
+                None,
+                &[
+                    samples[0].clone(),
+                    CatalogSample {
+                        path: "Other/Missing.mkv".into(),
+                        size: 10,
+                    },
+                ][..],
+                refusal::EXEC_BINDING_SAMPLE_MIXED,
+            ),
         ] {
             let error = prove_binding(&drive, "drive", folder, sample)
                 .await
@@ -134,6 +154,7 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
         let scope = ArchiveScope {
             fingerprint: "fixture".into(),
             complete: true,
+            sparse_reproof_required: false,
             protected_folders: [(proved.id, proved.ancestry)].into(),
             discard: Default::default(),
         };
@@ -163,6 +184,59 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
     })
     .await
     .expect("binding proof fixture finishes");
+}
+
+#[test]
+fn catalog_path_may_only_match_the_proved_survivor() {
+    use crate::intake::archive_scope::{ArchiveScope, CatalogPathMatch, protect_catalog_source};
+
+    let root = item("bound-root", "drive", "Catalog", true);
+    let season = item("season", "bound-root", "Season 1", true);
+    let survivor = item("retained-id", "season", "Episode.mkv", false);
+    let chain = [season, root];
+    let scope = ArchiveScope {
+        fingerprint: "fixture".into(),
+        complete: true,
+        sparse_reproof_required: false,
+        protected_folders: [("bound-root".into(), "proof".into())].into(),
+        discard: Default::default(),
+    };
+    let same_path = CatalogPathMatch {
+        folder_id: Some("bound-root".into()),
+        relative_path: "Season 1/Episode.mkv".into(),
+    };
+    assert!(
+        protect_catalog_source(
+            &[same_path.clone()],
+            Some(&scope),
+            "source-id",
+            &survivor,
+            &chain,
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        protect_catalog_source(
+            &[same_path.clone()],
+            Some(&scope),
+            "retained-id",
+            &survivor,
+            &chain,
+        )
+        .unwrap_err()
+        .0,
+        refusal::EXEC_SOURCE_CATALOG_MATCH
+    );
+    let unbound = CatalogPathMatch {
+        folder_id: None,
+        ..same_path
+    };
+    assert_eq!(
+        protect_catalog_source(&[unbound], Some(&scope), "source-id", &survivor, &chain,)
+            .unwrap_err()
+            .0,
+        refusal::EXEC_SOURCE_CATALOG_MATCH
+    );
 }
 
 fn item(id: &str, parent: &str, name: &str, folder: bool) -> DriveItem {
@@ -276,6 +350,7 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
             archive_scope: Some(ArchiveScope {
                 fingerprint: "fixture".into(),
                 complete: true,
+                sparse_reproof_required: false,
                 protected_folders: Default::default(),
                 discard: DiscardPath::default(),
             }),
@@ -421,7 +496,7 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
             proposed_survivor: None,
         };
         let intact = drive.files[7..].to_vec();
-        let (_, destination) = archive_preflight(&drive, &context, &snapshot, &[], &[])
+        let (_, destination) = archive_preflight(&drive, &context, &snapshot, &[], &[], &[])
             .await
             .ok()
             .unwrap();
@@ -429,7 +504,7 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
 
         drive.files[7].version = Some(8);
         assert_eq!(
-            archive_preflight(&drive, &context, &snapshot, &[], &[])
+            archive_preflight(&drive, &context, &snapshot, &[], &[], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_SURVIVOR_UNPROVED)
@@ -437,14 +512,14 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
         drive.files[7].version = Some(7);
         drive.files[6].version = Some(8);
         assert_eq!(
-            archive_preflight(&drive, &context, &snapshot, &[], &[])
+            archive_preflight(&drive, &context, &snapshot, &[], &[], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_SOURCE_CHANGED)
         );
         drive.files[6].version = Some(7);
         assert_eq!(
-            archive_preflight(&drive, &context, &snapshot, &["entry".into()], &[])
+            archive_preflight(&drive, &context, &snapshot, &["entry".into()], &[], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_SOURCE_PUBLISHED)
@@ -453,7 +528,7 @@ async fn archival_preflight_refuses_changed_evidence_and_name_collisions() {
         let mut missing = snapshot.clone();
         missing.folders[3].id = None;
         assert_eq!(
-            archive_preflight(&drive, &context, &missing, &[], &[])
+            archive_preflight(&drive, &context, &missing, &[], &[], &[])
                 .await
                 .err(),
             Some(refusal::EXEC_DESTINATION_MISSING)
@@ -691,6 +766,7 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
         published_context.archive_scope = Some(super::super::archive_scope::ArchiveScope {
             fingerprint: "fixture".into(),
             complete: true,
+            sparse_reproof_required: false,
             protected_folders: [("published".into(), "fixture".into())].into(),
             discard: Default::default(),
         });

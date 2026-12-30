@@ -17664,6 +17664,8 @@ const pl: LocaleDictionary = {
     "Wybierz folder lub zadeklaruj, że katalog główny biblioteki znajduje się poza tym dyskiem.",
   "intake.refusal.execBindingSampleInsufficient":
     "Za mało skatalogowanych plików, aby zweryfikować katalog główny biblioteki.",
+  "intake.refusal.execBindingSampleMixed":
+    "Część próbek z katalogu znaleziono na tym Dysku, ale pozostałych brakuje.",
   "intake.refusal.execBindingSampleMismatch":
     "Skatalogowane pliki nie odpowiadają wybranemu folderowi na Dysku.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17710,6 +17712,8 @@ const pl: LocaleDictionary = {
     "Plik źródłowy nie jest już zgodny z zatwierdzonymi dowodami.",
   "intake.refusal.execSurvivorUnproved":
     "Nie udało się zweryfikować zatwierdzonej kopii do zachowania.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Ścieżka i rozmiar pliku źródłowego odpowiadają plikowi z katalogu, którego nie udało się potwierdzić jako zachowanej kopii.",
   "intake.refusal.execSourcePublished":
     "Plik źródłowy znajduje się w opublikowanej bibliotece.",
   "intake.refusal.execRetryReady":
@@ -17720,6 +17724,8 @@ const pl: LocaleDictionary = {
     "Wstrzymanie czeka na weryfikację możliwego zapisu na Dysku.",
   "intake.refusal.execCancelRequested":
     "Anulowanie czeka na weryfikację możliwego zapisu na Dysku.",
+  "intake.refusal.undoExpired":
+    "Dziennik wykonania wygasł. Nie można już cofnąć tej operacji.",
   "intake.refusal.undoNotAvailable":
     "Brak potwierdzonych przeniesień do cofnięcia.",
   "intake.refusal.undoEffectChanged":

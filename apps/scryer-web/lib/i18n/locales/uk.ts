@@ -17555,6 +17555,8 @@ const uk: LocaleDictionary = {
     "Виберіть папку або вкажіть, що коренева папка бібліотеки розташована поза цим диском.",
   "intake.refusal.execBindingSampleInsufficient":
     "У каталозі замало файлів для перевірки кореневої папки бібліотеки.",
+  "intake.refusal.execBindingSampleMixed":
+    "Частину файлів із вибірки каталогу знайдено на цьому Диску, а решта відсутні.",
   "intake.refusal.execBindingSampleMismatch":
     "Файли з каталогу не збіглися з файлами у вибраній папці на Диску.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17599,6 +17601,8 @@ const uk: LocaleDictionary = {
     "Вихідний файл більше не відповідає затвердженим доказам.",
   "intake.refusal.execSurvivorUnproved":
     "Не вдалося перевірити затверджену копію, яку треба зберегти.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Шлях і розмір вихідного файла збігаються з файлом у каталозі, який не вдалося підтвердити як збережену копію.",
   "intake.refusal.execSourcePublished":
     "Вихідний файл міститься в опублікованій бібліотеці.",
   "intake.refusal.execRetryReady":
@@ -17609,6 +17613,8 @@ const uk: LocaleDictionary = {
     "Призупинення очікує перевірки можливого запису на Диск.",
   "intake.refusal.execCancelRequested":
     "Скасування очікує перевірки можливого запису на Диск.",
+  "intake.refusal.undoExpired":
+    "Термін зберігання журналу виконання минув. Цю операцію більше не можна скасувати.",
   "intake.refusal.undoNotAvailable":
     "Немає підтверджених переміщень для скасування.",
   "intake.refusal.undoEffectChanged":

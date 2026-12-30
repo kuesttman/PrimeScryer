@@ -1,15 +1,29 @@
+mod catalog;
+
+use std::collections::HashMap;
+
 use scryer_application::drive_connections::refusal as drive_refusal;
 use scryer_application::intake::InventorySource;
 use scryer_application::intake::archive_scope::{
-    ArchiveDrive, ArchiveRepository, ArchiveScope, BINDING_SAMPLE_LIMIT, CatalogSample,
-    DiscardPath, LibraryDriveBinding, ProvenFolder,
+    ArchiveDrive, ArchiveRepository, ArchiveScope, CatalogPathMatch, CatalogSample, DiscardPath,
+    LibraryDriveBinding, ProvenFolder,
 };
+
+use scryer_application::intake::execution_review::Proof;
 
 use super::*;
 
-const ROOT_COLUMNS: &str = "r.id, r.library_id, r.path, r.created_at, r.updated_at,
+const ROOT_COLUMNS: &str = "r.id, r.library_id, r.path,
     b.version, b.folder_id, b.verified, b.scope_id, b.account_id, b.credential_revision,
-    b.root_revision, b.proof_id, b.folder_proof";
+    b.root_revision, b.proof_id, b.folder_proof, b.sparse_file_count,
+    CASE WHEN b.sparse_file_count IS NOT NULL THEN (
+        SELECT COUNT(*) FROM (
+            SELECT 1 FROM media_files m
+            WHERE m.file_path >= rtrim(r.path, '/') || '/'
+              AND m.file_path < rtrim(r.path, '/') || '0'
+            LIMIT 2
+        ) AS bounded_sparse_sample
+    ) ELSE NULL END AS live_sparse_file_count";
 const ROOTS: &str = "FROM library_roots r LEFT JOIN ps_intake_library_drive_bindings b
     ON b.drive_id = {} AND b.root_id = r.id";
 
@@ -20,7 +34,8 @@ pub(super) async fn connected_drive(
     SqlRuntime::fetch_optional(
         exec,
         "SELECT d.drive_id, d.folder_id, d.archive_scope_id, d.discard_path, d.discard_path_version,
-            a.id AS account_id, a.credential_revision
+            a.id AS account_id, a.credential_revision, a.kind,
+            CASE WHEN a.kind = 'oauth_user' THEN a.key_id ELSE a.email END AS principal
          FROM ps_drive_roots d JOIN ps_drive_accounts a ON a.is_primary = 1
          WHERE d.drive_id = {} AND (a.last_test_reason IS NULL OR a.last_test_reason <> {})",
         &[text(drive), text(drive_refusal::OAUTH_REVOKED)],
@@ -28,7 +43,11 @@ pub(super) async fn connected_drive(
     .await?
     .map(|row| {
         let root = row.text("folder_id")?;
+        let mut principal = blake3::Hasher::new();
+        add_field(&mut principal, &row.text("kind")?);
+        add_field(&mut principal, &row.text("principal")?);
         Ok(ArchiveDrive {
+            principal: principal.finalize().to_hex().to_string(),
             inventory: InventorySnapshot {
                 source: InventorySource {
                     drive_id: row.text("drive_id")?,
@@ -59,16 +78,12 @@ fn binding(drive: &ArchiveDrive, row: &SqlRow) -> AppResult<LibraryDriveBinding>
     let library_id = row.text("library_id")?;
     let path = row.text("path")?;
     let mut revision = blake3::Hasher::new();
-    for part in [
-        library_id.as_str(),
-        path.as_str(),
-        &row.timestamp_text("created_at")?,
-        &row.timestamp_text("updated_at")?,
-    ] {
-        add_field(&mut revision, part);
-    }
+    add_field(&mut revision, &library_id);
+    add_field(&mut revision, &path);
     let root_revision = revision.finalize().to_hex().to_string();
+    let sparse_count = row.opt_i64("sparse_file_count")?;
     let verified = row.opt_i64("verified")? == Some(1)
+        && sparse_count == row.opt_i64("live_sparse_file_count")?
         && row.opt_text("root_revision")?.as_deref() == Some(root_revision.as_str())
         && row.opt_text("scope_id")?.as_deref() == Some(drive.scope_id.as_str())
         && row.opt_text("account_id")?.as_deref() == Some(drive.inventory.account_id.as_str())
@@ -81,6 +96,7 @@ fn binding(drive: &ArchiveDrive, row: &SqlRow) -> AppResult<LibraryDriveBinding>
         folder_id: row.opt_text("folder_id")?,
         version: row.opt_i64("version")?.unwrap_or_default(),
         verified,
+        sparse_count,
     })
 }
 
@@ -110,6 +126,7 @@ pub(super) async fn snapshot(
     let mut fingerprint = blake3::Hasher::new();
     let mut protected_folders = std::collections::BTreeMap::new();
     let mut complete = true;
+    let mut sparse_reproof_required = false;
     add_field(&mut fingerprint, &drive.scope_id);
     loop {
         let next = match &mut exec {
@@ -129,6 +146,7 @@ pub(super) async fn snapshot(
             }
             fingerprint.update(&[u8::from(root.verified)]);
             complete &= root.verified;
+            sparse_reproof_required |= root.sparse_count.is_some() && !root.verified;
             cursor = root.root_id;
             if let Some(id) = root.folder_id.filter(|_| root.verified) {
                 if let Some(ancestry) = row.opt_text("folder_proof")? {
@@ -148,6 +166,7 @@ pub(super) async fn snapshot(
     Ok(ArchiveScope {
         fingerprint: fingerprint.finalize().to_hex().to_string(),
         complete,
+        sparse_reproof_required,
         protected_folders,
         discard: drive.discard.clone(),
     })
@@ -237,36 +256,15 @@ impl ArchiveRepository for IntakeStore {
     }
 
     async fn binding_sample(&self, root: &LibraryDriveBinding) -> AppResult<Vec<CatalogSample>> {
-        let base = root.path.trim_end_matches('/');
-        let lower = format!("{base}/");
-        let upper = format!("{base}0");
-        let rows = SqlRuntime::fetch_all(
-            self.datastore.read_exec(),
-            "SELECT m.file_path, m.size_bytes FROM media_files m
-             WHERE m.file_path >= {} AND m.file_path < {} ORDER BY m.file_path LIMIT {}",
-            &[
-                text(&lower),
-                text(upper),
-                SqlArg::I64(BINDING_SAMPLE_LIMIT as i64),
-            ],
-        )
-        .await?;
-        let mut sample = Vec::with_capacity(rows.len());
-        for row in rows {
-            let path = row.text("file_path")?;
-            if let Some(relative) = path
-                .strip_prefix(&lower)
-                .filter(|relative| !relative.is_empty())
-                && let Ok(size) = u64::try_from(row.i64("size_bytes")?)
-                && size > 0
-            {
-                sample.push(CatalogSample {
-                    path: relative.to_owned(),
-                    size,
-                });
-            }
-        }
-        Ok(sample)
+        catalog::binding_sample(self, root).await
+    }
+
+    async fn catalog_path_matches(
+        &self,
+        drive_id: &str,
+        inputs: &[(i64, &Proof)],
+    ) -> AppResult<HashMap<i64, Vec<CatalogPathMatch>>> {
+        catalog::path_matches(self, drive_id, inputs).await
     }
 
     async fn save_library_drive_binding(
@@ -290,26 +288,40 @@ impl ArchiveRepository for IntakeStore {
                 if current.root_revision != root.root_revision {
                     return Err(refusal(refusal::EXEC_REVIEW_STALE));
                 }
-                let (folder_id, ancestry) = folder.map_or((None, None), |proof| {
-                    (Some(proof.id), Some(proof.ancestry))
+                let (folder_id, ancestry, sparse_count) = folder.map_or((None, None, None), |proof| {
+                    (Some(proof.id), Some(proof.ancestry), proof.sparse_count)
                 });
+                if let Some(count) = sparse_count {
+                    let base = current.path.trim_end_matches('/');
+                    let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                        "SELECT COUNT(*) AS file_count FROM (
+                            SELECT 1 FROM media_files WHERE file_path >= {} AND file_path < {} LIMIT 2
+                         ) AS bounded_sparse_sample",
+                        &[text(format!("{base}/")), text(format!("{base}0"))],
+                    ).await?;
+                    if row.and_then(|row| row.i64("file_count").ok()) != Some(count) {
+                        return Err(refusal(refusal::EXEC_REVIEW_STALE));
+                    }
+                }
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "INSERT INTO ps_intake_library_drive_bindings
                      (drive_id, root_id, root_revision, account_id, credential_revision, scope_id,
-                      proof_id, folder_id, folder_proof, verified)
-                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, 1)
+                      proof_id, folder_id, folder_proof, sparse_file_count, verified)
+                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1)
                      ON CONFLICT (drive_id, root_id) DO UPDATE SET
                         version = ps_intake_library_drive_bindings.version + 1,
                         root_revision = excluded.root_revision, account_id = excluded.account_id,
                         credential_revision = excluded.credential_revision, scope_id = excluded.scope_id,
                         proof_id = excluded.proof_id, folder_id = excluded.folder_id,
-                        folder_proof = excluded.folder_proof, verified = 1",
+                        folder_proof = excluded.folder_proof,
+                        sparse_file_count = excluded.sparse_file_count, verified = 1",
                     &[
                         text(id), text(&root.root_id), text(&root.root_revision),
                         text(&drive.inventory.account_id), SqlArg::I64(drive.inventory.credential_revision),
                         text(&drive.scope_id), text(uuid::Uuid::new_v4().to_string()),
                         SqlArg::OptText(folder_id), SqlArg::OptText(ancestry),
+                        SqlArg::OptI64(sparse_count),
                     ],
                 )
                 .await?;

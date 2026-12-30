@@ -17860,6 +17860,8 @@ const ro: LocaleDictionary = {
     "Alege un folder sau declară că rădăcina bibliotecii se află în afara acestei unități.",
   "intake.refusal.execBindingSampleInsufficient":
     "Există prea puține fișiere catalogate pentru a verifica rădăcina bibliotecii.",
+  "intake.refusal.execBindingSampleMixed":
+    "Unele eșantioane din catalog au fost găsite pe acest Drive, iar altele lipsesc.",
   "intake.refusal.execBindingSampleMismatch":
     "Fișierele catalogate nu corespund folderului Drive selectat.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17907,6 +17909,8 @@ const ro: LocaleDictionary = {
     "Fișierul sursă nu mai corespunde dovezilor aprobate.",
   "intake.refusal.execSurvivorUnproved":
     "Copia aprobată pentru păstrare nu a putut fi verificată.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Calea și dimensiunea sursei coincid cu cele ale unui fișier din catalog care nu a putut fi confirmat drept copia păstrată.",
   "intake.refusal.execSourcePublished":
     "Fișierul sursă se află într-o bibliotecă publicată.",
   "intake.refusal.execRetryReady":
@@ -17917,6 +17921,8 @@ const ro: LocaleDictionary = {
     "Pauza așteaptă verificarea unei posibile scrieri în Drive.",
   "intake.refusal.execCancelRequested":
     "Anularea așteaptă verificarea unei posibile scrieri în Drive.",
+  "intake.refusal.undoExpired":
+    "Jurnalul de execuție a expirat. Această operațiune nu mai poate fi anulată.",
   "intake.refusal.undoNotAvailable":
     "Nu există mutări confirmate care pot fi inversate.",
   "intake.refusal.undoEffectChanged":

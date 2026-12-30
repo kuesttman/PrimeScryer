@@ -1,18 +1,18 @@
 //! Verified links between the catalog's roots and a connected shared drive.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use async_trait::async_trait;
 use scryer_domain::{AppPermission, User};
 use scryer_google_drive::{DriveItem, DriveItemKind};
 use serde::{Deserialize, Serialize};
 
-use super::execution_review::{Reads, ReviewDrive, single_parent};
+use super::execution_review::{Block, Proof, Reads, ReviewDrive, single_parent};
 use super::inventory::check_first;
 use super::{InventoryList, InventorySnapshot, refusal};
 use crate::{AppError, AppResult, AppUseCase};
 
-pub const BINDING_SAMPLE_LIMIT: usize = 4;
+pub const BINDING_SAMPLE_LIMIT: usize = 20;
 pub(super) const DEFAULT_DISCARD_PATH: &str = "Downloads/Descartados";
 const MINIMUM_SAMPLE: usize = 2;
 const SEARCH_PAGES: usize = 10;
@@ -21,6 +21,8 @@ const SEARCH_PAGES: usize = 10;
 pub struct ArchiveScope {
     pub fingerprint: String,
     pub complete: bool,
+    #[serde(default)]
+    pub sparse_reproof_required: bool,
     pub protected_folders: BTreeMap<String, String>,
     pub discard: DiscardPath,
 }
@@ -33,6 +35,7 @@ impl ArchiveScope {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ArchiveDrive {
+    pub principal: String,
     pub inventory: InventorySnapshot,
     pub scope_id: String,
     pub discard: DiscardPath,
@@ -62,6 +65,7 @@ pub struct LibraryDriveBinding {
     pub folder_id: Option<String>,
     pub version: i64,
     pub verified: bool,
+    pub sparse_count: Option<i64>,
 }
 
 #[derive(Clone, Debug)]
@@ -80,9 +84,58 @@ pub struct CatalogSample {
 }
 
 #[derive(Clone, Debug)]
+pub struct CatalogPathMatch {
+    pub folder_id: Option<String>,
+    pub relative_path: String,
+}
+
+pub(super) fn protect_catalog_source(
+    matches: &[CatalogPathMatch],
+    scope: Option<&ArchiveScope>,
+    source_id: &str,
+    survivor: &DriveItem,
+    chain: &[DriveItem],
+) -> Result<(), Block> {
+    if matches.is_empty() {
+        return Ok(());
+    }
+    let by_folder: HashMap<_, _> = chain
+        .iter()
+        .enumerate()
+        .map(|(index, folder)| (folder.id.as_str(), index))
+        .collect();
+    let proved_survivor = source_id != survivor.id
+        && matches.iter().all(|entry| {
+            let Some(folder) = entry
+                .folder_id
+                .as_deref()
+                .filter(|id| scope.is_some_and(|scope| scope.protects(id)))
+            else {
+                return false;
+            };
+            by_folder.get(folder).is_some_and(|&index| {
+                let relative = chain[..index]
+                    .iter()
+                    .rev()
+                    .map(|parent| parent.name.nfc().collect::<String>())
+                    .chain([survivor.name.nfc().collect()])
+                    .collect::<Vec<_>>()
+                    .join("/");
+                relative == entry.relative_path
+            })
+        });
+    if proved_survivor {
+        Ok(())
+    } else {
+        Err(Block(refusal::EXEC_SOURCE_CATALOG_MATCH))
+    }
+}
+
+#[derive(Clone, Debug)]
 pub struct ProvenFolder {
     pub id: String,
     pub ancestry: String,
+    pub sparse_count: Option<i64>,
 }
 
 #[async_trait]
@@ -100,6 +153,11 @@ pub trait ArchiveRepository: Send + Sync {
         root: &str,
     ) -> AppResult<LibraryDriveBinding>;
     async fn binding_sample(&self, root: &LibraryDriveBinding) -> AppResult<Vec<CatalogSample>>;
+    async fn catalog_path_matches(
+        &self,
+        drive_id: &str,
+        inputs: &[(i64, &Proof)],
+    ) -> AppResult<HashMap<i64, Vec<CatalogPathMatch>>>;
     async fn save_library_drive_binding(
         &self,
         drive: ArchiveDrive,
@@ -194,7 +252,8 @@ pub(super) async fn prove_binding(
     folder: Option<&str>,
     sample: &[CatalogSample],
 ) -> AppResult<Option<ProvenFolder>> {
-    if sample.len() < MINIMUM_SAMPLE {
+    let sparse = sample.len() < MINIMUM_SAMPLE;
+    if sparse && folder.is_none() {
         return Err(refusal::binding_proof(
             refusal::EXEC_BINDING_SAMPLE_INSUFFICIENT,
             sample.len(),
@@ -213,10 +272,18 @@ pub(super) async fn prove_binding(
             None
         }
     };
+    if sparse {
+        return Ok(chain.zip(folder).map(|(chain, id)| ProvenFolder {
+            id: id.to_owned(),
+            ancestry: folder_ancestry(&chain),
+            sparse_count: Some(sample.len() as i64),
+        }));
+    }
     let mut matched = 0;
     for file in sample {
         let components = file.path.split('/').collect::<Vec<_>>();
-        if components.len() > super::MAX_DEPTH
+        if file.size == 0
+            || components.len() > super::MAX_DEPTH
             || components
                 .iter()
                 .any(|part| part.is_empty() || matches!(*part, "." | ".."))
@@ -239,7 +306,11 @@ pub(super) async fn prove_binding(
     let reason = if folder.is_some() && matched != sample.len() {
         Some(refusal::EXEC_BINDING_SAMPLE_MISMATCH)
     } else if folder.is_none() && matched > 0 {
-        Some(refusal::EXEC_BINDING_PRESENT_ON_DRIVE)
+        Some(if matched == sample.len() {
+            refusal::EXEC_BINDING_PRESENT_ON_DRIVE
+        } else {
+            refusal::EXEC_BINDING_SAMPLE_MIXED
+        })
     } else {
         None
     };
@@ -253,6 +324,7 @@ pub(super) async fn prove_binding(
         None => Ok(chain.zip(folder).map(|(chain, id)| ProvenFolder {
             id: id.to_owned(),
             ancestry: folder_ancestry(&chain),
+            sparse_count: None,
         })),
     }
 }

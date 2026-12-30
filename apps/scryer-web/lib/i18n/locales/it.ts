@@ -17775,6 +17775,8 @@ const it: LocaleDictionary = {
     "Scegli una cartella o dichiara che la radice della libreria è fuori da questa unità.",
   "intake.refusal.execBindingSampleInsufficient":
     "Ci sono troppo pochi file catalogati per verificare la radice della libreria.",
+  "intake.refusal.execBindingSampleMixed":
+    "Alcuni campioni del catalogo sono stati trovati in questo Drive, altri risultano mancanti.",
   "intake.refusal.execBindingSampleMismatch":
     "I file catalogati non corrispondono alla cartella di Drive selezionata.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17823,6 +17825,8 @@ const it: LocaleDictionary = {
     "Il file di origine non corrisponde più ai riscontri approvati.",
   "intake.refusal.execSurvivorUnproved":
     "Non è stato possibile verificare la copia approvata da conservare.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Il percorso e le dimensioni dell’origine corrispondono a un file del catalogo che non è stato possibile verificare come copia da conservare.",
   "intake.refusal.execSourcePublished":
     "Il file di origine si trova in una libreria pubblicata.",
   "intake.refusal.execRetryReady":
@@ -17833,6 +17837,8 @@ const it: LocaleDictionary = {
     "La pausa attende la verifica di una possibile scrittura su Drive.",
   "intake.refusal.execCancelRequested":
     "L’annullamento attende la verifica di una possibile scrittura su Drive.",
+  "intake.refusal.undoExpired":
+    "Il registro dell’esecuzione è scaduto. Non è più possibile annullare questa operazione.",
   "intake.refusal.undoNotAvailable":
     "Non ci sono spostamenti confermati da annullare.",
   "intake.refusal.undoEffectChanged":

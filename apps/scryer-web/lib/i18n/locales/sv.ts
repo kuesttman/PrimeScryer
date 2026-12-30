@@ -17572,6 +17572,8 @@ const sv: LocaleDictionary = {
     "Välj en mapp eller ange att bibliotekets rotmapp ligger utanför den här enheten.",
   "intake.refusal.execBindingSampleInsufficient":
     "Det finns för få katalogiserade filer för att verifiera bibliotekets rotmapp.",
+  "intake.refusal.execBindingSampleMixed":
+    "Vissa urvalsfiler från katalogen hittades på den här Disken, medan andra saknades.",
   "intake.refusal.execBindingSampleMismatch":
     "De katalogiserade filerna stämde inte överens med den valda Drive-mappen.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17619,6 +17621,8 @@ const sv: LocaleDictionary = {
     "Källfilen stämmer inte längre överens med det godkända underlaget.",
   "intake.refusal.execSurvivorUnproved":
     "Den godkända kopian som skulle sparas kunde inte verifieras.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Källans sökväg och storlek matchar en katalogfil som inte kunde bekräftas som den kopia som ska behållas.",
   "intake.refusal.execSourcePublished":
     "Källfilen ligger i ett publicerat bibliotek.",
   "intake.refusal.execRetryReady":
@@ -17629,6 +17633,8 @@ const sv: LocaleDictionary = {
     "Pausen väntar på verifiering av en möjlig skrivning till Drive.",
   "intake.refusal.execCancelRequested":
     "Avbrottet väntar på verifiering av en möjlig skrivning till Drive.",
+  "intake.refusal.undoExpired":
+    "Körningsloggen har upphört att gälla. Körningen kan inte längre ångras.",
   "intake.refusal.undoNotAvailable":
     "Det finns inga bekräftade flyttar att ångra.",
   "intake.refusal.undoEffectChanged":

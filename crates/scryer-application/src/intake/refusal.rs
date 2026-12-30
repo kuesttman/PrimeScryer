@@ -110,6 +110,8 @@ pub const EXEC_BINDING_SAMPLE_INSUFFICIENT: &str = "INTAKE_EXEC_BINDING_SAMPLE_I
 pub const EXEC_BINDING_SAMPLE_MISMATCH: &str = "INTAKE_EXEC_BINDING_SAMPLE_MISMATCH";
 /// At least one catalog sample matched a file in the shared drive.
 pub const EXEC_BINDING_PRESENT_ON_DRIVE: &str = "INTAKE_EXEC_BINDING_PRESENT_ON_DRIVE";
+/// Some catalog samples were found on the drive and others were absent.
+pub const EXEC_BINDING_SAMPLE_MIXED: &str = "INTAKE_EXEC_BINDING_SAMPLE_MIXED";
 /// The archive path has a forbidden or invalid component.
 pub const EXEC_DISCARD_PATH_INVALID: &str = "INTAKE_EXEC_DISCARD_PATH_INVALID";
 /// The local custom recycle bin cannot be located by Drive ID.
@@ -160,6 +162,9 @@ pub const EXEC_SOURCE_CHANGED: &str = "INTAKE_EXEC_SOURCE_CHANGED";
 pub const EXEC_SURVIVOR_UNPROVED: &str = "INTAKE_EXEC_SURVIVOR_UNPROVED";
 /// The source is inside a published library.
 pub const EXEC_SOURCE_PUBLISHED: &str = "INTAKE_EXEC_SOURCE_PUBLISHED";
+/// The source could be a catalog file other than the proved survivor.
+pub const EXEC_SOURCE_CATALOG_MATCH: &str = "INTAKE_EXEC_SOURCE_CATALOG_MATCH";
+
 /// The source still matches the proof. Confirm explicitly to try the effect again.
 pub const EXEC_RETRY_READY: &str = "INTAKE_EXEC_RETRY_READY";
 /// This execution was restored and needs a fresh review.
@@ -171,6 +176,8 @@ pub const EXEC_CANCEL_REQUESTED: &str = "INTAKE_EXEC_CANCEL_REQUESTED";
 
 /// No confirmed and reversible move is available for this selection.
 pub const UNDO_NOT_AVAILABLE: &str = "INTAKE_UNDO_NOT_AVAILABLE";
+/// Retention has begun removing the execution's journal.
+pub const UNDO_EXPIRED: &str = "INTAKE_UNDO_EXPIRED";
 /// The file no longer matches the proof recorded after the forward move.
 pub const UNDO_EFFECT_CHANGED: &str = "INTAKE_UNDO_EFFECT_CHANGED";
 /// The original parent cannot be verified in the approved intake scope.
@@ -243,6 +250,14 @@ pub const ALL: &[(&str, &str)] = &[
         "The approved surviving copy could not be proved safe.",
     ),
     (
+        EXEC_SOURCE_CATALOG_MATCH,
+        "The source path and size match a catalog file whose identity could not be proved as the surviving copy.",
+    ),
+    (
+        EXEC_BINDING_SAMPLE_MIXED,
+        "Some catalog samples were found on this Drive and others were absent.",
+    ),
+    (
         EXEC_SOURCE_PUBLISHED,
         "The source is inside a published library.",
     ),
@@ -265,6 +280,10 @@ pub const ALL: &[(&str, &str)] = &[
     (
         UNDO_NOT_AVAILABLE,
         "No confirmed move is available to undo.",
+    ),
+    (
+        UNDO_EXPIRED,
+        "The execution's journal has expired and can no longer be undone.",
     ),
     (
         UNDO_EFFECT_CHANGED,

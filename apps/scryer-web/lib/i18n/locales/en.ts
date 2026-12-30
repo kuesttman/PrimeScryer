@@ -17196,6 +17196,8 @@ const en: LocaleDictionary = {
     "Choose a folder or declare the library root outside this drive.",
   "intake.refusal.execBindingSampleInsufficient":
     "There are too few cataloged files to verify the library root.",
+  "intake.refusal.execBindingSampleMixed":
+    "Some catalog samples were found in this Drive and others were missing.",
   "intake.refusal.execBindingSampleMismatch":
     "The cataloged files did not match the selected Drive folder.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17240,6 +17242,8 @@ const en: LocaleDictionary = {
     "The source file no longer matches the approved evidence.",
   "intake.refusal.execSurvivorUnproved":
     "The approved surviving copy could not be verified.",
+  "intake.refusal.execSourceCatalogMatch":
+    "The source path and size match a catalog file that could not be verified as the surviving copy.",
   "intake.refusal.execSourcePublished":
     "The source file is in a published library.",
   "intake.refusal.execRetryReady":
@@ -17250,6 +17254,8 @@ const en: LocaleDictionary = {
     "Pause is waiting for proof of a possible Drive write.",
   "intake.refusal.execCancelRequested":
     "Cancellation is waiting for proof of a possible Drive write.",
+  "intake.refusal.undoExpired":
+    "The execution journal has expired. This execution can no longer be undone.",
   "intake.refusal.undoNotAvailable":
     "There are no confirmed moves available to undo.",
   "intake.refusal.undoEffectChanged":

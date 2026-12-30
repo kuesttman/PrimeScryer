@@ -14,7 +14,7 @@ use super::execution_review::{check_binding, get_row, retry_delay_seconds};
 use super::*;
 use crate::workflow::stores::append_domain_event_tx;
 
-const RUN: &str = "r.id, r.batch_id, r.review_id, r.parent_run_id, r.library_ids, r.effect_count, r.reason_code,
+const RUN: &str = "r.id, r.batch_id, r.review_id, r.parent_run_id, r.library_ids, r.effect_count, r.reason_code, r.undo_expired,
     r.created_at, r.version, CASE WHEN r.state = 'COPYING' AND r.parent_run_id IS NULL AND NOT EXISTS (
         SELECT 1 FROM ps_intake_exec_reviews v WHERE v.id = r.review_id AND v.state = 'SEALED'
     ) THEN 'INTERRUPTED' ELSE r.state END AS status";
@@ -99,6 +99,7 @@ fn run(row: &SqlRow) -> AppResult<Run> {
         state,
         version: row.i64("version")?,
         effect_count: row.i64("effect_count")?,
+        undo_expired: row.i64("undo_expired")? != 0,
         reason: row.opt_text("reason_code")?.or_else(|| {
             (state == RunState::Interrupted).then(|| refusal::EXEC_REVIEW_NOT_FOUND.into())
         }),
@@ -455,6 +456,9 @@ impl Repository for IntakeStore {
                     return Err(refusal(refusal::EXEC_SELECTION_STALE));
                 }
                 let context = context.ok_or_else(|| refusal(refusal::EXEC_REVIEW_FAILED))?;
+                if context.archive_scope.as_ref().is_some_and(|scope| scope.sparse_reproof_required) {
+                    return Err(refusal(refusal::EXEC_ROOT_BINDING_REQUIRED));
+                }
                 let mut library_ids: Vec<_> = context.routes.iter()
                     .map(|route| route.selection.library_id.clone()).collect();
                 library_ids.sort_unstable();
@@ -465,6 +469,9 @@ impl Repository for IntakeStore {
                 let write_revision = write_revision(
                     tx, &context.inventory.account_id, context.inventory.credential_revision,
                 ).await?;
+                let principal = super::archive_scope::connected_drive(
+                    SqlExec::Tx(tx), &context.inventory.source.drive_id,
+                ).await?.ok_or_else(|| refusal(refusal::EXEC_REVIEW_STALE))?.principal;
                 let binding = Binding {
                     account_id: context.inventory.account_id.clone(),
                     credential_revision: context.inventory.credential_revision,
@@ -473,6 +480,8 @@ impl Repository for IntakeStore {
                     write_revision,
                     start: None,
                     restored: false,
+                    principal: Some(principal),
+                    undo_discard: None,
                 };
                 let id = uuid::Uuid::new_v4().to_string();
                 let created_at = now.trunc_subsecs(3);
@@ -499,6 +508,7 @@ impl Repository for IntakeStore {
                     state: RunState::Copying,
                     version: 1,
                     effect_count: 0,
+                    undo_expired: false,
                     reason: None,
                     created_at,
                     library_ids,

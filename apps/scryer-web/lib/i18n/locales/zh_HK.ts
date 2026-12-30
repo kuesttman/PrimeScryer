@@ -15783,6 +15783,8 @@ const zh_HK: LocaleDictionary = {
     "請選擇一個資料夾，或聲明媒體庫的根資料夾不在此雲端硬碟內。",
   "intake.refusal.execBindingSampleInsufficient":
     "已編目的檔案太少，無法驗證媒體庫的根資料夾。",
+  "intake.refusal.execBindingSampleMixed":
+    "部分目錄樣本已在此雲端硬碟找到，其餘樣本缺失。",
   "intake.refusal.execBindingSampleMismatch":
     "已編目的檔案與所選 Google 雲端硬碟資料夾內的檔案不符。",
   "intake.refusal.execBindingPresentOnDrive":
@@ -15815,11 +15817,14 @@ const zh_HK: LocaleDictionary = {
     "有待處理的操作已預留檔案、保留的副本或目的地。",
   "intake.refusal.execSourceChanged": "來源檔案已不符合獲批的證據。",
   "intake.refusal.execSurvivorUnproved": "無法核實獲批保留的副本。",
+  "intake.refusal.execSourceCatalogMatch":
+    "來源路徑和大小與目錄中的檔案相符，但無法確認該檔案是保留的副本。",
   "intake.refusal.execSourcePublished": "來源檔案位於已發佈的媒體庫。",
   "intake.refusal.execRetryReady": "來源仍符合證據。請確認後重試這項操作。",
   "intake.refusal.execRestored": "此執行已還原。請重新審查。",
   "intake.refusal.execPauseRequested": "暫停前須核實是否曾寫入 Drive。",
   "intake.refusal.execCancelRequested": "取消前須核實是否曾寫入 Drive。",
+  "intake.refusal.undoExpired": "執行記錄已逾期，無法再復原此項操作。",
   "intake.refusal.undoNotAvailable": "沒有可復原的已確認移動。",
   "intake.refusal.undoEffectChanged": "檔案已不符合移動後記錄的證據。",
   "intake.refusal.undoOriginMissing": "無法在獲批的收件區域核實原本的資料夾。",

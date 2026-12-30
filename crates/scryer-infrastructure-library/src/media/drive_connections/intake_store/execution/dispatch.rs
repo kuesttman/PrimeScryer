@@ -165,6 +165,13 @@ pub(super) async fn control(
                         RunState::Queued
                     }
                 }
+                (Command::CloseDiverged, RunState::Paused)
+                    if current_effect_state(tx, &run.id, cursor).await? == Some(EffectState::Diverged) =>
+                {
+                    release_current_claims(tx, &run.id, cursor).await?;
+                    reason = Some(refusal::EXEC_EFFECT_DIVERGED);
+                    closed_state(tx, &run.id, RunState::Cancelled).await?
+                }
                 (Command::Cancel, RunState::Copying) if parent.is_some() => RunState::Cancelled,
                 (Command::Cancel, RunState::Approved | RunState::Queued | RunState::Running
                     | RunState::Paused | RunState::Reconciling) =>
@@ -348,7 +355,16 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
         if let Change::Close(now) = change
             && run_state != "RECONCILING"
         {
-            update_run(tx, step, RunState::Done, None, None, Some(now)).await?;
+            let skipped = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = {} AND state = 'SKIPPED' LIMIT 1",
+                &[text(&step.id)],
+            ).await?.is_some();
+            let state = if skipped {
+                closed_state(tx, &step.id, RunState::Failed).await?
+            } else {
+                RunState::Done
+            };
+            update_run(tx, step, state, None, None, Some(now)).await?;
             if let Some(parent) = parent {
                 super::undo::bump_original(tx, &parent).await?;
             }
@@ -382,6 +398,18 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
             )
             .await?;
             update_run(tx, step, RunState::Running, None, Some(step.due), None).await?;
+        }
+        Change::Defer { reason, due }
+            if *previous == EffectState::Prepared
+                && matches!(run_state.as_str(), "RUNNING" | "QUEUED") =>
+        {
+            let next = tx_time(tx, due);
+            SqlRuntime::execute(SqlExec::Tx(tx),
+                "UPDATE ps_intake_exec_runs SET state = 'RUNNING', reason_code = {}, next_run_at = {},
+                    attempts = CASE WHEN attempts < 7 THEN attempts + 1 ELSE attempts END,
+                    version = version + 1 WHERE id = {}",
+                &[text(reason), next, text(&step.id)],
+            ).await?;
         }
         Change::Arm(receipt)
             if *previous == EffectState::Prepared
@@ -427,6 +455,22 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
             receipt,
             next,
         } => {
+            if state == EffectState::Skipped
+                && (*previous != EffectState::Prepared || !matches!(next, Next::Advance(_)))
+            {
+                return Ok(false);
+            }
+            let cancelling = step.reason.as_deref() == Some(refusal::EXEC_CANCEL_REQUESTED);
+            if let Next::Cancel(now) = next
+                && (!cancelling
+                    || state != EffectState::NotApplied
+                    || !matches!(previous, EffectState::Armed | EffectState::SentUnproved)
+                    || !prior_receipt
+                        .as_ref()
+                        .is_some_and(|prior| now >= prior.armed_at + TimeDelta::minutes(10)))
+            {
+                return Ok(false);
+            }
             write_effect(tx, &key, state, reason, receipt.as_ref()).await?;
             if state == EffectState::DriveConfirmed
                 && let (Some(parent), Some(sequence)) = (&parent, step.original_sequence)
@@ -441,12 +485,17 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &Step, change: Change) -> Ap
                 )
                 .await?;
             }
-            let cancelling = step.reason.as_deref() == Some(refusal::EXEC_CANCEL_REQUESTED);
             let (state, reason, due, closed) = match next {
                 Next::Advance(now) => (RunState::Running, None, Some(now), None),
                 Next::Reconcile(now) => (RunState::Reconciling, reason, Some(now), None),
                 Next::Pause => (RunState::Paused, reason, None, None),
                 Next::Stop(now) => (RunState::Partial, reason, None, Some(now)),
+                Next::Cancel(now) => (
+                    closed_state(tx, &step.id, RunState::Cancelled).await?,
+                    reason,
+                    None,
+                    Some(now),
+                ),
             };
             let reason = if cancelling && !state.is_closed() {
                 Some(refusal::EXEC_CANCEL_REQUESTED)
@@ -627,6 +676,11 @@ pub(super) async fn prune(store: &IntakeStore, older_than: DateTime<Utc>) -> App
             ).await?.is_none() {
                 return Ok(false);
             }
+            SqlRuntime::execute(SqlExec::Tx(tx),
+                "UPDATE ps_intake_exec_runs SET undo_expired = 1, version = version + 1
+                 WHERE id = {} AND undo_expired = 0",
+                &[text(&id)],
+            ).await?;
             let deleted = SqlRuntime::execute(SqlExec::Tx(tx),
                 "DELETE FROM ps_intake_exec_effects WHERE run_id = {} AND sequence IN (
                     SELECT sequence FROM ps_intake_exec_effects WHERE run_id = {} ORDER BY sequence LIMIT {}

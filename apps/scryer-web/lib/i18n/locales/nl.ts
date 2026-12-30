@@ -17619,6 +17619,8 @@ const nl: LocaleDictionary = {
     "Kies een map of geef aan dat de hoofdmap van de bibliotheek buiten deze schijf ligt.",
   "intake.refusal.execBindingSampleInsufficient":
     "Er zijn te weinig gecatalogiseerde bestanden om de hoofdmap van de bibliotheek te controleren.",
+  "intake.refusal.execBindingSampleMixed":
+    "Sommige steekproefbestanden uit de catalogus zijn op deze Drive gevonden, andere ontbreken.",
   "intake.refusal.execBindingSampleMismatch":
     "De gecatalogiseerde bestanden kwamen niet overeen met de geselecteerde Drive-map.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17667,6 +17669,8 @@ const nl: LocaleDictionary = {
     "Het bronbestand komt niet meer overeen met het goedgekeurde bewijs.",
   "intake.refusal.execSurvivorUnproved":
     "De goedgekeurde te behouden kopie kon niet worden geverifieerd.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Het bronpad en de grootte komen overeen met een catalogusbestand dat niet als de te behouden kopie kon worden bevestigd.",
   "intake.refusal.execSourcePublished":
     "Het bronbestand staat in een gepubliceerde bibliotheek.",
   "intake.refusal.execRetryReady":
@@ -17677,6 +17681,8 @@ const nl: LocaleDictionary = {
     "Pauzeren wacht op verificatie van een mogelijke schrijfbewerking op Drive.",
   "intake.refusal.execCancelRequested":
     "Annuleren wacht op verificatie van een mogelijke schrijfbewerking op Drive.",
+  "intake.refusal.undoExpired":
+    "Het uitvoeringslogboek is verlopen. Deze uitvoering kan niet meer ongedaan worden gemaakt.",
   "intake.refusal.undoNotAvailable":
     "Er zijn geen bevestigde verplaatsingen om ongedaan te maken.",
   "intake.refusal.undoEffectChanged":

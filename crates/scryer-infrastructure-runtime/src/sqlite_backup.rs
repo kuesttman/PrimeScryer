@@ -310,10 +310,12 @@ async fn restore_bundle_parts_into_sqlite_pool(
                         SELECT 1 FROM ps_intake_exec_effects e WHERE e.run_id = ps_intake_exec_runs.id
                             AND e.state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED')
                     ) THEN 'RECONCILING' ELSE 'PAUSED' END,
-                    next_run_at = CASE WHEN state = 'COPYING' THEN NULL ELSE created_at END,
+                    next_run_at = CASE WHEN state <> 'COPYING' AND EXISTS (
+                        SELECT 1 FROM ps_intake_exec_effects e WHERE e.run_id = ps_intake_exec_runs.id
+                            AND e.state IN ('ARMED', 'SENT_UNPROVED', 'DIVERGED')
+                    ) THEN created_at ELSE NULL END,
                     closed_at = CASE WHEN state = 'COPYING' THEN created_at ELSE closed_at END
-                 WHERE state IN ('APPROVED', 'QUEUED', 'RUNNING', 'PAUSED', 'RECONCILING')
-                    OR (state = 'COPYING' AND parent_run_id IS NOT NULL)",
+                 WHERE state IN ('COPYING', 'APPROVED', 'QUEUED', 'RUNNING', 'PAUSED', 'RECONCILING')",
             ).execute(&mut *conn).await.map_err(|error| {
                 AppError::Repository(format!("failed to suspend restored intake executions: {error}"))
             })?;

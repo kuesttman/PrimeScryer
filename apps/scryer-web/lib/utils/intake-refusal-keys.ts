@@ -50,6 +50,7 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_EXEC_BINDING_TARGET: "intake.refusal.execBindingTarget",
   INTAKE_EXEC_BINDING_SAMPLE_INSUFFICIENT:
     "intake.refusal.execBindingSampleInsufficient",
+  INTAKE_EXEC_BINDING_SAMPLE_MIXED: "intake.refusal.execBindingSampleMixed",
   INTAKE_EXEC_BINDING_SAMPLE_MISMATCH:
     "intake.refusal.execBindingSampleMismatch",
   INTAKE_EXEC_BINDING_PRESENT_ON_DRIVE:
@@ -79,11 +80,13 @@ export const INTAKE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   INTAKE_EXEC_ITEM_BUSY: "intake.refusal.execItemBusy",
   INTAKE_EXEC_SOURCE_CHANGED: "intake.refusal.execSourceChanged",
   INTAKE_EXEC_SURVIVOR_UNPROVED: "intake.refusal.execSurvivorUnproved",
+  INTAKE_EXEC_SOURCE_CATALOG_MATCH: "intake.refusal.execSourceCatalogMatch",
   INTAKE_EXEC_SOURCE_PUBLISHED: "intake.refusal.execSourcePublished",
   INTAKE_EXEC_RETRY_READY: "intake.refusal.execRetryReady",
   INTAKE_EXEC_RESTORED: "intake.refusal.execRestored",
   INTAKE_EXEC_PAUSE_REQUESTED: "intake.refusal.execPauseRequested",
   INTAKE_EXEC_CANCEL_REQUESTED: "intake.refusal.execCancelRequested",
+  INTAKE_UNDO_EXPIRED: "intake.refusal.undoExpired",
   INTAKE_UNDO_NOT_AVAILABLE: "intake.refusal.undoNotAvailable",
   INTAKE_UNDO_EFFECT_CHANGED: "intake.refusal.undoEffectChanged",
   INTAKE_UNDO_ORIGIN_MISSING: "intake.refusal.undoOriginMissing",

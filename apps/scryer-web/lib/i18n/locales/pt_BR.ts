@@ -17708,6 +17708,8 @@ const pt_BR: LocaleDictionary = {
     "Escolha uma pasta ou declare que a raiz da biblioteca fica fora deste drive.",
   "intake.refusal.execBindingSampleInsufficient":
     "Há poucos arquivos catalogados para verificar a raiz da biblioteca.",
+  "intake.refusal.execBindingSampleMixed":
+    "Parte da amostra do catálogo foi encontrada neste Drive e parte está ausente.",
   "intake.refusal.execBindingSampleMismatch":
     "Os arquivos catalogados não correspondem à pasta selecionada no Drive.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17753,6 +17755,8 @@ const pt_BR: LocaleDictionary = {
     "O arquivo de origem já não confere com a prova aprovada.",
   "intake.refusal.execSurvivorUnproved":
     "Não foi possível comprovar a cópia sobrevivente aprovada.",
+  "intake.refusal.execSourceCatalogMatch":
+    "O caminho e o tamanho da origem coincidem com os de um arquivo do catálogo que não pôde ser confirmado como a cópia preservada.",
   "intake.refusal.execSourcePublished":
     "O arquivo de origem está em uma biblioteca publicada.",
   "intake.refusal.execRetryReady":
@@ -17763,6 +17767,8 @@ const pt_BR: LocaleDictionary = {
     "A pausa aguarda a comprovação de uma possível escrita no Drive.",
   "intake.refusal.execCancelRequested":
     "O cancelamento aguarda a comprovação de uma possível escrita no Drive.",
+  "intake.refusal.undoExpired":
+    "O diário da execução expirou. Esta execução já não pode ser desfeita.",
   "intake.refusal.undoNotAvailable":
     "Não há movimentos confirmados para desfazer.",
   "intake.refusal.undoEffectChanged":

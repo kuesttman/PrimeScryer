@@ -99,6 +99,8 @@ pub enum IntakeExecutionEffectState {
     DriveConfirmed,
     /// The journal has no open dispatch for this effect.
     NotApplied,
+    /// A definitive item refusal was recorded before the worker dispatched it.
+    Skipped,
     /// The Drive file matches neither journaled state.
     Diverged,
 }

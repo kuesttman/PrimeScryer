@@ -17568,6 +17568,8 @@ const hu: LocaleDictionary = {
     "Válassz egy mappát, vagy jelöld meg, hogy a könyvtár gyökérmappája nincs ezen a meghajtón.",
   "intake.refusal.execBindingSampleInsufficient":
     "Túl kevés katalogizált fájl van a könyvtár gyökérmappájának ellenőrzéséhez.",
+  "intake.refusal.execBindingSampleMixed":
+    "A katalógusból vett minták egy része megtalálható ezen a Drive-on, más részük hiányzik.",
   "intake.refusal.execBindingSampleMismatch":
     "A katalogizált fájlok nem egyeztek a kiválasztott Drive-mappával.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17613,6 +17615,8 @@ const hu: LocaleDictionary = {
     "A forrásfájl már nem egyezik a jóváhagyott bizonyítékkal.",
   "intake.refusal.execSurvivorUnproved":
     "A jóváhagyott megőrzendő példányt nem sikerült ellenőrizni.",
+  "intake.refusal.execSourceCatalogMatch":
+    "A forrás útvonala és mérete egyezik egy katalógusbeli fájléval, amelyről nem sikerült igazolni, hogy ez a megőrzött másolat.",
   "intake.refusal.execSourcePublished":
     "A forrásfájl egy közzétett médiatárban található.",
   "intake.refusal.execRetryReady":
@@ -17623,6 +17627,8 @@ const hu: LocaleDictionary = {
     "A szüneteltetés egy lehetséges Drive-írás ellenőrzésére vár.",
   "intake.refusal.execCancelRequested":
     "A megszakítás egy lehetséges Drive-írás ellenőrzésére vár.",
+  "intake.refusal.undoExpired":
+    "A végrehajtási napló lejárt. Ez a művelet már nem vonható vissza.",
   "intake.refusal.undoNotAvailable": "Nincs visszavonható, igazolt áthelyezés.",
   "intake.refusal.undoEffectChanged":
     "A fájl már nem egyezik az áthelyezés után rögzített bizonyítékkal.",

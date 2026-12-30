@@ -13727,6 +13727,10 @@ enum IntakeExecutionEffectState {
 	"""
 	NOT_APPLIED
 	"""
+	A definitive item refusal was recorded before the worker dispatched it.
+	"""
+	SKIPPED
+	"""
 	The Drive file matches neither journaled state.
 	"""
 	DIVERGED
@@ -14361,6 +14365,10 @@ enum IntakeLibraryDriveBindingState {
 	A sample from the catalog matched files under the bound folder.
 	"""
 	FOLDER
+	"""
+	The chosen folder is protected by ancestry while the catalog has fewer than two files.
+	"""
+	FOLDER_PROTECTION_ONLY
 	"""
 	The catalog sample had no matching files in this drive.
 	"""
@@ -31076,6 +31084,19 @@ type MutationRoot {
 	Stops further dispatches and reconciles any possible Drive effect.
 	"""
 	cancelIntakeExecution(
+		"""
+		The execution ID.
+		"""
+		executionId: ID!,
+		"""
+		The execution version the caller last read.
+		"""
+		expectedVersion: Long!
+	): IntakeExecutionPayload!
+	"""
+	Closes an execution paused on a diverged effect, preserving its evidence and releasing reservations without writing to Drive.
+	"""
+	closeDivergedIntakeExecution(
 		"""
 		The execution ID.
 		"""

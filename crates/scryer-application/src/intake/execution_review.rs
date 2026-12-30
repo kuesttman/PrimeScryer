@@ -12,7 +12,7 @@ use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 use unicode_normalization::UnicodeNormalization;
 
-use super::archive_scope::DEFAULT_DISCARD_PATH;
+use super::archive_scope::{CatalogPathMatch, DEFAULT_DISCARD_PATH, protect_catalog_source};
 use super::discard_path::{extend_folder_path, parse_discard_path, resolve_discard_path};
 use super::identification::{
     ExistingPair, PlanDecision, PlanDestination, PlanDetails, PlanGroup, PlanRoute, check_group_id,
@@ -484,6 +484,15 @@ impl ExecutionReview {
             return Ok(Checkpoint::Stale);
         }
         let candidates = self.store.candidates(work).await?;
+        let inputs: Vec<_> = candidates
+            .iter()
+            .filter(|candidate| needs_drive(context, candidate))
+            .map(|candidate| (candidate.sequence, &candidate.before))
+            .collect();
+        let catalog = self
+            .store
+            .catalog_path_matches(&context.inventory.source.drive_id, &inputs)
+            .await?;
         let reader = if candidates
             .iter()
             .any(|candidate| needs_drive(context, candidate))
@@ -504,7 +513,19 @@ impl ExecutionReview {
             // Once the first item is resolved, later items start with a fresh budget.
             let attempts = if items.is_empty() { work.attempts } else { 0 };
             let retry_unavailable = attempts < MAX_ITEM_ATTEMPTS - 1;
-            match materialize(context, reads.as_mut(), candidate, retry_unavailable).await {
+            let catalog_matches = catalog
+                .get(&candidate.sequence)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            match materialize(
+                context,
+                reads.as_mut(),
+                candidate,
+                catalog_matches,
+                retry_unavailable,
+            )
+            .await
+            {
                 Ok(item) => items.push(item),
                 Err(Block(code)) if binding_changed(code) => return Ok(Checkpoint::Stale),
                 Err(Block(drive_refusal::AUTH_FAILED)) => {
@@ -596,7 +617,7 @@ fn binding_changed(code: &str) -> bool {
     )
 }
 
-fn retryable(code: &str) -> bool {
+pub(super) fn retryable(code: &str) -> bool {
     matches!(
         code,
         drive_refusal::UNAVAILABLE
@@ -614,10 +635,21 @@ impl Block {
     }
 
     fn drive(code: &'static str) -> Self {
-        if Self::interrupts_page(code) {
+        if Self::interrupts_page(code) || code == drive_refusal::ITEM_NOT_FOUND {
             Self(code)
         } else {
             Self(refusal::EXEC_DRIVE_READ)
+        }
+    }
+
+    pub(super) fn for_execution(self, missing: &'static str) -> &'static str {
+        if matches!(
+            self.0,
+            refusal::EVIDENCE_MISSING | drive_refusal::ITEM_NOT_FOUND
+        ) {
+            missing
+        } else {
+            self.0
         }
     }
 
@@ -979,6 +1011,7 @@ async fn inspect(
     snapshot: &mut Snapshot,
     segments: &[String],
     survivor_id: &str,
+    catalog_matches: &[CatalogPathMatch],
 ) -> Result<(), Block> {
     let source = &context.inventory.source;
     if source.folder_id == source.drive_id {
@@ -1058,6 +1091,13 @@ async fn inspect(
     {
         return Err(Block(refusal::EXEC_SURVIVOR_UNSAFE));
     }
+    protect_catalog_source(
+        catalog_matches,
+        context.archive_scope.as_ref(),
+        &live.id,
+        &survivor,
+        &survivor_chain,
+    )?;
     snapshot.survivor = Some(proof);
 
     if destination.len() == base_len + 1 {
@@ -1102,6 +1142,7 @@ pub(super) async fn archive_preflight(
     snapshot: &Snapshot,
     protected: &[String],
     created_parents: &[String],
+    catalog_matches: &[CatalogPathMatch],
 ) -> Result<
     (
         scryer_google_drive::DriveWriteSnapshot,
@@ -1143,7 +1184,7 @@ pub(super) async fn archive_preflight(
     let item = reads
         .file(&before.id)
         .await
-        .map_err(|_| refusal::EXEC_SOURCE_CHANGED)?;
+        .map_err(|block| block.for_execution(refusal::EXEC_SOURCE_CHANGED))?;
     if !before.matches(&item) {
         return Err(refusal::EXEC_SOURCE_CHANGED);
     }
@@ -1151,7 +1192,10 @@ pub(super) async fn archive_preflight(
         .parent_id
         .as_deref()
         .ok_or(refusal::EXEC_SOURCE_CHANGED)?;
-    let chain = reads.chain(parent).await.map_err(|block| block.0)?;
+    let chain = reads
+        .chain(parent)
+        .await
+        .map_err(|block| block.for_execution(refusal::EXEC_SOURCE_CHANGED))?;
     let entry = chain
         .iter()
         .position(|folder| folder.id == source.folder_id)
@@ -1189,7 +1233,7 @@ pub(super) async fn archive_preflight(
     let retained = reads
         .file(&survivor.id)
         .await
-        .map_err(|_| refusal::EXEC_SURVIVOR_UNPROVED)?;
+        .map_err(|block| block.for_execution(refusal::EXEC_SURVIVOR_UNPROVED))?;
     if !survivor.matches(&retained) {
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
@@ -1202,7 +1246,7 @@ pub(super) async fn archive_preflight(
     let retained_chain = survivor_reads
         .chain(retained_parent)
         .await
-        .map_err(|_| refusal::EXEC_SURVIVOR_UNPROVED)?;
+        .map_err(|block| block.for_execution(refusal::EXEC_SURVIVOR_UNPROVED))?;
     let retained_path = retained_chain
         .iter()
         .rev()
@@ -1226,6 +1270,14 @@ pub(super) async fn archive_preflight(
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
 
+    protect_catalog_source(
+        catalog_matches,
+        context.archive_scope.as_ref(),
+        &item.id,
+        &retained,
+        &retained_chain,
+    )
+    .map_err(|block| block.0)?;
     let destination =
         archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
     if chain.iter().any(|folder| folder.id == destination.id) {
@@ -1308,7 +1360,7 @@ async fn archive_parent(
         let folder = reads
             .folder(id)
             .await
-            .map_err(|_| refusal::EXEC_DESTINATION_MISSING)?;
+            .map_err(|block| block.for_execution(refusal::EXEC_DESTINATION_MISSING))?;
         if folder.name.nfc().ne(segment.name.chars())
             || single_parent(&folder) != Some(destination.id.as_str())
         {
@@ -1366,6 +1418,7 @@ async fn materialize(
     context: &ReviewContext,
     reads: Option<&mut Reads<'_>>,
     candidate: Candidate,
+    catalog_matches: &[CatalogPathMatch],
     retry_unavailable: bool,
 ) -> Result<(PlanGroup, Item, Option<String>), Block> {
     let mut snapshot = Snapshot::new(&candidate);
@@ -1399,6 +1452,7 @@ async fn materialize(
                             &mut snapshot,
                             &segments,
                             survivor,
+                            catalog_matches,
                         )
                         .await
                     }

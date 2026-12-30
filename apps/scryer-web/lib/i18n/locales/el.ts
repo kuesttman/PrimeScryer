@@ -17926,6 +17926,8 @@ const el: LocaleDictionary = {
     "Επιλέξτε έναν φάκελο ή δηλώστε ότι ο ριζικός φάκελος της βιβλιοθήκης βρίσκεται εκτός αυτής της μονάδας.",
   "intake.refusal.execBindingSampleInsufficient":
     "Τα καταχωρισμένα αρχεία δεν επαρκούν για την επαλήθευση του ριζικού φακέλου της βιβλιοθήκης.",
+  "intake.refusal.execBindingSampleMixed":
+    "Ορισμένα δείγματα του καταλόγου βρέθηκαν σε αυτό το Drive, ενώ άλλα λείπουν.",
   "intake.refusal.execBindingSampleMismatch":
     "Τα καταχωρισμένα αρχεία δεν αντιστοιχούν στον επιλεγμένο φάκελο στο Drive.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17973,6 +17975,8 @@ const el: LocaleDictionary = {
     "Το αρχείο προέλευσης δεν συμφωνεί πλέον με τα εγκεκριμένα στοιχεία.",
   "intake.refusal.execSurvivorUnproved":
     "Δεν ήταν δυνατή η επαλήθευση του εγκεκριμένου αντιγράφου που διατηρείται.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Η διαδρομή και το μέγεθος της πηγής ταιριάζουν με αρχείο του καταλόγου που δεν επιβεβαιώθηκε ως το αντίγραφο που διατηρείται.",
   "intake.refusal.execSourcePublished":
     "Το αρχείο προέλευσης βρίσκεται σε δημοσιευμένη βιβλιοθήκη.",
   "intake.refusal.execRetryReady":
@@ -17983,6 +17987,8 @@ const el: LocaleDictionary = {
     "Η παύση περιμένει επιβεβαίωση πιθανής εγγραφής στο Drive.",
   "intake.refusal.execCancelRequested":
     "Η ακύρωση περιμένει επιβεβαίωση πιθανής εγγραφής στο Drive.",
+  "intake.refusal.undoExpired":
+    "Το ημερολόγιο εκτέλεσης έχει λήξει. Η εκτέλεση δεν μπορεί πλέον να αναιρεθεί.",
   "intake.refusal.undoNotAvailable":
     "Δεν υπάρχουν επιβεβαιωμένες μετακινήσεις προς αναίρεση.",
   "intake.refusal.undoEffectChanged":

@@ -17528,6 +17528,8 @@ const ja: LocaleDictionary = {
     "フォルダを選ぶか、ライブラリのルートがこのドライブの外にあることを指定してください。",
   "intake.refusal.execBindingSampleInsufficient":
     "ライブラリのルートを検証するためのカタログ登録済みファイルが不足しています。",
+  "intake.refusal.execBindingSampleMixed":
+    "カタログから抽出したファイルの一部はこのドライブにありましたが、見つからないものもありました。",
   "intake.refusal.execBindingSampleMismatch":
     "カタログ登録済みファイルが選択した Drive フォルダ内のファイルと一致しませんでした。",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17573,6 +17575,8 @@ const ja: LocaleDictionary = {
     "移動元のファイルが承認済みの証拠と一致しなくなりました。",
   "intake.refusal.execSurvivorUnproved":
     "承認された保持対象のコピーを確認できませんでした。",
+  "intake.refusal.execSourceCatalogMatch":
+    "元ファイルのパスとサイズがカタログ内のファイルと一致しましたが、保持するコピーであることを確認できませんでした。",
   "intake.refusal.execSourcePublished":
     "移動元のファイルは公開済みのライブラリ内にあります。",
   "intake.refusal.execRetryReady":
@@ -17583,6 +17587,8 @@ const ja: LocaleDictionary = {
     "一時停止の前に、Drive への書き込みが行われたか確認しています。",
   "intake.refusal.execCancelRequested":
     "キャンセルの前に、Drive への書き込みが行われたか確認しています。",
+  "intake.refusal.undoExpired":
+    "実行ジャーナルの保持期限が切れました。この実行は元に戻せません。",
   "intake.refusal.undoNotAvailable": "元に戻せる確認済みの移動はありません。",
   "intake.refusal.undoEffectChanged":
     "ファイルが移動後に記録した証拠と一致しなくなりました。",

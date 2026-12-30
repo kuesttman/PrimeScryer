@@ -17514,6 +17514,8 @@ const da: LocaleDictionary = {
     "Vælg en mappe, eller angiv, at bibliotekets rodmappe ligger uden for dette drev.",
   "intake.refusal.execBindingSampleInsufficient":
     "Der er for få katalogiserede filer til at bekræfte bibliotekets rodmappe.",
+  "intake.refusal.execBindingSampleMixed":
+    "Nogle stikprøver fra kataloget blev fundet på dette Drev, mens andre manglede.",
   "intake.refusal.execBindingSampleMismatch":
     "De katalogiserede filer stemte ikke overens med den valgte Drive-mappe.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17560,6 +17562,8 @@ const da: LocaleDictionary = {
     "Kildefilen stemmer ikke længere overens med den godkendte dokumentation.",
   "intake.refusal.execSurvivorUnproved":
     "Den godkendte kopi, der skal bevares, kunne ikke verificeres.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Kildens sti og størrelse matcher en fil i kataloget, som ikke kunne bekræftes som den bevarede kopi.",
   "intake.refusal.execSourcePublished":
     "Kildefilen ligger i et udgivet bibliotek.",
   "intake.refusal.execRetryReady":
@@ -17570,6 +17574,8 @@ const da: LocaleDictionary = {
     "Pausen afventer bekræftelse af en mulig skrivning til Drive.",
   "intake.refusal.execCancelRequested":
     "Annulleringen afventer bekræftelse af en mulig skrivning til Drive.",
+  "intake.refusal.undoExpired":
+    "Loggen for kørslen er udløbet. Kørslen kan ikke længere fortrydes.",
   "intake.refusal.undoNotAvailable":
     "Der er ingen bekræftede flytninger at fortryde.",
   "intake.refusal.undoEffectChanged":

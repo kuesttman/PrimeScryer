@@ -17247,6 +17247,8 @@ const tr: LocaleDictionary = {
     "Bir klasör seçin veya kitaplığın kök klasörünün bu sürücünün dışında olduğunu belirtin.",
   "intake.refusal.execBindingSampleInsufficient":
     "Kitaplığın kök klasörünü doğrulamak için katalogda yeterli dosya yok.",
+  "intake.refusal.execBindingSampleMixed":
+    "Katalog örneklerinin bir kısmı bu Drive’da bulundu, diğerleri bulunamadı.",
   "intake.refusal.execBindingSampleMismatch":
     "Katalogdaki dosyalar seçilen Drive klasöründeki dosyalarla eşleşmedi.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17289,6 +17291,8 @@ const tr: LocaleDictionary = {
     "Kaynak dosya artık onaylanan kanıtla eşleşmiyor.",
   "intake.refusal.execSurvivorUnproved":
     "Korunması onaylanan kopya doğrulanamadı.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Kaynağın yolu ve boyutu, saklanan kopya olduğu doğrulanamayan bir katalog dosyasıyla eşleşiyor.",
   "intake.refusal.execSourcePublished":
     "Kaynak dosya yayımlanmış bir kitaplıkta.",
   "intake.refusal.execRetryReady":
@@ -17299,6 +17303,8 @@ const tr: LocaleDictionary = {
     "Duraklatma, olası bir Drive yazma işleminin doğrulanmasını bekliyor.",
   "intake.refusal.execCancelRequested":
     "İptal, olası bir Drive yazma işleminin doğrulanmasını bekliyor.",
+  "intake.refusal.undoExpired":
+    "Yürütme günlüğünün saklama süresi doldu. Bu işlem artık geri alınamaz.",
   "intake.refusal.undoNotAvailable":
     "Geri alınabilecek doğrulanmış taşıma yok.",
   "intake.refusal.undoEffectChanged":

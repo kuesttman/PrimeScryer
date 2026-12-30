@@ -17896,6 +17896,8 @@ const fr: LocaleDictionary = {
     "Choisissez un dossier ou indiquez que la racine de la bibliothèque se trouve en dehors de ce lecteur.",
   "intake.refusal.execBindingSampleInsufficient":
     "Il y a trop peu de fichiers catalogués pour vérifier la racine de la bibliothèque.",
+  "intake.refusal.execBindingSampleMixed":
+    "Certains échantillons du catalogue ont été trouvés dans ce Drive, tandis que d’autres sont absents.",
   "intake.refusal.execBindingSampleMismatch":
     "Les fichiers catalogués ne correspondent pas au dossier Drive sélectionné.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17944,6 +17946,8 @@ const fr: LocaleDictionary = {
     "Le fichier source ne correspond plus aux éléments de preuve approuvés.",
   "intake.refusal.execSurvivorUnproved":
     "La copie approuvée à conserver n’a pas pu être vérifiée.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Le chemin et la taille de la source correspondent à un fichier du catalogue qui n’a pas pu être identifié comme la copie conservée.",
   "intake.refusal.execSourcePublished":
     "Le fichier source se trouve dans une bibliothèque publiée.",
   "intake.refusal.execRetryReady":
@@ -17954,6 +17958,8 @@ const fr: LocaleDictionary = {
     "La mise en pause attend la vérification d’une éventuelle écriture sur Drive.",
   "intake.refusal.execCancelRequested":
     "L’annulation attend la vérification d’une éventuelle écriture sur Drive.",
+  "intake.refusal.undoExpired":
+    "Le journal d’exécution a expiré. Cette exécution ne peut plus être annulée.",
   "intake.refusal.undoNotAvailable":
     "Aucun déplacement confirmé ne peut être annulé.",
   "intake.refusal.undoEffectChanged":

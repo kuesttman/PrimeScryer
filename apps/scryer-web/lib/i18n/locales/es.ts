@@ -17828,6 +17828,8 @@ const es: LocaleDictionary = {
     "Elige una carpeta o declara que la raíz de la biblioteca está fuera de esta unidad.",
   "intake.refusal.execBindingSampleInsufficient":
     "No hay suficientes archivos catalogados para verificar la raíz de la biblioteca.",
+  "intake.refusal.execBindingSampleMixed":
+    "Se encontraron algunas muestras del catálogo en esta unidad de Drive, pero otras faltan.",
   "intake.refusal.execBindingSampleMismatch":
     "Los archivos catalogados no coincidieron con la carpeta de Drive seleccionada.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17876,6 +17878,8 @@ const es: LocaleDictionary = {
     "El archivo de origen ya no coincide con la evidencia aprobada.",
   "intake.refusal.execSurvivorUnproved":
     "No se pudo verificar la copia aprobada que debía conservarse.",
+  "intake.refusal.execSourceCatalogMatch":
+    "La ruta y el tamaño del origen coinciden con un archivo del catálogo que no se pudo verificar como la copia que se conserva.",
   "intake.refusal.execSourcePublished":
     "El archivo de origen está en una biblioteca publicada.",
   "intake.refusal.execRetryReady":
@@ -17886,6 +17890,8 @@ const es: LocaleDictionary = {
     "La pausa está a la espera de verificar una posible escritura en Drive.",
   "intake.refusal.execCancelRequested":
     "La cancelación está a la espera de verificar una posible escritura en Drive.",
+  "intake.refusal.undoExpired":
+    "El registro de ejecución ha caducado. Ya no se puede deshacer esta ejecución.",
   "intake.refusal.undoNotAvailable":
     "No hay movimientos confirmados que se puedan deshacer.",
   "intake.refusal.undoEffectChanged":

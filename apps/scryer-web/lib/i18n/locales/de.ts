@@ -17787,6 +17787,8 @@ const de: LocaleDictionary = {
     "Wähle einen Ordner oder gib an, dass der Stammordner der Bibliothek außerhalb dieses Laufwerks liegt.",
   "intake.refusal.execBindingSampleInsufficient":
     "Es gibt zu wenige katalogisierte Dateien, um den Stammordner der Bibliothek zu überprüfen.",
+  "intake.refusal.execBindingSampleMixed":
+    "Einige Katalogstichproben wurden in diesem Drive gefunden, andere fehlen.",
   "intake.refusal.execBindingSampleMismatch":
     "Die katalogisierten Dateien stimmten nicht mit dem ausgewählten Drive-Ordner überein.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17836,6 +17838,8 @@ const de: LocaleDictionary = {
     "Die Quelldatei stimmt nicht mehr mit dem genehmigten Nachweis überein.",
   "intake.refusal.execSurvivorUnproved":
     "Die genehmigte verbleibende Kopie konnte nicht verifiziert werden.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Pfad und Größe der Quelle stimmen mit einer Katalogdatei überein, die nicht als verbleibende Kopie bestätigt werden konnte.",
   "intake.refusal.execSourcePublished":
     "Die Quelldatei liegt in einer veröffentlichten Bibliothek.",
   "intake.refusal.execRetryReady":
@@ -17846,6 +17850,8 @@ const de: LocaleDictionary = {
     "Das Pausieren wartet auf die Klärung eines möglichen Schreibvorgangs in Drive.",
   "intake.refusal.execCancelRequested":
     "Der Abbruch wartet auf die Klärung eines möglichen Schreibvorgangs in Drive.",
+  "intake.refusal.undoExpired":
+    "Das Ausführungsjournal ist abgelaufen. Diese Ausführung kann nicht mehr rückgängig gemacht werden.",
   "intake.refusal.undoNotAvailable":
     "Es gibt keine bestätigten Verschiebungen zum Rückgängigmachen.",
   "intake.refusal.undoEffectChanged":

@@ -1407,85 +1407,167 @@ async fn postgres_restore_keeps_drive_credentials_but_resets_write_access() {
     .expect("PostgreSQL Drive backup and restore complete");
 }
 
+async fn assert_restored_intake_dispatch(
+    store: &scryer_infrastructure_library::drive_connections::IntakeStore,
+) {
+    use scryer_application::intake::{
+        execution::{Command, Control, EffectState, Repository, RunState},
+        refusal,
+    };
+
+    let now = "2026-01-01T00:10:00Z".parse().unwrap();
+    for (id, state) in [
+        ("run-approved", RunState::Paused),
+        ("run-queued", RunState::Paused),
+        ("run-armed", RunState::Reconciling),
+        ("run-copying", RunState::Interrupted),
+        ("run-inverse", RunState::Interrupted),
+    ] {
+        let run = Repository::get(store, "owner", id).await.unwrap();
+        assert_eq!(run.state, state, "{id}");
+        assert_eq!(run.reason.as_deref(), Some(refusal::EXEC_RESTORED), "{id}");
+        for command in [
+            Command::Start {
+                request_id: "start".into(),
+            },
+            Command::Resume,
+        ] {
+            let control = Control {
+                id: id.into(),
+                expected_version: run.version,
+                command,
+            };
+            let error = store
+                .control("owner", &[], &control, now)
+                .await
+                .unwrap_err();
+            assert_eq!(
+                error.validation_reason(),
+                Some(refusal::EXEC_RESTORED),
+                "{id}"
+            );
+        }
+        assert_eq!(
+            Repository::get(store, "owner", id).await.unwrap().version,
+            run.version,
+            "refused controls must leave the journal untouched",
+        );
+    }
+
+    let work = store
+        .next_dispatch(now)
+        .await
+        .unwrap()
+        .expect("reconciliation work");
+    assert_eq!(work.id, "run-armed");
+    assert!(work.binding.restored);
+    assert_eq!(work.state, RunState::Reconciling);
+    let [effect] = work.effects.as_slice() else {
+        panic!("only the armed effect can reach the dispatcher");
+    };
+    assert_eq!(effect.state, EffectState::Armed);
+    assert_eq!(effect.intent.snapshot.before.id, "file");
+    assert_eq!(effect.receipt.as_ref().unwrap().parent_id, "archive");
+}
+
 #[tokio::test]
 async fn intake_drive_journal_round_trips_from_sqlite_through_postgres() {
-    use scryer_application::intake::execution::{Repository, RunState};
     use scryer_infrastructure_library::drive_connections::IntakeStore;
     use scryer_infrastructure_sql::runtime::StoreDatastore;
 
-    let Some(scratch) = Scratch::create("intake_drive_journal_round_trip").await else {
-        return;
-    };
-    let temp = tempfile::tempdir().unwrap();
-    let source = sqlite_side::migrated_pool(&temp).await;
-    sqlx::raw_sql(
-        r#"INSERT INTO ps_intake_exec_runs
-             (id, owner_id, batch_id, review_id, request_id, request_body, library_ids,
-              binding, state, cursor, effect_count, created_at, next_run_at, closed_at)
-         VALUES ('run-z', 'owner', 'batch', 'review', 'request', '{}', '[]', '{}',
-                 'APPROVED', 2, 1, '2026-01-01T00:01:00.000Z', NULL, NULL),
-                ('run-a', 'owner', 'batch', 'reset-review', 'inverse', '{}', '[]', '{}',
-                 'COPYING', 0, 0, '2026-01-01T00:02:00.000Z', '2026-01-01T00:03:00.000Z', NULL);
-         UPDATE ps_intake_exec_runs SET parent_run_id = 'run-z' WHERE id = 'run-a';
-         INSERT INTO ps_intake_exec_effects
-             (run_id, sequence, group_id, drive_id, drive_file_id, state, intent, proof)
-         VALUES ('run-z', 2, 'group', 'drive', 'file', 'PENDING', '{"format":1}', '{}');
-         INSERT INTO ps_intake_exec_claims (kind, scope_key, resource_key, run_id, sequence)
-         VALUES ('FILE', 'drive', 'file', 'run-z', 2);"#,
-    )
-    .execute(&source)
-    .await
-    .unwrap();
-
-    let staging = BackupBundleStaging::new().unwrap();
-    let counts = sqlite_side::export_parts(&source, BACKUP_TABLE_CATALOG, &[], &staging).await;
-    for (table, rows) in [
-        ("ps_intake_exec_runs", 2),
-        ("ps_intake_exec_effects", 1),
-        ("ps_intake_exec_claims", 1),
-    ] {
-        assert_eq!(counts[table], rows);
-    }
-    let postgres = scratch.pool();
-    restore_parts(postgres, &counts, &staging).await.unwrap();
-    let store = IntakeStore::new(StoreDatastore::Postgres {
-        pool: postgres.clone(),
-    });
-    let run = Repository::get(&store, "owner", "run-a").await.unwrap();
-    assert_eq!(run.state, RunState::Interrupted);
-    assert_eq!(run.reason.as_deref(), Some("INTAKE_EXEC_REVIEW_NOT_FOUND"));
-    let reverse = BackupBundleStaging::new().unwrap();
-    let counts = export_parts(postgres, BACKUP_TABLE_CATALOG, &[], &reverse).await;
-    let temp = tempfile::tempdir().unwrap();
-    let target = sqlite_side::migrated_pool(&temp).await;
-    sqlite_side::restore_parts(&target, &counts, &reverse)
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let temp = tempfile::tempdir().unwrap();
+        let source = sqlite_side::migrated_pool(&temp).await;
+        sqlx::raw_sql(
+            r#"INSERT INTO ps_intake_exec_runs
+                 (id, owner_id, batch_id, review_id, request_id, request_body, library_ids,
+                  binding, state, effect_count, created_at, next_run_at)
+             VALUES ('run-approved', 'owner', 'batch', 'review', 'approved', '{}', '[]',
+                     '{}', 'APPROVED', 0, '2026-01-01T00:01:00.000Z', NULL),
+                    ('run-queued', 'owner', 'batch', NULL, 'queued', '{}', '[]',
+                     '{}', 'QUEUED', 0, '2026-01-01T00:02:00.000Z', '2026-01-01T00:02:00.000Z'),
+                    ('run-armed', 'owner', 'batch', NULL, 'armed', '{}', '[]',
+                     '{}', 'RUNNING', 1, '2026-01-01T00:03:00.000Z', '2026-01-01T00:03:00.000Z'),
+                    ('run-copying', 'owner', 'batch', NULL, 'copying', '{}', '[]',
+                     '{}', 'COPYING', 0, '2026-01-01T00:05:00.000Z', '2026-01-01T00:05:00.000Z'),
+                    ('run-inverse', 'owner', 'batch', NULL, 'inverse', '{}', '[]',
+                     '{}', 'COPYING', 0, '2026-01-01T00:04:00.000Z', '2026-01-01T00:04:00.000Z');
+             UPDATE ps_intake_exec_runs SET binding = '{"account_id":"account","credential_revision":1,
+                 "source":{"drive_id":"drive","root_id":"root","folder_id":"entry"}}';
+             UPDATE ps_intake_exec_runs SET parent_run_id = 'run-armed' WHERE id = 'run-inverse';
+             INSERT INTO ps_intake_exec_effects
+                 (run_id, sequence, group_id, drive_id, drive_file_id, state, intent, proof)
+             VALUES ('run-armed', 2, 'group', 'drive', 'file', 'ARMED',
+                 '{"group_version":1,"snapshot":{"format":1,"before":{"id":"file",
+                 "name":"copy.mkv","path":"copy.mkv","parent_id":"entry"},"folders":[]}}',
+                 '{"armed_at":"2026-01-01T00:03:00Z","parent_id":"archive",
+                 "parent_name":"group","earlier_uncertain":false}');
+             INSERT INTO ps_intake_exec_claims (kind, scope_key, resource_key, run_id, sequence)
+             VALUES ('FILE', 'drive', 'file', 'run-armed', 2);"#,
+        )
+        .execute(&source)
         .await
         .unwrap();
-    let store = IntakeStore::new(StoreDatastore::sqlite(target.clone(), Default::default()));
-    let run = Repository::get(&store, "owner", "run-a").await.unwrap();
-    assert_eq!(run.state, RunState::Interrupted);
-    assert_eq!(run.reason.as_deref(), Some("INTAKE_EXEC_REVIEW_NOT_FOUND"));
-    let restored: (String, String, String, i64, String, String) = sqlx::query_as(
-        "SELECT p.id, p.created_at, r.next_run_at, e.sequence, e.intent, c.resource_key
-         FROM ps_intake_exec_runs r JOIN ps_intake_exec_runs p ON p.id = r.parent_run_id
-         JOIN ps_intake_exec_effects e ON e.run_id = p.id
-         JOIN ps_intake_exec_claims c ON c.run_id = e.run_id AND c.sequence = e.sequence",
-    )
-    .fetch_one(&target)
-    .await
-    .unwrap();
-    assert_eq!(
-        restored,
-        (
-            "run-z".into(),
-            "2026-01-01T00:01:00.000Z".into(),
-            "2026-01-01T00:03:00.000Z".into(),
-            2,
-            r#"{"format":1}"#.into(),
-            "file".into()
+
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = sqlite_side::export_parts(&source, BACKUP_TABLE_CATALOG, &[], &staging).await;
+        for (table, rows) in [
+            ("ps_intake_exec_runs", 5),
+            ("ps_intake_exec_effects", 1),
+            ("ps_intake_exec_claims", 1),
+        ] {
+            assert_eq!(counts[table], rows);
+        }
+
+        let reverse = BackupBundleStaging::new().unwrap();
+        let scratch = Scratch::create("intake_drive_journal_round_trip").await;
+        let (counts, bundle) = if let Some(scratch) = &scratch {
+            let postgres = scratch.pool();
+            restore_parts(postgres, &counts, &staging).await.unwrap();
+            let store = IntakeStore::new(StoreDatastore::Postgres { pool: postgres.clone() });
+            assert_restored_intake_dispatch(&store).await;
+            let schedule: Vec<(String, Option<chrono::DateTime<chrono::Utc>>)> =
+                sqlx::query_as("SELECT id, next_run_at FROM ps_intake_exec_runs ORDER BY id")
+                    .fetch_all(postgres).await.unwrap();
+            assert_eq!(schedule, vec![
+                ("run-approved".into(), None),
+                ("run-armed".into(), Some("2026-01-01T00:03:00Z".parse().unwrap())),
+                ("run-copying".into(), None),
+                ("run-inverse".into(), None),
+                ("run-queued".into(), None),
+            ]);
+            (export_parts(postgres, BACKUP_TABLE_CATALOG, &[], &reverse).await, &reverse)
+        } else {
+            (counts, &staging)
+        };
+        let temp = tempfile::tempdir().unwrap();
+        let target = sqlite_side::migrated_pool(&temp).await;
+        sqlite_side::restore_parts(&target, &counts, bundle).await.unwrap();
+        let store = IntakeStore::new(StoreDatastore::sqlite(target.clone(), Default::default()));
+        assert_restored_intake_dispatch(&store).await;
+        let restored: (String, String, Option<String>, i64, String) = sqlx::query_as(
+            "SELECT p.id, p.created_at, r.next_run_at, e.sequence, c.resource_key
+             FROM ps_intake_exec_runs r JOIN ps_intake_exec_runs p ON p.id = r.parent_run_id
+             JOIN ps_intake_exec_effects e ON e.run_id = p.id
+             JOIN ps_intake_exec_claims c ON c.run_id = e.run_id AND c.sequence = e.sequence",
         )
-    );
-    source.close().await;
-    target.close().await;
-    scratch.finish().await;
+        .fetch_one(&target)
+        .await
+        .unwrap();
+        assert_eq!(
+            restored,
+            ("run-armed".into(), "2026-01-01T00:03:00.000Z".into(), None, 2, "file".into()),
+        );
+        let paused_due: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM ps_intake_exec_runs WHERE state = 'PAUSED' AND next_run_at IS NOT NULL",
+        ).fetch_one(&target).await.unwrap();
+        assert_eq!(paused_due, 0);
+        source.close().await;
+        target.close().await;
+        if let Some(scratch) = scratch {
+            scratch.finish().await;
+        }
+    })
+    .await
+    .expect("intake journal round trip completes");
 }

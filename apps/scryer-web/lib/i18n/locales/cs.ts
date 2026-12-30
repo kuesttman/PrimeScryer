@@ -17304,6 +17304,8 @@ const cs: LocaleDictionary = {
     "Vyberte složku nebo potvrďte, že kořenová složka knihovny není na tomto disku.",
   "intake.refusal.execBindingSampleInsufficient":
     "V katalogu není dost souborů k ověření kořenové složky knihovny.",
+  "intake.refusal.execBindingSampleMixed":
+    "Některé vzorky z katalogu byly na tomto Disku nalezeny, jiné chybí.",
   "intake.refusal.execBindingSampleMismatch":
     "Soubory v katalogu neodpovídají vybrané složce na Disku.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17346,6 +17348,8 @@ const cs: LocaleDictionary = {
     "Zdrojový soubor už neodpovídá schváleným dokladům.",
   "intake.refusal.execSurvivorUnproved":
     "Schválenou zachovanou kopii se nepodařilo ověřit.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Cesta a velikost zdroje odpovídají souboru v katalogu, u kterého se nepodařilo ověřit, že je zachovanou kopií.",
   "intake.refusal.execSourcePublished":
     "Zdrojový soubor je v publikované knihovně.",
   "intake.refusal.execRetryReady":
@@ -17356,6 +17360,8 @@ const cs: LocaleDictionary = {
     "Pozastavení čeká na ověření možného zápisu na Disk.",
   "intake.refusal.execCancelRequested":
     "Zrušení čeká na ověření možného zápisu na Disk.",
+  "intake.refusal.undoExpired":
+    "Platnost deníku provedení vypršela. Tuto operaci již nelze vrátit.",
   "intake.refusal.undoNotAvailable":
     "Žádný potvrzený přesun nelze vrátit zpět.",
   "intake.refusal.undoEffectChanged":

@@ -45,6 +45,8 @@ pub enum IntakeLibraryDriveBindingState {
     Missing,
     /// A sample from the catalog matched files under the bound folder.
     Folder,
+    /// The chosen folder is protected by ancestry while the catalog has fewer than two files.
+    FolderProtectionOnly,
     /// The catalog sample had no matching files in this drive.
     OutsideDrive,
     /// The saved binding needs a new proof before it may authorize writes.
@@ -75,11 +77,13 @@ impl From<LibraryDriveBinding> for IntakeLibraryDriveBindingPayload {
             binding.version,
             binding.verified,
             binding.folder_id.is_some(),
+            binding.sparse_count.is_some(),
         ) {
-            (0, _, _) => Missing,
-            (_, false, _) => ReproofRequired,
-            (_, true, true) => Folder,
-            (_, true, false) => OutsideDrive,
+            (0, _, _, _) => Missing,
+            (_, false, _, _) => ReproofRequired,
+            (_, true, true, false) => Folder,
+            (_, true, true, true) => FolderProtectionOnly,
+            (_, true, false, _) => OutsideDrive,
         };
         Self {
             library_root_id: ID(binding.root_id),

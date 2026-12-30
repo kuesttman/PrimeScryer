@@ -17479,6 +17479,8 @@ const fi: LocaleDictionary = {
     "Valitse kansio tai ilmoita, ettei kirjaston juurikansio ole tässä asemassa.",
   "intake.refusal.execBindingSampleInsufficient":
     "Luetteloituja tiedostoja on liian vähän kirjaston juurikansion vahvistamiseen.",
+  "intake.refusal.execBindingSampleMixed":
+    "Osa luettelon näytteistä löytyi tästä Drivesta, mutta osa puuttui.",
   "intake.refusal.execBindingSampleMismatch":
     "Luetteloidut tiedostot eivät vastanneet valittua Drive-kansiota.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17523,6 +17525,8 @@ const fi: LocaleDictionary = {
     "Lähdetiedosto ei enää vastaa hyväksyttyjä todisteita.",
   "intake.refusal.execSurvivorUnproved":
     "Hyväksyttyä säilytettävää kopiota ei voitu varmentaa.",
+  "intake.refusal.execSourceCatalogMatch":
+    "Lähteen polku ja koko vastaavat luettelon tiedostoa, jota ei voitu vahvistaa säilytettäväksi kopioksi.",
   "intake.refusal.execSourcePublished":
     "Lähdetiedosto on julkaistussa kirjastossa.",
   "intake.refusal.execRetryReady":
@@ -17533,6 +17537,8 @@ const fi: LocaleDictionary = {
     "Keskeytys odottaa mahdollisen Drive-kirjoituksen varmistamista.",
   "intake.refusal.execCancelRequested":
     "Peruutus odottaa mahdollisen Drive-kirjoituksen varmistamista.",
+  "intake.refusal.undoExpired":
+    "Suorituksen loki on vanhentunut. Suoritusta ei voi enää kumota.",
   "intake.refusal.undoNotAvailable":
     "Kumottavia vahvistettuja siirtoja ei ole.",
   "intake.refusal.undoEffectChanged":

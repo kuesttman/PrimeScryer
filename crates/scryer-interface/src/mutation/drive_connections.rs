@@ -617,6 +617,16 @@ impl DriveConnectionMutations {
         control_execution(ctx, execution_id, expected_version, Command::Cancel).await
     }
 
+    /// Closes an execution paused on a diverged effect, preserving its evidence and releasing reservations without writing to Drive.
+    async fn close_diverged_intake_execution(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The execution ID.")] execution_id: ID,
+        #[graphql(desc = "The execution version the caller last read.")] expected_version: Long,
+    ) -> GqlResult<IntakeExecutionPayload> {
+        control_execution(ctx, execution_id, expected_version, Command::CloseDiverged).await
+    }
+
     /// Queues the reviewed inverse moves under their own execution.
     async fn confirm_intake_undo(
         &self,

@@ -364,6 +364,25 @@ impl DriveWriter {
         Self::service_account_in(credential, roots, Environment::official())
     }
 
+    /// Builds the restricted writer against a local Drive test fixture.
+    #[cfg(feature = "test-endpoints")]
+    pub fn for_service_account_with_endpoints(
+        credential: ServiceAccountCredential,
+        roots: Vec<DriveWriteRoot>,
+        token_url: String,
+        api_base_url: String,
+    ) -> Result<Self, DriveError> {
+        Self::service_account_in(
+            credential,
+            roots,
+            Environment {
+                token_url,
+                api_base_url,
+                ..Environment::official()
+            },
+        )
+    }
+
     pub(crate) fn service_account_in(
         credential: ServiceAccountCredential,
         roots: Vec<DriveWriteRoot>,

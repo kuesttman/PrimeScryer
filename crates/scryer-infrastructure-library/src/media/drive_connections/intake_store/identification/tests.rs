@@ -3740,6 +3740,12 @@ async fn explain_execution_journal(datastore: &StoreDatastore) {
         ("runs_inverse", "SELECT id FROM ps_intake_exec_runs WHERE parent_run_id = 'run' AND state = 'APPROVED' ORDER BY id"),
         ("runs_batch", "SELECT id FROM ps_intake_exec_runs WHERE batch_id = 'batch' AND state = 'APPROVED' ORDER BY id"),
         ("effects_work", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND state = 'PENDING' ORDER BY sequence"),
+        ("effects_work", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND state = 'SKIPPED' LIMIT 1"),
+        ("undo_group_page", "SELECT sequence FROM ps_intake_exec_effects
+            WHERE run_id = 'run' AND group_id = 'group' AND sequence < 200
+                AND original_sequence IS NULL AND substr(drive_file_id, 1, 8) <> ':folder:'
+                AND state IN ('DRIVE_CONFIRMED', 'ARMED', 'SENT_UNPROVED', 'DIVERGED')
+            ORDER BY sequence DESC LIMIT 20"),
         ("effects_group", "SELECT sequence FROM ps_intake_exec_effects WHERE run_id = 'run' AND group_id = 'group'
             AND sequence > 0 ORDER BY sequence LIMIT 50"),
         ("effects_file", "SELECT run_id, sequence FROM ps_intake_exec_effects WHERE drive_id = 'drive' AND drive_file_id = 'file'
@@ -4040,9 +4046,94 @@ async fn execution_start_is_explicit_and_idempotent(harness: &Harness) {
 
 on_both_engines_with_catalog!(execution_arm_survives_restart_and_keeps_file_claims);
 
+on_both_engines_with_catalog!(archive_catalog_uses_dispersed_titles_and_exact_suffixes);
+
+async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harness) {
+    use scryer_application::intake::archive_scope::{ArchiveRepository, ProvenFolder};
+    use scryer_application::intake::execution::{Approval, Mode, Repository};
+    use scryer_application::intake::execution_review::Proof;
+
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let at = *fixture.clock.0.lock().unwrap();
+        harness.exec(
+            "INSERT INTO library_roots (id, library_id, path, normalized_path, is_default, created_at, updated_at)
+             VALUES ('sample-root', 'movie_default_library', '/fixtures/sample', '/fixtures/sample', {}, {}, {})",
+            vec![SqlArg::Bool(false), store.time(at), store.time(at)],
+        ).await;
+        for title in ["A", "M", "Z"] {
+            harness.exec(
+                "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+                 VALUES ({}, 'movie_default_library', 'sample-root', {}, 'movie', {})",
+                vec![text(title), text(title), store.time(at)],
+            ).await;
+        }
+        let drive = store.archive_drive("drive").await.unwrap();
+        let root = store.library_drive_binding(&drive, "sample-root").await.unwrap();
+        let proof = |count| Some(ProvenFolder {
+            id: "protected-folder".into(), ancestry: "fixture-ancestry".into(),
+            sparse_count: Some(count),
+        });
+        let empty = store.save_library_drive_binding(drive.clone(), root, proof(0)).await.unwrap();
+        assert!(empty.verified);
+        assert_eq!(empty.sparse_count, Some(0));
+        harness.exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('a-00', 'A', '/fixtures/sample/A/00.mkv', 10, {})",
+            vec![store.time(at)],
+        ).await;
+        let stale = store.library_drive_binding(&drive, "sample-root").await.unwrap();
+        assert!(!stale.verified);
+        let singleton = store.save_library_drive_binding(drive.clone(), stale, proof(1)).await.unwrap();
+        assert_eq!(singleton.sparse_count, Some(1));
+        assert!(singleton.verified);
+        let mut paths = (1..=24).map(|n| ("A", format!("A/{n:02}.mkv"))).collect::<Vec<_>>();
+        paths.extend([("M", "M/Middle.mkv".into()), ("Z", "Z/Last.mkv".into())]);
+        let (values, args): (Vec<_>, Vec<_>) = paths.iter().enumerate().map(|(n, (title, path))| {
+            ("({}, {}, {}, 10, {})", [
+                text(format!("catalog-sample-{n}")), text(*title),
+                text(format!("/fixtures/sample/{path}")), store.time(at),
+            ])
+        }).unzip();
+        harness.exec(
+            &format!("INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                VALUES {}", values.join(", ")),
+            args.into_iter().flatten().collect(),
+        ).await;
+        let root = store.library_drive_binding(&drive, "sample-root").await.unwrap();
+        assert!(!root.verified);
+        assert_eq!(root.sparse_count, Some(1));
+        let review = ready_approval_review(&fixture, "sparse-binding-stale", at).await;
+        let blocked = store.seal("owner", &Approval {
+            preview_id: review.id, expected_plan_version: review.plan_version,
+            expected_selection_version: review.selection_version, mode: Mode::AllEligible,
+            request_id: "sparse-binding-stale".into(),
+        }, &["library".into()], at).await.unwrap_err();
+        assert_eq!(blocked.validation_reason(), Some(refusal::EXEC_ROOT_BINDING_REQUIRED));
+
+        let sample = store.binding_sample(&root).await.unwrap();
+        assert_eq!(
+            sample.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(),
+            ["A/00.mkv", "M/Middle.mkv", "Z/Last.mkv"],
+        );
+        let mut source = Proof {
+            id: "source".into(), name: "Middle.mkv".into(), path: "Copy/M/Middle.mkv".into(),
+            parent_id: None, mime_type: None, version: None, md5: None, size: Some(10),
+        };
+        let wrong_size = Proof { size: Some(11), ..source.clone() };
+        let matches = store.catalog_path_matches("drive", &[(1, &source), (2, &wrong_size)]).await.unwrap();
+        assert_eq!(matches[&1][0].relative_path, "M/Middle.mkv");
+        assert!(!matches.contains_key(&2));
+        source.path = "Copy/Am/Middle.mkv".into();
+        assert!(store.catalog_path_matches("drive", &[(3, &source)]).await.unwrap().is_empty());
+    }).await.expect("catalog sample fixture finishes");
+}
+
 on_both_engines_with_catalog!(execution_undo_reverses_proved_effects_once);
 
 async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
+    use scryer_application::intake::archive_scope::ArchiveRepository;
     use scryer_application::intake::execution::{
         Approval, Command, Control, EffectState, Mode, Repository, RunState,
         undo::{UndoRequest, UndoScope},
@@ -4053,6 +4144,12 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         let store = &*fixture.store;
         let now = *fixture.clock.0.lock().unwrap();
         let libraries = vec!["library".into()];
+        let connection = store.archive_drive("drive").await.unwrap();
+        for root in store.binding_page(&connection, "", 100).await.unwrap() {
+            store.save_library_drive_binding(connection.clone(), root, None).await.unwrap();
+        }
+        let scope_before_rename = store.archive_scope(&connection).await.unwrap();
+        assert!(scope_before_rename.complete);
         let review = ready_approval_review(&fixture, "undo", now).await;
         let mut run = store.seal("owner", &Approval {
             preview_id: review.id, expected_plan_version: review.plan_version,
@@ -4114,6 +4211,80 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         assert_eq!(preview.items[1].sequence, 3);
         assert!(preview.items[..2].iter().all(|item| item.reason.as_deref() == Some(refusal::UNDO_GROUP_UNCERTAIN)));
         let request = UndoRequest { scope, expected_version: paused.version, request_id: "undo-once".into() };
+        // Renaming a library reinserts the same roots with fresh timestamps.
+        SqlRuntime::execute_write(&harness.datastore, "rename_fixture_library",
+            "UPDATE library_roots SET created_at = {}, updated_at = {}",
+            vec![store.time(now + chrono::TimeDelta::seconds(1)), store.time(now + chrono::TimeDelta::seconds(1))],
+        ).await.unwrap();
+        assert_eq!(store.archive_scope(&connection).await.unwrap(), scope_before_rename);
+
+        SqlRuntime::execute_write(&harness.datastore, "rotate_fixture_credential",
+            "UPDATE ps_drive_accounts SET credential_revision = 2 WHERE id = 'catalogue-account'",
+            vec![],
+        ).await.unwrap();
+        SqlRuntime::execute_write(&harness.datastore, "enable_fixture_write",
+            "INSERT INTO ps_drive_write_access
+                (account_id, revision, credential_revision, enabled_by, enabled_at)
+             VALUES ('catalogue-account', 2, 2, 'owner', {})",
+            vec![store.time(now)],
+        ).await.unwrap();
+        let renewed = store.archive_drive("drive").await.unwrap();
+        for root in store.binding_page(&renewed, "", 100).await.unwrap() {
+            store.save_library_drive_binding(renewed.clone(), root, None).await.unwrap();
+        }
+        let current_scope = store.archive_scope(&renewed).await.unwrap();
+        let entries = store.profile_entry_ids("drive").await.unwrap();
+        let new_discard = store.save_discard_path(
+            renewed, current_scope, entries, "Downloads/Rejected".into(),
+        ).await.unwrap();
+
+        // Reconnecting another Google user can retain the same local account ID.
+        SqlRuntime::execute_write(&harness.datastore, "replace_fixture_google_user",
+            "UPDATE ps_drive_accounts SET key_id = 'different-user' WHERE id = 'catalogue-account'",
+            vec![],
+        ).await.unwrap();
+        assert_eq!(store.confirm_undo("owner", &libraries, &request, now).await.unwrap_err()
+            .validation_reason(), Some(refusal::EXEC_REVIEW_STALE));
+        SqlRuntime::execute_write(&harness.datastore, "restore_fixture_google_user",
+            "UPDATE ps_drive_accounts SET key_id = 'fixture' WHERE id = 'catalogue-account'",
+            vec![],
+        ).await.unwrap();
+
+        let abandoned = store.confirm_undo("owner", &libraries, &UndoRequest {
+            request_id: "undo-diverged".into(), ..request.clone()
+        }, now).await.unwrap();
+        let abandoned = store.copy_page("owner", &abandoned.id, now).await.unwrap();
+        assert_eq!(store.control("owner", &libraries, &Control {
+            id: abandoned.id.clone(), expected_version: abandoned.version,
+            command: Command::CloseDiverged,
+        }, now).await.unwrap_err().validation_reason(), Some(refusal::EXEC_STATE));
+        let head = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(head.id, abandoned.id);
+        assert!(store.checkpoint(&head, Change::Prepare).await.unwrap());
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        let receipt = Receipt {
+            armed_at: now, parent_id: "entry".into(), parent_name: "Incoming".into(),
+            parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
+            after: None, folder_id: None,
+        };
+        assert!(store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(store.checkpoint(&armed, Change::Record {
+            state: EffectState::Diverged, reason: Some(refusal::EXEC_EFFECT_DIVERGED),
+            receipt: Some(receipt), next: Next::Pause,
+        }).await.unwrap());
+        let diverged = store.get("owner", &abandoned.id).await.unwrap();
+        let closed = store.control("owner", &libraries, &Control {
+            id: diverged.id.clone(), expected_version: diverged.version,
+            command: Command::CloseDiverged,
+        }, now).await.unwrap();
+        assert!(closed.state.is_closed());
+        let preserved = store.effects(&closed.id, None, 0, 1).await.unwrap().remove(0);
+        assert_eq!(preserved.state, EffectState::Diverged);
+        assert_eq!(preserved.receipt.unwrap().parent_id, "entry");
+        // The next inverse will have to reserve the same file and names.
+        let original = store.get("owner", &run.id).await.unwrap();
+        let request = UndoRequest { expected_version: original.version, ..request };
         let (first, duplicate) = tokio::join!(
             store.confirm_undo("owner", &libraries, &request, now),
             store.confirm_undo("owner", &libraries, &request, now),
@@ -4127,6 +4298,14 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         let restarted = IntakeStore::new(harness.datastore.clone());
         let queued = restarted.copy_page("owner", &first.id, now).await.unwrap();
         assert_eq!(queued.state, RunState::Queued);
+        let work = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(work.id, queued.id);
+        assert_eq!(work.binding.credential_revision, 2);
+        assert_eq!(work.binding.write_revision, Some(2));
+        assert_eq!(work.binding.undo_discard.as_deref(), Some("Downloads/Descartados"));
+        let current = work.binding.context.unwrap();
+        assert!(store.binding_current(&current).await.unwrap());
+        assert_eq!(current.archive_scope.unwrap().discard, new_discard);
         let effects = restarted.effects(&queued.id, None, 0, 3).await.unwrap();
         assert_eq!(effects.len(), 2);
         assert_eq!(effects[0].original_sequence, Some(2));
@@ -4189,7 +4368,116 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
     }).await.expect("undo journal fixture finishes");
 }
 
+on_both_engines_with_catalog!(journal_prune_expires_undo_before_removing_its_first_page);
+
+async fn journal_prune_expires_undo_before_removing_its_first_page(harness: &Harness) {
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, Mode, Repository, RunState,
+        undo::{UndoRequest, UndoScope},
+    };
+
+    tokio::time::timeout(std::time::Duration::from_secs(45), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = *fixture.clock.0.lock().unwrap();
+        let libraries = vec!["library".into()];
+        let review = ready_approval_review(&fixture, "prune-execution", now).await;
+        let mut run = store
+            .seal(
+                "owner",
+                &Approval {
+                    preview_id: review.id,
+                    expected_plan_version: review.plan_version,
+                    expected_selection_version: review.selection_version,
+                    mode: Mode::AllEligible,
+                    request_id: "approve-prune-fixture".into(),
+                },
+                &libraries,
+                now,
+            )
+            .await
+            .unwrap();
+        while run.state == RunState::Copying {
+            run = store.copy_page("owner", &run.id, now).await.unwrap();
+        }
+        assert!(run.effect_count > 200);
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_runs SET state = 'DONE', closed_at = {} WHERE id = {}",
+                vec![store.time(now), text(&run.id)],
+            )
+            .await;
+        harness.exec(
+            "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, parent_run_id, request_id,
+                request_body, library_ids, binding, state, created_at, next_run_at)
+             SELECT 'active-inverse', owner_id, batch_id, id, 'active-inverse', '{}',
+                library_ids, binding, 'COPYING', created_at, created_at
+             FROM ps_intake_exec_runs WHERE id = {}",
+            vec![text(&run.id)],
+        ).await;
+
+        let cutoff = now + chrono::TimeDelta::seconds(1);
+        assert!(!store.prune_journal_chunk(cutoff).await.unwrap());
+        store
+            .control(
+                "owner",
+                &libraries,
+                &Control {
+                    id: "active-inverse".into(),
+                    expected_version: 1,
+                    command: Command::Cancel,
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        assert!(store.prune_journal_chunk(cutoff).await.unwrap()); // Closed inverse.
+        assert!(store.prune_journal_chunk(cutoff).await.unwrap()); // First original page.
+        assert_eq!(
+            store.effects(&run.id, None, 0, 1).await.unwrap()[0].sequence,
+            201
+        );
+        let scope = UndoScope {
+            run_id: run.id.clone(),
+            group_id: None,
+        };
+        assert_eq!(
+            store
+                .undo_page("owner", &scope, i64::MAX, 1)
+                .await
+                .err()
+                .unwrap()
+                .validation_reason(),
+            Some(refusal::UNDO_EXPIRED)
+        );
+        let expired = store.get("owner", &run.id).await.unwrap();
+        assert!(expired.undo_expired);
+        assert_eq!(
+            store
+                .confirm_undo(
+                    "owner",
+                    &libraries,
+                    &UndoRequest {
+                        scope,
+                        expected_version: expired.version,
+                        request_id: "forbidden-partial-undo".into(),
+                    },
+                    now
+                )
+                .await
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::UNDO_EXPIRED)
+        );
+        while store.prune_journal_chunk(cutoff).await.unwrap() {}
+        assert!(store.get("owner", &run.id).await.is_err());
+    })
+    .await
+    .expect("journal prune fixture finishes");
+}
+
 async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness) {
+    use chrono::SubsecRound;
     use scryer_application::intake::execution::{
         Approval, Command, Control, EffectState, Mode, Repository, RunState,
         worker::{Change, Next, Receipt},
@@ -4197,7 +4485,7 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
     tokio::time::timeout(std::time::Duration::from_secs(45), async {
         let fixture = ExecutionReviewFixture::new(harness).await;
         let store = &*fixture.store;
-        let now = *fixture.clock.0.lock().unwrap();
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
         let libraries = vec!["library".to_owned()];
         let mut runs = Vec::new();
         for name in ["first", "same-file", "same-survivor"] {
@@ -4226,6 +4514,19 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         let restarted = IntakeStore::new(harness.datastore.clone());
         let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(prepared.effects[0].state, EffectState::Prepared);
+        let due = now + chrono::TimeDelta::seconds(5);
+        assert!(restarted.checkpoint(&prepared, Change::Defer {
+            reason: drive::UNAVAILABLE, due,
+        }).await.unwrap());
+        let idle = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert!(idle.effects.is_empty());
+        assert_eq!(idle.due, due);
+        assert_eq!(idle.attempts, 1);
+        assert_eq!(idle.version, prepared.version + 1);
+        let prepared = restarted.next_dispatch(due).await.unwrap().unwrap();
+        assert_eq!(prepared.effects[0].state, EffectState::Prepared);
+        assert_eq!(prepared.effects[0].sequence, 1);
+        let now = due;
         let receipt = Receipt {
             armed_at: now,
             parent_id: "archive".into(),
@@ -4286,6 +4587,39 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         assert!(!restarted.checkpoint(&queued, Change::Arm(retry.clone())).await.unwrap());
         retry.armed_at = at_retry;
         assert!(restarted.checkpoint(&queued, Change::Arm(retry)).await.unwrap());
+        let armed = restarted.next_dispatch(at_retry).await.unwrap().unwrap();
+        store.control("owner", &libraries, &Control {
+            id: armed.id.clone(), expected_version: armed.version, command: Command::Cancel,
+        }, at_retry).await.unwrap();
+        let cancelling = restarted.next_dispatch(at_retry).await.unwrap().unwrap();
+        let not_applied = |at| Change::Record {
+            state: EffectState::NotApplied, reason: None,
+            receipt: cancelling.effects[0].receipt.clone(), next: Next::Cancel(at),
+        };
+        assert!(!store.checkpoint(&cancelling, not_applied(at_retry)).await.unwrap());
+        let after_wait = at_retry + chrono::TimeDelta::minutes(10);
+        assert!(store.checkpoint(&cancelling, not_applied(after_wait)).await.unwrap());
+        assert_eq!(store.get("owner", &armed.id).await.unwrap().state, RunState::Cancelled);
+        assert_eq!(store.effects(&armed.id, None, 0, 1).await.unwrap()[0].state, EffectState::NotApplied);
+        let waiting = store.get("owner", &runs[1].id).await.unwrap();
+        store.control("owner", &libraries, &Control {
+            id: waiting.id, expected_version: waiting.version, command: Command::Resume,
+        }, after_wait).await.unwrap();
+        let released = restarted.next_dispatch(after_wait).await.unwrap().unwrap();
+        assert_eq!(released.id, runs[1].id);
+        assert!(store.checkpoint(&released, Change::Prepare).await.unwrap());
+        let first = store.next_dispatch(after_wait).await.unwrap().unwrap();
+        assert!(store.checkpoint(&first, Change::Record {
+            state: EffectState::Skipped, reason: Some(refusal::EXEC_SOURCE_CHANGED),
+            receipt: None, next: Next::Advance(after_wait),
+        }).await.unwrap());
+        let advanced = store.next_dispatch(after_wait).await.unwrap().unwrap();
+        assert_eq!(advanced.id, first.id);
+        assert_eq!(advanced.effects[0].sequence, 2);
+        let skipped = store.effects(&first.id, None, 0, 1).await.unwrap().remove(0);
+        assert_eq!(skipped.state, EffectState::Skipped);
+        assert_eq!(skipped.reason.as_deref(), Some(refusal::EXEC_SOURCE_CHANGED));
+
         assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
         assert_eq!(fixture.gateway.files[3].parents, ["entry"]);
         assert_eq!(fixture.gateway.files[4].version, Some(7));

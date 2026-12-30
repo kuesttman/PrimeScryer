@@ -17100,6 +17100,8 @@ const ko: LocaleDictionary = {
     "폴더를 선택하거나 라이브러리 루트가 이 드라이브 외부에 있다고 지정하세요.",
   "intake.refusal.execBindingSampleInsufficient":
     "라이브러리 루트를 확인할 카탈로그 등록 파일이 부족합니다.",
+  "intake.refusal.execBindingSampleMixed":
+    "카탈로그 표본 중 일부는 이 드라이브에서 찾았지만 나머지는 찾지 못했습니다.",
   "intake.refusal.execBindingSampleMismatch":
     "카탈로그 등록 파일이 선택한 Drive 폴더의 파일과 일치하지 않습니다.",
   "intake.refusal.execBindingPresentOnDrive":
@@ -17141,6 +17143,8 @@ const ko: LocaleDictionary = {
     "원본 파일이 승인된 증거와 더 이상 일치하지 않습니다.",
   "intake.refusal.execSurvivorUnproved":
     "보존하기로 승인된 사본을 확인하지 못했습니다.",
+  "intake.refusal.execSourceCatalogMatch":
+    "원본 경로와 크기가 카탈로그의 파일과 일치하지만, 그 파일이 보존할 사본인지 확인할 수 없습니다.",
   "intake.refusal.execSourcePublished":
     "원본 파일이 게시된 라이브러리에 있습니다.",
   "intake.refusal.execRetryReady":
@@ -17151,6 +17155,8 @@ const ko: LocaleDictionary = {
     "일시 중지하려면 Drive 쓰기가 있었는지 먼저 확인해야 합니다.",
   "intake.refusal.execCancelRequested":
     "취소하려면 Drive 쓰기가 있었는지 먼저 확인해야 합니다.",
+  "intake.refusal.undoExpired":
+    "실행 기록 보존 기간이 만료되었습니다. 이 실행은 더 이상 되돌릴 수 없습니다.",
   "intake.refusal.undoNotAvailable": "되돌릴 수 있는 확인된 이동이 없습니다.",
   "intake.refusal.undoEffectChanged":
     "파일이 이동 후 기록된 증거와 더 이상 일치하지 않습니다.",

@@ -15760,6 +15760,8 @@ const zh_CN: LocaleDictionary = {
     "请选择一个文件夹，或声明媒体库的根文件夹不在此云端硬盘中。",
   "intake.refusal.execBindingSampleInsufficient":
     "目录中的文件太少，无法验证媒体库的根文件夹。",
+  "intake.refusal.execBindingSampleMixed":
+    "部分目录样本已在此云端硬盘中找到，其余样本缺失。",
   "intake.refusal.execBindingSampleMismatch":
     "目录中的文件与所选 Google 云端硬盘文件夹中的文件不匹配。",
   "intake.refusal.execBindingPresentOnDrive":
@@ -15792,12 +15794,15 @@ const zh_CN: LocaleDictionary = {
     "有待处理的操作已预留文件、保留的副本或目标位置。",
   "intake.refusal.execSourceChanged": "源文件不再与获批的凭据一致。",
   "intake.refusal.execSurvivorUnproved": "无法验证获准保留的副本。",
+  "intake.refusal.execSourceCatalogMatch":
+    "源路径和大小与目录中的一个文件相符，但无法确认该文件就是保留的副本。",
   "intake.refusal.execSourcePublished": "源文件位于已发布的媒体库中。",
   "intake.refusal.execRetryReady": "源文件仍与凭据一致。请确认后重试该操作。",
   "intake.refusal.execRestored": "此执行已恢复。请启动新的审查。",
   "intake.refusal.execPauseRequested": "暂停操作正在等待核实是否已写入 Drive。",
   "intake.refusal.execCancelRequested":
     "取消操作正在等待核实是否已写入 Drive。",
+  "intake.refusal.undoExpired": "执行日志已过期，无法再撤销本次执行。",
   "intake.refusal.undoNotAvailable": "没有可撤销的已确认移动。",
   "intake.refusal.undoEffectChanged": "文件不再与移动后记录的凭据一致。",
   "intake.refusal.undoOriginMissing": "无法在获批的接收区域验证原文件夹。",
