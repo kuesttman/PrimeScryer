@@ -484,10 +484,11 @@ impl Fixture {
             "test_start_intake_dispatch",
             "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, request_id, request_body,
                 library_ids, binding, state, effect_count, created_at, next_run_at)
-             VALUES ({}, {}, 'batch', 'fixture', '{}', {}, {}, 'QUEUED', {}, {}, {})",
+             VALUES ({}, {}, 'batch', 'fixture', {}, {}, {}, 'QUEUED', {}, {}, {})",
             vec![
                 text(RUN),
                 text(&actor.id),
+                text("{}"),
                 text(json!(libraries).to_string()),
                 text(serde_json::to_string(&binding).unwrap()),
                 SqlArg::I64(if preexisting_archive_folders { 1 } else { 4 }),
