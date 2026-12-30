@@ -1227,6 +1227,42 @@ mod tests {
     }
 
     #[test]
+    fn intake_season_folder_omits_redundant_catalog_label() {
+        let route = route_fixture(IntakeKind::Series);
+        let mut configuration = serde_json::to_value(&route.naming).unwrap();
+        configuration["season_template"] =
+            "Temporada {season:2}{?season_name: - {season_name}}".into();
+        let naming: IntakeNaming = serde_json::from_value(configuration).unwrap();
+        let name = parse_name("Sample.2020.S10E01.720p.mkv").unwrap();
+        let title = provisional_title(&name, MediaFacet::Series);
+        let title = crate::library::naming_names::intake_naming_title(&title, None);
+        let render = |season_name: &str| {
+            naming
+                .render(
+                    &title,
+                    &route.root_path,
+                    &name.parsed,
+                    "mkv",
+                    name.season.zip(name.episode),
+                    Some(&IntakeEpisodeNaming {
+                        season_name: Some(season_name.into()),
+                        ..Default::default()
+                    }),
+                )
+                .unwrap()
+        };
+
+        let (generic_folder, generic_filename) = render("Temporada 10");
+        let (named_folder, named_filename) = render("Costa Rica");
+        assert_eq!(generic_folder.rsplit('/').next(), Some("Temporada 10"));
+        assert_eq!(
+            named_folder.rsplit('/').next(),
+            Some("Temporada 10 - Costa Rica"),
+        );
+        assert_eq!(generic_filename, named_filename);
+    }
+
+    #[test]
     fn intake_naming_rejects_unsafe_catalog_paths_and_sanitizes_generated_components() {
         let route = route_fixture(IntakeKind::Series);
         let name = parse_name("Sample.2020.S01E01.720p.mkv").unwrap();

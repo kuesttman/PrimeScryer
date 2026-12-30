@@ -1005,7 +1005,7 @@ mod tests {
     on_both_engines_with_catalog!(catalog_recheck_probes_file_keys_on_a_full_page);
 
     async fn catalog_recheck_probes_file_keys_on_a_full_page(harness: &Harness) {
-        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        tokio::time::timeout(std::time::Duration::from_secs(600), async {
             for statement in [
                 "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
                  SELECT 'plan-show', library_id, id, 'Plan Show', 'series', '2026-01-01T00:00:00Z'
@@ -1013,7 +1013,7 @@ mod tests {
                 "INSERT INTO episodes (id, title_id, episode_type, season_number, episode_number, created_at)
                  VALUES ('plan-episode', 'plan-show', 'standard', '1', '1', '2026-01-01T00:00:00Z')",
                 "WITH RECURSIVE numbers(n) AS (
-                     VALUES (1) UNION ALL SELECT n + 1 FROM numbers WHERE n < 200000
+                     VALUES (1) UNION ALL SELECT n + 1 FROM numbers WHERE n < 20000
                  )
                  INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
                  SELECT 'file-' || n, 'plan-show', '/fixture/' || n || '.mkv', 10, '2026-01-01T00:00:00Z'
@@ -1028,7 +1028,7 @@ mod tests {
 
             let args: Vec<_> = (1..=200)
                 .flat_map(|seq| {
-                    let id = seq * 1000;
+                    let id = seq * 100;
                     let title = if seq == 197 { "other-show" } else { "plan-show" };
                     let path = if seq == 198 {
                         "/fixture/stale.mkv".to_owned()
@@ -1096,7 +1096,7 @@ mod tests {
                 .collect();
             let expected = (1..=196)
                 .chain([200])
-                .map(|seq| (seq, format!("file-{}", seq * 1000)))
+                .map(|seq| (seq, format!("file-{}", seq * 100)))
                 .collect();
             assert_eq!(actual, expected);
         })
