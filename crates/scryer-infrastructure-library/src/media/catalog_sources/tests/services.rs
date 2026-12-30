@@ -3011,7 +3011,7 @@ async fn sync_tries_the_next_account_after_an_unreadable_or_useless_playlist(har
     .await;
     let mut accounts = harness
         .store
-        .source_accounts(&[source.id.clone()])
+        .source_accounts(std::slice::from_ref(&source.id))
         .await
         .unwrap();
     accounts[1].url = Some(
@@ -3160,7 +3160,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
     .await;
     let mut accounts = harness
         .store
-        .source_accounts(&[source.id.clone()])
+        .source_accounts(std::slice::from_ref(&source.id))
         .await
         .unwrap();
     let expires_at = later(120);
@@ -3190,7 +3190,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
     assert_eq!(
         harness
             .store
-            .source_accounts(&[source.id.clone()])
+            .source_accounts(std::slice::from_ref(&source.id))
             .await
             .unwrap(),
         accounts
@@ -3217,7 +3217,7 @@ async fn account_edits_preserve_provider_expiration_and_refuse_a_stale_write(har
             .unwrap();
         let edited = harness
             .store
-            .source_accounts(&[source.id.clone()])
+            .source_accounts(std::slice::from_ref(&source.id))
             .await
             .unwrap();
         assert_eq!(edited[0].label, "Renamed");
