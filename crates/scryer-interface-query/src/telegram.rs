@@ -14,6 +14,8 @@ struct TelegramConnection {
     configured: bool,
     /// Whether a session is stored for use on demand.
     connected: bool,
+    /// Whether the session is retained only to retry revocation.
+    revocation_pending: bool,
     /// Public account username without the at sign, when available.
     public_name: Option<String>,
     /// Stable code of the last failed operation.
@@ -100,6 +102,23 @@ struct TelegramChannel {
     seen_at: DateTime<Utc>,
 }
 
+/// Counts for the current or last connected Telegram account, including absent dialogs.
+#[derive(SimpleObject)]
+struct TelegramChannelCounts {
+    /// All matching channels and groups.
+    total: i32,
+    /// Dialogs with suggestion level SUGGESTED.
+    suggested: i32,
+    /// Dialogs with suggestion level MAYBE.
+    maybe: i32,
+    /// Dialogs with suggestion level NONE.
+    none: i32,
+    /// Dialogs enabled by the operator.
+    enabled: i32,
+    /// Dialogs no longer present in the account.
+    absent: i32,
+}
+
 /// Telegram settings and inventory.
 #[derive(Default)]
 pub struct TelegramQueries;
@@ -118,6 +137,7 @@ impl TelegramQueries {
         Ok(TelegramConnection {
             configured: state.revision > 0,
             connected: state.connected,
+            revocation_pending: state.revocation_pending,
             public_name: state.public_name,
             last_error: state.last_error,
         })
@@ -125,8 +145,7 @@ impl TelegramQueries {
 
     /// Current login challenge for the signed-in operator.
     async fn telegram_login(&self, ctx: &Context<'_>) -> GqlResult<TelegramLogin> {
-        let actor =
-            require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let login = app_from_ctx(ctx)?
             .telegram()
             .map_err(to_gql_error)?
@@ -219,5 +238,29 @@ impl TelegramQueries {
                 seen_at: c.seen_at,
             })
             .collect())
+    }
+
+    /// Count Telegram channels and groups matching the same literal search as telegramChannels.
+    async fn telegram_channel_counts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Dialog kind CHANNEL or GROUP.")] kind: Option<String>,
+        #[graphql(desc = "Literal part of a name or handle.")] search: Option<String>,
+    ) -> GqlResult<TelegramChannelCounts> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let counts = app_from_ctx(ctx)?
+            .telegram()
+            .map_err(to_gql_error)?
+            .counts(kind, search)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(TelegramChannelCounts {
+            total: counts.total,
+            suggested: counts.suggested,
+            maybe: counts.maybe,
+            none: counts.none,
+            enabled: counts.enabled,
+            absent: counts.absent,
+        })
     }
 }

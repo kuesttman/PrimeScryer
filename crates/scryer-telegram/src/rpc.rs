@@ -2,14 +2,13 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use grammers_client::{
-    Client, SignInError,
-    client::{ClientConfiguration, PasswordToken},
-};
+use grammers_client::{Client, client::ClientConfiguration};
+use grammers_crypto::two_factor_auth::{calculate_2fa, check_p_and_g};
 use grammers_mtsender::{ConnectionParams, NoRetries, SenderPool};
 use grammers_session::updates::UpdatesLike;
 use grammers_tl_types::{self as tl, enums::auth, functions::messages};
 use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
 use zeroize::Zeroize;
 
 use crate::session::Store;
@@ -20,7 +19,7 @@ pub(crate) enum Action<'a> {
     Import(&'a [u8]),
     Send(&'a str),
     Confirm(&'a str, &'a str, &'a str),
-    Password(&'a str),
+    Password(&'a str, &'a CancellationToken),
     Logout,
 }
 
@@ -31,7 +30,7 @@ pub(crate) enum Outcome {
     },
     Migrate(i32, Secret<Vec<u8>>),
     Sent(Secret<String>),
-    Authorized,
+    Authorized(i64),
     LoggedOut,
 }
 
@@ -116,7 +115,10 @@ fn authorization(value: auth::Authorization) -> Result<Outcome> {
     match value {
         auth::Authorization::Authorization(mut data) => {
             data.future_auth_token.zeroize();
-            Ok(Outcome::Authorized)
+            match data.user {
+                tl::enums::User::User(me) if me.id > 0 => Ok(Outcome::Authorized(me.id)),
+                _ => Err(Error::InvalidResponse),
+            }
         }
         auth::Authorization::SignUpRequired(_) => Err(Error::UnsupportedLogin),
     }
@@ -181,43 +183,78 @@ impl Grammers {
         sent_code(self.client.invoke(&request.0).await?)
     }
 
-    async fn password(&self, password: &str) -> Result<Outcome> {
+    async fn password(&self, password: &str, cancel: &CancellationToken) -> Result<Outcome> {
         let info: tl::types::account::Password = self
             .client
             .invoke(&tl::functions::account::GetPassword {})
             .await?
             .into();
-        if matches!(
-            &info.current_algo,
-            None | Some(tl::enums::PasswordKdfAlgo::Unknown)
-        ) || info.srp_b.is_none()
-            || info.srp_id.is_none()
-        {
+        let Some(tl::enums::PasswordKdfAlgo::Sha256Sha256Pbkdf2Hmacsha512iter100000Sha256ModPow(
+            algo,
+        )) = info.current_algo
+        else {
             return Err(Error::UnsupportedLogin);
-        }
-        // grammers performs the expensive password computation synchronously
-        // inside check_password. Keep it off the async worker threads.
-        let client = self.client.clone();
+        };
+        let srp_id = info.srp_id.ok_or(Error::UnsupportedLogin)?;
+        let b = info.srp_b.ok_or(Error::UnsupportedLogin)?;
         let password = Secret::new(password.to_owned());
-        let stop = tokio_util::sync::CancellationToken::new();
-        let _guard = stop.clone().drop_guard();
-        tokio::task::spawn_blocking(move || {
-            tokio::runtime::Handle::current().block_on(async {
-                tokio::select! {
-                    biased;
-                    _ = stop.cancelled() => Err(Error::Cancelled),
-                    result = client.check_password(PasswordToken::new(info), password.expose().as_bytes()) => {
-                        match result {
-                            Ok(_) => Ok(Outcome::Authorized),
-                            Err(SignInError::InvalidPassword(_)) => Err(Error::InvalidPassword),
-                            Err(SignInError::Other(error)) => Err(error.into()),
-                            Err(_) => Err(Error::UnsupportedLogin),
-                        }
-                    }
+        after_calculation(
+            cancel,
+            move || {
+                if !check_p_and_g(&algo.p, &algo.g) {
+                    return Err(Error::InvalidResponse);
                 }
-            })
-        }).await.map_err(|_| Error::Unavailable)?
+                let (m1, a) = calculate_2fa(
+                    &algo.salt1,
+                    &algo.salt2,
+                    &algo.p,
+                    &algo.g,
+                    b,
+                    info.secure_random,
+                    password.expose().as_bytes(),
+                );
+                Ok(Sensitive(
+                    tl::functions::auth::CheckPassword {
+                        password: tl::types::InputCheckPasswordSrp {
+                            srp_id,
+                            a: a.to_vec(),
+                            m1: m1.to_vec(),
+                        }
+                        .into(),
+                    },
+                    |request| {
+                        if let tl::enums::InputCheckPasswordSrp::Srp(proof) = &mut request.password
+                        {
+                            proof.a.zeroize();
+                            proof.m1.zeroize();
+                        }
+                    },
+                ))
+            },
+            |request| async move { authorization(self.client.invoke(&request.0).await?) },
+        )
+        .await
     }
+}
+
+// Only the caller owns the send future. Dropping it to revoke a login can
+// leave CPU work running, but that work never owns a client or sends an RPC.
+pub(crate) async fn after_calculation<T, F>(
+    cancel: &CancellationToken,
+    calculate: impl FnOnce() -> Result<T> + Send + 'static,
+    send: impl FnOnce(T) -> F,
+) -> Result<Outcome>
+where
+    T: Send + 'static,
+    F: Future<Output = Result<Outcome>>,
+{
+    let request = tokio::task::spawn_blocking(calculate)
+        .await
+        .map_err(|_| Error::Unavailable)??;
+    if cancel.is_cancelled() {
+        return Err(Error::Cancelled);
+    }
+    send(request).await
 }
 
 #[async_trait]
@@ -283,7 +320,7 @@ impl Rpc for Grammers {
                 );
                 authorization(self.client.invoke(&request.0).await?)
             }
-            Action::Password(password) => self.password(password).await,
+            Action::Password(password, cancel) => self.password(password, cancel).await,
             Action::Logout => {
                 let auth::LoggedOut::Out(mut data) = self.client.sign_out().await?;
                 data.future_auth_token.zeroize();

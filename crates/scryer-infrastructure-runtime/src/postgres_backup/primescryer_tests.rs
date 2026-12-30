@@ -1605,11 +1605,12 @@ async fn assert_sqlite_intake_restore(
 }
 
 #[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
 async fn postgres_restore_clears_telegram_session_and_credentials() {
     tokio::time::timeout(std::time::Duration::from_secs(60), async {
-        let Some(scratch) = Scratch::create("postgres_telegram_restore").await else {
-            return;
-        };
+        let scratch = Scratch::create("postgres_telegram_restore")
+            .await
+            .expect("SCRYER_TEST_POSTGRES_URL is required");
         let pool = scratch.pool();
         sqlx::raw_sql(sqlite_side::TELEGRAM_FIXTURE)
             .execute(pool)

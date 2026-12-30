@@ -342,9 +342,14 @@ impl LibraryRepository for LibraryStore {
                 let rows = tx
                     .execute(
                         "DELETE FROM libraries WHERE id = {}",
-                        &[SqlArg::Text(library_id)],
+                        &[SqlArg::Text(library_id.clone())],
                     )
                     .await?;
+                tx.execute(
+                    "UPDATE ps_telegram_channels SET library_id = NULL WHERE library_id = {}",
+                    &[SqlArg::Text(library_id)],
+                )
+                .await?;
                 crate::media::search::media_file_store::release::delete_removed_file_data_tx(
                     tx,
                     &release_files,

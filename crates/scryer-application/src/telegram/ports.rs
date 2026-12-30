@@ -62,7 +62,7 @@ pub enum Challenge {
     Qr(SecretText, i32),
     Code,
     Password,
-    Authorized,
+    Authorized(i64),
 }
 
 pub struct Peer {
@@ -78,6 +78,7 @@ pub struct Peer {
 pub struct Page {
     pub channels: Vec<Peer>,
     pub more: bool,
+    pub truncated: bool,
 }
 
 pub struct Counts {
@@ -99,7 +100,7 @@ pub trait Gateway: Send + Sync {
 #[async_trait]
 pub trait Client: Send + Sync {
     async fn login(&mut self, step: Step, cancel: &CancellationToken) -> Remote<Challenge>;
-    fn session(&self) -> Remote<SecretText>;
+    fn session(&mut self) -> Remote<SecretText>;
     async fn close(&mut self) -> Remote<()>;
     async fn public_name(&mut self, cancel: &CancellationToken) -> Remote<Option<String>>;
     async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page>;
@@ -111,6 +112,7 @@ pub trait Client: Send + Sync {
 pub struct Connection {
     pub revision: i64,
     pub connected: bool,
+    pub revocation_pending: bool,
     pub public_name: Option<String>,
     pub last_error: Option<String>,
 }
@@ -118,6 +120,8 @@ pub struct Connection {
 pub struct Credentials {
     pub revision: i64,
     pub api: SealedSecret,
+    pub revocation_pending: bool,
+    pub wait_until: Option<DateTime<Utc>>,
     pub session: Option<SealedSecret>,
 }
 
@@ -175,6 +179,16 @@ pub struct Channel {
 }
 
 #[derive(Default)]
+pub struct ChannelCounts {
+    pub total: i32,
+    pub suggested: i32,
+    pub maybe: i32,
+    pub none: i32,
+    pub enabled: i32,
+    pub absent: i32,
+}
+
+#[derive(Default)]
 pub struct Filter {
     pub include_reasons: bool,
     pub level: Option<String>,
@@ -195,11 +209,24 @@ pub trait Repository: Send + Sync {
         api: SealedSecret,
         now: DateTime<Utc>,
     ) -> AppResult<()>;
-    async fn session(
+    async fn connect(
         &self,
         revision: i64,
-        value: Option<SealedSecret>,
-        error: Option<&'static str>,
+        account_id: i64,
+        session: SealedSecret,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
+    async fn pending_revocation(
+        &self,
+        revision: i64,
+        session: SealedSecret,
+        now: DateTime<Utc>,
+    ) -> AppResult<()>;
+    async fn disconnect(&self, revision: i64, now: DateTime<Utc>) -> AppResult<()>;
+    async fn set_wait_until(
+        &self,
+        revision: i64,
+        until: DateTime<Utc>,
         now: DateTime<Utc>,
     ) -> AppResult<()>;
     async fn record_error(
@@ -221,6 +248,11 @@ pub trait Repository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<()>;
     async fn finish(&self, revision: i64, generation: &str, now: DateTime<Utc>) -> AppResult<()>;
+    async fn counts(
+        &self,
+        kind: Option<String>,
+        search: Option<String>,
+    ) -> AppResult<ChannelCounts>;
     async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>>;
     async fn enable(&self, ids: Vec<i64>, enabled: bool, suggested_only: bool) -> AppResult<i32>;
     async fn destination(&self, id: i64, library: Option<String>) -> AppResult<()>;

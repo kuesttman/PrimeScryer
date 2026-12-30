@@ -1,5 +1,5 @@
 use chrono::{DateTime, Duration, Utc};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use tokio::sync::{Mutex, mpsc, oneshot, watch};
 use tokio_util::sync::CancellationToken;
 
@@ -17,6 +17,7 @@ type Command = (Step, Reply);
 
 struct Attempt {
     owner: String,
+    revision: i64,
     expires: DateTime<Utc>,
     commands: mpsc::Receiver<Command>,
     reply: Option<Reply>,
@@ -29,17 +30,89 @@ fn accepts(phase: Option<LoginPhase>, step: &Step) -> bool {
     )
 }
 
+#[derive(Clone, Default)]
+pub(super) struct Completion {
+    done: CancellationToken,
+    error: Arc<OnceLock<&'static str>>,
+}
+
+impl Completion {
+    pub(super) async fn wait(&self) -> AppResult<()> {
+        self.done.cancelled().await;
+        self.error
+            .get()
+            .copied()
+            .map_or(Ok(()), |code| Err(refused(code)))
+    }
+
+    fn finish(self, error: Option<&'static str>) {
+        if let Some(code) = error {
+            let _ = self.error.set(code);
+        }
+        self.done.cancel();
+    }
+
+    fn interrupted(self, service: &TelegramService, work: &mut Work) {
+        *work = Work::Idle;
+        service.login.send_replace(Default::default());
+        service.progress.send_modify(|p| {
+            p.running = false;
+            p.error = Some(UNAVAILABLE);
+        });
+        self.finish(Some(UNAVAILABLE));
+    }
+}
+
+// The task owns the slot until it publishes completion or hands it off to
+// discovery. Panic and task abortion must also release any cancellation waiters.
+pub(super) struct WorkGuard {
+    service: Arc<TelegramService>,
+    completion: Option<Completion>,
+}
+
+impl WorkGuard {
+    pub(super) fn new(service: &Arc<TelegramService>, done: Completion) -> Self {
+        Self {
+            service: service.clone(),
+            completion: Some(done),
+        }
+    }
+
+    pub(super) fn finish(mut self, error: Option<&'static str>) {
+        if let Some(completion) = self.completion.take() {
+            completion.finish(error);
+        }
+    }
+}
+
+impl Drop for WorkGuard {
+    fn drop(&mut self) {
+        let Some(completion) = self.completion.take() else {
+            return;
+        };
+        if let Ok(mut work) = self.service.work.try_lock() {
+            completion.interrupted(&self.service, &mut work);
+        } else {
+            let service = self.service.clone();
+            tokio::spawn(async move {
+                let mut work = service.work.lock().await;
+                completion.interrupted(&service, &mut work);
+            });
+        }
+    }
+}
+
 pub(super) enum Work {
     Idle,
     Login {
         owner: String,
         tx: mpsc::Sender<Command>,
         cancel: CancellationToken,
-        done: CancellationToken,
+        done: Completion,
     },
     Discovery {
         cancel: CancellationToken,
-        done: CancellationToken,
+        done: Completion,
     },
 }
 
@@ -103,7 +176,7 @@ impl TelegramService {
             return Err(refused(BUSY));
         }
         let account = self.connection().await?;
-        if account.connected {
+        if account.connected || account.revocation_pending {
             return Err(refused(INVALID_STATE));
         }
         let rev = account
@@ -140,10 +213,15 @@ impl TelegramService {
     }
 
     pub(super) async fn credentials(&self) -> AppResult<Credentials> {
-        self.store
+        let data = self
+            .store
             .credentials()
             .await?
-            .ok_or_else(|| refused(NOT_CONFIGURED))
+            .ok_or_else(|| refused(NOT_CONFIGURED))?;
+        if let Some(deadline) = data.wait_until.filter(|end| *end > self.clock.now()) {
+            self.progress.send_modify(|p| p.wait_until = Some(deadline));
+        }
+        Ok(data)
     }
 
     pub async fn begin(self: &Arc<Self>, actor: &str, phone: Option<SecretText>) -> AppResult<()> {
@@ -151,17 +229,17 @@ impl TelegramService {
         if !matches!(*work, Work::Idle) {
             return Err(refused(BUSY));
         }
+        let data = self.credentials().await?;
+        if data.session.is_some() || data.revocation_pending {
+            return Err(refused(INVALID_STATE));
+        }
         if self.waiting() {
             return Err(refused(FLOOD_WAIT));
-        }
-        let data = self.credentials().await?;
-        if data.session.is_some() {
-            return Err(refused(INVALID_STATE));
         }
         let mut client = self.open(&data)?;
         let owner = actor.to_owned();
         let cancel = CancellationToken::new();
-        let done = CancellationToken::new();
+        let done = Completion::default();
         let (tx, rx) = mpsc::channel(1);
         *work = Work::Login {
             owner: owner.clone(),
@@ -173,12 +251,14 @@ impl TelegramService {
         let (reply, result) = oneshot::channel();
         let mut attempt = Attempt {
             owner,
+            revision: data.revision,
             expires,
             commands: rx,
             reply: Some(reply),
         };
         let step = phone.map_or(Step::Qr, Step::Phone);
         let service = self.clone();
+        let guard = WorkGuard::new(self, done);
         tokio::spawn(async move {
             let outcome = tokio::select! {
                 biased;
@@ -189,13 +269,13 @@ impl TelegramService {
             service.login.send_replace(Default::default());
             let mut work = service.work.lock().await;
             let outcome = match outcome {
-                Ok(()) if !cancel.is_cancelled() && service.clock.now() < expires => {
+                Ok(id) if !cancel.is_cancelled() && service.clock.now() < expires => {
                     service
-                        .persist_session(data.revision, client.as_ref())
+                        .persist_session(data.revision, Some(id), client.as_mut())
                         .await
                 }
-                Ok(()) if cancel.is_cancelled() => Err(refused(CANCELLED)),
-                Ok(()) => Err(refused(LOGIN_EXPIRED)),
+                Ok(_) if cancel.is_cancelled() => Err(refused(CANCELLED)),
+                Ok(_) => Err(refused(LOGIN_EXPIRED)),
                 Err(error) => Err(error),
             };
             let result = match outcome {
@@ -204,8 +284,19 @@ impl TelegramService {
                     Ok(())
                 }
                 Err(mut error) => {
-                    if client.close().await.is_err() {
-                        error = refused(LOGOUT_UNCONFIRMED);
+                    if client.close().await.is_err()
+                        || error.validation_reason() == Some(LOGOUT_UNCONFIRMED)
+                    {
+                        // A lost authorization reply can leave a live key even
+                        // when the last local state was a login challenge.
+                        if let Err(save) = service
+                            .persist_session(data.revision, None, client.as_mut())
+                            .await
+                        {
+                            error = save;
+                        } else {
+                            error = refused(LOGOUT_UNCONFIRMED);
+                        }
                     }
                     let code = error.validation_reason().unwrap_or(STORE);
                     service.failure(data.revision, code).await;
@@ -213,7 +304,12 @@ impl TelegramService {
                     Err(error)
                 }
             };
-            done.cancel();
+            let cancellation_error = result
+                .as_ref()
+                .err()
+                .and_then(|error| error.validation_reason())
+                .filter(|code| *code != CANCELLED);
+            guard.finish(cancellation_error);
             if let Some(reply) = attempt.reply {
                 let _ = reply.send(result);
             }
@@ -222,15 +318,29 @@ impl TelegramService {
         result.await.map_err(|_| refused(UNAVAILABLE))?
     }
 
-    async fn persist_session(&self, revision: i64, client: &dyn Client) -> AppResult<()> {
+    async fn persist_session(
+        &self,
+        revision: i64,
+        account_id: Option<i64>,
+        client: &mut dyn Client,
+    ) -> AppResult<()> {
         let session = client.session().map_err(|e| refused(e.code))?;
         let sealed = self
             .cipher
             .seal(SESSION, revision, &session)
             .map_err(|_| refused(KEY_UNAVAILABLE))?;
-        self.store
-            .session(revision, Some(sealed), None, self.clock.now())
-            .await
+        match account_id {
+            Some(id) => {
+                self.store
+                    .connect(revision, id, sealed, self.clock.now())
+                    .await
+            }
+            None => {
+                self.store
+                    .pending_revocation(revision, sealed, self.clock.now())
+                    .await
+            }
+        }
     }
 
     async fn challenge_loop(
@@ -239,12 +349,12 @@ impl TelegramService {
         client: &mut dyn Client,
         mut step: Step,
         cancel: &CancellationToken,
-    ) -> AppResult<()> {
+    ) -> AppResult<i64> {
         let mut phase = None;
         loop {
             let advancing = matches!(step, Step::Advance);
             match client.login(step, cancel).await {
-                Ok(Challenge::Authorized) => return Ok(()),
+                Ok(Challenge::Authorized(id)) => return Ok(id),
                 Ok(challenge) => {
                     let (next, qr_url, qr_expires_at) = match challenge {
                         Challenge::Qr(url, at) => (
@@ -254,7 +364,7 @@ impl TelegramService {
                         ),
                         Challenge::Code => (LoginPhase::Code, None, None),
                         Challenge::Password => (LoginPhase::Password, None, None),
-                        Challenge::Authorized => unreachable!(),
+                        Challenge::Authorized(_) => unreachable!(),
                     };
                     phase = Some(next);
                     self.login.send_replace((
@@ -272,7 +382,7 @@ impl TelegramService {
                 }
                 Err(e) => {
                     if let Some(seconds) = e.seconds {
-                        self.flood(seconds);
+                        self.flood(attempt.revision, seconds).await?;
                     }
                     if phase.is_none()
                         || !matches!(e.code, INVALID_CODE | INVALID_PASSWORD | FLOOD_WAIT)
@@ -353,49 +463,68 @@ impl TelegramService {
             cancel.cancel();
             done.clone()
         };
-        done.cancelled().await;
-        if self.progress.borrow().error == Some(LOGOUT_UNCONFIRMED) {
-            return Err(refused(LOGOUT_UNCONFIRMED));
-        }
-        Ok(())
+        done.wait().await
     }
 
-    pub async fn logout(&self) -> AppResult<()> {
+    pub async fn logout(&self, forget: bool) -> AppResult<()> {
         let mut work = self.work.lock().await;
         if let Work::Discovery { cancel, done } = &*work {
             let done = done.clone();
             cancel.cancel();
             drop(work);
-            done.cancelled().await;
+            done.wait().await?;
             work = self.work.lock().await;
         }
         if !matches!(*work, Work::Idle) {
             return Err(refused(BUSY));
         }
         let data = self.credentials().await?;
-        if data.session.is_none() {
-            return Err(refused(INVALID_STATE));
+        let session = data
+            .session
+            .as_ref()
+            .ok_or_else(|| refused(INVALID_STATE))?;
+        // Fence off reads before the RPC, including if the caller disconnects.
+        if !data.revocation_pending {
+            self.store
+                .pending_revocation(data.revision, session.clone(), self.clock.now())
+                .await?;
         }
         let confirmed = match self.open(&data) {
             Ok(mut client) => client.close().await.is_ok(),
             Err(_) => false,
         };
-        let error = (!confirmed).then_some(LOGOUT_UNCONFIRMED);
-        self.store
-            .session(data.revision, None, error, self.clock.now())
-            .await?;
-        error.map_or(Ok(()), |code| Err(refused(code)))
+        if !confirmed && !forget {
+            return Err(refused(LOGOUT_UNCONFIRMED));
+        }
+        self.store.disconnect(data.revision, self.clock.now()).await
+    }
+
+    fn validate_search(kind: Option<&str>, search: Option<&str>) -> AppResult<()> {
+        if search.is_some_and(|q| q.len() > 512)
+            || !matches!(kind, None | Some("CHANNEL" | "GROUP"))
+        {
+            return Err(refused(INVALID_REQUEST));
+        }
+        Ok(())
+    }
+
+    pub async fn counts(
+        &self,
+        kind: Option<String>,
+        search: Option<String>,
+    ) -> AppResult<ChannelCounts> {
+        Self::validate_search(kind.as_deref(), search.as_deref())?;
+        self.store.counts(kind, search).await
     }
 
     pub async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>> {
+        Self::validate_search(filter.kind.as_deref(), filter.search.as_deref())?;
         if !(1..=200).contains(&filter.limit.unwrap_or(50))
             || !(0..=10_000).contains(&filter.offset.unwrap_or(0))
-            || filter.search.as_ref().is_some_and(|q| q.len() > 512)
             || !matches!(
                 filter.level.as_deref(),
                 None | Some("SUGGESTED" | "MAYBE" | "NONE")
             )
-            || !matches!(filter.kind.as_deref(), None | Some("CHANNEL" | "GROUP"))
         {
             return Err(refused(INVALID_REQUEST));
         }

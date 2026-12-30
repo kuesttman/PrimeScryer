@@ -1,4 +1,8 @@
-use super::{refusal::*, service::Work, *};
+use super::{
+    refusal::*,
+    service::{Completion, Work, WorkGuard},
+    *,
+};
 use crate::AppResult;
 use chrono::Duration;
 use std::collections::HashSet;
@@ -7,7 +11,7 @@ use tokio_util::sync::CancellationToken;
 
 // Recreate only the failed RPC, keeping the page cursor and previous counts.
 macro_rules! read {
-    ($service:expr, $cancel:expr, $call:expr) => {{
+    ($service:expr, $revision:expr, $cancel:expr, $call:expr) => {{
         loop {
             tokio::select! {
                 biased;
@@ -19,7 +23,7 @@ macro_rules! read {
                 Err(Failure {
                     seconds: Some(seconds),
                     ..
-                }) => $service.flood(seconds),
+                }) => $service.flood($revision, seconds).await?,
                 Err(error) => break Err(error.code),
             }
         }
@@ -27,9 +31,11 @@ macro_rules! read {
 }
 
 impl TelegramService {
-    pub(super) fn flood(&self, seconds: u32) {
-        let end = self.clock.now() + Duration::seconds(i64::from(seconds));
+    pub(super) async fn flood(&self, revision: i64, seconds: u32) -> AppResult<()> {
+        let now = self.clock.now();
+        let end = now + Duration::seconds(i64::from(seconds));
         self.progress.send_modify(|p| p.wait_until = Some(end));
+        self.store.set_wait_until(revision, end, now).await
     }
 
     pub(super) fn waiting(&self) -> bool {
@@ -68,7 +74,7 @@ impl TelegramService {
             return Err(refused(BUSY));
         }
         let data = self.credentials().await?;
-        if data.session.is_none() {
+        if data.session.is_none() || data.revocation_pending {
             return Err(refused(INVALID_STATE));
         }
         let client = self.open(&data)?;
@@ -83,7 +89,7 @@ impl TelegramService {
         mut client: Box<dyn Client>,
     ) {
         let cancel = CancellationToken::new();
-        let done = CancellationToken::new();
+        let done = Completion::default();
         *work = Work::Discovery {
             cancel: cancel.clone(),
             done: done.clone(),
@@ -96,6 +102,7 @@ impl TelegramService {
             };
         });
         let service = self.clone();
+        let guard = WorkGuard::new(self, done);
         tokio::spawn(async move {
             let result = service.discover(revision, client.as_mut(), &cancel).await;
             drop(client);
@@ -108,7 +115,7 @@ impl TelegramService {
                 service.progress.send_modify(|p| p.running = false);
             }
             *work = Work::Idle;
-            done.cancel();
+            guard.finish(None);
         });
     }
 
@@ -121,8 +128,7 @@ impl TelegramService {
             cancel.cancel();
             done.clone()
         };
-        done.cancelled().await;
-        Ok(())
+        done.wait().await
     }
 
     async fn discover(
@@ -133,12 +139,13 @@ impl TelegramService {
     ) -> AppResult<()> {
         let generation = uuid::Uuid::new_v4().to_string();
         let mut seen = HashSet::new();
-        let public_name = read!(self, cancel, client.public_name(cancel)).map_err(refused)?;
+        let public_name =
+            read!(self, revision, cancel, client.public_name(cancel)).map_err(refused)?;
         self.store
             .public_name(revision, public_name, self.clock.now())
             .await?;
         loop {
-            let page = read!(self, cancel, client.page(cancel)).map_err(refused)?;
+            let page = read!(self, revision, cancel, client.page(cancel)).map_err(refused)?;
             let mut rows = Vec::with_capacity(page.channels.len());
             for peer in page.channels {
                 if !seen.insert(peer.id) {
@@ -152,9 +159,9 @@ impl TelegramService {
                     username: peer.username.as_deref().unwrap_or_default(),
                     description: peer.description.as_deref().unwrap_or_default(),
                 };
-                let counts = match read!(self, cancel, client.counts(peer.id, cancel)) {
+                let counts = match read!(self, revision, cancel, client.counts(peer.id, cancel)) {
                     Ok(counts) => Some(counts),
-                    Err(REJECTED) => None,
+                    Err(REJECTED | INVALID_RESPONSE | TIMEOUT) => None,
                     Err(code) => return Err(refused(code)),
                 };
                 let media = counts.as_ref().map(|c| suggest::MediaCounts {
@@ -162,9 +169,9 @@ impl TelegramService {
                     documents: c.documents,
                 });
                 let files = if suggest::shortlist(text).should_sample(media) {
-                    match read!(self, cancel, client.sample(peer.id, cancel)) {
+                    match read!(self, revision, cancel, client.sample(peer.id, cancel)) {
                         Ok(files) => files,
-                        Err(REJECTED) => Vec::new(),
+                        Err(REJECTED | INVALID_RESPONSE | TIMEOUT) => Vec::new(),
                         Err(code) => return Err(refused(code)),
                     }
                 } else {
@@ -233,6 +240,9 @@ impl TelegramService {
                 p.pages += 1;
                 p.processed = seen.len() as i32;
             });
+            if page.truncated {
+                return Err(refused(TRUNCATED));
+            }
             if !page.more {
                 break;
             }

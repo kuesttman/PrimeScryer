@@ -69,6 +69,8 @@ pub struct ChannelPage {
     pub channels: Vec<Channel>,
     /// Follow this even when the filtered page is empty.
     pub next: Option<Cursor>,
+    /// Telegram reported more dialogs but traversal cannot continue safely.
+    pub truncated: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -314,5 +316,9 @@ pub(crate) fn project(
     } else {
         None
     };
-    Ok(ChannelPage { channels, next })
+    Ok(ChannelPage {
+        channels,
+        truncated: more && next.is_none(),
+        next,
+    })
 }

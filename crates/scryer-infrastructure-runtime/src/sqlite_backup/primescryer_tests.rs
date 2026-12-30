@@ -1546,10 +1546,10 @@ async fn sqlite_restore_keeps_drive_credentials_but_resets_write_access() {
 }
 
 pub(crate) const TELEGRAM_FIXTURE: &str = "
-    INSERT INTO ps_telegram_account (id, revision, api_encrypted, session_encrypted, state, updated_at)
-    VALUES (1, 1, 'fixture-hash', 'fixture-session', 'CONNECTED', '2026-01-01T00:00:00Z');
-    INSERT INTO ps_telegram_channels (id, kind, name, sort_name, level, content, reasons, generation, seen_at)
-    VALUES (42, 'CHANNEL', 'Example', 'example', 'NONE', 'MIXED', '[]', 'fixture', '2026-01-01T00:00:00Z');
+    INSERT INTO ps_telegram_account (id, revision, account_id, api_encrypted, session_encrypted, state, updated_at)
+    VALUES (1, 1, 17, 'fixture-hash', 'fixture-session', 'CONNECTED', '2026-01-01T00:00:00Z');
+    INSERT INTO ps_telegram_channels (account_id, id, kind, name, sort_name, level, content, reasons, generation, seen_at)
+    VALUES (17, 42, 'CHANNEL', 'Example', 'example', 'NONE', 'MIXED', '[]', 'fixture', '2026-01-01T00:00:00Z');
 ";
 
 #[tokio::test]

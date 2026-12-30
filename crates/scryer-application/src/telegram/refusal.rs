@@ -26,7 +26,7 @@ pub const MIGRATE: &str = "TELEGRAM_MIGRATE";
 pub const FLOOD_WAIT: &str = "TELEGRAM_FLOOD_WAIT";
 /// Telegram refused additional connections.
 pub const CONNECTION_LIMIT: &str = "TELEGRAM_CONNECTION_LIMIT";
-/// The login was cancelled locally but Telegram logout could not be confirmed.
+/// Telegram logout could not be confirmed. Retry logout or explicitly forget the session.
 pub const LOGOUT_UNCONFIRMED: &str = "TELEGRAM_LOGOUT_UNCONFIRMED";
 /// The operation was cancelled.
 pub const CANCELLED: &str = "TELEGRAM_CANCELLED";
@@ -40,6 +40,8 @@ pub const INVALID_RESPONSE: &str = "TELEGRAM_INVALID_RESPONSE";
 pub const REJECTED: &str = "TELEGRAM_REJECTED";
 /// Another Telegram operation is in progress.
 pub const BUSY: &str = "TELEGRAM_BUSY";
+/// Telegram reported more dialogs than the client could traverse.
+pub const TRUNCATED: &str = "TELEGRAM_TRUNCATED";
 /// The ten minute Telegram login window has expired.
 pub const LOGIN_EXPIRED: &str = "TELEGRAM_LOGIN_EXPIRED";
 /// The encryption key is unavailable.
@@ -80,6 +82,7 @@ pub const ALL: &[&str] = &[
     KEY_UNAVAILABLE,
     SECRET_UNREADABLE,
     CHANNEL_LIMIT,
+    TRUNCATED,
     INVALID_REQUEST,
     NOT_CONFIGURED,
     STORE,
@@ -101,7 +104,7 @@ pub fn refused(code: &'static str) -> crate::AppError {
         FLOOD_WAIT => "Telegram requires a delay before retrying.",
         CONNECTION_LIMIT => "Telegram refused additional connections.",
         LOGOUT_UNCONFIRMED => {
-            "The login was cancelled locally but Telegram logout could not be confirmed."
+            "Telegram logout could not be confirmed. Retry logout or explicitly forget the session."
         }
         CANCELLED => "The operation was cancelled.",
         TIMEOUT => "The Telegram call timed out.",
@@ -112,6 +115,7 @@ pub fn refused(code: &'static str) -> crate::AppError {
         LOGIN_EXPIRED => "The ten minute Telegram login window has expired.",
         KEY_UNAVAILABLE => "The encryption key is unavailable.",
         SECRET_UNREADABLE => "The Telegram credential could not be opened.",
+        TRUNCATED => "The Telegram dialog list was incomplete. Unseen channels were preserved.",
         CHANNEL_LIMIT => "The Telegram inventory cannot exceed 10000 channels and groups.",
         INVALID_REQUEST => "Check the channel, destination and page parameters.",
         NOT_CONFIGURED => "Configure the Telegram API credentials first.",

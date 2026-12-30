@@ -24,16 +24,18 @@ impl Store {
 
 const INSERT: &str = "INSERT INTO ps_telegram_channels
     (id, kind, name, sort_name, username, restricted, videos, documents, inexact,
-     level, content, score, reasons, generation, last_message_at, seen_at)";
+     level, content, score, reasons, generation, last_message_at, seen_at, account_id)";
 
 // Neither enabled nor library_id is owned by discovery.
-const UPSERT: &str = "ON CONFLICT(id) DO UPDATE SET
+const UPSERT: &str = "ON CONFLICT(account_id, id) DO UPDATE SET
     kind = excluded.kind, name = excluded.name, sort_name = excluded.sort_name,
     username = excluded.username, restricted = excluded.restricted, videos = excluded.videos,
     documents = excluded.documents, inexact = excluded.inexact, level = excluded.level,
     content = excluded.content, score = excluded.score, reasons = excluded.reasons,
     generation = excluded.generation, last_message_at = excluded.last_message_at,
-    seen_at = excluded.seen_at, present = 1";
+    seen_at = excluded.seen_at, present = 1,
+    enabled = CASE WHEN ps_telegram_channels.resume_enabled = 1 THEN 1
+                   ELSE ps_telegram_channels.enabled END, resume_enabled = 0";
 
 fn decode(row: &SqlRow, include_reasons: bool) -> AppResult<Channel> {
     Ok(Channel {
@@ -61,6 +63,31 @@ fn decode(row: &SqlRow, include_reasons: bool) -> AppResult<Channel> {
     })
 }
 
+const OWNER: &str = "account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)";
+
+fn inventory(sql: &mut String, kind: Option<String>, search: Option<String>) -> Vec<SqlArg> {
+    sql.push_str(" FROM ps_telegram_channels WHERE ");
+    sql.push_str(OWNER);
+    let mut args = Vec::new();
+    if let Some(kind) = kind {
+        sql.push_str(" AND kind = {}");
+        args.push(Text(kind));
+    }
+    if let Some(search) = search {
+        let needle = search
+            .trim()
+            .trim_start_matches('@')
+            .to_lowercase()
+            .replace('!', "!!")
+            .replace('%', "!%")
+            .replace('_', "!_");
+        let pattern = format!("%{needle}%");
+        sql.push_str(" AND (sort_name LIKE {} ESCAPE '!' OR lower(username) LIKE {} ESCAPE '!')");
+        args.extend([Text(pattern.clone()), Text(pattern)]);
+    }
+    args
+}
+
 #[async_trait]
 impl Repository for Store {
     async fn connection(&self) -> AppResult<Connection> {
@@ -76,19 +103,30 @@ impl Repository for Store {
         Ok(Connection {
             revision: row.i64("revision")?,
             connected: row.text("state")? == "CONNECTED",
+            revocation_pending: row.text("state")? == "REVOCATION_PENDING",
             public_name: row.opt_text("public_name")?,
             last_error: row.opt_text("last_error")?,
         })
     }
 
     async fn credentials(&self) -> AppResult<Option<Credentials>> {
-        SqlRuntime::fetch_optional(self.0.read_exec(),
-            "SELECT revision, api_encrypted, session_encrypted FROM ps_telegram_account WHERE id = 1", &[])
-            .await?.map(|row| Ok(Credentials {
+        SqlRuntime::fetch_optional(
+            self.0.read_exec(),
+            "SELECT revision, api_encrypted, session_encrypted, state, wait_until
+             FROM ps_telegram_account WHERE id = 1",
+            &[],
+        )
+        .await?
+        .map(|row| {
+            Ok(Credentials {
                 revision: row.i64("revision")?,
+                revocation_pending: row.text("state")? == "REVOCATION_PENDING",
+                wait_until: row.opt_timestamp("wait_until")?,
                 api: SealedSecret::new(row.text("api_encrypted")?),
                 session: row.opt_text("session_encrypted")?.map(SealedSecret::new),
-            })).transpose()
+            })
+        })
+        .transpose()
     }
 
     async fn configure(
@@ -106,29 +144,83 @@ impl Repository for Store {
             vec![I64(revision), Text(api.stored().into()), Timestamp(now)]).await
     }
 
-    async fn session(
+    async fn connect(
         &self,
         revision: i64,
-        value: Option<SealedSecret>,
-        error: Option<&'static str>,
+        account_id: i64,
+        session: SealedSecret,
         now: DateTime<Utc>,
     ) -> AppResult<()> {
-        let (before, after) = if value.is_some() {
-            ("DISCONNECTED", "CONNECTED")
-        } else {
-            ("CONNECTED", "DISCONNECTED")
-        };
+        SqlRuntime::run_in_transaction(&self.0, "telegram_connect", move |tx| {
+            let value = session.stored().to_owned();
+            Box::pin(async move {
+                // Suspend only the previous inventory, keeping explicit choices.
+                tx.execute(
+                    "UPDATE ps_telegram_channels SET present = 0,
+                     resume_enabled = CASE WHEN enabled = 1 THEN 1 ELSE resume_enabled END,
+                     enabled = 0
+                     WHERE account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)
+                     AND account_id <> {} AND (present = 1 OR enabled = 1)",
+                    &[I64(account_id)],
+                )
+                .await?;
+                if tx
+                    .execute(
+                        "UPDATE ps_telegram_account SET state = 'CONNECTED', account_id = {},
+                     session_encrypted = {}, public_name = NULL, last_error = NULL, updated_at = {}
+                     WHERE id = 1 AND revision = {} AND state = 'DISCONNECTED'",
+                        &[I64(account_id), Text(value), Timestamp(now), I64(revision)],
+                    )
+                    .await?
+                    != 1
+                {
+                    return Err(refused(INVALID_STATE));
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn pending_revocation(
+        &self,
+        revision: i64,
+        session: SealedSecret,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
         self.one(
-            "UPDATE ps_telegram_account SET session_encrypted = {}, state = {}, public_name = NULL,
-            last_error = {}, updated_at = {} WHERE id = 1 AND revision = {} AND state = {}",
+            "UPDATE ps_telegram_account SET state = 'REVOCATION_PENDING', session_encrypted = {},
+             public_name = NULL, last_error = {}, updated_at = {} WHERE id = 1 AND revision = {}",
             vec![
-                OptText(value.map(|v| v.stored().into())),
-                Text(after.into()),
-                OptText(error.map(str::to_owned)),
+                Text(session.stored().into()),
+                Text(LOGOUT_UNCONFIRMED.into()),
                 Timestamp(now),
                 I64(revision),
-                Text(before.into()),
             ],
+        )
+        .await
+    }
+
+    async fn disconnect(&self, revision: i64, now: DateTime<Utc>) -> AppResult<()> {
+        self.one(
+            "UPDATE ps_telegram_account SET state = 'DISCONNECTED', session_encrypted = NULL,
+             public_name = NULL, last_error = NULL, updated_at = {}
+             WHERE id = 1 AND revision = {} AND state <> 'DISCONNECTED'",
+            vec![Timestamp(now), I64(revision)],
+        )
+        .await
+    }
+
+    async fn set_wait_until(
+        &self,
+        revision: i64,
+        until: DateTime<Utc>,
+        now: DateTime<Utc>,
+    ) -> AppResult<()> {
+        self.one(
+            "UPDATE ps_telegram_account SET wait_until = {}, updated_at = {}
+             WHERE id = 1 AND revision = {}",
+            vec![Timestamp(until), Timestamp(now), I64(revision)],
         )
         .await
     }
@@ -177,7 +269,7 @@ impl Repository for Store {
             ]);
         }
         SqlRuntime::run_in_transaction(&self.0, "telegram_page", move |tx| {
-            let rows = rows.clone();
+            let mut rows = rows.clone();
             Box::pin(async move {
                 let lock = if matches!(tx, SqlTx::Postgres(_)) {
                     " FOR UPDATE"
@@ -185,20 +277,22 @@ impl Repository for Store {
                     ""
                 };
                 let sql = format!(
-                    "SELECT id FROM ps_telegram_account WHERE id = 1
+                    "SELECT account_id FROM ps_telegram_account WHERE id = 1
                     AND state = 'CONNECTED' AND revision = {{}}{lock}"
                 );
-                if SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &[I64(revision)])
-                    .await?
-                    .is_none()
-                {
-                    return Err(refused(INVALID_STATE));
+                let account_id =
+                    SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &[I64(revision)])
+                        .await?
+                        .ok_or_else(|| refused(INVALID_STATE))?
+                        .i64("account_id")?;
+                for row in &mut rows {
+                    row.push(I64(account_id));
                 }
-                SqlRuntime::execute_batch_insert(tx, INSERT, 16, rows, UPSERT).await?;
+                SqlRuntime::execute_batch_insert(tx, INSERT, 17, rows, UPSERT).await?;
                 let count = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
-                    "SELECT COUNT(*) AS n FROM ps_telegram_channels",
-                    &[],
+                    "SELECT COUNT(*) AS n FROM ps_telegram_channels WHERE account_id = {}",
+                    &[I64(account_id)],
                 )
                 .await?
                 .ok_or_else(|| refused(STORE))?
@@ -244,7 +338,8 @@ impl Repository for Store {
                 }
                 tx.execute(
                     "UPDATE ps_telegram_channels SET present = 0
-                    WHERE present = 1 AND generation <> {}",
+                    WHERE account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)
+                    AND present = 1 AND generation <> {}",
                     &[Text(generation)],
                 )
                 .await?;
@@ -252,6 +347,33 @@ impl Repository for Store {
             })
         })
         .await
+    }
+
+    async fn counts(
+        &self,
+        kind: Option<String>,
+        search: Option<String>,
+    ) -> AppResult<ChannelCounts> {
+        let mut sql = String::from(
+            "SELECT COUNT(*) AS total,
+             COUNT(*) FILTER (WHERE level = 'SUGGESTED') AS suggested,
+             COUNT(*) FILTER (WHERE level = 'MAYBE') AS maybe,
+             COUNT(*) FILTER (WHERE level = 'NONE') AS no_suggestion,
+             COUNT(*) FILTER (WHERE enabled = 1) AS enabled,
+             COUNT(*) FILTER (WHERE present = 0) AS absent",
+        );
+        let args = inventory(&mut sql, kind, search);
+        let row = SqlRuntime::fetch_optional(self.0.read_exec(), &sql, &args)
+            .await?
+            .ok_or_else(|| refused(STORE))?;
+        Ok(ChannelCounts {
+            total: row.i64("total")? as i32,
+            suggested: row.i64("suggested")? as i32,
+            maybe: row.i64("maybe")? as i32,
+            none: row.i64("no_suggestion")? as i32,
+            enabled: row.i64("enabled")? as i32,
+            absent: row.i64("absent")? as i32,
+        })
     }
 
     async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>> {
@@ -262,33 +384,14 @@ impl Repository for Store {
         if filter.include_reasons {
             sql.push_str(", reasons");
         }
-        sql.push_str(" FROM ps_telegram_channels WHERE 1 = 1");
-        let mut args = Vec::new();
+        let mut args = inventory(&mut sql, filter.kind, filter.search);
         if let Some(level) = filter.level {
             sql.push_str(" AND level = {}");
             args.push(Text(level));
         }
-        if let Some(kind) = filter.kind {
-            sql.push_str(" AND kind = {}");
-            args.push(Text(kind));
-        }
         if let Some(enabled) = filter.enabled {
             sql.push_str(" AND enabled = {}");
             args.push(I64(i64::from(enabled)));
-        }
-        if let Some(search) = filter.search {
-            let needle = search
-                .trim()
-                .trim_start_matches('@')
-                .to_lowercase()
-                .replace('!', "!!")
-                .replace('%', "!%")
-                .replace('_', "!_");
-            let pattern = format!("%{needle}%");
-            sql.push_str(
-                " AND (sort_name LIKE {} ESCAPE '!' OR lower(username) LIKE {} ESCAPE '!')",
-            );
-            args.extend([Text(pattern.clone()), Text(pattern)]);
         }
         sql.push_str(" ORDER BY sort_name, id LIMIT {} OFFSET {}");
         args.push(I64(i64::from(filter.limit.unwrap_or(50).clamp(1, 200))));
@@ -306,8 +409,10 @@ impl Repository for Store {
             return Err(refused(INVALID_REQUEST));
         }
         let slots = vec!["{}"; ids.len()].join(", ");
-        let mut sql =
-            format!("UPDATE ps_telegram_channels SET enabled = {{}} WHERE id IN ({slots})");
+        let mut sql = format!(
+            "UPDATE ps_telegram_channels SET enabled = {{}}, resume_enabled = 0
+             WHERE {OWNER} AND id IN ({slots})"
+        );
         if enabled {
             sql.push_str(" AND present = 1");
         }
@@ -320,15 +425,32 @@ impl Repository for Store {
     }
 
     async fn destination(&self, id: i64, library: Option<String>) -> AppResult<()> {
-        let mut sql = String::from("UPDATE ps_telegram_channels SET library_id = {} WHERE id = {}");
-        let mut args = vec![OptText(library.clone()), I64(id)];
-        if let Some(library) = library {
-            sql.push_str(" AND EXISTS (SELECT 1 FROM libraries WHERE id = {})");
-            args.push(Text(library));
-        }
-        if SqlRuntime::execute_write(&self.0, "telegram_destination", &sql, args).await? != 1 {
-            return Err(refused(INVALID_REQUEST));
-        }
-        Ok(())
+        SqlRuntime::run_in_transaction(&self.0, "telegram_destination", move |tx| {
+            let library = library.clone();
+            Box::pin(async move {
+                if let Some(target) = &library {
+                    // Serialize with DELETE before taking a channel row lock.
+                    let sql = if matches!(tx, SqlTx::Postgres(_)) {
+                        "SELECT id FROM libraries WHERE id = {} FOR KEY SHARE"
+                    } else {
+                        "SELECT id FROM libraries WHERE id = {}"
+                    };
+                    if SqlRuntime::fetch_optional(SqlExec::Tx(tx), sql, &[Text(target.clone())])
+                        .await?
+                        .is_none()
+                    {
+                        return Err(refused(INVALID_REQUEST));
+                    }
+                }
+                let sql = format!(
+                    "UPDATE ps_telegram_channels SET library_id = {{}} WHERE {OWNER} AND id = {{}}"
+                );
+                if tx.execute(&sql, &[OptText(library), I64(id)]).await? != 1 {
+                    return Err(refused(INVALID_REQUEST));
+                }
+                Ok(())
+            })
+        })
+        .await
     }
 }

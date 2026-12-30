@@ -1,15 +1,16 @@
 use super::catalog_sources::SecretCatalogInput;
-use crate::context::{
-    app_from_ctx, require_app_permission, require_config_app_permission, to_gql_error,
-};
+use crate::context::{app_from_ctx, require_config_app_permission, to_gql_error};
 use async_graphql::{Context, ID, Object, Result as GqlResult};
 use scryer_application::drive_connections::SecretText;
 use scryer_application::telegram::{Step, TelegramService, refusal};
 use scryer_domain::AppPermission;
 use std::sync::Arc;
 
-async fn settings(ctx: &Context<'_>) -> GqlResult<(Arc<TelegramService>, String)> {
-    let actor = require_config_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+async fn settings(
+    ctx: &Context<'_>,
+    permission: AppPermission,
+) -> GqlResult<(Arc<TelegramService>, String)> {
+    let actor = require_config_app_permission(ctx, permission).await?;
     Ok((
         app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.clone(),
         actor.id,
@@ -38,7 +39,7 @@ impl TelegramMutations {
             String,
         >,
     ) -> GqlResult<bool> {
-        let (app, _) = settings(ctx).await?;
+        let (app, _) = settings(ctx, AppPermission::ManageSystemSettings).await?;
         app.configure(api_id.0, SecretText::new(api_hash.0))
             .await
             .map_err(to_gql_error)?;
@@ -52,7 +53,7 @@ impl TelegramMutations {
         #[graphql(secret, desc = "International phone number, omitted for QR login.")]
         phone: Option<SecretCatalogInput<String>>,
     ) -> GqlResult<bool> {
-        let (app, actor) = settings(ctx).await?;
+        let (app, actor) = settings(ctx, AppPermission::ManageSystemSettings).await?;
         app.begin(&actor, phone.map(|value| SecretText::new(value.0)))
             .await
             .map_err(to_gql_error)?;
@@ -65,7 +66,7 @@ impl TelegramMutations {
         ctx: &Context<'_>,
         #[graphql(secret, desc = "One-time login code.")] code: SecretCatalogInput<String>,
     ) -> GqlResult<bool> {
-        let (app, actor) = settings(ctx).await?;
+        let (app, actor) = settings(ctx, AppPermission::ManageSystemSettings).await?;
         app.submit(&actor, Step::Code(SecretText::new(code.0)))
             .await
             .map_err(to_gql_error)?;
@@ -80,7 +81,7 @@ impl TelegramMutations {
             String,
         >,
     ) -> GqlResult<bool> {
-        let (app, actor) = settings(ctx).await?;
+        let (app, actor) = settings(ctx, AppPermission::ManageSystemSettings).await?;
         app.submit(&actor, Step::Password(SecretText::new(password.0)))
             .await
             .map_err(to_gql_error)?;
@@ -89,39 +90,37 @@ impl TelegramMutations {
 
     /// Cancel the current operator's pending Telegram login.
     async fn cancel_telegram_login(&self, ctx: &Context<'_>) -> GqlResult<bool> {
-        let (app, actor) = settings(ctx).await?;
+        let (app, actor) = settings(ctx, AppPermission::ManageSystemSettings).await?;
         app.cancel_login(&actor).await.map_err(to_gql_error)?;
         Ok(true)
     }
 
-    /// Sign out of Telegram and clear the local session while keeping channels.
-    async fn logout_telegram(&self, ctx: &Context<'_>) -> GqlResult<bool> {
-        let (app, _) = settings(ctx).await?;
-        app.logout().await.map_err(to_gql_error)?;
+    /// Revoke the Telegram session or retry a pending revocation. Keeps the channels.
+    async fn logout_telegram(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            default,
+            desc = "Discard the local session even if Telegram does not confirm logout."
+        )]
+        forget: bool,
+    ) -> GqlResult<bool> {
+        let (app, _) = settings(ctx, AppPermission::ManageSystemSettings).await?;
+        app.logout(forget).await.map_err(to_gql_error)?;
         Ok(true)
     }
 
     /// Refresh the Telegram inventory in the background.
     async fn start_telegram_discovery(&self, ctx: &Context<'_>) -> GqlResult<bool> {
-        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        app_from_ctx(ctx)?
-            .telegram()
-            .map_err(to_gql_error)?
-            .refresh()
-            .await
-            .map_err(to_gql_error)?;
+        let (app, _) = settings(ctx, AppPermission::ManageCatalogSettings).await?;
+        app.refresh().await.map_err(to_gql_error)?;
         Ok(true)
     }
 
     /// Stop the running discovery without marking unseen channels as absent.
     async fn cancel_telegram_discovery(&self, ctx: &Context<'_>) -> GqlResult<bool> {
-        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
-        app_from_ctx(ctx)?
-            .telegram()
-            .map_err(to_gql_error)?
-            .cancel_discovery()
-            .await
-            .map_err(to_gql_error)?;
+        let (app, _) = settings(ctx, AppPermission::ManageCatalogSettings).await?;
+        app.cancel_discovery().await.map_err(to_gql_error)?;
         Ok(true)
     }
 
@@ -132,7 +131,7 @@ impl TelegramMutations {
         #[graphql(desc = "Dialog identifier.")] id: ID,
         #[graphql(desc = "Whether to enable this dialog.")] enabled: bool,
     ) -> GqlResult<bool> {
-        let (app, _) = settings(ctx).await?;
+        let (app, _) = settings(ctx, AppPermission::ManageCatalogSettings).await?;
         app.enable(channel_id(id)?, enabled)
             .await
             .map_err(to_gql_error)?;
@@ -145,7 +144,7 @@ impl TelegramMutations {
         ctx: &Context<'_>,
         #[graphql(desc = "Up to 10000 suggested dialog IDs shown to the operator.")] ids: Vec<ID>,
     ) -> GqlResult<i32> {
-        let (app, _) = settings(ctx).await?;
+        let (app, _) = settings(ctx, AppPermission::ManageCatalogSettings).await?;
         let ids = ids
             .into_iter()
             .map(channel_id)
@@ -161,7 +160,7 @@ impl TelegramMutations {
         #[graphql(desc = "Destination library, omitted to clear the selection.")]
         library_id: Option<ID>,
     ) -> GqlResult<bool> {
-        let (app, _) = settings(ctx).await?;
+        let (app, _) = settings(ctx, AppPermission::ManageCatalogSettings).await?;
         app.destination(channel_id(id)?, library_id.map(|id| id.0))
             .await
             .map_err(to_gql_error)?;

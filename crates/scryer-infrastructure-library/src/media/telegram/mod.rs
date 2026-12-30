@@ -91,13 +91,20 @@ impl Client for ConnectionClient {
             )),
             LoginState::Code { .. } => Ok(Challenge::Code),
             LoginState::Password => Ok(Challenge::Password),
-            LoginState::Authorized => Ok(Challenge::Authorized),
+            LoginState::Authorized => self
+                .inner
+                .login_account_id()
+                .map(Challenge::Authorized)
+                .ok_or_else(|| Failure::new(refusal::INVALID_RESPONSE)),
             _ => Err(Failure::new(refusal::INVALID_STATE)),
         }
     }
 
-    fn session(&self) -> Remote<SecretText> {
-        let session = self.inner.export_session().map_err(failure)?;
+    fn session(&mut self) -> Remote<SecretText> {
+        let session = match self.inner.take_pending_revocation() {
+            Some(key) => key,
+            None => self.inner.export_session().map_err(failure)?,
+        };
         Ok(SecretText::new(STANDARD.encode(session.expose())))
     }
 
@@ -148,6 +155,7 @@ impl Client for ConnectionClient {
         Ok(Page {
             channels,
             more: self.cursor.is_some(),
+            truncated: page.truncated,
         })
     }
 
