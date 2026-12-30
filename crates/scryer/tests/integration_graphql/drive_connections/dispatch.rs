@@ -1,10 +1,11 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
-use axum::extract::{Path, Query, State};
-use axum::http::StatusCode;
+use axum::extract::{Path, Query, Request, State};
+use axum::http::{Method, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -16,11 +17,11 @@ use scryer_application::drive_connections::ports::{
 use scryer_application::drive_connections::{
     DriveAccount, DriveAccountKind, DriveRoot, SecretText,
 };
-use scryer_application::intake::archive_scope::ArchiveRepository;
+use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
 use scryer_application::intake::execution::undo::{UndoRequest, UndoScope};
 use scryer_application::intake::execution::worker::{Binding, Change, Receipt};
 use scryer_application::intake::execution::{
-    Command, Control, EffectState, Execution, Repository, Run, RunState,
+    Command, Control, Effect, EffectState, Execution, FOLDER_KEY_PREFIX, Repository, Run, RunState,
 };
 use scryer_application::intake::{InventorySource, refusal};
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -52,6 +53,13 @@ struct Remote {
     clock: Arc<Clock>,
     source: Mutex<(String, u64)>,
     patches: Mutex<Vec<(String, String)>>,
+    preexisting_archive_folders: bool,
+    folders: Mutex<HashMap<String, Value>>,
+    generated: Mutex<Vec<String>>,
+    writes: Mutex<Vec<String>>,
+    changed_version: AtomicU64,
+    rate_limit_source: AtomicBool,
+    lose_folder_reply: AtomicBool,
     pause_at_proof: AtomicBool,
     lose_reply: AtomicBool,
     proof_requested: Notify,
@@ -65,14 +73,22 @@ impl Remote {
             "incoming" => ("Incoming", "drive".into(), 1, true),
             "downloads" => ("Downloads", "drive".into(), 1, true),
             "discards" => ("Descartados", "downloads".into(), 1, true),
-            "title" => ("Title", "discards".into(), 1, true),
-            "season" => ("Filme", "title".into(), 1, true),
+            "title" if self.preexisting_archive_folders => ("Title", "discards".into(), 1, true),
+            "season" if self.preexisting_archive_folders => ("Filme", "title".into(), 1, true),
             "retained" => ("Retained.mkv", "incoming".into(), 7, false),
+            "incoming-neighbor" => ("Neighbor.mkv", "incoming".into(), 1, false),
+            "archive-neighbor" => ("Other title", "discards".into(), 1, true),
+            "changed" => (
+                "Changed.mkv",
+                "incoming".into(),
+                self.changed_version.load(Ordering::SeqCst),
+                false,
+            ),
             "source" => {
                 let (parent, version) = self.source.lock().unwrap().clone();
                 ("Copy.mkv", parent, version, false)
             }
-            _ => return None,
+            _ => return self.folders.lock().unwrap().get(id).cloned(),
         };
         Some(json!({
             "id": id, "name": name, "driveId": "drive", "trashed": false,
@@ -90,6 +106,13 @@ async fn item(
     Path(id): Path<String>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Response {
+    if id == "source" && remote.rate_limit_source.load(Ordering::SeqCst) {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(json!({"error":{"code":429}})),
+        )
+            .into_response();
+    }
     let is_last_proof = query.get("fields").is_some_and(|fields| {
         fields.ends_with("capabilities(canCopy,canRename,canMoveItemWithinDrive)")
     });
@@ -107,7 +130,9 @@ async fn children(
     State(remote): State<Arc<Remote>>,
     Query(query): Query<HashMap<String, String>>,
 ) -> Json<Value> {
-    let parent = query["q"].split('\'').nth(1).expect("Drive parent filter");
+    let filter = &query["q"];
+    let value = filter.split('\'').nth(1).expect("Drive filter value");
+    let generated = remote.generated.lock().unwrap();
     let items: Vec<_> = [
         "incoming",
         "downloads",
@@ -115,13 +140,112 @@ async fn children(
         "title",
         "season",
         "retained",
+        "incoming-neighbor",
+        "archive-neighbor",
+        "changed",
         "source",
     ]
     .into_iter()
+    .chain(generated.iter().map(String::as_str))
     .filter_map(|id| remote.item(id))
-    .filter(|item| item["parents"][0].as_str() == Some(parent))
+    .filter(|item| {
+        if filter.starts_with("name = ") {
+            assert_eq!(query["driveId"], "drive");
+            item["name"].as_str() == Some(value)
+        } else {
+            assert!(filter.contains(" in parents"));
+            item["parents"][0].as_str() == Some(value)
+        }
+    })
     .collect();
     Json(json!({"files": items}))
+}
+
+async fn record_drive_writes(
+    State(remote): State<Arc<Remote>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if request.method() != Method::GET && request.uri().path().starts_with("/drive/") {
+        remote.writes.lock().unwrap().push(format!(
+            "{} {}",
+            request.method(),
+            request.uri().path()
+        ));
+    }
+    next.run(request).await
+}
+
+async fn generate_ids(
+    State(remote): State<Arc<Remote>>,
+    Query(query): Query<HashMap<String, String>>,
+) -> Json<Value> {
+    assert_eq!(query["count"], "1");
+    assert_eq!(query["space"], "drive");
+    let work = remote
+        .journal
+        .next_dispatch(remote.clock.now())
+        .await
+        .unwrap()
+        .unwrap();
+    let effect = &work.effects[0];
+    assert!(effect.intent.create_folder);
+    assert_eq!(effect.state, EffectState::Prepared);
+    assert!(effect.receipt.is_none());
+    let mut generated = remote.generated.lock().unwrap();
+    let id = format!("generated-{}", generated.len() + 1);
+    generated.push(id.clone());
+    Json(json!({"ids": [id]}))
+}
+
+async fn create_folder(State(remote): State<Arc<Remote>>, Json(body): Json<Value>) -> Response {
+    let id = body["id"].as_str().unwrap();
+    let (name, parent) = match id {
+        "generated-1" => ("Title", "discards"),
+        "generated-2" => ("Filme", "generated-1"),
+        _ => panic!("unexpected folder ID {id}"),
+    };
+    let mime = "application/vnd.google-apps.folder";
+    assert_eq!(
+        body,
+        json!({"id": id, "name": name, "parents": [parent], "mimeType": mime})
+    );
+    let work = remote
+        .journal
+        .next_dispatch(remote.clock.now())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(work.state, RunState::Reconciling);
+    let effect = &work.effects[0];
+    assert!(effect.intent.create_folder);
+    assert_eq!(effect.state, EffectState::Armed);
+    let receipt = effect.receipt.as_ref().unwrap();
+    assert_eq!(receipt.folder_id.as_deref(), Some(id));
+    assert_eq!(receipt.parent_id, parent);
+    assert!(receipt.after.is_none());
+    let prior = remote.folders.lock().unwrap().insert(
+        id.into(),
+        json!({
+            "id": id, "name": name, "parents": [parent], "mimeType": mime,
+            "version": "1", "driveId": "drive", "trashed": false,
+            "capabilities": {"canAddChildren": true, "canListChildren": true},
+        }),
+    );
+    assert!(
+        prior.is_none(),
+        "creation must happen once for the journaled ID"
+    );
+    if remote.lose_folder_reply.swap(false, Ordering::SeqCst) {
+        return lost_response();
+    }
+    Json(json!({"id": id})).into_response()
+}
+
+fn lost_response() -> Response {
+    let lost = std::io::Error::new(std::io::ErrorKind::ConnectionReset, "fixture response lost");
+    let stream = futures_util::stream::iter([Ok(Bytes::from_static(b"{")), Err(lost)]);
+    Body::from_stream(stream).into_response()
 }
 
 async fn patch(
@@ -145,16 +269,23 @@ async fn patch(
     assert_eq!(effect.state, EffectState::Armed);
     assert_eq!(effect.intent.snapshot.before.id, id);
     assert_eq!(effect.receipt.as_ref().unwrap().parent_id, *parent);
+    if !remote.preexisting_archive_folders {
+        let folders = remote.journal.effects(RUN, None, 0, 2).await.unwrap();
+        assert_eq!(folders.len(), 2);
+        for (folder, id) in folders.iter().zip(["generated-1", "generated-2"]) {
+            assert_eq!(folder.state, EffectState::DriveConfirmed);
+            let receipt = folder.receipt.as_ref().unwrap();
+            assert_eq!(receipt.folder_id.as_deref(), Some(id));
+            assert_eq!(receipt.after.as_ref().unwrap().id, id);
+        }
+    }
     remote
         .patches
         .lock()
         .unwrap()
         .push((old_parent.clone(), parent.clone()));
     if remote.lose_reply.swap(false, Ordering::SeqCst) {
-        let lost =
-            std::io::Error::new(std::io::ErrorKind::ConnectionReset, "fixture response lost");
-        let stream = futures_util::stream::iter([Ok(Bytes::from_static(b"{")), Err(lost)]);
-        return Body::from_stream(stream).into_response();
+        return lost_response();
     }
     let mut source = remote.source.lock().unwrap();
     assert_eq!(source.0, *old_parent);
@@ -173,7 +304,7 @@ impl Drop for Server {
 
 struct Fixture {
     _server: Server,
-    _ctx: TestContext,
+    ctx: TestContext,
     app: AppUseCase,
     drive: Arc<DriveConnections>,
     remote: Arc<Remote>,
@@ -184,6 +315,14 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
+        Self::build(true).await
+    }
+
+    async fn with_missing_archive_folders() -> Self {
+        Self::build(false).await
+    }
+
+    async fn build(preexisting_archive_folders: bool) -> Self {
         let ctx = TestContext::new().await;
         let actor = User::new_admin("dispatch-owner");
         ctx.users.create(actor.clone()).await.unwrap();
@@ -196,6 +335,13 @@ impl Fixture {
             clock: clock.clone(),
             source: Mutex::new(("incoming".into(), 7)),
             patches: Mutex::default(),
+            preexisting_archive_folders,
+            folders: Mutex::default(),
+            generated: Mutex::default(),
+            writes: Mutex::default(),
+            changed_version: AtomicU64::new(7),
+            rate_limit_source: AtomicBool::new(false),
+            lose_folder_reply: AtomicBool::new(false),
             pause_at_proof: AtomicBool::new(false),
             lose_reply: AtomicBool::new(false),
             proof_requested: Notify::new(),
@@ -205,8 +351,11 @@ impl Fixture {
             .route("/token", post(|| async {
                 Json(json!({"access_token":"fixture-token","token_type":"Bearer","expires_in":3600}))
             }))
-            .route("/drive/v3/files", get(children))
+            .route("/drive/v3/files", get(children).post(create_folder))
+            .route("/drive/v3/files/generateIds", get(generate_ids))
             .route("/drive/v3/files/{id}", get(item).patch(patch))
+            .fallback(|| async { StatusCode::NOT_FOUND })
+            .layer(middleware::from_fn_with_state(remote.clone(), record_drive_writes))
             .with_state(remote.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -289,7 +438,11 @@ impl Fixture {
                 route_root = Some((root.root_id.clone(), root.path.clone()));
             }
             journal
-                .save_library_drive_binding(connected.clone(), root, None)
+                .save_library_drive_binding(
+                    connected.clone(),
+                    root,
+                    LibraryDriveProof::OutsideDrive,
+                )
                 .await
                 .unwrap();
         }
@@ -331,12 +484,13 @@ impl Fixture {
             "test_start_intake_dispatch",
             "INSERT INTO ps_intake_exec_runs (id, owner_id, batch_id, request_id, request_body,
                 library_ids, binding, state, effect_count, created_at, next_run_at)
-             VALUES ({}, {}, 'batch', 'fixture', '{}', {}, {}, 'QUEUED', 1, {}, {})",
+             VALUES ({}, {}, 'batch', 'fixture', '{}', {}, {}, 'QUEUED', {}, {}, {})",
             vec![
                 text(RUN),
                 text(&actor.id),
                 text(json!(libraries).to_string()),
                 text(serde_json::to_string(&binding).unwrap()),
+                SqlArg::I64(if preexisting_archive_folders { 1 } else { 4 }),
                 time.clone(),
                 time,
             ],
@@ -349,31 +503,77 @@ impl Fixture {
                 "mime_type": "video/x-matroska", "version": "7", "md5": MD5, "size": 10,
             })
         };
-        let folders: Vec<_> = ["Downloads", "Descartados", "Title", "Filme"]
-            .into_iter()
-            .zip(["downloads", "discards", "title", "season"])
-            .map(|(name, id)| json!({"name": name, "id": id}))
-            .collect();
-        let intent = json!({
-            "group_version": 1, "snapshot": {
-                "format": 1, "before": evidence("source", "Copy.mkv", "Copy.mkv"),
-                "survivor": evidence("retained", "Retained.mkv", "Incoming/Retained.mkv"),
-                "destination_path": "Downloads/Descartados/Title/Filme/Copy.mkv",
-                "destination_anchor_id": "drive",
-                "folders": folders,
-            },
-        });
-        SqlRuntime::execute_write(&datastore, "test_seed_intake_dispatch_intent",
-            "INSERT INTO ps_intake_exec_effects (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
-             VALUES ({}, 1, 'group', 'drive', 'source', 'PENDING', {})",
-            vec![text(RUN), text(intent.to_string())],
-        ).await.unwrap();
+        let title_key = format!("{FOLDER_KEY_PREFIX}title");
+        let leaf_key = format!("{FOLDER_KEY_PREFIX}leaf");
+        let mut folders = vec![
+            json!({"name": "Downloads", "id": "downloads"}),
+            json!({"name": "Descartados", "id": "discards"}),
+        ];
+        let folder_intent = |key: &str, name: &str, path: &str, parents: &[Value]| {
+            json!({
+                "group_version": 1, "create_folder": true, "snapshot": {
+                    "format": 1, "before": {"id": key, "name": name, "path": path},
+                    "destination_path": path, "destination_anchor_id": "drive", "folders": parents,
+                }
+            })
+        };
+        let mut effects = Vec::new();
+        if !preexisting_archive_folders {
+            effects.push((
+                title_key.as_str(),
+                folder_intent(&title_key, "Title", "Downloads/Descartados/Title", &folders),
+            ));
+        }
+        let title_id = if preexisting_archive_folders {
+            "title"
+        } else {
+            &title_key
+        };
+        folders.push(json!({"name": "Title", "id": title_id}));
+        if !preexisting_archive_folders {
+            effects.push((
+                leaf_key.as_str(),
+                folder_intent(
+                    &leaf_key,
+                    "Filme",
+                    "Downloads/Descartados/Title/Filme",
+                    &folders,
+                ),
+            ));
+        }
+        let leaf_id = if preexisting_archive_folders {
+            "season"
+        } else {
+            &leaf_key
+        };
+        folders.push(json!({"name": "Filme", "id": leaf_id}));
+        let file_intent = |id, name| {
+            json!({
+                "group_version": 1, "snapshot": {
+                    "format": 1, "before": evidence(id, name, name),
+                    "survivor": evidence("retained", "Retained.mkv", "Incoming/Retained.mkv"),
+                    "destination_path": format!("Downloads/Descartados/Title/Filme/{name}"),
+                    "destination_anchor_id": "drive", "folders": folders,
+                }
+            })
+        };
+        if !preexisting_archive_folders {
+            effects.push(("changed", file_intent("changed", "Changed.mkv")));
+        }
+        effects.push(("source", file_intent("source", "Copy.mkv")));
+        for (index, (id, intent)) in effects.into_iter().enumerate() {
+            SqlRuntime::execute_write(&datastore, "test_seed_intake_dispatch_intent",
+                "INSERT INTO ps_intake_exec_effects (run_id, sequence, group_id, drive_id, drive_file_id, state, intent)
+                 VALUES ({}, {}, 'group', 'drive', {}, 'PENDING', {})",
+                vec![text(RUN), SqlArg::I64(index as i64 + 1), text(id), text(intent.to_string())],
+            ).await.unwrap();
+        }
         let app = ctx
             .app
             .with_test_overrides(|builder| builder.with_drive_connections(drive.clone()));
         Self {
             _server: server,
-            _ctx: ctx,
+            ctx,
             app,
             drive,
             remote,
@@ -394,6 +594,29 @@ impl Fixture {
 
     async fn status(&self, id: &str) -> Run {
         self.remote.journal.get(&self.actor.id, id).await.unwrap()
+    }
+
+    async fn effects(&self) -> [Effect; 4] {
+        self.remote
+            .journal
+            .effects(RUN, None, 0, 4)
+            .await
+            .unwrap()
+            .try_into()
+            .unwrap()
+    }
+
+    async fn next_run_at(&self) -> DateTime<Utc> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT next_run_at FROM ps_intake_exec_runs WHERE id = {}",
+            &[text(RUN)],
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .timestamp("next_run_at")
+        .unwrap()
     }
 }
 
@@ -474,7 +697,7 @@ async fn intake_dispatch_arms_before_patch_and_runs_the_inverse() {
         let renewed = journal.archive_drive("drive").await.unwrap();
         for root in journal.binding_page(&renewed, "", 100).await.unwrap() {
             journal
-                .save_library_drive_binding(renewed.clone(), root, None)
+                .save_library_drive_binding(renewed.clone(), root, LibraryDriveProof::OutsideDrive)
                 .await
                 .unwrap();
         }
@@ -654,6 +877,234 @@ async fn intake_dispatch_rechecks_write_access_user_and_account_before_patch() {
 }
 
 #[tokio::test]
+async fn intake_dispatch_proves_created_folders_skips_changed_file_and_retries_reads() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::with_missing_archive_folders().await;
+        let remote = &fixture.remote;
+        let unchanged = ["retained", "incoming-neighbor", "archive-neighbor"]
+            .map(|id| (id, remote.item(id).unwrap()));
+        // Change the first approved file after the intent has been frozen.
+        remote.changed_version.store(8, Ordering::SeqCst);
+        let changed = remote.item("changed").unwrap();
+
+        remote.lose_folder_reply.store(true, Ordering::SeqCst);
+        fixture.step().await;
+        let [title, leaf, changed_effect, source] = fixture.effects().await;
+        assert_eq!(title.state, EffectState::SentUnproved);
+        assert_eq!(
+            title.receipt.unwrap().folder_id.as_deref(),
+            Some("generated-1")
+        );
+        assert_eq!(leaf.state, EffectState::Pending);
+        assert_eq!(changed_effect.state, EffectState::Pending);
+        assert_eq!(source.state, EffectState::Pending);
+        let title_on_drive = remote.item("generated-1").unwrap();
+        assert_eq!(title_on_drive["parents"], json!(["discards"]));
+        assert!(remote.patches.lock().unwrap().is_empty());
+
+        let due = fixture.next_run_at().await;
+        remote.clock.set(due);
+        fixture.step().await;
+        assert_eq!(
+            fixture.effects().await[0].state,
+            EffectState::DriveConfirmed
+        );
+        assert_eq!(*remote.generated.lock().unwrap(), ["generated-1"]);
+        assert!(remote.patches.lock().unwrap().is_empty());
+
+        fixture.step().await;
+        assert_eq!(
+            fixture.effects().await[1].state,
+            EffectState::DriveConfirmed
+        );
+        let leaf_on_drive = remote.item("generated-2").unwrap();
+        assert_eq!(leaf_on_drive["parents"], json!(["generated-1"]));
+        assert!(remote.patches.lock().unwrap().is_empty());
+
+        remote.rate_limit_source.store(true, Ordering::SeqCst);
+        fixture.step().await;
+        let [_, _, skipped, deferred] = fixture.effects().await;
+        assert_eq!(skipped.state, EffectState::Skipped);
+        assert_eq!(
+            skipped.reason.as_deref(),
+            Some(refusal::EXEC_SOURCE_CHANGED)
+        );
+        assert_eq!(deferred.state, EffectState::Prepared);
+        let run = fixture.status(RUN).await;
+        assert_eq!(
+            run.reason.as_deref(),
+            Some(scryer_application::drive_connections::refusal::RATE_LIMITED)
+        );
+        let due = fixture.next_run_at().await;
+        assert!(due > remote.clock.now());
+        remote.rate_limit_source.store(false, Ordering::SeqCst);
+        assert_eq!(
+            fixture.step().await,
+            Some((due - remote.clock.now()).to_std().unwrap())
+        );
+        assert_eq!(fixture.status(RUN).await.version, run.version);
+        assert!(remote.patches.lock().unwrap().is_empty());
+
+        remote.clock.set(due);
+        fixture.step().await;
+        fixture.step().await;
+        let run = fixture.status(RUN).await;
+        assert_eq!(run.state, RunState::Partial);
+        assert_eq!(
+            fixture.effects().await[3].state,
+            EffectState::DriveConfirmed
+        );
+        assert_eq!(
+            remote.item("source").unwrap()["parents"],
+            json!(["generated-2"])
+        );
+        assert_eq!(remote.item("changed").unwrap(), changed);
+        for (id, before) in &unchanged {
+            assert_eq!(&remote.item(id).unwrap(), before);
+        }
+
+        let inverse = fixture
+            .drive
+            .intake_execution()
+            .unwrap()
+            .confirm_undo(
+                &fixture.app,
+                &fixture.actor,
+                UndoRequest {
+                    scope: UndoScope {
+                        run_id: RUN.into(),
+                        group_id: None,
+                    },
+                    expected_version: run.version,
+                    request_id: "undo-with-folders".into(),
+                },
+            )
+            .await
+            .unwrap();
+        fixture.step().await;
+        fixture.step().await;
+        fixture.step().await;
+        assert_eq!(fixture.status(&inverse.id).await.state, RunState::Done);
+        assert!(fixture.step().await.is_none());
+        assert_eq!(*remote.source.lock().unwrap(), ("incoming".into(), 9));
+        assert_eq!(remote.item("generated-1").unwrap(), title_on_drive);
+        assert_eq!(remote.item("generated-2").unwrap(), leaf_on_drive);
+        assert_eq!(remote.item("changed").unwrap(), changed);
+        for (id, before) in unchanged {
+            assert_eq!(remote.item(id).unwrap(), before);
+        }
+        assert_eq!(
+            *remote.generated.lock().unwrap(),
+            ["generated-1", "generated-2"]
+        );
+        assert_eq!(
+            *remote.patches.lock().unwrap(),
+            [
+                ("incoming".into(), "generated-2".into()),
+                ("generated-2".into(), "incoming".into()),
+            ]
+        );
+        assert_eq!(
+            *remote.writes.lock().unwrap(),
+            [
+                "POST /drive/v3/files",
+                "POST /drive/v3/files",
+                "PATCH /drive/v3/files/source",
+                "PATCH /drive/v3/files/source",
+            ]
+        );
+    })
+    .await
+    .expect("folder creation and inverse complete");
+}
+
+#[tokio::test]
+async fn intake_sparse_outside_binding_requires_reproof_when_catalog_changes() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        let journal = &fixture.remote.journal;
+        let drive = journal.archive_drive("drive").await.unwrap();
+        let root = || journal.library_drive_binding(&drive, "dispatch-root");
+        let schema = scryer_interface::build_schema(fixture.app.clone(), fixture.ctx.auth_runtime.clone());
+        let execute = |query, vars| {
+            let request = async_graphql::Request::new(query)
+                .variables(Variables::from_json(vars))
+                .data(fixture.actor.clone())
+                .data(InteractiveSession)
+                .data(MfaVerification { step_up_verified_until: Some(i64::MAX), ..Default::default() });
+            let result = schema.execute(request);
+            async move { serde_json::to_value(result.await).unwrap() }
+        };
+        let declare_outside = |version| execute(r#"mutation ($version: Long!) {
+            setIntakeLibraryDriveBinding(driveId: "drive", libraryRootId: "dispatch-root",
+                expectedVersion: $version, outsideDrive: true) { state folderId }
+        }"#, json!({"version": version}));
+        let expect_outside_sparse = |response: Value| {
+            assert!(response.get("errors").is_none(), "{response}");
+            assert_eq!(response["data"]["setIntakeLibraryDriveBinding"],
+                json!({"state": "OUTSIDE_DRIVE_SPARSE", "folderId": null}));
+        };
+        expect_outside_sparse(declare_outside(root().await.unwrap().version).await);
+        let empty = root().await.unwrap();
+        assert!(empty.verified);
+        assert_eq!(empty.folder_id, None);
+        assert_eq!(empty.sparse_count, Some(0));
+
+        let at = fixture.datastore.timestamp_text_arg("2026-01-01T00:00:00.000Z").unwrap();
+        SqlRuntime::execute_write(&fixture.datastore, "test_seed_sparse_outside_title",
+            "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
+             VALUES ('sparse-title', 'series_default_library', 'dispatch-root', 'Fixture', 'series', {})",
+            vec![at.clone()],
+        ).await.unwrap();
+        SqlRuntime::execute_write(&fixture.datastore, "test_seed_sparse_outside_file",
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('sparse-file', 'sparse-title', '/fixture/dispatch-library/Incoming/Copy.mkv', 10, {})",
+            vec![at.clone()],
+        ).await.unwrap();
+        let stale = root().await.unwrap();
+        assert!(!stale.verified);
+        assert!(journal.archive_scope(&drive).await.unwrap().sparse_reproof_required);
+        let present = declare_outside(stale.version).await;
+        assert_eq!(present["errors"][0]["extensions"]["reason"], refusal::EXEC_BINDING_PRESENT_ON_DRIVE);
+        assert_eq!(root().await.unwrap().version, stale.version);
+
+        SqlRuntime::execute_write(&fixture.datastore, "test_move_sparse_file_outside_drive",
+            "UPDATE media_files SET file_path = '/fixture/dispatch-library/Outside.mkv' WHERE id = 'sparse-file'",
+            vec![],
+        ).await.unwrap();
+        expect_outside_sparse(declare_outside(stale.version).await);
+        let single = root().await.unwrap();
+        assert!(single.verified);
+        assert_eq!(single.folder_id, None);
+        assert_eq!(single.sparse_count, Some(1));
+        SqlRuntime::execute_write(&fixture.datastore, "test_change_sparse_outside_file",
+            "UPDATE media_files SET file_path = '/fixture/dispatch-library/Replacement.mkv' WHERE id = 'sparse-file'",
+            vec![],
+        ).await.unwrap();
+        assert!(!root().await.unwrap().verified);
+        expect_outside_sparse(declare_outside(single.version).await);
+        assert!(root().await.unwrap().verified);
+
+        SqlRuntime::execute_write(&fixture.datastore, "test_seed_second_sparse_outside_file",
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('another-file', 'sparse-title', '/fixture/dispatch-library/Another.mkv', 10, {})",
+            vec![at],
+        ).await.unwrap();
+        assert!(!root().await.unwrap().verified);
+        let scope = journal.archive_scope(&drive).await.unwrap();
+        assert!(!scope.complete && scope.sparse_reproof_required);
+        let list = execute(r#"{
+            intakeLibraryDriveBindings(driveId: "drive") { items { libraryRootId state } }
+        }"#, json!({})).await;
+        assert!(list.get("errors").is_none(), "{list}");
+        let roots = list["data"]["intakeLibraryDriveBindings"]["items"].as_array().unwrap();
+        let binding = roots.iter().find(|root| root["libraryRootId"] == "dispatch-root").unwrap();
+        assert_eq!(binding["state"], "REPROOF_REQUIRED");
+        assert!(fixture.remote.writes.lock().unwrap().is_empty());
+    }).await.expect("sparse outside binding fixture finishes");
+}
+
+#[tokio::test]
 async fn intake_dispatch_restored_armed_effect_is_read_only() {
     tokio::time::timeout(Duration::from_secs(60), async {
         let fixture = Fixture::new().await;
@@ -684,7 +1135,28 @@ async fn intake_dispatch_restored_armed_effect_is_read_only() {
         ).await.unwrap();
         fixture.remote.clock.set(now + TimeDelta::minutes(10));
         fixture.step().await;
-        assert_eq!(fixture.status(RUN).await.state, RunState::Paused);
+        let paused = fixture.status(RUN).await;
+        assert_eq!(paused.state, RunState::Paused);
+        assert_eq!(
+            paused.reason.as_deref(),
+            Some(refusal::EXEC_EFFECT_UNCERTAIN)
+        );
+        let resume = store
+            .control(
+                &fixture.actor.id,
+                &fixture.libraries,
+                &Control {
+                    id: RUN.into(),
+                    expected_version: paused.version,
+                    command: Command::Resume,
+                },
+                fixture.remote.clock.now(),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(resume.validation_reason(), Some(refusal::EXEC_RESTORED));
+        assert_eq!(fixture.status(RUN).await.version, paused.version);
+        assert!(fixture.step().await.is_none());
         assert!(fixture.remote.patches.lock().unwrap().is_empty());
         assert_eq!(
             *fixture.remote.source.lock().unwrap(),

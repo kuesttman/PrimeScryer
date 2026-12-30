@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use scryer_domain::{AppPermission, User};
 use scryer_google_drive::{DriveItem, DriveItemKind};
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
 
 use super::execution_review::{Block, Proof, Reads, ReviewDrive, single_parent};
 use super::inventory::check_first;
@@ -104,6 +105,7 @@ pub(super) fn protect_catalog_source(
         .enumerate()
         .map(|(index, folder)| (folder.id.as_str(), index))
         .collect();
+    let mut spellings = HashMap::new();
     let proved_survivor = source_id != survivor.id
         && matches.iter().all(|entry| {
             let Some(folder) = entry
@@ -121,7 +123,14 @@ pub(super) fn protect_catalog_source(
                     .chain([survivor.name.nfc().collect()])
                     .collect::<Vec<_>>()
                     .join("/");
-                relative == entry.relative_path
+                if !entry.relative_path.nfc().eq(relative.chars()) {
+                    return false;
+                }
+                // Two catalog spellings may be different files on the mount.
+                // A single survivor cannot prove which file the catalog means.
+                spellings
+                    .insert(folder, entry.relative_path.as_str())
+                    .is_none_or(|prior| prior == entry.relative_path.as_str())
             })
         });
     if proved_survivor {
@@ -136,6 +145,14 @@ pub struct ProvenFolder {
     pub id: String,
     pub ancestry: String,
     pub sparse_count: Option<i64>,
+}
+
+#[derive(Clone, Debug)]
+pub enum LibraryDriveProof {
+    Folder(ProvenFolder),
+    OutsideDrive,
+    EmptyOutsideDrive,
+    SingleFileOutsideDrive(CatalogSample),
 }
 
 #[async_trait]
@@ -162,7 +179,7 @@ pub trait ArchiveRepository: Send + Sync {
         &self,
         drive: ArchiveDrive,
         binding: LibraryDriveBinding,
-        folder: Option<ProvenFolder>,
+        proof: LibraryDriveProof,
     ) -> AppResult<LibraryDriveBinding>;
     async fn archive_scope(&self, drive: &ArchiveDrive) -> AppResult<ArchiveScope>;
     async fn profile_entry_ids(&self, drive_id: &str) -> AppResult<Vec<String>>;
@@ -251,16 +268,8 @@ pub(super) async fn prove_binding(
     drive_id: &str,
     folder: Option<&str>,
     sample: &[CatalogSample],
-) -> AppResult<Option<ProvenFolder>> {
+) -> AppResult<LibraryDriveProof> {
     let sparse = sample.len() < MINIMUM_SAMPLE;
-    if sparse && folder.is_none() {
-        return Err(refusal::binding_proof(
-            refusal::EXEC_BINDING_SAMPLE_INSUFFICIENT,
-            sample.len(),
-            0,
-            MINIMUM_SAMPLE,
-        ));
-    }
     let mut reads = Reads::new(drive, drive_id);
     let chain = match folder {
         Some(id) => Some(reads.chain(id).await.map_err(|block| refused(block.0))?),
@@ -272,13 +281,18 @@ pub(super) async fn prove_binding(
             None
         }
     };
-    if sparse {
-        return Ok(chain.zip(folder).map(|(chain, id)| ProvenFolder {
+    if sparse && let Some((chain, id)) = chain.as_ref().zip(folder) {
+        return Ok(LibraryDriveProof::Folder(ProvenFolder {
             id: id.to_owned(),
-            ancestry: folder_ancestry(&chain),
+            ancestry: folder_ancestry(chain),
             sparse_count: Some(sample.len() as i64),
         }));
     }
+    let minimum = if folder.is_some() {
+        MINIMUM_SAMPLE
+    } else {
+        sample.len().min(MINIMUM_SAMPLE)
+    };
     let mut matched = 0;
     for file in sample {
         let components = file.path.split('/').collect::<Vec<_>>();
@@ -292,7 +306,7 @@ pub(super) async fn prove_binding(
                 refusal::EXEC_BINDING_SAMPLE_MISMATCH,
                 sample.len(),
                 matched,
-                MINIMUM_SAMPLE,
+                minimum,
             ));
         }
         let found = match chain.as_ref().and_then(|chain| chain.first()) {
@@ -315,17 +329,19 @@ pub(super) async fn prove_binding(
         None
     };
     match reason {
-        Some(code) => Err(refusal::binding_proof(
-            code,
-            sample.len(),
-            matched,
-            MINIMUM_SAMPLE,
-        )),
-        None => Ok(chain.zip(folder).map(|(chain, id)| ProvenFolder {
-            id: id.to_owned(),
-            ancestry: folder_ancestry(&chain),
-            sparse_count: None,
-        })),
+        Some(code) => Err(refusal::binding_proof(code, sample.len(), matched, minimum)),
+        None => Ok(match chain.zip(folder) {
+            Some((chain, id)) => LibraryDriveProof::Folder(ProvenFolder {
+                id: id.to_owned(),
+                ancestry: folder_ancestry(&chain),
+                sparse_count: None,
+            }),
+            None => match sample {
+                [] => LibraryDriveProof::EmptyOutsideDrive,
+                [file] => LibraryDriveProof::SingleFileOutsideDrive(file.clone()),
+                _ => LibraryDriveProof::OutsideDrive,
+            },
+        }),
     }
 }
 
@@ -414,54 +430,73 @@ async fn matches_in_drive(
     let Some((basename, directories)) = components.split_last() else {
         return Ok(false);
     };
-    let unreadable = || refused(refusal::EXEC_DRIVE_READ);
-    let mut after = None;
-    let mut seen = std::collections::HashSet::new();
-    for _ in 0..SEARCH_PAGES {
-        let page = drive
-            .named(drive_id, basename, after.as_deref())
-            .await
-            .map_err(|_| unreadable())?;
-        if page.items.len() > super::INVENTORY_PAGE as usize {
-            return Err(unreadable());
+    let nfc: String = basename.nfc().collect();
+    let nfd: String = basename.nfd().collect();
+    let mut names = vec![*basename];
+    for variant in [&nfc, &nfd] {
+        if !names.contains(&variant.as_str()) {
+            names.push(variant);
         }
-        for listed in page.items {
-            if listed.trashed
-                || listed.name != *basename
-                || listed.drive_id.as_deref() != Some(drive_id)
-            {
-                return Err(unreadable());
-            }
-            if listed.kind() != DriveItemKind::File {
-                continue;
-            }
-            let file = reads.file(&listed.id).await.map_err(|_| unreadable())?;
-            if file.name != *basename {
-                return Err(unreadable());
-            }
-            if file.size != Some(size) {
-                continue;
-            }
-            let parent = single_parent(&file).ok_or_else(unreadable)?;
-            let chain = reads.chain(parent).await.map_err(|_| unreadable())?;
-            if chain.len() > directories.len()
-                && chain
-                    .iter()
-                    .zip(directories.iter().rev())
-                    .all(|(item, name)| item.name == *name)
-            {
-                return Ok(true);
-            }
-        }
-        let Some(token) = page.next_page_token else {
-            return Ok(false);
-        };
-        if token.is_empty() || token.len() > super::MAX_TOKEN_BYTES || !seen.insert(token.clone()) {
-            return Err(unreadable());
-        }
-        after = Some(token);
     }
-    Err(unreadable())
+    let directories: Vec<String> = directories
+        .iter()
+        .map(|name| name.nfc().collect())
+        .collect();
+    let unreadable = || refused(refusal::EXEC_DRIVE_READ);
+    let mut remaining = SEARCH_PAGES;
+    for name in names {
+        let mut after = None;
+        let mut seen = std::collections::HashSet::new();
+        loop {
+            remaining = remaining.checked_sub(1).ok_or_else(unreadable)?;
+            let page = drive
+                .named(drive_id, name, after.as_deref())
+                .await
+                .map_err(|_| unreadable())?;
+            if page.items.len() > super::INVENTORY_PAGE as usize {
+                return Err(unreadable());
+            }
+            for listed in page.items {
+                if listed.trashed
+                    || listed.name != name
+                    || listed.drive_id.as_deref() != Some(drive_id)
+                {
+                    return Err(unreadable());
+                }
+                if listed.kind() != DriveItemKind::File {
+                    continue;
+                }
+                let file = reads.file(&listed.id).await.map_err(|_| unreadable())?;
+                if file.name != name {
+                    return Err(unreadable());
+                }
+                if file.size != Some(size) {
+                    continue;
+                }
+                let parent = single_parent(&file).ok_or_else(unreadable)?;
+                let chain = reads.chain(parent).await.map_err(|_| unreadable())?;
+                if chain.len() > directories.len()
+                    && chain
+                        .iter()
+                        .zip(directories.iter().rev())
+                        .all(|(item, directory)| item.name.nfc().eq(directory.chars()))
+                {
+                    return Ok(true);
+                }
+            }
+            let Some(token) = page.next_page_token else {
+                break;
+            };
+            if token.is_empty()
+                || token.len() > super::MAX_TOKEN_BYTES
+                || !seen.insert(token.clone())
+            {
+                return Err(unreadable());
+            }
+            after = Some(token);
+        }
+    }
+    Ok(false)
 }
 
 fn refused(code: &'static str) -> AppError {

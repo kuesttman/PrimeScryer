@@ -481,6 +481,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
           intakeStatus: __type(name: "IntakePlanStatusPayload") {
             fields { name type { kind ofType { name } } }
           }
+          intakeBindingState: __type(name: "IntakeLibraryDriveBindingState") {
+            enumValues { name }
+          }
           taggedFileFilter: __type(name: "TaggedMediaFileFilterInput") {
             inputFields { name type { kind ofType { kind ofType { name } } } }
           }
@@ -493,6 +496,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     )
     .await;
     assert_no_errors(&body);
+    let binding_states: Vec<_> = body["data"]["intakeBindingState"]["enumValues"]
+        .as_array()
+        .expect("intake binding states")
+        .iter()
+        .map(|value| value["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        binding_states,
+        [
+            "MISSING",
+            "FOLDER",
+            "FOLDER_PROTECTION_ONLY",
+            "OUTSIDE_DRIVE",
+            "OUTSIDE_DRIVE_SPARSE",
+            "REPROOF_REQUIRED",
+        ]
+    );
     // This payload field does not change type or root field counts.
     let file_tag_fields = body["data"]["fileTagDefinition"]["fields"]
         .as_array()

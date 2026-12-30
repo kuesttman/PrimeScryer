@@ -6,7 +6,7 @@ use scryer_application::drive_connections::refusal as drive_refusal;
 use scryer_application::intake::InventorySource;
 use scryer_application::intake::archive_scope::{
     ArchiveDrive, ArchiveRepository, ArchiveScope, CatalogPathMatch, CatalogSample, DiscardPath,
-    LibraryDriveBinding, ProvenFolder,
+    LibraryDriveBinding, LibraryDriveProof,
 };
 
 use scryer_application::intake::execution_review::Proof;
@@ -23,7 +23,11 @@ const ROOT_COLUMNS: &str = "r.id, r.library_id, r.path,
               AND m.file_path < rtrim(r.path, '/') || '0'
             LIMIT 2
         ) AS bounded_sparse_sample
-    ) ELSE NULL END AS live_sparse_file_count";
+    ) ELSE NULL END AS live_sparse_file_count,
+    CASE WHEN b.outside_file_path IS NULL OR EXISTS (
+        SELECT 1 FROM media_files m
+        WHERE m.file_path = b.outside_file_path AND m.size_bytes = b.outside_file_size
+    ) THEN 1 ELSE 0 END AS outside_file_current";
 const ROOTS: &str = "FROM library_roots r LEFT JOIN ps_intake_library_drive_bindings b
     ON b.drive_id = {} AND b.root_id = r.id";
 
@@ -84,6 +88,7 @@ fn binding(drive: &ArchiveDrive, row: &SqlRow) -> AppResult<LibraryDriveBinding>
     let sparse_count = row.opt_i64("sparse_file_count")?;
     let verified = row.opt_i64("verified")? == Some(1)
         && sparse_count == row.opt_i64("live_sparse_file_count")?
+        && row.i32("outside_file_current")? == 1
         && row.opt_text("root_revision")?.as_deref() == Some(root_revision.as_str())
         && row.opt_text("scope_id")?.as_deref() == Some(drive.scope_id.as_str())
         && row.opt_text("account_id")?.as_deref() == Some(drive.inventory.account_id.as_str())
@@ -271,10 +276,10 @@ impl ArchiveRepository for IntakeStore {
         &self,
         drive: ArchiveDrive,
         root: LibraryDriveBinding,
-        folder: Option<ProvenFolder>,
+        proof: LibraryDriveProof,
     ) -> AppResult<LibraryDriveBinding> {
         SqlRuntime::run_in_transaction(&self.datastore, "save_intake_library_drive_binding", move |tx| {
-            let (drive, root, folder) = (drive.clone(), root.clone(), folder.clone());
+            let (drive, root, proof) = (drive.clone(), root.clone(), proof.clone());
             Box::pin(async move {
                 super::super::store::lock(tx).await?;
                 let id = &drive.inventory.source.drive_id;
@@ -288,44 +293,47 @@ impl ArchiveRepository for IntakeStore {
                 if current.root_revision != root.root_revision {
                     return Err(refusal(refusal::EXEC_REVIEW_STALE));
                 }
-                let (folder_id, ancestry, sparse_count) = folder.map_or((None, None, None), |proof| {
-                    (Some(proof.id), Some(proof.ancestry), proof.sparse_count)
-                });
-                if let Some(count) = sparse_count {
-                    let base = current.path.trim_end_matches('/');
-                    let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
-                        "SELECT COUNT(*) AS file_count FROM (
-                            SELECT 1 FROM media_files WHERE file_path >= {} AND file_path < {} LIMIT 2
-                         ) AS bounded_sparse_sample",
-                        &[text(format!("{base}/")), text(format!("{base}0"))],
-                    ).await?;
-                    if row.and_then(|row| row.i64("file_count").ok()) != Some(count) {
-                        return Err(refusal(refusal::EXEC_REVIEW_STALE));
+                let (folder_id, ancestry, sparse_count, outside_path, outside_size) = match proof {
+                    LibraryDriveProof::Folder(folder) => (Some(folder.id), Some(folder.ancestry), folder.sparse_count, None, None),
+                    LibraryDriveProof::OutsideDrive => (None, None, None, None, None),
+                    LibraryDriveProof::EmptyOutsideDrive => (None, None, Some(0), None, None),
+                    LibraryDriveProof::SingleFileOutsideDrive(file) => {
+                        let size = i64::try_from(file.size).map_err(|_| refusal(refusal::EXEC_REVIEW_STALE))?;
+                        let path = format!("{}/{}", current.path.trim_end_matches('/'), file.path);
+                        (None, None, Some(1), Some(path), Some(size))
                     }
-                }
+                };
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "INSERT INTO ps_intake_library_drive_bindings
                      (drive_id, root_id, root_revision, account_id, credential_revision, scope_id,
-                      proof_id, folder_id, folder_proof, sparse_file_count, verified)
-                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1)
+                      proof_id, folder_id, folder_proof, sparse_file_count, outside_file_path,
+                      outside_file_size, verified)
+                     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, 1)
                      ON CONFLICT (drive_id, root_id) DO UPDATE SET
                         version = ps_intake_library_drive_bindings.version + 1,
                         root_revision = excluded.root_revision, account_id = excluded.account_id,
                         credential_revision = excluded.credential_revision, scope_id = excluded.scope_id,
                         proof_id = excluded.proof_id, folder_id = excluded.folder_id,
                         folder_proof = excluded.folder_proof,
-                        sparse_file_count = excluded.sparse_file_count, verified = 1",
+                        sparse_file_count = excluded.sparse_file_count,
+                        outside_file_path = excluded.outside_file_path,
+                        outside_file_size = excluded.outside_file_size, verified = 1",
                     &[
                         text(id), text(&root.root_id), text(&root.root_revision),
                         text(&drive.inventory.account_id), SqlArg::I64(drive.inventory.credential_revision),
                         text(&drive.scope_id), text(uuid::Uuid::new_v4().to_string()),
                         SqlArg::OptText(folder_id), SqlArg::OptText(ancestry),
                         SqlArg::OptI64(sparse_count),
+                        SqlArg::OptText(outside_path), SqlArg::OptI64(outside_size),
                     ],
                 )
                 .await?;
-                one(SqlExec::Tx(tx), &drive, &root.root_id).await
+                let saved = one(SqlExec::Tx(tx), &drive, &root.root_id).await?;
+                if !saved.verified {
+                    return Err(refusal(refusal::EXEC_REVIEW_STALE));
+                }
+                Ok(saved)
             })
         })
         .await

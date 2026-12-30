@@ -66,7 +66,7 @@ async fn discard_path_is_resolved_by_id_and_refuses_protected_areas() {
 #[tokio::test]
 async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
     use super::super::archive_scope::{
-        ArchiveScope, CatalogSample, prove_binding, verify_live_folders,
+        ArchiveScope, CatalogSample, LibraryDriveProof, prove_binding, verify_live_folders,
     };
 
     tokio::time::timeout(std::time::Duration::from_secs(10), async {
@@ -94,25 +94,27 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
                 size: 10,
             },
         ];
-        let proved = prove_binding(&drive, "drive", Some("library"), &samples)
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(proved.sparse_count, None);
-        for count in [0, 1] {
-            let protected = prove_binding(&drive, "drive", Some("library"), &samples[..count])
+        let LibraryDriveProof::Folder(proved) =
+            prove_binding(&drive, "drive", Some("library"), &samples)
                 .await
                 .unwrap()
-                .unwrap();
+        else {
+            panic!("expected a folder proof")
+        };
+        assert_eq!(proved.sparse_count, None);
+        for count in [0, 1] {
+            let LibraryDriveProof::Folder(protected) =
+                prove_binding(&drive, "drive", Some("library"), &samples[..count])
+                    .await
+                    .unwrap()
+            else {
+                panic!("expected a folder proof")
+            };
             assert_eq!(protected.sparse_count, Some(count as i64));
             assert_eq!(protected.ancestry, proved.ancestry);
         }
         for (folder, sample, reason) in [
-            (
-                None,
-                &samples[..1],
-                refusal::EXEC_BINDING_SAMPLE_INSUFFICIENT,
-            ),
+            (None, &samples[..1], refusal::EXEC_BINDING_PRESENT_ON_DRIVE),
             (
                 Some("drive"),
                 &samples[..],
@@ -136,6 +138,27 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
                 .unwrap_err();
             assert_eq!(error.validation_reason(), Some(reason));
         }
+        assert!(matches!(
+            prove_binding(&drive, "drive", None, &[]).await.unwrap(),
+            LibraryDriveProof::EmptyOutsideDrive
+        ));
+        let absent = [CatalogSample {
+            path: "Other/A.mkv".into(),
+            size: 10,
+        }];
+        assert!(
+            matches!(prove_binding(&drive, "drive", None, &absent).await.unwrap(),
+            LibraryDriveProof::SingleFileOutsideDrive(file) if file.path == absent[0].path)
+        );
+        drive.item_error = Some(("a", drive_refusal::UNAVAILABLE));
+        let unreadable = prove_binding(&drive, "drive", None, &absent)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            unreadable.validation_reason(),
+            Some(refusal::EXEC_DRIVE_READ)
+        );
+        drive.item_error = None;
         assert_eq!(
             drive
                 .files
@@ -181,6 +204,19 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
                 .iter()
                 .all(|(verb, _)| matches!(*verb, "GET" | "LIST" | "SEARCH"))
         );
+        drive.files[2].name = "Série".into();
+        drive.files[3].name = "Épisode.mkv".into();
+        let decomposed = [CatalogSample {
+            path: "Se\u{301}rie/E\u{301}pisode.mkv".into(),
+            size: 10,
+        }];
+        let present = prove_binding(&drive, "drive", None, &decomposed)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            present.validation_reason(),
+            Some(refusal::EXEC_BINDING_PRESENT_ON_DRIVE)
+        );
     })
     .await
     .expect("binding proof fixture finishes");
@@ -192,7 +228,7 @@ fn catalog_path_may_only_match_the_proved_survivor() {
 
     let root = item("bound-root", "drive", "Catalog", true);
     let season = item("season", "bound-root", "Season 1", true);
-    let survivor = item("retained-id", "season", "Episode.mkv", false);
+    let survivor = item("retained-id", "season", "Épisode.mkv", false);
     let chain = [season, root];
     let scope = ArchiveScope {
         fingerprint: "fixture".into(),
@@ -203,7 +239,7 @@ fn catalog_path_may_only_match_the_proved_survivor() {
     };
     let same_path = CatalogPathMatch {
         folder_id: Some("bound-root".into()),
-        relative_path: "Season 1/Episode.mkv".into(),
+        relative_path: "Season 1/Épisode.mkv".into(),
     };
     assert!(
         protect_catalog_source(
@@ -214,6 +250,32 @@ fn catalog_path_may_only_match_the_proved_survivor() {
             &chain,
         )
         .is_ok()
+    );
+    let decomposed = CatalogPathMatch {
+        relative_path: "Season 1/E\u{301}pisode.mkv".into(),
+        ..same_path.clone()
+    };
+    assert!(
+        protect_catalog_source(
+            &[decomposed.clone()],
+            Some(&scope),
+            "source-id",
+            &survivor,
+            &chain
+        )
+        .is_ok()
+    );
+    assert_eq!(
+        protect_catalog_source(
+            &[same_path.clone(), decomposed],
+            Some(&scope),
+            "source-id",
+            &survivor,
+            &chain
+        )
+        .unwrap_err()
+        .0,
+        refusal::EXEC_SOURCE_CATALOG_MATCH,
     );
     assert_eq!(
         protect_catalog_source(

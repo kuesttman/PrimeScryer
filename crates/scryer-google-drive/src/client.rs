@@ -115,6 +115,16 @@ impl Environment {
             before_dispatch: None,
         }
     }
+
+    #[cfg(feature = "test-endpoints")]
+    pub(crate) fn local(token_url: String, api_base_url: String) -> Self {
+        Self {
+            token_url,
+            api_base_url,
+            clock: Arc::new(crate::runtime::EndpointClock::default()),
+            ..Self::official()
+        }
+    }
 }
 
 /// An access token. It lives only in memory and has no `Debug`.
@@ -210,12 +220,11 @@ impl DriveClient {
         token_url: String,
         api_base_url: String,
     ) -> Result<Self, DriveError> {
-        let environment = Environment {
-            token_url,
-            api_base_url,
-            ..Environment::official()
-        };
-        Self::with_environment(credential, config, environment)
+        Self::with_environment(
+            credential,
+            config,
+            Environment::local(token_url, api_base_url),
+        )
     }
 
     pub(crate) fn with_environment(

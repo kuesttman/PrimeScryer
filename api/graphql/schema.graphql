@@ -14374,6 +14374,10 @@ enum IntakeLibraryDriveBindingState {
 	"""
 	OUTSIDE_DRIVE
 	"""
+	This root has zero catalog files or one file absent from this drive. Changes to that evidence require a new proof.
+	"""
+	OUTSIDE_DRIVE_SPARSE
+	"""
 	The saved binding needs a new proof before it may authorize writes.
 	"""
 	REPROOF_REQUIRED
@@ -30962,7 +30966,7 @@ type MutationRoot {
 		"""
 		folderId: ID,
 		"""
-		Whether the operator declares the root outside this drive.
+		Whether the root is outside this drive. An empty catalog needs no file search, and a single catalog file must be absent from the drive.
 		"""
 		outsideDrive: Boolean!
 	): IntakeLibraryDriveBindingPayload!

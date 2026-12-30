@@ -15,10 +15,15 @@ CREATE TABLE ps_intake_library_drive_bindings (
     proof_id TEXT NOT NULL,
     folder_id TEXT,
     folder_proof TEXT,
-    sparse_file_count BIGINT CHECK (sparse_file_count IS NULL OR (sparse_file_count IN (0, 1) AND folder_id IS NOT NULL)),
+    sparse_file_count BIGINT CHECK (sparse_file_count IN (0, 1)),
+    outside_file_path TEXT,
+    outside_file_size BIGINT CHECK (outside_file_size > 0),
     verified BIGINT NOT NULL CHECK (verified IN (0, 1)),
     CHECK ((folder_id IS NULL AND folder_proof IS NULL)
         OR (folder_id IS NOT NULL AND folder_proof IS NOT NULL)),
+    CHECK ((outside_file_path IS NOT NULL) = (outside_file_size IS NOT NULL)),
+    CHECK ((outside_file_path IS NOT NULL)
+        = (folder_id IS NULL AND COALESCE(sparse_file_count, -1) = 1)),
     PRIMARY KEY (drive_id, root_id)
 );
 

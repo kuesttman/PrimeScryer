@@ -3774,7 +3774,7 @@ on_both_engines_with_catalog!(
 );
 
 async fn archive_discard_path_expires_reviews_and_rejects_stale_writes(harness: &Harness) {
-    use scryer_application::intake::archive_scope::ArchiveRepository;
+    use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
     use scryer_application::intake::execution_review::ReviewRepository;
 
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
@@ -3786,7 +3786,11 @@ async fn archive_discard_path_expires_reviews_and_rejects_stale_writes(harness: 
         assert_eq!(connection.discard.version, 1);
         for root in store.binding_page(&connection, "", 100).await.unwrap() {
             store
-                .save_library_drive_binding(connection.clone(), root, None)
+                .save_library_drive_binding(
+                    connection.clone(),
+                    root,
+                    LibraryDriveProof::OutsideDrive,
+                )
                 .await
                 .unwrap();
         }
@@ -3828,7 +3832,7 @@ async fn archive_discard_path_expires_reviews_and_rejects_stale_writes(harness: 
 }
 
 async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harness: &Harness) {
-    use scryer_application::intake::archive_scope::ArchiveRepository;
+    use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
     use scryer_application::intake::execution::{Approval, Mode, Repository, RunState};
     use scryer_application::intake::execution_review::ReviewRepository;
 
@@ -3858,7 +3862,11 @@ async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harne
         let connection = store.archive_drive("drive").await.unwrap();
         for seeded in store.binding_page(&connection, "", 100).await.unwrap() {
             store
-                .save_library_drive_binding(connection.clone(), seeded, None)
+                .save_library_drive_binding(
+                    connection.clone(),
+                    seeded,
+                    LibraryDriveProof::OutsideDrive,
+                )
                 .await
                 .unwrap();
         }
@@ -3885,12 +3893,16 @@ async fn archive_scope_requires_all_roots_and_invalidates_approved_reviews(harne
         );
 
         let saved = store
-            .save_library_drive_binding(connection.clone(), root.clone(), None)
+            .save_library_drive_binding(
+                connection.clone(),
+                root.clone(),
+                LibraryDriveProof::OutsideDrive,
+            )
             .await
             .unwrap();
         assert_eq!((saved.version, saved.verified), (1, true));
         let conflict = store
-            .save_library_drive_binding(connection.clone(), root, None)
+            .save_library_drive_binding(connection.clone(), root, LibraryDriveProof::OutsideDrive)
             .await
             .unwrap_err();
         assert_eq!(
@@ -4049,7 +4061,9 @@ on_both_engines_with_catalog!(execution_arm_survives_restart_and_keeps_file_clai
 on_both_engines_with_catalog!(archive_catalog_uses_dispersed_titles_and_exact_suffixes);
 
 async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harness) {
-    use scryer_application::intake::archive_scope::{ArchiveRepository, ProvenFolder};
+    use scryer_application::intake::archive_scope::{
+        ArchiveRepository, CatalogSample, LibraryDriveProof, ProvenFolder,
+    };
     use scryer_application::intake::execution::{Approval, Mode, Repository};
     use scryer_application::intake::execution_review::Proof;
 
@@ -4071,12 +4085,16 @@ async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harn
         }
         let drive = store.archive_drive("drive").await.unwrap();
         let root = store.library_drive_binding(&drive, "sample-root").await.unwrap();
-        let proof = |count| Some(ProvenFolder {
+        let proof = |count| LibraryDriveProof::Folder(ProvenFolder {
             id: "protected-folder".into(), ancestry: "fixture-ancestry".into(),
             sparse_count: Some(count),
         });
         let empty = store.save_library_drive_binding(drive.clone(), root, proof(0)).await.unwrap();
         assert!(empty.verified);
+        assert_eq!(empty.sparse_count, Some(0));
+        let empty = store.save_library_drive_binding(drive.clone(), empty, LibraryDriveProof::EmptyOutsideDrive).await.unwrap();
+        assert!(empty.verified);
+        assert_eq!(empty.folder_id, None);
         assert_eq!(empty.sparse_count, Some(0));
         harness.exec(
             "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
@@ -4088,6 +4106,18 @@ async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harn
         let singleton = store.save_library_drive_binding(drive.clone(), stale, proof(1)).await.unwrap();
         assert_eq!(singleton.sparse_count, Some(1));
         assert!(singleton.verified);
+        let wrong_file = LibraryDriveProof::SingleFileOutsideDrive(CatalogSample {
+            path: "A/wrong.mkv".into(), size: 10,
+        });
+        let refused = store.save_library_drive_binding(drive.clone(), singleton.clone(), wrong_file).await.unwrap_err();
+        assert_eq!(refused.validation_reason(), Some(refusal::EXEC_REVIEW_STALE));
+        let single_file = LibraryDriveProof::SingleFileOutsideDrive(CatalogSample {
+            path: "A/00.mkv".into(), size: 10,
+        });
+        let singleton = store.save_library_drive_binding(drive.clone(), singleton, single_file).await.unwrap();
+        assert!(singleton.verified);
+        assert_eq!(singleton.folder_id, None);
+        assert_eq!(singleton.sparse_count, Some(1));
         let mut paths = (1..=24).map(|n| ("A", format!("A/{n:02}.mkv"))).collect::<Vec<_>>();
         paths.extend([("M", "M/Middle.mkv".into()), ("Z", "Z/Last.mkv".into())]);
         let (values, args): (Vec<_>, Vec<_>) = paths.iter().enumerate().map(|(n, (title, path))| {
@@ -4127,13 +4157,28 @@ async fn archive_catalog_uses_dispersed_titles_and_exact_suffixes(harness: &Harn
         assert!(!matches.contains_key(&2));
         source.path = "Copy/Am/Middle.mkv".into();
         assert!(store.catalog_path_matches("drive", &[(3, &source)]).await.unwrap().is_empty());
+
+        harness.exec(
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ('nfd', 'M', {}, 10, {}), ('nfc', 'M', {}, 10, {})",
+            vec![
+                text("/fixtures/sample/E\u{301}te\u{301}/Re\u{301}sume\u{301}.mkv"), store.time(at),
+                text("/fixtures/sample/Été/Résumé.mkv"), store.time(at),
+            ],
+        ).await;
+        source.path = "Copy/Été/Résumé.mkv".into();
+        let matches = store.catalog_path_matches("drive", &[(4, &source)]).await.unwrap();
+        assert_eq!(matches[&4].len(), 2);
+        for path in ["Été/Résumé.mkv", "E\u{301}te\u{301}/Re\u{301}sume\u{301}.mkv"] {
+            assert!(matches[&4].iter().any(|entry| entry.relative_path == path));
+        }
     }).await.expect("catalog sample fixture finishes");
 }
 
 on_both_engines_with_catalog!(execution_undo_reverses_proved_effects_once);
 
 async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
-    use scryer_application::intake::archive_scope::ArchiveRepository;
+    use scryer_application::intake::archive_scope::{ArchiveRepository, LibraryDriveProof};
     use scryer_application::intake::execution::{
         Approval, Command, Control, EffectState, Mode, Repository, RunState,
         undo::{UndoRequest, UndoScope},
@@ -4146,7 +4191,7 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         let libraries = vec!["library".into()];
         let connection = store.archive_drive("drive").await.unwrap();
         for root in store.binding_page(&connection, "", 100).await.unwrap() {
-            store.save_library_drive_binding(connection.clone(), root, None).await.unwrap();
+            store.save_library_drive_binding(connection.clone(), root, LibraryDriveProof::OutsideDrive).await.unwrap();
         }
         let scope_before_rename = store.archive_scope(&connection).await.unwrap();
         assert!(scope_before_rename.complete);
@@ -4230,7 +4275,7 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         ).await.unwrap();
         let renewed = store.archive_drive("drive").await.unwrap();
         for root in store.binding_page(&renewed, "", 100).await.unwrap() {
-            store.save_library_drive_binding(renewed.clone(), root, None).await.unwrap();
+            store.save_library_drive_binding(renewed.clone(), root, LibraryDriveProof::OutsideDrive).await.unwrap();
         }
         let current_scope = store.archive_scope(&renewed).await.unwrap();
         let entries = store.profile_entry_ids("drive").await.unwrap();

@@ -33,6 +33,30 @@ impl Clock for SystemClock {
     }
 }
 
+/// Advances retry and pacing time locally without pausing the socket runtime.
+#[cfg(feature = "test-endpoints")]
+#[derive(Default)]
+pub(crate) struct EndpointClock(std::sync::atomic::AtomicU64);
+
+#[cfg(feature = "test-endpoints")]
+#[async_trait::async_trait]
+impl Clock for EndpointClock {
+    fn now(&self) -> Instant {
+        Instant::now() + Duration::from_nanos(self.0.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    fn unix_seconds(&self) -> u64 {
+        SystemClock.unix_seconds()
+    }
+
+    async fn sleep(&self, duration: Duration) {
+        self.0.fetch_add(
+            duration.as_nanos() as u64,
+            std::sync::atomic::Ordering::Relaxed,
+        );
+    }
+}
+
 pub(crate) struct RandomJitter;
 
 impl Jitter for RandomJitter {

@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use scryer_application::intake::{MAX_DEPTH, archive_scope::BINDING_SAMPLE_LIMIT};
+use unicode_normalization::UnicodeNormalization;
 
 use super::*;
 
@@ -111,8 +112,8 @@ pub(super) async fn path_matches(
     drive_id: &str,
     inputs: &[(i64, &Proof)],
 ) -> AppResult<HashMap<i64, Vec<CatalogPathMatch>>> {
-    // Three binds per component and up to MAX_DEPTH components per file.
-    // A bounded page fits SQLite and PostgreSQL, including the fixed binds.
+    // Four binds per suffix keeps the largest chunk within SQLite's budget,
+    // including the drive and result limit.
     const INPUT_CHUNK: usize = 100;
     const MAX_COMPONENTS: usize = MAX_DEPTH + 1;
     const MAX_MATCHES: usize = INPUT_CHUNK * MAX_COMPONENTS;
@@ -133,13 +134,21 @@ pub(super) async fn path_matches(
                 if index == MAX_COMPONENTS {
                     return Err(refusal(refusal::EXEC_SOURCE_CATALOG_MATCH));
                 }
-                args.extend([SqlArg::I64(*sequence), text(suffix), SqlArg::I64(size)]);
+                let nfc: String = suffix.nfc().collect();
+                let nfd: String = suffix.nfd().collect();
+                let nfd = (nfd != nfc).then_some(nfd);
+                args.extend([
+                    SqlArg::I64(*sequence),
+                    text(nfc),
+                    SqlArg::OptText(nfd),
+                    SqlArg::I64(size),
+                ]);
             }
         }
         if args.is_empty() {
             continue;
         }
-        let sql = path_matches_sql(args.len() / 3);
+        let sql = path_matches_sql(args.len() / 4);
         args.extend([text(drive_id), SqlArg::I64(MAX_MATCHES as i64 + 1)]);
         let rows = SqlRuntime::fetch_all(store.datastore.read_exec(), &sql, &args).await?;
         if rows.len() > MAX_MATCHES {
@@ -159,12 +168,14 @@ pub(super) async fn path_matches(
 }
 
 fn path_matches_sql(keys: usize) -> String {
-    let placeholders = vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS BIGINT))"; keys];
+    let placeholders =
+        vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS BIGINT))"; keys];
     format!(
-        "WITH wanted(sequence, suffix, file_size) AS (VALUES {})
-         SELECT w.sequence, w.suffix, b.folder_id
+        "WITH wanted(sequence, nfc, nfd, file_size) AS (VALUES {})
+         SELECT w.sequence, substr(m.file_path, length(rtrim(r.path, '/')) + 2) AS suffix, b.folder_id
          FROM wanted w CROSS JOIN library_roots r
-         JOIN media_files m ON m.file_path = rtrim(r.path, '/') || '/' || w.suffix
+         JOIN media_files m ON m.file_path IN (rtrim(r.path, '/') || '/' || w.nfc,
+                                              rtrim(r.path, '/') || '/' || w.nfd)
                            AND m.size_bytes = w.file_size
          LEFT JOIN ps_intake_library_drive_bindings b ON b.drive_id = {{}} AND b.root_id = r.id
          LIMIT {{}}",
@@ -214,7 +225,8 @@ mod tests {
                     path_matches_sql(1),
                     vec![
                         SqlArg::I64(1),
-                        text("Title/Episode.mkv"),
+                        text("Title/Épisode.mkv"),
+                        SqlArg::OptText(Some("Title/E\u{301}pisode.mkv".into())),
                         SqlArg::I64(10),
                         text("drive"),
                         SqlArg::I64(20),
