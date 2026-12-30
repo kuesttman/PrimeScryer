@@ -10,6 +10,9 @@ default = ["image-processing"]
 image-processing = ["dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-image-processing"]
 
 [dependencies]
+base64 = { workspace = true }
+tokio-util = { workspace = true }
+scryer-telegram = { path = "../scryer-telegram" }
 scryer-domain = { path = "../scryer-domain" }
 scryer-google-drive = { path = "../scryer-google-drive" }
 scryer-application = { path = "../scryer-application" }
@@ -44,7 +47,6 @@ zstd = { version = "0.14", default-features = false }
 [dev-dependencies]
 # Throwaway RSA keys for the Drive client cache test.
 aws-lc-rs = { workspace = true }
-base64 = { workspace = true }
 primescryer-m3u = { path = "../primescryer-m3u" }
 # Points a Drive client at a local fake.
 scryer-google-drive = { path = "../scryer-google-drive", features = ["test-endpoints"] }

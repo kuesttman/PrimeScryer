@@ -1,0 +1,190 @@
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use tokio_util::sync::CancellationToken;
+use crate::AppResult;
+use crate::drive_connections::{SealedSecret, SecretText};
+use super::{refusal, suggest};
+
+pub const MAX_CHANNELS: usize = 10_000;
+
+#[async_trait]
+pub trait TelegramClock: Send + Sync {
+    fn now(&self) -> DateTime<Utc>;
+    async fn until(&self, end: DateTime<Utc>);
+}
+
+pub struct SystemClock;
+
+#[async_trait]
+impl TelegramClock for SystemClock {
+    fn now(&self) -> DateTime<Utc> {
+        Utc::now()
+    }
+
+    async fn until(&self, end: DateTime<Utc>) {
+        tokio::time::sleep((end - self.now()).to_std().unwrap_or_default()).await;
+    }
+}
+
+pub struct Failure {
+    pub code: &'static str,
+    pub seconds: Option<u32>,
+}
+
+impl Failure {
+    pub fn new(code: &'static str) -> Self {
+        Self { code, seconds: None }
+    }
+
+    pub fn flood(seconds: u32) -> Self {
+        Self { code: refusal::FLOOD_WAIT, seconds: Some(seconds.max(1)) }
+    }
+}
+
+pub type Remote<T> = Result<T, Failure>;
+
+pub enum Step {
+    Qr,
+    Advance,
+    Phone(SecretText),
+    Code(SecretText),
+    Password(SecretText),
+}
+
+pub enum Challenge {
+    Qr(SecretText, i32),
+    Code,
+    Password,
+    Authorized,
+}
+
+pub struct Peer {
+    pub id: i64,
+    pub kind: suggest::ChannelKind,
+    pub name: String,
+    pub username: Option<String>,
+    pub description: Option<String>,
+    pub restricted: bool,
+    pub last_message_at: Option<DateTime<Utc>>,
+}
+
+pub struct Page {
+    pub channels: Vec<Peer>,
+    pub more: bool,
+}
+
+pub struct Counts {
+    pub videos: u32,
+    pub documents: u32,
+    pub inexact: bool,
+}
+
+pub trait Gateway: Send + Sync {
+    fn open(&self, id: i32, hash: SecretText, session: Option<SecretText>) -> Remote<Box<dyn Client>>;
+}
+
+/// One owner, one cursor. Only peers returned by the current page can be read.
+#[async_trait]
+pub trait Client: Send + Sync {
+    async fn login(&mut self, step: Step, cancel: &CancellationToken) -> Remote<Challenge>;
+    fn session(&self) -> Remote<SecretText>;
+    async fn close(&mut self) -> Remote<()>;
+    async fn public_name(&mut self, cancel: &CancellationToken) -> Remote<Option<String>>;
+    async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page>;
+    async fn counts(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Counts>;
+    async fn sample(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Vec<String>>;
+}
+
+#[derive(Default)]
+pub struct Connection {
+    pub revision: i64,
+    pub connected: bool,
+    pub public_name: Option<String>,
+    pub last_error: Option<String>,
+}
+
+pub struct Credentials {
+    pub revision: i64,
+    pub api: SealedSecret,
+    pub session: Option<SealedSecret>,
+}
+
+#[derive(Default, Clone)]
+pub struct Login {
+    pub phase: Option<LoginPhase>,
+    pub qr_url: Option<SecretText>,
+    pub qr_expires_at: Option<DateTime<Utc>>,
+    pub expires_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LoginPhase {
+    Qr,
+    Code,
+    Password,
+}
+
+#[derive(Default, Clone)]
+pub struct Progress {
+    pub running: bool,
+    pub pages: i32,
+    pub processed: i32,
+    pub wait_until: Option<DateTime<Utc>>,
+    pub error: Option<&'static str>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Evidence {
+    pub code: String,
+    pub count: u32,
+    pub total: Option<u32>,
+    pub points: i32,
+}
+
+#[derive(Clone)]
+pub struct Channel {
+    pub id: i64,
+    pub kind: String,
+    pub name: String,
+    pub username: Option<String>,
+    pub restricted: bool,
+    pub videos: Option<i64>,
+    pub documents: Option<i64>,
+    pub inexact: bool,
+    pub level: String,
+    pub content: String,
+    pub score: i32,
+    pub reasons: Vec<Evidence>,
+    pub present: bool,
+    pub enabled: bool,
+    pub library_id: Option<String>,
+    pub last_message_at: Option<DateTime<Utc>>,
+    pub seen_at: DateTime<Utc>,
+}
+
+#[derive(Default)]
+pub struct Filter {
+    pub include_reasons: bool,
+    pub level: Option<String>,
+    pub kind: Option<String>,
+    pub enabled: Option<bool>,
+    pub search: Option<String>,
+    pub limit: Option<i32>,
+    pub offset: Option<i32>,
+}
+
+#[async_trait]
+pub trait Repository: Send + Sync {
+    async fn connection(&self) -> AppResult<Connection>;
+    async fn credentials(&self) -> AppResult<Option<Credentials>>;
+    async fn configure(&self, revision: i64, api: SealedSecret, now: DateTime<Utc>) -> AppResult<()>;
+    async fn session(&self, revision: i64, value: Option<SealedSecret>, error: Option<&'static str>, now: DateTime<Utc>) -> AppResult<()>;
+    async fn record_error(&self, revision: i64, code: &'static str, now: DateTime<Utc>) -> AppResult<()>;
+    async fn save_page(&self, revision: i64, generation: &str, channels: Vec<Channel>) -> AppResult<()>;
+    async fn public_name(&self, revision: i64, name: Option<String>, now: DateTime<Utc>) -> AppResult<()>;
+    async fn finish(&self, revision: i64, generation: &str, now: DateTime<Utc>) -> AppResult<()>;
+    async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>>;
+    async fn enable(&self, ids: Vec<i64>, enabled: bool, suggested_only: bool) -> AppResult<i32>;
+    async fn destination(&self, id: i64, library: Option<String>) -> AppResult<()>;
+}

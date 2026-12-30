@@ -334,6 +334,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0026_catalog_source_accounts.sql"
         ),
     },
+    PsMigration {
+        version: 28,
+        description: "telegram",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0028_telegram.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0028_telegram.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

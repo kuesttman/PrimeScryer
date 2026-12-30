@@ -3,6 +3,7 @@ mod catalog_sources;
 mod collections;
 mod config;
 mod drive_connections;
+mod telegram;
 mod filesystem;
 mod interactive_search;
 mod library;
@@ -65,6 +66,7 @@ pub struct MutationRoot(
     scryer_interface_settings::TranscodeExecutorMutations,
     lists::ListMutations,
     catalog_sources::CatalogSourceMutations,
+    telegram::TelegramMutations,
     drive_connections::DriveConnectionMutations,
     overlays::OverlayMutations,
     quality_profiles::QualityProfileMutations,

@@ -22,6 +22,10 @@ struct Script {
 
 #[async_trait]
 impl Rpc for Script {
+    async fn public_name(&mut self) -> Result<Option<String>> {
+        Ok(Some("fixture".into()))
+    }
+
     fn store(&self) -> &Store {
         &self.store
     }

@@ -22,6 +22,7 @@ use std::{collections::HashMap, path::Path};
 
 mod catalog_sources;
 mod drive_connections;
+mod telegram;
 mod duration;
 mod lists;
 mod missing_inventory;
@@ -1078,6 +1079,7 @@ pub struct QueryRoot(
     IndexerErrorQueries,
     lists::ListQueries,
     catalog_sources::CatalogSourceQueries,
+    telegram::TelegramQueries,
     drive_connections::DriveConnectionQueries,
     overlays::OverlayQueries,
     duration::DurationSuspectQueries,

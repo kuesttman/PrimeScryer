@@ -45,6 +45,7 @@ pub(crate) trait Rpc: Send + Sync {
             .as_secs()
             .min(i32::MAX as u64) as i32
     }
+    async fn public_name(&mut self) -> Result<Option<String>>;
     async fn auth(&mut self, action: Action<'_>) -> Result<Outcome>;
     async fn dialogs(
         &mut self,
@@ -221,6 +222,18 @@ impl Grammers {
 
 #[async_trait]
 impl Rpc for Grammers {
+    async fn public_name(&mut self) -> Result<Option<String>> {
+        // get_me asserts the response length. Reject a malformed reply
+        // without panicking in the discovery task.
+        let users = self.client.invoke(&tl::functions::users::GetUsers {
+            id: vec![tl::enums::InputUser::UserSelf],
+        }).await?;
+        match users.as_slice() {
+            [tl::enums::User::User(me)] => Ok(me.username.clone()),
+            _ => Err(Error::InvalidResponse),
+        }
+    }
+
     fn store(&self) -> &Store {
         &self.store
     }

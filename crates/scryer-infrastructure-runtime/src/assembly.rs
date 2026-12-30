@@ -1345,6 +1345,14 @@ impl DatastoreAssembly {
         )
     }
 
+    fn telegram(&self) -> Arc<scryer_application::telegram::TelegramService> {
+        let key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        scryer_infrastructure_library::telegram::service(self.datastore(), key)
+    }
+
     /// The Drive connections: the dual-dialect store, the instance's secret
     /// key and the read-only Google client.
     pub fn drive_connections(
@@ -1954,6 +1962,7 @@ impl DatastoreAssembly {
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
                 .with_drive_connections(self.drive_connections())
+                .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
                     self.datastore(),
                 )))
@@ -2101,6 +2110,7 @@ impl DatastoreAssembly {
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
                 .with_drive_connections(self.drive_connections())
+                .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
                     self.datastore(),
                 )))

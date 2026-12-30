@@ -1544,3 +1544,36 @@ async fn sqlite_restore_keeps_drive_credentials_but_resets_write_access() {
     .await
     .expect("SQLite Drive backup and restore complete");
 }
+
+pub(crate) const TELEGRAM_FIXTURE: &str = "
+    INSERT INTO ps_telegram_account (id, revision, api_encrypted, session_encrypted, state, updated_at)
+    VALUES (1, 1, 'fixture-hash', 'fixture-session', 'CONNECTED', '2026-01-01T00:00:00Z');
+    INSERT INTO ps_telegram_channels (id, kind, name, sort_name, level, content, reasons, generation, seen_at)
+    VALUES (42, 'CHANNEL', 'Example', 'example', 'NONE', 'MIXED', '[]', 'fixture', '2026-01-01T00:00:00Z');
+";
+
+#[tokio::test]
+async fn sqlite_restore_clears_telegram_session_and_credentials() {
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let temp = tempfile::tempdir().unwrap();
+        let pool = migrated_pool(&temp).await;
+        sqlx::raw_sql(TELEGRAM_FIXTURE)
+            .execute(&pool)
+            .await
+            .unwrap();
+        let staging = BackupBundleStaging::new().unwrap();
+        let counts = export_parts(&pool, BACKUP_TABLE_CATALOG, &[], &staging).await;
+        assert!(!counts.contains_key("ps_telegram_account"));
+        assert_eq!(counts.get("ps_telegram_channels"), Some(&1));
+
+        restore_parts(&pool, &counts, &staging).await.unwrap();
+        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ps_telegram_account")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining, 0);
+        pool.close().await;
+    })
+    .await
+    .expect("SQLite Telegram backup and restore complete");
+}

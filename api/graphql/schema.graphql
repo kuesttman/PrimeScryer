@@ -31213,6 +31213,97 @@ type MutationRoot {
 		sourceId: ID!
 	): CatalogRecomputeResult!
 	"""
+	Store Telegram API credentials while disconnected.
+	"""
+	setTelegramCredentials(
+		"""
+		Telegram application identifier.
+		"""
+		apiId: Int!,
+		"""
+		Telegram application hash.
+		"""
+		apiHash: String!
+	): Boolean!
+	"""
+	Start one Telegram login by QR or phone.
+	"""
+	startTelegramLogin(
+		"""
+		International phone number, omitted for QR login.
+		"""
+		phone: String
+	): Boolean!
+	"""
+	Confirm a Telegram phone login code.
+	"""
+	submitTelegramCode(
+		"""
+		One-time login code.
+		"""
+		code: String!
+	): Boolean!
+	"""
+	Complete Telegram two-step verification.
+	"""
+	submitTelegramPassword(
+		"""
+		Two-step verification password.
+		"""
+		password: String!
+	): Boolean!
+	"""
+	Cancel the current operator's pending Telegram login.
+	"""
+	cancelTelegramLogin: Boolean!
+	"""
+	Sign out of Telegram and clear the local session while keeping channels.
+	"""
+	logoutTelegram: Boolean!
+	"""
+	Refresh the Telegram inventory in the background.
+	"""
+	startTelegramDiscovery: Boolean!
+	"""
+	Stop the running discovery without marking unseen channels as absent.
+	"""
+	cancelTelegramDiscovery: Boolean!
+	"""
+	Enable or disable one Telegram channel or group.
+	"""
+	setTelegramChannelEnabled(
+		"""
+		Dialog identifier.
+		"""
+		id: ID!,
+		"""
+		Whether to enable this dialog.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Enable only the supplied suggestions and return the number newly enabled.
+	"""
+	enableSuggestedTelegramChannels(
+		"""
+		Up to 10000 suggested dialog IDs shown to the operator.
+		"""
+		ids: [ID!]!
+	): Int!
+	"""
+	Choose or clear the destination library of a Telegram dialog.
+	"""
+	setTelegramChannelLibrary(
+		"""
+		Dialog identifier.
+		"""
+		id: ID!,
+		"""
+		Destination library, omitted to clear the selection.
+		"""
+		libraryId: ID
+	): Boolean!
+	"""
 	Connects service accounts from their JSON key files. One result per
 	file, in order. The upload is not all or nothing: the usable files are
 	stored even when others are refused.
@@ -38296,6 +38387,47 @@ type QueryRoot {
 		cursor: String
 	): CatalogOfferDecisionPagePayload!
 	"""
+	Saved Telegram connection status without contacting Telegram.
+	"""
+	telegramConnection: TelegramConnection!
+	"""
+	Current login challenge for the signed-in operator.
+	"""
+	telegramLogin: TelegramLogin!
+	"""
+	Telegram discovery progress and rate limit deadline.
+	"""
+	telegramDiscovery: TelegramDiscovery!
+	"""
+	Channels and groups by name and ID, including those no longer present.
+	"""
+	telegramChannels(
+		"""
+		Suggestion level SUGGESTED, MAYBE or NONE.
+		"""
+		level: String,
+		"""
+		Dialog kind CHANNEL or GROUP.
+		"""
+		kind: String,
+		"""
+		Filter by operator activation.
+		"""
+		enabled: Boolean,
+		"""
+		Literal part of a name or handle.
+		"""
+		search: String,
+		"""
+		Page size from 1 through 200, default 50.
+		"""
+		limit: Int,
+		"""
+		Number of matching rows to skip, default zero.
+		"""
+		offset: Int
+	): [TelegramChannel!]!
+	"""
 	The connected Google accounts, without their credentials.
 	"""
 	driveAccounts: [DriveAccountPayload!]!
@@ -45053,6 +45185,172 @@ type TaggedMediaFileTitlePayload {
 	Route slug of the title, when one is available.
 	"""
 	slug: String
+}
+
+"""
+A discovered Telegram channel or group and its operator settings.
+"""
+type TelegramChannel {
+	"""
+	Telegram dialog identifier.
+	"""
+	id: ID!
+	"""
+	CHANNEL or GROUP, including supergroups.
+	"""
+	kind: String!
+	"""
+	Current display name.
+	"""
+	name: String!
+	"""
+	Public handle without the at sign.
+	"""
+	username: String
+	"""
+	Whether Telegram restricts forwarding.
+	"""
+	restricted: Boolean!
+	"""
+	Video count when available.
+	"""
+	videos: Long
+	"""
+	Document count when available.
+	"""
+	documents: Long
+	"""
+	Whether Telegram marked the counts as approximate.
+	"""
+	inexact: Boolean!
+	"""
+	SUGGESTED, MAYBE or NONE.
+	"""
+	level: String!
+	"""
+	MOVIES, SERIES, ANIME, NOVELAS, CARTOONS or MIXED.
+	"""
+	content: String!
+	"""
+	Combined suggestion score.
+	"""
+	score: Int!
+	"""
+	Coded evidence behind the suggestion.
+	"""
+	reasons: [TelegramReason!]!
+	"""
+	Whether the account still belongs to this dialog.
+	"""
+	present: Boolean!
+	"""
+	Whether the operator enabled this dialog.
+	"""
+	enabled: Boolean!
+	"""
+	Optional destination library.
+	"""
+	libraryId: ID
+	"""
+	Date of the latest message reported by Telegram.
+	"""
+	lastMessageAt: DateTime
+	"""
+	Last time this dialog appeared in discovery.
+	"""
+	seenAt: DateTime!
+}
+
+"""
+The instance Telegram connection without its credentials.
+"""
+type TelegramConnection {
+	"""
+	Whether API credentials have been stored.
+	"""
+	configured: Boolean!
+	"""
+	Whether a session is stored for use on demand.
+	"""
+	connected: Boolean!
+	"""
+	Public account username without the at sign, when available.
+	"""
+	publicName: String
+	"""
+	Stable code of the last failed operation.
+	"""
+	lastError: String
+}
+
+"""
+Progress of the latest discovery in this server process.
+"""
+type TelegramDiscovery {
+	"""
+	Whether a discovery is active, including a rate limit pause.
+	"""
+	running: Boolean!
+	"""
+	Number of completed dialog pages.
+	"""
+	pages: Int!
+	"""
+	Number of distinct channels and groups saved.
+	"""
+	processed: Int!
+	"""
+	Time at which Telegram permits the next read.
+	"""
+	waitUntil: DateTime
+	"""
+	Stable failure or cancellation code, if any.
+	"""
+	error: String
+}
+
+"""
+The pending Telegram login, held in memory for ten minutes.
+"""
+type TelegramLogin {
+	"""
+	QR, CODE, PASSWORD or IDLE.
+	"""
+	phase: String!
+	"""
+	Current login URI, visible only to the operator who started the login.
+	"""
+	qrUrl: String
+	"""
+	Expiration of the current QR token.
+	"""
+	qrExpiresAt: DateTime
+	"""
+	Expiration of the whole login attempt.
+	"""
+	expiresAt: DateTime
+}
+
+"""
+One piece of evidence for a suggestion.
+"""
+type TelegramReason {
+	"""
+	Stable evidence code.
+	"""
+	code: String!
+	"""
+	Number of matches.
+	"""
+	count: Long!
+	"""
+	Sample size for proportional evidence.
+	"""
+	total: Long
+	"""
+	Contribution to the score.
+	"""
+	points: Int!
 }
 
 """

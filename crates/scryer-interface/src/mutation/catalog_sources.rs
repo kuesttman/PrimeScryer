@@ -35,7 +35,7 @@ use crate::types::{
 
 /// GraphQL's input coercion errors can echo the rejected value. Keep the
 /// public input type but suppress that value before the error reaches a caller.
-struct SecretCatalogInput<T>(T);
+pub(super) struct SecretCatalogInput<T>(pub(super) T);
 
 impl<T: InputType> InputType for SecretCatalogInput<T> {
     type RawValueType = T::RawValueType;

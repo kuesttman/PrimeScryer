@@ -108,6 +108,11 @@ impl Telegram {
         &self.state
     }
 
+    /// Only the public handle. Never expose the profile or the phone number.
+    pub async fn public_name(&mut self, cancel: &CancellationToken) -> Result<Option<String>> {
+        bounded(cancel, self.authorized()?.public_name()).await
+    }
+
     /// Seal these bytes before persisting them.
     pub fn export_session(&self) -> Result<Secret<Vec<u8>>> {
         if !matches!(self.state, LoginState::Authorized) {
