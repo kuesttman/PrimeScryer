@@ -29,6 +29,7 @@ on_both_engines!(
     archiving_leaves_no_active_or_building_snapshot_and_keeps_decisions,
     due_sources_are_enabled_scheduled_and_oldest_first,
     due_sources_are_served_by_their_partial_index,
+    due_checks_are_served_by_their_partial_index,
 );
 
 fn written(outcome: SourceWriteOutcome) -> CatalogSource {
@@ -819,6 +820,26 @@ async fn due_sources_are_enabled_scheduled_and_oldest_first(harness: &Harness) {
             .await
             .expect("due")
             .is_empty()
+    );
+}
+
+async fn due_checks_are_served_by_their_partial_index(harness: &Harness) {
+    let plan = harness
+        .plan(
+            super::super::sources::DUE_CHECKS_SQL,
+            vec![
+                harness.at(later(-3600)),
+                harness.at(later(-86400)),
+                harness.at(now()),
+                SqlArg::Text(refusal::ACCOUNT_CHECK_UNSUPPORTED.to_owned()),
+                SqlArg::I64(50),
+            ],
+        )
+        .await;
+    assert!(
+        plan.iter()
+            .any(|step| step.contains("ps_idx_catalog_source_accounts_due")),
+        "{plan:?}"
     );
 }
 

@@ -471,6 +471,19 @@ pub trait CatalogSourceRepository: Send + Sync {
     /// Accounts grouped by source and ordered by position, in one read.
     async fn source_accounts(&self, source_ids: &[String]) -> AppResult<Vec<CatalogSourceAccount>>;
 
+    /// Oldest overdue checks across enabled sources, capped at MAX_SOURCE_ACCOUNTS.
+    async fn due_account_checks(
+        &self,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<super::accounts::DueAccountCheck>>;
+
+    /// Persist one tick in a single transaction. Return the sources whose
+    /// provider facts were refreshed, so their transfer pools can wake.
+    async fn record_due_checks(
+        &self,
+        checks: Vec<super::accounts::AccountCheck>,
+    ) -> AppResult<Vec<String>>;
+
     /// Apply a bounded batch to matching URL revisions and return the current accounts.
     async fn record_account_checks(
         &self,

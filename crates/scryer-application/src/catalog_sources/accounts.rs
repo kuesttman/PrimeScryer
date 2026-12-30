@@ -98,6 +98,13 @@ pub struct ProviderInfo {
     pub active: Option<i32>,
 }
 
+/// Only the fields needed to recheck a previously attempted account.
+pub struct DueAccountCheck {
+    pub id: String,
+    pub url_revision: i64,
+    pub url: EncryptedSourceUrl,
+}
+
 #[derive(Clone)]
 pub struct AccountCheck {
     pub id: String,

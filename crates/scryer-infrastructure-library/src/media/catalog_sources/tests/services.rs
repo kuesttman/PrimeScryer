@@ -289,6 +289,7 @@ pub(super) struct RecordingStore {
 
 const WRITES: &[&str] = &[
     "record_account_checks",
+    "record_due_checks",
     "create_source",
     "edit_source",
     "archive_source",
@@ -393,6 +394,22 @@ impl CatalogSourceRepository for RecordingStore {
         source_ids: &[String],
     ) -> AppResult<Vec<scryer_application::catalog_sources::accounts::CatalogSourceAccount>> {
         self.inner.source_accounts(source_ids).await
+    }
+
+    async fn due_account_checks(
+        &self,
+        now: DateTime<Utc>,
+    ) -> AppResult<Vec<scryer_application::catalog_sources::accounts::DueAccountCheck>> {
+        self.note("due_account_checks");
+        self.inner.due_account_checks(now).await
+    }
+
+    async fn record_due_checks(
+        &self,
+        checks: Vec<scryer_application::catalog_sources::accounts::AccountCheck>,
+    ) -> AppResult<Vec<String>> {
+        self.note("record_due_checks");
+        self.inner.record_due_checks(checks).await
     }
 
     async fn record_account_checks(
@@ -985,6 +1002,10 @@ on_both_engines!(
     account_edits_preserve_provider_expiration_and_refuse_a_stale_write,
     replacing_an_account_address_clears_only_provider_expiration,
     legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_removed,
+    overdue_account_is_checked_without_syncing_its_healthy_source,
+    refused_playlist_requests_only_the_remaining_busy_account,
+    busy_after_check_interrupts_without_backoff,
+    renewed_account_is_retried_only_once_while_waiting,
     busy_source_does_not_block_the_job_or_claim_a_snapshot,
     waiting_playlist_reloads_after_a_provider_check,
     provider_checks_respect_manual_settings_revision_and_deadline,
@@ -3396,8 +3417,12 @@ async fn legacy_url_replaces_only_the_first_account_and_the_last_account_can_be_
     assert!(harness.store.source_accounts(ids).await.unwrap().is_empty());
 }
 
+type PlaylistRequest = (Vec<String>, Option<Duration>);
+
 #[derive(Default)]
 struct PlaylistClient {
+    busy_account: Mutex<Option<String>>,
+    requests: Mutex<Vec<PlaylistRequest>>,
     busy: Mutex<Option<String>>,
     calls: Mutex<Vec<(String, usize)>>,
     waiting: tokio::sync::Notify,
@@ -3435,7 +3460,12 @@ impl scryer_application::DownloadClient for PlaylistClient {
             .lock()
             .unwrap()
             .push((id.to_owned(), accounts[0].connections));
-        let busy = self.busy.lock().unwrap().as_deref() == Some(id);
+        self.requests
+            .lock()
+            .unwrap()
+            .push((accounts.iter().map(|a| a.id.clone()).collect(), priority));
+        let busy = self.busy.lock().unwrap().as_deref() == Some(id)
+            || self.busy_account.lock().unwrap().as_ref() == Some(&accounts[0].id);
         if busy {
             if let Some(ttl) = priority {
                 assert!(!ttl.is_zero());
@@ -3450,6 +3480,171 @@ impl scryer_application::DownloadClient for PlaylistClient {
             guard: Box::new(()),
         }))
     }
+}
+
+async fn two_playlist_accounts(area: &Area) -> (CatalogSource, String, String) {
+    let source = source_with_accounts(
+        area,
+        vec![
+            fixture_account("A", &source_url(), None),
+            fixture_account("B", "https://example.invalid/second.m3u", None),
+        ],
+    )
+    .await;
+    let accounts = area
+        .store
+        .source_accounts(std::slice::from_ref(&source.id))
+        .await
+        .unwrap();
+    (source, accounts[0].id.clone(), accounts[1].id.clone())
+}
+
+async fn overdue_account_is_checked_without_syncing_its_healthy_source(harness: &Harness) {
+    bounded("independent account deadline", async {
+        let area = Area::new(harness).recovered().await;
+        let (source, _, _) = two_playlist_accounts(&area).await;
+        let now = area.clock.now();
+        area.fetcher
+            .checks
+            .lock()
+            .unwrap()
+            .push_back(Reply::Body(chunked(br#"{"user_info":{"auth":0}}"#, 64)));
+        area.fetcher
+            .push(Reply::Body(chunked(&films("Free", 2), 512)));
+        assert_eq!(area.runtime.job.tick().await.unwrap().activated, 1);
+        let ids = std::slice::from_ref(&source.id);
+        assert!(!area.store.source_accounts(ids).await.unwrap()[0].eligible_at(now));
+        *area.clock.0.lock().unwrap() = now + chrono::Duration::seconds(3599);
+        area.store.clear();
+        assert!(!area.runtime.job.has_work().await.unwrap());
+        assert!(area.store.writes().is_empty());
+        *area.clock.0.lock().unwrap() = now + chrono::Duration::hours(1);
+        assert!(area.runtime.job.has_work().await.unwrap());
+        let opened = area.fetcher.opened_urls().len();
+        area.fetcher
+            .checks
+            .lock()
+            .unwrap()
+            .push_back(Reply::Body(chunked(
+                br#"{"user_info":{"auth":1,"status":"Active"}}"#,
+                64,
+            )));
+        let report = area.runtime.job.tick().await.unwrap();
+        assert_eq!((report.sources_due, report.errors), (0, 0));
+        let urls = area.fetcher.opened_urls();
+        assert_eq!(urls.len(), opened + 1);
+        assert!(urls[opened].contains("/player_api.php?"));
+        let saved = area.store.source_accounts(ids).await.unwrap();
+        assert!(saved[0].eligible_at(area.clock.now()));
+        assert_eq!(saved[0].checked_at, Some(area.clock.now()));
+        assert_eq!(saved[1].checked_at, None);
+        assert_eq!(snapshot_rows(harness).await, 1);
+        assert!(!area.runtime.job.has_work().await.unwrap());
+    })
+    .await;
+}
+
+async fn refused_playlist_requests_only_the_remaining_busy_account(harness: &Harness) {
+    bounded("priority after 401", async {
+        let area = Area::new(harness).recovered().await;
+        let (_, a, b) = two_playlist_accounts(&area).await;
+        let client = Arc::new(PlaylistClient::default());
+        *client.busy_account.lock().unwrap() = Some(b.clone());
+        area.runtime.sync.bind_download_client(client.clone());
+        area.fetcher.push(Reply::Refuse(
+            CatalogRefusal::new(refusal::FETCH_FAILED).with_status(401),
+        ));
+        let report = area.runtime.job.tick().await.unwrap();
+        assert_eq!((report.skipped, report.failed, report.errors), (1, 0, 0));
+        let requests = client.requests.lock().unwrap();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[0].0, [a, b.clone()]);
+        assert_eq!(requests[1].0, [b]);
+        assert!(requests[1].1.is_some_and(|ttl| !ttl.is_zero()));
+        assert_eq!(requests[0].1, requests[1].1);
+    })
+    .await;
+}
+
+async fn busy_after_check_interrupts_without_backoff(harness: &Harness) {
+    bounded("reserved account blocked by check", async {
+        let area = Area::new(harness).recovered().await;
+        let (source, _, b) = two_playlist_accounts(&area).await;
+        let client = Arc::new(PlaylistClient::default());
+        *client.busy_account.lock().unwrap() = Some(b);
+        area.runtime.sync.bind_download_client(client);
+        area.fetcher
+            .checks
+            .lock()
+            .unwrap()
+            .push_back(Reply::Body(chunked(br#"{"user_info":{"auth":0}}"#, 64)));
+        let outcome = area
+            .runtime
+            .sync
+            .run(&source.id, SyncTrigger::Schedule, SyncInput::scheduled())
+            .await
+            .unwrap();
+        assert!(matches!(outcome, SyncRunOutcome::Stopped { .. }));
+        let due = area.store.sources_due(area.clock.now(), 5).await.unwrap();
+        assert_eq!(due, [source.id.clone()]);
+        let interrupted = harness
+            .count(
+                "SELECT COUNT(*) AS n FROM ps_catalog_source_snapshots
+             WHERE source_id = {} AND status = 'failed' AND failure_reason = {}",
+                &[
+                    SqlArg::Text(source.id),
+                    SqlArg::Text(refusal::SYNC_INTERRUPTED.to_owned()),
+                ],
+            )
+            .await;
+        assert_eq!(interrupted, 1);
+    })
+    .await;
+}
+
+async fn renewed_account_is_retried_only_once_while_waiting(harness: &Harness) {
+    bounded("one more try after renewal", async {
+        let area = Area::new(harness).recovered().await;
+        let (source, a, b) = two_playlist_accounts(&area).await;
+        let client = Arc::new(PlaylistClient::default());
+        *client.busy_account.lock().unwrap() = Some(b.clone());
+        area.runtime.sync.bind_download_client(client.clone());
+        for _ in 0..2 {
+            area.fetcher.push(Reply::Refuse(
+                CatalogRefusal::new(refusal::FETCH_FAILED).with_status(401),
+            ));
+        }
+        let run = area.sync(&source.id, films("B", 2), false);
+        let verify = async {
+            for n in 1..=2 {
+                client.waiting.notified().await;
+                *area.clock.0.lock().unwrap() = later(60 + n);
+                if n == 2 {
+                    *client.busy_account.lock().unwrap() = None;
+                }
+                area.fetcher
+                    .checks
+                    .lock()
+                    .unwrap()
+                    .push_back(Reply::Body(chunked(
+                        br#"{"user_info":{"auth":1,"status":"Active"}}"#,
+                        64,
+                    )));
+                area.runtime
+                    .sync
+                    .check_account(&source.id, &a)
+                    .await
+                    .unwrap();
+            }
+        };
+        let (outcome, ()) = tokio::join!(run, verify);
+        assert_eq!(activated(&outcome).1, 2);
+        let requests = client.requests.lock().unwrap();
+        assert_eq!(requests.len(), 5);
+        assert_eq!(requests[2].0, [a, b.clone()]);
+        assert_eq!(requests[4].0, [b]);
+    })
+    .await;
 }
 
 async fn busy_source_does_not_block_the_job_or_claim_a_snapshot(harness: &Harness) {

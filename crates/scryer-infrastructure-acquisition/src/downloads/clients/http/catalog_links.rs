@@ -102,14 +102,22 @@ impl CatalogLinks {
                 let mut state = source.state();
                 state.generation += 1;
                 state.settings = None;
-                if accounts.is_empty() {
-                    state.pending = None;
-                } else if let Some(pending) = &mut state.pending {
-                    pending.accounts = accounts.to_vec();
-                }
+                state.refresh_pending(accounts);
                 source.changed.notify_waiters();
             }
             self.refresh_settings(id, &source).await;
+        }
+    }
+
+    // Wake only existing pools. Admission reloads settings before assigning
+    // another download, without a settings query per source on every tick.
+    pub(crate) fn accounts_rechecked(&self, ids: &[String]) {
+        let sources = self.sources();
+        for source in ids.iter().filter_map(|id| sources.get(id)) {
+            let mut state = source.state();
+            state.generation += 1;
+            state.settings = None;
+            source.changed.notify_waiters();
         }
     }
 
@@ -200,6 +208,7 @@ impl CatalogLinks {
         }
         let delay = match &settings {
             Ok(settings) => {
+                state.refresh_pending(&settings.accounts);
                 let now = self.resolver.now();
                 let accounts: HashMap<_, _> = settings
                     .accounts
@@ -249,9 +258,24 @@ struct CatalogConnections {
 }
 
 struct PendingPlaylist {
-    until: Instant,
+    // Scheduled demand expires. Manual demand lives exactly as long as its waiter.
+    until: Option<Instant>,
     limit: usize,
     accounts: Vec<CatalogTransferAccount>,
+}
+
+// The source lock allows only one playlist reader. Release its manual
+// demand on every exit, including a dropped reservation future.
+struct ManualWait<'a>(&'a CatalogConnections);
+
+impl Drop for ManualWait<'_> {
+    fn drop(&mut self) {
+        let mut state = self.0.state();
+        if state.pending.as_ref().is_some_and(|p| p.until.is_none()) {
+            state.pending = None;
+            self.0.changed.notify_waiters();
+        }
+    }
 }
 
 struct ConnectionState {
@@ -265,10 +289,29 @@ struct ConnectionState {
 }
 
 impl ConnectionState {
+    // Refresh limits without adding refused accounts to a pending request.
+    fn refresh_pending(&mut self, accounts: &[CatalogTransferAccount]) {
+        if let Some(pending) = &mut self.pending {
+            let requested: HashSet<_> = pending.accounts.iter().map(|a| a.id.as_str()).collect();
+            let remaining = accounts
+                .iter()
+                .filter(|a| requested.contains(a.id.as_str()))
+                .cloned()
+                .collect();
+            pending.accounts = remaining;
+            if pending.accounts.is_empty() {
+                self.pending = None;
+            }
+        }
+    }
+
     // Protect exactly one usable place across both limits, even when more
     // than one download completes before the scheduler returns.
     fn free_playlist_account(&self, wall: DateTime<Utc>, now: Instant) -> Option<&str> {
-        let pending = self.pending.as_ref().filter(|p| now < p.until)?;
+        let pending = self
+            .pending
+            .as_ref()
+            .filter(|p| p.until.is_none_or(|until| now < until))?;
         pending
             .accounts
             .iter()
@@ -480,7 +523,10 @@ impl CatalogConnections {
         let Some(pending) = state.pending.as_ref() else {
             return false;
         };
-        if pending.until <= now
+        let Some(until) = pending.until else {
+            return true;
+        };
+        if until <= now
             || pending
                 .accounts
                 .iter()
@@ -489,7 +535,7 @@ impl CatalogConnections {
         {
             return false;
         }
-        state.pending.as_mut().unwrap().until = now + ttl;
+        state.pending.as_mut().unwrap().until = Some(now + ttl);
         true
     }
 
@@ -502,7 +548,24 @@ impl CatalogConnections {
         ttl: Duration,
     ) -> Option<Arc<CatalogTransferPermit>> {
         let mut state = self.state();
+        // On the next tick honour the protected account before considering
+        // earlier candidates again. Use the current limits and revisions.
+        let promised = state
+            .free_playlist_account(wall, Instant::now())
+            .and_then(|id| accounts.iter().find(|a| a.id == id));
         state.pending = None;
+        if let Some(account) = promised
+            && let Selection::Reserved(permit) = self.reserve(
+                &mut state,
+                source_id,
+                limit,
+                std::slice::from_ref(account),
+                wall,
+                None,
+            )
+        {
+            return Some(permit);
+        }
         if let Selection::Reserved(permit) =
             self.reserve(&mut state, source_id, limit, accounts, wall, None)
         {
@@ -510,7 +573,7 @@ impl CatalogConnections {
         }
         if !ttl.is_zero() {
             state.pending = Some(PendingPlaylist {
-                until: Instant::now() + ttl,
+                until: Some(Instant::now() + ttl),
                 limit,
                 accounts: accounts.to_vec(),
             });
@@ -526,6 +589,7 @@ impl CatalogConnections {
         clock: impl Fn() -> DateTime<Utc> + Send,
     ) -> AppResult<Arc<CatalogTransferPermit>> {
         let generation = self.state().generation;
+        let _wait = ManualWait(self);
         loop {
             let changed = self.changed.notified();
             tokio::pin!(changed);
@@ -558,6 +622,13 @@ impl CatalogConnections {
                         return Ok(permit);
                     }
                     Selection::Waiting(cooldown) => {
+                        if state.pending.as_ref().is_none_or(|p| p.until.is_some()) {
+                            state.pending = Some(PendingPlaylist {
+                                until: None,
+                                limit,
+                                accounts: accounts.to_vec(),
+                            });
+                        }
                         let last_expiry = expiry
                             .filter(|_| accounts.iter().all(|a| a.expires_at.is_some()))
                             .and_then(|at| (at - now).to_std().ok())
@@ -605,7 +676,7 @@ impl CatalogConnections {
         let round = download.unwrap_or(&fresh);
         let protected = download.and_then(|_| state.free_playlist_account(wall, now));
         let limit = limit.saturating_sub(usize::from(protected.is_some()));
-        let mut next = protected.and_then(|_| state.pending.as_ref().map(|p| p.until));
+        let mut next = protected.and_then(|_| state.pending.as_ref().and_then(|p| p.until));
         let mut has_untried = false;
         let mut untried_full = false;
         let mut best = None::<(&CatalogTransferAccount, usize, u64)>;
@@ -1255,6 +1326,59 @@ mod tests {
             }
             assert!(matches!(download(), Selection::Reserved(_)));
             drop(other);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn priority_for_the_remaining_account_survives_the_next_full_candidate_list() {
+        let source = Arc::new(CatalogConnections::default());
+        let accounts = [account(0, 1), account(1, 1)];
+        let remaining = &accounts[1..];
+        let now = Utc::now();
+        let ttl = Duration::from_secs(600);
+        let download = || source.select("source", 2, remaining, now, &CatalogRound::default());
+        let Selection::Reserved(held) = download() else {
+            panic!("download on B")
+        };
+        assert!(
+            source
+                .try_playlist("source", 2, remaining, now, ttl)
+                .is_none()
+        );
+        source.state().refresh_pending(&accounts);
+        assert!(source.playlist_deferred(now, ttl));
+        drop(held);
+        assert!(matches!(download(), Selection::Waiting(_)));
+        let permit = source
+            .try_playlist("source", 2, &accounts, now, ttl)
+            .unwrap();
+        assert_eq!(permit.account.id, accounts[1].id);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn manual_wait_protects_the_next_slot_until_drop_or_claim() {
+        let source = Arc::new(CatalogConnections::default());
+        let accounts = [account(0, 1)];
+        let now = Utc::now();
+        let download = || source.select("source", 1, &accounts, now, &CatalogRound::default());
+        for claim in [false, true] {
+            let Selection::Reserved(held) = download() else {
+                panic!("download")
+            };
+            let mut waiting = Box::pin(source.reserve_playlist("source", 1, &accounts, || now));
+            assert!(poll!(&mut waiting).is_pending());
+            drop(held);
+            assert!(matches!(download(), Selection::Waiting(_)));
+            if claim {
+                let permit = tokio::time::timeout(Duration::from_secs(60), waiting)
+                    .await
+                    .unwrap()
+                    .unwrap();
+                drop(permit);
+            } else {
+                drop(waiting);
+            }
+            assert!(matches!(download(), Selection::Reserved(_)));
         }
     }
 

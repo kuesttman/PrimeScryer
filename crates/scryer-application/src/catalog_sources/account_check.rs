@@ -7,7 +7,9 @@ use futures_util::{StreamExt, stream};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::accounts::{AccountCheck, CatalogSourceAccount, ProviderInfo, ProviderStatus};
+use super::accounts::{
+    AccountCheck, CatalogSourceAccount, DueAccountCheck, ProviderInfo, ProviderStatus,
+};
 use super::fetch::CatalogListFetcher;
 use super::refusal::{self, CatalogRefusal};
 use super::secrets::SourceUrl;
@@ -184,6 +186,30 @@ pub(super) async fn check_batch(
             Some((account.id.clone(), account.url_revision, api))
         })
         .collect::<Vec<_>>();
+    run_checks(ports, due).await
+}
+
+pub(super) async fn recheck_batch(
+    ports: &SyncPorts,
+    accounts: Vec<DueAccountCheck>,
+) -> Vec<AccountCheck> {
+    let due = accounts
+        .into_iter()
+        .map(|account| {
+            let api = ports
+                .cipher
+                .decrypt(&account.url)
+                .and_then(|url| player_url(&url));
+            (account.id, account.url_revision, api)
+        })
+        .collect();
+    run_checks(ports, due).await
+}
+
+async fn run_checks(
+    ports: &SyncPorts,
+    due: Vec<(String, i64, Result<SourceUrl, CatalogRefusal>)>,
+) -> Vec<AccountCheck> {
     stream::iter(due)
         .map(|(id, url_revision, api)| async move {
             let checked_at = ports.clock.now();

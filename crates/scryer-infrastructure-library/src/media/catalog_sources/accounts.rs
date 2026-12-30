@@ -117,13 +117,13 @@ pub(super) async fn accounts_in_tx(
     .collect()
 }
 
-/// One bounded update, including the revision guard, for the entire source.
+/// One bounded update for a source or the independent rechecks of a tick.
 /// Transport errors only advance the attempt timestamp and reason.
 pub(super) async fn apply_checks(
     tx: &mut SqlTx<'_>,
-    source_id: &str,
+    source_id: Option<&str>,
     checks: &[AccountCheck],
-) -> AppResult<()> {
+) -> AppResult<Vec<String>> {
     if checks.is_empty() || checks.len() > MAX_SOURCE_ACCOUNTS {
         return Err(unreadable("account check batch size"));
     }
@@ -148,10 +148,25 @@ pub(super) async fn apply_checks(
             SqlArg::OptI32(info.and_then(|info| info.active)),
         ]);
     }
-    args.push(SqlArg::Text(source_id.to_owned()));
-    SqlRuntime::execute(
-        SqlExec::Tx(tx),
-        &format!(
+    let guard = if let Some(id) = source_id {
+        args.push(SqlArg::Text(id.to_owned()));
+        "a.source_id = {}"
+    } else if postgres {
+        // Take source locks in a stable order before updating multiple
+        // accounts, just as a single-source check locks its source first.
+        "a.enabled = 1 AND a.source_id IN (
+            SELECT s.id FROM ps_catalog_sources s
+            WHERE s.enabled = 1 AND s.archived_at IS NULL AND s.id IN (
+                SELECT x.source_id FROM ps_catalog_source_accounts x
+                JOIN checks batch ON batch.account_id = x.id
+            ) ORDER BY s.id FOR UPDATE OF s)"
+    } else {
+        // Account ids are globally unique. Recheck enablement after the
+        // remote calls and ignore addresses replaced in the meantime.
+        "a.enabled = 1 AND EXISTS (SELECT 1 FROM ps_catalog_sources s
+            WHERE s.id = a.source_id AND s.enabled = 1 AND s.archived_at IS NULL)"
+    };
+    let sql = format!(
             "WITH checks(account_id, revision, stamp, reason, status, expiry, capacity, active)
                AS (VALUES {values})
              UPDATE ps_catalog_source_accounts AS a SET
@@ -163,12 +178,26 @@ pub(super) async fn apply_checks(
                 provider_active = CASE WHEN c.reason IS NULL THEN c.active ELSE a.provider_active END,
                 expires_at = CASE WHEN c.reason IS NOT NULL OR a.expires_origin = 'manual' THEN a.expires_at END,
                 expires_origin = CASE WHEN c.reason IS NOT NULL OR a.expires_origin = 'manual' THEN a.expires_origin END
-             FROM checks c WHERE a.source_id = {{}} AND a.id = c.account_id
+             FROM checks c WHERE {guard} AND a.id = c.account_id
                AND a.url_revision = c.revision AND (a.checked_at IS NULL OR a.checked_at <= c.stamp)"
-        ),
+        );
+    if source_id.is_some() {
+        SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+        return Ok(Vec::new());
+    }
+    let rows = SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        &format!("{sql} RETURNING source_id, check_reason"),
         &args,
-    ).await?;
-    Ok(())
+    )
+    .await?;
+    let mut changed = std::collections::BTreeSet::new();
+    for row in rows {
+        if row.opt_text("check_reason")?.is_none() {
+            changed.insert(row.text("source_id")?);
+        }
+    }
+    Ok(changed.into_iter().collect())
 }
 
 pub(super) fn validate_account_set(

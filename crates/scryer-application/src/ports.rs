@@ -17355,13 +17355,16 @@ pub trait DownloadClient: Send + Sync {
         self.refresh_catalog_offer_accounts(source_id, None).await;
     }
 
+    /// Invalidate the cached settings of all sources refreshed by a tick.
+    fn catalog_accounts_rechecked(&self, _source_ids: &[String]) {}
+
     /// Sources whose last scheduled attempt is still waiting for capacity.
     fn deferred_catalog_playlists(&self, _ttl: std::time::Duration) -> Vec<String> {
         Vec::new()
     }
 
-    /// None waits for a manual read. Scheduled reads never wait, and only
-    /// pre-claim attempts request priority (nonzero duration).
+    /// None waits for a manual read. Scheduled reads never wait and
+    /// request the next slot for the remaining candidates until the TTL.
     async fn reserve_catalog_playlist(
         &self,
         _source_id: &str,

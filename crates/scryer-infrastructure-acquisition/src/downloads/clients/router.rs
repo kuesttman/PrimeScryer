@@ -2511,6 +2511,12 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
     }
 
+    fn catalog_accounts_rechecked(&self, source_ids: &[String]) {
+        if let Some(links) = &self.catalog_offer_links {
+            links.accounts_rechecked(source_ids);
+        }
+    }
+
     fn deferred_catalog_playlists(&self, ttl: std::time::Duration) -> Vec<String> {
         self.catalog_offer_links
             .as_ref()
