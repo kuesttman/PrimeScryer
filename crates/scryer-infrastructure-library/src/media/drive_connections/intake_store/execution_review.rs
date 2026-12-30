@@ -3,10 +3,12 @@ use std::collections::{HashMap, HashSet};
 use scryer_application::drive_connections::refusal as drive_refusal;
 
 use scryer_application::intake::execution_review::*;
-use scryer_application::intake::identification::{PlanDecision, PlanGroup};
+use scryer_application::intake::identification::{
+    MAX_CATALOG_ARCHIVE_PAIRS, PlanDecision, PlanGroup,
+};
 
-use super::archive_scope;
 use super::*;
+use super::{archive_scope, identification::exact_episode_coverage};
 
 const REVIEW: &str = "r.id, r.batch_id, r.inventory_revision, r.plan_version,
     r.selection_version, r.state, r.reason_code, r.expires_at, r.cursor, r.context, r.attempts,
@@ -366,49 +368,81 @@ impl ReviewRepository for IntakeStore {
                 retained: None,
                 before: proof,
                 title_folder_path: row.opt_text("title_folder_path")?,
-                catalog_pair_current: false,
+                current_catalog_pairs: Vec::new(),
             })
         })
         .collect::<AppResult<Vec<_>>>()
         .map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))?;
 
-        // The plan may predate a catalog update. Check the known media IDs
-        // together, using the media_files primary key for this bounded page.
-        let catalog_ids: HashSet<_> = candidates
-            .iter()
-            .filter(|row| row.needs_catalog_survivor())
-            .filter_map(|row| row.details.pair.as_ref()?.media_file_id.clone())
-            .collect();
-        if !catalog_ids.is_empty() {
-            let args: Vec<_> = catalog_ids.iter().map(text).collect();
-            let catalog = SqlRuntime::fetch_all(
+        // A plan can predate a catalog update. Recheck paths, ownership and
+        // exact episode coverage together, using the primary key of each file.
+        let mut args = Vec::new();
+        for candidate in candidates.iter().filter(|row| row.needs_catalog_survivor()) {
+            let Some(title_id) = &candidate.group.title_id else {
+                continue;
+            };
+            let (pairs, episodes) = match &candidate.details.archive_pairs {
+                Some(archive) => (
+                    archive.pairs.as_slice(),
+                    Some(
+                        serde_json::to_string(&archive.episode_ids)
+                            .map_err(|_| refusal(refusal::EXEC_REVIEW_FAILED))?,
+                    ),
+                ),
+                None => (candidate.details.pair.as_slice(), None),
+            };
+            for pair in pairs.iter().take(MAX_CATALOG_ARCHIVE_PAIRS) {
+                if let Some(id) = &pair.media_file_id {
+                    args.extend([
+                        SqlArg::I64(candidate.sequence),
+                        text(id),
+                        text(title_id),
+                        text(&pair.path),
+                        SqlArg::OptText(episodes.clone()),
+                    ]);
+                }
+            }
+        }
+        if !args.is_empty() {
+            let postgres = matches!(self.datastore, StoreDatastore::Postgres { .. });
+            let values = vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS TEXT))"; args.len() / 5].join(", ");
+            let coverage = exact_episode_coverage(postgres, "f.id", "w.episodes");
+            let current = SqlRuntime::fetch_all(
                 self.datastore.read_exec(),
                 &format!(
-                    "SELECT id, title_id, file_path FROM media_files WHERE id IN ({})",
-                    placeholders(args.len())
+                    "WITH wanted(seq, id, title_id, path, episodes) AS (VALUES {values})
+                     SELECT w.seq, w.id
+                     FROM wanted w JOIN media_files f
+                       ON f.id = w.id AND f.title_id = w.title_id AND f.file_path = w.path
+                     WHERE CASE WHEN w.episodes IS NULL THEN TRUE ELSE ({coverage}) END"
                 ),
                 &args,
             )
             .await?
             .iter()
-            .map(|row| {
-                Ok((
-                    row.text("id")?,
-                    (row.text("title_id")?, row.text("file_path")?),
-                ))
-            })
-            .collect::<AppResult<HashMap<_, _>>>()?;
+            .map(|row| Ok((row.i64("seq")?, row.text("id")?)))
+            .collect::<AppResult<HashSet<_>>>()?;
             for candidate in candidates
                 .iter_mut()
                 .filter(|row| row.needs_catalog_survivor())
             {
-                candidate.catalog_pair_current =
-                    candidate.details.pair.as_ref().is_some_and(|pair| {
-                        let current = pair.media_file_id.as_ref().and_then(|id| catalog.get(id));
-                        current.is_some_and(|(title, path)| {
-                            pair.path == *path && candidate.group.title_id.as_ref() == Some(title)
-                        })
+                let pairs = candidate
+                    .details
+                    .archive_pairs
+                    .as_ref()
+                    .map_or(candidate.details.pair.as_slice(), |archive| {
+                        archive.pairs.as_slice()
                     });
+                candidate.current_catalog_pairs = pairs
+                    .iter()
+                    .take(MAX_CATALOG_ARCHIVE_PAIRS)
+                    .filter(|pair| {
+                        pair.media_file_id
+                            .as_ref()
+                            .is_some_and(|id| current.contains(&(candidate.sequence, id.clone())))
+                    })
+                    .cloned()
+                    .collect();
             }
         }
 

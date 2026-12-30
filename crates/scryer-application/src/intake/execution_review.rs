@@ -138,7 +138,7 @@ pub struct Candidate {
     pub before: Proof,
     pub retained: Option<Proof>,
     pub title_folder_path: Option<String>,
-    pub catalog_pair_current: bool,
+    pub current_catalog_pairs: Vec<ExistingPair>,
 }
 
 impl Candidate {
@@ -1082,7 +1082,10 @@ fn archive_inputs<'a>(
 
 fn needs_drive(context: &ReviewContext, candidate: &Candidate) -> bool {
     if candidate.needs_catalog_survivor() {
-        return catalog_target(context, candidate).is_ok();
+        return candidate
+            .current_catalog_pairs
+            .iter()
+            .any(|pair| catalog_target(context, candidate, pair).is_ok());
     }
     candidate.decision == PlanDecision::Identical && archive_inputs(context, candidate).is_ok()
 }
@@ -1097,14 +1100,14 @@ struct CatalogTarget<'a> {
 fn catalog_target<'a>(
     context: &'a ReviewContext,
     candidate: &Candidate,
+    pair: &ExistingPair,
 ) -> Result<CatalogTarget<'a>, Block> {
     let unproved = Block(refusal::EXEC_CATALOG_SURVIVOR_UNPROVED);
-    if !candidate.before.is_complete() || !candidate.catalog_pair_current {
+    if !candidate.before.is_complete() {
         return Err(unproved);
     }
     let binding_required = Block(refusal::EXEC_ROOT_BINDING_REQUIRED);
     let scope = context.archive_scope.as_ref().ok_or(binding_required)?;
-    let pair = candidate.details.pair.as_ref().ok_or(unproved)?;
     let path = stored_path_to_path_buf(&pair.path);
     let (base, root) = scope.catalog_root(&path).ok_or(binding_required)?;
     if root.outside_drive {
@@ -1199,6 +1202,97 @@ async fn catalog_survivor(
         }
         _ => Err(unproved),
     }
+}
+
+async fn inspect_catalog_archive(
+    context: &ReviewContext,
+    mut reads: Option<&mut Reads<'_>>,
+    candidate: &Candidate,
+    snapshot: &mut Snapshot,
+    action: &mut Action,
+    catalog_matches: &[CatalogPathMatch],
+) -> Result<bool, Block> {
+    let mut first_failure = None;
+    for pair in &candidate.current_catalog_pairs {
+        let survivor = async {
+            let target = catalog_target(context, candidate, pair)?;
+            let reads = reads
+                .as_deref_mut()
+                .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
+            let id = catalog_survivor(reads, &target, &candidate.before).await?;
+            Ok((id, target.season))
+        }
+        .await;
+        let (id, season) = match survivor {
+            Ok(survivor) => survivor,
+            Err(Block(code)) if Block::interrupts_page(code) => return Err(Block(code)),
+            Err(block) => {
+                first_failure.get_or_insert(block);
+                continue;
+            }
+        };
+        snapshot.proposed_survivor = Some(pair.clone());
+        let result = inspect_archive(
+            context,
+            reads.as_deref_mut(),
+            candidate,
+            snapshot,
+            Ok(&id),
+            season,
+            catalog_matches,
+        )
+        .await;
+        let earlier_verified_candidate = *action == Action::ArchiveIdentical;
+        *action = Action::ArchiveIdentical;
+        match result {
+            Err(
+                block @ Block(refusal::EXEC_SURVIVOR_UNSAFE | refusal::EXEC_SOURCE_CATALOG_MATCH),
+            ) => {
+                if !earlier_verified_candidate {
+                    first_failure = Some(block);
+                }
+            }
+            other => return other,
+        }
+    }
+    Err(first_failure.unwrap_or(Block(refusal::EXEC_CATALOG_SURVIVOR_UNPROVED)))
+}
+
+async fn inspect_archive(
+    context: &ReviewContext,
+    reads: Option<&mut Reads<'_>>,
+    candidate: &Candidate,
+    snapshot: &mut Snapshot,
+    survivor: Result<&str, Block>,
+    season: Option<String>,
+    catalog_matches: &[CatalogPathMatch],
+) -> Result<bool, Block> {
+    let segments = archive_segments(context, candidate).map(|mut segments| {
+        if let Some(season) = season
+            && let Some(last) = segments.last_mut()
+        {
+            *last = season;
+        }
+        snapshot.destination_path =
+            Some(format!("{}/{}", segments.join("/"), candidate.before.name));
+        segments
+    });
+    let survivor = survivor?;
+    let segments = segments?;
+    if !candidate.before.is_complete() {
+        return Err(Block(refusal::EVIDENCE_MISSING));
+    }
+    let reads = reads.ok_or(Block(refusal::EXEC_DRIVE_READ))?;
+    inspect(
+        reads,
+        context,
+        candidate,
+        snapshot,
+        &segments,
+        survivor,
+        catalog_matches,
+    )
+    .await
 }
 
 /// Validates the frozen evidence and returns whether the destination name is free.
@@ -1616,7 +1710,7 @@ pub(super) async fn archive_collision(
 
 async fn materialize(
     context: &ReviewContext,
-    mut reads: Option<&mut Reads<'_>>,
+    reads: Option<&mut Reads<'_>>,
     candidate: Candidate,
     catalog_matches: &[CatalogPathMatch],
     retry_unavailable: bool,
@@ -1626,50 +1720,29 @@ async fn materialize(
     let (action, reason) = match candidate.decision {
         decision if decision == PlanDecision::Identical || candidate.needs_catalog_survivor() => {
             let mut action = Action::Keep;
-            let result = async {
-                let (recovered_id, season) = if decision == PlanDecision::Keep {
-                    let target = catalog_target(context, &candidate)?;
-                    let reads = reads
-                        .as_deref_mut()
-                        .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
-                    let survivor = catalog_survivor(reads, &target, &candidate.before).await?;
-                    (Some(survivor), target.season)
-                } else {
-                    (None, None)
-                };
-                action = Action::ArchiveIdentical;
-                let segments = archive_segments(context, &candidate).map(|mut segments| {
-                    if let Some(season) = season
-                        && let Some(last) = segments.last_mut()
-                    {
-                        *last = season;
-                    }
-                    snapshot.destination_path =
-                        Some(format!("{}/{}", segments.join("/"), candidate.before.name));
-                    segments
-                });
-                let survivor = recovered_id
-                    .as_deref()
-                    .map_or_else(|| survivor_id(&candidate), Ok)?;
-                let segments = segments?;
-                if !candidate.before.is_complete() {
-                    return Err(Block(refusal::EVIDENCE_MISSING));
-                }
-                let reads = reads
-                    .as_deref_mut()
-                    .ok_or(Block(refusal::EXEC_DRIVE_READ))?;
-                inspect(
-                    reads,
+            let result = if decision == PlanDecision::Keep {
+                inspect_catalog_archive(
                     context,
+                    reads,
                     &candidate,
                     &mut snapshot,
-                    &segments,
-                    survivor,
+                    &mut action,
                     catalog_matches,
                 )
                 .await
-            }
-            .await;
+            } else {
+                action = Action::ArchiveIdentical;
+                inspect_archive(
+                    context,
+                    reads,
+                    &candidate,
+                    &mut snapshot,
+                    survivor_id(&candidate),
+                    None,
+                    catalog_matches,
+                )
+                .await
+            };
             let reason = match result {
                 Ok(true) => {
                     destination_key = snapshot

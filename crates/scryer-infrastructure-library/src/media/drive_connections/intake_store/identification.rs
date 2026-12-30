@@ -452,7 +452,7 @@ impl IdentificationRepository for IntakeStore {
                 SqlArg::I64(i64::from(target.season.is_none())),
             ]);
         }
-        SqlRuntime::fetch_all(
+        let mut facts = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &catalog_sql(targets.len()),
             &args,
@@ -465,6 +465,7 @@ impl IdentificationRepository for IntakeStore {
                 season_exists: row.i64("season_exists")? != 0,
                 episode_still_exists: row.opt_text("episode_found")?.is_some(),
                 multiple_files: row.i64("multiple_files")? != 0,
+                archive_pairs: None,
                 naming: IntakeEpisodeNaming {
                     episode_title: row.opt_text("episode_title")?,
                     season_name: row.opt_text("season_name")?,
@@ -482,7 +483,65 @@ impl IdentificationRepository for IntakeStore {
                     .transpose()?,
             })
         })
-        .collect()
+        .collect::<AppResult<Vec<_>>>()?;
+        let target_by_seq: HashMap<_, _> = targets
+            .iter()
+            .map(|target| (target.sequence, target))
+            .collect();
+        let mut requested = HashMap::new();
+        let mut args = Vec::new();
+        for fact in &facts {
+            let target = target_by_seq[&fact.sequence];
+            let Some(size) = target.size.filter(|size| *size > 0) else {
+                continue;
+            };
+            if !(fact.multiple_files || !target.additional_episode_ids.is_empty())
+                || (target.season.is_some() && !fact.episode_still_exists)
+            {
+                continue;
+            }
+            let mut episode_ids = target.additional_episode_ids.clone();
+            episode_ids.extend(target.episode_id.iter().cloned());
+            episode_ids.sort_unstable();
+            args.extend([
+                SqlArg::I64(target.sequence),
+                text(&target.title_id),
+                text(target.episode_id.as_deref().unwrap_or("")),
+                SqlArg::I64(size),
+                serialize(&episode_ids)?,
+            ]);
+            requested.insert(
+                target.sequence,
+                CatalogArchivePairs {
+                    pairs: Vec::new(),
+                    episode_ids,
+                },
+            );
+        }
+        if !requested.is_empty() {
+            let postgres = matches!(self.datastore, StoreDatastore::Postgres { .. });
+            for row in SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &archive_catalog_sql(postgres, requested.len()),
+                &args,
+            )
+            .await?
+            {
+                if let Some(archive) = requested.get_mut(&row.i64("seq")?) {
+                    archive.pairs.push(ExistingPair {
+                        media_file_id: Some(row.text("file_id")?),
+                        drive_file_id: None,
+                        path: row.text("file_path")?,
+                    });
+                }
+            }
+            for fact in &mut facts {
+                fact.archive_pairs = requested
+                    .remove(&fact.sequence)
+                    .filter(|archive| !archive.pairs.is_empty());
+            }
+        }
+        Ok(facts)
     }
 
     async fn save(&self, work: &PlanWork, items: Vec<PlannedItem>) -> AppResult<()> {
@@ -733,6 +792,93 @@ fn catalog_sql(count: usize) -> String {
          FROM related r LEFT JOIN media_files f ON f.id = CASE WHEN r.multiple THEN NULL ELSE r.first_id END
          LEFT JOIN episodes ep ON ep.id = r.episode_id
          LEFT JOIN collections c ON c.id = ep.collection_id"
+    )
+}
+
+// Both directions use file_episode_map indexes: episode_id for the scope,
+// then the (file_id, episode_id) key for exact coverage.
+pub(super) fn exact_episode_coverage(postgres: bool, file: &str, expected: &str) -> String {
+    let (episodes, correlated) = if postgres {
+        (
+            format!("jsonb_array_elements_text(CAST({expected} AS JSONB)) AS e(value)"),
+            " OFFSET 0",
+        )
+    } else {
+        (format!("json_each({expected}) AS e"), "")
+    };
+    format!(
+        "NOT EXISTS (SELECT 1 FROM file_episode_map l
+                     WHERE l.file_id = {file} AND l.episode_id NOT IN (SELECT e.value FROM {episodes}){correlated})
+         AND NOT EXISTS (SELECT 1 FROM {episodes}
+                         WHERE NOT EXISTS (SELECT 1 FROM file_episode_map l
+                                           WHERE l.file_id = {file} AND l.episode_id = e.value{correlated}))"
+    )
+}
+
+fn archive_catalog_sql(postgres: bool, count: usize) -> String {
+    let values = vec!["(CAST({} AS BIGINT), CAST({} AS TEXT), CAST({} AS TEXT), CAST({} AS BIGINT), CAST({} AS TEXT))"; count].join(", ");
+    let coverage = exact_episode_coverage(postgres, "f.id", "k.episodes");
+    let join = if postgres { "JOIN" } else { "CROSS JOIN" };
+    let order = if postgres {
+        r#"f.id COLLATE "C""#
+    } else {
+        "f.id COLLATE BINARY"
+    };
+    let movie_files = if postgres {
+        "JOIN LATERAL (
+             SELECT id, file_path, size_bytes FROM media_files WHERE title_id = s.title_id OFFSET 0
+         ) f ON TRUE"
+    } else {
+        "CROSS JOIN media_files f INDEXED BY idx_media_files_title_path_size ON f.title_id = s.title_id"
+    };
+    let episode_files = if postgres {
+        "JOIN LATERAL (
+             SELECT f.id, f.file_path, f.size_bytes
+             FROM (
+                 SELECT file_id FROM file_episode_map WHERE episode_id = s.episode_id OFFSET 0
+             ) l JOIN LATERAL (
+                 SELECT id, file_path, size_bytes FROM media_files
+                 WHERE id = l.file_id AND title_id = s.title_id OFFSET 0
+             ) f ON TRUE
+         ) f ON TRUE"
+    } else {
+        "CROSS JOIN file_episode_map l ON l.episode_id = s.episode_id
+         CROSS JOIN media_files f ON f.id = l.file_id AND f.title_id = s.title_id"
+    };
+    // Walk each episode or movie once per page. Rank matches per distinct
+    // size and coverage before joining them back to the incoming rows.
+    format!(
+        "WITH wanted(seq, title_id, episode_id, size_bytes, episodes) AS (VALUES {values}),
+              keys AS MATERIALIZED (
+                  SELECT DISTINCT title_id, episode_id, size_bytes, episodes FROM wanted
+              ),
+              scopes AS (
+                  SELECT DISTINCT title_id, episode_id FROM keys
+              ),
+              files AS MATERIALIZED (
+                  SELECT s.title_id, s.episode_id, f.id, f.file_path, f.size_bytes
+                  FROM scopes s {movie_files}
+                  WHERE s.episode_id = ''
+                  UNION ALL
+                  SELECT s.title_id, s.episode_id, f.id, f.file_path, f.size_bytes
+                  FROM scopes s {episode_files}
+                  WHERE s.episode_id <> ''
+              ),
+              ranked AS (
+                  SELECT k.title_id, k.episode_id, k.size_bytes, k.episodes, f.id AS file_id, f.file_path,
+                         ROW_NUMBER() OVER (
+                             PARTITION BY k.title_id, k.episode_id, k.size_bytes, k.episodes
+                             ORDER BY {order}
+                         ) AS priority
+                  FROM files f {join} keys k ON k.title_id = f.title_id
+                    AND k.episode_id = f.episode_id AND k.size_bytes = f.size_bytes
+                  WHERE {coverage}
+              )
+         SELECT w.seq, r.file_id, r.file_path
+         FROM wanted w JOIN ranked r ON r.title_id = w.title_id AND r.episode_id = w.episode_id
+             AND r.size_bytes = w.size_bytes AND r.episodes = w.episodes
+         WHERE r.priority <= {MAX_CATALOG_ARCHIVE_PAIRS}
+         ORDER BY w.seq, r.priority"
     )
 }
 
