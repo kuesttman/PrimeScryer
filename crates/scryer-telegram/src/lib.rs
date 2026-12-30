@@ -61,6 +61,17 @@ pub struct Telegram {
     rpc: Option<Box<dyn Rpc>>,
     updates: Option<mpsc::Receiver<UpdatesLike>>,
     state: LoginState,
+    // Idle can also mean the first request is in flight or its response was lost.
+    login_started: bool,
+    qr_retry_at: Option<Instant>,
+}
+
+async fn revoke(rpc: &mut dyn Rpc) -> Result<()> {
+    match rpc.auth(Action::Logout).await {
+        Ok(Outcome::LoggedOut) | Err(Error::InvalidSession) => Ok(()),
+        Ok(_) => Err(Error::InvalidResponse),
+        Err(error) => Err(error),
+    }
 }
 
 impl Telegram {
@@ -78,6 +89,8 @@ impl Telegram {
             rpc: Some(rpc),
             updates: None,
             state: LoginState::Authorized,
+            login_started: false,
+            qr_retry_at: None,
         })
     }
 
@@ -86,6 +99,8 @@ impl Telegram {
             rpc: Some(rpc),
             updates: Some(updates),
             state,
+            login_started: false,
+            qr_retry_at: None,
         }
     }
 
@@ -114,29 +129,35 @@ impl Telegram {
 
     /// Abandon a pending login and dispose of its session and challenges.
     /// An authorized session must instead be revoked with logout.
-    pub fn cancel(&mut self) {
-        if matches!(
-            self.state,
-            LoginState::Idle
-                | LoginState::Qr { .. }
-                | LoginState::Code { .. }
-                | LoginState::Password
-        ) {
-            self.state = LoginState::Cancelled;
-            self.updates = None;
-            self.rpc = None;
+    /// LogoutUnconfirmed means the remote session may still be active.
+    pub async fn cancel(&mut self) -> Result<()> {
+        let confirmed = match self.state {
+            LoginState::Authorized | LoginState::LoggedOut | LoginState::Cancelled => return Ok(()),
+            LoginState::Idle if !self.login_started => true,
+            _ => {
+                // Cleanup must outlive the login's cancellation token and deadline.
+                let rpc = self.rpc.as_deref_mut().ok_or(Error::InvalidState)?;
+                matches!(
+                    timeout(Duration::from_secs(5), revoke(rpc)).await,
+                    Ok(Ok(()))
+                )
+            }
+        };
+        self.state = LoginState::Cancelled;
+        self.updates = None;
+        self.rpc = None;
+        if confirmed {
+            Ok(())
+        } else {
+            Err(Error::LogoutUnconfirmed)
         }
     }
 
     pub async fn logout(&mut self, cancel: &CancellationToken) -> Result<()> {
-        match bounded(cancel, self.authorized()?.auth(Action::Logout)).await? {
-            Outcome::LoggedOut => {
-                self.state = LoginState::LoggedOut;
-                self.rpc = None;
-                Ok(())
-            }
-            _ => Err(Error::InvalidResponse),
-        }
+        bounded(cancel, revoke(self.authorized()?)).await?;
+        self.state = LoginState::LoggedOut;
+        self.rpc = None;
+        Ok(())
     }
 
     pub async fn start_qr(&mut self, cancel: &CancellationToken) -> Result<()> {
@@ -152,12 +173,16 @@ impl Telegram {
         let LoginState::Qr { refresh_at, .. } = self.state else {
             return Err(Error::InvalidState);
         };
+        // A flood deadline takes precedence over any queued scan signal.
+        if self.qr_retry_at.is_some() {
+            return self.export_qr(cancel).await;
+        }
         let updates = self.updates.as_mut().ok_or(Error::InvalidState)?;
         loop {
             tokio::select! {
                 biased;
                 _ = cancel.cancelled() => {
-                    self.cancel();
+                    self.cancel().await?;
                     return Err(Error::Cancelled);
                 }
                 _ = sleep_until(refresh_at) => break,
@@ -172,8 +197,23 @@ impl Telegram {
     }
 
     async fn export_qr(&mut self, cancel: &CancellationToken) -> Result<()> {
+        if let Some(deadline) = self.qr_retry_at {
+            tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
+                    self.cancel().await?;
+                    return Err(Error::Cancelled);
+                }
+                _ = sleep_until(deadline) => self.qr_retry_at = None,
+            }
+        }
         let rpc = self.rpc.as_mut().ok_or(Error::InvalidState)?;
-        let result = match bounded(cancel, rpc.auth(Action::Export)).await {
+        let result = match bounded(cancel, async {
+            self.login_started = true;
+            rpc.auth(Action::Export).await
+        })
+        .await
+        {
             Ok(Outcome::Migrate(dc, token)) => {
                 // Client::invoke reads home_dc_id on every call, including
                 // ImportLoginToken and the following password challenge.
@@ -182,7 +222,14 @@ impl Telegram {
             }
             other => other,
         };
-        self.transition(result, None)
+        if let Err(Error::FloodWait { seconds }) = result {
+            let deadline = Instant::now() + Duration::from_secs(u64::from(seconds));
+            self.qr_retry_at = Some(deadline);
+            if let LoginState::Qr { refresh_at, .. } = &mut self.state {
+                *refresh_at = deadline;
+            }
+        }
+        self.transition(result, None).await
     }
 
     pub async fn request_code(
@@ -197,14 +244,19 @@ impl Telegram {
             return Err(Error::InvalidPhone);
         }
         let rpc = self.rpc.as_mut().ok_or(Error::InvalidState)?;
-        let result = match bounded(cancel, rpc.auth(Action::Send(phone.expose()))).await {
+        let result = match bounded(cancel, async {
+            self.login_started = true;
+            rpc.auth(Action::Send(phone.expose())).await
+        })
+        .await
+        {
             Err(Error::Migrate { dc_id }) => {
                 rpc.store().set_home_dc_id(dc_id).await?;
                 bounded(cancel, rpc.auth(Action::Send(phone.expose()))).await
             }
             other => other,
         };
-        self.transition(result, Some(phone))
+        self.transition(result, Some(phone)).await
     }
 
     pub async fn confirm(
@@ -218,7 +270,7 @@ impl Telegram {
         let rpc = self.rpc.as_mut().ok_or(Error::InvalidState)?;
         let action = Action::Confirm(phone.expose(), hash.expose(), code.expose());
         let result = bounded(cancel, rpc.auth(action)).await;
-        self.transition(result, None)
+        self.transition(result, None).await
     }
 
     pub async fn password(
@@ -231,15 +283,22 @@ impl Telegram {
         }
         let rpc = self.rpc.as_mut().ok_or(Error::InvalidState)?;
         let result = bounded(cancel, rpc.auth(Action::Password(value.expose()))).await;
-        self.transition(result, None)
+        self.transition(result, None).await
     }
 
-    fn transition(&mut self, result: Result<Outcome>, phone: Option<Secret<String>>) -> Result<()> {
+    async fn transition(
+        &mut self,
+        result: Result<Outcome>,
+        phone: Option<Secret<String>>,
+    ) -> Result<()> {
         self.state = match result {
             Ok(Outcome::Qr { token, expires_at }) => {
                 let now = self.rpc.as_ref().ok_or(Error::InvalidState)?.unix_time();
                 let ttl = expires_at.saturating_sub(now);
-                if ttl <= 1 || token.expose().is_empty() {
+                // QR tokens normally live for about 30 seconds. With large
+                // clock skew, renew on a short monotonic deadline instead.
+                let skewed = !(-60..=120).contains(&ttl);
+                if (!skewed && ttl <= 1) || token.expose().is_empty() {
                     self.state = LoginState::Idle;
                     return Err(Error::QrExpired);
                 }
@@ -249,7 +308,12 @@ impl Telegram {
                 LoginState::Qr {
                     url: Secret::new(url),
                     expires_at,
-                    refresh_at: Instant::now() + Duration::from_secs((ttl - 5).clamp(1, 60) as u64),
+                    refresh_at: Instant::now()
+                        + Duration::from_secs(if skewed {
+                            25
+                        } else {
+                            (ttl - 5).clamp(1, 60) as u64
+                        }),
                 }
             }
             Ok(Outcome::Sent(hash)) => LoginState::Code {
@@ -264,7 +328,7 @@ impl Telegram {
             Err(Error::PasswordRequired) => LoginState::Password,
             Err(error) => {
                 match error {
-                    Error::Cancelled => self.cancel(),
+                    Error::Cancelled | Error::Timeout => self.cancel().await?,
                     Error::QrExpired | Error::CodeExpired => self.state = LoginState::Idle,
                     _ => {}
                 }

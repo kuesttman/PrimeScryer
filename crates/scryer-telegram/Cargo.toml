@@ -8,6 +8,7 @@ description = "In-memory Telegram login and read-only channel discovery."
 async-trait = { workspace = true }
 base64 = { workspace = true }
 grammers-client = { version = "0.12", default-features = false }
+grammers-mtproto = { version = "0.12", default-features = false }
 grammers-mtsender = { version = "0.12", default-features = false }
 grammers-session = { version = "0.12", default-features = false }
 grammers-tl-types = { version = "0.12", default-features = false, features = ["tl-api", "tl-mtproto", "impl-from-enum", "impl-from-type"] }

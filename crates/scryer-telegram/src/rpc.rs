@@ -64,6 +64,13 @@ struct Grammers {
     runner: tokio::task::JoinHandle<()>,
 }
 
+pub(crate) fn connection_params() -> ConnectionParams {
+    ConnectionParams {
+        retry_policy: Box::new(NoRetries),
+        ..Default::default()
+    }
+}
+
 pub(crate) fn connect(
     credentials: Credentials,
     store: Store,
@@ -72,10 +79,7 @@ pub(crate) fn connect(
     let pool = SenderPool::with_configuration(
         Arc::clone(&store),
         *credentials.id.expose(),
-        ConnectionParams {
-            retry_policy: Box::new(NoRetries),
-            ..Default::default()
-        },
+        connection_params(),
     );
     let rpc = Grammers {
         client: Client::with_configuration(
@@ -130,6 +134,23 @@ fn qr(value: auth::LoginToken) -> Result<Outcome> {
     }
 }
 
+pub(crate) fn sent_code(value: auth::SentCode) -> Result<Outcome> {
+    match value {
+        auth::SentCode::Code(code) => {
+            let hash = Secret::new(code.phone_code_hash);
+            if matches!(code.r#type, auth::SentCodeType::SetUpEmailRequired(_)) {
+                return Err(Error::UnsupportedLogin);
+            }
+            Ok(Outcome::Sent(hash))
+        }
+        auth::SentCode::Success(data) => authorization(data.authorization),
+        auth::SentCode::PaymentRequired(mut data) => {
+            data.phone_code_hash.zeroize();
+            Err(Error::UnsupportedLogin)
+        }
+    }
+}
+
 impl Grammers {
     async fn send_code(&self, phone: &str) -> Result<Outcome> {
         let request = Sensitive(
@@ -156,14 +177,7 @@ impl Grammers {
                 r.api_hash.zeroize();
             },
         );
-        match self.client.invoke(&request.0).await? {
-            auth::SentCode::Code(code) => Ok(Outcome::Sent(Secret::new(code.phone_code_hash))),
-            auth::SentCode::Success(data) => authorization(data.authorization),
-            auth::SentCode::PaymentRequired(mut data) => {
-                data.phone_code_hash.zeroize();
-                Err(Error::UnsupportedLogin)
-            }
-        }
+        sent_code(self.client.invoke(&request.0).await?)
     }
 
     async fn password(&self, password: &str) -> Result<Outcome> {

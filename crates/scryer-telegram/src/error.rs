@@ -25,6 +25,10 @@ pub mod codes {
     pub const TELEGRAM_MIGRATE: &str = "TELEGRAM_MIGRATE";
     /// Telegram requires a delay before retrying.
     pub const TELEGRAM_FLOOD_WAIT: &str = "TELEGRAM_FLOOD_WAIT";
+    /// Telegram refused additional transport connections.
+    pub const TELEGRAM_CONNECTION_LIMIT: &str = "TELEGRAM_CONNECTION_LIMIT";
+    /// A pending login was discarded without confirmed remote revocation.
+    pub const TELEGRAM_LOGOUT_UNCONFIRMED: &str = "TELEGRAM_LOGOUT_UNCONFIRMED";
     /// The operation was cancelled.
     pub const TELEGRAM_CANCELLED: &str = "TELEGRAM_CANCELLED";
     /// The Telegram call timed out.
@@ -49,6 +53,8 @@ pub mod codes {
         TELEGRAM_UNSUPPORTED_LOGIN,
         TELEGRAM_MIGRATE,
         TELEGRAM_FLOOD_WAIT,
+        TELEGRAM_CONNECTION_LIMIT,
+        TELEGRAM_LOGOUT_UNCONFIRMED,
         TELEGRAM_CANCELLED,
         TELEGRAM_TIMEOUT,
         TELEGRAM_UNAVAILABLE,
@@ -83,6 +89,10 @@ pub enum Error {
     Migrate { dc_id: i32 },
     #[error("Telegram requires a delay before retrying")]
     FloodWait { seconds: u32 },
+    #[error("Telegram refused additional connections")]
+    ConnectionLimit,
+    #[error("The login was cancelled locally but Telegram logout could not be confirmed")]
+    LogoutUnconfirmed,
     #[error("The operation was cancelled")]
     Cancelled,
     #[error("The Telegram call timed out")]
@@ -110,6 +120,8 @@ impl Error {
             Self::UnsupportedLogin => codes::TELEGRAM_UNSUPPORTED_LOGIN,
             Self::Migrate { .. } => codes::TELEGRAM_MIGRATE,
             Self::FloodWait { .. } => codes::TELEGRAM_FLOOD_WAIT,
+            Self::ConnectionLimit => codes::TELEGRAM_CONNECTION_LIMIT,
+            Self::LogoutUnconfirmed => codes::TELEGRAM_LOGOUT_UNCONFIRMED,
             Self::Cancelled => codes::TELEGRAM_CANCELLED,
             Self::Timeout => codes::TELEGRAM_TIMEOUT,
             Self::Unavailable => codes::TELEGRAM_UNAVAILABLE,
@@ -121,8 +133,14 @@ impl Error {
 
 impl From<InvocationError> for Error {
     fn from(error: InvocationError) -> Self {
-        let InvocationError::Rpc(rpc) = error else {
-            return Self::Unavailable;
+        let rpc = match error {
+            InvocationError::Rpc(rpc) => rpc,
+            InvocationError::Transport(grammers_mtproto::transport::Error::BadStatus {
+                status: 429,
+            }) => {
+                return Self::ConnectionLimit;
+            }
+            _ => return Self::Unavailable,
         };
         // Only the normalized RPC identifier and numeric parameter cross this boundary.
         match rpc.name.as_str() {

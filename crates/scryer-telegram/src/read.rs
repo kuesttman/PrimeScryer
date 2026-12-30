@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use grammers_session::types::{PeerId, PeerKind, PeerRef};
 use grammers_tl_types::enums::MessagesFilter::{
@@ -14,6 +15,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{Error, Result, Telegram, bounded};
 
 const PAGE_SIZE: i32 = 100;
+pub(crate) const MAX_PAGES: usize = 100;
 const SAMPLE_SIZE: usize = 30;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,12 +47,23 @@ impl Channel {
 
 /// In-memory continuation. No Debug or serialization: the last raw dialog
 /// may be private even when every public result is a channel.
-#[derive(PartialEq, Eq)]
 pub struct Cursor {
     peer: PeerRef,
     message: i32,
     date: i32,
+    page: usize,
+    // One bounded set per traversal. Share it across borrowed continuations
+    // so each page only processes its own dialogs.
+    seen: Arc<Mutex<HashSet<PeerId>>>,
 }
+
+impl PartialEq for Cursor {
+    fn eq(&self, other: &Self) -> bool {
+        (self.peer, self.message, self.date) == (other.peer, other.message, other.date)
+    }
+}
+
+impl Eq for Cursor {}
 
 pub struct ChannelPage {
     pub channels: Vec<Channel>,
@@ -67,20 +80,10 @@ pub struct MediaCounts {
 
 pub struct FileSample {
     pub name: String,
-    pub caption: String,
-}
-
-impl FileSample {
-    pub(crate) fn new(name: String, caption: &str) -> Self {
-        Self {
-            name,
-            caption: caption.chars().take(300).collect(),
-        }
-    }
 }
 
 impl Telegram {
-    /// Fetch exactly one server page. No per-dialog lookups or peer caching.
+    /// Fetch one server page. Follow each continuation once, up to 100 pages.
     pub async fn channels(
         &mut self,
         after: Option<&Cursor>,
@@ -109,11 +112,7 @@ impl Telegram {
             // Folder summaries can refer to an actual dialog already on a page.
             Dialog::Folder(_) | Dialog::Community(_) => None,
         });
-        let page = project(entries, chats, users, messages, more)?;
-        if after.is_some() && page.next.as_ref() == after {
-            return Err(Error::InvalidResponse);
-        }
-        Ok(page)
+        project(entries, chats, users, messages, more, after)
     }
 
     pub async fn media_counts(
@@ -180,7 +179,7 @@ impl Telegram {
                     _ => None,
                 });
                 if let Some(name) = name {
-                    rows.push((m.id, FileSample::new(name, &m.message)));
+                    rows.push((m.id, FileSample { name }));
                 }
             }
         }
@@ -221,6 +220,7 @@ pub(crate) fn project(
     users: Vec<User>,
     messages: Vec<Message>,
     more: bool,
+    after: Option<&Cursor>,
 ) -> Result<ChannelPage> {
     let mut chats: HashMap<_, _> = chats
         .into_iter()
@@ -235,22 +235,31 @@ pub(crate) fn project(
         })
         .collect();
 
+    let page = after.map_or(1, |cursor| cursor.page + 1);
+    let seen = after
+        .map(|cursor| Arc::clone(&cursor.seen))
+        .unwrap_or_default();
+    let mut visited = seen.lock().map_err(|_| Error::InvalidState)?;
     let mut channels = Vec::new();
     let mut last = None;
+    let mut offset = after.map_or((0, 0), |cursor| (cursor.message, cursor.date));
+    let mut advanced = false;
     for (id, message) in entries {
         let date = dates.get(&(id, message)).copied();
-        let chat = chats.remove(&id);
-        let peer = chat
-            .as_ref()
+        if let Some(date) = date {
+            offset = (message, date);
+        }
+        let peer = chats
+            .get(&id)
             .map(PeerRef::from)
             .unwrap_or_else(|| id.to_ambient_ref());
-        last = Some(Cursor {
-            peer,
-            message,
-            date: date.unwrap_or_default(),
-        });
+        last = Some(peer);
+        if !visited.insert(id) {
+            continue;
+        }
+        advanced = true;
         // Every user (including bots and self) is outside the Chat namespace.
-        let (kind, name, username, restricted) = match chat {
+        let (kind, name, username, restricted) = match chats.remove(&id) {
             Some(Chat::Chat(c)) if !c.left && !c.deactivated && c.migrated_to.is_none() => {
                 (ChannelKind::Group, c.title, None, c.noforwards)
             }
@@ -280,8 +289,19 @@ pub(crate) fn project(
         });
     }
 
-    let next = if more {
-        let mut cursor = last.ok_or(Error::InvalidResponse)?;
+    drop(visited);
+    let next = if let Some(peer) = last
+        && more
+        && advanced
+        && page < MAX_PAGES
+    {
+        let mut cursor = Cursor {
+            peer,
+            message: offset.0,
+            date: offset.1,
+            page,
+            seen,
+        };
         if cursor.peer.id.kind() == PeerKind::User
             && let Some(peer) = users
                 .iter()
@@ -290,7 +310,7 @@ pub(crate) fn project(
         {
             cursor.peer = peer;
         }
-        Some(cursor)
+        (Some(&cursor) != after).then_some(cursor)
     } else {
         None
     };
