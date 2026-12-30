@@ -378,13 +378,8 @@ impl DriveClient {
 }
 
 impl DriveWriter {
-    /// Use the same limit as the account's regular reads. Keep the writer's
-    /// proof client independent so it can confirm an already submitted write.
-    pub fn with_account_read_limit(self, account: &DriveClient) -> Self {
-        self.with_read_budget(account.read_budget.clone())
-    }
-
-    /// Share the account's slots even if no regular reader is cached.
+    /// Share the account's slots even if no regular reader is cached. Keep the
+    /// writer's proof client independent so it can confirm a submitted write.
     pub fn with_read_budget(mut self, budget: Arc<DriveReadBudget>) -> Self {
         self.reader = self.reader.with_read_budget(budget.clone());
         self.writer = self.writer.with_read_budget(budget);

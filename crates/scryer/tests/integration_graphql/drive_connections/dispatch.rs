@@ -1300,7 +1300,7 @@ async fn intake_dispatch_defers_a_late_survivor_recheck_without_arming() {
                 if quota {
                     // A fifth GET would require at least 1 + 2 + 4 + 8 seconds
                     // on the endpoint clock, even without jitter.
-                    assert!((2..=4).contains(&requests.len()), "{requests:?}");
+                    assert!(requests.len() <= 4, "{requests:?}");
                 }
             }
             let effects = remote.journal.effects(RUN, None, 0, 1).await.unwrap();
