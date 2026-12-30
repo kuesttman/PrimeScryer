@@ -243,23 +243,31 @@ impl Proof {
     fn is_complete(&self) -> bool {
         self.parent_id.is_some()
             && self.mime_type.as_ref().is_some_and(|mime| !mime.is_empty())
-            && self
-                .version
-                .as_ref()
-                .and_then(|v| v.parse::<u64>().ok())
-                .is_some_and(|v| v > 0 && v < u64::MAX)
+            && self.revision().is_some_and(|v| v > 0 && v < u64::MAX)
             && self.fingerprint().is_some()
     }
 
     pub(super) fn matches(&self, item: &DriveItem) -> bool {
+        self.revision() == item.version && self.matches_since(item)
+    }
+
+    /// Accepts a later version of the same file in the same place. Drive
+    /// advances a moved file again on its own, after the move was proved, so
+    /// this is only for files this journal already moved. A file about to be
+    /// moved for the first time must match exactly.
+    pub(super) fn matches_since(&self, item: &DriveItem) -> bool {
         let actual = Self::from_item(item, String::new());
         self.id == actual.id
             && self.name == actual.name
             && self.parent_id == actual.parent_id
             && self.mime_type == actual.mime_type
-            && self.version == actual.version
             && self.is_complete()
+            && self.revision() <= item.version
             && self.fingerprint() == actual.fingerprint()
+    }
+
+    fn revision(&self) -> Option<u64> {
+        self.version.as_deref()?.parse().ok()
     }
 }
 

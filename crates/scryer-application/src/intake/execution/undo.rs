@@ -240,7 +240,7 @@ pub(in crate::intake) async fn preflight(
         .file(&archived.id)
         .await
         .map_err(|block| block.for_execution(changed))?;
-    if archived.id != origin.id || !archived.matches(&file) {
+    if archived.id != origin.id || !archived.matches_since(&file) {
         return Err(changed);
     }
     let archive_parent = archived.parent_id.as_deref().ok_or(changed)?;
