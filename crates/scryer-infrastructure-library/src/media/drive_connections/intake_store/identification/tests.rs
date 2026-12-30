@@ -3735,9 +3735,16 @@ async fn archive_and_undo_version(
             ("Season 01", "discard-show", "8")
         };
         after.version = Some(version.into());
-        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        assert!(
+            store
+                .checkpoint(&pending, pending.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
         let prepared = store.next_dispatch(now).await.unwrap().unwrap();
         let mut receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
             armed_at: now,
             parent_id: after.parent_id.clone().unwrap(),
             parent_name: parent_name.into(),
@@ -3748,7 +3755,11 @@ async fn archive_and_undo_version(
         };
         assert!(
             store
-                .checkpoint(&prepared, Change::Arm(receipt.clone()))
+                .checkpoint(
+                    &prepared,
+                    prepared.effects.first(),
+                    Change::Arm(receipt.clone())
+                )
                 .await
                 .unwrap()
         );
@@ -3758,6 +3769,7 @@ async fn archive_and_undo_version(
             store
                 .checkpoint(
                     &armed,
+                    armed.effects.first(),
                     Change::Record {
                         state: EffectState::DriveConfirmed,
                         reason: None,
@@ -3772,7 +3784,7 @@ async fn archive_and_undo_version(
         assert!(exhausted.effects.is_empty());
         assert!(
             store
-                .checkpoint(&exhausted, Change::Close(now))
+                .checkpoint(&exhausted, None, Change::Close(now))
                 .await
                 .unwrap()
         );
@@ -4266,6 +4278,7 @@ async fn execution_copies_one_folder_intent_before_all_dependents(harness: &Harn
         let fixture = ExecutionReviewFixture::new(harness).await;
         let store = &*fixture.store;
         let now = *fixture.clock.0.lock().unwrap();
+        allow_fixture_dispatch(harness, store, now).await;
         let review = approval_review_with_folders(&fixture, "shared-folder", now, true).await;
         let approval = Approval {
             preview_id: review.id,
@@ -4327,10 +4340,17 @@ async fn execution_copies_one_folder_intent_before_all_dependents(harness: &Harn
             .unwrap();
         let pending = store.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(pending.effects.len(), 1);
-        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        assert!(
+            store
+                .checkpoint(&pending, pending.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
         let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(prepared.effects[0].state, EffectState::Prepared);
         let mut receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
             armed_at: now,
             parent_id: "archive".into(),
             parent_name: "Descartados".into(),
@@ -4342,7 +4362,11 @@ async fn execution_copies_one_folder_intent_before_all_dependents(harness: &Harn
         fail_intake_run_checkpoint(harness, true).await;
         assert!(
             restarted
-                .checkpoint(&prepared, Change::Arm(receipt.clone()))
+                .checkpoint(
+                    &prepared,
+                    prepared.effects.first(),
+                    Change::Arm(receipt.clone())
+                )
                 .await
                 .is_err()
         );
@@ -4352,7 +4376,11 @@ async fn execution_copies_one_folder_intent_before_all_dependents(harness: &Harn
         fail_intake_run_checkpoint(harness, false).await;
         assert!(
             restarted
-                .checkpoint(&prepared, Change::Arm(receipt.clone()))
+                .checkpoint(
+                    &prepared,
+                    prepared.effects.first(),
+                    Change::Arm(receipt.clone())
+                )
                 .await
                 .unwrap()
         );
@@ -4375,7 +4403,12 @@ async fn execution_copies_one_folder_intent_before_all_dependents(harness: &Harn
             next: Next::Advance(now),
         };
         fail_intake_run_checkpoint(harness, true).await;
-        assert!(restarted.checkpoint(&armed, proof.clone()).await.is_err());
+        assert!(
+            restarted
+                .checkpoint(&armed, armed.effects.first(), proof.clone())
+                .await
+                .is_err()
+        );
         let after_rollback = store.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(after_rollback.effects[0].state, EffectState::Armed);
         assert!(
@@ -4387,7 +4420,12 @@ async fn execution_copies_one_folder_intent_before_all_dependents(harness: &Harn
                 .is_none()
         );
         fail_intake_run_checkpoint(harness, false).await;
-        assert!(restarted.checkpoint(&after_rollback, proof).await.unwrap());
+        assert!(
+            restarted
+                .checkpoint(&after_rollback, after_rollback.effects.first(), proof)
+                .await
+                .unwrap()
+        );
         let ready = store.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(ready.effects[0].intent.snapshot.before.id, "file-1");
         assert_eq!(ready.effects[0].created_parents, ["generated-folder"]);
@@ -5500,6 +5538,7 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         let fixture = ExecutionReviewFixture::new(harness).await;
         let store = &*fixture.store;
         let now = *fixture.clock.0.lock().unwrap();
+        allow_fixture_dispatch(harness, store, now).await;
         let libraries = vec!["library".into()];
         let connection = store.archive_drive("drive").await.unwrap();
         for root in store.binding_page(&connection, "", 100).await.unwrap() {
@@ -5526,33 +5565,35 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         ).await.unwrap();
         for _ in 0..3 {
             let pending = store.next_dispatch(now).await.unwrap().unwrap();
-            assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+            assert!(store.checkpoint(&pending, pending.effects.first(), Change::Prepare).await.unwrap());
             let prepared = store.next_dispatch(now).await.unwrap().unwrap();
             let mut receipt = Receipt {
+                attempt: 1,
+                progress: Default::default(),
                 armed_at: now, parent_id: "archive".into(), parent_name: "Descartados".into(),
                 parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
                 after: None, folder_id: None,
             };
-            assert!(store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+            assert!(store.checkpoint(&prepared, prepared.effects.first(), Change::Arm(receipt.clone())).await.unwrap());
             let armed = store.next_dispatch(now).await.unwrap().unwrap();
             let mut after = armed.effects[0].intent.snapshot.before.clone();
             after.parent_id = Some("archive".into());
             after.path = armed.effects[0].intent.snapshot.destination_path.clone().unwrap();
             after.version = Some("8".into());
             receipt.after = Some(after);
-            assert!(store.checkpoint(&armed, Change::Record {
+            assert!(store.checkpoint(&armed, armed.effects.first(), Change::Record {
                 state: EffectState::DriveConfirmed, reason: None, receipt: Some(receipt),
                 next: Next::Advance(now),
             }).await.unwrap());
         }
         let pending = store.next_dispatch(now).await.unwrap().unwrap();
-        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        assert!(store.checkpoint(&pending, pending.effects.first(), Change::Prepare).await.unwrap());
         let prepared = store.next_dispatch(now).await.unwrap().unwrap();
-        let receipt = Receipt { armed_at: now, parent_id: "archive".into(), parent_name: "Descartados".into(),
+        let receipt = Receipt { attempt: 1, progress: Default::default(), armed_at: now, parent_id: "archive".into(), parent_name: "Descartados".into(),
             parent_parent_id: Some("drive-root".into()), earlier_uncertain: false, after: None, folder_id: None };
-        assert!(store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        assert!(store.checkpoint(&prepared, prepared.effects.first(), Change::Arm(receipt.clone())).await.unwrap());
         let armed = store.next_dispatch(now).await.unwrap().unwrap();
-        assert!(store.checkpoint(&armed, Change::Record {
+        assert!(store.checkpoint(&armed, armed.effects.first(), Change::Record {
             state: EffectState::SentUnproved, reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
             receipt: Some(receipt), next: Next::Pause,
         }).await.unwrap());
@@ -5584,7 +5625,8 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         SqlRuntime::execute_write(&harness.datastore, "enable_fixture_write",
             "INSERT INTO ps_drive_write_access
                 (account_id, revision, credential_revision, enabled_by, enabled_at)
-             VALUES ('catalogue-account', 2, 2, 'owner', {})",
+             VALUES ('catalogue-account', 2, 2, 'owner', {})
+             ON CONFLICT (account_id) DO UPDATE SET credential_revision = 2, revision = 2",
             vec![store.time(now)],
         ).await.unwrap();
         let renewed = store.archive_drive("drive").await.unwrap();
@@ -5619,16 +5661,18 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         }, now).await.unwrap_err().validation_reason(), Some(refusal::EXEC_STATE));
         let head = store.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(head.id, abandoned.id);
-        assert!(store.checkpoint(&head, Change::Prepare).await.unwrap());
+        assert!(store.checkpoint(&head, head.effects.first(), Change::Prepare).await.unwrap());
         let prepared = store.next_dispatch(now).await.unwrap().unwrap();
         let receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
             armed_at: now, parent_id: "entry".into(), parent_name: "Incoming".into(),
             parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
             after: None, folder_id: None,
         };
-        assert!(store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        assert!(store.checkpoint(&prepared, prepared.effects.first(), Change::Arm(receipt.clone())).await.unwrap());
         let armed = store.next_dispatch(now).await.unwrap().unwrap();
-        assert!(store.checkpoint(&armed, Change::Record {
+        assert!(store.checkpoint(&armed, armed.effects.first(), Change::Record {
             state: EffectState::Diverged, reason: Some(refusal::EXEC_EFFECT_DIVERGED),
             receipt: Some(receipt), next: Next::Pause,
         }).await.unwrap());
@@ -5674,14 +5718,16 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
         for expected in [2, 1] {
             let pending = restarted.next_dispatch(now).await.unwrap().unwrap();
             assert_eq!(pending.effects[0].original_sequence, Some(expected));
-            assert!(restarted.checkpoint(&pending, Change::Prepare).await.unwrap());
+            assert!(restarted.checkpoint(&pending, pending.effects.first(), Change::Prepare).await.unwrap());
             let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
             let mut receipt = Receipt {
+                attempt: 1,
+                progress: Default::default(),
                 armed_at: now, parent_id: "entry".into(), parent_name: "Incoming".into(),
                 parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
                 after: None, folder_id: None,
             };
-            assert!(restarted.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+            assert!(restarted.checkpoint(&prepared, prepared.effects.first(), Change::Arm(receipt.clone())).await.unwrap());
             // A restart after arming the inverse must still have its original
             // sequence, and the original marker only appears with proof.
             let armed = store.next_dispatch(now).await.unwrap().unwrap();
@@ -5696,21 +5742,21 @@ async fn execution_undo_reverses_proved_effects_once(harness: &Harness) {
                 receipt: Some(receipt), next: Next::Advance(now) };
             if expected == 2 {
                 fail_intake_run_checkpoint(harness, true).await;
-                assert!(store.checkpoint(&armed, proved.clone()).await.is_err());
+                assert!(store.checkpoint(&armed, armed.effects.first(), proved.clone()).await.is_err());
                 let rolled_back = restarted.next_dispatch(now).await.unwrap().unwrap();
                 assert_eq!(rolled_back.effects[0].state, EffectState::Armed);
                 let unlinked = restarted.effects(&run.id, None, expected - 1, 1).await.unwrap();
                 assert!(unlinked[0].undone_by_run_id.is_none());
                 fail_intake_run_checkpoint(harness, false).await;
             }
-            assert!(store.checkpoint(&armed, proved.clone()).await.unwrap());
-            assert!(!restarted.checkpoint(&armed, proved).await.unwrap());
+            assert!(store.checkpoint(&armed, armed.effects.first(), proved.clone()).await.unwrap());
+            assert!(!restarted.checkpoint(&armed, armed.effects.first(), proved).await.unwrap());
             let after_commit = restarted.effects(&run.id, None, expected - 1, 1).await.unwrap();
             assert_eq!(after_commit[0].undone_by_run_id.as_deref(), Some(queued.id.as_str()));
         }
         let exhausted = store.next_dispatch(now).await.unwrap().unwrap();
         assert!(exhausted.effects.is_empty());
-        assert!(store.checkpoint(&exhausted, Change::Close(now)).await.unwrap());
+        assert!(store.checkpoint(&exhausted, None, Change::Close(now)).await.unwrap());
         let same = store.confirm_undo("owner", &libraries, &request, now).await.unwrap();
         assert_eq!(same.id, queued.id);
         assert_eq!(same.state, RunState::Done);
@@ -5845,6 +5891,7 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         let fixture = ExecutionReviewFixture::new(harness).await;
         let store = &*fixture.store;
         let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        allow_fixture_dispatch(harness, store, now).await;
         let libraries = vec!["library".to_owned()];
         let mut runs = Vec::new();
         for name in ["first", "same-file", "same-survivor"] {
@@ -5869,12 +5916,12 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         store.control("owner", &libraries, &start(&runs[0]), now).await.unwrap();
         let pending = store.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(pending.effects[0].state, EffectState::Pending);
-        assert!(store.checkpoint(&pending, Change::Prepare).await.unwrap());
+        assert!(store.checkpoint(&pending, pending.effects.first(), Change::Prepare).await.unwrap());
         let restarted = IntakeStore::new(harness.datastore.clone());
         let prepared = restarted.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(prepared.effects[0].state, EffectState::Prepared);
         let due = now + chrono::TimeDelta::seconds(5);
-        assert!(restarted.checkpoint(&prepared, Change::Defer {
+        assert!(restarted.checkpoint(&prepared, prepared.effects.first(), Change::Defer {
             reason: drive::UNAVAILABLE, due,
         }).await.unwrap());
         let idle = restarted.next_dispatch(now).await.unwrap().unwrap();
@@ -5887,6 +5934,8 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         assert_eq!(prepared.effects[0].sequence, 1);
         let now = due;
         let receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
             armed_at: now,
             parent_id: "archive".into(),
             parent_name: "Descartados".into(),
@@ -5895,12 +5944,13 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
             after: None,
             folder_id: None,
         };
-        assert!(restarted.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
-        assert!(!store.checkpoint(&prepared, Change::Arm(receipt.clone())).await.unwrap());
+        assert!(restarted.checkpoint(&prepared, prepared.effects.first(), Change::Arm(receipt.clone())).await.unwrap());
+        assert!(!store.checkpoint(&prepared, prepared.effects.first(), Change::Arm(receipt.clone())).await.unwrap());
         let armed = store.next_dispatch(now).await.unwrap().unwrap();
         assert_eq!(armed.state, RunState::Reconciling);
         assert_eq!(armed.effects[0].state, EffectState::Armed);
-        assert!(store.checkpoint(&armed, Change::Record {
+        let armed_before_loss = armed.effects[0].receipt.clone();
+        assert!(store.checkpoint(&armed, armed.effects.first(), Change::Record {
             state: EffectState::SentUnproved,
             reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
             receipt: Some(receipt),
@@ -5918,7 +5968,7 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
             store.control("owner", &libraries, &start(run), now).await.unwrap();
             let contending = store.next_dispatch(now).await.unwrap().unwrap();
             assert_eq!(contending.id, run.id);
-            assert!(!store.checkpoint(&contending, Change::Prepare).await.unwrap());
+            assert!(!store.checkpoint(&contending, contending.effects.first(), Change::Prepare).await.unwrap());
             let held = store.get("owner", &run.id).await.unwrap();
             assert_eq!(held.state, RunState::Paused);
             assert_eq!(held.reason.as_deref(), Some(refusal::EXEC_ITEM_BUSY));
@@ -5929,7 +5979,7 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         let at_retry = now + chrono::TimeDelta::minutes(10);
         fixture.set_time(at_retry);
         let mut retry = unproved.effects[0].receipt.clone().unwrap();
-        assert!(restarted.checkpoint(&unproved, Change::Record {
+        assert!(restarted.checkpoint(&unproved, unproved.effects.first(), Change::Record {
             state: EffectState::SentUnproved, reason: Some(refusal::EXEC_RETRY_READY),
             receipt: Some(retry.clone()), next: Next::Pause,
         }).await.unwrap());
@@ -5942,11 +5992,27 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         let queued = restarted.next_dispatch(at_retry).await.unwrap().unwrap();
         assert_eq!(queued.state, RunState::Queued);
         retry.earlier_uncertain = true;
+        retry.attempt += 1;
+        retry.progress = Default::default();
         retry.armed_at = at_retry - chrono::TimeDelta::seconds(1);
-        assert!(!restarted.checkpoint(&queued, Change::Arm(retry.clone())).await.unwrap());
+        assert!(!restarted.checkpoint(&queued, queued.effects.first(), Change::Arm(retry.clone())).await.unwrap());
         retry.armed_at = at_retry;
-        assert!(restarted.checkpoint(&queued, Change::Arm(retry)).await.unwrap());
+        assert!(restarted.checkpoint(&queued, queued.effects.first(), Change::Arm(retry)).await.unwrap());
         let armed = restarted.next_dispatch(at_retry).await.unwrap().unwrap();
+        // Attempt one returns after the second ARM. Even the current run version
+        // cannot authorize its receipt to close or release attempt two.
+        let mut stale = store.next_dispatch(at_retry).await.unwrap().unwrap();
+        stale.effects[0].receipt = armed_before_loss;
+        let mut delayed = stale.effects[0].receipt.clone().unwrap();
+        let mut after = stale.effects[0].intent.snapshot.before.clone();
+        after.parent_id = Some("archive".into());
+        after.version = Some("8".into());
+        delayed.after = Some(after);
+        let late = Change::Record { state: EffectState::DriveConfirmed, reason: None,
+            receipt: Some(delayed), next: Next::Advance(at_retry) };
+        assert!(!store.checkpoint(&stale, stale.effects.first(), late.clone()).await.unwrap());
+        assert!(!store.checkpoint(&armed, armed.effects.first(), late).await.unwrap());
+        assert_eq!(store.get("owner", &armed.id).await.unwrap().version, armed.version);
         store.control("owner", &libraries, &Control {
             id: armed.id.clone(), expected_version: armed.version, command: Command::Cancel,
         }, at_retry).await.unwrap();
@@ -5955,9 +6021,9 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
             state: EffectState::NotApplied, reason: None,
             receipt: cancelling.effects[0].receipt.clone(), next: Next::Cancel(at),
         };
-        assert!(!store.checkpoint(&cancelling, not_applied(at_retry)).await.unwrap());
+        assert!(!store.checkpoint(&cancelling, cancelling.effects.first(), not_applied(at_retry)).await.unwrap());
         let after_wait = at_retry + chrono::TimeDelta::minutes(10);
-        assert!(store.checkpoint(&cancelling, not_applied(after_wait)).await.unwrap());
+        assert!(store.checkpoint(&cancelling, cancelling.effects.first(), not_applied(after_wait)).await.unwrap());
         assert_eq!(store.get("owner", &armed.id).await.unwrap().state, RunState::Cancelled);
         assert_eq!(store.effects(&armed.id, None, 0, 1).await.unwrap()[0].state, EffectState::NotApplied);
         let waiting = store.get("owner", &runs[1].id).await.unwrap();
@@ -5966,9 +6032,9 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         }, after_wait).await.unwrap();
         let released = restarted.next_dispatch(after_wait).await.unwrap().unwrap();
         assert_eq!(released.id, runs[1].id);
-        assert!(store.checkpoint(&released, Change::Prepare).await.unwrap());
+        assert!(store.checkpoint(&released, released.effects.first(), Change::Prepare).await.unwrap());
         let first = store.next_dispatch(after_wait).await.unwrap().unwrap();
-        assert!(store.checkpoint(&first, Change::Record {
+        assert!(store.checkpoint(&first, first.effects.first(), Change::Record {
             state: EffectState::Skipped, reason: Some(refusal::EXEC_SOURCE_CHANGED),
             receipt: None, next: Next::Advance(after_wait),
         }).await.unwrap());
@@ -5979,8 +6045,705 @@ async fn execution_arm_survives_restart_and_keeps_file_claims(harness: &Harness)
         assert_eq!(skipped.state, EffectState::Skipped);
         assert_eq!(skipped.reason.as_deref(), Some(refusal::EXEC_SOURCE_CHANGED));
 
+        assert!(store.checkpoint(&advanced, advanced.effects.first(), Change::Prepare).await.unwrap());
+        let prepared = store.next_dispatch(after_wait).await.unwrap().unwrap();
+        harness.exec("UPDATE ps_drive_write_access SET revision = revision + 1,
+            credential_revision = NULL, enabled_at = NULL, enabled_by = NULL
+            WHERE account_id = 'catalogue-account'", vec![]).await;
+        let revoked = Change::Arm(Receipt {
+            attempt: 1, progress: Default::default(), armed_at: after_wait,
+            parent_id: "archive".into(), parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
+            after: None, folder_id: None,
+        });
+        assert_eq!(store.checkpoint(&prepared, prepared.effects.first(), revoked).await
+            .unwrap_err().validation_reason(), Some(refusal::EXEC_WRITE_GRANT_CHANGED));
+        let refused = restarted.next_dispatch(after_wait).await.unwrap().unwrap();
+        assert_eq!(refused.version, prepared.version);
+        assert_eq!(refused.effects[0].state, EffectState::Prepared);
+        assert!(refused.effects[0].receipt.is_none());
+
         assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
         assert_eq!(fixture.gateway.files[3].parents, ["entry"]);
         assert_eq!(fixture.gateway.files[4].version, Some(7));
     }).await.expect("intake dispatch journal fixture finishes");
+}
+
+on_both_engines_with_catalog!(execution_checkpoints_follow_effect_and_control);
+
+async fn allow_fixture_dispatch(harness: &Harness, store: &IntakeStore, now: DateTime<Utc>) {
+    harness
+        .exec(
+            "INSERT INTO ps_drive_write_access
+            (account_id, revision, credential_revision, enabled_by, enabled_at)
+         VALUES ('catalogue-account', 1, 1, 'owner', {})",
+            vec![store.time(now)],
+        )
+        .await;
+}
+
+// The self-reference is DEFERRABLE INITIALLY DEFERRED on both engines. All
+// statements succeed, including the run update, and COMMIT itself must fail.
+async fn fail_dispatch_commit(harness: &Harness, enabled: bool) {
+    let statements = match (&harness.datastore, enabled) {
+        (StoreDatastore::Sqlite { .. }, true) => vec![
+            "CREATE TRIGGER break_commit AFTER UPDATE OF version ON ps_intake_exec_runs
+             BEGIN UPDATE ps_intake_exec_runs SET parent_run_id = 'absent' WHERE id = NEW.id; END",
+        ],
+        (StoreDatastore::Sqlite { .. }, false) => vec!["DROP TRIGGER break_commit"],
+        (StoreDatastore::Postgres { .. }, true) => vec![
+            "CREATE FUNCTION break_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+             BEGIN NEW.parent_run_id := 'absent'; RETURN NEW; END; $$",
+            "CREATE TRIGGER break_commit BEFORE UPDATE OF version ON ps_intake_exec_runs
+             FOR EACH ROW EXECUTE FUNCTION break_commit()",
+        ],
+        (StoreDatastore::Postgres { .. }, false) => vec![
+            "DROP TRIGGER break_commit ON ps_intake_exec_runs",
+            "DROP FUNCTION break_commit()",
+        ],
+    };
+    for sql in statements {
+        harness.exec(sql, vec![]).await;
+    }
+}
+
+async fn execution_checkpoints_follow_effect_and_control(harness: &Harness) {
+    use chrono::SubsecRound;
+    use scryer_application::intake::execution::{
+        Command, Control, Effect, EffectState, Repository, RunState,
+        worker::{Change, Next, Receipt},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        let libraries = vec!["library".to_owned()];
+        allow_fixture_dispatch(harness, store, now).await;
+        let id = independent_dispatch(&fixture, &libraries, now).await;
+        let command = |version, command| Control {
+            id: id.clone(), expected_version: version, command,
+        };
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        fail_dispatch_commit(harness, true).await;
+        assert!(store.checkpoint(&pending, Some(&pending.effects[1]), Change::Prepare).await.is_err());
+        fail_dispatch_commit(harness, false).await;
+        let rolled_back = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(rolled_back.version, pending.version);
+        assert_eq!(rolled_back.effects[1].state, EffectState::Pending);
+        for index in [1, 0] {
+            assert!(store.checkpoint(&pending, Some(&pending.effects[index]), Change::Prepare).await.unwrap());
+        }
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        let receipt = Receipt {
+            attempt: 1, progress: Default::default(),
+            armed_at: now, parent_id: "archive".into(), parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()), earlier_uncertain: false,
+            after: None, folder_id: None,
+        };
+        let arm = Change::Arm(receipt);
+        fail_dispatch_commit(harness, true).await;
+        assert!(store.checkpoint(&prepared, Some(&prepared.effects[1]), arm.clone()).await.is_err());
+        fail_dispatch_commit(harness, false).await;
+        for index in [1, 0] {
+            assert!(store.checkpoint(&prepared, Some(&prepared.effects[index]), arm.clone()).await.unwrap());
+        }
+        let restarted = IntakeStore::new(harness.datastore.clone());
+        let armed = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(armed.version, pending.version + 4);
+        assert!(armed.effects[..2].iter().all(|e| e.state == EffectState::Armed));
+        let proof = |effect: &Effect| {
+            let mut receipt = effect.receipt.clone().unwrap();
+            let mut after = effect.intent.snapshot.before.clone();
+            after.parent_id = Some("archive".into());
+            after.path = effect.intent.snapshot.destination_path.clone().unwrap();
+            after.version = Some("8".into());
+            receipt.after = Some(after);
+            Change::Record { state: EffectState::DriveConfirmed, reason: None,
+                receipt: Some(receipt), next: Next::Advance(now) }
+        };
+        fail_dispatch_commit(harness, true).await;
+        assert!(store.checkpoint(&armed, Some(&armed.effects[1]), proof(&armed.effects[1])).await.is_err());
+        fail_dispatch_commit(harness, false).await;
+        assert!(store.checkpoint(&armed, Some(&armed.effects[1]), proof(&armed.effects[1])).await.unwrap());
+        let gap = restarted.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(gap.cursor, 0);
+        assert_eq!(gap.effects[0].sequence, 1);
+        assert_eq!(gap.effects[1].sequence, 3);
+        let claims = SqlRuntime::fetch_all(harness.datastore.read_exec(),
+            "SELECT sequence FROM ps_intake_exec_claims WHERE run_id = {} ORDER BY sequence LIMIT 9",
+            &[text(&id)]).await.unwrap();
+        assert_eq!(claims.len(), 4);
+        assert!(claims.iter().all(|row| row.i64("sequence").unwrap() == 1));
+        assert_eq!(store.control("owner", &libraries, &command(armed.version, Command::Pause), now)
+            .await.unwrap_err().validation_reason(), Some(refusal::EXEC_VERSION_CHANGED));
+        let pause = store.control("owner", &libraries, &command(gap.version, Command::Pause), now)
+            .await.unwrap();
+        assert!(store.checkpoint(&armed, Some(&armed.effects[0]), proof(&armed.effects[0])).await.unwrap());
+        let paused = store.get("owner", &id).await.unwrap();
+        assert_eq!(paused.state, RunState::Paused);
+        assert_eq!(paused.version, pause.version + 1);
+        assert!(!store.checkpoint(&armed, Some(&armed.effects[0]), proof(&armed.effects[0])).await.unwrap());
+        store.control("owner", &libraries, &command(paused.version, Command::Resume), now).await.unwrap();
+        let resumed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(resumed.cursor, 2);
+        assert_eq!(resumed.effects[0].sequence, 3);
+        assert!(store.checkpoint(&resumed, resumed.effects.first(), Change::Prepare).await.unwrap());
+        let third = store.next_dispatch(now).await.unwrap().unwrap();
+        let paused = store.control("owner", &libraries, &command(third.version, Command::Pause), now).await.unwrap();
+        assert!(!store.checkpoint(&third, third.effects.first(), arm.clone()).await.unwrap());
+        store.control("owner", &libraries, &command(paused.version, Command::Resume), now).await.unwrap();
+        assert!(!store.checkpoint(&third, third.effects.first(), arm.clone()).await.unwrap());
+        let third = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(store.checkpoint(&third, third.effects.first(), arm.clone()).await.unwrap());
+        let sent = store.next_dispatch(now).await.unwrap().unwrap();
+        // Durable proof alone cannot skip an unfinished name check.
+        let mut blocked = proof(&sent.effects[0]);
+        if let Change::Record { ref mut reason, ref mut next, .. } = blocked {
+            *reason = Some(drive::UNAVAILABLE);
+            *next = Next::Reconcile(now);
+        }
+        assert!(store.checkpoint(&sent, sent.effects.first(), blocked).await.unwrap());
+        let checking = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(checking.cursor, 2);
+        assert_eq!(checking.effects[0].state, EffectState::DriveConfirmed);
+        assert!(store.checkpoint(&checking, checking.effects.first(), proof(&checking.effects[0])).await.unwrap());
+
+        // Cancellation must notice a send behind a still-pending head.
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(pending.cursor, 3);
+        assert!(store.checkpoint(&pending, Some(&pending.effects[1]), Change::Prepare).await.unwrap());
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(store.checkpoint(&prepared, Some(&prepared.effects[1]), arm).await.unwrap());
+        let sent = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(sent.effects[0].state, EffectState::Pending);
+        let cancel = store.control("owner", &libraries, &command(sent.version, Command::Cancel), now).await.unwrap();
+        assert_eq!(cancel.reason.as_deref(), Some(refusal::EXEC_CANCEL_REQUESTED));
+        assert!(store.checkpoint(&sent, Some(&sent.effects[1]), proof(&sent.effects[1])).await.unwrap());
+        assert_eq!(store.get("owner", &id).await.unwrap().state, RunState::Partial);
+        assert_eq!(store.effects(&id, None, 4, 1).await.unwrap()[0].state, EffectState::DriveConfirmed);
+        assert!(store.next_dispatch(now).await.unwrap().is_none());
+    }).await.expect("effect checkpoint fixture finishes");
+}
+
+async fn independent_dispatch(
+    fixture: &ExecutionReviewFixture,
+    libraries: &[String],
+    now: DateTime<Utc>,
+) -> String {
+    use scryer_application::intake::execution::{
+        Approval, Command, Control, Mode, Repository, RunState,
+    };
+    let store = &*fixture.store;
+    let review = ready_approval_review(fixture, "effect", now).await;
+    let mut run = store
+        .seal(
+            "owner",
+            &Approval {
+                preview_id: review.id,
+                expected_plan_version: review.plan_version,
+                expected_selection_version: review.selection_version,
+                mode: Mode::AllEligible,
+                request_id: "approve-effects".into(),
+            },
+            libraries,
+            now,
+        )
+        .await
+        .unwrap();
+    while run.state == RunState::Copying {
+        run = store.copy_page("owner", &run.id, now).await.unwrap();
+    }
+    // Independent claims, including distinct survivors.
+    let mut second = store
+        .effects(&run.id, None, 1, 1)
+        .await
+        .unwrap()
+        .remove(0)
+        .intent;
+    second.snapshot.survivor.as_mut().unwrap().id = "second-survivor".into();
+    SqlRuntime::execute_write(
+        &store.datastore,
+        "fixture_second_survivor",
+        "UPDATE ps_intake_exec_effects SET intent = {} WHERE run_id = {} AND sequence = 2",
+        vec![serialize(&second).unwrap(), text(&run.id)],
+    )
+    .await
+    .unwrap();
+    store
+        .control(
+            "owner",
+            libraries,
+            &Control {
+                id: run.id.clone(),
+                expected_version: run.version,
+                command: Command::Start {
+                    request_id: "start-effects".into(),
+                },
+            },
+            now,
+        )
+        .await
+        .unwrap();
+    run.id
+}
+
+on_both_engines_with_catalog!(execution_keeps_pause_before_first_arm);
+
+async fn execution_keeps_pause_before_first_arm(harness: &Harness) {
+    use chrono::SubsecRound;
+    use scryer_application::intake::execution::{
+        Command, Control, EffectState, Repository, RunState,
+        worker::{Change, Next, Receipt},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        let libraries = vec!["library".to_owned()];
+        allow_fixture_dispatch(harness, store, now).await;
+        let id = independent_dispatch(&fixture, &libraries, now).await;
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        for effect in &pending.effects[..2] {
+            assert!(
+                store
+                    .checkpoint(&pending, Some(effect), Change::Prepare)
+                    .await
+                    .unwrap()
+            );
+        }
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        let mut receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
+            armed_at: now,
+            parent_id: "archive".into(),
+            parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()),
+            earlier_uncertain: false,
+            after: None,
+            folder_id: None,
+        };
+        assert!(
+            store
+                .checkpoint(
+                    &prepared,
+                    prepared.effects.first(),
+                    Change::Arm(receipt.clone())
+                )
+                .await
+                .unwrap()
+        );
+        // The second preflight fails before Arm while the first write is in flight.
+        let pause = Change::Record {
+            state: EffectState::NotApplied,
+            reason: Some(refusal::EXEC_WRITE_GRANT_CHANGED),
+            receipt: None,
+            next: Next::Pause,
+        };
+        assert!(
+            store
+                .checkpoint(&prepared, Some(&prepared.effects[1]), pause)
+                .await
+                .unwrap()
+        );
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(armed.state, RunState::Reconciling);
+        assert!(armed.effects[1].receipt.is_none());
+        let snapshot = &armed.effects[0].intent.snapshot;
+        let mut after = snapshot.before.clone();
+        after.parent_id = Some(receipt.parent_id.clone());
+        after.path = snapshot.destination_path.clone().unwrap();
+        after.version = Some("8".into());
+        receipt.after = Some(after);
+        let proof = Change::Record {
+            state: EffectState::DriveConfirmed,
+            reason: None,
+            receipt: Some(receipt),
+            next: Next::Advance(now),
+        };
+        assert!(
+            store
+                .checkpoint(&armed, armed.effects.first(), proof)
+                .await
+                .unwrap()
+        );
+        let paused = store.get("owner", &id).await.unwrap();
+        assert_eq!(paused.state, RunState::Paused);
+        assert_eq!(
+            paused.reason.as_deref(),
+            Some(refusal::EXEC_WRITE_GRANT_CHANGED)
+        );
+        assert!(store.next_dispatch(now).await.unwrap().is_none());
+        store
+            .control(
+                "owner",
+                &libraries,
+                &Control {
+                    id,
+                    expected_version: paused.version,
+                    command: Command::Resume,
+                },
+                now,
+            )
+            .await
+            .unwrap();
+        let resumed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(resumed.cursor, 1);
+        assert_eq!(resumed.effects[0].state, EffectState::NotApplied);
+        assert!(
+            store
+                .checkpoint(&resumed, resumed.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
+    })
+    .await
+    .expect("receiptless pause survives the sibling's proof");
+}
+
+on_both_engines_with_catalog!(execution_legacy_journal_retries_only_after_resume);
+
+async fn execution_legacy_journal_retries_only_after_resume(harness: &Harness) {
+    use chrono::{SubsecRound, TimeDelta};
+    use scryer_application::intake::execution::{
+        Command, Control, EffectState, Execution, Repository, RunState,
+        worker::{Change, Next, Receipt, ReceiptProgress},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::with_drive_files(harness, false, |files| {
+            files[3].name = "File 1.mkv".into();
+        })
+        .await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        let libraries = vec!["library".to_owned()];
+        allow_fixture_dispatch(harness, store, now).await;
+        let id = independent_dispatch(&fixture, &libraries, now).await;
+        let command = |version, command| Control {
+            id: id.clone(),
+            expected_version: version,
+            command,
+        };
+
+        // An old run resumed after a failure before its first send.
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        let mut binding = serde_json::to_value(&pending.binding).unwrap();
+        binding.as_object_mut().unwrap().remove("control_version");
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_runs SET binding = {} WHERE id = {}",
+                vec![serialize(&binding).unwrap(), text(&id)],
+            )
+            .await;
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_effects SET state = 'NOT_APPLIED',
+                 proof = NULL, reason_code = {} WHERE run_id = {} AND sequence = 1",
+                vec![text(refusal::EXEC_WRITE_GRANT_CHANGED), text(&id)],
+            )
+            .await;
+        let resumed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(resumed.binding.control_version, 0);
+        assert_eq!(resumed.effects[0].state, EffectState::NotApplied);
+        assert!(resumed.effects[0].receipt.is_none());
+        assert!(
+            store
+                .checkpoint(&resumed, resumed.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(prepared.effects[0].reason.is_none());
+        assert!(prepared.effects[0].receipt.is_none());
+        let old = serde_json::json!({
+            "armed_at": now, "parent_id": "archive", "parent_name": "Descartados",
+            "parent_parent_id": "drive-root", "earlier_uncertain": false, "after": null
+        });
+        let mut first: Receipt = serde_json::from_value(old.clone()).unwrap();
+        first.attempt = 1;
+        assert!(
+            store
+                .checkpoint(&prepared, prepared.effects.first(), Change::Arm(first))
+                .await
+                .unwrap()
+        );
+
+        // Restart with the old ARMED format, retaining its real claims.
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_effects SET proof = {} WHERE run_id = {} AND sequence = 1",
+                vec![serialize(&old).unwrap(), text(&id)],
+            )
+            .await;
+        let retry_at = now + TimeDelta::minutes(10);
+        fixture.set_time(retry_at);
+        let restarted = Execution::new(Arc::new(IntakeStore::new(harness.datastore.clone())));
+        let reading = store.next_dispatch(retry_at).await.unwrap().unwrap();
+        let receipt = reading.effects[0].receipt.clone().unwrap();
+        assert_eq!(receipt.attempt, 0);
+        assert_eq!(receipt.progress, ReceiptProgress::Inspect);
+        let ready = Change::Record {
+            state: EffectState::SentUnproved,
+            reason: Some(refusal::EXEC_RETRY_READY),
+            receipt: Some(receipt.clone()),
+            next: Next::Pause,
+        };
+        // Pause commits between the read and its result. The old observation
+        // cannot authorize a retry or consume the newer control request.
+        store
+            .control(
+                "owner",
+                &libraries,
+                &command(reading.version, Command::Pause),
+                retry_at,
+            )
+            .await
+            .unwrap();
+        assert!(store.record_page(&reading, vec![(1, ready)]).await.unwrap());
+        let checking = store.next_dispatch(retry_at).await.unwrap().unwrap();
+        assert_eq!(checking.state, RunState::Reconciling);
+        assert_eq!(
+            checking.reason.as_deref(),
+            Some(refusal::EXEC_PAUSE_REQUESTED)
+        );
+        assert!(
+            restarted
+                .recover_for_test(&fixture.drive)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let paused = store.get("owner", &id).await.unwrap();
+        assert_eq!(paused.state, RunState::Paused);
+        assert_eq!(paused.reason.as_deref(), Some(refusal::EXEC_RETRY_READY));
+        assert!(store.next_dispatch(retry_at).await.unwrap().is_none());
+        store
+            .control(
+                "owner",
+                &libraries,
+                &command(paused.version, Command::Resume),
+                retry_at,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            restarted.recover_for_test(&fixture.drive).await.unwrap(),
+            Some(1)
+        );
+        let queued = store.next_dispatch(retry_at).await.unwrap().unwrap();
+        let mut retry = Receipt {
+            armed_at: retry_at,
+            earlier_uncertain: true,
+            ..receipt
+        };
+        assert!(
+            !store
+                .checkpoint(&queued, queued.effects.first(), Change::Arm(retry.clone()))
+                .await
+                .unwrap()
+        );
+        retry.attempt = 1;
+        assert!(
+            store
+                .checkpoint(&queued, queued.effects.first(), Change::Arm(retry))
+                .await
+                .unwrap()
+        );
+        let armed = store.next_dispatch(retry_at).await.unwrap().unwrap();
+        assert_eq!(armed.effects[0].state, EffectState::Armed);
+        assert_eq!(armed.effects[0].receipt.as_ref().unwrap().attempt, 1);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+    })
+    .await
+    .expect("legacy journal retry respects a racing pause");
+}
+
+on_both_engines_with_catalog!(execution_recovers_every_attempt_before_retry);
+
+async fn execution_recovers_every_attempt_before_retry(harness: &Harness) {
+    use chrono::{SubsecRound, TimeDelta};
+    use scryer_application::intake::execution::{
+        Command, Control, EffectState, Execution, Repository, RunState,
+        worker::{Change, Next, Receipt},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::with_drive_files(harness, false, |files| {
+            files[3].name = "File 1.mkv".into();
+            files[4].name = "File 2.mkv".into();
+        })
+        .await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        let libraries = vec!["library".to_owned()];
+        allow_fixture_dispatch(harness, store, now).await;
+        let id = independent_dispatch(&fixture, &libraries, now).await;
+        let pending = store.next_dispatch(now).await.unwrap().unwrap();
+        for effect in &pending.effects[..2] {
+            assert!(
+                store
+                    .checkpoint(&pending, Some(effect), Change::Prepare)
+                    .await
+                    .unwrap()
+            );
+        }
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        let receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
+            armed_at: now,
+            parent_id: "archive".into(),
+            parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()),
+            earlier_uncertain: false,
+            after: None,
+            folder_id: None,
+        };
+        for effect in &prepared.effects[..2] {
+            assert!(
+                store
+                    .checkpoint(&prepared, Some(effect), Change::Arm(receipt.clone()))
+                    .await
+                    .unwrap()
+            );
+        }
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(
+            store
+                .checkpoint(
+                    &armed,
+                    Some(&armed.effects[1]),
+                    Change::Record {
+                        state: EffectState::SentUnproved,
+                        reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
+                        receipt: Some(receipt),
+                        next: Next::Reconcile(now + TimeDelta::seconds(5)),
+                    }
+                )
+                .await
+                .unwrap()
+        );
+        // One old ARMED receipt, a lost reply for its sibling, then a crash.
+        let mut binding = serde_json::to_value(&armed.binding).unwrap();
+        binding.as_object_mut().unwrap().remove("control_version");
+        let old = serde_json::json!({
+            "armed_at": now, "parent_id": "archive", "parent_name": "Descartados",
+            "parent_parent_id": "drive-root", "earlier_uncertain": false, "after": null
+        });
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_runs SET binding = {} WHERE id = {}",
+                vec![serialize(&binding).unwrap(), text(&id)],
+            )
+            .await;
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_effects SET proof = {} WHERE run_id = {} AND sequence = 1",
+                vec![serialize(&old).unwrap(), text(&id)],
+            )
+            .await;
+        let restarted = Execution::new(Arc::new(IntakeStore::new(harness.datastore.clone())));
+        let reads = || fixture.gateway.reads.load(Ordering::SeqCst);
+        let baseline = reads();
+        let before = store.get("owner", &id).await.unwrap();
+        fixture.set_time(now + TimeDelta::seconds(599));
+        assert!(
+            restarted
+                .recover_for_test(&fixture.drive)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(reads(), baseline + 2);
+        // One atomic recovery page. No partial pause after the first result.
+        assert_eq!(
+            store.get("owner", &id).await.unwrap().version,
+            before.version + 1
+        );
+        let effects = store.effects(&id, None, 0, 2).await.unwrap();
+        assert!(effects.iter().all(|e| e.state == EffectState::SentUnproved));
+        assert_eq!(effects[0].receipt.as_ref().unwrap().attempt, 0);
+        assert_eq!(effects[1].receipt.as_ref().unwrap().attempt, 1);
+        assert_eq!(
+            store.get("owner", &id).await.unwrap().state,
+            RunState::Reconciling
+        );
+        let retry_at = now + TimeDelta::minutes(12);
+        fixture.set_time(retry_at);
+        assert!(
+            restarted
+                .recover_for_test(&fixture.drive)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        let paused = store.get("owner", &id).await.unwrap();
+        assert_eq!(paused.state, RunState::Paused);
+        assert_eq!(paused.reason.as_deref(), Some(refusal::EXEC_RETRY_READY));
+        store
+            .control(
+                "owner",
+                &libraries,
+                &Control {
+                    id: id.clone(),
+                    expected_version: paused.version,
+                    command: Command::Resume,
+                },
+                retry_at,
+            )
+            .await
+            .unwrap();
+        // A restart after Resume must inspect both again before selecting a retry.
+        assert_eq!(
+            restarted.recover_for_test(&fixture.drive).await.unwrap(),
+            Some(1)
+        );
+        assert_eq!(reads(), baseline + 6);
+        *fixture.gateway.next_error.lock().unwrap() = Some(("file-2", drive::UNAVAILABLE));
+        assert!(
+            restarted
+                .recover_for_test(&fixture.drive)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(reads(), baseline + 8);
+        assert_eq!(fixture.gateway.writer_builds.load(Ordering::SeqCst), 0);
+        let waiting = store.get("owner", &id).await.unwrap();
+        assert_eq!(waiting.state, RunState::Reconciling);
+        store
+            .control(
+                "owner",
+                &libraries,
+                &Control {
+                    id: id.clone(),
+                    expected_version: waiting.version,
+                    command: Command::Cancel,
+                },
+                retry_at,
+            )
+            .await
+            .unwrap();
+        assert!(
+            restarted
+                .recover_for_test(&fixture.drive)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(reads(), baseline + 10);
+        assert_eq!(
+            store.get("owner", &id).await.unwrap().state,
+            RunState::Cancelled
+        );
+        assert!(
+            store
+                .effects(&id, None, 0, 2)
+                .await
+                .unwrap()
+                .iter()
+                .all(|e| e.state == EffectState::NotApplied)
+        );
+    })
+    .await
+    .expect("recovery finishes without a write client");
 }

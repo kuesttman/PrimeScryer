@@ -25,6 +25,10 @@ const RETRY_WAIT: TimeDelta = TimeDelta::minutes(10);
 /// from 5B approvals, but those approvals do not carry authority to dispatch.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Binding {
+    /// Last accepted operator command. Sibling checkpoints do not invalidate
+    /// preflight, but even a pause immediately followed by resume does.
+    #[serde(default)]
+    pub control_version: i64,
     pub account_id: String,
     pub credential_revision: i64,
     pub source: InventorySource,
@@ -59,8 +63,24 @@ pub struct Work {
     pub effects: Vec<Effect>,
 }
 
+/// A proof can still require a collision check. Old receipts beyond the
+/// cursor must be inspected, even when they already contain an after image.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ReceiptProgress {
+    #[default]
+    Inspect,
+    Hold(i64),
+    Advance,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Receipt {
+    /// Monotonic within (run, sequence), including retries at the same instant.
+    /// A receipt written by the original dispatcher is attempt zero.
+    #[serde(default)]
+    pub attempt: u64,
+    #[serde(default)]
+    pub progress: ReceiptProgress,
     pub armed_at: DateTime<Utc>,
     pub parent_id: String,
     pub parent_name: String,
@@ -135,6 +155,26 @@ impl Execution {
         }
     }
 
+    // A lost race needs a fresh page. A second refusal on the same snapshot
+    // needs the dispatcher's failure delay, even if the run is still due.
+    fn checkpoint_result(&self, work: &Work, accepted: bool) -> AppResult<bool> {
+        let mut last = self
+            .refused_checkpoint
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if accepted {
+            *last = None;
+        } else if last
+            .as_ref()
+            .is_some_and(|(id, version)| id == &work.id && *version == work.version)
+        {
+            return Err(refused(refusal::EXEC_STATE));
+        } else {
+            *last = Some((work.id.clone(), work.version));
+        }
+        Ok(accepted)
+    }
+
     /// Processes one due page for deterministic dispatcher integration tests.
     #[cfg(feature = "test-support")]
     pub async fn dispatch_page_for_test(
@@ -163,23 +203,98 @@ impl Execution {
             return Ok(Some(std::time::Duration::ZERO));
         }
         if work.effects.is_empty() {
-            self.store.checkpoint(&work, Change::Close(now)).await?;
-        }
-        // A page contains a consecutive suffix of executable effects. With a
-        // successful checkpoint the next effect uses the updated run version.
-        let mut page_authority = None;
-        while !work.effects.is_empty() {
-            if shutdown.is_cancelled() {
-                break;
-            }
-            let immediately_advanced = self
-                .process(app, drive, &mut work, &mut page_authority)
+            let accepted = self
+                .store
+                .checkpoint(&work, None, Change::Close(now))
                 .await?;
-            if !immediately_advanced {
-                break;
+            self.checkpoint_result(&work, accepted)?;
+            return Ok(Some(std::time::Duration::ZERO));
+        }
+
+        let mut page_authority = None;
+        if work.effects.iter().any(|e| e.state.unresolved()) {
+            if let Some(index) = self.recover(drive, &work, shutdown).await? {
+                self.process(app, drive, &mut work, index, &mut page_authority)
+                    .await?;
+            }
+        } else {
+            // Still one effect at a time. Never infer the durable cursor or
+            // the next run version from a completed effect.
+            for index in 0..work.effects.len() {
+                if shutdown.is_cancelled()
+                    || !self
+                        .process(app, drive, &mut work, index, &mut page_authority)
+                        .await?
+                {
+                    break;
+                }
+                work.attempts = 0;
+                work.reason = None;
             }
         }
         Ok(Some(std::time::Duration::ZERO))
+    }
+
+    /// Return the only possible retry, without acquiring a writer.
+    #[cfg(feature = "test-support")]
+    pub async fn recover_for_test(&self, drive: &DriveConnections) -> AppResult<Option<i64>> {
+        let now = drive.intake_now();
+        let Some(work) = self.store.next_dispatch(now).await? else {
+            return Ok(None);
+        };
+        Ok(self
+            .recover(drive, &work, &CancellationToken::new())
+            .await?
+            .map(|index| work.effects[index].sequence))
+    }
+
+    // Recovery is a read barrier, including after a crash immediately after
+    // Resume. Inspect the entire outstanding window before any possible
+    // resend. A later effect can be armed behind a pending gap.
+    async fn recover(
+        &self,
+        drive: &DriveConnections,
+        work: &Work,
+        shutdown: &CancellationToken,
+    ) -> AppResult<Option<usize>> {
+        let mut observations = Vec::new();
+        for (index, effect) in work.effects.iter().enumerate() {
+            if effect.state.unresolved() {
+                if shutdown.is_cancelled() {
+                    return Ok(None);
+                }
+                observations.push((index, reconcile(drive, work, effect).await));
+            }
+        }
+        if work.state == RunState::Queued
+            && !shutdown.is_cancelled()
+            && observations.iter().all(|(index, change)| {
+                let effect = &work.effects[*index];
+                effect.state == EffectState::SentUnproved
+                    && effect.reason.as_deref() == Some(refusal::EXEC_RETRY_READY)
+                    && matches!(
+                        change,
+                        Change::Record {
+                            reason: Some(refusal::EXEC_RETRY_READY),
+                            next: Next::Pause,
+                            ..
+                        }
+                    )
+            })
+        {
+            return Ok(observations.first().map(|(index, _)| *index));
+        }
+        if !observations.is_empty() {
+            let records = observations
+                .into_iter()
+                .map(|(index, change)| (work.effects[index].sequence, change))
+                .collect();
+            let accepted =
+                measure_proof_phase("record_journal", self.store.record_page(work, records))
+                    .await?;
+            self.checkpoint_result(work, accepted)?;
+        }
+        Ok(None)
     }
 
     async fn process(
@@ -187,27 +302,24 @@ impl Execution {
         app: &AppUseCase,
         drive: &DriveConnections,
         work: &mut Work,
+        index: usize,
         page_authority: &mut Option<PageAuthority>,
     ) -> AppResult<bool> {
-        let effect = &work.effects[0];
-        if effect.state.unresolved() && work.state != RunState::Queued {
-            let change = reconcile(drive, work, effect).await;
-            return self.record(work, change).await;
-        }
+        let effect = &work.effects[index];
         let Some(context) = &work.binding.context else {
             return self
-                .record(work, paused(effect, refusal::EXEC_REVIEW_STALE))
+                .record(work, index, paused(effect, refusal::EXEC_REVIEW_STALE))
                 .await;
         };
         if work.binding.restored {
             return self
-                .record(work, paused(effect, refusal::EXEC_RESTORED))
+                .record(work, index, paused(effect, refusal::EXEC_RESTORED))
                 .await;
         }
         if effect.state == EffectState::DriveConfirmed {
             let Some(receipt) = &effect.receipt else {
                 return self
-                    .record(work, paused(effect, refusal::EXEC_EFFECT_UNCERTAIN))
+                    .record(work, index, paused(effect, refusal::EXEC_EFFECT_UNCERTAIN))
                     .await;
             };
             let collision = measure_proof_phase("confirm_name", async {
@@ -235,22 +347,20 @@ impl Execution {
                 receipt: Some(receipt.clone()),
                 next: after_proof(work, collision, drive.intake_now()),
             };
-            return self.record(work, change).await;
+            return self.record(work, index, change).await;
         }
         if matches!(effect.state, EffectState::Pending | EffectState::NotApplied) {
-            if !measure_proof_phase(
+            let accepted = measure_proof_phase(
                 "prepare_journal",
-                self.store.checkpoint(work, Change::Prepare),
+                self.store.checkpoint(work, Some(effect), Change::Prepare),
             )
-            .await?
-            {
+            .await?;
+            if !self.checkpoint_result(work, accepted)? {
                 return Ok(false);
             }
-            work.version += 1;
-            work.state = RunState::Running;
-            work.effects[0].state = EffectState::Prepared;
+            work.effects[index].state = EffectState::Prepared;
         }
-        let effect = &work.effects[0];
+        let effect = &work.effects[index];
         let allow_retry = effect.state == EffectState::SentUnproved;
         let snapshot = &effect.intent.snapshot;
         let now = drive.intake_now();
@@ -435,6 +545,13 @@ impl Execution {
                 return Err(refused(refusal::EXEC_DRIVE_READ));
             }
             let receipt = Receipt {
+                attempt: effect
+                    .receipt
+                    .as_ref()
+                    .map_or(0, |prior| prior.attempt)
+                    .checked_add(1)
+                    .ok_or_else(|| refused(refusal::EXEC_STATE))?,
+                progress: ReceiptProgress::Inspect,
                 armed_at,
                 parent_id: destination.parent.id,
                 parent_name: destination.parent.name,
@@ -445,7 +562,8 @@ impl Execution {
             };
             if !measure_proof_phase(
                 "arm_journal",
-                self.store.checkpoint(work, Change::Arm(receipt.clone())),
+                self.store
+                    .checkpoint(work, Some(effect), Change::Arm(receipt.clone())),
             )
             .await?
             {
@@ -458,9 +576,11 @@ impl Execution {
         }
         .await;
 
+        // Keep a refused Arm outside pre-dispatch failure handling: it must
+        // reload the journal, never record a failure against stale work.
         let (receipt, disposition) = match result {
             Ok(Some(result)) => result,
-            Ok(None) => return Ok(false),
+            Ok(None) => return self.checkpoint_result(work, false),
             Err(error) => {
                 let reason = if error.reason() == Some(drive_refusal::ACCOUNT_NOT_FOUND) {
                     refusal::EXEC_WRITE_GRANT_CHANGED
@@ -471,13 +591,12 @@ impl Execution {
                 };
                 let change =
                     pre_dispatch_failure(effect, reason, work.attempts, drive.intake_now());
-                return self.record(work, change).await;
+                return self.record(work, index, change).await;
             }
         };
-        work.version += 1;
-        work.state = RunState::Reconciling;
-        work.effects[0].state = EffectState::Armed;
-        work.effects[0].receipt = Some(receipt.clone());
+        self.checkpoint_result(work, true)?;
+        work.effects[index].state = EffectState::Armed;
+        work.effects[index].receipt = Some(receipt.clone());
         let change = match disposition {
             DriveMoveDispatch::Expired if !receipt.earlier_uncertain => {
                 paused_as_not_applied(refusal::EXEC_RECEIPT_EXPIRED, receipt)
@@ -490,7 +609,7 @@ impl Execution {
             {
                 paused_as_not_applied(code, receipt)
             }
-            DriveMoveDispatch::Accepted => reconcile(drive, work, &work.effects[0]).await,
+            DriveMoveDispatch::Accepted => reconcile(drive, work, &work.effects[index]).await,
             _ => Change::Record {
                 state: EffectState::SentUnproved,
                 reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
@@ -498,10 +617,10 @@ impl Execution {
                 next: Next::Reconcile(drive.intake_now() + TimeDelta::seconds(5)),
             },
         };
-        self.record(work, change).await
+        self.record(work, index, change).await
     }
 
-    async fn record(&self, work: &mut Work, change: Change) -> AppResult<bool> {
+    async fn record(&self, work: &Work, index: usize, change: Change) -> AppResult<bool> {
         let advance = matches!(
             change,
             Change::Record {
@@ -509,17 +628,13 @@ impl Execution {
                 ..
             }
         );
-        if !measure_proof_phase("record_journal", self.store.checkpoint(work, change)).await?
-            || !advance
-        {
-            return Ok(false);
-        }
-        work.version += 1;
-        work.state = RunState::Running;
-        work.attempts = 0;
-        work.reason = None;
-        work.cursor = work.effects.remove(0).sequence;
-        Ok(true)
+        let accepted = measure_proof_phase(
+            "record_journal",
+            self.store
+                .checkpoint(work, Some(&work.effects[index]), change),
+        )
+        .await?;
+        Ok(self.checkpoint_result(work, accepted)? && advance)
     }
 }
 
@@ -594,7 +709,7 @@ fn paused_as_not_applied(reason: &'static str, receipt: Receipt) -> Change {
     Change::Record {
         state: EffectState::NotApplied,
         reason: Some(reason),
-        receipt: receipt.folder_id.is_some().then_some(receipt),
+        receipt: Some(receipt),
         next: Next::Pause,
     }
 }
@@ -1036,6 +1151,7 @@ mod tests {
                 },
             };
             let receipt = Receipt {
+                attempt: 1, progress: ReceiptProgress::Inspect,
                 armed_at: DateTime::from_timestamp(0, 0).unwrap(), parent_id: "archive".into(),
                 parent_name: "Archive".into(), parent_parent_id: Some("d".into()),
                 earlier_uncertain: false, after: None, folder_id: None,
@@ -1050,7 +1166,7 @@ mod tests {
                 id: "run".into(), owner: "actor".into(), version: 1,
                 state: RunState::Reconciling, reason: None, libraries: vec![],
                 binding: Binding {
-                    account_id: "account".into(), credential_revision: 1,
+                    control_version: 0, account_id: "account".into(), credential_revision: 1,
                     source: context.inventory.source.clone(), context: Some(context.clone()),
                     write_revision: Some(1), start: None, restored: false,
                     principal: None, undo_discard: None,
@@ -1126,6 +1242,7 @@ mod tests {
                 },
             };
             let receipt = Receipt {
+                attempt: 1, progress: ReceiptProgress::Inspect,
                 armed_at: DateTime::from_timestamp(0, 0).unwrap(), parent_id: "archive".into(),
                 parent_name: "Archive".into(), parent_parent_id: Some("d".into()),
                 earlier_uncertain: false, after: None, folder_id: Some("generated".into()),
