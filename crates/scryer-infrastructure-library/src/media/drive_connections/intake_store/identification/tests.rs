@@ -3294,12 +3294,16 @@ async fn execution_review_archives_with_a_cross_drive_publication(harness: &Harn
                     State::Sealed,
                 );
                 let approved = store.copy_page("owner", &run.id, now).await.unwrap();
-                assert_eq!(
-                    (approved.state, approved.effect_count),
-                    (RunState::Approved, 1)
-                );
-                let effects = store.effects(&run.id, None, 0, 2).await.unwrap();
-                assert_eq!(effects[0].intent.snapshot.before.id, "file-2");
+                assert_eq!(approved.state, RunState::Approved);
+                // The archive folders are effects of the same run.
+                let effects = store.effects(&run.id, None, 0, 10).await.unwrap();
+                assert_eq!(effects.len() as i64, approved.effect_count);
+                let files: Vec<_> = effects
+                    .iter()
+                    .filter(|effect| !effect.intent.create_folder)
+                    .map(|effect| effect.intent.snapshot.before.id.as_str())
+                    .collect();
+                assert_eq!(files, ["file-2"]);
             }
             Err(error) => assert_eq!(error.validation_reason(), Some(refusal::EXEC_REVIEW_STALE)),
         }

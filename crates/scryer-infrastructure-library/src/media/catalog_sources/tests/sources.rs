@@ -358,13 +358,20 @@ async fn a_url_in_clear_never_enters_or_leaves_the_store(harness: &Harness) {
 
     // A row that holds a URL in clear, written behind the store, is not read
     // back: the error names the column, never the value.
-    harness
-        .exec(
-            "UPDATE ps_catalog_sources SET url_encrypted = {} WHERE id = 'src-a'",
-            vec![SqlArg::Text(clear.to_owned())],
-        )
-        .await;
+    for statement in [
+        "UPDATE ps_catalog_sources SET url_encrypted = {} WHERE id = 'src-a'",
+        "UPDATE ps_catalog_source_accounts SET url_encrypted = {} WHERE source_id = 'src-a'",
+    ] {
+        harness
+            .exec(statement, vec![SqlArg::Text(clear.to_owned())])
+            .await;
+    }
     let errors = [
+        harness
+            .store
+            .source_accounts(&["src-a".to_owned()])
+            .await
+            .expect_err("unreadable URL"),
         harness
             .store
             .get_source("src-a")
