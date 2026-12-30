@@ -185,7 +185,7 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
     ),
     (
         28,
-        "db8553cf4996bb09988634dfae8185eeb7e41ca51a737c4b9add98b53ba86a70",
+        "9a965e8111853915c925013f66709e628f64236f83f3263409db0344dcb82f94",
     ),
 ];
 

@@ -1202,6 +1202,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "telegramLogin",
         "telegramDiscovery",
         "telegramChannels",
+        "telegramChannelCounts",
     ] {
         assert!(
             query_field_names.contains(&name),
@@ -1209,7 +1210,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        query_field_count, 310,
+        query_field_count, 311,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2681,8 +2682,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Editing a catalog source account adds its own input: 1549->1550.
         // Live transfer usage adds the account status payload.
         // Account checks expose the closed provider status.
-        // Telegram connection, login, discovery, channel and reason.
-        1557,
+        // Telegram connection, login, discovery, channel, channel counts and reason.
+        1558,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2874,7 +2875,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Drive diagnostics add two payloads: 804->806.
     // The execution review adds seven payloads: 806->813.
     // Improvements and their title groups add six objects: 818->824.
-    assert_eq!(kind_count("OBJECT"), 840);
+    // TelegramChannelCounts adds one object.
+    assert!(public_type_names.contains(&"TelegramChannelCounts"));
+    assert_eq!(kind_count("OBJECT"), 841);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

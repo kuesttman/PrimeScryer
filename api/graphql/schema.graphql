@@ -31308,9 +31308,14 @@ type MutationRoot {
 	"""
 	cancelTelegramLogin: Boolean!
 	"""
-	Sign out of Telegram and clear the local session while keeping channels.
+	Revoke the Telegram session or retry a pending revocation. Keeps the channels.
 	"""
-	logoutTelegram: Boolean!
+	logoutTelegram(
+		"""
+		Discard the local session even if Telegram does not confirm logout.
+		"""
+		forget: Boolean! = false
+	): Boolean!
 	"""
 	Refresh the Telegram inventory in the background.
 	"""
@@ -38479,6 +38484,19 @@ type QueryRoot {
 		offset: Int
 	): [TelegramChannel!]!
 	"""
+	Count Telegram channels and groups matching the same literal search as telegramChannels.
+	"""
+	telegramChannelCounts(
+		"""
+		Dialog kind CHANNEL or GROUP.
+		"""
+		kind: String,
+		"""
+		Literal part of a name or handle.
+		"""
+		search: String
+	): TelegramChannelCounts!
+	"""
 	The connected Google accounts, without their credentials.
 	"""
 	driveAccounts: [DriveAccountPayload!]!
@@ -45313,6 +45331,36 @@ type TelegramChannel {
 }
 
 """
+Counts for the current or last connected Telegram account, including absent dialogs.
+"""
+type TelegramChannelCounts {
+	"""
+	All matching channels and groups.
+	"""
+	total: Int!
+	"""
+	Dialogs with suggestion level SUGGESTED.
+	"""
+	suggested: Int!
+	"""
+	Dialogs with suggestion level MAYBE.
+	"""
+	maybe: Int!
+	"""
+	Dialogs with suggestion level NONE.
+	"""
+	none: Int!
+	"""
+	Dialogs enabled by the operator.
+	"""
+	enabled: Int!
+	"""
+	Dialogs no longer present in the account.
+	"""
+	absent: Int!
+}
+
+"""
 The instance Telegram connection without its credentials.
 """
 type TelegramConnection {
@@ -45324,6 +45372,10 @@ type TelegramConnection {
 	Whether a session is stored for use on demand.
 	"""
 	connected: Boolean!
+	"""
+	Whether the session is retained only to retry revocation.
+	"""
+	revocationPending: Boolean!
 	"""
 	Public account username without the at sign, when available.
 	"""

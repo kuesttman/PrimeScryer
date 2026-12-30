@@ -4,6 +4,7 @@ use crate::encryption::EncryptionKey;
 use crate::media::catalog_sources::tests::Harness;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_application::LibraryRepository;
 use scryer_application::drive_connections::SecretText;
 use scryer_application::telegram::*;
 use std::sync::{
@@ -36,6 +37,14 @@ struct Script {
     shorter: AtomicBool,
     restored: AtomicBool,
     unconfirmed: AtomicBool,
+    other_account: AtomicBool,
+    panic_login: AtomicBool,
+    panic_page: AtomicBool,
+    entered_page: Notify,
+    peer_after_failure: AtomicBool,
+    truncated: AtomicBool,
+    count_error: std::sync::Mutex<Option<&'static str>>,
+    sample_error: std::sync::Mutex<Option<&'static str>>,
 }
 
 struct Fake(Arc<Script>, i64, bool);
@@ -55,20 +64,26 @@ impl Gateway for Factory {
 #[async_trait]
 impl Client for Fake {
     async fn login(&mut self, step: Step, _: &CancellationToken) -> Remote<Challenge> {
+        assert!(!self.0.panic_login.load(Ordering::SeqCst));
+        let id = if self.0.other_account.load(Ordering::SeqCst) {
+            18
+        } else {
+            17
+        };
         Ok(match step {
             Step::Qr => Challenge::Qr(SecretText::new("fixture-url"), 2_000_000_000),
             Step::Advance => {
                 self.0.scan.notified().await;
-                Challenge::Authorized
+                Challenge::Authorized(id)
             }
             Step::Phone(_) => Challenge::Code,
             Step::Code(_) => Challenge::Password,
-            Step::Password(value) if value.expose() == "correct" => Challenge::Authorized,
+            Step::Password(value) if value.expose() == "correct" => Challenge::Authorized(id),
             Step::Password(_) => return Err(Failure::new(refusal::INVALID_PASSWORD)),
         })
     }
 
-    fn session(&self) -> Remote<SecretText> {
+    fn session(&mut self) -> Remote<SecretText> {
         Ok(SecretText::new("fixture-session"))
     }
 
@@ -83,27 +98,41 @@ impl Client for Fake {
         Ok(Some("fixture".into()))
     }
 
-    async fn page(&mut self, _: &CancellationToken) -> Remote<Page> {
+    async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page> {
+        if self.0.panic_page.load(Ordering::SeqCst) {
+            self.0.entered_page.notify_one();
+            cancel.cancelled().await;
+            panic!("synthetic failure during discovery cancellation");
+        }
         if self.1 == 1 && !self.2 {
             self.2 = true;
             return Err(Failure::flood(60));
         }
         self.1 += 1;
+        let peer = |id| Peer {
+            id,
+            name: format!("Filmes 1080p dublado {id}"),
+            username: None,
+            description: None,
+            kind: suggest::ChannelKind::Channel,
+            restricted: false,
+            last_message_at: None,
+        };
+        let mut channels = vec![peer(self.1)];
+        if self.0.peer_after_failure.load(Ordering::SeqCst) {
+            channels.push(peer(2));
+        }
         Ok(Page {
+            truncated: self.0.truncated.load(Ordering::SeqCst),
             more: self.1 < 3 && !self.0.shorter.load(Ordering::SeqCst),
-            channels: vec![Peer {
-                id: self.1,
-                name: format!("Filmes 1080p dublado {}", self.1),
-                username: None,
-                description: None,
-                kind: suggest::ChannelKind::Channel,
-                restricted: false,
-                last_message_at: None,
-            }],
+            channels,
         })
     }
 
     async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {
+        if let Some(code) = self.0.count_error.lock().unwrap().take() {
+            return Err(Failure::new(code));
+        }
         Ok(Counts {
             videos: if id == 3 { 0 } else { 20 },
             documents: 0,
@@ -112,9 +141,30 @@ impl Client for Fake {
     }
 
     async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<String>> {
+        if let Some(code) = self.0.sample_error.lock().unwrap().take() {
+            return Err(Failure::new(code));
+        }
         assert_ne!(id, 3, "a known empty dialog must not be sampled");
         Ok(vec!["Example.2024.1080p.mkv".into()])
     }
+}
+
+async fn login_and_wait(app: &Arc<TelegramService>, script: &Script) {
+    app.begin("owner", Some(SecretText::new("fixture-phone")))
+        .await
+        .unwrap();
+    app.submit("owner", Step::Code(SecretText::new("fixture-code")))
+        .await
+        .unwrap();
+    assert!(script.shorter.load(Ordering::SeqCst));
+    app.submit("owner", Step::Password(SecretText::new("correct")))
+        .await
+        .unwrap();
+    let mut progress = app.observe();
+    progress
+        .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
+        .await
+        .unwrap();
 }
 
 async fn scenario(h: &Harness) {
@@ -287,12 +337,64 @@ async fn scenario(h: &Harness) {
         3
     );
     script.shorter.store(true, Ordering::SeqCst);
+    let deadline = progress.borrow().wait_until.unwrap();
+    let app = build();
+    let mut progress = app.observe();
+    app.refresh().await.unwrap();
+    assert_eq!(progress.borrow().wait_until, Some(deadline));
+    assert_eq!(progress.borrow().pages, 0);
+    app.cancel_discovery().await.unwrap();
+    script.truncated.store(true, Ordering::SeqCst);
     app.refresh().await.unwrap();
     // A manual refresh must still respect the previous flood deadline.
     assert!(progress.borrow().wait_until.is_some());
     clock
         .0
         .send_modify(|at| *at += chrono::Duration::seconds(60));
+    progress
+        .wait_for(|p| !p.running && p.error == Some(refusal::TRUNCATED))
+        .await
+        .unwrap();
+    assert!(
+        app.list(Filter::default())
+            .await
+            .unwrap()
+            .iter()
+            .all(|c| c.present)
+    );
+    script.truncated.store(false, Ordering::SeqCst);
+    for code in [refusal::INVALID_SESSION, refusal::UNAVAILABLE] {
+        *script.count_error.lock().unwrap() = Some(code);
+        app.refresh().await.unwrap();
+        progress
+            .wait_for(|p| !p.running && p.error == Some(code))
+            .await
+            .unwrap();
+        assert!(
+            app.list(Filter::default())
+                .await
+                .unwrap()
+                .iter()
+                .all(|c| c.present)
+        );
+    }
+    script.peer_after_failure.store(true, Ordering::SeqCst);
+    for code in [refusal::TIMEOUT, refusal::INVALID_RESPONSE] {
+        *script.count_error.lock().unwrap() = Some(code);
+        *script.sample_error.lock().unwrap() = Some(code);
+        app.refresh().await.unwrap();
+        progress
+            .wait_for(|p| !p.running && p.pages == 1)
+            .await
+            .unwrap();
+        assert_eq!(progress.borrow().error, None);
+        let rows = app.list(Filter::default()).await.unwrap();
+        assert_eq!((rows[0].videos, rows[0].documents), (None, None));
+        assert_eq!(progress.borrow().processed, 2);
+        assert!(rows[1].present && rows[1].videos == Some(20));
+    }
+    script.peer_after_failure.store(false, Ordering::SeqCst);
+    app.refresh().await.unwrap();
     progress
         .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
         .await
@@ -301,9 +403,28 @@ async fn scenario(h: &Harness) {
     assert!(rows[0].enabled && rows[0].present && !rows[1].present);
     assert_eq!(rows[0].library_id.as_deref(), Some("movie_default_library"));
     assert_eq!(app.enable_suggested(vec![2]).await.unwrap(), 0);
+    let counts = app
+        .counts(Some("CHANNEL".into()), Some("@FILMES".into()))
+        .await
+        .unwrap();
+    assert_eq!(
+        (counts.total, counts.suggested, counts.maybe, counts.none),
+        (3, 2, 1, 0)
+    );
+    assert_eq!((counts.enabled, counts.absent), (1, 2));
+    for search in ["%", "_", "!"] {
+        assert_eq!(
+            app.counts(None, Some(search.into())).await.unwrap().total,
+            0
+        );
+    }
+    assert_eq!(
+        app.counts(Some("GROUP".into()), None).await.unwrap().total,
+        0
+    );
     app.enable(1, false).await.unwrap();
     app.destination(1, None).await.unwrap();
-    app.logout().await.unwrap();
+    app.logout(false).await.unwrap();
     assert!(!app.connection().await.unwrap().connected);
     app.begin("owner", Some(SecretText::new("fixture-phone")))
         .await
@@ -324,6 +445,89 @@ async fn scenario(h: &Harness) {
         .wait_for(|p| !p.running && p.pages == 1 && p.error.is_none())
         .await
         .unwrap();
+    app.enable(1, true).await.unwrap();
+    app.destination(1, Some("movie_default_library".into()))
+        .await
+        .unwrap();
+    for alternate in [false, true, false] {
+        app.logout(false).await.unwrap();
+        script.other_account.store(alternate, Ordering::SeqCst);
+        login_and_wait(&app, &script).await;
+        let rows = app.list(Filter::default()).await.unwrap();
+        if alternate {
+            assert_eq!(rows.len(), 1);
+            assert!(!rows[0].enabled && rows[0].library_id.is_none());
+            assert_eq!(app.counts(None, None).await.unwrap().total, 1);
+            assert!(
+                app.destination(2, Some("movie_default_library".into()))
+                    .await
+                    .is_err()
+            );
+            assert_eq!(
+                h.count(
+                    "SELECT COUNT(*) AS n FROM ps_telegram_channels
+                WHERE account_id = 17 AND present = 0 AND enabled = 0",
+                    &[]
+                )
+                .await,
+                3
+            );
+        } else {
+            assert_eq!(rows.len(), 3);
+            assert_eq!(rows[0].library_id.as_deref(), Some("movie_default_library"));
+            assert!(rows[0].enabled);
+        }
+    }
+    app.enable(1, false).await.unwrap();
+    let libraries = crate::media::libraries::store::LibraryStore::new(h.datastore.clone());
+    let mut library = libraries
+        .get_by_id("movie_default_library")
+        .await
+        .unwrap()
+        .unwrap();
+    library.id = "telegram-target".into();
+    library.name = "Telegram target".into();
+    library.slug = "telegram-target".into();
+    library.is_default = false;
+    library.roots.clear();
+    libraries.create(library, Vec::new()).await.unwrap();
+    app.destination(1, Some("telegram-target".into()))
+        .await
+        .unwrap();
+    app.destination(2, Some("movie_default_library".into()))
+        .await
+        .unwrap();
+    assert!(libraries.delete_library("telegram-target").await.unwrap());
+    let rows = app.list(Filter::default()).await.unwrap();
+    assert!(rows[0].library_id.is_none());
+    assert_eq!(rows[1].library_id.as_deref(), Some("movie_default_library"));
+    assert!(
+        app.destination(1, Some("telegram-target".into()))
+            .await
+            .is_err()
+    );
+
+    script.panic_page.store(true, Ordering::SeqCst);
+    app.refresh().await.unwrap();
+    script.entered_page.notified().await;
+    assert_eq!(
+        app.cancel_discovery()
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::UNAVAILABLE)
+    );
+    assert!(!progress.borrow().running);
+    assert_eq!(progress.borrow().error, Some(refusal::UNAVAILABLE));
+    script.panic_page.store(false, Ordering::SeqCst);
+    app.logout(false).await.unwrap();
+    script.panic_login.store(true, Ordering::SeqCst);
+    progress.mark_unchanged();
+    assert!(app.begin("owner", None).await.is_err());
+    progress.changed().await.unwrap();
+    assert_eq!(progress.borrow().error, Some(refusal::UNAVAILABLE));
+    script.panic_login.store(false, Ordering::SeqCst);
+    login_and_wait(&app, &script).await;
     // Include departed dialogs in the cap. A rejected page must not update
     // even the existing rows that appeared before its first new ID.
     let store = super::Store::new(h.datastore.clone());
@@ -332,8 +536,8 @@ async fn scenario(h: &Harness) {
         "WITH RECURSIVE ids(n) AS (
             SELECT 4 UNION ALL SELECT n + 1 FROM ids WHERE n < 10000
          ) INSERT INTO ps_telegram_channels
-           (id, kind, name, sort_name, level, content, reasons, generation, seen_at)
-         SELECT n, 'GROUP', 'Test', 'test', 'NONE', 'MIXED', '[]', 'seed', {} FROM ids",
+           (account_id, id, kind, name, sort_name, level, content, reasons, generation, seen_at)
+         SELECT 17, n, 'GROUP', 'Test', 'test', 'NONE', 'MIXED', '[]', 'seed', {} FROM ids",
         vec![crate::queries::sql_runtime::SqlArg::Timestamp(clock.now())],
     )
     .await;
@@ -355,7 +559,7 @@ async fn scenario(h: &Harness) {
     );
     script.unconfirmed.store(true, Ordering::SeqCst);
     assert_eq!(
-        app.logout().await.unwrap_err().validation_reason(),
+        app.logout(false).await.unwrap_err().validation_reason(),
         Some(refusal::LOGOUT_UNCONFIRMED)
     );
     assert!(!app.connection().await.unwrap().connected);
@@ -368,6 +572,55 @@ async fn scenario(h: &Harness) {
         .unwrap();
     assert_eq!(rows.len(), 3);
     assert!(!rows[0].enabled && rows[0].library_id.is_none());
+    let app = build();
+    assert!(app.connection().await.unwrap().revocation_pending);
+    assert!(app.refresh().await.is_err());
+    assert!(app.begin("owner", None).await.is_err());
+    assert!(
+        app.configure(42, SecretText::new("b".repeat(32)))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        h.count(
+            "SELECT COUNT(*) AS n FROM ps_telegram_account WHERE session_encrypted IS NOT NULL",
+            &[]
+        )
+        .await,
+        1
+    );
+    script.unconfirmed.store(false, Ordering::SeqCst);
+    script.restored.store(false, Ordering::SeqCst);
+    app.logout(false).await.unwrap();
+    assert!(script.restored.load(Ordering::SeqCst));
+    assert!(!app.connection().await.unwrap().revocation_pending);
+
+    app.begin("owner", None).await.unwrap();
+    script.unconfirmed.store(true, Ordering::SeqCst);
+    // Pause this caller until another operation has overwritten progress.
+    let cancellation = app.cancel_login("owner");
+    tokio::pin!(cancellation);
+    tokio::select! {
+        biased;
+        _ = &mut cancellation => panic!("login has not processed the cancellation yet"),
+        _ = std::future::ready(()) => {}
+    }
+    let mut latest = app.observe();
+    latest
+        .wait_for(|p| p.error == Some(refusal::LOGOUT_UNCONFIRMED))
+        .await
+        .unwrap();
+    assert!(app.connection().await.unwrap().revocation_pending);
+    app.logout(true).await.unwrap();
+    script.unconfirmed.store(false, Ordering::SeqCst);
+    app.begin("owner", None).await.unwrap();
+    app.cancel_login("owner").await.unwrap();
+    assert_eq!(latest.borrow().error, Some(refusal::CANCELLED));
+    assert_eq!(
+        cancellation.await.unwrap_err().validation_reason(),
+        Some(refusal::LOGOUT_UNCONFIRMED)
+    );
+    assert!(!app.connection().await.unwrap().revocation_pending);
     assert_eq!(
         h.count(
             "SELECT COUNT(*) AS n FROM ps_telegram_account WHERE session_encrypted IS NOT NULL",
@@ -388,12 +641,14 @@ async fn telegram_sqlite() {
 }
 
 #[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
 async fn telegram_postgres() {
     tokio::time::timeout(std::time::Duration::from_secs(90), async {
-        if let Some(h) = Harness::postgres_with_catalog("telegram").await {
-            scenario(&h).await;
-            h.finish().await;
-        }
+        let h = Harness::postgres_with_catalog("telegram")
+            .await
+            .expect("SCRYER_TEST_POSTGRES_URL is required");
+        scenario(&h).await;
+        h.finish().await;
     })
     .await
     .unwrap();
