@@ -56,9 +56,8 @@ async fn control_execution(
     command: Command,
 ) -> GqlResult<IntakeExecutionPayload> {
     let (drive, actor) = intake(ctx).await?;
-    drive
-        .intake_execution()
-        .map_err(to_gql_error)?
+    let service = drive.intake_execution().map_err(to_gql_error)?;
+    let run = service
         .control(
             &app_from_ctx(ctx)?,
             &actor,
@@ -69,7 +68,9 @@ async fn control_execution(
             },
         )
         .await
-        .map(Into::into)
+        .map_err(to_gql_error)?;
+    IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
+        .await
         .map_err(to_gql_error)
 }
 
@@ -483,9 +484,8 @@ impl DriveConnectionMutations {
         request_id: String,
     ) -> GqlResult<IntakeExecutionPreviewPayload> {
         let (drive, actor) = intake(ctx).await?;
-        drive
-            .intake_execution_review()
-            .map_err(to_gql_error)?
+        let service = drive.intake_execution_review().map_err(to_gql_error)?;
+        let review = service
             .start(
                 &app_from_ctx(ctx)?,
                 &actor,
@@ -498,7 +498,9 @@ impl DriveConnectionMutations {
                 },
             )
             .await
-            .map(Into::into)
+            .map_err(to_gql_error)?;
+        IntakeExecutionPreviewPayload::for_review(service, review, ctx.look_ahead())
+            .await
             .map_err(to_gql_error)
     }
 
@@ -526,9 +528,8 @@ impl DriveConnectionMutations {
                 )));
             }
         };
-        drive
-            .intake_execution_review()
-            .map_err(to_gql_error)?
+        let service = drive.intake_execution_review().map_err(to_gql_error)?;
+        let review = service
             .select(
                 &app_from_ctx(ctx)?,
                 &actor,
@@ -538,7 +539,9 @@ impl DriveConnectionMutations {
                 selected,
             )
             .await
-            .map(Into::into)
+            .map_err(to_gql_error)?;
+        IntakeExecutionPreviewPayload::for_review(service, review, ctx.look_ahead())
+            .await
             .map_err(to_gql_error)
     }
 
@@ -553,9 +556,8 @@ impl DriveConnectionMutations {
         #[graphql(desc = "The caller's idempotency key for this approval.")] request_id: String,
     ) -> GqlResult<IntakeExecutionPayload> {
         let (drive, actor) = intake(ctx).await?;
-        drive
-            .intake_execution()
-            .map_err(to_gql_error)?
+        let service = drive.intake_execution().map_err(to_gql_error)?;
+        let run = service
             .approve(
                 &app_from_ctx(ctx)?,
                 &actor,
@@ -568,7 +570,9 @@ impl DriveConnectionMutations {
                 },
             )
             .await
-            .map(Into::into)
+            .map_err(to_gql_error)?;
+        IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
+            .await
             .map_err(to_gql_error)
     }
 
@@ -640,9 +644,8 @@ impl DriveConnectionMutations {
         #[graphql(desc = "The caller's idempotency key for this undo.")] request_id: String,
     ) -> GqlResult<IntakeExecutionPayload> {
         let (drive, actor) = intake(ctx).await?;
-        drive
-            .intake_execution()
-            .map_err(to_gql_error)?
+        let service = drive.intake_execution().map_err(to_gql_error)?;
+        let run = service
             .confirm_undo(
                 &app_from_ctx(ctx)?,
                 &actor,
@@ -656,7 +659,9 @@ impl DriveConnectionMutations {
                 },
             )
             .await
-            .map(Into::into)
+            .map_err(to_gql_error)?;
+        IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
+            .await
             .map_err(to_gql_error)
     }
 

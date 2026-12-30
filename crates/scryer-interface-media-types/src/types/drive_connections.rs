@@ -12,7 +12,7 @@ use scryer_application::drive_connections::{
 };
 use scryer_application::intake::{
     InventoryList,
-    archive_scope::{DiscardPath, LibraryDriveBinding},
+    archive_scope::{DiscardPath, LibraryDriveBinding, LibraryDriveBindingSummary},
 };
 
 use super::Long;
@@ -70,6 +70,8 @@ pub struct IntakeLibraryDriveBindingPayload {
     pub state: IntakeLibraryDriveBindingState,
     /// The version to pass back when saving, or zero for a missing binding.
     pub version: Long,
+    /// Number of sampled files found in the current proof, or null if no files were checked.
+    pub matched_sample_count: Option<Long>,
 }
 
 impl From<LibraryDriveBinding> for IntakeLibraryDriveBindingPayload {
@@ -95,6 +97,7 @@ impl From<LibraryDriveBinding> for IntakeLibraryDriveBindingPayload {
             folder_id: binding.folder_id.map(ID),
             state,
             version: Long(binding.version),
+            matched_sample_count: binding.matched_sample_count.map(Long),
         }
     }
 }
@@ -106,13 +109,41 @@ pub struct IntakeLibraryDriveBindingsPayload {
     pub items: Vec<IntakeLibraryDriveBindingPayload>,
     /// The cursor for the next page, if there is one.
     pub next_cursor: Option<String>,
+    /// Readiness for all library roots on this drive, independent of pagination.
+    pub summary: Option<IntakeLibraryDriveBindingSummaryPayload>,
 }
 
-impl From<InventoryList<LibraryDriveBinding>> for IntakeLibraryDriveBindingsPayload {
-    fn from(page: InventoryList<LibraryDriveBinding>) -> Self {
+impl IntakeLibraryDriveBindingsPayload {
+    /// Maps the requested binding page and drive-wide readiness to GraphQL.
+    pub fn from_page(
+        page: InventoryList<LibraryDriveBinding>,
+        summary: Option<LibraryDriveBindingSummary>,
+    ) -> Self {
         Self {
             items: page.items.into_iter().map(Into::into).collect(),
             next_cursor: page.next_cursor,
+            summary: summary.map(Into::into),
+        }
+    }
+}
+
+/// Binding readiness for all library roots on a connected drive.
+#[derive(SimpleObject)]
+pub struct IntakeLibraryDriveBindingSummaryPayload {
+    /// The number of library roots.
+    total: Long,
+    /// The number of roots with current binding evidence.
+    ready: Long,
+    /// The number of roots that still need a binding or a new proof.
+    pending: Long,
+}
+
+impl From<LibraryDriveBindingSummary> for IntakeLibraryDriveBindingSummaryPayload {
+    fn from(summary: LibraryDriveBindingSummary) -> Self {
+        Self {
+            total: Long(summary.total),
+            ready: Long(summary.ready),
+            pending: Long(summary.pending),
         }
     }
 }

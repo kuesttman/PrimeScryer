@@ -1,4 +1,4 @@
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
+use async_graphql::{Enum, ID, InputObject, Lookahead, SimpleObject};
 use scryer_application::intake::InventoryList;
 use scryer_application::intake::identification::{
     ExistingPair, IntakeKind, PlanDecision, PlanDestination, PlanGroup, PlanState, PlanStatus,
@@ -338,7 +338,9 @@ impl From<InventoryList<PlannedItem>> for IntakePlanItemsPayload {
     }
 }
 
-use scryer_application::intake::execution_review::{Action, Group, Item, Review, Segment, State};
+use scryer_application::intake::execution_review::{
+    Action, ExecutionReview, Group, Item, Review, Segment, SelectionTotals, State,
+};
 
 /// Proposed action for one file in an execution review.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
@@ -387,6 +389,8 @@ pub struct IntakeExecutionPreviewPayload {
     reason: Option<String>,
     /// When the review expires, as an RFC 3339 instant.
     expires_at: String,
+    /// Selected archival files and their size for this selection version, when available.
+    selection_totals: Option<IntakeExecutionSelectionTotalsPayload>,
 }
 
 impl From<Review> for IntakeExecutionPreviewPayload {
@@ -400,7 +404,47 @@ impl From<Review> for IntakeExecutionPreviewPayload {
             state: review.state.into(),
             reason: review.reason,
             expires_at: review.expires_at.to_rfc3339(),
+            selection_totals: None,
         }
+    }
+}
+
+/// Totals over all eligible groups selected for archival in a review.
+#[derive(SimpleObject)]
+pub struct IntakeExecutionSelectionTotalsPayload {
+    /// The number of selected files that can be archived.
+    file_count: Long,
+    /// The sum of recorded file sizes in bytes, or null if a size is unavailable.
+    total_bytes: Option<Long>,
+}
+
+impl From<SelectionTotals> for IntakeExecutionSelectionTotalsPayload {
+    fn from(totals: SelectionTotals) -> Self {
+        Self {
+            file_count: Long(totals.file_count),
+            total_bytes: totals.total_bytes.map(Long),
+        }
+    }
+}
+
+impl IntakeExecutionPreviewPayload {
+    /// Resolves selection totals only when selected on an authorized review.
+    pub async fn for_review(
+        service: &ExecutionReview,
+        review: Review,
+        fields: Lookahead<'_>,
+    ) -> scryer_application::AppResult<Self> {
+        let totals = fields.field("selectionTotals");
+        let selected = if totals.exists() {
+            service
+                .selection_totals(&review, totals.field("totalBytes").exists())
+                .await?
+        } else {
+            None
+        };
+        let mut payload = Self::from(review);
+        payload.selection_totals = selected.map(Into::into);
+        Ok(payload)
     }
 }
 

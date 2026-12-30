@@ -102,6 +102,7 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
             panic!("expected a folder proof")
         };
         assert_eq!(proved.sparse_count, None);
+        assert_eq!(proved.matched_sample_count, Some(2));
         for count in [0, 1] {
             let LibraryDriveProof::Folder(protected) =
                 prove_binding(&drive, "drive", Some("library"), &samples[..count])
@@ -111,6 +112,7 @@ async fn archive_binding_requires_catalog_matches_and_rejects_false_absence() {
                 panic!("expected a folder proof")
             };
             assert_eq!(protected.sparse_count, Some(count as i64));
+            assert_eq!(protected.matched_sample_count, None);
             assert_eq!(protected.ancestry, proved.ancestry);
         }
         for (folder, sample, reason) in [

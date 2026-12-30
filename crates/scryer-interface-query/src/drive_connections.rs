@@ -347,16 +347,19 @@ impl DriveConnectionQueries {
         #[graphql(desc = "The maximum number of library roots to return.")] first: Option<i32>,
     ) -> GqlResult<IntakeLibraryDriveBindingsPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
-        app_from_ctx(ctx)?
+        let fields = ctx.look_ahead();
+        let (page, summary) = app_from_ctx(ctx)?
             .intake_library_drive_bindings(
                 &actor,
                 &drive_id,
                 after.as_deref(),
                 u32::try_from(first.unwrap_or(50)).unwrap_or(0),
+                fields.field("items").exists() || fields.field("nextCursor").exists(),
+                fields.field("summary").exists(),
             )
             .await
-            .map(Into::into)
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        Ok(IntakeLibraryDriveBindingsPayload::from_page(page, summary))
     }
 
     /// State of the caller's execution review.
@@ -367,12 +370,13 @@ impl DriveConnectionQueries {
     ) -> GqlResult<IntakeExecutionPreviewPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
-        app.drive_connections()
+        let service = app
+            .drive_connections()
             .and_then(|drive| drive.intake_execution_review())
-            .map_err(to_gql_error)?
-            .get(&app, &actor, &id)
+            .map_err(to_gql_error)?;
+        let review = service.get(&app, &actor, &id).await.map_err(to_gql_error)?;
+        IntakeExecutionPreviewPayload::for_review(service, review, ctx.look_ahead())
             .await
-            .map(Into::into)
             .map_err(to_gql_error)
     }
 
@@ -455,12 +459,13 @@ impl DriveConnectionQueries {
     ) -> GqlResult<IntakeExecutionPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
-        app.drive_connections()
+        let service = app
+            .drive_connections()
             .and_then(|drive| drive.intake_execution())
-            .map_err(to_gql_error)?
-            .get(&app, &actor, &id)
+            .map_err(to_gql_error)?;
+        let run = service.get(&app, &actor, &id).await.map_err(to_gql_error)?;
+        IntakeExecutionPayload::for_run(service, run, ctx.look_ahead())
             .await
-            .map(Into::into)
             .map_err(to_gql_error)
     }
 
@@ -473,9 +478,11 @@ impl DriveConnectionQueries {
     ) -> GqlResult<IntakeExecutionHistoryPayload> {
         let actor = require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let app = app_from_ctx(ctx)?;
-        app.drive_connections()
+        let service = app
+            .drive_connections()
             .and_then(|drive| drive.intake_execution())
-            .map_err(to_gql_error)?
+            .map_err(to_gql_error)?;
+        let page = service
             .history(
                 &app,
                 &actor,
@@ -483,7 +490,9 @@ impl DriveConnectionQueries {
                 u32::try_from(first).unwrap_or(0),
             )
             .await
-            .map(Into::into)
+            .map_err(to_gql_error)?;
+        IntakeExecutionHistoryPayload::for_page(service, page, ctx.look_ahead())
+            .await
             .map_err(to_gql_error)
     }
 

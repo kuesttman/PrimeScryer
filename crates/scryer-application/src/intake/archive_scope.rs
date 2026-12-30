@@ -67,6 +67,19 @@ pub struct LibraryDriveBinding {
     pub version: i64,
     pub verified: bool,
     pub sparse_count: Option<i64>,
+    /// Number of sample files found during the current proof, when files were checked.
+    pub matched_sample_count: Option<i64>,
+}
+
+/// Counts of library roots for one connected drive, across all pages.
+#[derive(Debug)]
+pub struct LibraryDriveBindingSummary {
+    /// Number of library roots to account for.
+    pub total: i64,
+    /// Number of roots with current binding evidence.
+    pub ready: i64,
+    /// Number of roots without current binding evidence.
+    pub pending: i64,
 }
 
 #[derive(Clone, Debug)]
@@ -145,6 +158,8 @@ pub struct ProvenFolder {
     pub id: String,
     pub ancestry: String,
     pub sparse_count: Option<i64>,
+    /// Number of sampled files found under this folder, when checked.
+    pub matched_sample_count: Option<i64>,
 }
 
 #[derive(Clone, Debug)]
@@ -164,6 +179,8 @@ pub trait ArchiveRepository: Send + Sync {
         after: &str,
         first: u32,
     ) -> AppResult<Vec<LibraryDriveBinding>>;
+    /// Counts current bindings for the drive without reading root pages.
+    async fn binding_summary(&self, drive: &ArchiveDrive) -> AppResult<LibraryDriveBindingSummary>;
     async fn library_drive_binding(
         &self,
         drive: &ArchiveDrive,
@@ -193,13 +210,19 @@ pub trait ArchiveRepository: Send + Sync {
 }
 
 impl AppUseCase {
+    /// Lists roots and optionally counts readiness for the entire drive.
     pub async fn intake_library_drive_bindings(
         &self,
         actor: &User,
         drive_id: &str,
         after: Option<&str>,
         first: u32,
-    ) -> AppResult<InventoryList<LibraryDriveBinding>> {
+        with_page: bool,
+        with_summary: bool,
+    ) -> AppResult<(
+        InventoryList<LibraryDriveBinding>,
+        Option<LibraryDriveBindingSummary>,
+    )> {
         self.require_app_permission(actor, AppPermission::ManageSystemSettings)
             .await?;
         check_first(first)?;
@@ -208,13 +231,22 @@ impl AppUseCase {
         }
         let store = &self.drive_connections()?.intake_execution_review()?.store;
         let drive = store.archive_drive(drive_id).await?;
-        let mut items = store
-            .binding_page(&drive, after.unwrap_or_default(), first + 1)
-            .await?;
+        let mut items = if with_page {
+            store
+                .binding_page(&drive, after.unwrap_or_default(), first + 1)
+                .await?
+        } else {
+            Vec::new()
+        };
+        let summary = if with_summary {
+            Some(store.binding_summary(&drive).await?)
+        } else {
+            None
+        };
         let more = items.len() > first as usize;
         items.truncate(first as usize);
         let next_cursor = items.last().filter(|_| more).map(|row| row.root_id.clone());
-        Ok(InventoryList { items, next_cursor })
+        Ok((InventoryList { items, next_cursor }, summary))
     }
 
     pub async fn set_intake_library_drive_binding(
@@ -286,6 +318,7 @@ pub(super) async fn prove_binding(
             id: id.to_owned(),
             ancestry: folder_ancestry(chain),
             sparse_count: Some(sample.len() as i64),
+            matched_sample_count: None,
         }));
     }
     let minimum = if folder.is_some() {
@@ -335,6 +368,7 @@ pub(super) async fn prove_binding(
                 id: id.to_owned(),
                 ancestry: folder_ancestry(&chain),
                 sparse_count: None,
+                matched_sample_count: Some(matched as i64),
             }),
             None => match sample {
                 [] => LibraryDriveProof::EmptyOutsideDrive,

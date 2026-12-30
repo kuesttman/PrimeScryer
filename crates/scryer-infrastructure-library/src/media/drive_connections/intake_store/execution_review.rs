@@ -117,6 +117,32 @@ fn placeholders(len: usize) -> String {
     vec!["{}"; len].join(", ")
 }
 
+pub(super) fn selection_totals_sql(postgres: bool, with_bytes: bool) -> String {
+    let bytes = if with_bytes {
+        let size = if postgres {
+            "CAST(CAST(i.snapshot AS JSONB) -> 'before' ->> 'size' AS BIGINT)"
+        } else {
+            "CAST(json_extract(i.snapshot, '$.before.size') AS BIGINT)"
+        };
+        format!(
+            "CASE WHEN COUNT(i.review_id) = COUNT({size})
+            THEN CAST(COALESCE(SUM({size}), 0) AS BIGINT) END"
+        )
+    } else {
+        "CAST(NULL AS BIGINT)".into()
+    };
+    format!(
+        "SELECT COUNT(i.review_id) AS file_count, {bytes} AS total_bytes
+        FROM ps_intake_exec_reviews r
+        LEFT JOIN ps_intake_exec_groups g ON g.review_id = r.id
+            AND g.blocked = 0 AND g.has_action = 1 AND g.selected = 1
+        LEFT JOIN ps_intake_exec_items i ON i.review_id = g.review_id AND i.group_id = g.group_id
+            AND i.action = 'ARCHIVE_IDENTICAL' AND i.reason_code IS NULL
+        WHERE r.id = {{}} AND r.selection_version = {{}} AND r.state IN ('READY', 'SEALED')
+        GROUP BY r.id"
+    )
+}
+
 #[async_trait]
 impl ReviewRepository for IntakeStore {
     async fn start(&self, request: Request, now: DateTime<Utc>) -> AppResult<Review> {
@@ -495,6 +521,31 @@ impl ReviewRepository for IntakeStore {
             })
         })
         .collect()
+    }
+
+    async fn selection_totals(
+        &self,
+        id: &str,
+        version: i64,
+        with_bytes: bool,
+    ) -> AppResult<Option<SelectionTotals>> {
+        let sql = selection_totals_sql(
+            matches!(self.datastore, StoreDatastore::Postgres { .. }),
+            with_bytes,
+        );
+        let row = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &sql,
+            &[text(id), SqlArg::I64(version)],
+        )
+        .await?;
+        row.map(|row| {
+            Ok(SelectionTotals {
+                file_count: row.i64("file_count")?,
+                total_bytes: row.opt_i64("total_bytes")?,
+            })
+        })
+        .transpose()
     }
 
     async fn counts(&self, id: &str) -> AppResult<Vec<(Action, i64)>> {
