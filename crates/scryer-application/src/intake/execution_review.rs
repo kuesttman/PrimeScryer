@@ -6,9 +6,12 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use futures_util::{StreamExt, stream};
 use scryer_disk::stored_paths::stored_path_to_path_buf;
 use scryer_domain::User;
-use scryer_google_drive::{DriveItem, DriveItemKind, FolderPage};
+use scryer_google_drive::{
+    DriveItem, DriveItemKind, FolderPage, MAX_CONCURRENT_READS_PER_ACCOUNT, ProofReads,
+};
 use serde::{Deserialize, Serialize};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -1484,6 +1487,44 @@ async fn inspect(
     Ok(true)
 }
 
+/// An execution proof may ask for the same folder from different branches.
+/// Review pages retain their own LRU and failure policy.
+struct DispatchReads<'a> {
+    drive: &'a dyn ReviewDrive,
+    items: ProofReads<String, DriveItem, &'static str>,
+    listings: ProofReads<(String, Option<String>), FolderPage, &'static str>,
+}
+
+impl<'a> DispatchReads<'a> {
+    fn new(drive: &'a dyn ReviewDrive) -> Self {
+        Self {
+            drive,
+            items: ProofReads::default(),
+            listings: ProofReads::default(),
+        }
+    }
+}
+
+#[async_trait]
+impl ReviewDrive for DispatchReads<'_> {
+    async fn item(&self, id: &str) -> DriveResult<DriveItem> {
+        self.items.read(id.to_owned(), self.drive.item(id)).await
+    }
+
+    async fn children(&self, parent: &DriveItem, after: Option<&str>) -> DriveResult<FolderPage> {
+        self.listings
+            .read(
+                (parent.id.clone(), after.map(str::to_owned)),
+                self.drive.children(parent, after),
+            )
+            .await
+    }
+
+    async fn named(&self, drive: &str, name: &str, after: Option<&str>) -> DriveResult<FolderPage> {
+        self.drive.named(drive, name, after).await
+    }
+}
+
 /// Re-read the approved identities and ancestry without reusing evidence from
 /// another effect. The writer independently verifies the final file and name.
 pub(super) async fn archive_preflight(
@@ -1530,6 +1571,52 @@ pub(super) async fn archive_preflight(
     {
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
+    let phase = DispatchReads::new(drive);
+    let ((item, chain), retained) = tokio::try_join!(
+        archive_source(&phase, context, before, protected, archive_id),
+        // The survivor's ancestry is a separate observation, even when the
+        // two copies have the same parent. Keep that proof off the source cache.
+        async { Ok(archive_survivor(drive, context, survivor, protected, archive_id).await) },
+    )?;
+    let (retained, retained_chain) = retained?;
+    protect_catalog_source(
+        catalog_matches,
+        context.archive_scope.as_ref(),
+        &item.id,
+        &retained,
+        &retained_chain,
+    )
+    .map_err(|block| block.0)?;
+    let destination = archive_parent(&phase, context, snapshot, protected, created_parents).await?;
+    if chain.iter().any(|folder| folder.id == destination.id) {
+        return Err(refusal::EXEC_AREA_OVERLAP);
+    }
+    Ok((
+        DriveWriteSnapshot {
+            id: before.id.clone(),
+            parent_id: before.parent_id.clone(),
+            name: before.name.clone(),
+            drive_id: source.drive_id.clone(),
+            mime_type: item.mime_type,
+            size: item.size,
+            md5: item.md5,
+            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
+        },
+        DriveWriteDestination {
+            name: before.name.clone(),
+            parent: destination,
+        },
+    ))
+}
+
+async fn archive_source(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    before: &Proof,
+    protected: &[String],
+    archive_id: &str,
+) -> Result<(DriveItem, Vec<DriveItem>), &'static str> {
+    let source = &context.inventory.source;
     let mut reads = Reads::new(drive, &source.drive_id);
     let item = reads
         .file(&before.id)
@@ -1579,7 +1666,13 @@ pub(super) async fn archive_preflight(
     {
         return Err(refusal::EXEC_SOURCE_CHANGED);
     }
+    Ok((item, chain))
+}
 
+async fn surviving_file(
+    reads: &mut Reads<'_>,
+    survivor: &Proof,
+) -> Result<DriveItem, &'static str> {
     let retained = reads
         .file(&survivor.id)
         .await
@@ -1587,13 +1680,24 @@ pub(super) async fn archive_preflight(
     if !survivor.matches(&retained) {
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
+    Ok(retained)
+}
+
+async fn archive_survivor(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    survivor: &Proof,
+    protected: &[String],
+    archive_id: &str,
+) -> Result<(DriveItem, Vec<DriveItem>), &'static str> {
+    let source = &context.inventory.source;
+    let mut reads = Reads::new(drive, &source.drive_id);
+    let retained = surviving_file(&mut reads, survivor).await?;
     let retained_parent = survivor
         .parent_id
         .as_deref()
         .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
-    // Read the surviving copy's ancestry afresh even when it shares the source parent.
-    let mut survivor_reads = Reads::new(drive, &source.drive_id);
-    let retained_chain = survivor_reads
+    let retained_chain = reads
         .chain(retained_parent)
         .await
         .map_err(|block| block.for_execution(refusal::EXEC_SURVIVOR_UNPROVED))?;
@@ -1620,35 +1724,20 @@ pub(super) async fn archive_preflight(
         return Err(refusal::EXEC_SURVIVOR_UNPROVED);
     }
 
-    protect_catalog_source(
-        catalog_matches,
-        context.archive_scope.as_ref(),
-        &item.id,
-        &retained,
-        &retained_chain,
-    )
-    .map_err(|block| block.0)?;
-    let destination =
-        archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
-    if chain.iter().any(|folder| folder.id == destination.id) {
-        return Err(refusal::EXEC_AREA_OVERLAP);
-    }
-    Ok((
-        DriveWriteSnapshot {
-            id: before.id.clone(),
-            parent_id: before.parent_id.clone(),
-            name: before.name.clone(),
-            drive_id: source.drive_id.clone(),
-            mime_type: item.mime_type,
-            size: item.size,
-            md5: item.md5,
-            version: item.version.ok_or(refusal::EXEC_SOURCE_CHANGED)?,
-        },
-        DriveWriteDestination {
-            name: before.name.clone(),
-            parent: destination,
-        },
-    ))
+    Ok((retained, retained_chain))
+}
+
+pub(super) async fn recheck_archive_survivor(
+    drive: &dyn ReviewDrive,
+    context: &ReviewContext,
+    snapshot: &Snapshot,
+) -> Result<(), &'static str> {
+    let survivor = snapshot
+        .survivor
+        .as_ref()
+        .ok_or(refusal::EXEC_SURVIVOR_UNPROVED)?;
+    let mut reads = Reads::new(drive, &context.inventory.source.drive_id);
+    surviving_file(&mut reads, survivor).await.map(|_| ())
 }
 
 pub(super) async fn folder_preflight(
@@ -1678,8 +1767,8 @@ pub(super) async fn folder_preflight(
     {
         return Err(refusal::EXEC_DESTINATION_MISSING);
     }
-    let mut reads = Reads::new(drive, &source.drive_id);
-    let parent = archive_parent(&mut reads, context, snapshot, protected, created_parents).await?;
+    let phase = DispatchReads::new(drive);
+    let parent = archive_parent(&phase, context, snapshot, protected, created_parents).await?;
     Ok(scryer_google_drive::DriveWriteDestination {
         name: name.clone(),
         parent,
@@ -1687,29 +1776,43 @@ pub(super) async fn folder_preflight(
 }
 
 async fn archive_parent(
-    reads: &mut Reads<'_>,
+    drive: &dyn ReviewDrive,
     context: &ReviewContext,
     snapshot: &Snapshot,
     protected: &[String],
     created_parents: &[String],
 ) -> Result<scryer_google_drive::DriveWriteParent, &'static str> {
     let source = &context.inventory.source;
-    let mut destination = reads
-        .folder(&source.drive_id)
+    let reads = &Reads::new(drive, &source.drive_id);
+    // IDs are already in the plan. Fetch the folder records concurrently and
+    // finish all GETs before any LIST. Keep errors in their original positions.
+    let ids = std::iter::once(Some(source.drive_id.as_str()))
+        .chain(snapshot.folders.iter().map(|segment| segment.id.as_deref()));
+    // Building the futures first keeps the borrowing closure out of the await,
+    // so the worker's future stays `Send`. None starts before it is polled.
+    let gets: Vec<_> = ids
+        .map(|id| async move {
+            let id = id.ok_or(Block(refusal::EXEC_DESTINATION_MISSING))?;
+            reads.get(id, DriveItemKind::Folder).await
+        })
+        .collect();
+    let mut folders = stream::iter(gets)
+        .buffered(MAX_CONCURRENT_READS_PER_ACCOUNT)
+        .collect::<Vec<_>>()
         .await
+        .into_iter();
+    let mut destination = folders
+        .next()
+        .ok_or(refusal::EXEC_DESTINATION_MISSING)?
         .map_err(|block| block.0)?;
     let mut inside_root = destination.id == source.root_id;
     if destination.id == source.folder_id || protected.contains(&destination.id) {
         return Err(refusal::EXEC_AREA_OVERLAP);
     }
     for segment in &snapshot.folders {
-        let id = segment
-            .id
-            .as_deref()
-            .ok_or(refusal::EXEC_DESTINATION_MISSING)?;
-        let folder = reads
-            .folder(id)
-            .await
+        let folder = folders
+            .next()
+            .ok_or(refusal::EXEC_DESTINATION_MISSING)?
             .map_err(|block| block.for_execution(refusal::EXEC_DESTINATION_MISSING))?;
         if folder.name.nfc().ne(segment.name.nfc())
             || single_parent(&folder) != Some(destination.id.as_str())
@@ -1719,9 +1822,9 @@ async fn archive_parent(
         if folder.id == source.folder_id || protected.contains(&folder.id) {
             return Err(refusal::EXEC_AREA_OVERLAP);
         }
-        if created_parents.iter().any(|created| created == id) {
+        if created_parents.contains(&folder.id) {
             reads
-                .ensure_name_available(&destination, &folder.name, id)
+                .ensure_name_available(&destination, &folder.name, &folder.id)
                 .await?;
         }
         inside_root |= folder.id == source.root_id;

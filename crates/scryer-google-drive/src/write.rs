@@ -1,6 +1,7 @@
 //! Restricted metadata writes using persisted IDs and independently read proofs.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use reqwest::{Method, header};
@@ -8,12 +9,13 @@ use serde_json::json;
 use unicode_normalization::UnicodeNormalization;
 
 use super::{
-    Attempt, DriveClient, DriveClientConfig, DriveScope, Environment, MAX_PAGE_SIZE,
-    REQUEST_TIMEOUT, checked_id,
+    Attempt, DriveClient, DriveClientConfig, DriveReadBudget, DriveScope, Environment,
+    MAX_PAGE_SIZE, REQUEST_TIMEOUT, checked_id,
 };
 use crate::ServiceAccountCredential;
 use crate::error::{DriveError, Failure, Source, codes, write_codes};
 use crate::model::{DriveItem, DriveItemKind, FOLDER_MIME_TYPE};
+use crate::proof::ProofReads;
 
 const MAX_DEPTH: usize = 128;
 const MAX_NAME_PAGES: usize = 10;
@@ -241,6 +243,38 @@ pub struct DriveWriter {
 }
 
 #[derive(Default)]
+struct FolderProof<'a> {
+    destination: Option<&'a str>,
+    items: ProofReads<String, DriveItem, DriveError>,
+}
+
+impl<'a> FolderProof<'a> {
+    fn new(destination: &'a str) -> Self {
+        Self {
+            destination: Some(destination),
+            items: ProofReads::default(),
+        }
+    }
+
+    async fn read(&self, reader: &DriveClient, id: &str) -> Proof<Option<DriveItem>> {
+        let fields = if Some(id) == self.destination {
+            DESTINATION_FIELDS
+        } else {
+            ANCESTOR_FIELDS
+        };
+        match self
+            .items
+            .read(id.to_owned(), reader.item_with_fields(id, fields, None))
+            .await
+        {
+            Ok(item) => Ok(Some(item)),
+            Err(DriveError::ItemNotFound) => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
+#[derive(Default)]
 struct Pace {
     last: Option<Instant>,
     delay: Duration,
@@ -288,6 +322,11 @@ pub enum DriveMoveInspection {
 }
 
 impl PreparedDriveMove<'_> {
+    /// Reserve the last third of the receipt for the journal and dispatch.
+    pub fn recheck_deadline(&self) -> tokio::time::Instant {
+        self.expires_at - MOVE_RECEIPT_LIFETIME / 3
+    }
+
     /// Sends once after the caller commits its checkpoint. The receipt is
     /// single-use. A successful response still requires independent proof.
     pub async fn dispatch(self) -> DriveMoveDispatch {
@@ -339,6 +378,14 @@ impl DriveClient {
 }
 
 impl DriveWriter {
+    /// Share the account's slots even if no regular reader is cached. Keep the
+    /// writer's proof client independent so it can confirm a submitted write.
+    pub fn with_read_budget(mut self, budget: Arc<DriveReadBudget>) -> Self {
+        self.reader = self.reader.with_read_budget(budget.clone());
+        self.writer = self.writer.with_read_budget(budget);
+        self
+    }
+
     /// Builds a writer only from a stored OAuth credential that granted full Drive access.
     pub fn for_oauth(
         credential: crate::OAuthClient,
@@ -348,9 +395,12 @@ impl DriveWriter {
             return Err(DriveError::OAuthScopeMismatch);
         }
         Self::check_roots(&roots)?;
+        let reader = DriveClient::for_oauth(credential.clone());
+        let mut writer = DriveClient::for_oauth(credential);
+        writer.share_read_limit(&reader);
         Ok(Self {
-            reader: DriveClient::for_oauth(credential.clone()),
-            writer: DriveClient::for_oauth(credential),
+            reader,
+            writer,
             roots,
             pace: tokio::sync::Mutex::default(),
         })
@@ -390,21 +440,24 @@ impl DriveWriter {
             before_dispatch: None,
             ..environment.clone()
         };
+        let reader = DriveClient::with_environment(
+            credential.clone(),
+            DriveClientConfig {
+                scopes: vec![DriveScope::Readonly],
+            },
+            reader_environment,
+        )?;
+        let mut writer = DriveClient::with_environment(
+            credential,
+            DriveClientConfig {
+                scopes: vec![DriveScope::Full],
+            },
+            environment,
+        )?;
+        writer.share_read_limit(&reader);
         Ok(Self {
-            reader: DriveClient::with_environment(
-                credential.clone(),
-                DriveClientConfig {
-                    scopes: vec![DriveScope::Readonly],
-                },
-                reader_environment,
-            )?,
-            writer: DriveClient::with_environment(
-                credential,
-                DriveClientConfig {
-                    scopes: vec![DriveScope::Full],
-                },
-                environment,
-            )?,
+            reader,
+            writer,
             roots,
             pace: tokio::sync::Mutex::default(),
         })
@@ -572,7 +625,16 @@ impl DriveWriter {
     }
 
     async fn prepare(&self, change: Change<'_>, to: &DriveWriteDestination) -> Proof<Prepared> {
-        let (parent, destination_ancestors) = self.destination(change, to).await?;
+        let folders = FolderProof::new(&to.parent.id);
+        let ((parent, destination_ancestors), move_source_parent) = match change {
+            Change::Move(source) => tokio::try_join!(
+                self.destination(change, to, &folders),
+                // The legacy proof reports a destination refusal first and
+                // applies the source-parent outcome only after the final GET.
+                async { Ok(self.source_parent_chain(source, &folders).await) },
+            )?,
+            _ => (self.destination(change, to, &folders).await?, Ok(())),
+        };
         if !matches!(change, Change::Move(_)) {
             let target = self.read(change.id(), PROOF_FIELDS).await?;
             if target.as_ref().is_some_and(|item| change.desired(item, to)) {
@@ -591,8 +653,11 @@ impl DriveWriter {
         // the source still has that parent and all the journaled metadata.
         let source_parent = match change.source() {
             Some(source) => {
-                self.check_source_parent(source, to, &destination_ancestors)
-                    .await
+                match self.source_parent_in_destination(source, to, &destination_ancestors) {
+                    Some(result) => result,
+                    None if matches!(change, Change::Move(_)) => move_source_parent,
+                    None => self.source_parent_chain(source, &folders).await,
+                }
             }
             None => Ok(()),
         };
@@ -642,10 +707,11 @@ impl DriveWriter {
         &self,
         change: Change<'_>,
         to: &DriveWriteDestination,
+        folders: &FolderProof<'_>,
     ) -> Proof<(DriveItem, HashSet<String>)> {
         let outside = Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
-        let folder = self
-            .read(&to.parent.id, DESTINATION_FIELDS)
+        let folder = folders
+            .read(&self.reader, &to.parent.id)
             .await?
             .ok_or(outside)?;
         if folder.id != to.parent.id || folder.kind() == DriveItemKind::File {
@@ -653,7 +719,7 @@ impl DriveWriter {
         }
         let forbidden = matches!(change, Change::Move(_)).then_some(change.id());
         let ancestors = self
-            .check_root(folder.clone(), &to.parent.drive_id, forbidden)
+            .check_root(folder.clone(), &to.parent.drive_id, forbidden, folders)
             .await?;
         if !to.parent.matches(&folder) {
             return Err(DIVERGED);
@@ -661,27 +727,41 @@ impl DriveWriter {
         Ok((folder, ancestors))
     }
 
-    async fn check_source_parent(
+    fn source_parent_in_destination(
         &self,
         source: &DriveWriteSnapshot,
         to: &DriveWriteDestination,
         destination_ancestors: &HashSet<String>,
+    ) -> Option<Proof<()>> {
+        let outside = Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
+        let Some(parent_id) = source.parent_id.as_deref() else {
+            return Some(Err(outside));
+        };
+        if source.drive_id == to.parent.drive_id && destination_ancestors.contains(parent_id) {
+            // The source adds one level below its parent.
+            return Some(
+                (parent_id != to.parent.id || destination_ancestors.len() <= MAX_DEPTH)
+                    .then_some(())
+                    .ok_or(outside),
+            );
+        }
+        None
+    }
+
+    async fn source_parent_chain(
+        &self,
+        source: &DriveWriteSnapshot,
+        folders: &FolderProof<'_>,
     ) -> Proof<()> {
         let outside = Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
         let parent_id = source.parent_id.as_deref().ok_or(outside)?;
-        if source.drive_id == to.parent.drive_id && destination_ancestors.contains(parent_id) {
-            // The source adds one level below its parent.
-            return (parent_id != to.parent.id || destination_ancestors.len() <= MAX_DEPTH)
-                .then_some(())
-                .ok_or(outside);
-        }
-        let parent = self
-            .read(parent_id, ANCESTOR_FIELDS)
+        let parent = folders
+            .read(&self.reader, parent_id)
             .await?
             .filter(|item| item.id == parent_id && item.kind() != DriveItemKind::File)
             .ok_or(outside)?;
         let ancestors = self
-            .check_root(parent, &source.drive_id, Some(&source.id))
+            .check_root(parent, &source.drive_id, Some(&source.id), folders)
             .await?;
         (ancestors.len() <= MAX_DEPTH).then_some(()).ok_or(outside)
     }
@@ -734,6 +814,7 @@ impl DriveWriter {
         mut item: DriveItem,
         drive: &str,
         forbidden: Option<&str>,
+        folders: &FolderProof<'_>,
     ) -> Proof<HashSet<String>> {
         let outside = Outcome::refused(write_codes::DRIVE_WRITE_OUTSIDE_ROOT);
         let root = self
@@ -760,8 +841,8 @@ impl DriveWriter {
                     .ok_or(outside);
             }
             let parent = sole_parent(&item).ok_or(outside)?;
-            item = self
-                .read(parent, ANCESTOR_FIELDS)
+            item = folders
+                .read(&self.reader, parent)
                 .await?
                 .filter(|item| item.id == parent)
                 .ok_or(outside)?;
@@ -904,7 +985,8 @@ impl DriveWriter {
             if !source.matches(&item) {
                 return Err(DIVERGED);
             }
-            self.check_root(item, &source.drive_id, None).await?;
+            self.check_root(item, &source.drive_id, None, &FolderProof::default())
+                .await?;
         }
         Ok(())
     }
@@ -917,7 +999,9 @@ impl DriveWriter {
     ) -> Outcome {
         let proof = async {
             let target = self.read(change.id(), PROOF_FIELDS).await?;
-            let (parent, _) = self.destination(change, to).await?;
+            let (parent, _) = self
+                .destination(change, to, &FolderProof::new(&to.parent.id))
+                .await?;
             // Drive permits a homonym to appear between the preflight listing
             // and a successful write. Reconcile the name for every reply here.
             let occupied = self.name_occupied(&parent, &to.name, change.id()).await?;
@@ -933,7 +1017,8 @@ impl DriveWriter {
                 return Ok(DIVERGED);
             }
             if let Some(item) = target {
-                self.check_root(item, &to.parent.drive_id, None).await?;
+                self.check_root(item, &to.parent.drive_id, None, &FolderProof::default())
+                    .await?;
             }
             Ok(Outcome::AwaitingConfirmation {
                 code: write_codes::DRIVE_WRITE_NOT_YET_CONFIRMED,

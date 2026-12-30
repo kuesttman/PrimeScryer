@@ -2,7 +2,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -21,8 +21,8 @@ use scryer_application::intake::{
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
-    DriveScope, DriveWriteRoot, DriveWriter, FolderPage, ItemCapabilities, OAuthAuthorization,
-    OAuthClient, OAuthScope, ServiceAccountCredential,
+    DriveReadBudget, DriveScope, DriveWriteRoot, DriveWriter, FolderPage, ItemCapabilities,
+    OAuthAuthorization, OAuthClient, OAuthScope, ServiceAccountCredential,
 };
 use tokio::time::Instant;
 use unicode_normalization::UnicodeNormalization;
@@ -46,9 +46,40 @@ const MAX_RETIRED: usize = 10 * MAX_ACCOUNTS;
 #[derive(Default)]
 pub(super) struct Clients {
     pub(super) held: HashMap<String, (i64, Arc<DriveClient>)>,
+    // A retired writer may still be confirming a write. Keep its budget
+    // discoverable for the next credential as long as something uses it.
+    budgets: HashMap<String, Weak<DriveReadBudget>>,
     /// The first revision of an account still in use, for retired ones.
     first_live: HashMap<String, i64>,
     retired_order: VecDeque<String>,
+}
+
+impl Clients {
+    fn check_revision(&self, credential: &DriveCredential) -> DriveResult<()> {
+        let id = &credential.account_id;
+        if self
+            .first_live
+            .get(id)
+            .is_some_and(|first| credential.revision < *first)
+            || self
+                .held
+                .get(id)
+                .is_some_and(|(revision, _)| *revision > credential.revision)
+        {
+            return Err(refusal::CREDENTIAL_CHANGED);
+        }
+        Ok(())
+    }
+
+    fn read_budget(&mut self, id: &str) -> Arc<DriveReadBudget> {
+        if let Some(budget) = self.budgets.get(id).and_then(Weak::upgrade) {
+            return budget;
+        }
+        self.budgets.retain(|_, budget| budget.strong_count() > 0);
+        let budget = Arc::new(DriveReadBudget::default());
+        self.budgets.insert(id.to_owned(), Arc::downgrade(&budget));
+        budget
+    }
 }
 
 /// One client per account, at the revision it was built for, so its access
@@ -82,23 +113,17 @@ impl GoogleDriveGateway {
     pub(super) fn client(&self, credential: &DriveCredential) -> DriveResult<Arc<DriveClient>> {
         let id = &credential.account_id;
         let mut clients = self.clients();
-        if clients
-            .first_live
-            .get(id)
-            .is_some_and(|first| credential.revision < *first)
+        clients.check_revision(credential)?;
+        if let Some((revision, client)) = clients.held.get(id)
+            && *revision == credential.revision
         {
-            return Err(refusal::CREDENTIAL_CHANGED);
+            return Ok(client.clone());
         }
-        match clients.held.get(id) {
-            Some((revision, client)) if *revision == credential.revision => {
-                return Ok(client.clone());
-            }
-            Some((revision, _)) if *revision > credential.revision => {
-                return Err(refusal::CREDENTIAL_CHANGED);
-            }
-            _ => {}
-        }
-        let client = self.new_client(credential.kind, &credential.key)?;
+        let budget = clients.read_budget(id);
+        let client = Arc::new(
+            self.new_client(credential.kind, &credential.key)?
+                .with_read_budget(budget),
+        );
         if clients.held.len() >= MAX_ACCOUNTS
             && !clients.held.contains_key(id)
             && let Some(other) = clients.held.keys().next().cloned()
@@ -117,22 +142,18 @@ impl GoogleDriveGateway {
         Ok(client)
     }
 
-    fn new_client(
-        &self,
-        kind: DriveAccountKind,
-        key: &SecretText,
-    ) -> DriveResult<Arc<DriveClient>> {
+    fn new_client(&self, kind: DriveAccountKind, key: &SecretText) -> DriveResult<DriveClient> {
         if kind == DriveAccountKind::OauthUser {
             let credential = OAuthClient::from_stored(key.expose()).map_err(code)?;
             #[cfg(any(test, feature = "test-drive-endpoints"))]
             if let Some((token_url, api_base_url)) = self.endpoints.clone() {
-                return Ok(Arc::new(DriveClient::for_oauth_with_endpoints(
+                return Ok(DriveClient::for_oauth_with_endpoints(
                     credential,
                     token_url,
                     api_base_url,
-                )));
+                ));
             }
-            return Ok(Arc::new(DriveClient::for_oauth(credential)));
+            return Ok(DriveClient::for_oauth(credential));
         }
         let credential = ServiceAccountCredential::from_json(key.expose()).map_err(code)?;
         // `drives.list` refuses the metadata-only scope. The client has no call
@@ -143,12 +164,9 @@ impl GoogleDriveGateway {
         #[cfg(any(test, feature = "test-drive-endpoints"))]
         if let Some((token_url, api_base_url)) = self.endpoints.clone() {
             return DriveClient::with_endpoints(credential, config, token_url, api_base_url)
-                .map(Arc::new)
                 .map_err(code);
         }
-        DriveClient::new(credential, config)
-            .map(Arc::new)
-            .map_err(code)
+        DriveClient::new(credential, config).map_err(code)
     }
 
     fn end(&self, account_id: &str, revisions_up_to: i64) {
@@ -553,6 +571,11 @@ impl DriveGateway for GoogleDriveGateway {
 
     fn build_writer(&self, approval: AuthorizedDriveWrite) -> DriveResult<DriveWriter> {
         let (credential, roots) = approval.into_parts();
+        let budget = {
+            let mut clients = self.clients();
+            clients.check_revision(&credential)?;
+            clients.read_budget(&credential.account_id)
+        };
         let roots = roots
             .into_iter()
             .map(|root| DriveWriteRoot {
@@ -572,6 +595,7 @@ impl DriveGateway for GoogleDriveGateway {
                         token_url,
                         api_base_url,
                     )
+                    .map(|writer| writer.with_read_budget(budget))
                     .map_err(code);
                 }
                 DriveWriter::for_service_account(key, roots)
@@ -581,6 +605,7 @@ impl DriveGateway for GoogleDriveGateway {
                 DriveWriter::for_oauth(key, roots)
             }
         }
+        .map(|writer| writer.with_read_budget(budget))
         .map_err(code)
     }
 
@@ -849,7 +874,7 @@ impl DriveGateway for GoogleDriveGateway {
         key: &SecretText,
         roots: &[DriveRoot],
     ) -> DriveResult<()> {
-        check_roots(self.new_client(kind, key)?, roots).await
+        check_roots(Arc::new(self.new_client(kind, key)?), roots).await
     }
 
     async fn open_stored_folders(
