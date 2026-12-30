@@ -2501,19 +2501,38 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
         }
     }
 
+    async fn catalog_accounts_checked(
+        &self,
+        source_id: &str,
+        accounts: &[scryer_application::catalog_sources::offer_downloads::CatalogTransferAccount],
+    ) {
+        if let Some(links) = &self.catalog_offer_links {
+            links.accounts_checked(source_id, accounts).await;
+        }
+    }
+
+    fn deferred_catalog_playlists(&self, ttl: std::time::Duration) -> Vec<String> {
+        self.catalog_offer_links
+            .as_ref()
+            .map_or_else(Vec::new, |links| links.deferred_playlists(ttl))
+    }
+
     async fn reserve_catalog_playlist(
         &self,
         source_id: &str,
         limit: usize,
         accounts: &[scryer_application::catalog_sources::offer_downloads::CatalogTransferAccount],
-    ) -> AppResult<Option<scryer_application::catalog_sources::offer_downloads::CatalogPlaylistSlot>>
+        priority: Option<std::time::Duration>,
+    ) -> AppResult<scryer_application::catalog_sources::offer_downloads::CatalogPlaylistAdmission>
     {
+        use scryer_application::catalog_sources::offer_downloads::CatalogPlaylistAdmission;
         match &self.catalog_offer_links {
-            Some(links) => links
-                .reserve_playlist(source_id, limit, accounts)
-                .await
-                .map(Some),
-            None => Ok(None),
+            Some(links) => {
+                links
+                    .reserve_playlist(source_id, limit, accounts, priority)
+                    .await
+            }
+            None => Ok(CatalogPlaylistAdmission::Unmanaged),
         }
     }
 

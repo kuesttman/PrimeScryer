@@ -167,13 +167,7 @@ pub(super) async fn check_batch(
     let due = accounts
         .iter()
         .filter_map(|account| {
-            if automatic
-                && (!account.enabled
-                    || account.url.is_none()
-                    || account
-                        .checked_at
-                        .is_some_and(|at| now - at < chrono::Duration::hours(24)))
-            {
+            if automatic && (!account.enabled || account.url.is_none() || !account.check_due(now)) {
                 return None;
             }
             let api = account

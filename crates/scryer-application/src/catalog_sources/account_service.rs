@@ -117,9 +117,7 @@ impl CatalogSourceService {
                 }
                 account.kind = input.input.kind;
                 account.label = input.input.label;
-                if let Some(at) = input.input.expires_at
-                    && at != account.expiration.map(|expiration| expiration.at)
-                {
+                if let Some(at) = input.input.expires_at {
                     account.expiration = manual_expiration(at);
                 }
                 account.connections = input.input.connections;

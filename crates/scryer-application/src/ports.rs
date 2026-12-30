@@ -17346,14 +17346,30 @@ pub trait DownloadClient: Send + Sync {
     /// Wakes transfers to pick up source settings and invalidates a changed account, if given.
     async fn refresh_catalog_offer_accounts(&self, _source_id: &str, _account_id: Option<&str>) {}
 
-    /// Shares playlist admission with native catalog transfers when installed.
+    /// Refresh provider facts without withdrawing an outstanding scheduled request.
+    async fn catalog_accounts_checked(
+        &self,
+        source_id: &str,
+        _accounts: &[crate::catalog_sources::offer_downloads::CatalogTransferAccount],
+    ) {
+        self.refresh_catalog_offer_accounts(source_id, None).await;
+    }
+
+    /// Sources whose last scheduled attempt is still waiting for capacity.
+    fn deferred_catalog_playlists(&self, _ttl: std::time::Duration) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// None waits for a manual read. Scheduled reads never wait, and only
+    /// pre-claim attempts request priority (nonzero duration).
     async fn reserve_catalog_playlist(
         &self,
         _source_id: &str,
         _limit: usize,
         _accounts: &[crate::catalog_sources::offer_downloads::CatalogTransferAccount],
-    ) -> AppResult<Option<crate::catalog_sources::offer_downloads::CatalogPlaylistSlot>> {
-        Ok(None)
+        _priority: Option<std::time::Duration>,
+    ) -> AppResult<crate::catalog_sources::offer_downloads::CatalogPlaylistAdmission> {
+        Ok(crate::catalog_sources::offer_downloads::CatalogPlaylistAdmission::Unmanaged)
     }
 
     /// Reports download usage and provider cooldowns for the requested sources.

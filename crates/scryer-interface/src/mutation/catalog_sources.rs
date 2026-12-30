@@ -373,7 +373,6 @@ impl CatalogSourceMutations {
         let app = app_from_ctx(ctx)?;
         let runtime = app.catalog_source_runtime().map_err(to_gql_error)?;
         let input = input.0;
-        let replaced_url = input.url.is_some();
         let source = runtime
             .sources
             .edit(EditSourceInput {
@@ -387,9 +386,8 @@ impl CatalogSourceMutations {
             })
             .await
             .map_err(to_gql_error)?;
-        if replaced_url {
-            app.refresh_catalog_offer_accounts(&source.id, None).await;
-        }
+        // Disabling or editing a source also releases any scheduled playlist priority.
+        app.refresh_catalog_offer_accounts(&source.id, None).await;
         source_payload(ctx, runtime, source).await
     }
 

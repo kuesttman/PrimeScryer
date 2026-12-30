@@ -397,7 +397,12 @@ impl CatalogSourceRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
-    async fn sources_due(&self, _now: DateTime<Utc>, _limit: i64) -> AppResult<Vec<String>> {
+    async fn sources_due_excluding(
+        &self,
+        _now: DateTime<Utc>,
+        _limit: i64,
+        _deferred: &[String],
+    ) -> AppResult<Vec<String>> {
         Ok(Vec::new())
     }
 }

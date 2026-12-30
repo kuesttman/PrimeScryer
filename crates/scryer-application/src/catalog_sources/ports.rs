@@ -535,7 +535,18 @@ pub trait CatalogSourceRepository: Send + Sync {
 
     /// Ids of enabled sources due at `now`, oldest due first, at most
     /// `limit` (1 to 5).
-    async fn sources_due(&self, now: DateTime<Utc>, limit: i64) -> AppResult<Vec<String>>;
+    async fn sources_due(&self, now: DateTime<Utc>, limit: i64) -> AppResult<Vec<String>> {
+        self.sources_due_excluding(now, limit, &[]).await
+    }
+
+    /// Skip pools still full before applying the five-source limit. The
+    /// deferred ids are bounded by the configured source cap.
+    async fn sources_due_excluding(
+        &self,
+        now: DateTime<Utc>,
+        limit: i64,
+        deferred: &[String],
+    ) -> AppResult<Vec<String>>;
 }
 
 /// The sync of a snapshot: recovery, claim, offer batches and terminals.

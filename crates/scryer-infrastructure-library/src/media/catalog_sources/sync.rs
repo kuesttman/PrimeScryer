@@ -5,6 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, Utc};
+use scryer_application::catalog_sources::accounts::{
+    PROVIDER_CHECK_SECONDS, PROVIDER_RECHECK_SECONDS,
+};
 use scryer_application::catalog_sources::domain::{
     MAX_ENTRIES_PER_SNAPSHOT, MAX_REJECTIONS_JSON_BYTES, check_id, known_reason,
 };
@@ -603,14 +606,21 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                     // operator edit. Reuse the existing schedule for the next check.
                     let earliest = SqlRuntime::fetch_optional(
                         SqlExec::Tx(tx),
-                        "SELECT MIN(checked_at) AS last_check FROM ps_catalog_source_accounts
+                        "SELECT MIN(checked_at) AS last_check,
+                                MIN(CASE WHEN provider_status IN ('blocked', 'expired')
+                                          OR provider_expires_at <= {} THEN checked_at END) AS urgent_check
+                         FROM ps_catalog_source_accounts
                          WHERE source_id = {} AND enabled = 1 AND url_encrypted IS NOT NULL
                            AND provider_status IS NOT NULL
                            AND (expires_origin IS NULL OR expires_origin <> 'manual' OR expires_at > {})",
-                        &[source_id.clone(), time_arg(postgres, now)],
+                        &[time_arg(postgres, now), source_id.clone(), time_arg(postgres, now)],
                     ).await?;
-                    earliest.map(|row| row.opt_timestamp("last_check")).transpose()?.flatten()
-                        .map(|at| add_seconds(at, 86_400)).transpose()?
+                    let row = earliest.ok_or_else(|| invalid("checked_at"))?;
+                    let normal = row.opt_timestamp("last_check")?
+                        .map(|at| add_seconds(at, PROVIDER_CHECK_SECONDS)).transpose()?;
+                    let urgent = row.opt_timestamp("urgent_check")?
+                        .map(|at| add_seconds(at, PROVIDER_RECHECK_SECONDS)).transpose()?;
+                    normal.into_iter().chain(urgent).min()
                 } else if schedule {
                     let previous = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),

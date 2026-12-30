@@ -38,9 +38,18 @@ const NAME_HELD_ELSEWHERE_SQL: &str =
     "SELECT id FROM ps_catalog_sources WHERE name = {} AND id <> {}";
 
 /// The due sources of a tick, served by `ps_idx_catalog_sources_due`.
-pub(super) const SOURCES_DUE_SQL: &str = "SELECT id FROM ps_catalog_sources
-    WHERE enabled = 1 AND next_sync_at IS NOT NULL AND next_sync_at <= {}
-    ORDER BY next_sync_at, id LIMIT {}";
+pub(super) fn sources_due_sql(deferred: usize) -> String {
+    let mut sql = "SELECT id FROM ps_catalog_sources
+        WHERE enabled = 1 AND next_sync_at IS NOT NULL AND next_sync_at <= {}"
+        .to_owned();
+    if deferred > 0 {
+        sql.push_str(" AND id NOT IN (");
+        sql.push_str(&vec!["{}"; deferred].join(", "));
+        sql.push(')');
+    }
+    sql.push_str(" ORDER BY next_sync_at, id LIMIT {}");
+    sql
+}
 
 fn invalid_id(field: &str) -> AppError {
     AppError::Repository(format!("catalog sources: {field} is not a valid id"))
@@ -250,9 +259,13 @@ impl CatalogSourceRepository for CatalogSourceStore {
             let source_id = source_id.clone();
             let checks = checks.clone();
             Box::pin(async move {
-                let row = lock_source(tx, &source_id, "archived_at, enabled, next_sync_at")
-                    .await?
-                    .ok_or_else(source_missing)?;
+                let row = lock_source(
+                    tx,
+                    &source_id,
+                    "archived_at, enabled, next_sync_at, last_sync_reason",
+                )
+                .await?
+                .ok_or_else(source_missing)?;
                 if row.opt_timestamp("archived_at")?.is_some() {
                     return Err(CatalogRefusal::new(refusal::ARCHIVED).into_app_error());
                 }
@@ -260,12 +273,15 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 let accounts = super::accounts::accounts_in_tx(tx, &source_id).await?;
                 // A successful manual check can resume a paused source.
                 if narrow_int(&row, "enabled")? != 0
-                    && row.opt_timestamp("next_sync_at")?.is_none()
                     && let [check] = checks.as_slice()
+                    && (row.opt_timestamp("next_sync_at")?.is_none()
+                        || super::opt_reason(&row, "last_sync_reason")?
+                            == Some(refusal::NO_ELIGIBLE_ACCOUNT))
                     && check.result.is_ok()
                     && accounts.iter().any(|account| {
                         account.id == check.id
                             && account.url_revision == check.url_revision
+                            && account.checked_at == Some(super::to_millis(check.checked_at))
                             && account.eligible_at(check.checked_at)
                     })
                 {
@@ -550,14 +566,23 @@ impl CatalogSourceRepository for CatalogSourceStore {
         .await
     }
 
-    async fn sources_due(&self, now: DateTime<Utc>, limit: i64) -> AppResult<Vec<String>> {
+    async fn sources_due_excluding(
+        &self,
+        now: DateTime<Utc>,
+        limit: i64,
+        deferred: &[String],
+    ) -> AppResult<Vec<String>> {
+        if deferred.len() > MAX_SOURCES as usize {
+            return Err(super::unreadable("deferred source count"));
+        }
+        let mut args = Vec::with_capacity(deferred.len() + 2);
+        args.push(time_arg(self.postgres(), now));
+        args.extend(deferred.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(limit.clamp(1, MAX_DUE_SOURCES)));
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            SOURCES_DUE_SQL,
-            &[
-                time_arg(self.postgres(), now),
-                SqlArg::I64(limit.clamp(1, MAX_DUE_SOURCES)),
-            ],
+            &sources_due_sql(deferred.len()),
+            &args,
         )
         .await?;
         rows.iter().map(|row| row.text("id")).collect()

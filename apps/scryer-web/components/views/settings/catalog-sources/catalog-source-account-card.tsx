@@ -163,10 +163,11 @@ export function CatalogSourceAccountCard({
   const provider = stored && saved?.providerStatus ? saved : null;
   const manual = accountDraftExpiration(row);
   const expiration = manual === null ? provider?.providerExpiresAt : manual;
+  // An answer without a date never offers to clear the one typed here.
   const differentDate = Boolean(
-    provider &&
+    provider?.providerExpiresAt &&
     manual &&
-    Date.parse(manual) !== Date.parse(provider.providerExpiresAt ?? ""),
+    Date.parse(manual) !== Date.parse(provider.providerExpiresAt),
   );
   const differentLimit =
     provider?.providerConnections != null &&

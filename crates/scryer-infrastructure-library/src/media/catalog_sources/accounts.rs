@@ -159,7 +159,7 @@ pub(super) async fn apply_checks(
                 provider_status = CASE WHEN c.status = 'unknown' AND a.provider_status IN ('expired', 'blocked')
                     THEN a.provider_status ELSE COALESCE(c.status, a.provider_status) END,
                 provider_expires_at = CASE WHEN c.reason IS NULL THEN c.expiry ELSE a.provider_expires_at END,
-                provider_connections = COALESCE(c.capacity, a.provider_connections),
+                provider_connections = CASE WHEN c.reason IS NULL THEN c.capacity ELSE a.provider_connections END,
                 provider_active = CASE WHEN c.reason IS NULL THEN c.active ELSE a.provider_active END,
                 expires_at = CASE WHEN c.reason IS NOT NULL OR a.expires_origin = 'manual' THEN a.expires_at END,
                 expires_origin = CASE WHEN c.reason IS NOT NULL OR a.expires_origin = 'manual' THEN a.expires_origin END

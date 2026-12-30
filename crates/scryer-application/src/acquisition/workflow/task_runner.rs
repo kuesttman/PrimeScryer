@@ -8856,6 +8856,9 @@ pub(crate) async fn run_catalog_source_sync_worker(
     .await;
 
     loop {
+        if let Some(runtime) = app.catalog_sources() {
+            runtime.sync.set_schedule_interval(interval.period);
+        }
         enum Trigger {
             Interval,
             FollowUp,

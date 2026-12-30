@@ -125,7 +125,26 @@ pub struct CatalogSourceAccount {
     pub updated_at: DateTime<Utc>,
 }
 
+pub const PROVIDER_RECHECK_SECONDS: i64 = 3_600;
+pub const PROVIDER_CHECK_SECONDS: i64 = 86_400;
+
 impl CatalogSourceAccount {
+    pub(super) fn check_due(&self, now: DateTime<Utc>) -> bool {
+        let urgent = self.provider.is_some_and(|info| {
+            matches!(
+                info.status,
+                ProviderStatus::Expired | ProviderStatus::Blocked
+            ) || info.expires_at.is_some_and(|at| at <= now)
+        });
+        let interval = if urgent {
+            PROVIDER_RECHECK_SECONDS
+        } else {
+            PROVIDER_CHECK_SECONDS
+        };
+        self.checked_at
+            .is_none_or(|at| now - at >= chrono::Duration::seconds(interval))
+    }
+
     pub fn eligible_at(&self, now: DateTime<Utc>) -> bool {
         self.enabled
             && self.url.is_some()

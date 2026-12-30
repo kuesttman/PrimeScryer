@@ -204,7 +204,7 @@ impl CatalogSourceJob {
         }
         if !self
             .sources
-            .sources_due(self.clock.now(), 1)
+            .sources_due_excluding(self.clock.now(), 1, &self.sync.deferred_playlists())
             .await?
             .is_empty()
         {
@@ -324,7 +324,11 @@ impl CatalogSourceJob {
     ) {
         let due = match self
             .sources
-            .sources_due(self.clock.now(), MAX_DUE_SOURCES)
+            .sources_due_excluding(
+                self.clock.now(),
+                MAX_DUE_SOURCES,
+                &self.sync.deferred_playlists(),
+            )
             .await
         {
             Ok(due) => due,
