@@ -119,10 +119,11 @@ impl CatalogLinks {
     }
 
     async fn refresh_settings(&self, source_id: &str, source: &CatalogConnections) {
-        if {
+        let fresh = {
             let state = source.state();
             state.settings.is_some() && Instant::now() < state.refresh_at
-        } {
+        };
+        if fresh {
             return;
         }
         let _reader = source.settings_reader.lock().await;

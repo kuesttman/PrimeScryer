@@ -1330,7 +1330,7 @@ impl HttpEngine {
                                 wait,
                                 retry_round,
                             }) => {
-                                permit.refuse(*reason, *wait, *retry_round, round);
+                                permit.refuse(reason, *wait, *retry_round, round);
                             }
                             Err(TransferError::CatalogFileAuthRefused) => {
                                 permit.skip_refused_file(round);
