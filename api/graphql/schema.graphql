@@ -14101,6 +14101,20 @@ enum IntakeExecutionRunState {
 }
 
 """
+One folder in an archive path. An absent ID means it would be created.
+"""
+type IntakeExecutionSegmentPayload {
+	"""
+	The folder name.
+	"""
+	name: String!
+	"""
+	The Drive folder ID, if the folder already exists.
+	"""
+	id: ID
+}
+
+"""
 Totals over all eligible groups selected for archival in a review.
 """
 type IntakeExecutionSelectionTotalsPayload {
@@ -14116,20 +14130,6 @@ type IntakeExecutionSelectionTotalsPayload {
 	The sum of recorded file sizes in bytes, or null if a size is unavailable.
 	"""
 	totalBytes: Long
-}
-
-"""
-One folder in an archive path. An absent ID means it would be created.
-"""
-type IntakeExecutionSegmentPayload {
-	"""
-	The folder name.
-	"""
-	name: String!
-	"""
-	The Drive folder ID, if the folder already exists.
-	"""
-	id: ID
 }
 
 """
