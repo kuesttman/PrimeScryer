@@ -16973,14 +16973,18 @@ const ja: LocaleDictionary = {
     "映画：{{movies}} · エピソード：{{episodes}} · 除外したライブチャンネル：{{live}} · 拒否した項目：{{rejected}} · サーバー：{{servers}}",
   "catalogSources.accounts.fileConvertible":
     "10 分以内に保存すると、プレイリストが Xtream アカウントに変換されます。ファイル自体は保存されません。",
-  "catalogSources.accounts.fileRequired": "M3U ファイルをアップロードし、解析が完了してから保存してください。",
+  "catalogSources.accounts.fileRequired":
+    "M3U ファイルをアップロードし、解析が完了してから保存してください。",
   "catalogSources.refusal.fileNotConvertible":
     "複数のアカウントが混在しているか、プレイリストが Xtream 形式に従っていません。次のバージョンではファイルを保存できるようになります。",
   "catalogSources.refusal.fileAnalysisInvalid":
     "解析結果の有効期限が切れているか、結果が無効です。ファイルを再度アップロードしてください。",
-  "catalogSources.refusal.fileAnalysisBusy": "現在の解析が完了してから、もう一度お試しください。",
-  "catalogSources.refusal.fileInvalid": "ファイルを解析できませんでした。形式を確認して、もう一度お試しください。",
-  "catalogSources.refusal.fileTooLarge": "展開後もファイルサイズの上限は 512 MiB です。",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "現在の解析が完了してから、もう一度お試しください。",
+  "catalogSources.refusal.fileInvalid":
+    "ファイルを解析できませんでした。形式を確認して、もう一度お試しください。",
+  "catalogSources.refusal.fileTooLarge":
+    "展開後もファイルサイズの上限は 512 MiB です。",
   "catalogSources.accounts.server": "Xtream サーバー",
   "catalogSources.accounts.expiration": "有効期限（任意）",
   "catalogSources.accounts.validUntil": "有効期限: {{date}}",

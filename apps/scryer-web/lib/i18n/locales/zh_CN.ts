@@ -15288,13 +15288,16 @@ const zh_CN: LocaleDictionary = {
     "电影：{{movies}} · 集数：{{episodes}} · 已忽略的直播频道：{{live}} · 已拒绝的条目：{{rejected}} · 服务器：{{servers}}",
   "catalogSources.accounts.fileConvertible":
     "在 10 分钟内保存即可将播放列表转换为 Xtream 账号。系统不会保留该文件。",
-  "catalogSources.accounts.fileRequired": "请先上传 M3U 文件，等待分析完成后再保存。",
+  "catalogSources.accounts.fileRequired":
+    "请先上传 M3U 文件，等待分析完成后再保存。",
   "catalogSources.refusal.fileNotConvertible":
     "此播放列表混用了多个账号或不符合 Xtream 格式。下一版本将支持保存文件。",
-  "catalogSources.refusal.fileAnalysisInvalid": "分析结果已过期或无效。请重新上传文件。",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "分析结果已过期或无效。请重新上传文件。",
   "catalogSources.refusal.fileAnalysisBusy": "请等待当前分析完成后再试。",
   "catalogSources.refusal.fileInvalid": "无法分析此文件。请检查格式后重试。",
-  "catalogSources.refusal.fileTooLarge": "文件大小不得超过 512 MiB，解压后也不能超过此限制。",
+  "catalogSources.refusal.fileTooLarge":
+    "文件大小不得超过 512 MiB，解压后也不能超过此限制。",
   "catalogSources.accounts.server": "Xtream 服务器",
   "catalogSources.accounts.expiration": "到期时间（可选）",
   "catalogSources.accounts.validUntil": "有效期至 {{date}}",
