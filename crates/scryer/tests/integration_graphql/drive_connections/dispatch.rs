@@ -1163,6 +1163,43 @@ fn assert_move_proofs(requests: &[DriveRequest], destination: &str) {
 }
 
 #[tokio::test]
+async fn intake_dispatch_backs_off_after_two_refused_closes_at_the_same_version() {
+    tokio::time::timeout(Duration::from_secs(60), async {
+        let fixture = Fixture::new().await;
+        // An exhausted RECONCILING run is due, but cannot be closed.
+        SqlRuntime::execute_write(
+            &fixture.datastore,
+            "test_stalled_intake_dispatch",
+            "UPDATE ps_intake_exec_runs SET state = 'RECONCILING', cursor = effect_count
+             WHERE id = {}",
+            vec![text(RUN)],
+        )
+        .await
+        .unwrap();
+        assert_eq!(fixture.step().await, Some(Duration::ZERO));
+        SqlRuntime::execute_write(
+            &fixture.datastore,
+            "test_new_intake_dispatch_version",
+            "UPDATE ps_intake_exec_runs SET version = version + 1 WHERE id = {}",
+            vec![text(RUN)],
+        )
+        .await
+        .unwrap();
+        assert_eq!(fixture.step().await, Some(Duration::ZERO));
+        let error = fixture
+            .drive
+            .intake_execution()
+            .unwrap()
+            .dispatch_page_for_test(&fixture.app, &fixture.drive)
+            .await
+            .unwrap_err();
+        assert_eq!(error.validation_reason(), Some(refusal::EXEC_STATE));
+    })
+    .await
+    .expect("refused close must reach the dispatcher's failure delay");
+}
+
+#[tokio::test]
 async fn intake_dispatch_shares_reads_only_within_their_proof() {
     tokio::time::timeout(Duration::from_secs(60), async {
         let fixture = Fixture::new().await;

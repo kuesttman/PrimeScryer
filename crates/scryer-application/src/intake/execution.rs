@@ -301,6 +301,7 @@ pub struct Execution {
     store: Arc<dyn Repository>,
     wake: Notify,
     dispatch: Mutex<u64>,
+    refused_checkpoint: std::sync::Mutex<Option<(String, i64)>>,
 }
 
 impl Execution {
@@ -309,6 +310,7 @@ impl Execution {
             store,
             wake: Notify::new(),
             dispatch: Mutex::new(0),
+            refused_checkpoint: std::sync::Mutex::new(None),
         }
     }
 

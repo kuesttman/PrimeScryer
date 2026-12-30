@@ -252,7 +252,12 @@ impl Slot {
     fn held(&self, control: i64) -> bool {
         match &self.receipt {
             Some(r) => r.progress == ReceiptProgress::Hold(control),
-            None => self.state.unresolved() && self.reason.is_some(),
+            // Before the first Arm there is no receipt to carry Hold.
+            // Prepare clears the reason when the operator resumes.
+            None => {
+                (self.state.unresolved() || self.state == EffectState::NotApplied)
+                    && self.reason.is_some()
+            }
         }
     }
 }

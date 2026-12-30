@@ -155,6 +155,26 @@ impl Execution {
         }
     }
 
+    // A lost race needs a fresh page. A second refusal on the same snapshot
+    // needs the dispatcher's failure delay, even if the run is still due.
+    fn checkpoint_result(&self, work: &Work, accepted: bool) -> AppResult<bool> {
+        let mut last = self
+            .refused_checkpoint
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        if accepted {
+            *last = None;
+        } else if last
+            .as_ref()
+            .is_some_and(|(id, version)| id == &work.id && *version == work.version)
+        {
+            return Err(refused(refusal::EXEC_STATE));
+        } else {
+            *last = Some((work.id.clone(), work.version));
+        }
+        Ok(accepted)
+    }
+
     /// Processes one due page for deterministic dispatcher integration tests.
     #[cfg(feature = "test-support")]
     pub async fn dispatch_page_for_test(
@@ -183,9 +203,11 @@ impl Execution {
             return Ok(Some(std::time::Duration::ZERO));
         }
         if work.effects.is_empty() {
-            self.store
+            let accepted = self
+                .store
                 .checkpoint(&work, None, Change::Close(now))
                 .await?;
+            self.checkpoint_result(&work, accepted)?;
             return Ok(Some(std::time::Duration::ZERO));
         }
 
@@ -267,7 +289,10 @@ impl Execution {
                 .into_iter()
                 .map(|(index, change)| (work.effects[index].sequence, change))
                 .collect();
-            measure_proof_phase("record_journal", self.store.record_page(work, records)).await?;
+            let accepted =
+                measure_proof_phase("record_journal", self.store.record_page(work, records))
+                    .await?;
+            self.checkpoint_result(work, accepted)?;
         }
         Ok(None)
     }
@@ -325,12 +350,12 @@ impl Execution {
             return self.record(work, index, change).await;
         }
         if matches!(effect.state, EffectState::Pending | EffectState::NotApplied) {
-            if !measure_proof_phase(
+            let accepted = measure_proof_phase(
                 "prepare_journal",
                 self.store.checkpoint(work, Some(effect), Change::Prepare),
             )
-            .await?
-            {
+            .await?;
+            if !self.checkpoint_result(work, accepted)? {
                 return Ok(false);
             }
             work.effects[index].state = EffectState::Prepared;
@@ -551,9 +576,11 @@ impl Execution {
         }
         .await;
 
+        // Keep a refused Arm outside pre-dispatch failure handling: it must
+        // reload the journal, never record a failure against stale work.
         let (receipt, disposition) = match result {
             Ok(Some(result)) => result,
-            Ok(None) => return Ok(false),
+            Ok(None) => return self.checkpoint_result(work, false),
             Err(error) => {
                 let reason = if error.reason() == Some(drive_refusal::ACCOUNT_NOT_FOUND) {
                     refusal::EXEC_WRITE_GRANT_CHANGED
@@ -567,6 +594,7 @@ impl Execution {
                 return self.record(work, index, change).await;
             }
         };
+        self.checkpoint_result(work, true)?;
         work.effects[index].state = EffectState::Armed;
         work.effects[index].receipt = Some(receipt.clone());
         let change = match disposition {
@@ -606,7 +634,7 @@ impl Execution {
                 .checkpoint(work, Some(&work.effects[index]), change),
         )
         .await?;
-        Ok(accepted && advance)
+        Ok(self.checkpoint_result(work, accepted)? && advance)
     }
 }
 
