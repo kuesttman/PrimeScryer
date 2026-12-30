@@ -17405,6 +17405,7 @@ const uk: LocaleDictionary = {
   "drive.picker.loadMore": "Завантажити ще",
   "drive.picker.choose": "Використати «{{folder}}»",
   "drive.picker.chooseNone": "Спочатку відкрийте диск",
+  "drive.picker.openWithin": "Відкрийте «{{folder}}», щоб вибрати",
   "intake.items": "Елементи інвентаризації",
   "intake.included": "Включені",
   "intake.excluded": "Виключені",

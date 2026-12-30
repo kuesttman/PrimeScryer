@@ -17375,6 +17375,7 @@ const ja: LocaleDictionary = {
   "drive.picker.loadMore": "さらに読み込む",
   "drive.picker.choose": "「{{folder}}」を使う",
   "drive.picker.chooseNone": "先にドライブを開いてください",
+  "drive.picker.openWithin": "「{{folder}}」を開いて選択してください",
   "intake.items": "インベントリの項目",
   "intake.included": "含めた項目",
   "intake.excluded": "除外した項目",

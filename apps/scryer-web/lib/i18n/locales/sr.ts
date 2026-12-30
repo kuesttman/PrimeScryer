@@ -17379,6 +17379,7 @@ const sr: LocaleDictionary = {
   "drive.picker.loadMore": "Учитај још",
   "drive.picker.choose": "Користи „{{folder}}“",
   "drive.picker.chooseNone": "Прво отворите диск",
+  "drive.picker.openWithin": "Отворите „{{folder}}“ да бисте изабрали",
   "intake.items": "Ставке инвентара",
   "intake.included": "Укључене",
   "intake.excluded": "Изузете",

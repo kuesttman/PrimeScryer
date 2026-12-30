@@ -17775,6 +17775,7 @@ const el: LocaleDictionary = {
   "drive.picker.loadMore": "Φόρτωση περισσότερων",
   "drive.picker.choose": "Χρήση του «{{folder}}»",
   "drive.picker.chooseNone": "Ανοίξτε πρώτα έναν δίσκο",
+  "drive.picker.openWithin": "Ανοίξτε το «{{folder}}» για να επιλέξετε",
   "intake.items": "Στοιχεία καταγραφής",
   "intake.included": "Συμπεριλήφθηκαν",
   "intake.excluded": "Εξαιρέθηκαν",

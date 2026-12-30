@@ -17557,6 +17557,7 @@ const pt_BR: LocaleDictionary = {
   "drive.picker.loadMore": "Carregar mais",
   "drive.picker.choose": "Usar “{{folder}}”",
   "drive.picker.chooseNone": "Abra um drive primeiro",
+  "drive.picker.openWithin": "Abra “{{folder}}” para escolher",
   "intake.items": "Itens do inventário",
   "intake.included": "Incluídos",
   "intake.excluded": "Excluídos",

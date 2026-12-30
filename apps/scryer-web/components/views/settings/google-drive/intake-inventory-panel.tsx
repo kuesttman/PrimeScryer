@@ -591,7 +591,7 @@ export function IntakeInventoryPanel({
             initialPath={[{ id: root.driveId, name: root.driveName }]}
             scope={{
               driveId: root.driveId,
-              withinFolderId: root.folderId,
+              within: { id: root.folderId, name: root.folderName },
               title:
                 root.folderId === root.driveId
                   ? t("intake.chooseFolder")

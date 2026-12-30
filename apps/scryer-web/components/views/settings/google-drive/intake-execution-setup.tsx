@@ -31,6 +31,7 @@ export type LibraryBindingSummary = {
   ready: number;
   pending: number;
 };
+export type IntakeExecutionSetupHandle = { open: () => void };
 type Binding = {
   libraryRootId: string;
   path: string;
@@ -69,7 +70,7 @@ const bindingTags = {
 } as const;
 
 export function IntakeExecutionSetup({
-  id,
+  ref,
   drive,
   summary,
   summaryError,
@@ -81,7 +82,7 @@ export function IntakeExecutionSetup({
   onDiscard,
   onChange,
 }: {
-  id: string;
+  ref: React.Ref<IntakeExecutionSetupHandle>;
   drive: DriveRoot;
   summary?: LibraryBindingSummary;
   summaryError?: unknown;
@@ -97,6 +98,17 @@ export function IntakeExecutionSetup({
   const client = useClient();
   const pathId = React.useId();
   const summaryHeading = React.useRef<HTMLElement>(null);
+  React.useImperativeHandle(
+    ref,
+    () => ({
+      open: () => {
+        setOpened(true);
+        // Focus also scrolls the section into view.
+        summaryHeading.current?.focus();
+      },
+    }),
+    [],
+  );
   const [opened, setOpened] = React.useState<boolean | null>(null);
   const [path, setPath] = React.useState<string | null>(null);
   const [picker, setPicker] = React.useState<Binding | null>(null);
@@ -249,7 +261,6 @@ export function IntakeExecutionSetup({
       className="min-w-0 rounded-md border"
     >
       <summary
-        id={id}
         ref={summaryHeading}
         className="cursor-pointer rounded-md p-3 font-medium focus-visible:ring-2 focus-visible:ring-ring"
       >

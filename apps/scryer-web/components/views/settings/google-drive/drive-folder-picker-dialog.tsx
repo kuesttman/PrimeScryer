@@ -29,7 +29,7 @@ type DriveFolderPickerDialogProps = {
     driveId: string;
     title: string;
     description: string;
-    withinFolderId?: string;
+    within?: DrivePlace;
   };
   saving: boolean;
   error: string | null;
@@ -185,10 +185,10 @@ export function DriveFolderPickerDialog({
   const t = useTranslate();
   const [path, setPath] = React.useState(initialPath);
   const current = path.at(-1) ?? null;
-  const withinFolderId = scope?.withinFolderId;
+  const within = scope?.within;
   const canChoose =
     current !== null &&
-    (!withinFolderId || path.some((place) => place.id === withinFolderId));
+    (!within || path.some((place) => place.id === within.id));
   const [navigated, setNavigated] = React.useState(false);
   // What opened the picker, to give the focus back to it on close.
   const [opener] = React.useState(() => document.activeElement);
@@ -319,7 +319,9 @@ export function DriveFolderPickerDialog({
           >
             {current && canChoose
               ? t("drive.picker.choose", { folder: current.name })
-              : t("drive.picker.chooseNone")}
+              : current && within
+                ? t("drive.picker.openWithin", { folder: within.name })
+                : t("drive.picker.chooseNone")}
           </Button>
         </DialogFooter>
       </DialogContent>

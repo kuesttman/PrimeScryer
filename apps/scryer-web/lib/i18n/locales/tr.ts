@@ -17099,6 +17099,7 @@ const tr: LocaleDictionary = {
   "drive.picker.loadMore": "Daha fazla yükle",
   "drive.picker.choose": "“{{folder}}” klasörünü kullan",
   "drive.picker.chooseNone": "Önce bir drive açın",
+  "drive.picker.openWithin": "Seçmek için “{{folder}}” klasörünü açın",
   "intake.items": "Envanter öğeleri",
   "intake.included": "Dahil edilenler",
   "intake.excluded": "Hariç tutulanlar",

@@ -17464,6 +17464,7 @@ const nl: LocaleDictionary = {
   "drive.picker.loadMore": "Meer laden",
   "drive.picker.choose": "“{{folder}}” gebruiken",
   "drive.picker.chooseNone": "Open eerst een drive",
+  "drive.picker.openWithin": "Open “{{folder}}” om te kiezen",
   "intake.items": "Inventarisitems",
   "intake.included": "Opgenomen",
   "intake.excluded": "Uitgesloten",

@@ -17415,6 +17415,7 @@ const hu: LocaleDictionary = {
   "drive.picker.loadMore": "Továbbiak betöltése",
   "drive.picker.choose": "„{{folder}}” használata",
   "drive.picker.chooseNone": "Előbb nyisson meg egy meghajtót",
+  "drive.picker.openWithin": "A választáshoz nyissa meg: „{{folder}}”",
   "intake.items": "Leltárelemek",
   "intake.included": "Bevett",
   "intake.excluded": "Kizárt",

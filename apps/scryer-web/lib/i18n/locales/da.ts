@@ -17365,6 +17365,7 @@ const da: LocaleDictionary = {
   "drive.picker.loadMore": "Indlæs flere",
   "drive.picker.choose": "Brug “{{folder}}”",
   "drive.picker.chooseNone": "Åbn først et drev",
+  "drive.picker.openWithin": "Åbn “{{folder}}” for at vælge",
   "intake.items": "Elementer i inventaret",
   "intake.included": "Inkluderet",
   "intake.excluded": "Udeladt",

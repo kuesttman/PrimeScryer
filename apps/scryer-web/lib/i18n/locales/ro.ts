@@ -17707,6 +17707,7 @@ const ro: LocaleDictionary = {
   "drive.picker.loadMore": "Încărcați mai multe",
   "drive.picker.choose": "Folosiți „{{folder}}”",
   "drive.picker.chooseNone": "Deschideți mai întâi o unitate",
+  "drive.picker.openWithin": "Deschideți „{{folder}}” pentru a alege",
   "intake.items": "Elemente din inventar",
   "intake.included": "Incluse",
   "intake.excluded": "Excluse",

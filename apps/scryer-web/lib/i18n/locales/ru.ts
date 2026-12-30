@@ -17536,6 +17536,7 @@ const ru: LocaleDictionary = {
   "drive.picker.loadMore": "Загрузить ещё",
   "drive.picker.choose": "Использовать «{{folder}}»",
   "drive.picker.chooseNone": "Сначала откройте диск",
+  "drive.picker.openWithin": "Откройте «{{folder}}», чтобы выбрать",
   "intake.items": "Позиции инвентаризации",
   "intake.included": "Включённые",
   "intake.excluded": "Исключённые",

@@ -17053,6 +17053,7 @@ const en: LocaleDictionary = {
   "drive.picker.loadMore": "Load more",
   "drive.picker.choose": "Use “{{folder}}”",
   "drive.picker.chooseNone": "Open a drive first",
+  "drive.picker.openWithin": "Open “{{folder}}” to choose",
   "intake.items": "Inventory entries",
   "intake.included": "Included",
   "intake.excluded": "Excluded",

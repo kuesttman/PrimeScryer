@@ -17420,6 +17420,7 @@ const sv: LocaleDictionary = {
   "drive.picker.loadMore": "Läs in fler",
   "drive.picker.choose": "Använd ”{{folder}}”",
   "drive.picker.chooseNone": "Öppna en enhet först",
+  "drive.picker.openWithin": "Öppna ”{{folder}}” för att välja",
   "intake.items": "Objekt i inventeringen",
   "intake.included": "Inkluderade",
   "intake.excluded": "Uteslutna",

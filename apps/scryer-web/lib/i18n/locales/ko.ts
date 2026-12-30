@@ -16955,6 +16955,7 @@ const ko: LocaleDictionary = {
   "drive.picker.loadMore": "더 불러오기",
   "drive.picker.choose": "“{{folder}}” 사용",
   "drive.picker.chooseNone": "먼저 드라이브를 여세요",
+  "drive.picker.openWithin": "선택하려면 “{{folder}}”을(를) 여세요",
   "intake.items": "인벤토리 항목",
   "intake.included": "포함됨",
   "intake.excluded": "제외됨",

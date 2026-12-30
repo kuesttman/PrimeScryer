@@ -15633,6 +15633,7 @@ const zh_CN: LocaleDictionary = {
   "drive.picker.loadMore": "加载更多",
   "drive.picker.choose": "使用“{{folder}}”",
   "drive.picker.chooseNone": "请先打开一个云端硬盘",
+  "drive.picker.openWithin": "请打开“{{folder}}”进行选择",
   "intake.items": "清单条目",
   "intake.included": "已包含",
   "intake.excluded": "已排除",

@@ -15656,6 +15656,7 @@ const zh_HK: LocaleDictionary = {
   "drive.picker.loadMore": "載入更多",
   "drive.picker.choose": "使用「{{folder}}」",
   "drive.picker.chooseNone": "請先開啟一個雲端硬碟",
+  "drive.picker.openWithin": "請開啟「{{folder}}」以選擇",
   "intake.items": "清單項目",
   "intake.included": "已納入",
   "intake.excluded": "已排除",

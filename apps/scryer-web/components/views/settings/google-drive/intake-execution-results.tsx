@@ -398,8 +398,8 @@ export function IntakeExecutionResults({
   sourceFolder,
   sourceFolderPath,
   sourceDrive,
-  setupId,
-  pendingBindings,
+  openSetup,
+  bindingState,
 }: {
   ref: React.Ref<HTMLDivElement>;
   discardPath?: string;
@@ -415,8 +415,8 @@ export function IntakeExecutionResults({
   sourceFolder: string;
   sourceFolderPath: string | null;
   sourceDrive: string;
-  setupId: string;
-  pendingBindings: boolean;
+  openSetup: () => void;
+  bindingState: "loading" | "ready" | "required";
 }) {
   const t = useTranslate();
   const client = useClient();
@@ -561,7 +561,7 @@ export function IntakeExecutionResults({
     busy || approval.busy || needsSync || groups.loading || !groups.page;
   const approvalBlock = !writeEnabled
     ? "intake.archive.writeHelp"
-    : !discardPath || pendingBindings
+    : !discardPath || bindingState === "required"
       ? "intake.archive.setupRequired"
       : preview.selectionTotals?.fileCount === 0
         ? "intake.refusal.execEmptySelection"
@@ -577,7 +577,11 @@ export function IntakeExecutionResults({
     : null;
   const selected = preview.selectionTotals;
   const canApprove =
-    !disabled && !approvalBlock && state === "READY" && selected !== null;
+    !disabled &&
+    !approvalBlock &&
+    bindingState === "ready" &&
+    state === "READY" &&
+    selected !== null;
 
   function approve() {
     if (!canApprove || selectionLock.current || approval.lock.current) return;
@@ -715,9 +719,14 @@ export function IntakeExecutionResults({
               {approvalBlock === "intake.archive.setupRequired" ? (
                 <>
                   {" "}
-                  <a className="underline" href={`#${setupId}`}>
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0 whitespace-normal"
+                    onClick={openSetup}
+                  >
                     {t("intake.archive.setup")}
-                  </a>
+                  </Button>
                 </>
               ) : null}
             </p>

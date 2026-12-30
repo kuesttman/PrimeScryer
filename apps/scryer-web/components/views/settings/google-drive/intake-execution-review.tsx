@@ -30,6 +30,7 @@ import { intakeNetwork } from "./intake-execution-parts";
 import {
   IntakeExecutionSetup,
   type DiscardPath,
+  type IntakeExecutionSetupHandle,
   type LibraryBindingSummary,
 } from "./intake-execution-setup";
 import { IntakeExecutionResults } from "./intake-execution-results";
@@ -62,7 +63,7 @@ export function IntakeExecutionReview({
   const t = useTranslate();
   const client = useClient();
   const id = React.useId();
-  const setupId = React.useId();
+  const setup = React.useRef<IntakeExecutionSetupHandle>(null);
   const [summaryResult, refreshSummary] = useQuery<{
     page: { summary: LibraryBindingSummary };
   }>({
@@ -73,8 +74,11 @@ export function IntakeExecutionReview({
   const summary = summaryResult.error
     ? undefined
     : summaryResult.data?.page.summary;
-  const pendingBindings =
-    !summaryResult.fetching && (summary?.pending ?? 0) > 0;
+  const bindingState = summaryResult.fetching
+    ? "loading"
+    : summary?.pending === 0
+      ? "ready"
+      : "required";
   const [discardResult, refreshDiscard] = useQuery<{ discard: DiscardPath }>({
     query: intakeDiscardPathQuery,
     variables: { driveId: drive.driveId },
@@ -257,7 +261,7 @@ export function IntakeExecutionReview({
     <section aria-labelledby={id} className="min-w-0 space-y-3 border-t pt-3">
       <IntakeExecutionSetup
         key={drive.driveId}
-        id={setupId}
+        ref={setup}
         drive={drive}
         summary={summary}
         summaryError={summaryResult.error}
@@ -322,8 +326,8 @@ export function IntakeExecutionReview({
           sourceFolder={sourceFolder}
           sourceFolderPath={sourceFolderPath}
           sourceDrive={drive.driveName}
-          setupId={setupId}
-          pendingBindings={pendingBindings}
+          openSetup={() => setup.current?.open()}
+          bindingState={bindingState}
           discardPath={discard?.path}
           planVersion={planVersion}
           writeEnabled={writeEnabled}

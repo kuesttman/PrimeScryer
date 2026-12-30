@@ -17156,6 +17156,7 @@ const cs: LocaleDictionary = {
   "drive.picker.loadMore": "Načíst další",
   "drive.picker.choose": "Použít „{{folder}}“",
   "drive.picker.chooseNone": "Nejprve otevřete disk",
+  "drive.picker.openWithin": "Pro výběr otevřete „{{folder}}“",
   "intake.items": "Položky inventáře",
   "intake.included": "Zahrnuté",
   "intake.excluded": "Vyloučené",

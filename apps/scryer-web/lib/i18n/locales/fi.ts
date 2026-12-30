@@ -17327,6 +17327,7 @@ const fi: LocaleDictionary = {
   "drive.picker.loadMore": "Lataa lisää",
   "drive.picker.choose": "Käytä kansiota ”{{folder}}”",
   "drive.picker.chooseNone": "Avaa ensin Drive",
+  "drive.picker.openWithin": "Avaa ”{{folder}}” valitaksesi",
   "intake.items": "Inventaarion kohteet",
   "intake.included": "Mukaan otetut",
   "intake.excluded": "Poissuljetut",

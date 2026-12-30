@@ -17402,6 +17402,7 @@ const nb: LocaleDictionary = {
   "drive.picker.loadMore": "Last inn flere",
   "drive.picker.choose": "Bruk «{{folder}}»",
   "drive.picker.chooseNone": "Åpne en disk først",
+  "drive.picker.openWithin": "Åpne «{{folder}}» for å velge",
   "intake.items": "Elementer i inventaret",
   "intake.included": "Inkludert",
   "intake.excluded": "Utelatt",
