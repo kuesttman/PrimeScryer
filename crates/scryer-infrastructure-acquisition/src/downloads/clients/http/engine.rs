@@ -2296,6 +2296,7 @@ mod catalog_retry_tests {
         for index in 0..engine.queue_limits.active {
             let mut parked_job = job.clone();
             parked_job.id = format!("parked-{index}");
+            parked_job.download_id = None;
             inner.document.jobs.push(parked_job.clone());
             admissions.insert(
                 parked_job.id,
@@ -2306,7 +2307,8 @@ mod catalog_retry_tests {
             );
         }
         drop(admissions);
-        assert!(engine.check_admission(&inner, &job).is_err());
+        let refused = engine.check_admission(&inner, &job).unwrap_err();
+        assert_eq!(refused.validation_reason(), None, "{refused}");
         job.catalog_source_id = Some("source-with-a-free-account".into());
         assert!(engine.check_admission(&inner, &job).is_ok());
     }
