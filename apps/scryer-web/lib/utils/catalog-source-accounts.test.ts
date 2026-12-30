@@ -260,12 +260,17 @@ test("only an untouched new account counts as blank", () => {
 });
 
 test("a date alone lasts until the end of that day and keeps a chosen time", () => {
-  assert.equal(expirationWithDate("", "2027-02-15"), "2027-02-15T23:59");
+  const blank = newAccountDraft("n", "N");
+  const dated = { ...blank, ...expirationWithDate(blank, "2027-02-15") };
+  assert.equal(dated.expiresLocal, "2027-02-15T23:59");
+  const timed = { ...blank, expiresLocal: "2027-02-15T08:30" };
+  // The field empties for a moment while another date is typed over it.
+  const retyping = { ...timed, ...expirationWithDate(timed, "") };
+  assert.equal(retyping.expiresLocal, "");
   assert.equal(
-    expirationWithDate("2027-02-15T08:30", "2027-03-01"),
+    expirationWithDate(retyping, "2027-03-01").expiresLocal,
     "2027-03-01T08:30",
   );
-  assert.equal(expirationWithDate("2027-02-15T08:30", ""), "");
   assert.equal(
     expirationWithTime("2027-02-15T23:59", "08:30"),
     "2027-02-15T08:30",

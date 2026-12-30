@@ -36,6 +36,8 @@ export type CatalogAccountDraft = {
   username: string;
   password: string;
   expiresLocal: string;
+  /** The time chosen before the date field became empty while being retyped. */
+  expiresTime?: string;
   /** The date field holds something the browser cannot read as a date. */
   expiresIncomplete?: boolean;
   connections: string;
@@ -139,8 +141,15 @@ export function localExpirationToUtc(local: string): string | null | undefined {
 }
 
 /** A date alone means the account is good until the end of that day. */
-export function expirationWithDate(current: string, date: string): string {
-  return date ? `${date}T${current.split("T")[1] || "23:59"}` : "";
+export function expirationWithDate(
+  { expiresLocal, expiresTime }: CatalogAccountDraft,
+  date: string,
+): Pick<CatalogAccountDraft, "expiresLocal" | "expiresTime"> {
+  const time = expiresLocal.split("T")[1] || expiresTime;
+  return {
+    expiresLocal: date ? `${date}T${time || "23:59"}` : "",
+    expiresTime: time,
+  };
 }
 
 export function expirationWithTime(current: string, time: string): string {

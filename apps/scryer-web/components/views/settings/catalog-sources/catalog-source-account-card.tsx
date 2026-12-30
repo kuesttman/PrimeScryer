@@ -449,10 +449,7 @@ export function CatalogSourceAccountCard({
                   aria-describedby={past ? `${prefix}-past` : undefined}
                   onChange={(event) =>
                     patch({
-                      expiresLocal: expirationWithDate(
-                        row.expiresLocal,
-                        event.target.value,
-                      ),
+                      ...expirationWithDate(row, event.target.value),
                       expiresIncomplete: event.target.validity.badInput,
                     })
                   }
@@ -484,7 +481,11 @@ export function CatalogSourceAccountCard({
                       // The browser keeps a half-typed date until told otherwise.
                       if (dateRef.current) dateRef.current.value = "";
                       dateRef.current?.focus();
-                      patch({ expiresLocal: "", expiresIncomplete: false });
+                      patch({
+                        expiresLocal: "",
+                        expiresTime: undefined,
+                        expiresIncomplete: false,
+                      });
                     }}
                   >
                     {t("label.clear")}
