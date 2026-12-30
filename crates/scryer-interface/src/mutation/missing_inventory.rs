@@ -66,4 +66,22 @@ impl MissingInventoryMutations {
             .await
             .map_err(to_gql_error)
     }
+
+    /// Set the library's medium profile for the improvement inventory.
+    async fn set_missing_library_medium_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library whose medium profile is selected.")] library_id: ID,
+        #[graphql(desc = "Key of an added profile in this library. Null clears the selection.")]
+        profile_slot: Option<String>,
+    ) -> GqlResult<bool> {
+        app_from_ctx(ctx)?
+            .set_missing_library_medium_profile(
+                &actor_from_ctx(ctx)?,
+                &library_id.0,
+                profile_slot.as_deref(),
+            )
+            .await
+            .map_err(to_gql_error)
+    }
 }

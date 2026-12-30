@@ -4089,6 +4089,39 @@ pub trait LibraryRepository: Send + Sync {
         ))
     }
 
+    async fn missing_inventory_improvements(
+        &self,
+        _query: &crate::missing_inventory::ImprovementQuery<'_>,
+        _window: &crate::missing_inventory::Window<crate::missing_inventory::TitleKey>,
+        _reasons: bool,
+    ) -> AppResult<Vec<crate::missing_inventory::ImprovementTitle>> {
+        Err(AppError::Repository(
+            "library improvements are unavailable".into(),
+        ))
+    }
+
+    async fn missing_inventory_improvement_total(
+        &self,
+        _query: &crate::missing_inventory::ImprovementQuery<'_>,
+    ) -> AppResult<crate::missing_inventory::ImprovementTotal> {
+        Err(AppError::Repository(
+            "library improvements are unavailable".into(),
+        ))
+    }
+
+    async fn missing_inventory_improvement_episodes(
+        &self,
+        _query: &crate::missing_inventory::ImprovementQuery<'_>,
+        _title_id: &str,
+        _window: &crate::missing_inventory::Window<crate::missing_inventory::ImprovementEpisodeKey>,
+        _reasons: bool,
+        _medium_present: bool,
+    ) -> AppResult<Vec<crate::missing_inventory::ImprovementEpisode>> {
+        Err(AppError::Repository(
+            "library improvements are unavailable".into(),
+        ))
+    }
+
     async fn missing_inventory_titles(
         &self,
         _query: &crate::missing_inventory::TitleQuery<'_>,

@@ -10522,6 +10522,13 @@ const sv: LocaleDictionary = {
   "missingInventory.wholeSeasons": "Hela säsonger saknas",
   "missingInventory.singleGap": "Exakt ett avsnitt saknas",
   "missingInventory.empty": "Inget saknat innehåll hittades.",
+  "missingInventory.improvements": "Versioner att förbättra",
+  "missingInventory.improvementsEmpty":
+    "Inga versioner att förbättra hittades.",
+  "missingInventory.mediumProfile": "Profil för medelkvalitet",
+  "missingInventory.cutConfirmed": "Förkortad version bekräftad",
+  "missingInventory.improvementTotalTruncated": "{{count}}+ titlar",
+  "missingInventory.mediumPresent": "Kopia i medelkvalitet finns",
   "missingInventory.firstPage": "Första sidan",
   "missingInventory.titles": "Titlar",
   "missingInventory.arc": "Berättelsebåge {{number}}",

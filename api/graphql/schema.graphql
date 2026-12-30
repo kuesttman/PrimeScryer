@@ -26344,6 +26344,140 @@ enum MissingLibraryGap {
 }
 
 """
+A catalog title with versions to improve.
+"""
+type MissingLibraryImprovement {
+	"""
+	Title ID.
+	"""
+	id: ID!
+	"""
+	Library that holds the title.
+	"""
+	libraryId: ID!
+	"""
+	Title name.
+	"""
+	name: String!
+	"""
+	Title release year, when known.
+	"""
+	year: Int
+	"""
+	Media facet of the title.
+	"""
+	facet: MediaFacetValue!
+	"""
+	Every reason present in the title, including reasons outside the active filter.
+	"""
+	reasons: [MissingLibraryImprovementCount!]!
+}
+
+"""
+A reason to improve a title and its affected episode count.
+"""
+type MissingLibraryImprovementCount {
+	"""
+	Reason present in the title.
+	"""
+	reason: MissingLibraryImprovementReason!
+	"""
+	Number of affected episodes. Null for movies.
+	"""
+	count: Int
+}
+
+"""
+An episode with versions to improve.
+"""
+type MissingLibraryImprovementEpisode {
+	"""
+	Episode ID.
+	"""
+	id: ID!
+	"""
+	Season number, when known.
+	"""
+	seasonNumber: String
+	"""
+	Episode number, when known.
+	"""
+	episodeNumber: String
+	"""
+	Episode name or catalog label, when known.
+	"""
+	episodeName: String
+	"""
+	Every applicable reason, including reasons outside the active filter.
+	"""
+	reasons: [MissingLibraryImprovementReason!]!
+	"""
+	Whether the chosen medium profile has a valid copy. Null when no medium profile applies.
+	"""
+	mediumPresent: Boolean
+}
+
+"""
+A page of episodes with versions to improve.
+"""
+type MissingLibraryImprovementEpisodePage {
+	"""
+	Episodes ordered by numeric season, numeric episode number, then ID. Missing or nonnumeric numbers sort last at each level.
+	"""
+	items: [MissingLibraryImprovementEpisode!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+}
+
+"""
+A page of titles with versions to improve.
+"""
+type MissingLibraryImprovementPage {
+	"""
+	Titles in library and catalog order.
+	"""
+	items: [MissingLibraryImprovement!]!
+	"""
+	Where this page ends.
+	"""
+	pageInfo: MissingLibraryPageInfo!
+}
+
+"""
+Why an existing title or episode has a version to improve.
+"""
+enum MissingLibraryImprovementReason {
+	"""
+	An ordinary live copy has the low-quality tag.
+	"""
+	LOW_QUALITY
+	"""
+	The chosen medium profile lacks a valid copy, or the file tag applies.
+	"""
+	MISSING_MEDIUM
+	"""
+	The operator confirmed a live movie copy is cut.
+	"""
+	CUT_CONFIRMED
+}
+
+"""
+Bounded count of titles with versions to improve.
+"""
+type MissingLibraryImprovementTotal {
+	"""
+	Number of matching titles, up to 1000.
+	"""
+	count: Int!
+	"""
+	Whether more titles match than the count reports.
+	"""
+	truncated: Boolean!
+}
+
+"""
 A library the caller may include in the inventory.
 """
 type MissingLibraryOption {
@@ -31515,6 +31649,19 @@ type MutationRoot {
 		Decision to save. Null clears the decision, even after catalog removal.
 		"""
 		reason: MissingMovieFileReviewReason
+	): Boolean!
+	"""
+	Set the library's medium profile for the improvement inventory.
+	"""
+	setMissingLibraryMediumProfile(
+		"""
+		Library whose medium profile is selected.
+		"""
+		libraryId: ID!,
+		"""
+		Key of an added profile in this library. Null clears the selection.
+		"""
+		profileSlot: String
 	): Boolean!
 	"""
 	Create a source and an inactive native indexer.
@@ -38399,6 +38546,82 @@ type QueryRoot {
 		"""
 		after: String
 	): MissingMovieFileReviewPage!
+	"""
+	List titles with versions to improve in permitted libraries.
+	"""
+	missingLibraryImprovements(
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Library IDs to intersect with permitted libraries.
+		"""
+		libraryIds: [ID!],
+		"""
+		Return titles with this reason. Omit to include every reason.
+		"""
+		reason: MissingLibraryImprovementReason,
+		"""
+		Page size, clamped to 1 through 100.
+		"""
+		first: Int! = 50,
+		"""
+		Cursor of the previous page.
+		"""
+		after: String
+	): MissingLibraryImprovementPage!
+	"""
+	List episodes with versions to improve in a permitted title.
+	"""
+	missingLibraryImprovementEpisodes(
+		"""
+		Title whose episodes to list.
+		"""
+		titleId: ID!,
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Return episodes with this reason. Omit to include every reason.
+		"""
+		reason: MissingLibraryImprovementReason,
+		"""
+		Page size, clamped to 1 through 100.
+		"""
+		first: Int! = 50,
+		"""
+		Cursor of the previous page.
+		"""
+		after: String
+	): MissingLibraryImprovementEpisodePage!
+	"""
+	Count titles with versions to improve independently of the page.
+	"""
+	missingLibraryImprovementTotal(
+		"""
+		Media facets to include. Empty or omitted includes all enabled facets.
+		"""
+		facets: [MediaFacetValue!],
+		"""
+		Library IDs to intersect with permitted libraries.
+		"""
+		libraryIds: [ID!],
+		"""
+		Count titles with this reason. Omit to include every reason.
+		"""
+		reason: MissingLibraryImprovementReason
+	): MissingLibraryImprovementTotal!
+	"""
+	Opaque key of the library's chosen medium profile, if it still exists.
+	"""
+	missingLibraryMediumProfile(
+		"""
+		Library whose medium profile is selected.
+		"""
+		libraryId: ID!
+	): String
 	"""
 	List acquisition sources in preference order.
 	"""

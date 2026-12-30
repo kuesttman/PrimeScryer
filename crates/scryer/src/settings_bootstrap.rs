@@ -1348,6 +1348,14 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
             default_value_json: "[]",
             is_sensitive: false,
         },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_MEDIA,
+            scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::missing_inventory::MEDIUM_PROFILE_KEY,
+            data_type: "string",
+            default_value_json: "null",
+            is_sensitive: false,
+        },
         // Movie availability gate, set on the Movie facet and per library
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
