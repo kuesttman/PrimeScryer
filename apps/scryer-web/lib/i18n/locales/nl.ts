@@ -17032,6 +17032,39 @@ const nl: LocaleDictionary = {
     "De afbeeldingshost levert dit artwork niet meer. Kies een ander.",
   "titleArtwork.refusal.fetchFailed":
     "Het artwork kon nu niet worden opgehaald. Er is niets gewijzigd; probeer het zo opnieuw.",
+  "catalogSources.accounts.required": "Voeg minstens één account toe.",
+  "catalogSources.accounts.disabled": "Uitgeschakeld",
+  "catalogSources.accounts.title": "Accounts",
+  "catalogSources.accounts.add": "Account toevoegen",
+  "catalogSources.accounts.defaultName": "Account {{number}}",
+  "catalogSources.accounts.name": "Korte naam (optioneel)",
+  "catalogSources.accounts.m3u": "M3U-adres",
+  "catalogSources.accounts.server": "Xtream-server",
+  "catalogSources.accounts.expiration": "Vervaldatum (optioneel)",
+  "catalogSources.accounts.validUntil": "Geldig tot {{date}}",
+  "catalogSources.accounts.clearExpiration": "Vervaldatum wissen",
+  "catalogSources.accounts.invalidExpiration":
+    "Voer een geldige lokale datum en tijd in.",
+  "catalogSources.accounts.alreadyExpired": "Dit account is al verlopen.",
+  "catalogSources.accounts.connections": "Gelijktijdige verbindingen",
+  "catalogSources.accounts.stored": "Opgeslagen",
+  "catalogSources.accounts.replace": "Vervangen",
+  "catalogSources.accounts.expired": "Verlopen",
+  "catalogSources.accounts.expiring": "Verloopt over {{count}} dagen",
+  "catalogSources.accounts.waiting": "In afwachting",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} in gebruik",
+  "catalogSources.accounts.total": "{{count}} accounts",
+  "catalogSources.accounts.activeCount": "{{count}} actief",
+  "catalogSources.accounts.expiredCount": "{{count}} verlopen",
+  "catalogSources.accounts.removeTitle": "Dit account verwijderen?",
+  "catalogSources.accounts.removeDescription":
+    "Het account wordt verwijderd wanneer je opslaat.",
+  "catalogSources.accounts.saveError":
+    "Dit account kon niet worden opgeslagen.",
+  "catalogSources.accounts.unconfirmed":
+    "Het opslaan kon niet worden bevestigd. Open de bron opnieuw om te controleren voordat je het opnieuw probeert.",
+  "catalogSources.accounts.expiring.one": "Verloopt over {{count}} dag",
+  "catalogSources.accounts.total.one": "{{count}} account",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Sta 1 tot 50 verbindingen per account toe.",
   "catalogSources.refusal.accountInputInvalid":

@@ -1,12 +1,10 @@
 // Catalog source operations for Settings > Catalog sources. Each selects
-// only what the screen shows; the source URL is never part of the API, only
-// `hasUrl`.
+// only what the screen shows. Account credentials are write-only.
 
 const CATALOG_SOURCE_FIELDS = `
   id
   name
   origin
-  hasUrl
   enabled
   syncIntervalSeconds
   nextSyncAt
@@ -17,12 +15,38 @@ const CATALOG_SOURCE_FIELDS = `
   lastSyncEntriesAccepted
   lastSyncEntriesRejected
   archivedAt
+  accounts {
+    hasUrl
+    expiresAt
+    connections
+    enabled
+    transferStatus { activeTransfers }
+  }
 `;
 
 export const catalogSourcesQuery = `query CatalogSources($limit: Int, $cursor: String, $includeArchived: Boolean) {
   catalogSources(limit: $limit, cursor: $cursor, includeArchived: $includeArchived) {
     items {${CATALOG_SOURCE_FIELDS}}
     nextCursor
+  }
+}`;
+
+const ACCOUNT_FIELDS = `
+  id
+  label
+  kind
+  hasUrl
+  expiresAt
+  connections
+  enabled
+`;
+
+export const catalogSourceAccountsQuery = `query CatalogSourceAccounts($id: ID!) {
+  catalogSource(id: $id) {
+    accounts {
+      ${ACCOUNT_FIELDS}
+      transferStatus { activeTransfers cooldownUntil cooldownReason }
+    }
   }
 }`;
 
@@ -64,12 +88,37 @@ const SAVED_CATALOG_SOURCE_FIELDS = `
     name
 `;
 
-export const createCatalogSourceMutation = `mutation CreateCatalogSource($input: CreateCatalogSourceInput!) {
-  createCatalogSource(input: $input) {${SAVED_CATALOG_SOURCE_FIELDS}}
+export const createCatalogSourceMutation = `mutation CreateCatalogSource($input: CreateCatalogSourceInput!, $withAccount: Boolean!) {
+  createCatalogSource(input: $input) {
+    ${SAVED_CATALOG_SOURCE_FIELDS}
+    accounts @include(if: $withAccount) { ${ACCOUNT_FIELDS} }
+  }
 }`;
 
 export const updateCatalogSourceMutation = `mutation UpdateCatalogSource($input: UpdateCatalogSourceInput!) {
   updateCatalogSource(input: $input) {${SAVED_CATALOG_SOURCE_FIELDS}}
+}`;
+
+export const addCatalogSourceAccountMutation = `mutation AddCatalogSourceAccount(
+  $sourceId: ID!, $input: CatalogSourceAccountInput!
+) {
+  addCatalogSourceAccount(sourceId: $sourceId, input: $input) {
+    accounts { ${ACCOUNT_FIELDS} }
+  }
+}`;
+
+export const updateCatalogSourceAccountMutation = `mutation UpdateCatalogSourceAccount(
+  $sourceId: ID!, $accountId: ID!, $input: UpdateCatalogSourceAccountInput!
+) {
+  updateCatalogSourceAccount(sourceId: $sourceId, accountId: $accountId, input: $input) {
+    accounts { ${ACCOUNT_FIELDS} }
+  }
+}`;
+
+export const removeCatalogSourceAccountMutation = `mutation RemoveCatalogSourceAccount(
+  $sourceId: ID!, $accountId: ID!
+) {
+  removeCatalogSourceAccount(sourceId: $sourceId, accountId: $accountId) { id }
 }`;
 
 export const archiveCatalogSourceMutation = `mutation ArchiveCatalogSource($id: ID!) {

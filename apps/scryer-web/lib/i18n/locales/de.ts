@@ -17183,6 +17183,40 @@ const de: LocaleDictionary = {
     "Der Bildserver liefert dieses Artwork nicht mehr aus. Wähle ein anderes.",
   "titleArtwork.refusal.fetchFailed":
     "Das Artwork konnte gerade nicht abgerufen werden. Nichts wurde geändert; versuche es gleich noch einmal.",
+  "catalogSources.accounts.required": "Füge mindestens ein Konto hinzu.",
+  "catalogSources.accounts.disabled": "Deaktiviert",
+  "catalogSources.accounts.title": "Konten",
+  "catalogSources.accounts.add": "Konto hinzufügen",
+  "catalogSources.accounts.defaultName": "Konto {{number}}",
+  "catalogSources.accounts.name": "Kurzname (optional)",
+  "catalogSources.accounts.m3u": "M3U-Adresse",
+  "catalogSources.accounts.server": "Xtream-Server",
+  "catalogSources.accounts.expiration": "Ablauf (optional)",
+  "catalogSources.accounts.validUntil": "Gültig bis {{date}}",
+  "catalogSources.accounts.clearExpiration": "Ablaufdatum löschen",
+  "catalogSources.accounts.invalidExpiration":
+    "Gib ein gültiges Datum und eine gültige Uhrzeit in deiner Zeitzone ein.",
+  "catalogSources.accounts.alreadyExpired":
+    "Dieses Konto ist bereits abgelaufen.",
+  "catalogSources.accounts.connections": "Gleichzeitige Verbindungen",
+  "catalogSources.accounts.stored": "Gespeichert",
+  "catalogSources.accounts.replace": "Ersetzen",
+  "catalogSources.accounts.expired": "Abgelaufen",
+  "catalogSources.accounts.expiring": "Läuft in {{count}} Tagen ab",
+  "catalogSources.accounts.waiting": "Wartet",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} belegt",
+  "catalogSources.accounts.total": "{{count}} Konten",
+  "catalogSources.accounts.activeCount": "{{count}} aktiv",
+  "catalogSources.accounts.expiredCount": "{{count}} abgelaufen",
+  "catalogSources.accounts.removeTitle": "Dieses Konto entfernen?",
+  "catalogSources.accounts.removeDescription":
+    "Das Konto wird beim Speichern entfernt.",
+  "catalogSources.accounts.saveError":
+    "Dieses Konto konnte nicht gespeichert werden.",
+  "catalogSources.accounts.unconfirmed":
+    "Das Speichern konnte nicht bestätigt werden. Öffne die Quelle erneut und prüfe sie vor einem weiteren Versuch.",
+  "catalogSources.accounts.expiring.one": "Läuft in {{count}} Tag ab",
+  "catalogSources.accounts.total.one": "{{count}} Konto",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Erlaube 1 bis 50 Verbindungen pro Konto.",
   "catalogSources.refusal.accountInputInvalid":

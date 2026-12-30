@@ -17329,6 +17329,42 @@ const el: LocaleDictionary = {
     "Ο διακομιστής εικόνων δεν διαθέτει πλέον αυτό το εικαστικό. Επιλέξτε άλλο.",
   "titleArtwork.refusal.fetchFailed":
     "Δεν ήταν δυνατή η λήψη του εικαστικού αυτή τη στιγμή. Δεν άλλαξε τίποτα· δοκιμάστε ξανά σε λίγο.",
+  "catalogSources.accounts.required": "Προσθέστε τουλάχιστον έναν λογαριασμό.",
+  "catalogSources.accounts.disabled": "Ανενεργός",
+  "catalogSources.accounts.title": "Λογαριασμοί",
+  "catalogSources.accounts.add": "Προσθήκη λογαριασμού",
+  "catalogSources.accounts.defaultName": "Λογαριασμός {{number}}",
+  "catalogSources.accounts.name": "Σύντομο όνομα (προαιρετικό)",
+  "catalogSources.accounts.m3u": "Διεύθυνση M3U",
+  "catalogSources.accounts.server": "Διακομιστής Xtream",
+  "catalogSources.accounts.expiration": "Λήξη (προαιρετική)",
+  "catalogSources.accounts.validUntil": "Ισχύει έως {{date}}",
+  "catalogSources.accounts.clearExpiration": "Εκκαθάριση λήξης",
+  "catalogSources.accounts.invalidExpiration":
+    "Εισαγάγετε έγκυρη τοπική ημερομηνία και ώρα.",
+  "catalogSources.accounts.alreadyExpired":
+    "Αυτός ο λογαριασμός έχει ήδη λήξει.",
+  "catalogSources.accounts.connections": "Ταυτόχρονες συνδέσεις",
+  "catalogSources.accounts.stored": "Αποθηκεύτηκε",
+  "catalogSources.accounts.replace": "Αντικατάσταση",
+  "catalogSources.accounts.expired": "Έληξε",
+  "catalogSources.accounts.expiring": "Λήγει σε {{count}} ημέρες",
+  "catalogSources.accounts.waiting": "Σε αναμονή",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} σε χρήση",
+  "catalogSources.accounts.total": "{{count}} λογαριασμοί",
+  "catalogSources.accounts.activeCount": "{{count}} ενεργοί",
+  "catalogSources.accounts.expiredCount": "{{count}} ληγμένοι",
+  "catalogSources.accounts.removeTitle": "Να αφαιρεθεί αυτός ο λογαριασμός;",
+  "catalogSources.accounts.removeDescription":
+    "Ο λογαριασμός θα αφαιρεθεί κατά την αποθήκευση.",
+  "catalogSources.accounts.saveError":
+    "Δεν ήταν δυνατή η αποθήκευση αυτού του λογαριασμού.",
+  "catalogSources.accounts.unconfirmed":
+    "Η αποθήκευση δεν επιβεβαιώθηκε. Ανοίξτε ξανά την πηγή για να την ελέγξετε πριν δοκιμάσετε ξανά.",
+  "catalogSources.accounts.expiring.one": "Λήγει σε {{count}} ημέρα",
+  "catalogSources.accounts.total.one": "{{count}} λογαριασμός",
+  "catalogSources.accounts.activeCount.one": "{{count}} ενεργός",
+  "catalogSources.accounts.expiredCount.one": "{{count}} ληγμένος",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Επιτρέψτε 1 έως 50 συνδέσεις ανά λογαριασμό.",
   "catalogSources.refusal.accountInputInvalid":

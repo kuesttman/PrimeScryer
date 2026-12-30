@@ -33,7 +33,6 @@ function source(overrides: Partial<CatalogSource> = {}): CatalogSource {
     id: "source-1",
     name: "Harbor lights",
     origin: "URL",
-    hasUrl: true,
     enabled: true,
     syncIntervalSeconds: 86_400,
     nextSyncAt: null,
@@ -59,54 +58,27 @@ test("an upload up to 64 MiB is sent, and a larger or empty one is stopped first
   assert.equal(MAX_CATALOG_UPLOAD_BYTES, 64 * 1024 * 1024);
 });
 
-test("editing a source never starts with its URL filled in", () => {
-  const draft = draftFromCatalogSource(source({ hasUrl: true }));
-
-  assert.equal(draft.url, "");
-  assert.equal(draft.id, "source-1");
-  assert.equal(draft.intervalHours, "24");
-});
-
-test("a blank URL while editing keeps the stored one", () => {
-  const draft = draftFromCatalogSource(source());
-  const result = catalogSourceInputFromDraft(draft);
-
-  assert.equal(result.kind, "update");
-  assert.ok(result.kind === "update" && !("url" in result.input));
-});
-
-test("a URL typed while editing replaces the stored one", () => {
-  const draft = {
-    ...draftFromCatalogSource(source()),
-    url: " https://lists.example.invalid/new.m3u ",
-  };
-  const result = catalogSourceInputFromDraft(draft);
-
+test("source settings never send the first account's address", () => {
+  const result = catalogSourceInputFromDraft(draftFromCatalogSource(source()));
   assert.deepEqual(result, {
     kind: "update",
     input: {
       id: "source-1",
       name: "Harbor lights",
-      url: "https://lists.example.invalid/new.m3u",
       syncIntervalSeconds: 86_400,
       enabled: true,
     },
   });
 });
 
-test("a new URL source needs a URL, and an upload source never sends one", () => {
-  const urlDraft = { ...emptyCatalogSourceDraft(), name: "Harbor lights" };
-  assert.deepEqual(catalogSourceInputFromDraft(urlDraft), {
-    kind: "invalid",
-    errorKey: "catalogSources.refusal.urlRequired",
-  });
+test("creation validates source settings separately from the accounts", () => {
+  const draft = { ...emptyCatalogSourceDraft(), name: " Harbor lights " };
+  const url = catalogSourceInputFromDraft(draft);
+  assert.equal(url.kind, "create");
+  assert.ok(url.kind === "create" && url.input.name === "Harbor lights");
 
-  const uploadDraft = {
-    ...urlDraft,
-    origin: "UPLOAD" as const,
-    url: "https://lists.example.invalid/ignored.m3u",
-  };
-  assert.deepEqual(catalogSourceInputFromDraft(uploadDraft), {
+  const upload = catalogSourceInputFromDraft({ ...draft, origin: "UPLOAD" });
+  assert.deepEqual(upload, {
     kind: "create",
     input: {
       name: "Harbor lights",

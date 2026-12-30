@@ -43,6 +43,7 @@ pub struct DriveConnections {
     execution_review: Option<ExecutionReview>,
     execution: Option<Execution>,
     intake_calls: tokio::sync::Semaphore,
+    dispatch_reads: tokio::sync::Semaphore,
 }
 
 impl DriveConnections {
@@ -64,6 +65,9 @@ impl DriveConnections {
             execution_review: None,
             execution: None,
             intake_calls: tokio::sync::Semaphore::new(2),
+            dispatch_reads: tokio::sync::Semaphore::new(
+                crate::intake::execution::worker::MAX_EFFECTS_PER_ACCOUNT,
+            ),
             pending_oauth: PendingOAuthFlows::default(),
         }
     }
@@ -427,10 +431,27 @@ impl DriveConnections {
         &'a self,
         inventory: &crate::intake::InventorySnapshot,
     ) -> AppResult<ReviewReader<'a>> {
+        self.reader_with_budget(inventory, &self.intake_calls).await
+    }
+
+    // A proof owns its own deadline, not an HTTP slot. Dispatch has a separate
+    // bounded pool so parallel proofs neither starve inventory nor fail at two.
+    pub(crate) async fn dispatch_reader<'a>(
+        &'a self,
+        inventory: &crate::intake::InventorySnapshot,
+    ) -> AppResult<ReviewReader<'a>> {
+        self.reader_with_budget(inventory, &self.dispatch_reads)
+            .await
+    }
+
+    async fn reader_with_budget<'a>(
+        &'a self,
+        inventory: &crate::intake::InventorySnapshot,
+        budget: &'a tokio::sync::Semaphore,
+    ) -> AppResult<ReviewReader<'a>> {
         self.inventory_root(inventory).await?;
         let credential = self.inventory_credential(inventory).await?;
-        let permit = self
-            .intake_calls
+        let permit = budget
             .try_acquire()
             .map_err(|_| refused(refusal::UNAVAILABLE))?;
         let deadline = tokio::time::Instant::now() + crate::intake::PAGE_BUDGET;

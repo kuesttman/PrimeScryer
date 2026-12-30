@@ -106,7 +106,7 @@ pub struct Run {
     pub library_ids: Vec<String>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Intent {
     pub group_version: i64,
     pub snapshot: Snapshot,
@@ -194,7 +194,7 @@ pub struct Locations {
     pub discard_path: Option<String>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Effect {
     pub sequence: i64,
     pub group_id: String,

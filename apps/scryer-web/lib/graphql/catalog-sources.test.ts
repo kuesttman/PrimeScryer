@@ -16,7 +16,7 @@ const schema = buildSchema(
 const documents: Array<[string, string]> = Object.entries(catalogSources);
 
 test("collects every catalog source operation", () => {
-  assert.equal(documents.length, 9);
+  assert.equal(documents.length, 13);
 });
 
 test("every catalog source operation validates against the API schema", () => {
@@ -26,5 +26,23 @@ test("every catalog source operation validates against the API schema", () => {
       [],
       name,
     );
+  }
+});
+
+test("only the list and the account editor request live transfer data", () => {
+  const liveReaders = documents
+    .filter(([, source]) => source.includes("transferStatus"))
+    .map(([name]) => name)
+    .sort();
+  assert.deepEqual(liveReaders, [
+    "catalogSourceAccountsQuery",
+    "catalogSourcesQuery",
+  ]);
+  assert.doesNotMatch(
+    catalogSources.catalogSourcesQuery,
+    /cooldownReason|label|kind/,
+  );
+  for (const [, source] of documents) {
+    assert.doesNotMatch(source, /\b(?:url|password|username|server)\b/);
   }
 });

@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use scryer_application::intake::execution::{FOLDER_KEY_PREFIX, worker::Receipt};
+use scryer_application::intake::execution::{
+    FOLDER_KEY_PREFIX,
+    worker::{Receipt, ReceiptProgress},
+};
 use scryer_application::intake::execution_review::{Proof, Snapshot};
 
 use super::*;
@@ -123,7 +126,7 @@ pub(super) async fn resolve_page(
         .iter()
         .position(|effect| effect.intent.create_folder)
     {
-        effects.truncate(index + 1);
+        effects.truncate(index.max(1));
     }
     let keys = effects
         .iter()
@@ -134,13 +137,12 @@ pub(super) async fn resolve_page(
     let rows = folder_rows(store.datastore.read_exec(), run_id, drive_id, keys, true).await?;
     let mut resolved = HashMap::with_capacity(rows.len());
     for row in rows {
-        if row.i64("sequence")? <= cursor {
-            let receipt: Receipt = deserialize(&row, "proof")?;
-            if let (Some(id), Some(after)) = (receipt.folder_id, receipt.after)
-                && id == after.id
-            {
-                resolved.insert(row.text("drive_file_id")?, id);
-            }
+        let receipt: Receipt = deserialize(&row, "proof")?;
+        if (row.i64("sequence")? <= cursor || receipt.progress == ReceiptProgress::Advance)
+            && let (Some(id), Some(after)) = (receipt.folder_id, receipt.after)
+            && id == after.id
+        {
+            resolved.insert(row.text("drive_file_id")?, id);
         }
     }
     for effect in effects {

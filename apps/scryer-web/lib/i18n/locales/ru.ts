@@ -17109,6 +17109,46 @@ const ru: LocaleDictionary = {
     "Сервер изображений больше не отдаёт это изображение. Выберите другое.",
   "titleArtwork.refusal.fetchFailed":
     "Сейчас не удалось получить это изображение. Ничего не изменено; повторите попытку чуть позже.",
+  "catalogSources.accounts.required": "Добавьте хотя бы одну учётную запись.",
+  "catalogSources.accounts.disabled": "Отключена",
+  "catalogSources.accounts.title": "Учётные записи",
+  "catalogSources.accounts.add": "Добавить учётную запись",
+  "catalogSources.accounts.defaultName": "Учётная запись {{number}}",
+  "catalogSources.accounts.name": "Краткое имя (необязательно)",
+  "catalogSources.accounts.m3u": "Адрес M3U",
+  "catalogSources.accounts.server": "Сервер Xtream",
+  "catalogSources.accounts.expiration": "Срок действия (необязательно)",
+  "catalogSources.accounts.validUntil": "Действует до {{date}}",
+  "catalogSources.accounts.clearExpiration": "Очистить срок действия",
+  "catalogSources.accounts.invalidExpiration":
+    "Укажите допустимые местные дату и время.",
+  "catalogSources.accounts.alreadyExpired":
+    "Срок действия этой учётной записи уже истёк.",
+  "catalogSources.accounts.connections": "Одновременные подключения",
+  "catalogSources.accounts.stored": "Сохранено",
+  "catalogSources.accounts.replace": "Заменить",
+  "catalogSources.accounts.expired": "Срок истёк",
+  "catalogSources.accounts.expiring": "Истекает через {{count}} дней",
+  "catalogSources.accounts.waiting": "В ожидании",
+  "catalogSources.accounts.inUse": "{{used}}/{{capacity}} занято",
+  "catalogSources.accounts.total": "{{count}} учётных записей",
+  "catalogSources.accounts.activeCount": "{{count}} активных",
+  "catalogSources.accounts.expiredCount": "{{count}} просроченных",
+  "catalogSources.accounts.removeTitle": "Удалить эту учётную запись?",
+  "catalogSources.accounts.removeDescription":
+    "Учётная запись будет удалена при сохранении.",
+  "catalogSources.accounts.saveError":
+    "Не удалось сохранить эту учётную запись.",
+  "catalogSources.accounts.unconfirmed":
+    "Не удалось подтвердить сохранение. Снова откройте источник и проверьте его перед повторной попыткой.",
+  "catalogSources.accounts.expiring.one": "Истекает через {{count}} день",
+  "catalogSources.accounts.total.one": "{{count}} учётная запись",
+  "catalogSources.accounts.activeCount.one": "{{count}} активная",
+  "catalogSources.accounts.expiredCount.one": "{{count}} просроченная",
+  "catalogSources.accounts.expiring.few": "Истекает через {{count}} дня",
+  "catalogSources.accounts.total.few": "{{count}} учётные записи",
+  "catalogSources.accounts.activeCount.few": "{{count}} активные",
+  "catalogSources.accounts.expiredCount.few": "{{count}} просроченные",
   "catalogSources.refusal.accountConnectionsInvalid":
     "Разрешите от 1 до 50 подключений на аккаунт.",
   "catalogSources.refusal.accountInputInvalid":

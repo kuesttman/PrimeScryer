@@ -445,6 +445,23 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
         assert_eq!(from.parent_id.as_deref(), Some("season"));
         assert_eq!(to.parent.id, "entry");
 
+        // Drive advances a moved file again on its own. The undo starts from
+        // the version it reads now.
+        drive.files[6].version = Some(9);
+        let (from, _) = preflight(
+            &mut Reads::new(&drive, "drive"),
+            &context,
+            &archived,
+            &origin,
+            "Downloads/Descartados",
+            &[],
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(from.version, 9);
+        drive.files[6].version = Some(8);
+
         let occupant = item("occupant", "entry", "A.mkv", false);
         drive.files.push(occupant.clone());
         assert_eq!(
@@ -461,22 +478,50 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
             .err(),
             Some(refusal::UNDO_ORIGIN_OCCUPIED)
         );
-        drive.files[6].version = Some(9);
-        assert_eq!(
-            preflight(
-                &mut Reads::new(&drive, "drive"),
-                &context,
-                &archived,
-                &origin,
-                "Downloads/Descartados",
-                &[],
-                true
-            )
-            .await
-            .err(),
-            Some(refusal::UNDO_EFFECT_CHANGED)
-        );
-        drive.files[6].version = Some(8);
+        let moved = drive.files[6].clone();
+        for (change, edit) in [
+            ("an earlier version", {
+                let mut file = moved.clone();
+                file.version = Some(7);
+                file
+            }),
+            ("other content", {
+                let mut file = moved.clone();
+                file.version = Some(9);
+                file.md5 = Some("ffffffffffffffffffffffffffffffff".into());
+                file
+            }),
+            ("another size", {
+                let mut file = moved.clone();
+                file.version = Some(9);
+                file.size = Some(11);
+                file
+            }),
+            ("another name", {
+                let mut file = moved.clone();
+                file.version = Some(9);
+                file.name = "renamed.mkv".into();
+                file
+            }),
+        ] {
+            drive.files[6] = edit;
+            assert_eq!(
+                preflight(
+                    &mut Reads::new(&drive, "drive"),
+                    &context,
+                    &archived,
+                    &origin,
+                    "Downloads/Descartados",
+                    &[],
+                    true
+                )
+                .await
+                .err(),
+                Some(refusal::UNDO_EFFECT_CHANGED),
+                "{change}"
+            );
+        }
+        drive.files[6] = moved;
         drive.files[2].trashed = true;
         assert_eq!(
             preflight(
