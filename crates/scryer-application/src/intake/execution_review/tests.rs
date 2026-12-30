@@ -429,6 +429,7 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
             &context,
             &archived,
             &origin,
+            "Downloads/Descartados",
             &[],
             true,
         )
@@ -446,6 +447,7 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
                 &context,
                 &archived,
                 &origin,
+                "Downloads/Descartados",
                 &[],
                 true
             )
@@ -460,6 +462,7 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
                 &context,
                 &archived,
                 &origin,
+                "Downloads/Descartados",
                 &[],
                 true
             )
@@ -475,6 +478,7 @@ async fn undo_preflight_verifies_original_parent_name_and_the_complete_after_pro
                 &context,
                 &archived,
                 &origin,
+                "Downloads/Descartados",
                 &[],
                 true
             )
@@ -691,6 +695,7 @@ async fn review_freezes_missing_folders_and_requires_a_distinct_stationary_equal
                 &mut snapshot,
                 &segments,
                 survivor,
+                &[],
             )
             .await?;
             Ok(snapshot)
