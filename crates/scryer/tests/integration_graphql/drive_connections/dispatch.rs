@@ -75,7 +75,13 @@ impl DriveClock for Clock {
     }
 }
 
+type PendingPatch = (String, tokio::sync::oneshot::Sender<StatusCode>);
+type PatchQueue = tokio::sync::mpsc::UnboundedReceiver<PendingPatch>;
+
 struct Remote {
+    barrier: Mutex<Option<tokio::sync::mpsc::UnboundedSender<PendingPatch>>>,
+    active: AtomicU64,
+    peak: AtomicU64,
     journal: Arc<IntakeStore>,
     clock: Arc<Clock>,
     source: Mutex<(String, u64)>,
@@ -400,8 +406,11 @@ async fn patch(
     Query(query): Query<HashMap<String, String>>,
     Json(body): Json<Value>,
 ) -> Response {
-    assert_eq!(id, "source");
-    assert_eq!(body, json!({"name": COPY_NAME}));
+    let barrier = remote.barrier.lock().unwrap().clone();
+    if barrier.is_none() {
+        assert_eq!(id, "source");
+        assert_eq!(body, json!({"name": COPY_NAME}));
+    }
     remote.requests.lock().unwrap().push(DriveRequest::Patch);
     let parent = &query["addParents"];
     let old_parent = &query["removeParents"];
@@ -412,7 +421,12 @@ async fn patch(
         .unwrap()
         .unwrap();
     assert_eq!(head.state, RunState::Reconciling);
-    let effect = &head.effects[0];
+    let effect = head
+        .effects
+        .iter()
+        .find(|e| e.intent.snapshot.before.id == id)
+        .unwrap();
+    assert_eq!(body, json!({"name": effect.intent.snapshot.before.name}));
     assert_eq!(effect.state, EffectState::Armed);
     assert_eq!(effect.intent.snapshot.before.id, id);
     assert_eq!(effect.receipt.as_ref().unwrap().parent_id, *parent);
@@ -431,6 +445,30 @@ async fn patch(
         .lock()
         .unwrap()
         .push((old_parent.clone(), parent.clone()));
+    if let Some(barrier) = barrier {
+        let active = remote.active.fetch_add(1, Ordering::SeqCst) + 1;
+        remote.peak.fetch_max(active, Ordering::SeqCst);
+        let (send, receive) = tokio::sync::oneshot::channel();
+        barrier.send((id.clone(), send)).unwrap();
+        let status = receive.await.unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
+        remote.active.fetch_sub(1, Ordering::SeqCst);
+        if status != StatusCode::OK {
+            return (
+                status,
+                [("retry-after", "37")],
+                Json(json!({"error":{"errors":[{"reason":"userRateLimitExceeded"}]}})),
+            )
+                .into_response();
+        }
+        if id != "source" {
+            let mut items = remote.folders.lock().unwrap();
+            let file = items.get_mut(&id).unwrap();
+            assert_eq!(file["parents"], json!([old_parent]));
+            file["parents"] = json!([parent]);
+            file["version"] = json!(if parent == "incoming" { "9" } else { "8" });
+            return Json(json!({"id":id})).into_response();
+        }
+    }
     if remote.lose_reply.swap(false, Ordering::SeqCst) {
         return lost_response();
     }
@@ -483,6 +521,21 @@ impl Fixture {
         published_survivor: bool,
         catalog_review: bool,
     ) -> Self {
+        Self::build_on(
+            preexisting_archive_folders,
+            published_survivor,
+            catalog_review,
+            None,
+        )
+        .await
+    }
+
+    async fn build_on(
+        preexisting_archive_folders: bool,
+        published_survivor: bool,
+        catalog_review: bool,
+        backend: Option<StoreDatastore>,
+    ) -> Self {
         let ctx = TestContext::new().await;
         let actor = User::new_admin("dispatch-owner");
         ctx.users.create(actor.clone()).await.unwrap();
@@ -495,7 +548,7 @@ impl Fixture {
         .await
         .unwrap();
         super::super::seed_typed_settings_definitions(&ctx).await;
-        let datastore = ctx.db.datastore();
+        let datastore = backend.unwrap_or_else(|| ctx.db.datastore());
         let journal = Arc::new(IntakeStore::new(datastore.clone()));
         let now = if catalog_review {
             Utc::now()
@@ -504,6 +557,9 @@ impl Fixture {
         };
         let clock = Arc::new(Clock(Mutex::new(now)));
         let remote = Arc::new(Remote {
+            barrier: Default::default(),
+            active: Default::default(),
+            peak: Default::default(),
             journal: journal.clone(),
             clock: clock.clone(),
             source: Mutex::new(("incoming".into(), 7)),
@@ -610,14 +666,24 @@ impl Fixture {
 
         let connected = journal.archive_drive("drive").await.unwrap();
         let library = "series_default_library";
-        let at = datastore
-            .timestamp_text_arg("2026-01-01T00:00:00.000Z")
-            .unwrap();
-        SqlRuntime::execute_write(&datastore, "test_intake_dispatch_library_root",
-            "INSERT INTO library_roots (id, library_id, path, normalized_path, is_default, created_at, updated_at)
-             VALUES ('dispatch-root', {}, '/fixture/dispatch-library', '/fixture/dispatch-library', {}, {}, {})",
-            vec![text(library), SqlArg::Bool(false), at.clone(), at],
-        ).await.unwrap();
+        // Authentication and library permissions use the common SQLite
+        // context. Mirror only its synthetic root when Drive uses PostgreSQL.
+        async fn add_root(datastore: &StoreDatastore, library: &str) {
+            let at = datastore
+                .timestamp_text_arg("2026-01-01T00:00:00.000Z")
+                .unwrap();
+            SqlRuntime::execute_write(
+                datastore,
+                "test_intake_dispatch_library_root",
+                "INSERT INTO library_roots (id, library_id, path, normalized_path, is_default, created_at, updated_at)
+                 VALUES ('dispatch-root', {}, '/fixture/dispatch-library', '/fixture/dispatch-library', {}, {}, {})",
+                vec![text(library), SqlArg::Bool(false), at.clone(), at],
+            ).await.unwrap();
+        }
+        add_root(&datastore, library).await;
+        if matches!(&datastore, StoreDatastore::Postgres { .. }) {
+            add_root(&ctx.db.datastore(), library).await;
+        }
         if published_survivor {
             SqlRuntime::execute_write(&datastore, "test_intake_dispatch_catalog_title",
                 "INSERT INTO titles (id, library_id, root_folder_id, name, facet, created_at)
@@ -700,6 +766,7 @@ impl Fixture {
             }],
         })).unwrap();
         let binding = Binding {
+            schedule: Default::default(),
             control_version: 0,
             account_id: ACCOUNT.into(),
             credential_revision: 1,
@@ -2109,4 +2176,490 @@ async fn intake_dispatch_restored_armed_effect_is_read_only() {
     })
     .await
     .expect("restored execution reconciles without writing");
+}
+
+impl Fixture {
+    async fn parallel(
+        count: usize,
+        shared: bool,
+        backend: Option<StoreDatastore>,
+    ) -> (Self, PatchQueue) {
+        let fixture = Self::build_on(true, false, false, backend).await;
+        let remote = &fixture.remote;
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        *remote.barrier.lock().unwrap() = Some(tx);
+        let template = remote
+            .journal
+            .effects(RUN, None, 0, 1)
+            .await
+            .unwrap()
+            .remove(0);
+        let mut rows = Vec::new();
+        let mut args = Vec::new();
+        for index in 2..=count {
+            let mut intent = template.intent.clone();
+            let before = &mut intent.snapshot.before;
+            before.id = format!("source-{index}");
+            before.name = format!("Copy {index}.mkv");
+            before.path = before.name.clone();
+            intent.snapshot.destination_path =
+                Some(format!("Downloads/Descartados/Title/Filme/{}", before.name));
+            let mut item = remote.item("source").unwrap();
+            item["id"] = json!(before.id);
+            item["name"] = json!(before.name);
+            remote.generated.lock().unwrap().push(before.id.clone());
+            remote
+                .folders
+                .lock()
+                .unwrap()
+                .insert(before.id.clone(), item);
+            if !shared {
+                let survivor = intent.snapshot.survivor.as_mut().unwrap();
+                survivor.id = format!("retained-{index}");
+                survivor.name = format!("Keep {index}.mkv");
+                survivor.path = format!("Incoming/{}", survivor.name);
+                let mut item = remote.item("retained").unwrap();
+                item["id"] = json!(survivor.id);
+                item["name"] = json!(survivor.name);
+                remote.generated.lock().unwrap().push(survivor.id.clone());
+                remote
+                    .folders
+                    .lock()
+                    .unwrap()
+                    .insert(survivor.id.clone(), item);
+            }
+            rows.push("({}, {}, 'group', 'drive', {}, 'PENDING', {})");
+            args.extend([
+                text(RUN),
+                SqlArg::I64(index as i64),
+                text(&before.id),
+                text(serde_json::to_string(&intent).unwrap()),
+            ]);
+        }
+        SqlRuntime::execute_write(&fixture.datastore, "fixture_parallel_files",
+            &format!("INSERT INTO ps_intake_exec_effects (run_id, sequence, group_id, drive_id, drive_file_id, state, intent) VALUES {}", rows.join(", ")), args).await.unwrap();
+        SqlRuntime::execute_write(
+            &fixture.datastore,
+            "fixture_parallel_count",
+            "UPDATE ps_intake_exec_runs SET effect_count = {} WHERE id = {}",
+            vec![SqlArg::I64(count as i64), text(RUN)],
+        )
+        .await
+        .unwrap();
+        (fixture, rx)
+    }
+
+    async fn parallel_step(&self, limit: usize, shutdown: &tokio_util::sync::CancellationToken) {
+        self.drive
+            .intake_execution()
+            .unwrap()
+            .dispatch_with_limit_for_test(&self.app, &self.drive, shutdown, limit)
+            .await
+            .unwrap();
+    }
+
+    async fn command(&self, command: Command) {
+        let expected_version = self.status(RUN).await.version;
+        self.drive
+            .intake_execution()
+            .unwrap()
+            .control(
+                &self.app,
+                &self.actor,
+                Control {
+                    id: RUN.into(),
+                    expected_version,
+                    command,
+                },
+            )
+            .await
+            .unwrap();
+    }
+
+    async fn measure_moves(&self, rx: &mut PatchQueue, run: &str, limit: usize) -> i64 {
+        let remote = &self.remote;
+        let start = remote.clock.now();
+        remote.peak.store(0, Ordering::SeqCst);
+        let token = tokio_util::sync::CancellationToken::new();
+        tokio::join!(self.parallel_step(limit, &token), async {
+            for _ in 0..(16 / limit) {
+                let mut batch = Vec::new();
+                for _ in 0..limit {
+                    batch.push(rx.recv().await.unwrap());
+                }
+                remote
+                    .clock
+                    .set(remote.clock.now() + TimeDelta::seconds(10));
+                for (_, release) in batch {
+                    release.send(StatusCode::OK).unwrap();
+                }
+            }
+        });
+        assert_eq!(remote.peak.load(Ordering::SeqCst), limit as u64);
+        assert!(rx.try_recv().is_err());
+        self.step().await;
+        assert_eq!(self.status(run).await.state, RunState::Done);
+        (remote.clock.now() - start).num_seconds()
+    }
+}
+
+async fn parallel_case(
+    pg: bool,
+    count: usize,
+    shared: bool,
+    check: impl AsyncFnOnce(Fixture, PatchQueue),
+) {
+    use futures_util::FutureExt;
+    use scryer_infrastructure_datastore::{MigrationMode, postgres, ps_migrations};
+
+    if !pg {
+        let (fixture, rx) = Fixture::parallel(count, shared, None).await;
+        check(fixture, rx).await;
+        return;
+    }
+    let url = std::env::var("SCRYER_TEST_POSTGRES_URL").expect("isolated PostgreSQL test database");
+    let admin = sqlx::PgPool::connect(&url).await.unwrap();
+    let schema = format!("ps_dispatch_{}", uuid::Uuid::new_v4().simple());
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    let options: sqlx::postgres::PgConnectOptions = url.parse().unwrap();
+    let pool = sqlx::postgres::PgPoolOptions::new()
+        .max_connections(8)
+        .connect_with(options.options([("search_path", schema.as_str())]))
+        .await
+        .unwrap();
+    let result = std::panic::AssertUnwindSafe(async {
+        tokio::time::timeout(Duration::from_secs(180), async {
+            postgres::replay_source_catalog_for_fresh_install(&pool, None)
+                .await
+                .unwrap();
+            ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+                .await
+                .unwrap();
+            let backend = StoreDatastore::Postgres { pool: pool.clone() };
+            let (fixture, rx) = Fixture::parallel(count, shared, Some(backend)).await;
+            check(fixture, rx).await;
+        })
+        .await
+        .expect("PostgreSQL dispatch fixture finishes");
+    })
+    .catch_unwind()
+    .await;
+    pool.close().await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&admin)
+        .await
+        .unwrap();
+    if let Err(panic) = result {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+#[tokio::test]
+async fn intake_parallel_archive_and_undo_reach_the_bound_in_simulated_steps() {
+    exercise_intake_parallel_archive_and_undo_reach_the_bound_in_simulated_steps(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_intake_parallel_archive_and_undo_reach_the_bound_in_simulated_steps() {
+    exercise_intake_parallel_archive_and_undo_reach_the_bound_in_simulated_steps(true).await;
+}
+
+async fn exercise_intake_parallel_archive_and_undo_reach_the_bound_in_simulated_steps(pg: bool) {
+    tokio::time::timeout(Duration::from_secs(if pg { 800 } else { 180 }), async {
+        for (limit, seconds) in [(1, 160), (8, 20), (16, 10)] {
+            parallel_case(pg, 16, false, async |fixture, mut rx| {
+                assert_eq!(fixture.measure_moves(&mut rx, RUN, limit).await, seconds);
+                let inverse = fixture
+                    .drive
+                    .intake_execution()
+                    .unwrap()
+                    .confirm_undo(
+                        &fixture.app,
+                        &fixture.actor,
+                        UndoRequest {
+                            scope: UndoScope {
+                                run_id: RUN.into(),
+                                group_id: None,
+                            },
+                            expected_version: fixture.status(RUN).await.version,
+                            request_id: "parallel-undo".into(),
+                        },
+                    )
+                    .await
+                    .unwrap();
+                fixture.step().await;
+                assert_eq!(
+                    fixture.measure_moves(&mut rx, &inverse.id, limit).await,
+                    seconds
+                );
+                let originals = fixture
+                    .remote
+                    .journal
+                    .effects(RUN, None, 0, 16)
+                    .await
+                    .unwrap();
+                assert_eq!(originals.len(), 16);
+                assert!(
+                    originals
+                        .iter()
+                        .all(|e| e.undone_by_run_id.as_deref() == Some(inverse.id.as_str()))
+                );
+            })
+            .await;
+        }
+    })
+    .await
+    .expect("bounded archive and undo finish");
+}
+
+#[tokio::test]
+async fn intake_parallel_refills_behind_a_slow_head_and_serializes_shared_survivors() {
+    exercise_intake_parallel_refills_behind_a_slow_head_and_serializes_shared_survivors(false)
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_intake_parallel_refills_behind_a_slow_head_and_serializes_shared_survivors() {
+    exercise_intake_parallel_refills_behind_a_slow_head_and_serializes_shared_survivors(true).await;
+}
+
+async fn exercise_intake_parallel_refills_behind_a_slow_head_and_serializes_shared_survivors(
+    pg: bool,
+) {
+    tokio::time::timeout(Duration::from_secs(if pg { 800 } else { 90 }), async {
+        for shared in [false, true] {
+            parallel_case(pg, 4, shared, async |fixture, mut rx| {
+                let token = tokio_util::sync::CancellationToken::new();
+                tokio::join!(fixture.parallel_step(2, &token), async {
+                    if shared {
+                        for _ in 0..4 {
+                            rx.recv().await.unwrap().1.send(StatusCode::OK).unwrap();
+                        }
+                    } else {
+                        let mut first = rx.recv().await.unwrap();
+                        let mut second = rx.recv().await.unwrap();
+                        if first.0 != "source" {
+                            std::mem::swap(&mut first, &mut second);
+                        }
+                        assert_eq!(first.0, "source");
+                        second.1.send(StatusCode::OK).unwrap();
+                        for _ in 0..2 {
+                            rx.recv().await.unwrap().1.send(StatusCode::OK).unwrap();
+                        }
+                        first.1.send(StatusCode::OK).unwrap();
+                    }
+                });
+                fixture.step().await;
+                assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+                assert_eq!(
+                    fixture.remote.peak.load(Ordering::SeqCst),
+                    if shared { 1 } else { 2 }
+                );
+                assert_eq!(fixture.remote.item("retained").unwrap()["version"], "7");
+            })
+            .await;
+        }
+    })
+    .await
+    .expect("independent successors do not wait for the head");
+}
+
+#[tokio::test]
+async fn intake_parallel_control_drains_all_sent_patches() {
+    exercise_intake_parallel_control_drains_all_sent_patches(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_intake_parallel_control_drains_all_sent_patches() {
+    exercise_intake_parallel_control_drains_all_sent_patches(true).await;
+}
+
+async fn exercise_intake_parallel_control_drains_all_sent_patches(pg: bool) {
+    tokio::time::timeout(Duration::from_secs(if pg { 800 } else { 120 }), async {
+        for action in ["cancel", "pause", "shutdown", "revoke"] {
+            parallel_case(pg, 4, false, async |fixture, mut rx| {
+                let token = tokio_util::sync::CancellationToken::new();
+                tokio::join!(fixture.parallel_step(3, &token), async {
+                    let mut replies = Vec::new();
+                    for _ in 0..3 {
+                        replies.push(rx.recv().await.unwrap());
+                    }
+                    match action {
+                        "cancel" => fixture.command(Command::Cancel).await,
+                        "pause" => fixture.command(Command::Pause).await,
+                        "shutdown" => token.cancel(),
+                        _ => {
+                            fixture
+                                .drive
+                                .set_write_access(&fixture.actor.id, ACCOUNT, 1, false)
+                                .await
+                                .unwrap();
+                        }
+                    }
+                    for (_, release) in replies {
+                        if action == "revoke" {
+                            let _ = release.send(StatusCode::SERVICE_UNAVAILABLE);
+                        } else {
+                            release.send(StatusCode::OK).unwrap();
+                        }
+                    }
+                });
+                let effects = fixture
+                    .remote
+                    .journal
+                    .effects(RUN, None, 0, 4)
+                    .await
+                    .unwrap();
+                assert_eq!(fixture.remote.patches.lock().unwrap().len(), 3);
+                assert_eq!(effects[3].state, EffectState::Pending);
+                let expected = if action == "revoke" {
+                    EffectState::SentUnproved
+                } else {
+                    EffectState::DriveConfirmed
+                };
+                assert!(effects[..3].iter().all(|effect| effect.state == expected));
+                if action == "cancel" {
+                    assert_eq!(fixture.status(RUN).await.state, RunState::Partial);
+                }
+                if action == "pause" {
+                    assert_eq!(fixture.status(RUN).await.state, RunState::Paused);
+                }
+            })
+            .await;
+        }
+    })
+    .await
+    .expect("control does not wait for transport responses");
+}
+
+#[tokio::test]
+async fn intake_parallel_quota_keeps_retry_after_despite_a_later_success() {
+    exercise_intake_parallel_quota_keeps_retry_after_despite_a_later_success(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_intake_parallel_quota_keeps_retry_after_despite_a_later_success() {
+    exercise_intake_parallel_quota_keeps_retry_after_despite_a_later_success(true).await;
+}
+
+async fn exercise_intake_parallel_quota_keeps_retry_after_despite_a_later_success(pg: bool) {
+    tokio::time::timeout(Duration::from_secs(if pg { 800 } else { 90 }), async {
+        for status in [StatusCode::TOO_MANY_REQUESTS, StatusCode::FORBIDDEN] {
+            parallel_case(pg, 3, false, async |fixture, mut rx| {
+                let remote = &fixture.remote;
+                let now = remote.clock.now();
+                let token = tokio_util::sync::CancellationToken::new();
+                tokio::join!(fixture.parallel_step(2, &token), async {
+                    let (id, limited) = rx.recv().await.unwrap();
+                    let (_, success) = rx.recv().await.unwrap();
+                    limited.send(status).unwrap();
+                    loop {
+                        let effects = remote.journal.effects(RUN, None, 0, 2).await.unwrap();
+                        if effects.iter().any(|e| {
+                            e.intent.snapshot.before.id == id && e.state == EffectState::NotApplied
+                        }) {
+                            break;
+                        }
+                        tokio::task::yield_now().await;
+                    }
+                    success.send(StatusCode::OK).unwrap();
+                });
+                assert_eq!(remote.patches.lock().unwrap().len(), 2);
+                let due = now + TimeDelta::seconds(37);
+                assert_eq!(fixture.next_run_at().await, due);
+                assert_eq!(fixture.step().await, Some(Duration::from_secs(37)));
+                remote.clock.set(due);
+                tokio::join!(fixture.step(), async {
+                    for _ in 0..2 {
+                        rx.recv().await.unwrap().1.send(StatusCode::OK).unwrap();
+                    }
+                });
+                fixture.step().await;
+                assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+                let effects = remote.journal.effects(RUN, None, 0, 3).await.unwrap();
+                assert_eq!(
+                    effects
+                        .iter()
+                        .filter(|e| e.receipt.as_ref().unwrap().attempt == 2)
+                        .count(),
+                    1
+                );
+            })
+            .await;
+        }
+    })
+    .await
+    .expect("quota gates admission without replaying a success");
+}
+
+#[tokio::test]
+async fn intake_parallel_one_resume_retries_every_lost_send_after_restart() {
+    exercise_lost_sends(false).await;
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_intake_parallel_one_resume_retries_every_lost_send_after_restart() {
+    exercise_lost_sends(true).await;
+}
+
+async fn exercise_lost_sends(pg: bool) {
+    tokio::time::timeout(
+        Duration::from_secs(240),
+        parallel_case(pg, 3, false, async |fixture, mut rx| {
+            let remote = &fixture.remote;
+            let now = remote.clock.now();
+            // Drop the entire dispatcher with three durable receipts and no answers.
+            let lost = tokio::select! {
+                _ = fixture.step() => panic!("all three PATCHes are held"),
+                lost = async {
+                    let mut lost = Vec::new();
+                    for _ in 0..3 { lost.push(rx.recv().await.unwrap()); }
+                    lost
+                } => lost,
+            };
+            drop(lost);
+            let armed = remote.journal.effects(RUN, None, 0, 3).await.unwrap();
+            assert_eq!(armed.len(), 3);
+            assert!(armed.iter().all(|e| e.state == EffectState::Armed));
+            let restarted = Execution::new(Arc::new(IntakeStore::new(fixture.datastore.clone())));
+            let step = || restarted.dispatch_page_for_test(&fixture.app, &fixture.drive);
+            remote.clock.set(now + TimeDelta::seconds(599));
+            step().await.unwrap();
+            assert_eq!(fixture.status(RUN).await.state, RunState::Reconciling);
+            assert_eq!(remote.patches.lock().unwrap().len(), 3);
+            remote.clock.set(now + TimeDelta::minutes(11));
+            step().await.unwrap();
+            let paused = fixture.status(RUN).await;
+            assert_eq!(paused.reason.as_deref(), Some(refusal::EXEC_RETRY_READY));
+            fixture.command(Command::Resume).await;
+            let (result, ()) = tokio::join!(step(), async {
+                let mut held = Vec::new();
+                for _ in 0..3 {
+                    held.push(rx.recv().await.unwrap());
+                }
+                for (_, reply) in held {
+                    reply.send(StatusCode::OK).unwrap();
+                }
+            });
+            result.unwrap();
+            step().await.unwrap();
+            assert_eq!(fixture.status(RUN).await.state, RunState::Done);
+            let proved = remote.journal.effects(RUN, None, 0, 3).await.unwrap();
+            assert!(proved.iter().all(|effect| {
+                let receipt = effect.receipt.as_ref().unwrap();
+                receipt.attempt == 2 && receipt.earlier_uncertain && receipt.after.is_some()
+            }));
+            assert_eq!(remote.patches.lock().unwrap().len(), 6);
+        }),
+    )
+    .await
+    .expect("restart and one explicit resume resolve the lost attempts");
 }

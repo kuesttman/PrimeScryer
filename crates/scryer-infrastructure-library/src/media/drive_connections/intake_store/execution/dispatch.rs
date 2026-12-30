@@ -1,12 +1,14 @@
+use scryer_application::drive_connections::refusal as drive_refusal;
 use scryer_application::intake::execution::{
-    Command,
-    worker::{Next, Receipt, ReceiptProgress},
+    Command, FOLDER_KEY_PREFIX,
+    worker::{Next, Receipt, ReceiptProgress, Wait, reservation_keys},
 };
-use unicode_normalization::UnicodeNormalization;
 
 use super::*;
 
-const DISPATCH_PAGE: i64 = 8;
+// Leave room to refill all 16 lanes behind a slow prefix, while bounding
+// crash recovery, SQL bind counts and the number of durable waits.
+const DISPATCH_PAGE: i64 = 64;
 
 pub(super) async fn next(store: &IntakeStore, now: DateTime<Utc>) -> AppResult<Option<Work>> {
     // Read at most one head per state using the queue index, then pick the
@@ -198,6 +200,16 @@ pub(super) async fn control(
                 }
                 _ => return Err(refusal(refusal::EXEC_STATE)),
             };
+            binding.schedule.retries.clear();
+            if matches!(request.command, Command::Resume) && new_state == RunState::Queued {
+                binding.schedule.retries.extend(page.iter().filter(|e| e.retry_ready()).map(|e| e.sequence));
+            }
+            if matches!(request.command, Command::Cancel | Command::Pause) {
+                // Control requests inspect every possible send immediately.
+                for slot in page.iter().filter(|e| e.state.unresolved()) {
+                    binding.schedule.waits.remove(&slot.sequence);
+                }
+            }
             binding.control_version = run.version + 1;
             // Approval's cursor belongs to copying the review. Dispatch must
             // start at the first copied effect, even if the review was sparse.
@@ -368,6 +380,8 @@ struct Step {
     cursor: i64,
     control: i64,
     due: DateTime<Utc>,
+    binding_update: Option<SqlArg>,
+    attempts: i64,
     reservations: Vec<(String, String, String)>,
     drive: String,
     survivor: Option<String>,
@@ -393,6 +407,8 @@ pub(super) async fn checkpoint(
         cursor: work.cursor,
         control: work.binding.control_version,
         due: work.due,
+        binding_update: None,
+        attempts: 0,
         reservations: preparing.map_or_else(Vec::new, |effect| reservation_keys(effect, drive)),
         drive: drive.clone(),
         survivor: preparing
@@ -408,58 +424,6 @@ pub(super) async fn checkpoint(
         Box::pin(async move { apply_checkpoint(tx, &mut step).await })
     })
     .await
-}
-
-fn reservation_keys(effect: &Effect, drive: &str) -> Vec<(String, String, String)> {
-    let snapshot = &effect.intent.snapshot;
-    let mut keys = vec![("FILE".into(), drive.into(), snapshot.before.id.clone())];
-    if let Some(survivor) = &snapshot.survivor
-        && survivor.id != snapshot.before.id
-    {
-        keys.push(("FILE".into(), drive.into(), survivor.id.clone()));
-    }
-    let destination = match &effect.intent.undo_destination {
-        Some(origin) => origin
-            .parent_id
-            .as_ref()
-            .map(|parent| (parent, &origin.name)),
-        None => snapshot
-            .folders
-            .last()
-            .and_then(|segment| segment.id.as_ref())
-            .map(|parent| (parent, &snapshot.before.name)),
-    };
-    if let Some((parent, name)) = destination {
-        keys.push((
-            "NAME".into(),
-            format!("{drive}/{parent}"),
-            name.nfc().collect(),
-        ));
-    }
-    if let Some(parent) = &snapshot.before.parent_id {
-        let origin = (
-            "NAME".into(),
-            format!("{drive}/{parent}"),
-            snapshot.before.name.nfc().collect(),
-        );
-        if !keys.contains(&origin) {
-            keys.push(origin);
-        }
-    }
-    keys
-}
-
-// Only control changes this fence. The run version still changes on every
-// accepted checkpoint for optimistic control and undo preview invalidation.
-#[derive(serde::Deserialize)]
-struct Fence {
-    #[serde(default)]
-    control_version: i64,
-    #[serde(default)]
-    restored: bool,
-    account_id: String,
-    credential_revision: i64,
-    write_revision: Option<i64>,
 }
 
 fn same_attempt(left: Option<&Receipt>, right: Option<&Receipt>) -> bool {
@@ -495,10 +459,10 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &mut Step) -> AppResult<bool
     if step
         .changes
         .iter()
-        .all(|(_, change)| matches!(change, Change::Record { .. }))
+        .all(|(_, change)| matches!(change, Change::Record { .. } | Change::Defer { .. }))
     {
-        let fence = deserialize(&row, "binding")?;
-        return apply_records(tx, step, &mut page, &row, &fence).await;
+        let mut binding = deserialize(&row, "binding")?;
+        return apply_records(tx, step, &mut page, &row, &mut binding).await;
     }
     let run_state = row.text("state")?;
     let parent = row.opt_text("parent_run_id")?;
@@ -539,45 +503,65 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &mut Step) -> AppResult<bool
     let sequence = target.sequence;
     let previous = target.state;
     let prior = target.receipt.as_ref();
-    let fence: Fence = deserialize(&row, "binding")?;
+    let mut fence: Binding = deserialize(&row, "binding")?;
     let reason = row.opt_text("reason_code")?;
     let cancelling = reason.as_deref() == Some(refusal::EXEC_CANCEL_REQUESTED);
     let pausing = reason.as_deref() == Some(refusal::EXEC_PAUSE_REQUESTED);
     let current = step.control == fence.control_version;
-    let admitting = current && !fence.restored && !pausing && !cancelling;
+    let admitting = current
+        && !fence.restored
+        && !pausing
+        && !cancelling
+        && (run_state != "RECONCILING" || !page.iter().any(|e| e.held(fence.control_version)))
+        && !page.iter().any(|e| {
+            e.sequence < sequence
+                && !e.advances()
+                && (e.file.starts_with(FOLDER_KEY_PREFIX)
+                    || target.file.starts_with(FOLDER_KEY_PREFIX))
+        });
     let key = [text(&step.id), SqlArg::I64(sequence)];
     match change {
         Change::Prepare
-            if admitting
-                && matches!(previous, EffectState::Pending | EffectState::NotApplied)
-                && run_state != "RECONCILING"
-                && !page.iter().any(|e| e.state.unresolved()) =>
+            if admitting && matches!(previous, EffectState::Pending | EffectState::NotApplied) =>
         {
-            if !reserve(tx, step, sequence).await? {
-                update_run(
-                    tx,
-                    step,
-                    RunState::Paused,
-                    Some(refusal::EXEC_ITEM_BUSY),
-                    None,
-                    None,
-                )
-                .await?;
-                return Ok(false);
+            match reserve(tx, step, sequence).await? {
+                Reservation::Sibling => return Ok(false),
+                Reservation::Busy => {
+                    if page.iter().any(|e| e.state.unresolved()) {
+                        // Preserve the refusal while outstanding sends drain.
+                        step.changes.push((
+                            Some(expected),
+                            Change::Record {
+                                state: EffectState::NotApplied,
+                                reason: Some(refusal::EXEC_ITEM_BUSY),
+                                receipt: prior.cloned(),
+                                next: Next::Pause,
+                            },
+                        ));
+                        return apply_records(tx, step, &mut page, &row, &mut fence)
+                            .await
+                            .map(|_| false);
+                    }
+                    update_run(
+                        tx,
+                        step,
+                        RunState::Paused,
+                        Some(refusal::EXEC_ITEM_BUSY),
+                        None,
+                        None,
+                    )
+                    .await?;
+                    return Ok(false);
+                }
+                Reservation::Acquired => {}
             }
             write_effect(tx, &key, previous, EffectState::Prepared, prior).await?;
-            update_run(tx, step, RunState::Running, None, Some(step.due), None).await?;
-        }
-        Change::Defer { reason, due }
-            if admitting && previous == EffectState::Prepared && run_state != "RECONCILING" =>
-        {
-            let next = tx_time(tx, due);
-            SqlRuntime::execute(SqlExec::Tx(tx),
-                "UPDATE ps_intake_exec_runs SET state = 'RUNNING', reason_code = {}, next_run_at = {},
-                    attempts = CASE WHEN attempts < 7 THEN attempts + 1 ELSE attempts END,
-                    version = version + 1 WHERE id = {}",
-                &[text(reason), next, text(&step.id)],
-            ).await?;
+            let state = if page.iter().any(|e| e.state.unresolved()) {
+                RunState::Reconciling
+            } else {
+                RunState::Running
+            };
+            update_run(tx, step, state, None, Some(step.due), None).await?;
         }
         Change::Arm(receipt) if admitting => {
             let retry = previous == EffectState::SentUnproved;
@@ -590,25 +574,31 @@ async fn apply_checkpoint(tx: &mut SqlTx<'_>, step: &mut Step) -> AppResult<bool
             {
                 return Ok(false);
             }
+            if fence
+                .schedule
+                .waits
+                .get(&sequence)
+                .is_some_and(|w| w.due > receipt.armed_at)
+                || fence
+                    .schedule
+                    .quota_until
+                    .is_some_and(|at| at > receipt.armed_at)
+            {
+                return Ok(false);
+            }
             if retry {
-                if run_state != "QUEUED"
-                    || !page
-                        .iter()
-                        .filter(|e| e.state.unresolved())
-                        .all(Slot::retry_ready)
+                if !target.retry_ready()
+                    || !fence.schedule.retries.remove(&sequence)
                     || !prior
                         .is_some_and(|r| receipt.armed_at >= r.armed_at + TimeDelta::minutes(10))
                 {
                     return Ok(false);
                 }
-            } else if previous != EffectState::Prepared
-                || (run_state == "RECONCILING"
-                    && !page.iter().any(|e| e.state == EffectState::Armed))
-                || page
-                    .iter()
-                    .any(|e| matches!(e.state, EffectState::SentUnproved | EffectState::Diverged))
-            {
+            } else if previous != EffectState::Prepared {
                 return Ok(false);
+            }
+            if fence.schedule.waits.remove(&sequence).is_some() || retry {
+                step.binding_update = Some(serialize(&fence)?);
             }
             if let (Some(parent), Some(original)) = (&parent, target.original_sequence) {
                 let proven = SqlRuntime::fetch_optional(
@@ -660,7 +650,7 @@ async fn apply_records(
     step: &mut Step,
     page: &mut [Slot],
     row: &SqlRow,
-    fence: &Fence,
+    fence: &mut Binding,
 ) -> AppResult<bool> {
     let parent = row.opt_text("parent_run_id")?;
     let command = row.opt_text("reason_code")?;
@@ -669,7 +659,7 @@ async fn apply_records(
     let control = fence.control_version;
     let current = step.control == control;
     let mut now = row.timestamp("next_run_at")?;
-    let mut retry_at = None;
+    let original_schedule = fence.schedule.clone();
     let mut paused = false;
     let mut reason = None;
     let mut releases = Vec::new();
@@ -685,6 +675,31 @@ async fn apply_records(
         let Some(expected) = expected else {
             return Ok(false);
         };
+        let Some(&index) = positions.get(&expected.sequence) else {
+            return Ok(false);
+        };
+        let slot = &mut page[index];
+        // A control command can invalidate unsent preflights in the same
+        // batch as accepted sends. Discard only those preflight observations.
+        if !current && !expected.state.unresolved() && (pausing || cancelling) {
+            continue;
+        }
+        if !seen.insert(index) || !expected.matches(slot) {
+            return Ok(false);
+        }
+        if let Change::Defer { reason: code, due } = change {
+            if !current
+                || cancelling
+                || pausing
+                || fence.restored
+                || slot.state != EffectState::Prepared
+            {
+                return Ok(false);
+            }
+            defer(fence, slot.sequence, due, Some(code));
+            reason = Some(code);
+            continue;
+        }
         let Change::Record {
             state,
             reason: code,
@@ -694,15 +709,9 @@ async fn apply_records(
         else {
             return Ok(false);
         };
-        let Some(&index) = positions.get(&expected.sequence) else {
-            return Ok(false);
-        };
-        let slot = &mut page[index];
         let previous = slot.state;
         let prior = slot.receipt.as_ref();
-        if !seen.insert(index)
-            || !expected.matches(slot)
-            || (!current && !previous.unresolved())
+        if (!current && !previous.unresolved())
             || !same_attempt(prior, receipt.as_ref())
             || (state == EffectState::DriveConfirmed
                 && matches!(next, Next::Advance(_))
@@ -721,12 +730,24 @@ async fn apply_records(
         {
             return Ok(false);
         }
+        if matches!(next, Next::Retry(_))
+            && !matches!(code, None | Some(drive_refusal::RATE_LIMITED))
+        {
+            return Ok(false);
+        }
         match next {
-            Next::Advance(at) | Next::Stop(at) | Next::Cancel(at) => now = at,
-            Next::Reconcile(at) => {
-                retry_at = Some(retry_at.map_or(at, |due: DateTime<Utc>| due.max(at)))
+            Next::Reconcile(at) | Next::Retry(at) => defer(fence, slot.sequence, at, code),
+            Next::Advance(at) | Next::Stop(at) | Next::Cancel(at) => {
+                fence.schedule.waits.remove(&slot.sequence);
+                now = now.max(at);
             }
-            Next::Pause => paused = true,
+            Next::Pause => {
+                fence.schedule.waits.remove(&slot.sequence);
+                paused = true;
+            }
+        }
+        if state != EffectState::SentUnproved {
+            fence.schedule.retries.remove(&slot.sequence);
         }
         if let Some(r) = &mut receipt {
             r.progress = match next {
@@ -750,7 +771,15 @@ async fn apply_records(
         slot.receipt = receipt;
         changed.push(index);
     }
-    write_records(tx, &step.id, page, &changed).await?;
+    if seen.is_empty() {
+        return Ok(false);
+    }
+    if !changed.is_empty() {
+        write_records(tx, &step.id, page, &changed).await?;
+    }
+    if original_schedule != fence.schedule {
+        step.binding_update = Some(serialize(fence)?);
+    }
     if !originals.is_empty() {
         let original = parent
             .as_deref()
@@ -765,7 +794,22 @@ async fn apply_records(
         .iter()
         .any(|e| e.state.unresolved() && !e.held(control));
     let held = page.iter().find(|e| e.held(control) && !e.retry_ready());
+    // Only unresolved probes can run while draining a control request.
+    // An expired preflight wait must not keep waking a cancelled run.
+    let draining = pausing || cancelling || fence.restored || held.is_some();
+    let next_wait = page
+        .iter()
+        .filter(|slot| !draining || slot.state.unresolved())
+        .filter_map(|slot| fence.schedule.waits.get(&slot.sequence))
+        .min_by_key(|w| w.due);
+    let retry_at = next_wait.map(|w| w.due);
+    step.attempts = next_wait.map_or(0, |w| w.attempts);
     let (state, reason, due, closed) = if reading {
+        let immediate = page.iter().any(|e| {
+            e.state.unresolved()
+                && !e.held(control)
+                && !fence.schedule.waits.contains_key(&e.sequence)
+        });
         let reason = if cancelling {
             Some(refusal::EXEC_CANCEL_REQUESTED)
         } else if pausing {
@@ -776,7 +820,11 @@ async fn apply_records(
         (
             RunState::Reconciling,
             reason,
-            Some(retry_at.unwrap_or(now)),
+            Some(if immediate {
+                now
+            } else {
+                retry_at.unwrap_or(now)
+            }),
             None,
         )
     } else if cancelling && !outstanding {
@@ -803,7 +851,15 @@ async fn apply_records(
         };
         (RunState::Paused, reason, None, None)
     } else if let Some(at) = retry_at {
-        (RunState::Reconciling, reason, Some(at), None)
+        let state = if page
+            .iter()
+            .any(|e| e.state == EffectState::DriveConfirmed && !e.advances())
+        {
+            RunState::Reconciling
+        } else {
+            RunState::Running
+        };
+        (state, reason, Some(at), None)
     } else {
         (RunState::Running, None, Some(now), None)
     };
@@ -813,6 +869,24 @@ async fn apply_records(
         super::undo::bump_original(tx, &parent).await?;
     }
     Ok(true)
+}
+
+fn defer(binding: &mut Binding, sequence: i64, due: DateTime<Utc>, reason: Option<&str>) {
+    // SQLite stores the run wake-up at millisecond resolution. A truncated
+    // wake-up must never precede the exact deadline held in JSON.
+    let due = due
+        .checked_add_signed(TimeDelta::nanoseconds(999_999))
+        .unwrap_or(due)
+        .trunc_subsecs(3);
+    let schedule = &mut binding.schedule;
+    let attempts = schedule
+        .waits
+        .get(&sequence)
+        .map_or(1, |wait| wait.attempts.saturating_add(1).min(11));
+    schedule.waits.insert(sequence, Wait { attempts, due });
+    if reason == Some(drive_refusal::RATE_LIMITED) {
+        schedule.quota_until = Some(schedule.quota_until.map_or(due, |at| at.max(due)));
+    }
 }
 
 async fn write_records(
@@ -874,6 +948,9 @@ fn valid_result(
                 && matches!(previous, Armed | SentUnproved)
                 && prior.is_some_and(|r| now >= r.armed_at + TimeDelta::minutes(10))
         }
+        (NotApplied, Next::Retry(_)) => {
+            previous == Armed && prior.is_some_and(|r| !r.earlier_uncertain)
+        }
         (NotApplied, Next::Pause) => {
             matches!(previous, Pending | Prepared | NotApplied)
                 || (previous == Armed && prior.is_some_and(|r| !r.earlier_uncertain))
@@ -928,7 +1005,13 @@ async fn mark_undone(
     super::undo::bump_original(tx, parent).await
 }
 
-async fn reserve(tx: &mut SqlTx<'_>, step: &Step, sequence: i64) -> AppResult<bool> {
+enum Reservation {
+    Acquired,
+    Sibling,
+    Busy,
+}
+
+async fn reserve(tx: &mut SqlTx<'_>, step: &Step, sequence: i64) -> AppResult<Reservation> {
     if let Some(survivor) = &step.survivor {
         let pending = SqlRuntime::fetch_optional(SqlExec::Tx(tx),
             "SELECT e.run_id FROM ps_intake_exec_effects e JOIN ps_intake_exec_runs r ON r.id = e.run_id
@@ -940,7 +1023,7 @@ async fn reserve(tx: &mut SqlTx<'_>, step: &Step, sequence: i64) -> AppResult<bo
             &[text(&step.drive), text(survivor)],
         ).await?;
         if pending.is_some() {
-            return Ok(false);
+            return Ok(Reservation::Busy);
         }
     }
     let mut parameters = Vec::new();
@@ -953,17 +1036,24 @@ async fn reserve(tx: &mut SqlTx<'_>, step: &Step, sequence: i64) -> AppResult<bo
         values.push(row);
     }
     let keys = vec!["({}, {}, {})"; values.len()].join(", ");
-    let conflict = SqlRuntime::fetch_optional(
+    // All matches together are bounded by the four unique claims. A foreign
+    // owner takes priority when both kinds of conflict occur.
+    let conflicts = SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
         &format!(
-            "SELECT resource_key FROM ps_intake_exec_claims
-                  WHERE (kind, scope_key, resource_key) IN ({keys}) LIMIT 1"
+            "SELECT run_id FROM ps_intake_exec_claims
+                  WHERE (kind, scope_key, resource_key) IN ({keys}) LIMIT 4"
         ),
         &parameters,
     )
     .await?;
-    if conflict.is_some() {
-        return Ok(false);
+    for conflict in &conflicts {
+        if conflict.text("run_id")? != step.id {
+            return Ok(Reservation::Busy);
+        }
+    }
+    if !conflicts.is_empty() {
+        return Ok(Reservation::Sibling);
     }
     SqlRuntime::execute_batch_insert(
         tx,
@@ -973,7 +1063,7 @@ async fn reserve(tx: &mut SqlTx<'_>, step: &Step, sequence: i64) -> AppResult<bo
         "",
     )
     .await?;
-    Ok(true)
+    Ok(Reservation::Acquired)
 }
 
 async fn write_effect(
@@ -1016,13 +1106,24 @@ async fn update_run(
 ) -> AppResult<()> {
     let due = optional_time(tx, due);
     let closed = optional_time(tx, closed);
-    SqlRuntime::execute(SqlExec::Tx(tx),
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
         "UPDATE ps_intake_exec_runs SET state = {}, reason_code = {}, next_run_at = {},
-            closed_at = {}, cursor = {}, attempts = CASE WHEN {} = 'RECONCILING' THEN attempts + 1 ELSE 0 END,
+            closed_at = {}, cursor = {}, attempts = {},
+            binding = COALESCE({}, binding),
             version = version + 1 WHERE id = {}",
-        &[text(state.token()), optional_text(reason), due, closed, SqlArg::I64(step.cursor),
-            text(state.token()), text(&step.id)],
-    ).await?;
+        &[
+            text(state.token()),
+            optional_text(reason),
+            due,
+            closed,
+            SqlArg::I64(step.cursor),
+            SqlArg::I64(step.attempts),
+            step.binding_update.clone().unwrap_or(SqlArg::OptText(None)),
+            text(&step.id),
+        ],
+    )
+    .await?;
     Ok(())
 }
 

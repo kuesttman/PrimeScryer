@@ -6747,3 +6747,229 @@ async fn execution_recovers_every_attempt_before_retry(harness: &Harness) {
     .await
     .expect("recovery finishes without a write client");
 }
+
+on_both_engines_with_catalog!(execution_admits_independent_work_behind_a_gap);
+
+async fn execution_admits_independent_work_behind_a_gap(harness: &Harness) {
+    use chrono::{SubsecRound, TimeDelta};
+    use scryer_application::intake::execution::{
+        EffectState, Repository, RunState,
+        worker::{Change, Next, Receipt},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        allow_fixture_dispatch(harness, store, now).await;
+        let id = independent_dispatch(&fixture, &["library".to_owned()], now).await;
+        let page = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(page.effects.len() > 16);
+        assert!(
+            store
+                .checkpoint(&page, page.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        // Third effect shares the first survivor. A collision must be read-only.
+        let prepared = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(
+            prepared.effects[0]
+                .intent
+                .snapshot
+                .survivor
+                .as_ref()
+                .unwrap()
+                .id,
+            prepared.effects[2]
+                .intent
+                .snapshot
+                .survivor
+                .as_ref()
+                .unwrap()
+                .id
+        );
+        assert!(
+            !store
+                .checkpoint(&prepared, Some(&prepared.effects[2]), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        assert_eq!(
+            store.get("owner", &id).await.unwrap().version,
+            prepared.version
+        );
+        let receipt = Receipt {
+            attempt: 1,
+            progress: Default::default(),
+            armed_at: now,
+            parent_id: "archive".into(),
+            parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()),
+            earlier_uncertain: false,
+            after: None,
+            folder_id: None,
+        };
+        assert!(
+            store
+                .checkpoint(
+                    &prepared,
+                    prepared.effects.first(),
+                    Change::Arm(receipt.clone())
+                )
+                .await
+                .unwrap()
+        );
+        let armed = store.next_dispatch(now).await.unwrap().unwrap();
+        assert!(
+            store
+                .checkpoint(&armed, Some(&armed.effects[1]), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        let both = store.next_dispatch(now).await.unwrap().unwrap();
+        let later = now + TimeDelta::seconds(37);
+        assert!(
+            store
+                .checkpoint(
+                    &both,
+                    Some(&both.effects[1]),
+                    Change::Defer {
+                        reason: drive::UNAVAILABLE,
+                        due: later,
+                    }
+                )
+                .await
+                .unwrap()
+        );
+        let earlier = now + TimeDelta::seconds(5);
+        assert!(
+            store
+                .checkpoint(
+                    &both,
+                    both.effects.first(),
+                    Change::Record {
+                        state: EffectState::SentUnproved,
+                        reason: Some(refusal::EXEC_EFFECT_UNCERTAIN),
+                        receipt: Some(receipt),
+                        next: Next::Reconcile(earlier),
+                    }
+                )
+                .await
+                .unwrap()
+        );
+        let restarted = IntakeStore::new(harness.datastore.clone());
+        let due = restarted.next_dispatch(earlier).await.unwrap().unwrap();
+        assert_eq!(due.state, RunState::Reconciling);
+        assert_eq!(due.due, earlier);
+        assert_eq!(due.binding.schedule.waits[&2].due, later);
+        assert_eq!(due.binding.schedule.waits[&1].attempts, 1);
+        assert_eq!(due.binding.schedule.waits[&2].attempts, 1);
+        assert!(
+            !store
+                .checkpoint(&due, Some(&due.effects[2]), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        assert_eq!(store.get("owner", &id).await.unwrap().version, due.version);
+    })
+    .await
+    .expect("a sibling cannot consume another claim or retry");
+}
+
+on_both_engines_with_catalog!(execution_same_nfc_destination_and_folder_barriers);
+
+async fn execution_same_nfc_destination_and_folder_barriers(harness: &Harness) {
+    use chrono::SubsecRound;
+    use scryer_application::intake::execution::{
+        EffectState, FOLDER_KEY_PREFIX, Repository,
+        worker::{Change, Receipt, ReceiptProgress},
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        let fixture = ExecutionReviewFixture::new(harness).await;
+        let store = &*fixture.store;
+        let now = fixture.clock.0.lock().unwrap().trunc_subsecs(3);
+        allow_fixture_dispatch(harness, store, now).await;
+        let id = independent_dispatch(&fixture, &["library".to_owned()], now).await;
+        let initial = store.next_dispatch(now).await.unwrap().unwrap();
+        let mut first = initial.effects[0].intent.clone();
+        first.snapshot.before.name = "Cópia.mkv".into();
+        let mut second = initial.effects[1].intent.clone();
+        second.snapshot.before.name = "Co\u{301}pia.mkv".into();
+        second.snapshot.before.parent_id = Some("different-parent".into());
+        let mut folder = initial.effects[2].intent.clone();
+        let key = format!("{FOLDER_KEY_PREFIX}shared");
+        folder.create_folder = true;
+        folder.snapshot.before.id.clone_from(&key);
+        folder.snapshot.survivor = None;
+        let mut child = initial.effects[3].intent.clone();
+        child.snapshot.folders[0].id = Some(key.clone());
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_effects SET intent =
+            CASE sequence WHEN 1 THEN {} WHEN 2 THEN {} WHEN 3 THEN {} ELSE {} END,
+            drive_file_id = CASE WHEN sequence = 3 THEN {} ELSE drive_file_id END
+            WHERE run_id = {} AND sequence BETWEEN 1 AND 4",
+                vec![
+                    serialize(&first).unwrap(),
+                    serialize(&second).unwrap(),
+                    serialize(&folder).unwrap(),
+                    serialize(&child).unwrap(),
+                    text(&key),
+                    text(&id),
+                ],
+            )
+            .await;
+        let page = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(page.effects.len(), 2);
+        assert!(
+            store
+                .checkpoint(&page, page.effects.first(), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        let reserved = store.get("owner", &id).await.unwrap();
+        assert!(
+            !store
+                .checkpoint(&page, Some(&page.effects[1]), Change::Prepare)
+                .await
+                .unwrap()
+        );
+        assert_eq!(
+            store.get("owner", &id).await.unwrap().version,
+            reserved.version
+        );
+        // Simulate a prior dispatcher having committed a folder across a gap.
+        let mut after = folder.snapshot.before;
+        after.id = "created".into();
+        after.parent_id = Some("archive".into());
+        let receipt = Receipt {
+            attempt: 1,
+            progress: ReceiptProgress::Advance,
+            armed_at: now,
+            parent_id: "archive".into(),
+            parent_name: "Descartados".into(),
+            parent_parent_id: Some("drive-root".into()),
+            earlier_uncertain: false,
+            after: Some(after),
+            folder_id: Some("created".into()),
+        };
+        harness
+            .exec(
+                "UPDATE ps_intake_exec_effects SET state = 'DRIVE_CONFIRMED', proof = {}
+            WHERE run_id = {} AND sequence = 3",
+                vec![serialize(&receipt).unwrap(), text(&id)],
+            )
+            .await;
+        let gap = store.next_dispatch(now).await.unwrap().unwrap();
+        assert_eq!(gap.cursor, 0);
+        assert_eq!(gap.effects[0].state, EffectState::Prepared);
+        assert_eq!(gap.effects[2].sequence, 4);
+        assert_eq!(gap.effects[2].created_parents, ["created"]);
+        assert_eq!(
+            gap.effects[2].intent.snapshot.folders[0].id.as_deref(),
+            Some("created")
+        );
+    })
+    .await
+    .expect("both sides of the folder barrier respect the durable proof");
+}
