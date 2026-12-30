@@ -245,7 +245,7 @@ fn catalog_path_may_only_match_the_proved_survivor() {
     };
     assert!(
         protect_catalog_source(
-            &[same_path.clone()],
+            std::slice::from_ref(&same_path),
             Some(&scope),
             "source-id",
             &survivor,
@@ -259,7 +259,7 @@ fn catalog_path_may_only_match_the_proved_survivor() {
     };
     assert!(
         protect_catalog_source(
-            &[decomposed.clone()],
+            std::slice::from_ref(&decomposed),
             Some(&scope),
             "source-id",
             &survivor,
@@ -281,7 +281,7 @@ fn catalog_path_may_only_match_the_proved_survivor() {
     );
     assert_eq!(
         protect_catalog_source(
-            &[same_path.clone()],
+            std::slice::from_ref(&same_path),
             Some(&scope),
             "retained-id",
             &survivor,
