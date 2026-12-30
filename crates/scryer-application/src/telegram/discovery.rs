@@ -4,7 +4,7 @@ use super::{
     *,
 };
 use crate::AppResult;
-use chrono::Duration;
+use chrono::{DateTime, Duration, Utc};
 use std::collections::HashSet;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -30,10 +30,30 @@ macro_rules! read {
     }};
 }
 
+const MAX_WAIT: Duration = Duration::hours(24);
+
 impl TelegramService {
+    pub(super) fn active_wait(&self, deadline: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
+        let now = self.clock.now();
+        // Reject stale or implausible stored deadlines instead of renewing
+        // a sliding 24-hour wait on each read.
+        deadline.filter(|end| *end > now && *end <= now + MAX_WAIT)
+    }
+
+    pub async fn discovery_progress(&self, include_wait: bool) -> AppResult<Progress> {
+        let mut progress = self.progress.borrow().clone();
+        if include_wait && progress.wait_until.is_none() && !progress.running {
+            // Before the first login or refresh after restart, only the
+            // database knows the deadline. Never load secrets for this query.
+            progress.wait_until = self.store.wait_until().await?;
+        }
+        progress.wait_until = self.active_wait(progress.wait_until);
+        Ok(progress)
+    }
+
     pub(super) async fn flood(&self, revision: i64, seconds: u32) -> AppResult<()> {
         let now = self.clock.now();
-        let end = now + Duration::seconds(i64::from(seconds));
+        let end = now + Duration::seconds(i64::from(seconds)).min(MAX_WAIT);
         self.progress.send_modify(|p| p.wait_until = Some(end));
         self.store.set_wait_until(revision, end, now).await
     }
@@ -139,6 +159,7 @@ impl TelegramService {
     ) -> AppResult<()> {
         let generation = uuid::Uuid::new_v4().to_string();
         let mut seen = HashSet::new();
+        let mut consecutive_timeouts = 0;
         let public_name =
             read!(self, revision, cancel, client.public_name(cancel)).map_err(refused)?;
         self.store
@@ -159,23 +180,36 @@ impl TelegramService {
                     username: peer.username.as_deref().unwrap_or_default(),
                     description: peer.description.as_deref().unwrap_or_default(),
                 };
-                let counts = match read!(self, revision, cancel, client.counts(peer.id, cancel)) {
-                    Ok(counts) => Some(counts),
-                    Err(REJECTED | INVALID_RESPONSE | TIMEOUT) => None,
-                    Err(code) => return Err(refused(code)),
+                let counts = read!(self, revision, cancel, client.counts(peer.id, cancel));
+                let assessment = match counts {
+                    Ok(counts) => {
+                        let media = suggest::MediaCounts {
+                            videos: counts.videos,
+                            documents: counts.documents,
+                        };
+                        if suggest::shortlist(text).should_sample(Some(media)) {
+                            read!(self, revision, cancel, client.sample(peer.id, cancel))
+                                .map(|files| (counts, media, files))
+                        } else {
+                            Ok((counts, media, Vec::new()))
+                        }
+                    }
+                    Err(code) => Err(code),
                 };
-                let media = counts.as_ref().map(|c| suggest::MediaCounts {
-                    videos: c.videos,
-                    documents: c.documents,
-                });
-                let files = if suggest::shortlist(text).should_sample(media) {
-                    match read!(self, revision, cancel, client.sample(peer.id, cancel)) {
-                        Ok(files) => files,
-                        Err(REJECTED | INVALID_RESPONSE | TIMEOUT) => Vec::new(),
-                        Err(code) => return Err(refused(code)),
+                // Count consecutive failed channels across page boundaries.
+                // A partial read cannot replace a previous assessment.
+                if matches!(assessment, Err(TIMEOUT)) {
+                    consecutive_timeouts += 1;
+                    if consecutive_timeouts >= 3 {
+                        return Err(refused(TIMEOUT));
                     }
                 } else {
-                    Vec::new()
+                    consecutive_timeouts = 0;
+                }
+                let (counts, media, files) = match assessment {
+                    Ok((counts, media, files)) => (Some(counts), Some(media), files),
+                    Err(REJECTED | INVALID_RESPONSE | TIMEOUT) => (None, None, Vec::new()),
+                    Err(code) => return Err(refused(code)),
                 };
                 let names: Vec<_> = files.iter().map(String::as_str).collect();
                 let suggestion = suggest::suggest(suggest::Channel {

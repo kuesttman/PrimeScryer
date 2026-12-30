@@ -175,12 +175,27 @@ impl TelegramService {
         if !matches!(*guard, Work::Idle) {
             return Err(refused(BUSY));
         }
-        let account = self.connection().await?;
-        if account.connected || account.revocation_pending {
-            return Err(refused(INVALID_STATE));
+        let previous = self.store.credentials().await?;
+        let mut wait_until = None;
+        if let Some(data) = &previous {
+            if data.session.is_some() || data.revocation_pending {
+                return Err(refused(INVALID_STATE));
+            }
+            wait_until = self
+                .active_wait(data.wait_until)
+                .or_else(|| self.active_wait(self.progress.borrow().wait_until));
+            // If the old envelope is unreadable, keep the bounded wait.
+            if wait_until.is_some()
+                && self
+                    .open_api(data)
+                    .is_ok_and(|(previous_id, _)| previous_id != id)
+            {
+                wait_until = None;
+            }
         }
-        let rev = account
-            .revision
+        let rev = previous
+            .as_ref()
+            .map_or(0, |data| data.revision)
             .checked_add(1)
             .ok_or_else(|| refused(INVALID_STATE))?;
         let plain = SecretText::new(format!("{id}:{}", hash.expose()));
@@ -188,10 +203,14 @@ impl TelegramService {
             .cipher
             .seal(API, rev, &plain)
             .map_err(|_| refused(KEY_UNAVAILABLE))?;
-        self.store.configure(rev, api, self.clock.now()).await
+        self.store
+            .configure(rev, api, wait_until, self.clock.now())
+            .await?;
+        self.progress.send_modify(|p| p.wait_until = wait_until);
+        Ok(())
     }
 
-    pub(super) fn open(&self, data: &Credentials) -> AppResult<Box<dyn Client>> {
+    fn open_api(&self, data: &Credentials) -> AppResult<(i32, SecretText)> {
         let api = self
             .cipher
             .open(API, data.revision, &data.api)
@@ -201,6 +220,11 @@ impl TelegramService {
             .split_once(':')
             .ok_or_else(|| refused(SECRET_UNREADABLE))?;
         let id = id.parse().map_err(|_| refused(SECRET_UNREADABLE))?;
+        Ok((id, SecretText::new(hash)))
+    }
+
+    pub(super) fn open(&self, data: &Credentials) -> AppResult<Box<dyn Client>> {
+        let (id, hash) = self.open_api(data)?;
         let session = data
             .session
             .as_ref()
@@ -208,7 +232,7 @@ impl TelegramService {
             .transpose()
             .map_err(|_| refused(SECRET_UNREADABLE))?;
         self.gateway
-            .open(id, SecretText::new(hash), session)
+            .open(id, hash, session)
             .map_err(|e| refused(e.code))
     }
 
@@ -218,7 +242,7 @@ impl TelegramService {
             .credentials()
             .await?
             .ok_or_else(|| refused(NOT_CONFIGURED))?;
-        if let Some(deadline) = data.wait_until.filter(|end| *end > self.clock.now()) {
+        if let Some(deadline) = self.active_wait(data.wait_until) {
             self.progress.send_modify(|p| p.wait_until = Some(deadline));
         }
         Ok(data)
@@ -270,9 +294,14 @@ impl TelegramService {
             let mut work = service.work.lock().await;
             let outcome = match outcome {
                 Ok(id) if !cancel.is_cancelled() && service.clock.now() < expires => {
-                    service
-                        .persist_session(data.revision, Some(id), client.as_mut())
-                        .await
+                    match client.session() {
+                        Ok(session) => {
+                            service
+                                .persist_session(data.revision, Some(id), session)
+                                .await
+                        }
+                        Err(e) => Err(refused(e.code)),
+                    }
                 }
                 Ok(_) if cancel.is_cancelled() => Err(refused(CANCELLED)),
                 Ok(_) => Err(refused(LOGIN_EXPIRED)),
@@ -289,13 +318,18 @@ impl TelegramService {
                     {
                         // A lost authorization reply can leave a live key even
                         // when the last local state was a login challenge.
-                        if let Err(save) = service
-                            .persist_session(data.revision, None, client.as_mut())
-                            .await
-                        {
-                            error = save;
-                        } else {
-                            error = refused(LOGOUT_UNCONFIRMED);
+                        match client.session() {
+                            // A closed client without a retained key has no
+                            // session to save. Keep the original login failure.
+                            Err(e) if e.code == INVALID_STATE => {}
+                            Err(e) => error = refused(e.code),
+                            Ok(session) => {
+                                error = service
+                                    .persist_session(data.revision, None, session)
+                                    .await
+                                    .err()
+                                    .unwrap_or_else(|| refused(LOGOUT_UNCONFIRMED));
+                            }
                         }
                     }
                     let code = error.validation_reason().unwrap_or(STORE);
@@ -322,9 +356,8 @@ impl TelegramService {
         &self,
         revision: i64,
         account_id: Option<i64>,
-        client: &mut dyn Client,
+        session: SecretText,
     ) -> AppResult<()> {
-        let session = client.session().map_err(|e| refused(e.code))?;
         let sealed = self
             .cipher
             .seal(SESSION, revision, &session)

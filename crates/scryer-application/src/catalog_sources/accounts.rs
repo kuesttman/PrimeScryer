@@ -1,6 +1,7 @@
 use std::fmt;
 
 use chrono::{DateTime, Utc};
+use zeroize::Zeroizing;
 
 use super::ports::EncryptedSourceUrl;
 use super::refusal::{self, CatalogRefusal};
@@ -183,9 +184,9 @@ impl fmt::Debug for CatalogSourceAccount {
 pub enum AccountAddress {
     M3uUrl(String),
     Xtream {
-        server: String,
-        username: String,
-        password: String,
+        server: Zeroizing<String>,
+        username: Zeroizing<String>,
+        password: Zeroizing<String>,
     },
 }
 
@@ -217,12 +218,9 @@ impl AccountAddress {
                     .map_err(|_| invalid())?
                     .pop_if_empty()
                     .push("get.php");
-                url.query_pairs_mut()
-                    .append_pair("username", &username)
-                    .append_pair("password", &password)
-                    .append_pair("type", "m3u_plus")
-                    .append_pair("output", "ts");
-                Ok((AccountKind::Xtream, SourceUrl::parse(url.as_str())?))
+                let playlist =
+                    SourceUrl::parse(url.as_str())?.with_xtream_credentials(&username, &password);
+                Ok((AccountKind::Xtream, playlist))
             }
         }
     }

@@ -7,6 +7,7 @@ use crate::catalog_sources::accounts::{
     MAX_ACCOUNT_CONNECTIONS, MAX_SOURCE_ACCOUNTS,
 };
 use crate::catalog_sources::domain::{CatalogSource, SourceOrigin, check_text};
+use crate::catalog_sources::file_analysis::FileReservations;
 use crate::catalog_sources::refusal::{self, CatalogRefusal};
 use crate::catalog_sources::runtime_ports::SourceChange;
 use crate::catalog_sources::secrets::SourceUrl;
@@ -55,6 +56,17 @@ impl CatalogSourceService {
         &self,
         source_id: &str,
         edit: AccountEdit,
+    ) -> AppResult<CatalogSource> {
+        self.edit_accounts_with_analyses(source_id, edit, None)
+            .await
+    }
+
+    /// Consume reserved analyses only after the store confirms the edit.
+    pub async fn edit_accounts_with_analyses(
+        &self,
+        source_id: &str,
+        edit: AccountEdit,
+        analyses: Option<FileReservations<'_>>,
     ) -> AppResult<CatalogSource> {
         checked_id(source_id)?;
         let source_ids = [source_id.to_owned()];
@@ -160,6 +172,9 @@ impl CatalogSourceService {
                 .write_source_accounts(&source, accounts, now)
                 .await?,
         )?;
+        if let Some(analyses) = analyses {
+            analyses.commit();
+        }
         self.changed(source_id, SourceChange::Edited).await;
         Ok(result)
     }

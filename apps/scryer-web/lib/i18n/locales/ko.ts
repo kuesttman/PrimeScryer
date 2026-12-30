@@ -16556,6 +16556,31 @@ const ko: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "계정 {{number}}",
   "catalogSources.accounts.name": "짧은 이름(선택 사항)",
   "catalogSources.accounts.m3u": "M3U 주소",
+  "catalogSources.accounts.file": "M3U 파일",
+  "catalogSources.accounts.chooseFile":
+    "512 MiB 이하의 .m3u, .m3u8 또는 .gz 파일을 선택하거나 여기로 끌어다 놓으세요",
+  "catalogSources.accounts.fileProgress": "파일 업로드 중…",
+  "catalogSources.accounts.analyzingFile": "파일 분석 중…",
+  "catalogSources.accounts.fileSummary":
+    "영화: {{movies}} · 에피소드: {{episodes}} · 건너뛴 실시간 채널: {{live}} · 거부된 항목: {{rejected}} · 서버: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "10분 이내에 저장하면 재생 목록이 Xtream 계정으로 변환됩니다. 파일 자체는 보관되지 않습니다.",
+  "catalogSources.accounts.fileRequired":
+    "M3U 파일을 업로드하고 분석이 끝난 후에 저장하세요.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "이 재생목록에는 실시간 채널만 있습니다. 영화나 시리즈가 없습니다.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "업로드가 중단되었거나 시간이 초과되었습니다. 다시 시도하세요.",
+  "catalogSources.refusal.fileNotConvertible":
+    "이 재생 목록에는 여러 계정이 섞여 있거나 Xtream 형식을 따르지 않는 항목이 있습니다. 다음 버전부터 파일을 보관할 수 있습니다.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "분석 결과가 만료되었거나 유효하지 않습니다. 파일을 다시 업로드하세요.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "진행 중인 분석이 끝나면 다시 시도하세요.",
+  "catalogSources.refusal.fileInvalid":
+    "파일을 분석할 수 없습니다. 형식을 확인하고 다시 시도하세요.",
+  "catalogSources.refusal.fileTooLarge":
+    "압축을 푼 후에도 파일 크기는 512 MiB 이하여야 합니다.",
   "catalogSources.accounts.server": "Xtream 서버",
   "catalogSources.accounts.expiration": "만료 일시(선택 사항)",
   "catalogSources.accounts.validUntil": "{{date}}까지 유효",

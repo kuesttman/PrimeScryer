@@ -16964,6 +16964,31 @@ const ja: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "アカウント {{number}}",
   "catalogSources.accounts.name": "表示名（任意）",
   "catalogSources.accounts.m3u": "M3U アドレス",
+  "catalogSources.accounts.file": "M3U ファイル",
+  "catalogSources.accounts.chooseFile":
+    "512 MiB 以下の .m3u、.m3u8、.gz ファイルを選択するか、ここにドロップしてください",
+  "catalogSources.accounts.fileProgress": "ファイルをアップロード中…",
+  "catalogSources.accounts.analyzingFile": "ファイルを解析中…",
+  "catalogSources.accounts.fileSummary":
+    "映画：{{movies}} · エピソード：{{episodes}} · 除外したライブチャンネル：{{live}} · 拒否した項目：{{rejected}} · サーバー：{{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "10 分以内に保存すると、プレイリストが Xtream アカウントに変換されます。ファイル自体は保存されません。",
+  "catalogSources.accounts.fileRequired":
+    "M3U ファイルをアップロードし、解析が完了してから保存してください。",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "このプレイリストにはライブチャンネルしかありません。映画やシリーズは含まれていません。",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "アップロードが中断されたか、タイムアウトしました。もう一度お試しください。",
+  "catalogSources.refusal.fileNotConvertible":
+    "複数のアカウントが混在しているか、プレイリストが Xtream 形式に従っていません。次のバージョンではファイルを保存できるようになります。",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "解析結果の有効期限が切れているか、結果が無効です。ファイルを再度アップロードしてください。",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "現在の解析が完了してから、もう一度お試しください。",
+  "catalogSources.refusal.fileInvalid":
+    "ファイルを解析できませんでした。形式を確認して、もう一度お試しください。",
+  "catalogSources.refusal.fileTooLarge":
+    "展開後もファイルサイズの上限は 512 MiB です。",
   "catalogSources.accounts.server": "Xtream サーバー",
   "catalogSources.accounts.expiration": "有効期限（任意）",
   "catalogSources.accounts.validUntil": "有効期限: {{date}}",

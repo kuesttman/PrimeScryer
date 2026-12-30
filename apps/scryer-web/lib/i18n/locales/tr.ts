@@ -16703,6 +16703,31 @@ const tr: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Hesap {{number}}",
   "catalogSources.accounts.name": "Kısa ad (isteğe bağlı)",
   "catalogSources.accounts.m3u": "M3U adresi",
+  "catalogSources.accounts.file": "M3U dosyası",
+  "catalogSources.accounts.chooseFile":
+    "En fazla 512 MiB boyutunda bir .m3u, .m3u8 veya .gz dosyası seçin ya da buraya sürükleyin",
+  "catalogSources.accounts.fileProgress": "Dosya yükleniyor…",
+  "catalogSources.accounts.analyzingFile": "Dosya analiz ediliyor…",
+  "catalogSources.accounts.fileSummary":
+    "Filmler: {{movies}} · Bölümler: {{episodes}} · Atlanan canlı kanallar: {{live}} · Reddedilen girdiler: {{rejected}} · Sunucular: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Listeyi Xtream hesabına dönüştürmek için 10 dakika içinde kaydedin. Dosya saklanmayacak.",
+  "catalogSources.accounts.fileRequired":
+    "Bir M3U dosyası yükleyin ve kaydetmeden önce analizin tamamlanmasını bekleyin.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Bu oynatma listesinde yalnızca canlı kanallar var. Film veya dizi yok.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Yükleme kesintiye uğradı veya zaman aşımına uğradı. Tekrar deneyin.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Bu liste birden fazla hesap içeriyor veya Xtream biçimine uymuyor. Sonraki sürümde dosyaları saklayabileceksiniz.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Analizin süresi doldu veya analiz geçersiz. Dosyayı yeniden yükleyin.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Yeniden denemeden önce devam eden analizin bitmesini bekleyin.",
+  "catalogSources.refusal.fileInvalid":
+    "Bu dosya analiz edilemedi. Biçimi kontrol edip yeniden deneyin.",
+  "catalogSources.refusal.fileTooLarge":
+    "512 MiB sınırı, dosya açıldıktan sonra da geçerlidir.",
   "catalogSources.accounts.server": "Xtream sunucusu",
   "catalogSources.accounts.expiration": "Bitiş zamanı (isteğe bağlı)",
   "catalogSources.accounts.validUntil": "{{date}} tarihine kadar geçerli",

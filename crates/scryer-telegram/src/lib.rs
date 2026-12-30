@@ -158,10 +158,13 @@ impl Telegram {
             _ => {
                 // Cleanup must outlive the login's cancellation token and deadline.
                 let rpc = self.rpc.as_deref_mut().ok_or(Error::InvalidState)?;
-                matches!(
-                    timeout(Duration::from_secs(5), revoke(rpc)).await,
-                    Ok(Ok(()))
-                )
+                // A failed first connection may not even have created a key.
+                // Do not open a new connection just to log that one out.
+                matches!(rpc.store().has_auth_key(), Ok(false))
+                    || matches!(
+                        timeout(Duration::from_secs(5), revoke(rpc)).await,
+                        Ok(Ok(()))
+                    )
             }
         };
         if !confirmed {

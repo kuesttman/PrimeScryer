@@ -22,6 +22,7 @@ use super::domain::{
     MAX_SOURCES, NetworkPolicy, SNAPSHOT_PAGE, SOURCE_PAGE, SourceAdapter, SourceOrigin,
     SyncInterval, check_text,
 };
+use super::file_analysis::FileReservations;
 use super::ports::{
     CatalogSourceEdit, CatalogSourceReadRepository, CatalogSourceRepository, NewCatalogSource,
     SourceUrlChange, SourceWriteOutcome,
@@ -170,6 +171,17 @@ impl CatalogSourceService {
         input: NewSourceInput,
         created_by_user_id: Option<String>,
     ) -> AppResult<CatalogSource> {
+        self.create_with_analyses(input, created_by_user_id, None)
+            .await
+    }
+
+    /// Consume reserved analyses at the write boundary, before event delivery can be cancelled.
+    pub async fn create_with_analyses(
+        &self,
+        input: NewSourceInput,
+        created_by_user_id: Option<String>,
+        analyses: Option<FileReservations<'_>>,
+    ) -> AppResult<CatalogSource> {
         let (origin, accounts) = match input.origin {
             NewSourceOrigin::Url(raw) => (
                 SourceOrigin::Url,
@@ -244,6 +256,9 @@ impl CatalogSourceService {
                 now,
             )
             .await?;
+        if let Some(analyses) = analyses {
+            analyses.commit();
+        }
         self.changed(&source.id, SourceChange::Created).await;
         Ok(source)
     }

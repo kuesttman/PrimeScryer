@@ -17128,6 +17128,31 @@ const ru: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Учётная запись {{number}}",
   "catalogSources.accounts.name": "Краткое имя (необязательно)",
   "catalogSources.accounts.m3u": "Адрес M3U",
+  "catalogSources.accounts.file": "Файл M3U",
+  "catalogSources.accounts.chooseFile":
+    "Выберите или перетащите сюда файл .m3u, .m3u8 или .gz размером до 512 MiB",
+  "catalogSources.accounts.fileProgress": "Загрузка файла…",
+  "catalogSources.accounts.analyzingFile": "Анализ файла…",
+  "catalogSources.accounts.fileSummary":
+    "Фильмы: {{movies}} · Эпизоды: {{episodes}} · Пропущено каналов прямого эфира: {{live}} · Отклонено записей: {{rejected}} · Серверы: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Сохраните изменения в течение 10 минут, чтобы преобразовать плейлист в учётную запись Xtream. Файл не будет сохранён.",
+  "catalogSources.accounts.fileRequired":
+    "Загрузите файл M3U и дождитесь завершения анализа перед сохранением.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "В этом плейлисте только каналы прямого эфира. Фильмов и сериалов нет.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Загрузка прервана или превышено время ожидания. Повторите попытку.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Плейлист объединяет несколько учётных записей или не соответствует формату Xtream. В следующей версии можно будет хранить файлы.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Результат анализа недействителен или устарел. Загрузите файл заново.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Дождитесь завершения текущего анализа и повторите попытку.",
+  "catalogSources.refusal.fileInvalid":
+    "Не удалось проанализировать файл. Проверьте формат и повторите попытку.",
+  "catalogSources.refusal.fileTooLarge":
+    "Размер файла не должен превышать 512 MiB даже после распаковки.",
   "catalogSources.accounts.server": "Сервер Xtream",
   "catalogSources.accounts.expiration": "Срок действия (необязательно)",
   "catalogSources.accounts.validUntil": "Действует до {{date}}",

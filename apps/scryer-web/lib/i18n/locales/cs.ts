@@ -16754,6 +16754,30 @@ const cs: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "Účet {{number}}",
   "catalogSources.accounts.name": "Krátký název (nepovinný)",
   "catalogSources.accounts.m3u": "Adresa M3U",
+  "catalogSources.accounts.file": "Soubor M3U",
+  "catalogSources.accounts.chooseFile":
+    "Vyberte nebo sem přetáhněte soubor .m3u, .m3u8 nebo .gz o velikosti až 512 MiB",
+  "catalogSources.accounts.fileProgress": "Nahrávání souboru…",
+  "catalogSources.accounts.analyzingFile": "Probíhá analýza souboru…",
+  "catalogSources.accounts.fileSummary":
+    "Filmy: {{movies}} · Epizody: {{episodes}} · Přeskočené živé kanály: {{live}} · Odmítnuté položky: {{rejected}} · Servery: {{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "Uložte změny do 10 minut a seznam se převede na účet Xtream. Soubor se neuloží.",
+  "catalogSources.accounts.fileRequired":
+    "Nahrajte soubor M3U a před uložením počkejte na dokončení analýzy.",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "Seznam obsahuje pouze živé kanály. Neobsahuje žádné filmy ani seriály.",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "Nahrávání bylo přerušeno nebo vypršel časový limit. Zkuste to znovu.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Tento seznam kombinuje více účtů nebo neodpovídá formátu Xtream. Příští verze umožní ukládání souborů.",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "Platnost analýzy vypršela nebo je analýza neplatná. Nahrajte soubor znovu.",
+  "catalogSources.refusal.fileAnalysisBusy":
+    "Než to zkusíte znovu, počkejte na dokončení probíhající analýzy.",
+  "catalogSources.refusal.fileInvalid":
+    "Soubor se nepodařilo analyzovat. Zkontrolujte formát a zkuste to znovu.",
+  "catalogSources.refusal.fileTooLarge": "Limit 512 MiB platí i po rozbalení.",
   "catalogSources.accounts.server": "Server Xtream",
   "catalogSources.accounts.expiration": "Platnost do (nepovinné)",
   "catalogSources.accounts.validUntil": "Platí do {{date}}",

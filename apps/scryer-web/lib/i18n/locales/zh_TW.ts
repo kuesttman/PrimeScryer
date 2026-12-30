@@ -15319,6 +15319,29 @@ const zh_TW: LocaleDictionary = {
   "catalogSources.accounts.defaultName": "帳號 {{number}}",
   "catalogSources.accounts.name": "簡稱（選填）",
   "catalogSources.accounts.m3u": "M3U 網址",
+  "catalogSources.accounts.file": "M3U 檔案",
+  "catalogSources.accounts.chooseFile":
+    "選取一個不超過 512 MiB 的 .m3u、.m3u8 或 .gz 檔案，或將檔案拖放到這裡",
+  "catalogSources.accounts.fileProgress": "正在上傳檔案…",
+  "catalogSources.accounts.analyzingFile": "正在分析檔案…",
+  "catalogSources.accounts.fileSummary":
+    "電影：{{movies}} · 集數：{{episodes}} · 已略過的直播頻道：{{live}} · 已拒絕的項目：{{rejected}} · 伺服器：{{servers}}",
+  "catalogSources.accounts.fileConvertible":
+    "在 10 分鐘內儲存，即可將播放清單轉換為 Xtream 帳號。系統不會保留檔案。",
+  "catalogSources.accounts.fileRequired":
+    "請先上傳 M3U 檔案，等分析完成後再儲存。",
+  "catalogSources.refusal.fileNoMoviesOrSeries":
+    "此播放清單只有直播頻道，沒有電影或影集。",
+  "catalogSources.refusal.fileUploadInterrupted":
+    "上傳中斷或逾時，請再試一次。",
+  "catalogSources.refusal.fileNotConvertible":
+    "這份播放清單混用了多個帳號或不符合 Xtream 格式。下一版將支援儲存檔案。",
+  "catalogSources.refusal.fileAnalysisInvalid":
+    "分析結果已過期或無效。請重新上傳檔案。",
+  "catalogSources.refusal.fileAnalysisBusy": "請等目前的分析完成後再試。",
+  "catalogSources.refusal.fileInvalid": "無法分析這個檔案。請檢查格式後再試。",
+  "catalogSources.refusal.fileTooLarge":
+    "檔案大小不得超過 512 MiB，解壓縮後也一樣。",
   "catalogSources.accounts.server": "Xtream 伺服器",
   "catalogSources.accounts.expiration": "到期時間（選填）",
   "catalogSources.accounts.validUntil": "有效期限至 {{date}}",

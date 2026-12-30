@@ -46,6 +46,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 use primescryer_m3u::{M3uEntry, M3uHeader, SecretUrl, UrlFormat};
+use zeroize::Zeroizing;
 
 use super::domain::{MAX_CREDENTIALS_PER_SYNC, SourceName};
 use super::offer::{EntryRejection, NormalizedOffer};
@@ -176,10 +177,20 @@ struct RawComponent<'a> {
     query_value: bool,
 }
 
+// Path classification and redaction don't need the query. Preserve the
+// parser's ambiguous-authority signal without copying Xtream credentials.
+fn path_for_inspection(raw: &str) -> SecretUrl {
+    match raw.split_once('?') {
+        Some((base, query)) if query.contains('@') => SecretUrl::new(format!("{base}?@")),
+        Some((base, _)) => SecretUrl::new(format!("{base}?")),
+        None => SecretUrl::new(raw),
+    }
+}
+
 /// Whether the parser reads `url` as the unprefixed Xtream form
 /// `/{user}/{password}/{id}`.
 fn is_unprefixed_xtream(url: &str) -> bool {
-    SecretUrl::new(url).facts().is_some_and(|facts| {
+    path_for_inspection(url).facts().is_some_and(|facts| {
         matches!(
             facts.format,
             UrlFormat::XtreamPath {
@@ -307,7 +318,7 @@ fn decode(value: &str, plus_as_space: bool) -> Option<String> {
         return None;
     }
     let bytes = value.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
+    let mut out = Zeroizing::new(Vec::with_capacity(bytes.len()));
     let mut index = 0usize;
     while let Some(&byte) = bytes.get(index) {
         if byte == b'%'
@@ -695,7 +706,7 @@ pub fn validate_source_name(
 /// form (`scheme://host[:port]/…`); [`expose_raw`](Self::expose_raw) is the
 /// one way to the text, to encrypt it or fetch it.
 #[derive(Clone, PartialEq, Eq)]
-pub struct SourceUrl(SecretUrl);
+pub struct SourceUrl(Zeroizing<String>);
 
 impl SourceUrl {
     /// Checks an operator's URL. Blank is `CATALOG_SOURCE_URL_REQUIRED`; not
@@ -725,24 +736,46 @@ impl SourceUrl {
         if !parsed.username().is_empty() || parsed.password().is_some() || lenient_userinfo {
             return Err(CatalogRefusal::new(refusal::URL_EMBEDDED_CREDENTIALS));
         }
-        Ok(Self(SecretUrl::new(trimmed)))
+        Ok(Self(Zeroizing::new(trimmed.to_owned())))
+    }
+
+    // The caller has already validated the server and built a query-free
+    // get.php URL. Reserve for worst-case percent encoding before writing
+    // either secret, so a reallocation cannot leave a partial password behind.
+    pub(super) fn with_xtream_credentials(mut self, username: &str, password: &str) -> Self {
+        let fixed = "?username=&password=&type=m3u_plus&output=ts";
+        self.0
+            .reserve(fixed.len() + 3 * (username.len() + password.len()));
+        self.0.push('?');
+        let start = self.0.len();
+        url::form_urlencoded::Serializer::for_suffix(&mut *self.0, start)
+            .append_pair("username", username)
+            .append_pair("password", password)
+            .append_pair("type", "m3u_plus")
+            .append_pair("output", "ts")
+            .finish();
+        self
     }
 
     /// The URL text. Encrypt it or fetch it; never log it.
     pub fn expose_raw(&self) -> &str {
-        self.0.expose_raw()
+        &self.0
     }
 }
 
 impl fmt::Debug for SourceUrl {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "SourceUrl({})", self.0.redacted())
+        write!(
+            f,
+            "SourceUrl({})",
+            path_for_inspection(self.expose_raw()).redacted()
+        )
     }
 }
 
 impl fmt::Display for SourceUrl {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0.redacted())
+        f.write_str(&path_for_inspection(self.expose_raw()).redacted())
     }
 }
 

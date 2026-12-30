@@ -203,10 +203,12 @@ pub struct Filter {
 pub trait Repository: Send + Sync {
     async fn connection(&self) -> AppResult<Connection>;
     async fn credentials(&self) -> AppResult<Option<Credentials>>;
+    async fn wait_until(&self) -> AppResult<Option<DateTime<Utc>>>;
     async fn configure(
         &self,
         revision: i64,
         api: SealedSecret,
+        wait_until: Option<DateTime<Utc>>,
         now: DateTime<Utc>,
     ) -> AppResult<()>;
     async fn connect(
