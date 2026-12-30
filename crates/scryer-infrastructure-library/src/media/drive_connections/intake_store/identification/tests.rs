@@ -3116,9 +3116,9 @@ async fn execution_review_archives_a_copy_of_a_published_catalog_file(harness: &
         dest.drive_folder_id = "published".into();
         planned.details.title = Some("Fixture Show".into());
         planned.catalog_pair = Some(CatalogPair { id: "catalog-row".into(), path: path.clone(), size: Some(10) });
-        store.save(&work, vec![planned]).await.unwrap();
+        IdentificationRepository::save(store, &work, vec![planned]).await.unwrap();
         let work = IdentificationRepository::work(store, &[]).await.unwrap().unwrap();
-        store.save(&work, vec![]).await.unwrap();
+        IdentificationRepository::save(store, &work, vec![]).await.unwrap();
         let planned = IdentificationRepository::items(store, &batch, "published-group", 0, 10).await.unwrap();
         assert_eq!(planned[0].decision, PlanDecision::Keep);
         assert_eq!(planned[0].reason, refusal::EVIDENCE_MISSING);
