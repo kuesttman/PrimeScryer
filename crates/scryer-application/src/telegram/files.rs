@@ -53,8 +53,12 @@ pub const DELETED: &str = "DELETED";
 
 static PART: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-    r"(?ix)^(.*?)(?:\.([0-9]{3})|[._\s-]+part[._\s-]*([0-9]{1,5})|[._\s-]*\(\s*([0-9]{1,5})\s+de\s+([0-9]{1,5})\s*\))(\.[a-z0-9]{2,8})?$"
-).unwrap()
+        r"(?ix)^(?<stem>.*?)(?:
+            \.(?<split>[0-9]{3})
+          | \.part(?<part>[0-9]{1,5})(?<ext>\.[a-z0-9-]+)
+          | [._\s-]*\(\s*(?<index>[0-9]{1,5})\s+(?:de|of)\s+(?<total>[0-9]{1,5})\s*\)(?<suffix>\.[a-z0-9]{2,8})?
+        )$",
+    ).unwrap()
 });
 static GENERIC: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
@@ -63,35 +67,52 @@ static GENERIC: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 pub fn file_part(name: &str) -> Option<FilePart> {
-    let groups = PART.captures(name.trim())?;
-    let stem = groups[1].trim_end_matches([' ', '.', '_', '-']);
+    split_part(name.trim()).map(|(part, _)| part)
+}
+
+fn split_part(name: &str) -> Option<(FilePart, String)> {
+    let groups = PART.captures(name)?;
+    let stem = groups["stem"].trim_end_matches([' ', '.', '_', '-']);
     if stem.is_empty() {
         return None;
     }
-    let number = (2..=4)
-        .find_map(|i| groups.get(i))?
-        .as_str()
-        .parse::<i64>()
-        .ok()?;
-    let total = groups.get(5).and_then(|m| m.as_str().parse::<i64>().ok());
+    let archive = |ext: &str| matches!(ext, "rar" | "7z" | "zip");
+    let video = |ext: &str| scryer_domain::VIDEO_EXTENSIONS.contains(&ext);
+    let (style, digits, suffix) = if let Some(split) = groups.name("split") {
+        let (_, ext) = groups["stem"].rsplit_once('.')?;
+        let ext = ext.to_ascii_lowercase();
+        if !archive(&ext) && !video(&ext) {
+            return None;
+        }
+        ("split", split.as_str(), "")
+    } else if let Some(part) = groups.name("part") {
+        let ext = groups["ext"][1..].to_ascii_lowercase();
+        if !(archive(&ext) || (video(&ext) && part.as_str().starts_with('0'))) {
+            return None;
+        }
+        ("part", part.as_str(), &groups["ext"])
+    } else {
+        (
+            "de",
+            &groups["index"],
+            groups.name("suffix").map_or("", |m| m.as_str()),
+        )
+    };
+    let number = digits.parse::<i64>().ok()?;
+    let total = groups
+        .name("total")
+        .and_then(|m| m.as_str().parse::<i64>().ok());
     if number == 0 || total.is_some_and(|n| n < number) {
         return None;
     }
-    let ext = groups.get(6).map_or("", |m| m.as_str());
-    let style = if groups.get(2).is_some() {
-        "split"
-    } else if total.is_some() {
-        "de"
-    } else {
-        "part"
-    };
     // A caption can contain 1024 multi-byte characters. Never truncate a
     // group key into a collision or exceed the PostgreSQL index entry size.
-    let key = format!("{style}:{stem}{ext}").to_lowercase();
+    let release = format!("{stem}{suffix}");
+    let key = format!("{style}:{release}").to_lowercase();
     if key.len() > 2048 {
         return None;
     }
-    Some(FilePart { key, number, total })
+    Some((FilePart { key, number, total }, release))
 }
 
 // The caller groups by account, channel and key. With no declared total,
@@ -119,9 +140,8 @@ pub fn analyze_file(media: MessageFile) -> HistoryFile {
     } else {
         name
     };
-    let part = file_part(source);
-    let release = PART.replace(source, "$1$6");
-    let parsed = crate::parse_release_metadata(&release);
+    let (part, release) = split_part(source).unzip();
+    let parsed = crate::parse_release_metadata(release.as_deref().unwrap_or(source));
     let episode = parsed.episode.as_ref();
     let parsed = FileRelease {
         title: parsed.normalized_title,
@@ -144,7 +164,16 @@ mod tests {
     #[test]
     fn groups_unordered_distinct_parts_and_respects_declared_totals() {
         for pair in [
-            ["Orbita.002", "Orbita.001"],
+            ["Orbita.mkv.002", "Orbita.mkv.001"],
+            ["Orbita.mp4.002", "Orbita.mp4.001"],
+            ["Orbita.7z.002", "Orbita.7z.001"],
+            ["Orbita.zip.002", "Orbita.zip.001"],
+            ["Orbita.rar.002", "Orbita.rar.001"],
+            ["Orbita.part02.mkv", "Orbita.part01.mkv"],
+            ["Orbita.part002.mp4", "Orbita.part001.mp4"],
+            ["Orbita.part2.7z", "Orbita.part1.7z"],
+            ["Orbita.part2.zip", "Orbita.part1.zip"],
+            ["Orbita (2 of 3).mkv", "Orbita (1 of 3).mkv"],
             ["Orbita.part2.rar", "Orbita.part1.rar"],
             ["Orbita (2 de 3).mkv", "Orbita (1 de 3).mkv"],
         ] {
@@ -166,11 +195,44 @@ mod tests {
     }
 
     #[test]
-    fn uses_caption_only_when_the_filename_has_no_identity() {
-        let mut file = MessageFile {
+    fn keeps_titles_episodes_and_codecs_intact() {
+        for name in [
+            "Show.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
+            "Show.S01E01.1080p.WEB-DL.AAC2.0.H.265.mkv",
+            "Naruto.Shippuuden.220.mkv",
+            "One.Piece.001.mkv",
+            "Dune.Part.2.mkv",
+            "Dune.Part2.mkv",
+            "Filme.Parte.1.mkv",
+            "Orbita.002",
+            "Orbita.txt.001",
+            "Orbita.mkv.001.rar",
+            "Orbita.part01.txt",
+            "Orbita.part00.mkv",
+        ] {
+            let result = analyze_file(message(name));
+            assert!(result.part.is_none(), "{name}");
+            let expected = crate::parse_release_metadata(name);
+            let episode = expected.episode.as_ref();
+            assert_eq!(result.parsed.title, expected.normalized_title, "{name}");
+            assert_eq!(
+                result.parsed.season,
+                episode.and_then(|e| e.season),
+                "{name}"
+            );
+            assert_eq!(
+                result.parsed.episode,
+                episode.and_then(|e| e.first_episode().or(e.absolute_episode)),
+                "{name}"
+            );
+        }
+    }
+
+    fn message(name: &str) -> MessageFile {
+        MessageFile {
             id: 1,
             date: 1,
-            name: "video.mp4".into(),
+            name: name.into(),
             size: 1,
             mime: "video/mp4".into(),
             duration: None,
@@ -178,7 +240,12 @@ mod tests {
             height: None,
             caption: "Orbita.S02E04.1080p.WEB-DL".into(),
             grouped_id: None,
-        };
+        }
+    }
+
+    #[test]
+    fn uses_caption_only_when_the_filename_has_no_identity() {
+        let mut file = message("video.mp4");
         let release = analyze_file(file.clone()).parsed;
         assert_eq!((release.season, release.episode), (Some(2), Some(4)));
         assert!(release.resolution.is_some());

@@ -16,6 +16,23 @@ use tokio_util::sync::CancellationToken;
 const NEW_PAGES: usize = 4;
 const OLD_PAGES: usize = 2;
 
+// SQL selects a bounded page by id, but Telegram presents its peers in
+// dialog order. Keep only the unfinished IDs across a rate limit, never
+// peer handles, stored cursors or an idle-channel heartbeat.
+#[derive(Default)]
+struct Rotation {
+    after: Option<i64>,
+    pending: HashSet<(i64, i64)>,
+    last_warning: Option<&'static str>,
+}
+
+impl Rotation {
+    fn new_warning(&mut self, code: &'static str) -> bool {
+        !matches!(code, BUSY | CANCELLED | FLOOD_WAIT)
+            && self.last_warning.replace(code) != Some(code)
+    }
+}
+
 struct Pass {
     revision: i64,
     targets: HashMap<i64, HistoryTarget>,
@@ -50,34 +67,34 @@ impl TelegramService {
         channel: i64,
     ) -> AppResult<tokio::task::JoinHandle<()>> {
         let pass = self
-            .prepare_history(Some(channel), None, CancellationToken::new())
+            .prepare_history(Some(channel), None, self.history_shutdown.child_token())
             .await?
             .ok_or_else(|| refused(INVALID_STATE))?;
         let service = self.clone();
         Ok(tokio::spawn(async move {
-            service.finish_history(pass).await;
+            service.finish_history(pass, &mut Rotation::default()).await;
+            service.history_wake.notify_one();
         }))
     }
 
     pub async fn run_history(self: Arc<Self>, shutdown: CancellationToken) {
-        let mut after = None;
+        let mut rotation = Rotation::default();
         while !shutdown.is_cancelled() {
             match self
-                .prepare_history(None, after, shutdown.child_token())
+                .prepare_history(None, rotation.after, shutdown.child_token())
                 .await
             {
-                Ok(Some(pass)) => {
-                    after = if pass.targets.len() == 100 {
-                        pass.targets.keys().max().copied()
-                    } else {
-                        None
-                    };
-                    self.finish_history(pass).await;
+                Ok(Some(pass)) => self.finish_history(pass, &mut rotation).await,
+                Ok(None) => {
+                    if rotation.after.is_none() {
+                        rotation.last_warning = None;
+                    }
+                    rotation.after = None;
+                    rotation.pending.clear();
                 }
-                Ok(None) => after = None,
                 Err(e) => {
                     let code = e.validation_reason().unwrap_or(STORE);
-                    if !matches!(code, BUSY | FLOOD_WAIT) {
+                    if rotation.new_warning(code) {
                         tracing::warn!(code, "Telegram history pass unavailable");
                     }
                 }
@@ -90,6 +107,15 @@ impl TelegramService {
                 _ = self.clock.until(next) => {},
             }
         }
+        // A manual pass runs in its own task. Fence new requests, cancel
+        // existing ones and drain the slot before the restore worker exits.
+        self.history_shutdown.cancel();
+        let work = self.work.lock().await;
+        if let Work::History { done, .. } = &*work {
+            let done = done.clone();
+            drop(work);
+            let _ = done.wait().await;
+        }
     }
 
     async fn prepare_history(
@@ -98,9 +124,9 @@ impl TelegramService {
         after: Option<i64>,
         cancel: CancellationToken,
     ) -> AppResult<Option<Pass>> {
-        let mut work = self.work.lock().await;
-        if !matches!(*work, Work::Idle) {
-            return Err(refused(BUSY));
+        let mut work = self.acquire_work(channel.is_none()).await?;
+        if cancel.is_cancelled() {
+            return Err(refused(CANCELLED));
         }
         let targets = self.store.history_targets(channel, after).await?;
         if targets.is_empty() {
@@ -124,6 +150,7 @@ impl TelegramService {
         let client = self.open(&data)?;
         let done = Completion::default();
         *work = Work::History {
+            automatic: channel.is_none(),
             cancel: cancel.clone(),
             done: done.clone(),
             channels: targets.iter().map(|t| t.channel).collect(),
@@ -137,9 +164,24 @@ impl TelegramService {
         }))
     }
 
-    async fn finish_history(&self, mut pass: Pass) {
+    async fn finish_history(&self, mut pass: Pass, rotation: &mut Rotation) {
+        let next = if pass.targets.len() == 100 {
+            pass.targets.keys().max().copied()
+        } else {
+            None
+        };
+        if !rotation.pending.is_empty() {
+            pass.targets
+                .retain(|_, t| rotation.pending.contains(&(t.owner, t.channel)));
+            rotation.pending.clear();
+        }
         if let Err(e) = self.read_dialogs(&mut pass).await {
             let code = e.validation_reason().unwrap_or(STORE);
+            if matches!(code, FLOOD_WAIT | CANCELLED) {
+                rotation
+                    .pending
+                    .extend(pass.targets.values().map(|t| (t.owner, t.channel)));
+            }
             if !pass.cancel.is_cancelled() && !pass.targets.is_empty() {
                 let remaining: Vec<_> = pass.targets.into_values().collect();
                 if self
@@ -151,9 +193,14 @@ impl TelegramService {
                     tracing::warn!("Could not record Telegram history interruption");
                 }
             }
-            if !matches!(code, CANCELLED | FLOOD_WAIT) {
+            if rotation.new_warning(code) {
                 tracing::warn!(code, "Telegram history stopped");
             }
+        } else {
+            rotation.last_warning = None;
+        }
+        if rotation.pending.is_empty() {
+            rotation.after = next;
         }
         drop(pass.client);
         let mut work = self.work.lock().await;
@@ -177,6 +224,7 @@ impl TelegramService {
 
     async fn read_dialogs(&self, pass: &mut Pass) -> AppResult<()> {
         // Walk dialogs once, never once per channel. Peers expire on the next page.
+        let initial = pass.targets.len();
         while !pass.targets.is_empty() {
             if pass.cancel.is_cancelled() {
                 return Err(refused(CANCELLED));
@@ -190,6 +238,12 @@ impl TelegramService {
                 let result = self.read_channel(pass, &mut target).await;
                 if let Err(error) = result {
                     let code = error.validation_reason().unwrap_or(STORE);
+                    // Retry the interrupted channel first next time. If it
+                    // already had the first turn, let the other peers run.
+                    if code == FLOOD_WAIT && pass.targets.len() + 1 < initial {
+                        pass.targets.insert(peer.id, target);
+                        return Err(error);
+                    }
                     if !pass.cancel.is_cancelled() {
                         self.store
                             .stop_history(pass.revision, std::slice::from_ref(&target), code)
@@ -394,4 +448,17 @@ impl TelegramService {
         target.stop_reason = None;
         Ok(())
     }
+}
+
+#[test]
+fn repeated_session_failures_warn_only_on_change_or_after_recovery() {
+    let mut rotation = Rotation::default();
+    assert!(rotation.new_warning(INVALID_SESSION));
+    assert!(!rotation.new_warning(INVALID_SESSION));
+    assert!(!rotation.new_warning(BUSY));
+    assert!(!rotation.new_warning(INVALID_SESSION));
+    assert!(rotation.new_warning(STORE));
+    assert!(rotation.new_warning(INVALID_SESSION));
+    rotation.last_warning = None;
+    assert!(rotation.new_warning(INVALID_SESSION));
 }

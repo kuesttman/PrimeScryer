@@ -111,6 +111,7 @@ pub(super) enum Work {
         done: Completion,
     },
     History {
+        automatic: bool,
         cancel: CancellationToken,
         done: Completion,
         channels: std::collections::HashSet<i64>,
@@ -128,6 +129,8 @@ pub struct TelegramService {
     pub(super) clock: Arc<dyn TelegramClock>,
     pub(super) work: Mutex<Work>,
     pub(super) history_wake: tokio::sync::Notify,
+    pub(super) history_shutdown: CancellationToken,
+    history_admission: Mutex<()>,
     pub(super) revisits: Mutex<std::collections::HashMap<(i64, i64), i32>>,
     login: watch::Sender<(String, Login)>,
     pub(super) progress: watch::Sender<Progress>,
@@ -147,6 +150,8 @@ impl TelegramService {
             clock,
             work: Mutex::new(Work::Idle),
             history_wake: Default::default(),
+            history_shutdown: CancellationToken::new(),
+            history_admission: Mutex::new(()),
             revisits: Default::default(),
             login: watch::channel(Default::default()).0,
             progress: watch::channel(Progress::default()).0,
@@ -508,6 +513,34 @@ impl TelegramService {
         done.wait().await
     }
 
+    // Serialize admission across the gap where we must drop the work lock
+    // for Completion. A pending wake cannot reclaim the automatic slot.
+    pub(super) async fn acquire_work(
+        &self,
+        automatic: bool,
+    ) -> AppResult<tokio::sync::MutexGuard<'_, Work>> {
+        let _admission = self.history_admission.lock().await;
+        let mut work = self.work.lock().await;
+        if !automatic
+            && let Work::History {
+                automatic: true,
+                cancel,
+                done,
+                ..
+            } = &*work
+        {
+            let done = done.clone();
+            cancel.cancel();
+            drop(work);
+            done.wait().await?;
+            work = self.work.lock().await;
+        }
+        if !matches!(*work, Work::Idle) {
+            return Err(refused(BUSY));
+        }
+        Ok(work)
+    }
+
     pub async fn logout(&self, forget: bool) -> AppResult<()> {
         let mut work = self.work.lock().await;
         if let Work::Discovery { cancel, done } | Work::History { cancel, done, .. } = &*work {
@@ -589,15 +622,15 @@ impl TelegramService {
         if self.store.enable(vec![id], enabled, false).await? != 1 {
             return Err(refused(INVALID_REQUEST));
         }
-        if enabled {
-            self.history_wake.notify_one();
-        } else if let Work::History {
-            cancel, channels, ..
-        } = &*work
+        if !enabled
+            && let Work::History {
+                cancel, channels, ..
+            } = &*work
             && channels.contains(&id)
         {
             cancel.cancel();
         }
+        self.history_wake.notify_one();
         Ok(())
     }
 

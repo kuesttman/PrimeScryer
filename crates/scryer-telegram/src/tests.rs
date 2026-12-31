@@ -117,8 +117,22 @@ impl Rpc for Script {
                 ]
             }
             crate::rpc::HistoryRpc::Group(req) => {
-                assert_eq!(req.id.len(), 2);
+                assert_eq!(req.id.len(), 3);
+                let mut edited = file_message(7, 10, "old.mkv");
+                if let tl::enums::Message::Message(m) = &mut edited {
+                    m.media = Some(
+                        tl::types::MessageMediaPhoto {
+                            spoiler: false,
+                            live_photo: false,
+                            photo: Some(tl::types::PhotoEmpty { id: 42 }.into()),
+                            ttl_seconds: None,
+                            video: None,
+                        }
+                        .into(),
+                    );
+                }
                 vec![
+                    edited,
                     tl::types::MessageEmpty {
                         id: 14,
                         peer_id: None,
@@ -1149,6 +1163,11 @@ async fn history_bounds_peer_caption_and_explicit_deletion() {
     assert_eq!((first.id, first.grouped_id), (14, Some(99)));
     assert_eq!(first.caption.chars().count(), 1024);
     assert_eq!(first.name.chars().count(), 255);
-    let check = client.revisit(channel, &[14, 10], &cancel).await.unwrap();
-    assert_eq!(check.deleted, [14]);
+    // 10 became a photo, 14 was deleted, and the omitted 12 proves nothing.
+    let check = client
+        .revisit(channel, &[14, 10, 12], &cancel)
+        .await
+        .unwrap();
+    assert_eq!(check.deleted, [10, 14]);
+    assert!(check.files.is_empty());
 }

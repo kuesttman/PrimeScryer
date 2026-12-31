@@ -122,16 +122,22 @@ fn project(
         if page.oldest == 0 || id < page.oldest {
             page.oldest = id;
         }
+        // Only an explicit response for a known ID can retire the file.
+        // This includes edits replacing a document with a photo or text.
         let Message::Message(m) = message else {
-            if ids.is_some() && matches!(message, Message::Empty(_)) {
+            if ids.is_some() {
                 page.deleted.push(id);
             }
             continue;
         };
-        let Some(MessageMedia::Document(media)) = m.media else {
-            continue;
+        let document = match m.media {
+            Some(MessageMedia::Document(media)) => media.document,
+            _ => None,
         };
-        let Some(Document::Document(document)) = media.document else {
+        let Some(Document::Document(document)) = document else {
+            if ids.is_some() {
+                page.deleted.push(id);
+            }
             continue;
         };
         let mut file = MediaMessage {

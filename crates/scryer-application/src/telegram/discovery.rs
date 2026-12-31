@@ -89,10 +89,7 @@ impl TelegramService {
     }
 
     pub async fn refresh(self: &Arc<Self>) -> AppResult<()> {
-        let mut work = self.work.lock().await;
-        if !matches!(*work, Work::Idle) {
-            return Err(refused(BUSY));
-        }
+        let mut work = self.acquire_work(false).await?;
         let data = self.credentials().await?;
         if data.session.is_none() || data.revocation_pending {
             return Err(refused(INVALID_STATE));

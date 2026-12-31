@@ -10,7 +10,6 @@ use scryer_application::{
 use std::collections::HashSet;
 
 const TRACKED: &str = " FROM ps_telegram_channels c
-    JOIN ps_telegram_account a ON a.account_id = c.account_id AND a.id = 1
     LEFT JOIN ps_telegram_history h ON h.account_id = c.account_id AND h.channel_id = c.id";
 const CURSOR: &str =
     "h.high_id, h.pending_high, h.new_before, h.old_before, h.exhausted, h.stop_reason";
@@ -28,6 +27,34 @@ fn cursor(row: &SqlRow) -> AppResult<HistoryCursor> {
     })
 }
 
+// A scalar owner fixes the leading index key before PostgreSQL plans the
+// ordered scan, even when the account table has no statistics yet.
+pub(super) fn target_query(channel: Option<i64>, after: Option<i64>) -> (String, Vec<SqlArg>) {
+    let mut sql = format!(
+        "SELECT c.account_id, c.id, {CURSOR}{TRACKED}
+         WHERE c.account_id = (SELECT account_id FROM ps_telegram_account
+                               WHERE id = 1 AND state = 'CONNECTED')
+         AND c.enabled = 1 AND c.present = 1"
+    );
+    let mut args = vec![];
+    if let Some(channel) = channel {
+        sql.push_str(" AND c.id = {}");
+        args.push(I64(channel));
+    } else {
+        sql.push_str(" AND (h.stop_reason IS NULL OR h.stop_reason NOT IN ({}, {}))");
+        args.extend([
+            Text(CHANNEL_INACCESSIBLE.into()),
+            Text(CHANNEL_ABSENT.into()),
+        ]);
+        if let Some(after) = after {
+            sql.push_str(" AND c.id > {}");
+            args.push(I64(after));
+        }
+    }
+    sql.push_str(" ORDER BY c.id LIMIT 100");
+    (sql, args)
+}
+
 #[async_trait]
 impl HistoryRepository for Store {
     async fn history_targets(
@@ -35,26 +62,7 @@ impl HistoryRepository for Store {
         channel: Option<i64>,
         after: Option<i64>,
     ) -> AppResult<Vec<HistoryTarget>> {
-        let mut sql = format!(
-            "SELECT c.account_id, c.id, {CURSOR}{TRACKED}
-            WHERE a.state = 'CONNECTED' AND c.enabled = 1 AND c.present = 1"
-        );
-        let mut args = vec![];
-        if let Some(channel) = channel {
-            sql.push_str(" AND c.id = {}");
-            args.push(I64(channel));
-        } else {
-            sql.push_str(" AND (h.stop_reason IS NULL OR h.stop_reason NOT IN ({}, {}))");
-            args.extend([
-                Text(CHANNEL_INACCESSIBLE.into()),
-                Text(CHANNEL_ABSENT.into()),
-            ]);
-            if let Some(after) = after {
-                sql.push_str(" AND c.id > {}");
-                args.push(I64(after));
-            }
-        }
-        sql.push_str(" ORDER BY c.id LIMIT 100");
+        let (sql, args) = target_query(channel, after);
         SqlRuntime::fetch_all(self.0.read_exec(), &sql, &args)
             .await?
             .iter()
@@ -71,7 +79,7 @@ impl HistoryRepository for Store {
 
     async fn history_progress(&self, channel: i64) -> AppResult<HistoryProgress> {
         let sql = format!(
-            "SELECT c.enabled, c.present, h.files_read, h.last_read_at, {CURSOR}{TRACKED} WHERE c.id = {{}}"
+            "SELECT c.enabled, c.present, h.files_read, h.last_read_at, {CURSOR}{TRACKED} WHERE c.{OWNER} AND c.id = {{}}"
         );
         let row = SqlRuntime::fetch_optional(self.0.read_exec(), &sql, &[I64(channel)])
             .await?
