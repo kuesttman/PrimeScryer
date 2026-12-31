@@ -501,11 +501,11 @@ export function SettingsSeedingProfilesSection({
                             minimumSeeders={profile.minimumSeeders}
                             floor={minimumSeedersFloor}
                           />
-                          {profile.honorTrackerMinimums ? null : (
-                            <span className="text-xs text-[var(--scry-warning-text)]">
-                              {t("settings.seedingProfileIgnoresMinimums")}
+                          {profile.requireBothGoals ? (
+                            <span className="text-xs">
+                              {t("settings.seedingProfileRequireBothLabel")}
                             </span>
-                          )}
+                          ) : null}
                         </span>
                       </TableCell>
                       <TableActionsCell className="w-24">
@@ -782,19 +782,17 @@ export function SettingsSeedingProfilesSection({
                 </Select>
               </div>
 
-              {/* Tracker minimums */}
+              {/* Goal combination */}
               <CheckboxField
-                id="settings-seeding-profile-honor-tracker-minimums"
-                checked={draft.honorTrackerMinimums}
+                id="settings-seeding-profile-require-both-goals"
+                checked={draft.requireBothGoals}
                 onCheckedChange={(checked) =>
-                  updateField("honorTrackerMinimums", checked === true)
+                  updateField("requireBothGoals", checked === true)
                 }
-                label={t("settings.seedingProfileHonorTrackerMinimumsLabel")}
+                label={t("settings.seedingProfileRequireBothLabel")}
                 labelAccessory={
                   <FieldInfo
-                    content={t(
-                      "settings.seedingProfileHonorTrackerMinimumsHelp",
-                    )}
+                    content={t("settings.seedingProfileRequireBothHelp")}
                   />
                 }
                 className="text-[var(--scry-ink2)]"

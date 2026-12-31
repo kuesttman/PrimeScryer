@@ -2562,10 +2562,9 @@ async fn a_warned_usenet_download_keeps_the_warning_timeout() {
     );
 }
 
-/// The other half of Sonarr's failed-download rule: once the client itself says
-/// the torrent is free to go, the data goes with the entry.
+/// Client permission alone never proves a successful torrent import.
 #[tokio::test]
-async fn a_failed_torrent_its_client_will_release_takes_its_data_with_it() {
+async fn a_failed_torrent_stays_even_if_the_client_will_release_it() {
     let download_client = Arc::new(StubDownloadClient::default());
     let (app, user, _) = bootstrap_with_torrent_clients(download_client.clone());
     let config = create_enabled_download_client_config(&app, &user, "qBit", "qbittorrent").await;
@@ -2596,17 +2595,9 @@ async fn a_failed_torrent_its_client_will_release_takes_its_data_with_it() {
     )
     .await;
 
-    assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
-    assert_eq!(
-        download_client.deleted_requests.lock().await.clone(),
-        vec![(
-            Some(config.id.clone()),
-            None,
-            "torrent-failed-2".to_string(),
-            true,
-            true
-        )]
-    );
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::NotConfigured);
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+    assert!(download_client.paused_requests.lock().await.is_empty());
 }
 
 #[tokio::test]
@@ -3703,7 +3694,7 @@ fn cleanup_settlements_round_trip_their_stored_strings() {
 }
 
 #[tokio::test]
-async fn a_burned_torrent_failure_holds_until_its_seed_goal_is_met() {
+async fn a_burned_torrent_failure_preserves_an_unmet_goal() {
     let download_client = Arc::new(StubDownloadClient::default());
     let (app, mut tracked) = torrent_cleanup_fixture(
         download_client.clone(),
@@ -3732,8 +3723,9 @@ async fn a_burned_torrent_failure_holds_until_its_seed_goal_is_met() {
     )
     .await;
 
-    assert_eq!(outcome, TerminalDownloadCleanupOutcome::HeldForSeeding);
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::NotConfigured);
     assert!(download_client.deleted_requests.lock().await.is_empty());
+    assert!(download_client.paused_requests.lock().await.is_empty());
 }
 
 /// Operator rule: the 24 h warning timeout applies only when no seeding
@@ -3777,7 +3769,7 @@ async fn a_warned_torrent_under_a_seeding_profile_is_never_timed_out() {
 }
 
 #[tokio::test]
-async fn a_burned_torrent_failure_removes_entry_and_data_when_its_seed_goal_is_met() {
+async fn a_burned_torrent_failure_keeps_entry_and_data_when_its_seed_goal_is_met() {
     let download_client = Arc::new(StubDownloadClient::default());
     let (app, mut tracked) = torrent_cleanup_fixture(
         download_client.clone(),
@@ -3806,19 +3798,9 @@ async fn a_burned_torrent_failure_removes_entry_and_data_when_its_seed_goal_is_m
     )
     .await;
 
-    assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
-    assert_eq!(
-        download_client
-            .deleted_requests
-            .lock()
-            .await
-            .iter()
-            .map(|(_, _, item_id, is_history, remove_data)| {
-                (item_id.clone(), *is_history, *remove_data)
-            })
-            .collect::<Vec<_>>(),
-        vec![("torrent-burned-release".to_string(), true, true)]
-    );
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::NotConfigured);
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+    assert!(download_client.paused_requests.lock().await.is_empty());
 }
 
 /// A client that can point at an unmet limit is not overruled by a failure.
@@ -4229,7 +4211,7 @@ async fn a_configured_hardlink_or_copy_is_never_upgraded_by_the_gate() {
 // ── tracked-state transition ──────────────────────────────────────────────
 
 #[tokio::test]
-async fn a_restarted_burned_torrent_stays_failed_while_held_for_seeding() {
+async fn a_restarted_burned_torrent_stays_visible_with_the_import_reason() {
     let download_client = Arc::new(StubDownloadClient::default());
     let (app, user, submissions) = bootstrap_with_torrent_clients(download_client.clone());
     let config = create_enabled_download_client_config(&app, &user, "qBit", "qbittorrent").await;
@@ -4305,12 +4287,21 @@ async fn a_restarted_burned_torrent_stays_failed_while_held_for_seeding() {
     assert_eq!(held.state, TrackedDownloadState::Failed);
     assert!(held.burned_by_import_gate);
     assert_eq!(held.status, scryer_domain::TrackedDownloadStatus::Error);
-    assert_eq!(crate::tracked_downloads::status_texts(&held.status_messages),
-        vec![
-            message.to_string(),
-            "Kept in the download client until its seeding goal is met; the entry and its data are removed then."
-                .to_string(),
-        ]
+    assert_eq!(
+        crate::tracked_downloads::status_texts(&held.status_messages),
+        vec![message.to_string()]
+    );
+    assert!(held.retained_in_client_after_cleanup);
+    let mut projected = crate::tracked_downloads::TrackedDownloadQueueMetadata::from(held);
+    assert_eq!(
+        projected.client_item.attention_reason_code.as_deref(),
+        Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
+    );
+    projected.client_item.tracked_state = Some(projected.state);
+    projected.client_item.state = DownloadQueueState::Failed;
+    assert_eq!(
+        crate::derive_download_queue_display_state(&projected.client_item),
+        crate::DownloadDisplayState::ImportPending
     );
     assert!(download_client.deleted_requests.lock().await.is_empty());
     assert_eq!(
@@ -4597,6 +4588,7 @@ fn persisted_goals(never_remove: bool) -> PersistedSeedGoals {
         seeding_profile_id: Some("profile-1".to_string()),
         seed_goal_ratio: Some(2.0),
         seed_goal_seconds: None,
+        seed_requirements: Default::default(),
         never_remove,
         goal_met_action: Some(scryer_domain::SeedGoalMetAction::RemoveEntry),
         post_import_tracking: scryer_domain::PostImportTracking::Park,
@@ -8279,15 +8271,6 @@ async fn rejected_torrent_fixture(
     (app, tracked)
 }
 
-fn deleted_items(
-    requests: &[super::support_catalog::DeletedDownloadRequest],
-) -> Vec<(String, bool)> {
-    requests
-        .iter()
-        .map(|(_, _, item_id, _, remove_data)| (item_id.clone(), *remove_data))
-        .collect()
-}
-
 /// "Remove failed" does not decide a refused torrent: it is held while its
 /// seeding goal is unmet.
 #[tokio::test]
@@ -8318,14 +8301,14 @@ async fn a_rejected_torrent_seeds_to_its_goal_with_remove_failed_off() {
     )
     .await;
 
-    assert_eq!(outcome, TerminalDownloadCleanupOutcome::HeldForSeeding);
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::NotConfigured);
     assert!(download_client.deleted_requests.lock().await.is_empty());
+    assert!(download_client.paused_requests.lock().await.is_empty());
 }
 
-/// Once the goal is met the refused torrent is removed with its data, though
-/// "Remove failed" is off.
+/// A met goal cannot authorize deletion of a refused import.
 #[tokio::test]
-async fn a_rejected_torrent_is_removed_once_its_goal_is_met_with_remove_failed_off() {
+async fn a_rejected_torrent_stays_in_the_client_once_its_goal_is_met() {
     let download_client = Arc::new(StubDownloadClient::default());
     let (app, mut tracked) = rejected_torrent_fixture(
         download_client.clone(),
@@ -8352,16 +8335,13 @@ async fn a_rejected_torrent_is_removed_once_its_goal_is_met_with_remove_failed_o
     )
     .await;
 
-    assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
-    assert_eq!(
-        deleted_items(&download_client.deleted_requests.lock().await),
-        vec![("torrent-rejected-released".to_string(), true)]
-    );
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::NotConfigured);
 }
 
-/// With no seeding goal the refused torrent is removed at once.
+/// No goal is not permission to remove an unimported torrent.
 #[tokio::test]
-async fn a_rejected_torrent_without_goals_is_removed_at_once_with_remove_failed_off() {
+async fn a_rejected_torrent_without_goals_stays_with_remove_failed_off() {
     let download_client = Arc::new(StubDownloadClient::default());
     let (app, mut tracked) = rejected_torrent_fixture(
         download_client.clone(),
@@ -8387,18 +8367,16 @@ async fn a_rejected_torrent_without_goals_is_removed_at_once_with_remove_failed_
     )
     .await;
 
-    assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
-    assert_eq!(
-        deleted_items(&download_client.deleted_requests.lock().await),
-        vec![("torrent-rejected-no-goals".to_string(), true)]
-    );
+    assert_eq!(outcome, TerminalDownloadCleanupOutcome::NotConfigured);
+    assert!(download_client.deleted_requests.lock().await.is_empty());
+    assert!(download_client.paused_requests.lock().await.is_empty());
 }
 
 /// From the refusal to the seeding gate: a torrent of Scryer's own grab whose
 /// files all lost to the library is routed to failure handling, failed, then
-/// held while its goal is unmet and removed with its data once it is met.
+/// kept with its reason regardless of seeding progress.
 #[tokio::test]
-async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
+async fn a_refused_torrent_stays_pending_for_review_regardless_of_its_goal() {
     for (goal_met, item_id) in [
         (false, "torrent-refused-seeding"),
         (true, "torrent-refused-seeded"),
@@ -8517,16 +8495,14 @@ async fn a_refused_torrent_is_failed_then_seeds_to_its_goal_before_removal() {
         )
         .await;
 
-        if goal_met {
-            assert_eq!(outcome, TerminalDownloadCleanupOutcome::Removed);
-            assert_eq!(
-                deleted_items(&download_client.deleted_requests.lock().await),
-                vec![(item_id.to_string(), true)]
-            );
-        } else {
-            assert_eq!(outcome, TerminalDownloadCleanupOutcome::HeldForSeeding);
-            assert!(download_client.deleted_requests.lock().await.is_empty());
-        }
+        assert_eq!(outcome, TerminalDownloadCleanupOutcome::NotConfigured);
+        assert!(download_client.deleted_requests.lock().await.is_empty());
+        assert!(download_client.paused_requests.lock().await.is_empty());
+        assert!(tracked.burned_by_import_gate);
+        assert_eq!(
+            tracked.status_messages[0].kind,
+            crate::tracked_downloads::TrackedStatusMessageKind::ImportRefused
+        );
     }
 }
 
@@ -8582,12 +8558,17 @@ async fn torrent_failures_that_are_not_import_rejections_keep_following_remove_f
 /// failure stays retained by "Remove failed".
 #[tokio::test]
 async fn durable_cleanup_of_a_rejected_torrent_ignores_remove_failed() {
-    for (reason, expect_removed) in [(Some("import_gate_rejected"), true), (None, false)] {
+    for (reason, remove_failed) in [
+        (Some("import_gate_rejected"), true),
+        (Some("import_gate_rejected"), false),
+        (None, false),
+    ] {
         let client = Arc::new(StubDownloadClient::default());
         let (app, user, repository) = bootstrap_with_torrent_clients(client.clone());
         let config =
             create_enabled_download_client_config(&app, &user, "qBit", "qbittorrent").await;
-        set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, false).await;
+        set_download_client_cleanup_routing(&app, &user, "movie", &config.id, true, remove_failed)
+            .await;
         let title = movie_title(&app, &user, "Durable Rejected Torrent").await;
         let mut tracked = tracked_for(
             &config.id,
@@ -8638,16 +8619,9 @@ async fn durable_cleanup_of_a_rejected_torrent_ignores_remove_failed() {
         .await
         .expect("cleanup ran");
 
-        if expect_removed {
-            assert_eq!(cleanup, TerminalDownloadCleanupOutcome::Removed);
-            assert_eq!(
-                deleted_items(&client.deleted_requests.lock().await),
-                vec![("durable-rejected-torrent".to_string(), true)]
-            );
-        } else {
-            assert_eq!(cleanup, TerminalDownloadCleanupOutcome::NotConfigured);
-            assert!(client.deleted_requests.lock().await.is_empty());
-        }
+        assert_eq!(cleanup, TerminalDownloadCleanupOutcome::NotConfigured);
+        assert!(client.deleted_requests.lock().await.is_empty());
+        assert!(client.paused_requests.lock().await.is_empty());
     }
 }
 
@@ -8829,7 +8803,7 @@ async fn a_weaver_client_failure_follows_the_grab_record_then_the_client_report(
 
 // TorBox on the claimed path: a client failure of a job recorded as Usenet is
 // removed with the files Scryer fetched, and one recorded as a torrent is held,
-// files and all, unless the client says it may be removed. TorBox does not
+// files and all, even when the client allows removal. TorBox does not
 // delete files of its own, so the host deletion runs before the entry goes.
 #[tokio::test]
 async fn a_torbox_client_failure_on_the_claimed_path_follows_its_grab_record() {
@@ -8842,7 +8816,7 @@ async fn a_torbox_client_failure_on_the_claimed_path_follows_its_grab_record() {
     for (recorded, seeding, removed) in [
         (DownloadJobProtocol::Usenet, None, true),
         (DownloadJobProtocol::Torrent, None, false),
-        (DownloadJobProtocol::Torrent, Some(removable), true),
+        (DownloadJobProtocol::Torrent, Some(removable), false),
     ] {
         let can_remove = seeding.is_some();
         let (app, user, client, _repository, _config, tracked) =
@@ -8869,7 +8843,11 @@ async fn a_torbox_client_failure_on_the_claimed_path_follows_its_grab_record() {
         } else {
             assert_eq!(
                 result.2,
-                TerminalDownloadCleanupOutcome::RetryableFailure,
+                if can_remove {
+                    TerminalDownloadCleanupOutcome::NotConfigured
+                } else {
+                    TerminalDownloadCleanupOutcome::RetryableFailure
+                },
                 "{recorded:?} can_remove: {can_remove}"
             );
             assert_eq!(deletes, 0, "{recorded:?} can_remove: {can_remove}");

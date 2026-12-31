@@ -7,6 +7,7 @@ pub mod migration;
 pub mod runtime;
 pub mod sanitized_corpus;
 pub mod script_output;
+pub mod seed_action;
 pub mod timestamp;
 pub mod types;
 pub mod writer_gate;

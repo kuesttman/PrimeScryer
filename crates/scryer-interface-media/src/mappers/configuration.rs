@@ -444,6 +444,7 @@ pub fn from_seeding_profile(profile: SeedingProfile) -> SeedingProfilePayload {
         season_pack_ratio: profile.season_pack_ratio,
         season_pack_seed_time_minutes: profile.season_pack_seed_time_minutes,
         honor_tracker_minimums: profile.honor_tracker_minimums,
+        require_both_goals: profile.require_both_goals,
         goal_met_action: seed_goal_met_action_value(profile.goal_met_action),
         never_remove: profile.never_remove,
         minimum_seeders: profile.minimum_seeders,

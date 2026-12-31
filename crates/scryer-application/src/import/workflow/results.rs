@@ -564,32 +564,6 @@ pub(crate) enum TerminalFailureOrigin {
     ManualBlocklist,
 }
 
-/// Whether a terminal download is a torrent whose import Scryer refused.
-///
-/// Such a torrent ends the way an imported one does, whatever the client's
-/// "Remove failed" setting says: it seeds until its goal is met, then the
-/// client is asked to remove it (or stop it, or hand it off, as the profile
-/// says). With no goal it is removed at once. A download that failed in the
-/// client, a warning that outlasted its timeout, and every Usenet download
-/// keep following "Remove failed".
-pub(crate) fn rejected_torrent_goes_to_seeding_gate(
-    app: &AppUseCase,
-    tracked: &crate::tracked_downloads::TrackedDownload,
-    state: TrackedDownloadState,
-) -> bool {
-    state == TrackedDownloadState::Failed
-        && tracked.burned_by_import_gate
-        && !tracked.manual_failure_cleanup
-        && !tracked.status_messages.iter().any(|message| {
-            message.kind == crate::tracked_downloads::TrackedStatusMessageKind::WarningTimeout
-        })
-        && crate::seeding_gate::download_job_is_torrent(
-            app,
-            &tracked.client_type,
-            tracked.job_protocol,
-        )
-}
-
 pub(crate) async fn should_remove_terminal_download(
     app: &AppUseCase,
     client_id: &str,
@@ -756,6 +730,12 @@ async fn reconcile_terminal_download_cleanup(
     if manual_cleanup && client_type.trim().eq_ignore_ascii_case(crate::seeding_gate::TORRENT_BLACKHOLE_CLIENT_TYPE) {
         return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured);
     }
+    let is_torrent = crate::seeding_gate::download_job_is_torrent(app, client_type, job_protocol);
+    // A refused import leaves the client entry and files for review. No
+    // seeding action (including pause) can settle the import for the user.
+    if state == TrackedDownloadState::Failed && is_torrent && failure_origin == TerminalFailureOrigin::ImportGate {
+        return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured);
+    }
     let should_remove = match precomputed_should_remove {
         _ if manual_cleanup => true,
         Some(should_remove) => should_remove,
@@ -808,7 +788,6 @@ async fn reconcile_terminal_download_cleanup(
         seed_time_seconds: observed_seed_time_seconds,
     };
 
-    let is_torrent = crate::seeding_gate::download_job_is_torrent(app, client_type, job_protocol);
     if state == TrackedDownloadState::Failed
         && is_torrent
         && failure_origin == TerminalFailureOrigin::ClientFailure
@@ -873,6 +852,11 @@ async fn reconcile_terminal_download_cleanup(
                 );
             }
             crate::seeding_gate::SeedingGateOutcome::Released { action } => match action {
+                // A client-reported failure can also have a completed payload.
+                // Client permission to stop is never proof of import.
+                scryer_domain::SeedGoalMetAction::RemoveEntry if !state.counts_as_imported() => {
+                    return TerminalDownloadCleanup::bare(TerminalDownloadCleanupOutcome::NotConfigured);
+                }
                 scryer_domain::SeedGoalMetAction::RemoveEntry => {
                     seeding_report =
                         Some(report(decision.reason, Some(SeedingReleaseAction::Removed)));
@@ -946,11 +930,7 @@ async fn reconcile_terminal_download_cleanup(
     //   `CanBeRemoved` and deletes its data under "Remove failed". NZBGet is
     //   no exception: its failed-state history removal deletes DestDir on its
     //   own, so the host deletion below has to run first.
-    // - Torrents remove their data once imported, burned by the import gate,
-    //   or failed by the operator. A failure the client reported also needs
-    //   the client's `can_remove` verdict and the seeding gate above: failure
-    //   cannot erase a frozen profile obligation, private rail, or
-    //   `never_remove` policy.
+    // - Torrent payloads require an import or an explicit operator action.
     // - `Ignored` never reaches here: ignoring stops tracking and leaves the
     //   client entry and its data alone.
     //
@@ -966,12 +946,6 @@ async fn reconcile_terminal_download_cleanup(
             !is_torrent || torrent_data_removal_allowed
         }
         TrackedDownloadState::Failed if !is_torrent => true,
-        TrackedDownloadState::Failed if failure_origin == TerminalFailureOrigin::ImportGate => {
-            torrent_data_removal_allowed
-        }
-        TrackedDownloadState::Failed => {
-            observed_can_remove == Some(true) && torrent_data_removal_allowed
-        }
         _ => false,
     };
     // Under that one "remove files" decision, a client that can delete its

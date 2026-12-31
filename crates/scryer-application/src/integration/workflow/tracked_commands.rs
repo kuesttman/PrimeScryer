@@ -278,6 +278,15 @@ fn apply_tracked_download_queue_metadata(
 ) {
     item.tracked_state = Some(tracked.state);
     item.tracked_status = Some(tracked.status);
+    if tracked.client_item.attention_reason_code.as_deref()
+        == Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
+    {
+        item.attention_reason_code.clone_from(&tracked.client_item.attention_reason_code);
+        if let Some(message) = tracked.status_messages.first() {
+            item.attention_reason = Some(message.clone());
+        }
+        item.attention_required = true;
+    }
     item.tracked_status_messages.clone_from(&tracked.status_messages);
     item.tracked_match_type = Some(tracked.match_type);
     item.tracked_import_retry_at = tracked.import_retry_at.map(|at| at.to_rfc3339());
@@ -4332,25 +4341,8 @@ async fn apply_terminal_cleanup_outcome(
     cleanup: crate::import::import::TerminalDownloadCleanup,
 ) {
     if cleanup.outcome == crate::import::import::TerminalDownloadCleanupOutcome::HeldForSeeding {
-        if state == TrackedDownloadState::Failed
-            && tracker
-                .get_by_download_id(download_id)
-                .is_some_and(|tracked| tracked.burned_by_import_gate)
-        {
-            // Keep the burned release visibly failed while its torrent remains
-            // under the same seeding obligation as an imported download; it
-            // deliberately records no seeding history while it is held.
-            const HELD_BURNED_TORRENT_MESSAGE: &str = "Kept in the download client until its seeding goal is met; the entry and its data are removed then.";
-            if let Some(tracked) = tracker.get_mut_by_download_id(download_id)
-                && !tracked
-                    .status_messages
-                    .iter()
-                    .any(|message| message.kind == crate::tracked_downloads::TrackedStatusMessageKind::SeedingHold)
-            {
-                tracked
-                    .status_messages
-                    .push(crate::tracked_downloads::TrackedStatusMessage::new(crate::tracked_downloads::TrackedStatusMessageKind::SeedingHold, HELD_BURNED_TORRENT_MESSAGE));
-            }
+        // A failed download must never be promoted to ImportedSeeding.
+        if state == TrackedDownloadState::Failed {
             return;
         }
         // Only the transition *into* the hold is history. A held torrent is

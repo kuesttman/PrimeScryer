@@ -40,6 +40,7 @@ test("template opts in to nothing but the safe defaults", () => {
   assert.equal(template.seedTimeMinutes, "");
   assert.equal(template.seasonPackMode, "INHERIT");
   assert.equal(template.honorTrackerMinimums, true);
+  assert.equal(template.requireBothGoals, false);
   assert.equal(template.goalMetAction, "REMOVE_ENTRY");
   assert.equal(template.neverRemove, false);
   // Parking is the fail-closed default: Scryer keeps managing the torrent.
@@ -68,6 +69,7 @@ test("a stored profile round-trips through the draft", () => {
     seasonPackRatio: 2,
     seasonPackSeedTimeMinutes: 10080,
     honorTrackerMinimums: false,
+    requireBothGoals: true,
     goalMetAction: "STOP_SEEDING" as const,
     neverRemove: true,
     minimumSeeders: 5,
@@ -90,6 +92,7 @@ test("a stored profile round-trips through the draft", () => {
     seasonPackRatio: 2,
     seasonPackSeedTimeMinutes: 10080,
     honorTrackerMinimums: false,
+    requireBothGoals: true,
     goalMetAction: "STOP_SEEDING",
     neverRemove: true,
     minimumSeeders: 5,
@@ -324,8 +327,8 @@ test("every seeding-profile string the UI renders has an English entry", () => {
     "settings.seedingProfileSeasonPackRatioLabel",
     "settings.seedingProfileSeasonPackSeedTimeLabel",
     "settings.seedingProfileSeasonPackGoalsHelp",
-    "settings.seedingProfileHonorTrackerMinimumsLabel",
-    "settings.seedingProfileHonorTrackerMinimumsHelp",
+    "settings.seedingProfileRequireBothLabel",
+    "settings.seedingProfileRequireBothHelp",
     "settings.seedingProfileGoalMetActionLabel",
     "settings.seedingProfileGoalMetActionHelp",
     "settings.seedingProfileGoalMetRemoveEntry",

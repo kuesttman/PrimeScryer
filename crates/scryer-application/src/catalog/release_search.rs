@@ -3451,6 +3451,7 @@ impl AppUseCase {
                     &scope,
                     &selection,
                     &subject.profile_slot,
+                    crate::ReleaseSeedMinimums::from_release_extra(&result.extra),
                     Some(
                         crate::quality::release_listing::ReleaseListingSnapshot::capture_from_search_result(
                             result, now,

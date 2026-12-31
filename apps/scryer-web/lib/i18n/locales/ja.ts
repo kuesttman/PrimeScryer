@@ -6058,7 +6058,7 @@ const ja: LocaleDictionary = {
     "空のままにするとクライアント自体の制限を使用します",
   "settings.seedingProfileRatioLabel": "比率",
   "settings.seedingProfileRatioHelp":
-    "この共有比率に達したらシードを停止します。シードの義務がない場合は 0.00 を入力してください。尊重するトラッカーの最低値によって引き上げられることがあります。空の場合はダウンロードクライアント自体の制限に従います。",
+    "目標の共有比率。0 にするとこの目標は直ちに達成されます。",
   "settings.seedingProfileNameRequired":
     "このプロファイルの名前を入力してください。",
   "settings.seedingProfileRatioInvalid":
@@ -6088,13 +6088,11 @@ const ja: LocaleDictionary = {
     "リリースの取得元インデクサーに適用されるシードプロファイルがない場合に使用します。0 を入力すると、どこからでもシーダーのいないリリースを許可します。",
   "settings.seedingMinimumSeedersFloorSaved":
     "デフォルトの最小シーダー数を保存しました。",
-  "settings.seedingProfileSeedTimeHelp":
-    "トレントがこの時間シードしたらシードを停止します。空の場合はダウンロードクライアント自体の制限に従います。",
+  "settings.seedingProfileSeedTimeHelp": "目標のシード時間。",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission には合計シード時間の制限がないため、Transmission ではアイドル制限に割り当てられます。",
   "settings.seedingProfileBehaviorColumn": "動作",
   "settings.seedingProfileSeasonPackSummary": "シーズンパック: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "トラッカーの最低値を無視",
   "settings.seedingProfileNoneAvailable":
     "プロファイルはまだありません。設定 → シードプロファイル で作成してください",
   "settings.seedingProfileSeasonPackAdvanced": "シーズンパックの上書き（詳細）",
@@ -6107,11 +6105,11 @@ const ja: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "シーズンパックのシード時間",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "上書きモードでのみ使用します。比率 0.00 はシードの義務なしを意味し、尊重するトラッカーの最低値によって引き上げられることがあります。空の項目はその目標をダウンロードクライアントに任せます。",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "トラッカーの最低値を尊重",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "解決された目標を、リリースが宣言する最低比率と最低シード時間まで引き上げ、プライベートトラッカーで Hit and Run として記録されないようにします。",
+    "これらの目標は上書きモードのシーズンパックにのみ適用されます。",
+  "settings.seedingProfileRequireBothLabel":
+    "共有比率とシード時間の両方を必須にする",
+  "settings.seedingProfileRequireBothHelp":
+    "オフの場合はどちらか一方で十分です。トラッカーの最低条件は常に適用されます。",
   "settings.seedingProfilePostImportTrackingLabel": "インポート後",
   "settings.seedingProfilePostImportTrackingHelp":
     "ファイルのインポート後も PrimeScryer がトレントの管理を続けるかどうかです。",

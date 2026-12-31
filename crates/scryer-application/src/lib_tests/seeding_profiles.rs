@@ -10,6 +10,7 @@ fn new_seeding_profile(name: &str) -> NewSeedingProfile {
         season_pack_ratio: None,
         season_pack_seed_time_minutes: None,
         honor_tracker_minimums: true,
+        require_both_goals: false,
         goal_met_action: scryer_domain::SeedGoalMetAction::RemoveEntry,
         never_remove: false,
         minimum_seeders: None,

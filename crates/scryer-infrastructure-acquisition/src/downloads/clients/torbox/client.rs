@@ -2717,6 +2717,7 @@ fn seeding_snapshot(
         torrent_gone: seeding_ended == Some(SeedingEnd::Gone),
         seed_goal_ratio: record.seed_goal_ratio,
         seed_goal_seconds: record.seed_goal_seconds,
+        seed_requirements: Default::default(),
         never_remove: false,
     }
 }

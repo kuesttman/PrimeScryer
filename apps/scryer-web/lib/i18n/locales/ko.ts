@@ -5948,7 +5948,7 @@ const ko: LocaleDictionary = {
     "비워 두면 클라이언트 자체 제한을 사용합니다",
   "settings.seedingProfileRatioLabel": "비율",
   "settings.seedingProfileRatioHelp":
-    "이 공유 비율에 도달하면 시딩을 멈춥니다. 시딩 의무가 없으면 0.00을 입력하세요. 적용되는 트래커 최솟값이 이 값을 높일 수 있습니다. 비워 두면 다운로드 클라이언트 자체 제한을 따릅니다.",
+    "목표 공유 비율입니다. 0이면 이 목표는 즉시 달성됩니다.",
   "settings.seedingProfileNameRequired": "이 프로필의 이름을 입력하세요.",
   "settings.seedingProfileRatioInvalid":
     "0 이상의 숫자를 입력하거나 비워 두세요.",
@@ -5977,13 +5977,11 @@ const ko: LocaleDictionary = {
     "릴리스가 나온 인덱서에 적용되는 시딩 프로필이 없을 때 사용됩니다. 0을 입력하면 모든 곳에서 시더가 없는 릴리스를 허용합니다.",
   "settings.seedingMinimumSeedersFloorSaved":
     "기본 최소 시더 수를 저장했습니다.",
-  "settings.seedingProfileSeedTimeHelp":
-    "토렌트를 이 시간만큼 시딩하면 시딩을 멈춥니다. 비워 두면 다운로드 클라이언트 자체 제한을 따릅니다.",
+  "settings.seedingProfileSeedTimeHelp": "목표 시딩 시간입니다.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission에는 총 시딩 시간 제한이 없으므로 이 값은 유휴 제한으로 적용됩니다.",
   "settings.seedingProfileBehaviorColumn": "동작",
   "settings.seedingProfileSeasonPackSummary": "시즌 팩: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "트래커 최솟값 무시",
   "settings.seedingProfileNoneAvailable":
     "아직 프로필이 없습니다 — 설정 → 시딩 프로필에서 만드세요",
   "settings.seedingProfileSeasonPackAdvanced": "시즌 팩 재정의(고급)",
@@ -5995,10 +5993,10 @@ const ko: LocaleDictionary = {
   "settings.seedingProfileSeasonPackRatioLabel": "시즌 팩 비율",
   "settings.seedingProfileSeasonPackSeedTimeLabel": "시즌 팩 시딩 시간",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "재정의 모드에서만 사용됩니다. 비율 0.00은 시딩 의무가 없으며, 적용되는 트래커 최솟값이 이 값을 높일 수 있습니다. 빈 필드는 해당 목표를 다운로드 클라이언트에 맡깁니다.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel": "트래커 최솟값 준수",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "릴리스가 명시한 최소 비율과 시딩 시간까지 목표를 높여, 비공개 트래커에 힛앤런으로 기록되지 않게 합니다.",
+    "이 목표는 재정의 모드의 시즌 팩에만 적용됩니다.",
+  "settings.seedingProfileRequireBothLabel": "공유 비율과 시딩 시간 모두 요구",
+  "settings.seedingProfileRequireBothHelp":
+    "끄면 한 가지 목표만 달성해도 됩니다. 트래커의 최소 요건은 항상 적용됩니다.",
   "settings.seedingProfilePostImportTrackingLabel": "가져온 후",
   "settings.seedingProfilePostImportTrackingHelp":
     "파일을 가져온 후에도 PrimeScryer가 토렌트를 계속 관리할지 정합니다.",

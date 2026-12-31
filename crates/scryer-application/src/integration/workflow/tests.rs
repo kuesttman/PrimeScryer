@@ -1501,6 +1501,19 @@ mod tests {
         record
     }
 
+    #[test]
+    fn retained_import_refusal_survives_the_stored_result_overlay() {
+        let mut row = item("refused", DownloadQueueState::Completed);
+        row.tracked_state = Some(scryer_domain::TrackedDownloadState::Failed);
+        let reason = crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON;
+        row.attention_reason_code = Some(reason.into());
+        apply_import_record_to_queue_item(&mut row, &automatic_import_record("refused", None));
+        assert_eq!(row.attention_reason_code.as_deref(), Some(reason));
+        assert_eq!(row.attention_reason, row.import_error_message);
+        assert!(row.attention_reason.is_some());
+        assert_eq!(derive_download_queue_display_state(&row), DownloadDisplayState::ImportPending);
+    }
+
     /// A queue rebuilt from a stored automatic import keeps the refusal's code
     /// as its attention code, not only its sentence.
     #[test]
@@ -2081,6 +2094,29 @@ mod tests {
             crate::derive_download_seeding_state(&met),
             Some(crate::DownloadSeedingState::GoalMet)
         );
+    }
+
+    #[test]
+    fn queue_seeding_state_preserves_tracker_floors_and_both_goals() {
+        for (both, floor, expected) in [
+            (false, None, crate::DownloadSeedingState::GoalMet),
+            (false, Some(3600), crate::DownloadSeedingState::Seeding),
+            (true, None, crate::DownloadSeedingState::Seeding),
+        ] {
+            let item = seeding_item(scryer_domain::DownloadSeedingSnapshot {
+                seed_ratio: Some(2.0),
+                seed_time_seconds: Some(3599),
+                seed_goal_ratio: Some(2.0),
+                seed_goal_seconds: Some(7200),
+                seed_requirements: scryer_domain::SeedRequirements {
+                    require_both: both,
+                    min_seconds: floor,
+                    ..Default::default()
+                },
+                ..Default::default()
+            });
+            assert_eq!(crate::derive_download_seeding_state(&item), Some(expected));
+        }
     }
 
     #[test]

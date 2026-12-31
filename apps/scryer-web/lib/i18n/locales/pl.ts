@@ -6296,7 +6296,7 @@ const pl: LocaleDictionary = {
     "Pozostaw puste, aby użyć limitu klienta",
   "settings.seedingProfileRatioLabel": "Współczynnik udziału",
   "settings.seedingProfileRatioHelp":
-    "Zatrzymaj seedowanie po osiągnięciu tego współczynnika udziału. Wpisz 0.00, jeśli nie ma obowiązku seedowania; respektowane minima trackera mogą go podnieść. Puste pole oznacza limit klienta pobierania.",
+    "Docelowy współczynnik udostępniania. Zero od razu spełnia ten cel.",
   "settings.seedingProfileNameRequired": "Wpisz nazwę tego profilu.",
   "settings.seedingProfileRatioInvalid":
     "Wpisz liczbę zero lub większą albo pozostaw puste.",
@@ -6327,13 +6327,11 @@ const pl: LocaleDictionary = {
     "Stosowana, gdy żaden profil seedowania nie obejmuje indeksera, z którego pochodzi wydanie. Wpisz 0, aby dopuścić wydania bez żadnych seedów.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Zapisano domyślną minimalną liczbę seedów.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Zatrzymaj seedowanie, gdy torrent będzie seedowany tak długo. Puste pole oznacza limit klienta pobierania.",
+  "settings.seedingProfileSeedTimeHelp": "Docelowy czas udostępniania.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission nie ma limitu łącznego czasu seedowania, więc tam odpowiada to limitowi bezczynności.",
   "settings.seedingProfileBehaviorColumn": "Zachowanie",
   "settings.seedingProfileSeasonPackSummary": "Paczki sezonów: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignoruje minima trackera",
   "settings.seedingProfileNoneAvailable":
     "Brak jeszcze profili — utwórz profil w „Ustawienia → Profile seedowania”",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6348,11 +6346,11 @@ const pl: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Czas seedowania dla paczek sezonów",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Używane tylko w trybie nadpisania. Współczynnik udziału 0.00 oznacza brak obowiązku seedowania; respektowane minima trackera mogą go podnieść. Puste pole zostawia ten cel klientowi pobierania.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respektuj minima trackera",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Podnieś ustalone cele do minimalnego współczynnika udziału i czasu seedowania deklarowanych przez wydanie, aby prywatne trackery nie odnotowały „hit and run”.",
+    "Te cele dotyczą tylko pakietów sezonów w trybie zastępowania.",
+  "settings.seedingProfileRequireBothLabel":
+    "Wymagaj zarówno współczynnika, jak i czasu udostępniania",
+  "settings.seedingProfileRequireBothHelp":
+    "W przeciwnym razie wystarczy jeden cel. Minimalne wymagania trackera obowiązują zawsze.",
   "settings.seedingProfilePostImportTrackingLabel": "Po imporcie",
   "settings.seedingProfilePostImportTrackingHelp":
     "Czy PrimeScryer nadal zarządza torrentem po zaimportowaniu plików.",

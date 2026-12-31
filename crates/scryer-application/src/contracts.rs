@@ -295,6 +295,7 @@ pub struct PersistedSeedGoals {
     pub seeding_profile_id: Option<String>,
     pub seed_goal_ratio: Option<f64>,
     pub seed_goal_seconds: Option<i64>,
+    pub seed_requirements: scryer_domain::SeedRequirements,
     pub never_remove: bool,
     pub goal_met_action: Option<scryer_domain::SeedGoalMetAction>,
     /// Whether Scryer keeps managing this torrent after import. Defaults to
@@ -728,6 +729,7 @@ pub struct NewSeedingProfile {
     pub season_pack_ratio: Option<f64>,
     pub season_pack_seed_time_minutes: Option<i64>,
     pub honor_tracker_minimums: bool,
+    pub require_both_goals: bool,
     pub goal_met_action: scryer_domain::SeedGoalMetAction,
     pub never_remove: bool,
     pub minimum_seeders: Option<i32>,
@@ -746,6 +748,7 @@ pub struct SeedingProfileUpdate {
     pub season_pack_ratio: Option<Option<f64>>,
     pub season_pack_seed_time_minutes: Option<Option<i64>>,
     pub honor_tracker_minimums: Option<bool>,
+    pub require_both_goals: Option<bool>,
     pub goal_met_action: Option<scryer_domain::SeedGoalMetAction>,
     pub never_remove: Option<bool>,
     pub minimum_seeders: Option<Option<i32>>,
@@ -761,6 +764,7 @@ impl SeedingProfileUpdate {
             || self.season_pack_ratio.is_some()
             || self.season_pack_seed_time_minutes.is_some()
             || self.honor_tracker_minimums.is_some()
+            || self.require_both_goals.is_some()
             || self.goal_met_action.is_some()
             || self.never_remove.is_some()
             || self.minimum_seeders.is_some()
@@ -2150,9 +2154,8 @@ pub struct DownloadClientAddRequest {
     pub info_hash_hint: Option<String>,
     pub seed_goal_ratio: Option<f64>,
     pub seed_goal_seconds: Option<i64>,
-    /// The resolved seeding profile never lets the torrent be removed. Set by
-    /// the router beside the goals; `false` when no profile resolved. Host
-    /// side only: it is not sent to plugin download clients.
+    /// The client must keep seeding without automatic stop or removal.
+    /// Scryer evaluates the separately frozen policy.
     pub seed_never_remove: bool,
     /// Tracker-declared minimums carried by the release (`minimum_seed_ratio` /
     /// `minimum_seed_time_minutes` and the season-pack twins in the indexer

@@ -6087,7 +6087,7 @@ const pt_BR: LocaleDictionary = {
     "Deixe vazio para usar o limite do próprio cliente",
   "settings.seedingProfileRatioLabel": "Proporção",
   "settings.seedingProfileRatioHelp":
-    "Para de semear quando esta proporção de compartilhamento for atingida. Informe 0.00 para nenhuma obrigação de semeadura; mínimos de tracker respeitados podem aumentá-la. Vazio delega ao limite do próprio cliente de download.",
+    "Proporção de compartilhamento desejada. Zero cumpre esta meta imediatamente.",
   "settings.seedingProfileNameRequired": "Informe um nome para este perfil.",
   "settings.seedingProfileRatioInvalid":
     "Informe um número igual ou maior que zero, ou deixe vazio.",
@@ -6116,13 +6116,11 @@ const pt_BR: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "Aplicado quando nenhum perfil de semeadura abrange o indexador de onde veio um lançamento. Informe 0 para permitir lançamentos sem nenhum seeder.",
   "settings.seedingMinimumSeedersFloorSaved": "Mínimo padrão de seeders salvo.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Para de semear quando o torrent tiver semeado por este tempo. Vazio delega ao limite do próprio cliente de download.",
+  "settings.seedingProfileSeedTimeHelp": "Tempo desejado de semeadura.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "O Transmission não tem limite de tempo total de semeadura, então lá isto corresponde ao limite de inatividade.",
   "settings.seedingProfileBehaviorColumn": "Comportamento",
   "settings.seedingProfileSeasonPackSummary": "Pacotes de temporada: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignora os mínimos do tracker",
   "settings.seedingProfileNoneAvailable":
     "Ainda não há perfis — crie um em Configurações → Perfis de semeadura",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6138,11 +6136,11 @@ const pt_BR: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Tempo de semeadura de pacotes de temporada",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Usado somente no modo de substituição. Uma proporção de 0.00 não tem obrigação de semeadura; mínimos de tracker respeitados podem aumentá-la. Um campo vazio delega essa meta ao cliente de download.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respeitar mínimos do tracker",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Eleva as metas resolvidas até a proporção mínima e o tempo de semeadura que um lançamento declara, para que trackers privados não registrem um hit and run.",
+    "Estas metas só valem para pacotes de temporada no modo de substituição.",
+  "settings.seedingProfileRequireBothLabel":
+    "Exigir proporção e tempo de semeadura",
+  "settings.seedingProfileRequireBothHelp":
+    "Se desmarcado, basta atingir uma das metas. Os mínimos do tracker sempre valem.",
   "settings.seedingProfilePostImportTrackingLabel": "Após a importação",
   "settings.seedingProfilePostImportTrackingHelp":
     "Se o PrimeScryer continua gerenciando o torrent depois que os arquivos forem importados.",
