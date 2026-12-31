@@ -469,6 +469,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             subscriptionType { fields { name } }
             types { name kind }
           }
+          telegramFile: __type(name: "TelegramFile") { fields { name } }
+          telegramCounts: __type(name: "TelegramFileCounts") { fields { name } }
+          telegramChannel: __type(name: "TelegramChannel") { fields { name } }
+          telegramHistory: __type(name: "TelegramHistory") { fields { name } }
           fileTagDefinition: __type(name: "FileTagDefinitionPayload") {
             fields { name type { kind ofType { name } } }
           }
@@ -579,6 +583,36 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "REPROOF_REQUIRED",
         ]
     );
+    // Library comparison extends the existing Telegram objects and queries.
+    for (object, expected) in [
+        (
+            "telegramFile",
+            &[
+                "channelId",
+                "channelName",
+                "totalSize",
+                "situation",
+                "kind",
+                "reason",
+                "matchedTitleId",
+                "matchedTitle",
+                "episodeIds",
+            ][..],
+        ),
+        (
+            "telegramCounts",
+            &["missing", "better", "owned", "unknown", "ambiguous"][..],
+        ),
+        ("telegramChannel", &["history", "missing"][..]),
+        ("telegramHistory", &["reading"][..]),
+    ] {
+        let fields = body["data"][object]["fields"]
+            .as_array()
+            .expect("Telegram fields");
+        for &name in expected {
+            assert!(fields.iter().any(|f| f["name"] == name), "{object}.{name}");
+        }
+    }
     // This payload field does not change type or root field counts.
     let file_tag_fields = body["data"]["fileTagDefinition"]["fields"]
         .as_array()

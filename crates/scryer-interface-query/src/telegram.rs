@@ -100,6 +100,10 @@ struct TelegramChannel {
     last_message_at: Option<DateTime<Utc>>,
     /// Last time this dialog appeared in discovery.
     seen_at: DateTime<Utc>,
+    /// Saved progress and current read activity.
+    history: TelegramHistory,
+    /// Complete items missing from the library.
+    missing: Long,
 }
 
 /// Counts for the current or last connected Telegram account, including absent dialogs.
@@ -158,9 +162,27 @@ struct TelegramFile {
     resolution: Option<String>,
     /// First audio language inferred from the name.
     language: Option<String>,
+    /// Dialog identifier.
+    channel_id: ID,
+    /// Current dialog name.
+    channel_name: String,
+    /// Combined size of distinct parts in bytes.
+    total_size: Long,
+    /// MISSING, BETTER, OWNED, UNKNOWN, AMBIGUOUS, INCOMPLETE or DELETED.
+    situation: String,
+    /// MOVIE, SERIES, ANIME or UNKNOWN.
+    kind: String,
+    /// Stable comparison or availability reason.
+    reason: String,
+    /// Matched library title identifier.
+    matched_title_id: Option<ID>,
+    /// Matched library title name.
+    matched_title: Option<String>,
+    /// Matched library episode identifiers.
+    episode_ids: Vec<ID>,
 }
 
-/// Item counts for one Telegram dialog.
+/// Item counts across matching Telegram dialogs.
 #[derive(SimpleObject)]
 struct TelegramFileCounts {
     /// Complete items including standalone files.
@@ -169,6 +191,16 @@ struct TelegramFileCounts {
     incomplete: Long,
     /// Messages confirmed deleted by Telegram.
     deleted: Long,
+    /// Missing items.
+    missing: Long,
+    /// Higher resolution items.
+    better: Long,
+    /// Items already held.
+    owned: Long,
+    /// Unidentified or pending items.
+    unknown: Long,
+    /// Items with conflicting candidates.
+    ambiguous: Long,
 }
 
 /// Saved history progress for one Telegram dialog.
@@ -190,6 +222,25 @@ struct TelegramHistory {
     last_read_at: Option<DateTime<Utc>>,
     /// Stable code explaining a pause or failure.
     stop_reason: Option<String>,
+    /// Whether this dialog is in an active read.
+    reading: bool,
+}
+
+impl From<scryer_application::telegram::HistoryProgress> for TelegramHistory {
+    fn from(progress: scryer_application::telegram::HistoryProgress) -> Self {
+        let cursor = progress.cursor;
+        Self {
+            reading: progress.reading,
+            files_read: Long::from(progress.files_read),
+            high_id: cursor.high,
+            pending_high: cursor.pending_high,
+            new_before: cursor.new_before,
+            old_before: cursor.old_before,
+            exhausted: cursor.exhausted,
+            last_read_at: progress.last_read_at,
+            stop_reason: progress.stop_reason,
+        }
+    }
 }
 
 /// Telegram settings and inventory.
@@ -282,35 +333,51 @@ impl TelegramQueries {
             })
             .await
             .map_err(to_gql_error)?;
+        let ids: Vec<_> = rows.iter().map(|c| c.id).collect();
+        let mut stats = app_from_ctx(ctx)?
+            .telegram()
+            .map_err(to_gql_error)?
+            .channel_stats(
+                &ids,
+                ctx.look_ahead().field("history").exists(),
+                ctx.look_ahead().field("missing").exists(),
+            )
+            .await
+            .map_err(to_gql_error)?;
         Ok(rows
             .into_iter()
-            .map(|c| TelegramChannel {
-                id: ID(c.id.to_string()),
-                kind: c.kind,
-                name: c.name,
-                username: c.username,
-                restricted: c.restricted,
-                videos: c.videos.map(Long::from),
-                documents: c.documents.map(Long::from),
-                inexact: c.inexact,
-                level: c.level,
-                content: c.content,
-                score: c.score,
-                reasons: c
-                    .reasons
-                    .into_iter()
-                    .map(|r| TelegramReason {
-                        code: r.code,
-                        count: Long::from(i64::from(r.count)),
-                        total: r.total.map(|v| Long::from(i64::from(v))),
-                        points: r.points,
-                    })
-                    .collect(),
-                present: c.present,
-                enabled: c.enabled,
-                library_id: c.library_id.map(ID),
-                last_message_at: c.last_message_at,
-                seen_at: c.seen_at,
+            .map(|c| {
+                let stats = stats.remove(&c.id).unwrap_or_default();
+                TelegramChannel {
+                    history: stats.progress.into(),
+                    missing: Long::from(stats.missing),
+                    id: ID(c.id.to_string()),
+                    kind: c.kind,
+                    name: c.name,
+                    username: c.username,
+                    restricted: c.restricted,
+                    videos: c.videos.map(Long::from),
+                    documents: c.documents.map(Long::from),
+                    inexact: c.inexact,
+                    level: c.level,
+                    content: c.content,
+                    score: c.score,
+                    reasons: c
+                        .reasons
+                        .into_iter()
+                        .map(|r| TelegramReason {
+                            code: r.code,
+                            count: Long::from(i64::from(r.count)),
+                            total: r.total.map(|v| Long::from(i64::from(v))),
+                            points: r.points,
+                        })
+                        .collect(),
+                    present: c.present,
+                    enabled: c.enabled,
+                    library_id: c.library_id.map(ID),
+                    last_message_at: c.last_message_at,
+                    seen_at: c.seen_at,
+                }
             })
             .collect())
     }
@@ -343,7 +410,10 @@ impl TelegramQueries {
     async fn telegram_files(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Dialog identifier.")] channel_id: ID,
+        #[graphql(desc = "Dialog identifier.")] channel_id: Option<ID>,
+        #[graphql(desc = "Filter by comparison or availability.")] situation: Option<String>,
+        #[graphql(desc = "MOVIE, SERIES, ANIME or UNKNOWN.")] kind: Option<String>,
+        #[graphql(desc = "Literal part of the title or file name.")] search: Option<String>,
         #[graphql(desc = "Filter by COMPLETE, INCOMPLETE or DELETED.")] status: Option<String>,
         #[graphql(desc = "Page size from 1 through 200, default 50.")] limit: Option<i32>,
         #[graphql(desc = "Number of items to skip, default zero.")] offset: Option<i32>,
@@ -351,8 +421,8 @@ impl TelegramQueries {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.clone();
         let channel = channel_id
-            .0
-            .parse::<i64>()
+            .map(|id| id.0.parse::<i64>())
+            .transpose()
             .map_err(|_| to_gql_error(refusal::refused(refusal::INVALID_REQUEST)))?;
         let include_parsed = [
             "title",
@@ -368,6 +438,12 @@ impl TelegramQueries {
             .files(
                 channel,
                 FileFilter {
+                    kind,
+                    situation,
+                    search,
+                    include_channel_name: ctx.look_ahead().field("channelName").exists(),
+                    include_matched_title: ctx.look_ahead().field("matchedTitle").exists(),
+                    include_episodes: ctx.look_ahead().field("episodeIds").exists(),
                     status,
                     limit,
                     offset,
@@ -381,6 +457,15 @@ impl TelegramQueries {
                 let f = row.media;
                 let parsed = row.parsed;
                 Ok(TelegramFile {
+                    channel_id: ID(row.channel_id.to_string()),
+                    channel_name: row.channel_name,
+                    total_size: Long::from(row.total_size),
+                    situation: row.situation,
+                    kind: row.kind,
+                    reason: row.reason,
+                    matched_title: row.matched_title,
+                    matched_title_id: row.matched_title_id.map(ID),
+                    episode_ids: row.episode_ids.into_iter().map(ID).collect(),
                     message_id: f.id,
                     date: DateTime::from_timestamp(i64::from(f.date), 0)
                         .ok_or_else(|| to_gql_error(refusal::refused(refusal::STORE)))?,
@@ -415,16 +500,33 @@ impl TelegramQueries {
     async fn telegram_file_counts(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Dialog identifier.")] channel_id: ID,
+        #[graphql(desc = "Dialog identifier.")] channel_id: Option<ID>,
+        #[graphql(desc = "MOVIE, SERIES, ANIME or UNKNOWN.")] kind: Option<String>,
+        #[graphql(desc = "Literal part of the title or file name.")] search: Option<String>,
     ) -> GqlResult<TelegramFileCounts> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.clone();
         let channel = channel_id
-            .0
-            .parse::<i64>()
+            .map(|id| id.0.parse::<i64>())
+            .transpose()
             .map_err(|_| to_gql_error(refusal::refused(refusal::INVALID_REQUEST)))?;
-        let counts = app.file_counts(channel).await.map_err(to_gql_error)?;
+        let counts = app
+            .filtered_counts(
+                channel,
+                FileFilter {
+                    kind,
+                    search,
+                    ..Default::default()
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
         Ok(TelegramFileCounts {
+            missing: Long::from(counts.missing),
+            better: Long::from(counts.better),
+            owned: Long::from(counts.owned),
+            unknown: Long::from(counts.unknown),
+            ambiguous: Long::from(counts.ambiguous),
             complete: Long::from(counts.complete),
             incomplete: Long::from(counts.incomplete),
             deleted: Long::from(counts.deleted),
@@ -444,16 +546,6 @@ impl TelegramQueries {
             .parse::<i64>()
             .map_err(|_| to_gql_error(refusal::refused(refusal::INVALID_REQUEST)))?;
         let progress = app.history_progress(channel).await.map_err(to_gql_error)?;
-        let cursor = progress.cursor;
-        Ok(TelegramHistory {
-            files_read: Long::from(progress.files_read),
-            high_id: cursor.high,
-            pending_high: cursor.pending_high,
-            new_before: cursor.new_before,
-            old_before: cursor.old_before,
-            exhausted: cursor.exhausted,
-            last_read_at: progress.last_read_at,
-            stop_reason: progress.stop_reason,
-        })
+        Ok(progress.into())
     }
 }
