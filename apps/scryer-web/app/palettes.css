@@ -407,7 +407,7 @@ html:is(
   --scry-text3: var(--palette-ink);
   --scry-text4: var(--scry-muted);
   --scry-muted2: var(--scry-muted);
-  --scry-muted3: color-mix(in srgb, var(--scry-muted) 98%, transparent);
+  --scry-muted3: var(--scry-muted);
   --scry-faint: var(--scry-muted);
   --scry-faint2: var(--scry-muted);
   --scry-faint3: var(--scry-muted);
@@ -997,7 +997,7 @@ html.dark[data-style="GLASS"] {
 
 /* Classic has no palette variables of its own; Square and Glass read them. */
 html:is([data-palette="CLASSIC"], [data-palette="SCRYER_DEFAULT"]) {
-  --palette-primary-fill: #5a63fd;
+  --palette-primary-fill: #575ff4;
   --palette-page: #f4f6fb;
   --palette-surface: #ffffff;
   --palette-ink: #16203a;
@@ -1025,7 +1025,7 @@ html.dark[data-palette="ARCTIC"] {
   --palette-page: #0e141c;
   --palette-surface: #172231;
   --palette-ink: #f5f5f7;
-  --palette-primary-fill: #0975e2;
+  --palette-primary-fill: #0970d9;
   --scry-accent: #0a84ff;
   --scry-accent-rgb: 10, 132, 255;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
@@ -1099,7 +1099,7 @@ html.dark[data-palette="DUSK"] {
   --palette-page: #131119;
   --palette-surface: #211c2b;
   --palette-ink: #f3eff8;
-  --palette-primary-fill: #a64ed3;
+  --palette-primary-fill: #a04bcb;
   --scry-accent: #bf5af2;
   --scry-accent-rgb: 191, 90, 242;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
@@ -1252,19 +1252,19 @@ html.dark[data-palette="SYNTHWAVE"] {
 
 /* Darken only the filled control. Dark mode uses a different accent and label. */
 html:not(.dark)[data-palette="SEQUOIA"] {
-  --palette-primary-fill: #24883c;
+  --palette-primary-fill: #228239;
 }
 
 html:not(.dark)[data-palette="NEON"] {
-  --palette-primary-fill: #00819d;
+  --palette-primary-fill: #007c97;
 }
 
 html:not(.dark)[data-palette="REACTOR"] {
-  --palette-primary-fill: #ab6600;
+  --palette-primary-fill: #a56200;
 }
 
 html:not(.dark)[data-palette="ACID"] {
-  --palette-primary-fill: #2e880a;
+  --palette-primary-fill: #2c830a;
 }
 
 /* Inset fields and status badges over the darkest end of the Glass wallpaper. */

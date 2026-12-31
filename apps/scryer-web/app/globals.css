@@ -254,7 +254,7 @@
   --popover-foreground: #2d3850;
   --primary: var(--scry-accent);
   --primary-foreground: #ffffff;
-  --primary-fill: #5a63fd;
+  --primary-fill: #575ff4;
   /* Shift the opaque fill away from the label, including custom accents. */
   --primary-hover: color-mix(
     in srgb,
@@ -401,7 +401,7 @@
   --popover-foreground: #dbe5ff;
   --primary: var(--scry-accent);
   --primary-foreground: #f9fbff;
-  --primary-fill: #5961f8;
+  --primary-fill: #585ff4;
   --secondary: #0e1730;
   --secondary-foreground: #dbe5ff;
   --muted: #101a30;
