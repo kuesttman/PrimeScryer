@@ -3790,6 +3790,37 @@ mod tests {
     }
 
     #[test]
+    fn title_scan_resolves_season_zero_ranges_like_regular_ranges() {
+        let mut title = title("Quillmoor Heights", MediaFacet::Series);
+        title.year = Some(2005);
+        let episodes = [
+            episode("sp-8", "0", "8"),
+            episode("ep-8", "1", "8"),
+            episode("sp-9", "0", "9"),
+            episode("ep-9", "1", "9"),
+        ];
+        let scan = |season: &str, marker: &str, catalog: &[Episode]| {
+            let path = format!(
+                "/library/Quillmoor Heights (2005)/Temporada {season}/Quillmoor Heights (2005) S{season}{marker} - [720p, 822 kbps] [x264, AAC 2.0].mp4"
+            );
+            scan_parse_with_existing(&title, catalog, &path, None)
+        };
+
+        for (season, first, second) in [("00", "sp-8", "sp-9"), ("01", "ep-8", "ep-9")] {
+            for marker in ["E08-E09", "E08E09"] {
+                let complete = scan(season, marker, &episodes);
+                assert_eq!(target_ids(&complete), [first, second], "S{season}{marker}");
+                assert!(confident_ids(&complete).is_some());
+
+                let partial = scan(season, marker, &episodes[..2]);
+                assert_eq!(target_ids(&partial), [first], "S{season}{marker}");
+                assert_eq!(confident_ids(&partial), None);
+            }
+        }
+        assert_eq!(target_ids(&scan("00", "E08", &episodes)), ["sp-8"]);
+    }
+
+    #[test]
     fn a_range_the_catalog_only_partly_holds_is_never_confident() {
         let title = title("Quillmoor Heights", MediaFacet::Series);
         let episodes = vec![episode("ep-1-11", "1", "11"), episode("ep-1-12", "1", "12")];

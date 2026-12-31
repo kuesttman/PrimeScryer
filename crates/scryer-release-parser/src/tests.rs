@@ -71,6 +71,27 @@ fn numeric_episode_titles_do_not_extend_standard_ranges() {
 }
 
 #[test]
+fn season_zero_episode_ranges_keep_the_written_season() {
+    let target = context(ContextFacetHint::Series, "Quillmoor Heights");
+    for marker in ["S00E08-E09", "S00E08E09"] {
+        let raw =
+            format!("Quillmoor Heights (2005) {marker} - [720p, 822 kbps] [x264, AAC 2.0].mp4");
+        let episode = crate::best_parse_for_target(&raw, &target)
+            .episode
+            .expect(&raw);
+        assert_eq!(episode.season, Some(0), "{marker}: {episode:?}");
+        assert_eq!(episode.episode_numbers, [8, 9], "{marker}");
+        assert!(!episode.is_multi_season, "{marker}");
+    }
+
+    let across = crate::best_parse_for_target("Quillmoor Heights S00E08-S01E09", &target)
+        .episode
+        .unwrap();
+    assert!(across.is_multi_season);
+    assert_eq!(across.season_numbers, [0, 1]);
+}
+
+#[test]
 fn explicit_standard_ranges_preserve_members_before_episode_titles() {
     for facet in [
         ContextFacetHint::Series,

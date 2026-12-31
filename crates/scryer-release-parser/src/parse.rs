@@ -10604,6 +10604,11 @@ fn parse_mixed_season_scope_at(tokens: &[Token], index: usize) -> Option<SeasonP
         return None;
     }
     let (start_season, start_has_episode) = mixed_season_endpoint(first)?;
+    // In S00E08-E09 the endpoint inherits the written season. The default
+    // season 1 for a standalone E09 would invent a span from S00 to S01.
+    if start_has_episode && first.starts_with('S') && second.normalized.starts_with('E') {
+        return None;
+    }
     let (end_season, end_has_episode) = mixed_season_endpoint(second.normalized.as_str())?;
     let parenthetical_episode = tokens.get(index + 2).is_some_and(|token| {
         token.separator_before == SeparatorKind::OpenParen
