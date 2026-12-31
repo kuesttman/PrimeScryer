@@ -1,6 +1,6 @@
 use async_graphql::{Context, ID, Object, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_application::telegram::{Filter, LoginPhase};
+use scryer_application::telegram::{FileFilter, Filter, LoginPhase, refusal};
 use scryer_domain::AppPermission;
 use scryer_interface_core::{
     app_from_ctx, require_app_permission, require_config_app_permission, to_gql_error,
@@ -117,6 +117,79 @@ struct TelegramChannelCounts {
     enabled: i32,
     /// Dialogs no longer present in the account.
     absent: i32,
+}
+
+/// A saved document or the newest available message of a multipart item.
+#[derive(SimpleObject)]
+struct TelegramFile {
+    /// Message identifier within this dialog.
+    message_id: i32,
+    /// Publication time of the message.
+    date: DateTime<Utc>,
+    /// File name supplied by Telegram, empty when absent.
+    name: String,
+    /// Size of this file in bytes.
+    size: Long,
+    /// Reported MIME type.
+    mime: String,
+    /// Reported duration in seconds.
+    duration: Option<f64>,
+    /// Reported width in pixels.
+    width: Option<i32>,
+    /// Reported height in pixels.
+    height: Option<i32>,
+    /// Message caption limited to 1024 characters.
+    caption: String,
+    /// Telegram media group identifier.
+    grouped_id: Option<ID>,
+    /// Number of distinct parts present.
+    parts: Long,
+    /// COMPLETE, INCOMPLETE or DELETED.
+    status: String,
+    /// Title inferred from the release name or caption.
+    title: Option<String>,
+    /// Release year inferred from the name.
+    year: Option<i32>,
+    /// Season inferred from the name.
+    season: Option<Long>,
+    /// First episode inferred from the name.
+    episode: Option<Long>,
+    /// Resolution inferred from the name.
+    resolution: Option<String>,
+    /// First audio language inferred from the name.
+    language: Option<String>,
+}
+
+/// Item counts for one Telegram dialog.
+#[derive(SimpleObject)]
+struct TelegramFileCounts {
+    /// Complete items including standalone files.
+    complete: Long,
+    /// Items with missing parts.
+    incomplete: Long,
+    /// Messages confirmed deleted by Telegram.
+    deleted: Long,
+}
+
+/// Saved history progress for one Telegram dialog.
+#[derive(SimpleObject)]
+struct TelegramHistory {
+    /// Distinct file messages saved, including deleted messages.
+    files_read: Long,
+    /// Highest fully processed message identifier.
+    high_id: i32,
+    /// Tentative upper bound of a gap being filled, or zero.
+    pending_high: i32,
+    /// Exclusive cursor for pending new messages, or zero.
+    new_before: i32,
+    /// Exclusive cursor for older messages, or zero.
+    old_before: i32,
+    /// Whether the beginning of the history has been reached.
+    exhausted: bool,
+    /// Time of the last committed page.
+    last_read_at: Option<DateTime<Utc>>,
+    /// Stable code explaining a pause or failure.
+    stop_reason: Option<String>,
 }
 
 /// Telegram settings and inventory.
@@ -263,6 +336,124 @@ impl TelegramQueries {
             none: counts.none,
             enabled: counts.enabled,
             absent: counts.absent,
+        })
+    }
+
+    /// Saved Telegram items in descending message order.
+    async fn telegram_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Dialog identifier.")] channel_id: ID,
+        #[graphql(desc = "Filter by COMPLETE, INCOMPLETE or DELETED.")] status: Option<String>,
+        #[graphql(desc = "Page size from 1 through 200, default 50.")] limit: Option<i32>,
+        #[graphql(desc = "Number of items to skip, default zero.")] offset: Option<i32>,
+    ) -> GqlResult<Vec<TelegramFile>> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.clone();
+        let channel = channel_id
+            .0
+            .parse::<i64>()
+            .map_err(|_| to_gql_error(refusal::refused(refusal::INVALID_REQUEST)))?;
+        let include_parsed = [
+            "title",
+            "year",
+            "season",
+            "episode",
+            "resolution",
+            "language",
+        ]
+        .iter()
+        .any(|name| ctx.look_ahead().field(name).exists());
+        let rows = app
+            .files(
+                channel,
+                FileFilter {
+                    status,
+                    limit,
+                    offset,
+                    include_parsed,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        rows.into_iter()
+            .map(|row| {
+                let f = row.media;
+                let parsed = row.parsed;
+                Ok(TelegramFile {
+                    message_id: f.id,
+                    date: DateTime::from_timestamp(i64::from(f.date), 0)
+                        .ok_or_else(|| to_gql_error(refusal::refused(refusal::STORE)))?,
+                    name: f.name,
+                    size: Long::from(f.size),
+                    mime: f.mime,
+                    duration: f.duration,
+                    width: f.width,
+                    height: f.height,
+                    caption: f.caption,
+                    grouped_id: f.grouped_id.map(|id| ID(id.to_string())),
+                    parts: Long::from(row.parts),
+                    status: row.status,
+                    year: parsed.as_ref().and_then(|p| p.year),
+                    season: parsed
+                        .as_ref()
+                        .and_then(|p| p.season)
+                        .map(|v| Long::from(i64::from(v))),
+                    episode: parsed
+                        .as_ref()
+                        .and_then(|p| p.episode)
+                        .map(|v| Long::from(i64::from(v))),
+                    resolution: parsed.as_ref().and_then(|p| p.resolution.clone()),
+                    language: parsed.as_ref().and_then(|p| p.language.clone()),
+                    title: parsed.map(|p| p.title),
+                })
+            })
+            .collect()
+    }
+
+    /// Count saved Telegram items by status.
+    async fn telegram_file_counts(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Dialog identifier.")] channel_id: ID,
+    ) -> GqlResult<TelegramFileCounts> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.clone();
+        let channel = channel_id
+            .0
+            .parse::<i64>()
+            .map_err(|_| to_gql_error(refusal::refused(refusal::INVALID_REQUEST)))?;
+        let counts = app.file_counts(channel).await.map_err(to_gql_error)?;
+        Ok(TelegramFileCounts {
+            complete: Long::from(counts.complete),
+            incomplete: Long::from(counts.incomplete),
+            deleted: Long::from(counts.deleted),
+        })
+    }
+
+    /// Read the saved Telegram history progress.
+    async fn telegram_history(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Dialog identifier.")] channel_id: ID,
+    ) -> GqlResult<TelegramHistory> {
+        require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
+        let app = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.clone();
+        let channel = channel_id
+            .0
+            .parse::<i64>()
+            .map_err(|_| to_gql_error(refusal::refused(refusal::INVALID_REQUEST)))?;
+        let progress = app.history_progress(channel).await.map_err(to_gql_error)?;
+        let cursor = progress.cursor;
+        Ok(TelegramHistory {
+            files_read: Long::from(progress.files_read),
+            high_id: cursor.high,
+            pending_high: cursor.pending_high,
+            new_before: cursor.new_before,
+            old_before: cursor.old_before,
+            exhausted: cursor.exhausted,
+            last_read_at: progress.last_read_at,
+            stop_reason: progress.stop_reason,
         })
     }
 }

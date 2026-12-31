@@ -166,4 +166,19 @@ impl TelegramMutations {
             .map_err(to_gql_error)?;
         Ok(true)
     }
+
+    /// Request a background read of one monitored Telegram dialog.
+    async fn start_telegram_history(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Dialog identifier.")] channel_id: ID,
+    ) -> GqlResult<bool> {
+        let (app, _) = settings(ctx, AppPermission::ManageCatalogSettings).await?;
+        drop(
+            app.request_history(self::channel_id(channel_id)?)
+                .await
+                .map_err(to_gql_error)?,
+        );
+        Ok(true)
+    }
 }

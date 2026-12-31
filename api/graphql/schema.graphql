@@ -31880,6 +31880,15 @@ type MutationRoot {
 		libraryId: ID
 	): Boolean!
 	"""
+	Request a background read of one monitored Telegram dialog.
+	"""
+	startTelegramHistory(
+		"""
+		Dialog identifier.
+		"""
+		channelId: ID!
+	): Boolean!
+	"""
 	Connects service accounts from their JSON key files. One result per
 	file, in order. The upload is not all or nothing: the usable files are
 	stored even when others are refused.
@@ -39059,6 +39068,45 @@ type QueryRoot {
 		search: String
 	): TelegramChannelCounts!
 	"""
+	Saved Telegram items in descending message order.
+	"""
+	telegramFiles(
+		"""
+		Dialog identifier.
+		"""
+		channelId: ID!,
+		"""
+		Filter by COMPLETE, INCOMPLETE or DELETED.
+		"""
+		status: String,
+		"""
+		Page size from 1 through 200, default 50.
+		"""
+		limit: Int,
+		"""
+		Number of items to skip, default zero.
+		"""
+		offset: Int
+	): [TelegramFile!]!
+	"""
+	Count saved Telegram items by status.
+	"""
+	telegramFileCounts(
+		"""
+		Dialog identifier.
+		"""
+		channelId: ID!
+	): TelegramFileCounts!
+	"""
+	Read the saved Telegram history progress.
+	"""
+	telegramHistory(
+		"""
+		Dialog identifier.
+		"""
+		channelId: ID!
+	): TelegramHistory!
+	"""
 	The connected Google accounts, without their credentials.
 	"""
 	driveAccounts: [DriveAccountPayload!]!
@@ -45972,6 +46020,140 @@ type TelegramDiscovery {
 	Stable failure or cancellation code, if any.
 	"""
 	error: String
+}
+
+"""
+A saved document or the newest available message of a multipart item.
+"""
+type TelegramFile {
+	"""
+	Message identifier within this dialog.
+	"""
+	messageId: Int!
+	"""
+	Publication time of the message.
+	"""
+	date: DateTime!
+	"""
+	File name supplied by Telegram, empty when absent.
+	"""
+	name: String!
+	"""
+	Size of this file in bytes.
+	"""
+	size: Long!
+	"""
+	Reported MIME type.
+	"""
+	mime: String!
+	"""
+	Reported duration in seconds.
+	"""
+	duration: Float
+	"""
+	Reported width in pixels.
+	"""
+	width: Int
+	"""
+	Reported height in pixels.
+	"""
+	height: Int
+	"""
+	Message caption limited to 1024 characters.
+	"""
+	caption: String!
+	"""
+	Telegram media group identifier.
+	"""
+	groupedId: ID
+	"""
+	Number of distinct parts present.
+	"""
+	parts: Long!
+	"""
+	COMPLETE, INCOMPLETE or DELETED.
+	"""
+	status: String!
+	"""
+	Title inferred from the release name or caption.
+	"""
+	title: String
+	"""
+	Release year inferred from the name.
+	"""
+	year: Int
+	"""
+	Season inferred from the name.
+	"""
+	season: Long
+	"""
+	First episode inferred from the name.
+	"""
+	episode: Long
+	"""
+	Resolution inferred from the name.
+	"""
+	resolution: String
+	"""
+	First audio language inferred from the name.
+	"""
+	language: String
+}
+
+"""
+Item counts for one Telegram dialog.
+"""
+type TelegramFileCounts {
+	"""
+	Complete items including standalone files.
+	"""
+	complete: Long!
+	"""
+	Items with missing parts.
+	"""
+	incomplete: Long!
+	"""
+	Messages confirmed deleted by Telegram.
+	"""
+	deleted: Long!
+}
+
+"""
+Saved history progress for one Telegram dialog.
+"""
+type TelegramHistory {
+	"""
+	Distinct file messages saved, including deleted messages.
+	"""
+	filesRead: Long!
+	"""
+	Highest fully processed message identifier.
+	"""
+	highId: Int!
+	"""
+	Tentative upper bound of a gap being filled, or zero.
+	"""
+	pendingHigh: Int!
+	"""
+	Exclusive cursor for pending new messages, or zero.
+	"""
+	newBefore: Int!
+	"""
+	Exclusive cursor for older messages, or zero.
+	"""
+	oldBefore: Int!
+	"""
+	Whether the beginning of the history has been reached.
+	"""
+	exhausted: Boolean!
+	"""
+	Time of the last committed page.
+	"""
+	lastReadAt: DateTime
+	"""
+	Stable code explaining a pause or failure.
+	"""
+	stopReason: String
 }
 
 """
