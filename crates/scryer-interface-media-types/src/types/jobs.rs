@@ -678,18 +678,26 @@ impl JobSubjectPayload {
 /// Result of one item in an external run.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 pub enum ExternalWorkItemResult {
+    /// The item was processed successfully.
     Ok,
+    /// The item could not be processed successfully.
     Failed,
+    /// The producer skipped the item.
     Skipped,
 }
 
 /// An external program's labels are plain text.
 #[derive(SimpleObject, Clone)]
 pub struct ExternalWorkItemPayload {
+    /// Item name, up to 256 characters.
     pub name: String,
+    /// Processing result for this item.
     pub result: ExternalWorkItemResult,
+    /// Label before processing, up to 256 characters.
     pub before: Option<String>,
+    /// Label after processing, up to 256 characters.
     pub after: Option<String>,
+    /// Producer's error code for this item, up to 80 characters.
     pub error_code: Option<String>,
 }
 
@@ -697,11 +705,17 @@ pub struct ExternalWorkItemPayload {
 #[derive(SimpleObject, Clone)]
 #[graphql(complex)]
 pub struct ExternalWorkPayload {
+    /// Work kind identifier supplied by the producer.
     pub kind: String,
+    /// Number of failures reported so far.
     pub failed: Long,
+    /// Status message from the latest report.
     pub message: Option<String>,
+    /// Up to 20 recent item results from the latest report.
     pub items: Vec<ExternalWorkItemPayload>,
+    /// Minutes without a report before the run loses signal.
     pub timeout_minutes: i32,
+    /// Time of the latest report in UTC, or registration time before the first report.
     pub last_report_at: DateTime<Utc>,
     #[graphql(skip)]
     pub active: bool,

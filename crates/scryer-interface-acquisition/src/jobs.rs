@@ -8,35 +8,53 @@ use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::from_job_run;
 use scryer_interface_media::types::{IntoApplication, JobKeyValue, JobRunPayload};
 
+/// Unit used to measure progress for an external run.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 enum ExternalWorkUnit {
+    /// Count individual items.
     Items,
+    /// Count bytes.
     Bytes,
 }
 
+/// Desired state returned to the producer on each report.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 enum ExternalWorkCommand {
+    /// Keep running or resume if paused.
     None,
+    /// Pause work and keep reporting.
     Pause,
+    /// Resume paused work. Reports currently return NONE for this state.
     Resume,
+    /// Stop work and report the final outcome.
     Stop,
 }
 
+/// Request to change the state of an external run.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 enum ExternalWorkControl {
+    /// Ask the producer to pause work.
     Pause,
+    /// Ask the producer to resume work.
     Resume,
+    /// Ask the producer to stop work.
     Stop,
 }
 
+/// Final outcome reported by the producer.
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 enum ExternalWorkOutcome {
+    /// The run completed successfully.
     Completed,
+    /// The run completed with warnings.
     Warning,
+    /// The run failed.
     Failed,
+    /// The run was cancelled.
     Cancelled,
 }
 
+/// Details for registering an external run or recovering it by replay key.
 #[derive(InputObject)]
 struct StartExternalWorkInput {
     /// Optional replay key scoped to this user, up to 128 characters.
@@ -45,31 +63,45 @@ struct StartExternalWorkInput {
     name: String,
     /// SCREAMING_SNAKE identifier, up to 40 characters.
     kind: String,
+    /// Name of the server running the work, up to 128 characters.
     server: Option<String>,
+    /// Unit for progress counts and rate.
     unit: ExternalWorkUnit,
+    /// Total units of work, if known at registration.
     total: Option<Long>,
     /// Minutes without a report before losing signal, 1 to 60, default 5.
     timeout_minutes: Option<i32>,
 }
 
+/// Result of one recent item in a progress report.
 #[derive(InputObject)]
 struct ExternalWorkItemInput {
+    /// Item name, up to 256 characters.
     name: String,
+    /// Processing result for this item.
     result: ExternalWorkItemResult,
+    /// Label before processing, up to 256 characters.
     before: Option<String>,
+    /// Label after processing, up to 256 characters.
     after: Option<String>,
+    /// Producer's error code for this item, up to 80 characters.
     error_code: Option<String>,
 }
 
+/// Current progress snapshot for an external run.
 #[derive(InputObject)]
 struct ReportExternalWorkInput {
+    /// Units processed so far.
     done: Long,
     /// Omission keeps the previous total.
     total: Option<Long>,
+    /// Number of failures so far.
     failed: Long,
     /// Units per second.
     rate: Option<f64>,
+    /// Estimated completion time in UTC.
     estimated_finish_at: Option<DateTime<Utc>>,
+    /// Current status message, up to 256 characters.
     message: Option<String>,
     /// Snapshot of at most 20 recent items. Omission clears the list.
     items: Option<Vec<ExternalWorkItemInput>>,
@@ -85,6 +117,7 @@ impl JobMutations {
     async fn start_external_work(
         &self,
         ctx: &Context<'_>,
+        #[graphql(desc = "Registration details for the external run.")]
         input: StartExternalWorkInput,
     ) -> GqlResult<JobRunPayload> {
         let app = app_from_ctx(ctx)?;
@@ -113,7 +146,8 @@ impl JobMutations {
     async fn report_external_work(
         &self,
         ctx: &Context<'_>,
-        id: ID,
+        #[graphql(desc = "Id of the external run to update.")] id: ID,
+        #[graphql(desc = "Current progress and recent item results.")]
         input: ReportExternalWorkInput,
     ) -> GqlResult<ExternalWorkCommand> {
         let app = app_from_ctx(ctx)?;
@@ -162,8 +196,8 @@ impl JobMutations {
     async fn finish_external_work(
         &self,
         ctx: &Context<'_>,
-        id: ID,
-        outcome: ExternalWorkOutcome,
+        #[graphql(desc = "Id of the external run to finish.")] id: ID,
+        #[graphql(desc = "Final outcome reported by the producer.")] outcome: ExternalWorkOutcome,
     ) -> GqlResult<JobRunPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -183,7 +217,8 @@ impl JobMutations {
     async fn control_external_work(
         &self,
         ctx: &Context<'_>,
-        id: ID,
+        #[graphql(desc = "Id of the external run to control.")] id: ID,
+        #[graphql(desc = "State change to request from the producer.")]
         command: ExternalWorkControl,
     ) -> GqlResult<JobRunPayload> {
         let app = app_from_ctx(ctx)?;
