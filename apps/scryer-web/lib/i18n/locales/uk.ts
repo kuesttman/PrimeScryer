@@ -9679,6 +9679,11 @@ const uk: LocaleDictionary = {
     "Немає версії в очікуваному середньому діапазоні роздільності.",
   "fileTags.lowQuality": "Низька якість",
   "fileTags.lowQualityDetail": "Якість цього файлу нижча за очікувану.",
+  "fileTags.legacyContainer": "Застарілий формат",
+  "fileTags.legacyContainerDetail": "Знайти кращу версію у форматі MKV або MP4",
+  "fileTags.allowedContainers": "Дозволені контейнери",
+  "fileTags.legacyContainerRuleDescription":
+    "Позначити файли, якщо виявленого під час аналізу контейнера немає в списку дозволених.",
   "fileTags.nonstandardCodec": "Нестандартний кодек",
   "fileTags.nonstandardCodecDetail":
     "Цей файл використовує кодек поза очікуваним набором.",

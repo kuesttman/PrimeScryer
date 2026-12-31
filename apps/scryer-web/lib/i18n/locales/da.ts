@@ -9681,6 +9681,11 @@ const da: LocaleDictionary = {
     "Der er ingen version i det forventede mellemområde for opløsning.",
   "fileTags.lowQuality": "Lav kvalitet",
   "fileTags.lowQualityDetail": "Denne fil har lavere kvalitet end forventet.",
+  "fileTags.legacyContainer": "Ældre format",
+  "fileTags.legacyContainerDetail": "Find en bedre version i MKV eller MP4",
+  "fileTags.allowedContainers": "Tilladte containere",
+  "fileTags.legacyContainerRuleDescription":
+    "Mærk filer, hvor analysen viser en container, der ikke er på listen over tilladte containere.",
   "fileTags.nonstandardCodec": "Atypisk codec",
   "fileTags.nonstandardCodecDetail":
     "Denne fil bruger et codec uden for det forventede udvalg.",

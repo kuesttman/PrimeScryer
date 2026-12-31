@@ -1,4 +1,6 @@
 //! The original catalog-first query, retained as a regression oracle.
+//! Its fixture predates legacy tags. The two-engine legacy cases use explicit
+//! expected movie and episode IDs, including partially covered packs.
 
 use super::*;
 
@@ -85,6 +87,7 @@ pub(super) fn statement(
     (format!(
         "WITH {medium}
          SELECT t.id AS title_id, e.id AS episode_id, {low} AS low_quality,
+                FALSE AS legacy_container,
                 {cut_confirmed} AS cut_confirmed,
                 CASE WHEN {configured} THEN NOT {medium_present} AND {holds_file}
                      WHEN m.profile_slot IS NULL THEN {missing_tag} ELSE FALSE END AS missing_medium,

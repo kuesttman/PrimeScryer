@@ -55,6 +55,32 @@ const EDITORIAL: &str = "
     ANALYZE ps_missing_priorities;
     ANALYZE ps_missing_movie_file_reviews;";
 
+const LEGACY_TAGS: &str = "
+    INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+    SELECT id, CASE WHEN id = 'file-season-series-8000-1' THEN 'system:legacy_container'
+                    ELSE 'system:low_quality' END, '', '2020-01-01T00:00:00.000Z'
+    FROM media_files;
+    ANALYZE ps_file_tag_assignments;";
+
+async fn legacy_plan(db: &StoreDatastore, explain: &str) -> Vec<SqlRow> {
+    use scryer_application::missing_inventory::{ImprovementQuery, ImprovementReason};
+
+    let query = ImprovementQuery {
+        library_ids: &["series_default_library".into()],
+        filter: &Filter {
+            facets: vec![MediaFacet::Series],
+            ..Default::default()
+        },
+        medium_profiles: &[],
+        reason: Some(ImprovementReason::LegacyContainer),
+    };
+    let page = Window::new((), Paging::default()).unwrap();
+    let (sql, args) = improvements::statement(db, &query, Some(&page), true, false);
+    SqlRuntime::fetch_all(db.read_exec(), &format!("{explain} {sql}"), &args)
+        .await
+        .unwrap()
+}
+
 const ONE_PRIORITY: &str = "
     UPDATE titles SET catalog_sort_key = 'zzzz last title' WHERE id = 'series-8000';
     INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
@@ -301,6 +327,32 @@ async fn missing_inventory_sqlite_query_plans() {
             .map(|row| row.text("detail").unwrap())
             .collect::<Vec<_>>()
     };
+    sqlx::raw_sql(LEGACY_TAGS)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    let legacy = details(&legacy_plan(&services.datastore(), "EXPLAIN QUERY PLAN").await);
+    for index in [
+        "ps_idx_file_tag_assignments_tag_file",
+        "idx_file_episode_map_episode",
+    ] {
+        assert!(
+            legacy
+                .iter()
+                .any(|line| line.starts_with("SEARCH ") && line.contains(index)),
+            "{legacy:?}"
+        );
+    }
+    assert!(
+        !legacy.iter().any(|line| {
+            line.starts_with("SCAN ")
+                && matches!(
+                    line.split_whitespace().nth(1),
+                    Some("mf" | "better" | "other_link" | "link" | "tag" | "e")
+                )
+        }),
+        "{legacy:?}"
+    );
     let review_move = details(&review_move_plan(&services.datastore(), "EXPLAIN QUERY PLAN").await);
     assert!(
         review_move.iter().any(|line| {
@@ -471,6 +523,8 @@ async fn missing_inventory_postgres_query_plans() {
     let exports = export_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     let editorial = editorial_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     let review_move = review_move_plan(&datastore, "EXPLAIN (FORMAT JSON)").await;
+    sqlx::raw_sql(LEGACY_TAGS).execute(&pool).await.unwrap();
+    let legacy = legacy_plan(&datastore, "EXPLAIN (FORMAT JSON)").await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"
@@ -479,6 +533,20 @@ async fn missing_inventory_postgres_query_plans() {
     .await
     .unwrap();
 
+    let legacy = postgres_plan(&legacy);
+    assert_no_catalog_scan(&legacy);
+    assert!(
+        postgres_nodes(&legacy)
+            .iter()
+            .any(|node| { node["Index Name"] == "ps_idx_file_tag_assignments_tag_file" }),
+        "{legacy}"
+    );
+    assert!(
+        !postgres_nodes(&legacy).iter().any(|node| {
+            node["Node Type"] == "Seq Scan" && node["Relation Name"] == "ps_file_tag_assignments"
+        }),
+        "{legacy}"
+    );
     let review_move = postgres_plan(&review_move);
     let review_nodes = postgres_nodes(&review_move);
     assert!(

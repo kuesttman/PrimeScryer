@@ -89,6 +89,11 @@ fn file_tag_template_thresholds_validate_and_decode() {
             FileTagThreshold::VideoCodecAllowlist(vec![VideoCodec::H264, VideoCodec::H265]),
         ),
         (
+            "container_allowlist",
+            "mkv,MP4,M4V",
+            FileTagThreshold::ContainerAllowlist(vec!["MKV".into(), "MP4".into(), "M4V".into()]),
+        ),
+        (
             "missing_medium",
             "1080:1080,3000:5000",
             FileTagThreshold::MissingMedium(MediumVersionRange {
@@ -107,6 +112,10 @@ fn file_tag_template_thresholds_validate_and_decode() {
     }
     for (measure, threshold) in [
         ("video_resolution", "800"),
+        ("container_allowlist", ""),
+        ("container_allowlist", "MKV,"),
+        ("container_allowlist", "MKV,mkv"),
+        ("container_allowlist", "MKV,invalid!"),
         ("video_codec_allowlist", ""),
         ("video_codec_allowlist", "AV1,unknown"),
         ("missing_medium", "1080:720"),

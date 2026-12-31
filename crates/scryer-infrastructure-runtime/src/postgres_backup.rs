@@ -334,17 +334,25 @@ async fn restore_bundle_parts_into_postgres_pool(
                 })?;
         }
 
-        // Check the bundle's row counts before adding the system definition to pre-0015 bundles.
+        // Add system definitions missing from older bundles after checking row counts.
         if row_counts.contains_key("ps_file_tag_definitions") {
-            sqlx::raw_sql(
-                scryer_infrastructure_datastore::ps_migrations::EPISODE_SEGMENTS_TAG_MIGRATION
-                    .postgres,
-            )
-            .execute(&mut *tx)
-            .await
-            .map_err(|error| {
-                AppError::Repository(format!("failed to restore episode segments tag: {error}"))
-            })?;
+            use scryer_infrastructure_datastore::ps_migrations::{
+                EPISODE_SEGMENTS_TAG_MIGRATION, LEGACY_CONTAINER_TAG_MIGRATION,
+            };
+            for migration in [
+                EPISODE_SEGMENTS_TAG_MIGRATION,
+                LEGACY_CONTAINER_TAG_MIGRATION,
+            ] {
+                sqlx::raw_sql(migration.postgres)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|error| {
+                        AppError::Repository(format!(
+                            "failed to restore {}: {error}",
+                            migration.description
+                        ))
+                    })?;
+            }
         }
 
         if table_set.preserves("ps_file_tag_assignments") {

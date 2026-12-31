@@ -9667,6 +9667,12 @@ const sr: LocaleDictionary = {
     "Nema dostupne verzije u očekivanom srednjem opsegu rezolucije.",
   "fileTags.lowQuality": "Nizak kvalitet",
   "fileTags.lowQualityDetail": "Kvalitet ove datoteke je ispod očekivanog.",
+  "fileTags.legacyContainer": "Zastareli format",
+  "fileTags.legacyContainerDetail":
+    "Potraži bolju verziju u formatu MKV ili MP4",
+  "fileTags.allowedContainers": "Dozvoljeni kontejneri",
+  "fileTags.legacyContainerRuleDescription":
+    "Označi datoteke čiji kontejner otkriven analizom nije na listi dozvoljenih.",
   "fileTags.nonstandardCodec": "Nestandardni kodek",
   "fileTags.nonstandardCodecDetail":
     "Ova datoteka koristi kodek izvan očekivanog skupa.",

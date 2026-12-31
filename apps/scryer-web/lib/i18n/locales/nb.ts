@@ -9695,6 +9695,11 @@ const nb: LocaleDictionary = {
     "Ingen versjon er tilgjengelig i det forventede mellomområdet for oppløsning.",
   "fileTags.lowQuality": "Lav kvalitet",
   "fileTags.lowQualityDetail": "Denne filen har lavere kvalitet enn forventet.",
+  "fileTags.legacyContainer": "Eldre format",
+  "fileTags.legacyContainerDetail": "Finn en bedre versjon i MKV eller MP4",
+  "fileTags.allowedContainers": "Tillatte beholdere",
+  "fileTags.legacyContainerRuleDescription":
+    "Merk filer der analysen viser en beholder som ikke står på listen over tillatte beholdere.",
   "fileTags.nonstandardCodec": "Uvanlig kodek",
   "fileTags.nonstandardCodecDetail":
     "Denne filen bruker en kodek utenfor det forventede utvalget.",

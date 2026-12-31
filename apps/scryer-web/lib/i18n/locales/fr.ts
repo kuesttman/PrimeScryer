@@ -9803,6 +9803,12 @@ const fr: LocaleDictionary = {
   "fileTags.lowQuality": "Qualité faible",
   "fileTags.lowQualityDetail":
     "Ce fichier est en dessous du niveau de qualité attendu.",
+  "fileTags.legacyContainer": "Ancien format",
+  "fileTags.legacyContainerDetail":
+    "Rechercher une meilleure version en MKV ou MP4",
+  "fileTags.allowedContainers": "Conteneurs autorisés",
+  "fileTags.legacyContainerRuleDescription":
+    "Étiqueter les fichiers dont le conteneur détecté lors de l’analyse ne figure pas dans la liste des conteneurs autorisés.",
   "fileTags.nonstandardCodec": "Codec atypique",
   "fileTags.nonstandardCodecDetail":
     "Ce fichier utilise un codec en dehors de la liste attendue.",

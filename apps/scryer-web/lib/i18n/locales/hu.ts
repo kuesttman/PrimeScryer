@@ -9716,6 +9716,12 @@ const hu: LocaleDictionary = {
     "A várt közepes felbontási tartományban nincs elérhető verzió.",
   "fileTags.lowQuality": "Gyenge minőség",
   "fileTags.lowQualityDetail": "A fájl minősége a várt szint alatt van.",
+  "fileTags.legacyContainer": "Elavult formátum",
+  "fileTags.legacyContainerDetail":
+    "Jobb verzió keresése MKV vagy MP4 formátumban",
+  "fileTags.allowedContainers": "Engedélyezett konténerek",
+  "fileTags.legacyContainerRuleDescription":
+    "Azon fájlok címkézése, amelyeknél az elemzés az engedélyezett listán nem szereplő konténert észlelt.",
   "fileTags.nonstandardCodec": "Szokatlan kodek",
   "fileTags.nonstandardCodecDetail":
     "A fájl a várt készleten kívüli kodeket használ.",

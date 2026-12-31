@@ -95,6 +95,16 @@ pub const EPISODE_SEGMENTS_TAG_MIGRATION: PsMigration = PsMigration {
     ),
 };
 
+/// Seeds the legacy container tag, including after restoring a pre-0031 bundle.
+pub const LEGACY_CONTAINER_TAG_MIGRATION: PsMigration = PsMigration {
+    version: 31,
+    description: "legacy_container_tag",
+    sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0031_legacy_container_tag.sql"),
+    postgres: include_str!(
+        "../../../scryer/src/db/primescryer/postgres/0031_legacy_container_tag.sql"
+    ),
+};
+
 /// The migrations of this track, in version order. Append only.
 pub const PS_MIGRATIONS: &[PsMigration] = &[
     PsMigration {
@@ -370,6 +380,7 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0030_catalog_source_files.sql"
         ),
     },
+    LEGACY_CONTAINER_TAG_MIGRATION,
 ];
 
 /// One row of `ps_schema_migrations`.

@@ -122,16 +122,17 @@ async fn assert_equivalent(db: &StoreDatastore) {
         for reason in [
             None,
             Some(ImprovementReason::LowQuality),
+            Some(ImprovementReason::LegacyContainer),
             Some(ImprovementReason::MissingMedium),
             Some(ImprovementReason::CutConfirmed),
         ] {
             query.reason = reason;
-            let mut titles = Vec::<(String, bool, [i64; 3])>::new();
+            let mut titles = Vec::<(String, bool, [i64; REASONS.len()])>::new();
             let mut episodes = Vec::new();
             for row in &reference {
                 let id = row.text("title_id").unwrap();
                 if titles.last().is_none_or(|(title, ..)| title != &id) {
-                    titles.push((id.clone(), false, [0; 3]));
+                    titles.push((id.clone(), false, [0; REASONS.len()]));
                 }
                 let (_, matches, counts) = titles.last_mut().unwrap();
                 let episode = episode_snapshot(row);
@@ -189,6 +190,85 @@ async fn assert_equivalent(db: &StoreDatastore) {
     }
 }
 
+// The same pack covers e1 and e2. Only e1 initially has an equal-height
+// alternative. Neither a CAM nor a lower copy can replace the tagged movie.
+const LEGACY_FIXTURE: &str = "
+    UPDATE media_files SET scan_status = 'scanned', video_height = 720, container_format = 'avi',
+                           grabbed_release_title = NULL;
+    UPDATE media_files SET container_format = 'matroska,webm' WHERE id = 'medium';
+    UPDATE media_files SET container_format = 'mp4' WHERE id = 'cam';
+    UPDATE media_files SET container_format = 'mov', video_height = 480 WHERE id = 'stale-cam';
+    INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+    VALUES ('cut', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z'),
+           ('special', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z'),
+           ('retired', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z');
+    INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, threshold, assigned_at)
+    VALUES ('pack', 'system:legacy_container', 'rule', 'container_allowlist', 'MKV,MP4,M4V',
+            '2020-01-01T00:00:00.000Z');";
+
+const BETTER_COPIES: &str = "
+    UPDATE media_files SET video_height = 1080 WHERE id = 'stale-cam';
+    INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+    VALUES ('medium', 'e2', 'q0000000000000002');";
+
+// A rule can choose a stricter list than the default. The movie has a
+// manual tag and keeps the default even when the pack's rule changes.
+const MP4_ONLY: &str = "
+    UPDATE ps_file_tag_assignments SET threshold = 'MP4' WHERE rule_id = 'rule';";
+
+async fn assert_legacy(db: &StoreDatastore, movie: bool, expected_episodes: &[&str]) {
+    let filter = Filter {
+        facets: vec![MediaFacet::Movie, MediaFacet::Series],
+        ..Default::default()
+    };
+    let query = ImprovementQuery {
+        library_ids: &[MOVIES.into(), SERIES.into()],
+        filter: &filter,
+        medium_profiles: &[],
+        reason: Some(ImprovementReason::LegacyContainer),
+    };
+    let page = Window::new((), Paging::default()).unwrap();
+    for dense in [false, true] {
+        let titles = rows(db, statement(db, &query, Some(&page), true, dense)).await;
+        let mut expected = Vec::new();
+        if movie {
+            expected.push("film");
+        }
+        if !expected_episodes.is_empty() {
+            expected.push("show");
+        }
+        assert_eq!(
+            titles
+                .iter()
+                .map(|row| row.text("id").unwrap())
+                .collect::<Vec<_>>(),
+            expected
+        );
+        for row in &titles {
+            let count = if row.text("id").unwrap() == "film" {
+                1
+            } else {
+                expected_episodes.len() as i64
+            };
+            assert_eq!(row.i64("legacy_container").unwrap(), count);
+        }
+        let (sql, args) = statement(db, &query, None, false, dense);
+        assert_eq!(
+            read_total(db, &sql, &args).await.unwrap() as usize,
+            titles.len()
+        );
+    }
+    let detail = Window::new((), Paging::default()).unwrap();
+    for reasons in [false, true] {
+        let episodes = rows(db, episode_statement(db, &query, "show", &detail, reasons)).await;
+        assert_eq!(episodes.len(), expected_episodes.len());
+        for (episode, &expected) in episodes.iter().zip(expected_episodes) {
+            assert_eq!(episode.text("episode_id").unwrap(), expected);
+            assert!(episode.bool("legacy_container").unwrap());
+        }
+    }
+}
+
 #[tokio::test]
 async fn missing_inventory_improvements_sqlite_equivalence() {
     let services = SqliteServices::new(":memory:").await.unwrap();
@@ -212,6 +292,21 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
             .unwrap();
         assert_equivalent(&services.datastore()).await;
     }
+    sqlx::raw_sql(LEGACY_FIXTURE)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    assert_legacy(&services.datastore(), true, &["e2"]).await;
+    sqlx::raw_sql(BETTER_COPIES)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    assert_legacy(&services.datastore(), false, &[]).await;
+    sqlx::raw_sql(MP4_ONLY)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    assert_legacy(&services.datastore(), false, &["e1", "e2"]).await;
 }
 
 #[tokio::test]
@@ -244,7 +339,14 @@ async fn missing_inventory_improvements_postgres_equivalence() {
         .await
         .unwrap();
     sqlx::raw_sql(FIXTURE).execute(&pool).await.unwrap();
-    assert_equivalent(&StoreDatastore::Postgres { pool: pool.clone() }).await;
+    let db = StoreDatastore::Postgres { pool: pool.clone() };
+    assert_equivalent(&db).await;
+    sqlx::raw_sql(LEGACY_FIXTURE).execute(&pool).await.unwrap();
+    assert_legacy(&db, true, &["e2"]).await;
+    sqlx::raw_sql(BETTER_COPIES).execute(&pool).await.unwrap();
+    assert_legacy(&db, false, &[]).await;
+    sqlx::raw_sql(MP4_ONLY).execute(&pool).await.unwrap();
+    assert_legacy(&db, false, &["e1", "e2"]).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"

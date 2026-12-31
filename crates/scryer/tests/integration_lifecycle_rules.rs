@@ -1091,6 +1091,61 @@ async fn lifecycle_file_tag_and_unmonitor_execute_in_the_same_fire() {
 }
 
 #[tokio::test]
+async fn lifecycle_legacy_container_lists_the_analyzed_file_until_an_upgrade_is_present() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "legacy-film", "Synthetic Movie", true).await;
+    // The fixture path ends in .mkv even though the analyzer found AVI.
+    seed_low_file(&ctx, "legacy-film", "legacy-file").await;
+    sqlx::query("UPDATE media_files SET container_format = 'avi' WHERE id = 'legacy-file'")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+    let source = r#"mark_file_tags contains {
+        "file_id": file.id, "tag_code": "LEGACY_CONTAINER",
+        "measure": "container_allowlist", "threshold": "MKV,MP4,M4V",
+    } if { input.subject.facet == "movie"; some file in input.facts.files }"#;
+    let created = create_rule(&ctx, "Legacy format", source).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let marks = rule_file_tags(&ctx, id).await;
+    assert_eq!(
+        marks,
+        [(
+            "legacy-file".to_owned(),
+            "system:legacy_container".to_owned()
+        )]
+    );
+
+    let query = "{ missingLibraryImprovements(reason: LEGACY_CONTAINER) {
+        items { id reasons { reason } }
+    }}";
+    let before = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&before);
+    assert_eq!(
+        before["data"]["missingLibraryImprovements"]["items"],
+        json!([{"id":"legacy-film","reasons":[{"reason":"LEGACY_CONTAINER"}]}])
+    );
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, role,
+                                  scan_status, video_height, container_format)
+         VALUES ('alternative', 'legacy-film', '/synthetic/copy.mp4', 2, '2026-01-01T00:00:00Z',
+                 'additional', 'scanned', 720, 'mov')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let after = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&after);
+    assert_eq!(
+        after["data"]["missingLibraryImprovements"]["items"],
+        json!([])
+    );
+    assert_eq!(rule_file_tags(&ctx, id).await, marks);
+}
+
+#[tokio::test]
 async fn lifecycle_file_tag_without_published_analysis_holds_then_clears() {
     let ctx = TestContext::new().await;
     seed_title(&ctx, "analysis-title", "Synthetic Movie", true).await;

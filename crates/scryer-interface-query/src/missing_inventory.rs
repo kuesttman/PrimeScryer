@@ -310,6 +310,8 @@ fn payload<T, U: From<T>>(page: Page<T>) -> (Vec<U>, MissingLibraryPageInfo) {
 enum MissingLibraryImprovementReason {
     /// An ordinary live copy has the low-quality tag.
     LowQuality,
+    /// An ordinary tagged copy lacks an allowed container alternative of equal or greater height.
+    LegacyContainer,
     /// The chosen medium profile lacks a valid copy, or the file tag applies.
     MissingMedium,
     /// The operator confirmed a live movie copy is cut.
@@ -320,6 +322,7 @@ impl From<MissingLibraryImprovementReason> for ImprovementReason {
     fn from(reason: MissingLibraryImprovementReason) -> Self {
         match reason {
             MissingLibraryImprovementReason::LowQuality => Self::LowQuality,
+            MissingLibraryImprovementReason::LegacyContainer => Self::LegacyContainer,
             MissingLibraryImprovementReason::MissingMedium => Self::MissingMedium,
             MissingLibraryImprovementReason::CutConfirmed => Self::CutConfirmed,
         }
@@ -330,6 +333,7 @@ impl From<ImprovementReason> for MissingLibraryImprovementReason {
     fn from(reason: ImprovementReason) -> Self {
         match reason {
             ImprovementReason::LowQuality => Self::LowQuality,
+            ImprovementReason::LegacyContainer => Self::LegacyContainer,
             ImprovementReason::MissingMedium => Self::MissingMedium,
             ImprovementReason::CutConfirmed => Self::CutConfirmed,
         }

@@ -6504,6 +6504,12 @@ const cs: LocaleDictionary = {
     "V očekávaném středním rozsahu rozlišení není žádná verze.",
   "fileTags.lowQuality": "Nízká kvalita",
   "fileTags.lowQualityDetail": "Tento soubor nedosahuje očekávané kvality.",
+  "fileTags.legacyContainer": "Zastaralý formát",
+  "fileTags.legacyContainerDetail":
+    "Vyhledat lepší verzi ve formátu MKV nebo MP4",
+  "fileTags.allowedContainers": "Povolené kontejnery",
+  "fileTags.legacyContainerRuleDescription":
+    "Označit soubory, u kterých analýza zjistila kontejner mimo seznam povolených.",
   "fileTags.nonstandardCodec": "Nestandardní kodek",
   "fileTags.nonstandardCodecDetail":
     "Tento soubor používá kodek mimo očekávanou sadu.",

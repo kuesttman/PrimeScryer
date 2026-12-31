@@ -420,6 +420,7 @@ pub enum FileTagThreshold {
     VideoBitrateKbps(i32),
     VideoCodec(VideoCodec),
     VideoCodecAllowlist(Vec<VideoCodec>),
+    ContainerAllowlist(Vec<String>),
     MissingMedium(MediumVersionRange),
 }
 
@@ -486,6 +487,22 @@ impl FileTagThreshold {
                     codecs.push(codec);
                 }
                 Some(Self::VideoCodecAllowlist(codecs))
+            }
+            "container_allowlist" => {
+                let mut containers = Vec::new();
+                for value in threshold.split(',') {
+                    let code = value.trim().to_ascii_uppercase();
+                    if code.is_empty()
+                        || code.len() > 32
+                        || !code.bytes().all(|c| c.is_ascii_alphanumeric())
+                        || containers.len() >= 32
+                        || containers.contains(&code)
+                    {
+                        return None;
+                    }
+                    containers.push(code);
+                }
+                Some(Self::ContainerAllowlist(containers))
             }
             "missing_medium" => MediumVersionRange::parse(threshold).map(Self::MissingMedium),
             _ => None,

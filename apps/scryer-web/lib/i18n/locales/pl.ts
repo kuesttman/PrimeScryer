@@ -9773,6 +9773,12 @@ const pl: LocaleDictionary = {
     "Nie ma wersji w oczekiwanym średnim zakresie rozdzielczości.",
   "fileTags.lowQuality": "Niska jakość",
   "fileTags.lowQualityDetail": "Jakość tego pliku jest niższa od oczekiwanej.",
+  "fileTags.legacyContainer": "Przestarzały format",
+  "fileTags.legacyContainerDetail":
+    "Wyszukaj lepszą wersję w formacie MKV lub MP4",
+  "fileTags.allowedContainers": "Dozwolone kontenery",
+  "fileTags.legacyContainerRuleDescription":
+    "Oznacz pliki, których kontenera wykrytego podczas analizy nie ma na liście dozwolonych.",
   "fileTags.nonstandardCodec": "Nietypowy kodek",
   "fileTags.nonstandardCodecDetail":
     "Ten plik używa kodeka spoza oczekiwanego zestawu.",

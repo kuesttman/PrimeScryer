@@ -56,6 +56,7 @@ const GAP_OPTIONS = {
 } as const;
 const REASON_LABELS = {
   LOW_QUALITY: "fileTags.lowQuality",
+  LEGACY_CONTAINER: "fileTags.legacyContainerDetail",
   MISSING_MEDIUM: "fileTags.missingMedium",
   CUT_CONFIRMED: "missingInventory.cutConfirmed",
 } as const;
@@ -211,7 +212,7 @@ type ImprovementEpisode = {
 
 function ImprovementBadge({ reason }: { reason: ImprovementReason }) {
   const t = useTranslate();
-  return reason === "CUT_CONFIRMED" ? (
+  return reason === "CUT_CONFIRMED" || reason === "LEGACY_CONTAINER" ? (
     <IconBadge
       icon={TriangleAlert}
       tone="warning"

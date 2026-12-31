@@ -9649,6 +9649,11 @@ const fi: LocaleDictionary = {
     "Odotetulla keskitasoisella tarkkuusalueella ei ole saatavilla versiota.",
   "fileTags.lowQuality": "Heikko laatu",
   "fileTags.lowQualityDetail": "Tämän tiedoston laatu alittaa odotetun tason.",
+  "fileTags.legacyContainer": "Vanha tiedostomuoto",
+  "fileTags.legacyContainerDetail": "Etsi parempi versio MKV- tai MP4-muodossa",
+  "fileTags.allowedContainers": "Sallitut säiliömuodot",
+  "fileTags.legacyContainerRuleDescription":
+    "Merkitse tiedostot, joiden analyysissä havaittu säiliömuoto ei ole sallittujen luettelossa.",
   "fileTags.nonstandardCodec": "Poikkeava koodekki",
   "fileTags.nonstandardCodecDetail":
     "Tiedosto käyttää koodekkia, joka ei kuulu odotettuun joukkoon.",

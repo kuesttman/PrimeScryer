@@ -9410,6 +9410,11 @@ const ko: LocaleDictionary = {
     "예상한 중간 해상도 범위에 해당하는 버전이 없습니다.",
   "fileTags.lowQuality": "낮은 품질",
   "fileTags.lowQualityDetail": "이 파일의 품질이 예상 수준보다 낮습니다.",
+  "fileTags.legacyContainer": "이전 형식",
+  "fileTags.legacyContainerDetail": "MKV 또는 MP4 형식의 더 나은 버전 찾기",
+  "fileTags.allowedContainers": "허용된 컨테이너",
+  "fileTags.legacyContainerRuleDescription":
+    "분석에서 감지된 컨테이너가 허용 목록에 없는 파일에 태그를 지정합니다.",
   "fileTags.nonstandardCodec": "비표준 코덱",
   "fileTags.nonstandardCodecDetail":
     "이 파일은 예상 범위를 벗어난 코덱을 사용합니다.",
