@@ -8585,6 +8585,11 @@ const zh_CN: LocaleDictionary = {
   "fileTags.missingMediumDetail": "预期的中等分辨率范围内没有可用版本。",
   "fileTags.lowQuality": "低画质",
   "fileTags.lowQualityDetail": "此文件的画质低于预期。",
+  "fileTags.legacyContainer": "旧格式",
+  "fileTags.legacyContainerDetail": "查找更好的 MKV、MP4、M4V 或 WebM 版本",
+  "fileTags.allowedContainers": "允许的封装格式",
+  "fileTags.legacyContainerRuleDescription":
+    "为分析检测出的封装格式不在允许列表中的文件添加标签。",
   "fileTags.nonstandardCodec": "非常规编码",
   "fileTags.nonstandardCodecDetail": "此文件使用的编码不在预期范围内。",
   "fileTags.subtitledOnly": "仅字幕版",

@@ -255,6 +255,7 @@ pub struct TitleQuery<'a> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 pub enum ImprovementReason {
     LowQuality,
+    LegacyContainer,
     MissingMedium,
     CutConfirmed,
 }

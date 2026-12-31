@@ -68,6 +68,10 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
     kind: "NONSTANDARD_CODEC",
     codecs: ["H.264", "H.265", "AV1"],
   }),
+  fileTagTemplate("legacy-container", "fileTags.legacyContainer", {
+    kind: "LEGACY_CONTAINER",
+    containers: ["MKV", "MP4", "M4V", "WEBM"],
+  }),
   fileTagTemplate("missing-medium", "fileTags.missingMedium", {
     kind: "MISSING_MEDIUM",
     minResolution: "1080",

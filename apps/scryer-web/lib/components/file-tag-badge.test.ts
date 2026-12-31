@@ -45,6 +45,20 @@ test("file tag chips group assignments, preserve custom names and announce read-
         readOnly: false,
       },
     };
+    const legacy = render([
+      {
+        definition: {
+          id: "system:legacy_container",
+          code: "LEGACY_CONTAINER",
+          name: null,
+          color: "yellow",
+          symbol: "warning",
+          readOnly: false,
+        },
+      },
+    ]);
+    assert.match(legacy, />Legacy format</);
+    assert.match(legacy, /data-slot="tooltip-trigger"/);
     const segments: FileTagAssignment = {
       definition: {
         id: "system:episode_segments",

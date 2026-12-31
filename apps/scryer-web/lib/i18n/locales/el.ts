@@ -9888,6 +9888,12 @@ const el: LocaleDictionary = {
   "fileTags.lowQuality": "Χαμηλή ποιότητα",
   "fileTags.lowQualityDetail":
     "Η ποιότητα αυτού του αρχείου είναι χαμηλότερη από την αναμενόμενη.",
+  "fileTags.legacyContainer": "Παλιότερη μορφή",
+  "fileTags.legacyContainerDetail":
+    "Αναζήτηση καλύτερης έκδοσης σε MKV, MP4, M4V ή WebM",
+  "fileTags.allowedContainers": "Επιτρεπόμενοι περιέκτες",
+  "fileTags.legacyContainerRuleDescription":
+    "Προσθήκη ετικέτας σε αρχεία όταν η ανάλυση εντοπίζει περιέκτη εκτός της λίστας επιτρεπόμενων περιεκτών.",
   "fileTags.nonstandardCodec": "Μη τυπικός κωδικοποιητής",
   "fileTags.nonstandardCodecDetail":
     "Το αρχείο χρησιμοποιεί κωδικοποιητή εκτός του αναμενόμενου συνόλου.",

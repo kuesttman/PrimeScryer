@@ -9647,6 +9647,12 @@ const nl: LocaleDictionary = {
   "fileTags.lowQuality": "Lage kwaliteit",
   "fileTags.lowQualityDetail":
     "Dit bestand heeft een lagere kwaliteit dan verwacht.",
+  "fileTags.legacyContainer": "Verouderd formaat",
+  "fileTags.legacyContainerDetail":
+    "Zoek een betere versie in MKV, MP4, M4V of WebM",
+  "fileTags.allowedContainers": "Toegestane containers",
+  "fileTags.legacyContainerRuleDescription":
+    "Label bestanden als de bij de analyse gevonden container niet op de lijst met toegestane containers staat.",
   "fileTags.nonstandardCodec": "Afwijkende codec",
   "fileTags.nonstandardCodecDetail":
     "Dit bestand gebruikt een codec die buiten de verwachte selectie valt.",

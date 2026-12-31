@@ -1,6 +1,18 @@
 import { VIDEO_CODEC_CHOICES } from "../constants/quality-profiles.ts";
 
+export const FILE_TAG_CONTAINER_CHOICES = [
+  "MKV",
+  "MP4",
+  "M4V",
+  "AVI",
+  "WEBM",
+  "MPEGTS",
+  "MPEG",
+  "FLV",
+];
+
 export type FileTagTemplateParameters =
+  | { kind: "LEGACY_CONTAINER"; containers: readonly string[] }
   | { kind: "LOW_QUALITY"; minResolution: string; minMbps: string }
   | { kind: "NONSTANDARD_CODEC"; codecs: readonly string[] }
   | {
@@ -44,6 +56,17 @@ function bitrate(value: string) {
 type FileTagCheck = { measure: string; threshold: string };
 
 function fileTagChecks(parameters: FileTagTemplateParameters): FileTagCheck[] {
+  if (parameters.kind === "LEGACY_CONTAINER") {
+    const containers = [...new Set(parameters.containers)];
+    if (
+      !containers.length ||
+      !containers.every((code) => FILE_TAG_CONTAINER_CHOICES.includes(code))
+    )
+      return [];
+    return [
+      { measure: "container_allowlist", threshold: containers.join(",") },
+    ];
+  }
   if (parameters.kind === "NONSTANDARD_CODEC") {
     const codecs = [...new Set(parameters.codecs)];
     if (
@@ -137,6 +160,12 @@ export function fileTagTemplateFromSource(
         kind: "LOW_QUALITY",
         minResolution: checks.get("video_resolution") ?? "",
         minMbps: mbps(checks.get("video_bitrate_kbps")),
+      };
+      break;
+    case "LEGACY_CONTAINER":
+      parameters = {
+        kind: "LEGACY_CONTAINER",
+        containers: checks.get("container_allowlist")?.split(",") ?? [],
       };
       break;
     case "NONSTANDARD_CODEC":

@@ -9773,6 +9773,12 @@ const es: LocaleDictionary = {
     "No hay ninguna versión en el intervalo intermedio de resolución esperado.",
   "fileTags.lowQuality": "Baja calidad",
   "fileTags.lowQualityDetail": "Este archivo no alcanza la calidad esperada.",
+  "fileTags.legacyContainer": "Formato antiguo",
+  "fileTags.legacyContainerDetail":
+    "Buscar una versión mejor en MKV, MP4, M4V o WebM",
+  "fileTags.allowedContainers": "Contenedores permitidos",
+  "fileTags.legacyContainerRuleDescription":
+    "Etiquetar los archivos cuyo contenedor detectado en el análisis no figure en la lista de permitidos.",
   "fileTags.nonstandardCodec": "Códec atípico",
   "fileTags.nonstandardCodecDetail":
     "Este archivo usa un códec fuera del conjunto esperado.",

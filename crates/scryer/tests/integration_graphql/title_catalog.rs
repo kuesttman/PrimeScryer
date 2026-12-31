@@ -6648,7 +6648,23 @@ async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
     .await;
     assert_no_errors(&vocabulary);
     let definitions = vocabulary["data"]["fileTagDefinitions"].as_array().unwrap();
-    assert_eq!(definitions.len(), 6);
+    let mut codes: Vec<_> = definitions
+        .iter()
+        .map(|definition| definition["code"].as_str().unwrap())
+        .collect();
+    codes.sort_unstable();
+    assert_eq!(
+        codes,
+        [
+            "EPISODE_SEGMENTS",
+            "LEGACY_CONTAINER",
+            "LOW_QUALITY",
+            "MISSING_MEDIUM",
+            "NONSTANDARD_CODEC",
+            "SUBTITLED_ONLY",
+            "UNKNOWN_LANGUAGE",
+        ]
+    );
     assert!(definitions.iter().all(|definition| {
         definition["system"] == true
             && definition["readOnly"] == (definition["code"] == "EPISODE_SEGMENTS")

@@ -18,7 +18,7 @@ const templateActionHeads = (source: string) =>
   templateRuleOutputs(source, DESCRIPTORS);
 
 test("the gallery ships every starter template exactly once", () => {
-  assert.equal(LIFECYCLE_RULE_TEMPLATES.length, 24);
+  assert.equal(LIFECYCLE_RULE_TEMPLATES.length, 25);
 
   const ids = LIFECYCLE_RULE_TEMPLATES.map((template) => template.id);
   assert.deepEqual([...new Set(ids)], ids);
@@ -124,6 +124,7 @@ test("each template keeps the action it was written for", () => {
   assert.deepEqual(headsById, {
     "low-quality": ["MARK_FILE_TAGS", "MARK_FILE_TAGS_EPISODE"],
     "nonstandard-codec": ["MARK_FILE_TAGS", "MARK_FILE_TAGS_EPISODE"],
+    "legacy-container": ["MARK_FILE_TAGS", "MARK_FILE_TAGS_EPISODE"],
     "missing-medium": ["MARK_FILE_TAGS", "MARK_FILE_TAGS_EPISODE"],
     "dead-wanted-entries": ["UNMONITOR"],
     "library-aging": ["DELETE_TITLE"],

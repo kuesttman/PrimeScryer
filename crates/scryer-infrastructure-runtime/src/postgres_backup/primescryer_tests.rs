@@ -742,10 +742,13 @@ async fn postgres_restore_from_before_episode_segments_tag_seeds_definition() {
     };
     let pool = scratch.pool();
     for custom in [false, true] {
-        sqlx::query("DELETE FROM ps_file_tag_definitions WHERE id = 'system:episode_segments'")
-            .execute(pool)
-            .await
-            .unwrap();
+        sqlx::query(
+            "DELETE FROM ps_file_tag_definitions
+             WHERE id IN ('system:episode_segments', 'system:legacy_container')",
+        )
+        .execute(pool)
+        .await
+        .unwrap();
         if custom {
             sqlx::raw_sql(sqlite_side::CUSTOM_SEGMENTS_TAG_ROWS)
                 .execute(pool)
@@ -771,6 +774,13 @@ async fn postgres_restore_from_before_episode_segments_tag_seeds_definition() {
         .await
         .unwrap();
         assert_eq!(id, "system:episode_segments");
+        let legacy: String = sqlx::query_scalar(
+            "SELECT id FROM ps_file_tag_definitions WHERE code = 'LEGACY_CONTAINER'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        assert_eq!(legacy, "system:legacy_container");
         if custom {
             let (id, name): (String, String) = sqlx::query_as(
                 "SELECT id, name FROM ps_file_tag_definitions WHERE code = 'EPISODE_SEGMENTS_TAG_A'",

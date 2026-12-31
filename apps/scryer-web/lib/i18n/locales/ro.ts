@@ -9859,6 +9859,12 @@ const ro: LocaleDictionary = {
   "fileTags.lowQuality": "Calitate scăzută",
   "fileTags.lowQualityDetail":
     "Calitatea acestui fișier este sub nivelul așteptat.",
+  "fileTags.legacyContainer": "Format vechi",
+  "fileTags.legacyContainerDetail":
+    "Caută o versiune mai bună în format MKV, MP4, M4V sau WebM",
+  "fileTags.allowedContainers": "Containere permise",
+  "fileTags.legacyContainerRuleDescription":
+    "Etichetează fișierele al căror container detectat la analiză nu se află pe lista celor permise.",
   "fileTags.nonstandardCodec": "Codec atipic",
   "fileTags.nonstandardCodecDetail":
     "Acest fișier folosește un codec din afara listei așteptate.",

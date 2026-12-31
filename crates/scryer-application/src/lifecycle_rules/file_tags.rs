@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
+use scryer_media_types::ProbeStatus;
 use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
 use scryer_rules::lifecycle_actions::{
     FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck, MediumVersionRange,
@@ -375,6 +376,19 @@ fn evidence(
                 .collect::<Vec<_>>()
                 .join(","),
         ),
+        FileTagThreshold::ContainerAllowlist(containers) => (
+            "container_allowlist",
+            file.container_format
+                .as_deref()
+                // An unsupported probe can publish the suffix without recognizing the content.
+                .filter(|_| file.analysis_details.report.status != ProbeStatus::Unsupported)
+                .and_then(scryer_domain::file_tags::analyzed_container)
+                .map(|value| {
+                    let outside = !containers.contains(&value);
+                    (value, outside)
+                }),
+            containers.join(","),
+        ),
         FileTagThreshold::MissingMedium(_) => unreachable!("requires a subject inventory"),
     };
     let (measured_value, status) = match measured.filter(|_| file.has_published_local_analysis()) {
@@ -499,6 +513,68 @@ pub(super) fn merge_preview(
             });
         tag.status = tag.status.max(check.status);
         tag.evidence.insert(check.evidence);
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn container_checks_use_only_published_analysis() {
+    use FileTagPreviewStatus::{Clear, Indeterminate, Marked};
+
+    let threshold = FileTagThreshold::ContainerAllowlist(
+        scryer_domain::file_tags::DEFAULT_CONTAINER_ALLOWLIST
+            .split(',')
+            .map(str::to_owned)
+            .collect(),
+    );
+    let mut file = TitleMediaFile {
+        file_path: "/fixture/wrong.mkv".into(),
+        scan_status: "scanned".into(),
+        ..Default::default()
+    };
+    for (raw, expected, value) in [
+        ("matroska", Clear, Some("MKV")),
+        ("matroska,webm", Clear, Some("MKV")),
+        (" MKV ", Clear, Some("MKV")),
+        ("mp4", Clear, Some("MP4")),
+        ("mov", Clear, Some("MP4")),
+        ("mov,mp4,m4a,3gp,3g2,mj2", Clear, Some("MP4")),
+        ("M4V", Clear, Some("M4V")),
+        ("webm", Clear, Some("WEBM")),
+        ("strm", Indeterminate, None),
+        (" ISO ", Indeterminate, None),
+        ("img", Indeterminate, None),
+        ("bin", Indeterminate, None),
+        ("nrg", Indeterminate, None),
+        ("m3u", Indeterminate, None),
+        ("asx", Indeterminate, None),
+        ("wpl", Indeterminate, None),
+        ("unknown", Indeterminate, None),
+        ("avi", Marked, Some("AVI")),
+        ("flv", Marked, Some("FLV")),
+        (" ", Indeterminate, None),
+    ] {
+        file.container_format = Some(raw.into());
+        let (proof, status) = evidence(&file, &threshold);
+        assert_eq!(status, expected, "{raw}");
+        assert_eq!(proof.measured_value.as_deref(), value);
+        assert_eq!(proof.threshold, "MKV,MP4,M4V,WEBM");
+    }
+    file.file_path = "/fixture/wrong.avi".into();
+    assert_eq!(evidence(&file, &threshold).1, Indeterminate);
+    file.container_format = Some("avi".into());
+    file.scan_status = "pending".into();
+    assert_eq!(evidence(&file, &threshold).1, Indeterminate);
+    file.analysis_details.revision = 1;
+    assert_eq!(evidence(&file, &threshold).1, Marked);
+    let allow_avi = FileTagThreshold::ContainerAllowlist(vec!["AVI".into()]);
+    assert_eq!(evidence(&file, &allow_avi).1, Clear);
+
+    file.analysis_details.report.status = ProbeStatus::Unsupported;
+    for check in [&threshold, &allow_avi] {
+        let (proof, status) = evidence(&file, check);
+        assert_eq!(status, Indeterminate);
+        assert_eq!(proof.measured_value, None);
     }
 }
 

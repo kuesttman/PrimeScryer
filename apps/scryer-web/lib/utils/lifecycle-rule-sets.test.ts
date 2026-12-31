@@ -125,10 +125,26 @@ const ACTION_FIELDS = ["action", "actionSequence", "actionSpec"];
 
 test("file tag templates generate checks for movies and episodes and reopen with their parameters", () => {
   const templates = LIFECYCLE_RULE_TEMPLATES.map((entry) => entry.name);
-  for (const code of ["LOW_QUALITY", "NONSTANDARD_CODEC", "MISSING_MEDIUM"]) {
+  for (const code of [
+    "LOW_QUALITY",
+    "NONSTANDARD_CODEC",
+    "LEGACY_CONTAINER",
+    "MISSING_MEDIUM",
+  ]) {
     assert.ok(templates.includes(code), `Missing template ${code}`);
   }
+  const legacy = LIFECYCLE_RULE_TEMPLATES.find(
+    (entry) => entry.name === "LEGACY_CONTAINER",
+  );
+  assert.deepEqual(legacy?.fileTagTemplate, {
+    kind: "LEGACY_CONTAINER",
+    containers: ["MKV", "MP4", "M4V", "WEBM"],
+  });
   const cases = [
+    [
+      { kind: "LEGACY_CONTAINER", containers: ["MKV", "MP4"] },
+      [["container_allowlist", "MKV,MP4"]],
+    ],
     [
       { kind: "LOW_QUALITY", minResolution: "720", minMbps: "2.499" },
       [
@@ -222,6 +238,15 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
     }).regoSource,
     "",
   );
+  for (const containers of [[], ["MKV", "invalid!"]]) {
+    assert.equal(
+      applyLifecycleFileTagTemplate(draft, {
+        kind: "LEGACY_CONTAINER",
+        containers,
+      }).regoSource,
+      "",
+    );
+  }
   for (const minResolution of ["800", "480"]) {
     assert.equal(
       applyLifecycleFileTagTemplate(draft, {

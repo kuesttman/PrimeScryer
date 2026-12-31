@@ -27180,6 +27180,10 @@ enum MissingLibraryImprovementReason {
 	"""
 	LOW_QUALITY
 	"""
+	An ordinary tagged copy lacks an allowed container alternative of equal or greater height.
+	"""
+	LEGACY_CONTAINER
+	"""
 	The chosen medium profile lacks a valid copy, or the file tag applies.
 	"""
 	MISSING_MEDIUM

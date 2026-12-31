@@ -5,6 +5,7 @@ import { SingleSelectField } from "@/components/ui/select";
 import { VIDEO_CODEC_CHOICES } from "@/lib/constants/quality-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  FILE_TAG_CONTAINER_CHOICES,
   FILE_TAG_RESOLUTION_CHOICES,
   LOW_QUALITY_RESOLUTION_CHOICES,
   type FileTagTemplateParameters,
@@ -18,29 +19,41 @@ export function LifecycleFileTagTemplateFields({
   onChange: (parameters: FileTagTemplateParameters) => void;
 }) {
   const t = useTranslate();
-  if (parameters.kind === "NONSTANDARD_CODEC") {
+  if (
+    parameters.kind === "NONSTANDARD_CODEC" ||
+    parameters.kind === "LEGACY_CONTAINER"
+  ) {
+    const codec = parameters.kind === "NONSTANDARD_CODEC";
+    const choices = codec
+      ? VIDEO_CODEC_CHOICES
+      : FILE_TAG_CONTAINER_CHOICES.map((value) => ({ value, label: value }));
+    const selected = codec ? parameters.codecs : parameters.containers;
     return (
       <fieldset className="space-y-2">
         <legend className="mb-2 font-medium">
-          {t("fileTags.allowedCodecs")}
+          {codec
+            ? t("fileTags.allowedCodecs")
+            : t("fileTags.allowedContainers")}
         </legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {VIDEO_CODEC_CHOICES.map(({ value: codec, label }) => (
+          {choices.map(({ value, label }) => (
             <CheckboxField
-              key={codec}
-              id={`lifecycle-file-tag-codec-${codec}`}
+              key={value}
+              id={`lifecycle-file-tag-${codec ? "codec" : "container"}-${value}`}
               size="compact"
               label={label}
-              checked={parameters.codecs.includes(codec)}
-              onCheckedChange={(checked) =>
-                onChange({
-                  ...parameters,
-                  codecs:
-                    checked === true
-                      ? [...parameters.codecs, codec]
-                      : parameters.codecs.filter((value) => value !== codec),
-                })
-              }
+              checked={selected.includes(value)}
+              onCheckedChange={(checked) => {
+                const next =
+                  checked === true
+                    ? [...selected, value]
+                    : selected.filter((entry) => entry !== value);
+                onChange(
+                  codec
+                    ? { ...parameters, codecs: next }
+                    : { ...parameters, containers: next },
+                );
+              }}
             />
           ))}
         </div>

@@ -55,6 +55,60 @@ const EDITORIAL: &str = "
     ANALYZE ps_missing_priorities;
     ANALYZE ps_missing_movie_file_reviews;";
 
+const LEGACY_TAGS: &str = "
+    INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+    SELECT id, CASE WHEN id = 'file-season-series-8000-1' THEN 'system:legacy_container'
+                    ELSE 'system:low_quality' END, '', '2020-01-01T00:00:00.000Z'
+    FROM media_files;
+    ANALYZE ps_file_tag_assignments;";
+
+// Few files keep a tag this page reads; the rest carry one it must not walk.
+const FEW_TAGS: &str = "
+    INSERT INTO ps_file_tag_definitions (id, code, name, color, symbol, created_by)
+    VALUES ('plan-other', 'PLAN_OTHER', 'Other', 'gray', 'tag', 'operator');
+    UPDATE ps_file_tag_assignments SET tag_id = 'plan-other'
+    WHERE file_id NOT LIKE 'file-season-series-80%';
+    ANALYZE ps_file_tag_assignments;";
+
+// One legacy tag is sparse. Without a reason filter all 32,000 tags qualify.
+async fn improvement_plans(
+    db: &StoreDatastore,
+    explain: &str,
+    many_tags: bool,
+) -> [Vec<SqlRow>; 2] {
+    use scryer_application::missing_inventory::{ImprovementQuery, ImprovementReason};
+
+    let mut query = ImprovementQuery {
+        library_ids: &["series_default_library".into()],
+        filter: &Filter {
+            facets: vec![MediaFacet::Series],
+            ..Default::default()
+        },
+        medium_profiles: &[],
+        reason: Some(ImprovementReason::LegacyContainer),
+    };
+    let mut page = Window::new((), Paging::default()).unwrap();
+    let (sql, args) = improvements::statement(db, &query, Some(&page), true, false);
+    let sparse = SqlRuntime::fetch_all(db.read_exec(), &format!("{explain} {sql}"), &args)
+        .await
+        .unwrap();
+
+    query.reason = None;
+    page.after = Some(TitleKey {
+        high_priority: false,
+        id: "series-4000".into(),
+        library_id: "series_default_library".into(),
+        sort_key: "series 4000".into(),
+        tie_key: "Series 4000".into(),
+        year: None,
+    });
+    let (sql, args) = improvements::statement(db, &query, Some(&page), true, many_tags);
+    let dense = SqlRuntime::fetch_all(db.read_exec(), &format!("{explain} {sql}"), &args)
+        .await
+        .unwrap();
+    [sparse, dense]
+}
+
 const ONE_PRIORITY: &str = "
     UPDATE titles SET catalog_sort_key = 'zzzz last title' WHERE id = 'series-8000';
     INSERT INTO ps_missing_priorities (scope_key, title_id, episode_id, updated_by, updated_at)
@@ -301,6 +355,47 @@ async fn missing_inventory_sqlite_query_plans() {
             .map(|row| row.text("detail").unwrap())
             .collect::<Vec<_>>()
     };
+    sqlx::raw_sql(LEGACY_TAGS)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    let [sparse, dense] =
+        improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN", true).await;
+    sqlx::raw_sql(FEW_TAGS)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    let [_, few] = improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN", false).await;
+    let legacy = details(&sparse);
+    for index in [
+        "ps_idx_file_tag_assignments_tag_file",
+        "idx_file_episode_map_episode",
+    ] {
+        assert!(
+            legacy
+                .iter()
+                .any(|line| line.starts_with("SEARCH ") && line.contains(index)),
+            "{legacy:?}"
+        );
+    }
+    let dense = details(&dense);
+    assert!(
+        dense.iter().any(|line| line.starts_with("SEARCH t ")
+            && line.contains("idx_titles_library_catalog_order_asc")),
+        "{dense:?}"
+    );
+    for plan in [legacy, dense, details(&few)] {
+        assert!(
+            !plan.iter().any(|line| {
+                line.starts_with("SCAN ")
+                    && matches!(
+                        line.split_whitespace().nth(1),
+                        Some("mf" | "better" | "other_link" | "link" | "tag" | "e")
+                    )
+            }),
+            "{plan:?}"
+        );
+    }
     let review_move = details(&review_move_plan(&services.datastore(), "EXPLAIN QUERY PLAN").await);
     assert!(
         review_move.iter().any(|line| {
@@ -457,6 +552,25 @@ async fn missing_inventory_postgres_query_plans() {
     ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
         .await
         .unwrap();
+    // A background vacuum would mark pages all-visible and change the plans
+    // under the assertions, depending on how long the fixture takes to load.
+    for table in [
+        "titles",
+        "collections",
+        "episodes",
+        "media_files",
+        "file_episode_map",
+        "ps_missing_priorities",
+        "ps_missing_movie_file_reviews",
+        "ps_file_tag_assignments",
+    ] {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE {table} SET (autovacuum_enabled = false)"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
     sqlx::raw_sql(CATALOG).execute(&pool).await.unwrap();
     sqlx::raw_sql(ONE_PRIORITY).execute(&pool).await.unwrap();
     let datastore = StoreDatastore::Postgres { pool: pool.clone() };
@@ -471,6 +585,16 @@ async fn missing_inventory_postgres_query_plans() {
     let exports = export_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     let editorial = editorial_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     let review_move = review_move_plan(&datastore, "EXPLAIN (FORMAT JSON)").await;
+    sqlx::raw_sql(LEGACY_TAGS).execute(&pool).await.unwrap();
+    let [legacy, dense] = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", true).await;
+    // Vacuumed tables, as in production, make a full index-only scan cheaper.
+    sqlx::query("VACUUM (ANALYZE) media_files, file_episode_map, ps_file_tag_assignments")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let vacuumed = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", true).await;
+    sqlx::raw_sql(FEW_TAGS).execute(&pool).await.unwrap();
+    let few = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", false).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"
@@ -479,6 +603,36 @@ async fn missing_inventory_postgres_query_plans() {
     .await
     .unwrap();
 
+    let legacy = postgres_plan(&legacy);
+    let dense = postgres_plan(&dense);
+    assert!(
+        postgres_nodes(&legacy)
+            .iter()
+            .any(|node| { node["Index Name"] == "ps_idx_file_tag_assignments_tag_file" }),
+        "{legacy}"
+    );
+    let others: Vec<_> = vacuumed
+        .iter()
+        .chain(&few)
+        .map(|rows| postgres_plan(rows))
+        .collect();
+    for plan in [&legacy, &dense].into_iter().chain(&others) {
+        assert_no_catalog_scan(plan);
+        for node in postgres_nodes(plan) {
+            assert!(
+                node["Node Type"] != "Seq Scan"
+                    || node["Relation Name"] != "ps_file_tag_assignments",
+                "{plan}"
+            );
+            // A full index-only scan of the episode map is also a catalog walk.
+            if node["Relation Name"] == "file_episode_map" {
+                assert!(
+                    node["Index Cond"].is_string() || node["Recheck Cond"].is_string(),
+                    "{plan}"
+                );
+            }
+        }
+    }
     let review_move = postgres_plan(&review_move);
     let review_nodes = postgres_nodes(&review_move);
     assert!(

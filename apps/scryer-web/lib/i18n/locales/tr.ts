@@ -9515,6 +9515,12 @@ const tr: LocaleDictionary = {
     "Beklenen orta çözünürlük aralığında bir sürüm yok.",
   "fileTags.lowQuality": "Düşük kalite",
   "fileTags.lowQualityDetail": "Bu dosyanın kalitesi beklenen düzeyin altında.",
+  "fileTags.legacyContainer": "Eski biçim",
+  "fileTags.legacyContainerDetail":
+    "MKV, MP4, M4V veya WebM biçiminde daha iyi bir sürüm ara",
+  "fileTags.allowedContainers": "İzin verilen kapsayıcılar",
+  "fileTags.legacyContainerRuleDescription":
+    "Analizde saptanan kapsayıcısı izin verilenler listesinde olmayan dosyaları etiketle.",
   "fileTags.nonstandardCodec": "Standart dışı kodek",
   "fileTags.nonstandardCodecDetail":
     "Bu dosya, beklenen kümenin dışında bir kodek kullanıyor.",

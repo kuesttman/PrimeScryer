@@ -12,6 +12,7 @@ use super::*;
 mod tests;
 
 const LOW_TAG: &str = "system:low_quality";
+const LEGACY_TAG: &str = "system:legacy_container";
 const MEDIUM_TAG: &str = "system:missing_medium";
 
 // Older catalog rows can carry the uncensored marker only in a release name
@@ -35,8 +36,9 @@ fn ordinary_edition() -> String {
 
 const TOTAL_LIMIT: i64 = 1_000;
 const TAG_PROBE_LIMIT: i64 = 1_024;
-const REASONS: [(ImprovementReason, &str); 3] = [
+const REASONS: [(ImprovementReason, &str); 4] = [
     (ImprovementReason::LowQuality, "low_quality"),
+    (ImprovementReason::LegacyContainer, "legacy_container"),
     (ImprovementReason::MissingMedium, "missing_medium"),
     (ImprovementReason::CutConfirmed, "cut_confirmed"),
 ];
@@ -47,7 +49,8 @@ fn enabled(filter: Option<ImprovementReason>, reason: ImprovementReason) -> bool
 
 fn reason_matches(reason: Option<ImprovementReason>) -> &'static str {
     match reason {
-        None => "low_quality OR missing_medium OR cut_confirmed",
+        None => "low_quality OR legacy_container OR missing_medium OR cut_confirmed",
+        Some(ImprovementReason::LegacyContainer) => "legacy_container",
         Some(ImprovementReason::LowQuality) => "low_quality",
         Some(ImprovementReason::MissingMedium) => "missing_medium",
         Some(ImprovementReason::CutConfirmed) => "cut_confirmed",
@@ -56,7 +59,10 @@ fn reason_matches(reason: Option<ImprovementReason>) -> &'static str {
 
 fn tags(reason: Option<ImprovementReason>) -> &'static str {
     match reason {
-        None => "tag_id IN ('system:low_quality', 'system:missing_medium')",
+        None => {
+            "tag_id IN ('system:low_quality', 'system:legacy_container', 'system:missing_medium')"
+        }
+        Some(ImprovementReason::LegacyContainer) => "tag_id = 'system:legacy_container'",
         Some(ImprovementReason::LowQuality) => "tag_id = 'system:low_quality'",
         Some(ImprovementReason::MissingMedium) => "tag_id = 'system:missing_medium'",
         Some(ImprovementReason::CutConfirmed) => "FALSE",
@@ -68,6 +74,68 @@ fn has_tag(tag: &str, inventory: &InventorySql) -> String {
     format!(
         "EXISTS (SELECT 1 FROM ps_file_tag_assignments tag
                  WHERE tag.file_id = mf.id AND tag.tag_id = '{tag}' {per_row})"
+    )
+}
+
+/// Each rule owns its allowlist. Manual tags use the template defaults.
+/// The movie probe starts at title_id, the episode probe at episode_id,
+/// so another episode of the same series cannot satisfy the comparison.
+fn legacy_match(datastore: &StoreDatastore, inventory: &InventorySql) -> String {
+    use scryer_domain::file_tags::{
+        CONTAINER_ALIASES, DEFAULT_CONTAINER_ALLOWLIST, INDETERMINATE_CONTAINERS,
+    };
+
+    let live = live_media_file_predicate_for(datastore, "better");
+    let per_row = inventory.per_row;
+    let position = match datastore {
+        StoreDatastore::Sqlite { .. } => "instr",
+        StoreDatastore::Postgres { .. } => "strpos",
+    };
+    let aliases = CONTAINER_ALIASES
+        .iter()
+        .map(|(alias, code)| format!("WHEN '{alias}' THEN '{code}'"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let ignored = INDETERMINATE_CONTAINERS
+        .iter()
+        .map(|code| format!("'{code}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let name = "UPPER(TRIM(better.container_format))";
+    let allowed = format!(
+        "{position}(',' || CASE WHEN tag.measure = 'container_allowlist'
+                   THEN tag.threshold ELSE '{DEFAULT_CONTAINER_ALLOWLIST}' END || ',',
+                   ',' || CASE {name} {aliases} ELSE {name} END || ',') > 0"
+    );
+    // Without the old copy's height we cannot establish an upgrade. Keep the reason.
+    // An unreadable import has a container and height taken from its name, but no codec.
+    let alternative = format!(
+        "better.id <> mf.id AND better.title_id = t.id AND {live}
+         AND (better.scan_status = 'scanned' OR better.analysis_revision > 0)
+         AND better.video_codec IS NOT NULL AND {name} NOT IN ({ignored})
+         AND mf.video_height > 0 AND better.video_height >= mf.video_height AND {allowed}"
+    );
+    format!(
+        "EXISTS (
+             SELECT 1 FROM ps_file_tag_assignments tag
+             WHERE tag.file_id = mf.id AND tag.tag_id = '{LEGACY_TAG}'
+               AND COALESCE(UPPER(TRIM(mf.container_format)), '') NOT IN ({ignored})
+               AND ({ordinary}) AND NOT EXISTS (
+                   SELECT 1 FROM media_files better
+                   WHERE t.facet = 'movie' AND {alternative}
+                     AND NOT EXISTS (
+                         SELECT 1 FROM ps_missing_movie_file_reviews rejected
+                         WHERE rejected.title_id = t.id AND rejected.file_id = better.id
+                           AND rejected.size_bytes = better.size_bytes
+                           AND rejected.reason IN ('CAM_REJECTED', 'CUT_CONFIRMED') {per_row})
+                   UNION ALL
+                   SELECT 1 FROM file_episode_map other_link CROSS JOIN media_files better
+                   WHERE other_link.episode_id = link.episode_id
+                     AND better.id = other_link.file_id AND {alternative}
+                   {per_row}
+               ) {per_row}
+         )",
+        ordinary = ordinary_edition()
     )
 }
 
@@ -97,8 +165,15 @@ fn medium_cte(
 
 const COVERAGE: &str =
     "LEFT JOIN file_episode_map link ON t.facet <> 'movie' AND link.file_id = mf.id";
-const ITEM: &str = "(t.facet = 'movie' OR EXISTS (
-    SELECT 1 FROM episodes e WHERE e.id = link.episode_id AND e.title_id = t.id))";
+
+fn covered_item(inventory: &InventorySql) -> String {
+    let per_row = inventory.per_row;
+    format!(
+        "(t.facet = 'movie' OR EXISTS (
+             SELECT 1 FROM episodes e WHERE e.id = link.episode_id AND e.title_id = t.id {per_row}))"
+    )
+}
+
 const REVIEW: &str = "LEFT JOIN ps_missing_movie_file_reviews r
     ON t.facet = 'movie' AND r.title_id = mf.title_id AND r.file_id = mf.id
        AND r.size_bytes = mf.size_bytes";
@@ -112,6 +187,7 @@ const TITLE_COLUMNS: &str = "t.id, t.library_id, t.catalog_sort_key, t.catalog_n
 fn medium_match(inventory: &InventorySql) -> String {
     let live = &inventory.live_media_file;
     let per_row = inventory.per_row;
+    let item = covered_item(inventory);
     // Group only files owned by this title. OFFSET keeps the ordered title
     // walk from becoming a join over the whole file catalog on PostgreSQL.
     format!(
@@ -121,7 +197,7 @@ fn medium_match(inventory: &InventorySql) -> String {
              SELECT 1 FROM media_files mf {COVERAGE} {REVIEW}
              WHERE mf.title_id = t.id AND {live} AND {NOT_CAM}
              GROUP BY link.episode_id
-             HAVING MAX(CASE WHEN {VALID_MEDIUM} THEN 1 ELSE 0 END) = 0 AND {ITEM}
+             HAVING MAX(CASE WHEN {VALID_MEDIUM} THEN 1 ELSE 0 END) = 0 AND {item}
          ) {per_row})"
     )
 }
@@ -129,7 +205,12 @@ fn medium_match(inventory: &InventorySql) -> String {
 /// Titles reached from the tagged files themselves. Reading only those files
 /// keeps a few tags from costing a walk over every file of their titles. The
 /// OFFSET stops PostgreSQL from starting at the titles after a page cursor.
-fn tagged_titles(inventory: &InventorySql, query: &ImprovementQuery<'_>, medium: bool) -> String {
+fn tagged_titles(
+    inventory: &InventorySql,
+    query: &ImprovementQuery<'_>,
+    medium: bool,
+    legacy: &str,
+) -> String {
     let mut tagged = Vec::new();
     if enabled(query.reason, ImprovementReason::LowQuality) {
         tagged.push(format!(
@@ -141,18 +222,26 @@ fn tagged_titles(inventory: &InventorySql, query: &ImprovementQuery<'_>, medium:
         let fallback = medium_fallback(medium);
         tagged.push(format!("({fallback}mf.tag_id = '{MEDIUM_TAG}')"));
     }
+    if enabled(query.reason, ImprovementReason::LegacyContainer) {
+        tagged.push(format!("(mf.tag_id = '{LEGACY_TAG}' AND {legacy})"));
+    }
     let tagged = tagged.join(" OR ");
     let filter = tags(query.reason);
     let live = &inventory.live_media_file;
     let per_row = inventory.per_row;
-    let covers = covers_item(inventory);
+    let (coverage, covers) = tag_coverage(inventory, query.reason);
+    let legacy_columns = if enabled(query.reason, ImprovementReason::LegacyContainer) {
+        ", mf.video_height, mf.container_format"
+    } else {
+        ""
+    };
     format!(
         "SELECT t.id AS title_id FROM (
              SELECT tag.tag_id, mf.id, mf.title_id, mf.size_bytes, mf.edition,
-                    mf.grabbed_release_title, mf.scene_name, mf.original_file_path, mf.file_path
+                    mf.grabbed_release_title, mf.scene_name, mf.original_file_path, mf.file_path{legacy_columns}
              FROM ps_file_tag_assignments tag CROSS JOIN media_files mf
              WHERE tag.{filter} AND mf.id = tag.file_id {per_row}
-         ) mf CROSS JOIN scoped t {REVIEW}
+         ) mf CROSS JOIN scoped t {coverage} {REVIEW}
          WHERE t.id = mf.title_id AND {live} AND {NOT_CAM} AND ({tagged}) AND {covers}"
     )
 }
@@ -166,17 +255,32 @@ fn medium_fallback(medium: bool) -> &'static str {
     }
 }
 
-fn covers_item(inventory: &InventorySql) -> String {
+// A pack can lack a better copy on just one of the episodes it covers.
+fn tag_coverage(
+    inventory: &InventorySql,
+    reason: Option<ImprovementReason>,
+) -> (&'static str, String) {
+    if enabled(reason, ImprovementReason::LegacyContainer) {
+        return (COVERAGE, covered_item(inventory));
+    }
     let per_row = inventory.per_row;
-    format!(
-        "(t.facet = 'movie' OR EXISTS (
-             SELECT 1 FROM file_episode_map link CROSS JOIN episodes e
-             WHERE link.file_id = mf.id AND e.id = link.episode_id AND e.title_id = t.id {per_row}
-         ))"
+    (
+        "",
+        format!(
+            "(t.facet = 'movie' OR EXISTS (
+                 SELECT 1 FROM file_episode_map link CROSS JOIN episodes e
+                 WHERE link.file_id = mf.id AND e.id = link.episode_id AND e.title_id = t.id {per_row}
+             ))"
+        ),
     )
 }
 
-fn title_matches(inventory: &InventorySql, query: &ImprovementQuery<'_>, medium: bool) -> String {
+fn title_matches(
+    inventory: &InventorySql,
+    query: &ImprovementQuery<'_>,
+    medium: bool,
+    legacy: &str,
+) -> String {
     let mut conditions = Vec::new();
     let mut tagged = Vec::new();
     if enabled(query.reason, ImprovementReason::LowQuality) {
@@ -190,13 +294,16 @@ fn title_matches(inventory: &InventorySql, query: &ImprovementQuery<'_>, medium:
         let fallback = medium_fallback(medium);
         tagged.push(format!("({fallback}{})", has_tag(MEDIUM_TAG, inventory)));
     }
+    if enabled(query.reason, ImprovementReason::LegacyContainer) {
+        tagged.push(legacy.to_owned());
+    }
     if !tagged.is_empty() {
         let tagged = tagged.join(" OR ");
         let live = &inventory.live_media_file;
         let per_row = inventory.per_row;
-        let covers = covers_item(inventory);
+        let (coverage, covers) = tag_coverage(inventory, query.reason);
         conditions.push(format!(
-            "EXISTS (SELECT 1 FROM media_files mf {REVIEW}
+            "EXISTS (SELECT 1 FROM media_files mf {coverage} {REVIEW}
              WHERE mf.title_id = t.id AND {live} AND {NOT_CAM} AND ({tagged})
                AND {covers} {per_row})"
         ));
@@ -219,10 +326,12 @@ fn cut_enabled(query: &ImprovementQuery<'_>) -> bool {
 fn item_details(
     inventory: &InventorySql,
     scope: &str,
+    legacy: &str,
     reason: Option<ImprovementReason>,
     medium: bool,
 ) -> String {
     let live = &inventory.live_media_file;
+    let item = covered_item(inventory);
     let details = |reason_to_check, sql: String| {
         if enabled(reason, reason_to_check) {
             sql
@@ -234,6 +343,7 @@ fn item_details(
         ImprovementReason::LowQuality,
         format!("{} AND {}", has_tag(LOW_TAG, inventory), ordinary_edition()),
     );
+    let legacy = details(ImprovementReason::LegacyContainer, legacy.to_owned());
     let cut = details(
         ImprovementReason::CutConfirmed,
         "r.reason = 'CUT_CONFIRMED'".into(),
@@ -264,12 +374,13 @@ fn item_details(
         "details AS (
              SELECT t.id AS title_id, link.episode_id AS episode_id,
                     MAX(CASE WHEN {low} THEN 1 ELSE 0 END) > 0 AS low_quality,
+                    MAX(CASE WHEN {legacy} THEN 1 ELSE 0 END) > 0 AS legacy_container,
                     {missing} AS missing_medium,
                     MAX(CASE WHEN {cut} THEN 1 ELSE 0 END) > 0 AS cut_confirmed,
                     {present} AS medium_present
              FROM {scope} t CROSS JOIN media_files mf {COVERAGE} {REVIEW} {joins}
              WHERE mf.title_id = t.id AND {live} AND {NOT_CAM}
-             GROUP BY t.id, t.facet, link.episode_id HAVING {ITEM}
+             GROUP BY t.id, t.facet, link.episode_id HAVING {item}
          )"
     )
 }
@@ -306,7 +417,7 @@ fn add_cursor(scope: &mut String, args: &mut Vec<SqlArg>, after: &TitleKey, coll
 
 /// The sparse path starts at the tag index. The dense path walks titles in
 /// catalog order and stops after enough indexed, title-local matches.
-fn statement(
+pub(super) fn statement(
     datastore: &StoreDatastore,
     query: &ImprovementQuery<'_>,
     page: Option<&Window<TitleKey>>,
@@ -317,6 +428,11 @@ fn statement(
     let mut args = Vec::new();
     let mut ctes = Vec::new();
     let medium = !query.medium_profiles.is_empty();
+    let legacy = if reasons || enabled(query.reason, ImprovementReason::LegacyContainer) {
+        legacy_match(datastore, &inventory)
+    } else {
+        String::new()
+    };
     let match_medium = medium && enabled(query.reason, ImprovementReason::MissingMedium);
     if medium && (match_medium || reasons) {
         ctes.push(medium_cte(datastore, query, &mut args));
@@ -347,7 +463,7 @@ fn statement(
         ));
     }
     let from = if dense {
-        let mut matches = title_matches(&inventory, query, match_medium);
+        let mut matches = title_matches(&inventory, query, match_medium, &legacy);
         if match_medium {
             matches.push_str(&format!(" OR {}", medium_match(&inventory)));
         }
@@ -355,7 +471,7 @@ fn statement(
     } else {
         let mut seeds = Vec::new();
         if tags(query.reason) != "FALSE" {
-            seeds.push(tagged_titles(&inventory, query, match_medium));
+            seeds.push(tagged_titles(&inventory, query, match_medium, &legacy));
         }
         if cut_enabled(query) {
             seeds.push(
@@ -402,12 +518,13 @@ fn statement(
     let select = if page.is_none() {
         "SELECT COUNT(*) AS total FROM page".into()
     } else if reasons {
-        ctes.push(item_details(&inventory, "page", None, medium));
+        ctes.push(item_details(&inventory, "page", &legacy, None, medium));
         // PostgreSQL expects a single title per page and would otherwise recount the
         // whole page once for each of its titles.
         ctes.push(
             "counts AS MATERIALIZED (
                  SELECT title_id, COUNT(CASE WHEN low_quality THEN 1 END) AS low_quality,
+                        COUNT(CASE WHEN legacy_container THEN 1 END) AS legacy_container,
                         COUNT(CASE WHEN missing_medium THEN 1 END) AS missing_medium,
                         COUNT(CASE WHEN cut_confirmed THEN 1 END) AS cut_confirmed
                  FROM details GROUP BY title_id
@@ -416,6 +533,7 @@ fn statement(
         );
         format!(
             "SELECT t.*, COALESCE(c.low_quality, 0) AS low_quality,
+                    COALESCE(c.legacy_container, 0) AS legacy_container,
                     COALESCE(c.missing_medium, 0) AS missing_medium,
                     COALESCE(c.cut_confirmed, 0) AS cut_confirmed
              FROM page t LEFT JOIN counts c ON c.title_id = t.id ORDER BY {order}"
@@ -449,7 +567,12 @@ fn episode_statement(
          )"
     ));
     let reason = if reasons { None } else { query.reason };
-    ctes.push(item_details(&inventory, "scoped", reason, medium));
+    let legacy = if enabled(reason, ImprovementReason::LegacyContainer) {
+        legacy_match(datastore, &inventory)
+    } else {
+        String::new()
+    };
+    ctes.push(item_details(&inventory, "scoped", &legacy, reason, medium));
     let matches = reason_matches(query.reason);
     let season = numeric_order(datastore, "e.season_number");
     let number = numeric_order(datastore, "e.episode_number");

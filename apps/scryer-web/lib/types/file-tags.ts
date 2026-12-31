@@ -12,6 +12,7 @@ export type FileTagAssignment = {
 const SYSTEM_TAG_KEYS: Readonly<Record<string, string>> = {
   MISSING_MEDIUM: "fileTags.missingMedium",
   LOW_QUALITY: "fileTags.lowQuality",
+  LEGACY_CONTAINER: "fileTags.legacyContainer",
   NONSTANDARD_CODEC: "fileTags.nonstandardCodec",
   SUBTITLED_ONLY: "fileTags.subtitledOnly",
   UNKNOWN_LANGUAGE: "fileTags.unknownLanguage",
