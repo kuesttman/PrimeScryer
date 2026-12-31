@@ -1282,7 +1282,7 @@ impl JobRun {
             trigger_source: record.trigger_source,
             started_at: record.started_at,
             completed_at: record.completed_at,
-            // An external run reserves the summary slot for its command until it ends.
+            // Status carries the requested state. Hide legacy commands in active summaries.
             summary_json: if record.job_key == JobKey::ExternalWork && !status.is_terminal() {
                 None
             } else {

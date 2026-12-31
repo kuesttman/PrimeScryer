@@ -81,6 +81,7 @@ pub struct JobMutations;
 #[Object]
 impl JobMutations {
     /// Register external work or recover its run by replay key. Requires system settings management.
+    /// If the run for `key` has ended, this returns that finished run. Use a new `key` to run it again.
     async fn start_external_work(
         &self,
         ctx: &Context<'_>,

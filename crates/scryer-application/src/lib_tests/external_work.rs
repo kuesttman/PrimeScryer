@@ -43,6 +43,150 @@ fn report(done: i64) -> Report {
     }
 }
 
+async fn fill_remaining_slots(store: &RecordingJobRunRepo) {
+    let template = store.recorded_runs().await.pop().unwrap();
+    for index in 1..MAX_ACTIVE {
+        store
+            .seed(JobRunRecord {
+                id: format!("external-work-{index}"),
+                ..template.clone()
+            })
+            .await;
+    }
+}
+
+async fn drop_after_write(
+    store: &RecordingJobRunRepo,
+    request: impl Future<Output = AppResult<JobRun>>,
+) -> String {
+    let (written, release) = store.hold_next_write().await;
+    let mut request = Box::pin(request);
+    let id = tokio::select! {
+        id = written => id.expect("row written"),
+        result = &mut request => panic!("request finished before release: {result:?}"),
+    };
+    drop(request);
+    release.send(()).expect("write must survive the request");
+    id
+}
+
+#[tokio::test]
+async fn external_work_keyless_start_survives_dropped_request() {
+    within_deadline("control registered work", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let actor = test_admin_user();
+        let input = Start {
+            key: None,
+            ..start()
+        };
+        let id = drop_after_write(&store, app.start_external_work(&actor, input)).await;
+        let paused = app
+            .control_external_work(&actor, &id, Command::Pause)
+            .await
+            .unwrap();
+        assert_eq!(paused.id, id);
+        assert_eq!(paused.status, JobRunStatus::Paused);
+        assert_eq!(store.recorded_runs().await.len(), 1);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_finish_releases_slot_after_dropped_request() {
+    within_deadline("retire finished work", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let actor = test_admin_user();
+        let id = app.start_external_work(&actor, start()).await.unwrap().id;
+        let finish = app.finish_external_work(&actor, &id, Outcome::Completed);
+        assert_eq!(drop_after_write(&store, finish).await, id);
+        wait_until("slot removed", || async {
+            !app.has_external_slot(&id).await
+        })
+        .await;
+        assert!(
+            app.runtime
+                .jobs
+                .job_run_tracker
+                .active_run(&id)
+                .await
+                .is_none()
+        );
+        assert_eq!(
+            store.recorded_runs().await[0].status,
+            JobRunStatus::Completed
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_reclaims_unlocked_slot_missing_from_tracker() {
+    within_deadline("reclaim missing run", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let actor = test_admin_user();
+        let app = instance(&store);
+        let mut ended = app.start_external_work(&actor, start()).await.unwrap();
+        fill_remaining_slots(&store).await;
+        let app = instance(&store);
+        app.reconcile_interrupted_job_runs(&[]).await.unwrap();
+        // Simulate a finish interrupted after the tracker retired the run.
+        ended.status = JobRunStatus::Completed;
+        store.runs.lock().await[0].status = ended.status;
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .upsert_active_run(ended.clone())
+            .await;
+        app.start_external_work(
+            &actor,
+            Start {
+                key: None,
+                ..start()
+            },
+        )
+        .await
+        .unwrap();
+        assert!(!app.has_external_slot(&ended.id).await);
+        assert_eq!(store.update_job_run_calls.load(Ordering::SeqCst), 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_ignores_submicrosecond_eta_changes() {
+    within_deadline("report ETA", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let actor = test_admin_user();
+        let id = app.start_external_work(&actor, start()).await.unwrap().id;
+        let eta = at(100) + TimeDelta::microseconds(123_456);
+        // Start with the precision read back from PostgreSQL, then resend
+        // the producer's nanosecond ETA across two checkpoint intervals.
+        for (seconds, nanos) in [(15, 0), (30, 999), (45, 999)] {
+            app.runtime
+                .environment
+                .set_fixed_now_for_tests(Some(at(seconds)));
+            let mut progress = report(1);
+            progress.estimated_finish_at = Some(eta + TimeDelta::nanoseconds(nanos));
+            app.report_external_work(&actor, &id, progress)
+                .await
+                .unwrap();
+        }
+        assert_eq!(store.update_job_run_calls.load(Ordering::SeqCst), 1);
+        let live = app
+            .runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&id)
+            .await
+            .unwrap();
+        assert_eq!(live.activity.progress.estimated_finish_at, Some(eta));
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn external_work_throttles_changes_and_flushes_the_last_snapshot() {
     let store = Arc::new(RecordingJobRunRepo::default());
@@ -374,15 +518,7 @@ async fn external_work_full_admission_respects_live_heartbeats_and_flushes_stale
     let actor = test_admin_user();
     let app = instance(&store);
     let live = app.start_external_work(&actor, start()).await.unwrap().id;
-    let template = store.recorded_runs().await.pop().unwrap();
-    for index in 1..MAX_ACTIVE {
-        store
-            .seed(JobRunRecord {
-                id: format!("external-work-{index}"),
-                ..template.clone()
-            })
-            .await;
-    }
+    fill_remaining_slots(&store).await;
     let app = instance(&store);
     let mut new = start();
     new.key = Some("new".into());

@@ -2,7 +2,7 @@
 //! owns the live view; its last checkpoint also serializes writes for that id.
 use super::*;
 use crate::domain_events::{DomainEventActor, new_job_run_domain_event};
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, SubsecRound, TimeDelta, Utc};
 use scryer_domain::{DomainEventPayload, JobRunFailedEventData};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Arc};
@@ -17,7 +17,7 @@ const ORPHAN_TIMEOUT: TimeDelta = TimeDelta::hours(24);
 const WRITE_INTERVAL: TimeDelta = TimeDelta::seconds(15);
 
 type Active = HashMap<String, Arc<Mutex<JobRunRecord>>>;
-type Records = Mutex<Active>;
+type Records = Arc<Mutex<Active>>;
 pub(super) type Checkpoints = OnceCell<Records>;
 
 #[derive(Clone, Copy, Debug)]
@@ -127,6 +127,10 @@ fn invalid_record() -> AppError {
     AppError::validation_refused(refusal::INVALID_RECORD, "Invalid stored external work")
 }
 
+fn write_task_failed(_: tokio::task::JoinError) -> AppError {
+    AppError::Repository("External work write task failed".into())
+}
+
 fn run_id(actor: &User, key: Option<&str>) -> String {
     // Scope replay to the initiating account. No caller-supplied id or raw
     // key can collide with another kind of run or appear in its events.
@@ -144,6 +148,16 @@ fn run_id(actor: &User, key: Option<&str>) -> String {
 }
 
 impl AppUseCase {
+    #[cfg(test)]
+    pub(crate) async fn has_external_slot(&self, id: &str) -> bool {
+        self.external_checkpoints()
+            .await
+            .unwrap()
+            .lock()
+            .await
+            .contains_key(id)
+    }
+
     pub fn external_work_no_signal(
         &self,
         last_report_at: DateTime<Utc>,
@@ -185,7 +199,7 @@ impl AppUseCase {
                         .await;
                     active.insert(record.id.clone(), Arc::new(Mutex::new(record)));
                 }
-                Ok(Mutex::new(active))
+                Ok(Arc::new(Mutex::new(active)))
             })
             .await
     }
@@ -236,6 +250,7 @@ impl AppUseCase {
         let now = self.runtime.environment.now();
         let mut guards = Vec::new();
         let mut stale = Vec::new();
+        let mut retired = Vec::new();
         for (id, slot) in active.iter() {
             // Never wait for a finish holding the per-run lock while it waits
             // to remove its slot. A concurrent report also gets precedence.
@@ -243,6 +258,8 @@ impl AppUseCase {
                 continue;
             };
             let Some(live) = self.runtime.jobs.job_run_tracker.active_run(id).await else {
+                // A previous finish may have retired the run but left its slot.
+                retired.push(id.clone());
                 continue;
             };
             // Idle heartbeats advance only the live clock.
@@ -253,6 +270,9 @@ impl AppUseCase {
                 stale.push(record);
                 guards.push(saved);
             }
+        }
+        for id in retired {
+            active.remove(&id);
         }
         self.fail_orphans(&mut stale, now).await?;
         // Retire the slots before any further await, even if the request
@@ -272,10 +292,13 @@ impl AppUseCase {
         let id = run_id(actor, start.key.as_deref());
         // One admission at a time on this single node. The primary key is
         // also the durable replay receipt for as long as history is retained.
-        let mut active = self.external_checkpoints().await?.lock().await;
+        let mut active = self
+            .external_checkpoints()
+            .await?
+            .clone()
+            .lock_owned()
+            .await;
         let tracker = &self.runtime.jobs.job_run_tracker;
-        // A cancelled start may already have published the run but not
-        // installed its checkpoint. Recover it from the durable receipt.
         if active.contains_key(&id)
             && let Some(run) = tracker.active_run(&id).await
         {
@@ -336,12 +359,19 @@ impl AppUseCase {
         .owner(Some(actor.id.clone()))
         .activity(activity)
         .progress_json(Some(serde_json::json!(details).to_string()));
-        let handle = self.register_job_run(registration).await?;
-        let record = handle.record().clone();
-        handle.release();
-        let run = JobRun::from_record(&record, None);
-        active.insert(id, Arc::new(Mutex::new(record)));
-        Ok(run)
+        // Keep admission locked through publication and slot installation,
+        // even if the request stops waiting after the insert.
+        let app = self.clone();
+        tokio::spawn(async move {
+            let handle = app.register_job_run(registration).await?;
+            let record = handle.record().clone();
+            handle.release();
+            let run = JobRun::from_record(&record, None);
+            active.insert(id, Arc::new(Mutex::new(record)));
+            Ok(run)
+        })
+        .await
+        .map_err(write_task_failed)?
     }
 
     async fn external_record(
@@ -385,7 +415,8 @@ impl AppUseCase {
             total,
             unit: run.activity.progress.unit,
             rate: report.rate,
-            estimated_finish_at: report.estimated_finish_at,
+            // Compare at PostgreSQL's timestamp precision on both stores.
+            estimated_finish_at: report.estimated_finish_at.map(|eta| eta.trunc_subsecs(6)),
             phase: None,
         };
         details.failed = report.failed;
@@ -479,18 +510,23 @@ impl AppUseCase {
             final_record.activity.outcome_reason =
                 Some(crate::error_reasons::jobs::RUN_CANCELLED.into());
         }
-        let ended = self
-            .finish_job_run_record(
-                final_record,
-                DomainEventActor::user(actor),
-                None,
-                None,
-                None,
-                Some(status),
-            )
-            .await?;
-        saved.status = status;
-        self.external_checkpoints().await?.lock().await.remove(id);
-        Ok(JobRun::from_record(&ended, None))
+        // The task owns the per-run lock until the terminal write and slot
+        // removal both complete. A failed write leaves the slot retryable.
+        let app = self.clone();
+        let actor = DomainEventActor::user(actor);
+        tokio::spawn(async move {
+            let ended = app
+                .finish_job_run_record(final_record, actor, None, None, None, Some(status))
+                .await?;
+            saved.status = status;
+            app.external_checkpoints()
+                .await?
+                .lock()
+                .await
+                .remove(&saved.id);
+            Ok(JobRun::from_record(&ended, None))
+        })
+        .await
+        .map_err(write_task_failed)?
     }
 }
