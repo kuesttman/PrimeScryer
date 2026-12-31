@@ -16714,8 +16714,20 @@ const en: LocaleDictionary = {
     "This playlist contains only live channels. It has no movies or series.",
   "catalogSources.refusal.fileUploadInterrupted":
     "The upload was interrupted or timed out. Try again.",
+  "catalogSources.accounts.fileStored":
+    "This playlist is stored encrypted. Unconfirmed uploads are deleted after one hour, old versions after replacement, and the current file when the account or source is removed.",
+  "catalogSources.accounts.fileReplace": "Upload new version",
+  "catalogSources.accounts.fileDelta":
+    "Titles added: {{added}} · Removed: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Upload the file again.",
+  "catalogSources.refusal.filePendingLimit":
+    "Pending playlist limit reached. Confirm an upload or wait for it to expire.",
+  "catalogSources.refusal.fileSpaceLow": "Not enough free space.",
+  "catalogSources.refusal.fileUnknown": "Unknown file preserved.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Deletion failed. We’ll try again.",
   "catalogSources.refusal.fileNotConvertible":
-    "This playlist mixes accounts or does not follow the Xtream format. The next version will let you store files.",
+    "This playlist mixes accounts or does not follow the Xtream format.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "The analysis has expired or is invalid. Upload the file again.",
   "catalogSources.refusal.fileAnalysisBusy":

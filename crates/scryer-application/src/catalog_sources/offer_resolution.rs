@@ -458,7 +458,17 @@ impl OfferUrlResolver {
             let result = if self.account_expired(account_expires_at) {
                 Err(CatalogRefusal::new(refusal::EDIT_CONFLICT))
             } else {
-                match self.cipher.decrypt(&encrypted_playlist) {
+                let playlist = match encrypted_playlist.file() {
+                    Some(file) => self
+                        .cipher
+                        .file_vault()
+                        .map(|vault| Playlist::Local(vault.body(file.identity.clone()))),
+                    None => self
+                        .cipher
+                        .decrypt(&encrypted_playlist)
+                        .map(Playlist::Remote),
+                };
+                match playlist {
                     Ok(url) => {
                         let read = read_offer_urls_until(
                             self.fetcher.as_ref(),
@@ -549,12 +559,24 @@ pub async fn read_offer_urls(
     limits: SyncLimits,
     keys: HashSet<OfferKey>,
 ) -> Result<OfferUrls, CatalogRefusal> {
-    read_offer_urls_until(fetcher, source_url, limits, keys, CancellationToken::new()).await
+    read_offer_urls_until(
+        fetcher,
+        Playlist::Remote(source_url),
+        limits,
+        keys,
+        CancellationToken::new(),
+    )
+    .await
+}
+
+enum Playlist {
+    Remote(SourceUrl),
+    Local(Box<dyn super::CatalogListBody>),
 }
 
 async fn read_offer_urls_until(
     fetcher: &dyn CatalogListFetcher,
-    source_url: SourceUrl,
+    playlist: Playlist,
     limits: SyncLimits,
     keys: HashSet<OfferKey>,
     stop: CancellationToken,
@@ -562,16 +584,25 @@ async fn read_offer_urls_until(
     if keys.is_empty() {
         return Ok(HashMap::new());
     }
-    let body = tokio::select! {
-        biased;
-        () = stop.cancelled() => return Err(CatalogRefusal::new(refusal::EDIT_CONFLICT)),
-        result = fetcher.open(&source_url) => result?,
+    let (body, config) = match playlist {
+        Playlist::Remote(url) => {
+            let body = tokio::select! {
+                biased;
+                () = stop.cancelled() => return Err(CatalogRefusal::new(refusal::EDIT_CONFLICT)),
+                result = fetcher.open(&url) => result?,
+            };
+            (body, Some(url))
+        }
+        Playlist::Local(body) => (body, None),
     };
     let handle = Handle::current();
     tokio::task::spawn_blocking(move || {
         scan(
             BodyReader::new(body, handle, Some(stop)),
-            source_url.expose_raw(),
+            config
+                .as_ref()
+                .map(SourceUrl::expose_raw)
+                .unwrap_or_default(),
             M3uLimits {
                 max_total_bytes: limits.max_list_bytes,
                 ..M3uLimits::default()
@@ -590,7 +621,7 @@ fn scan(
     keys: HashSet<OfferKey>,
 ) -> Result<OfferUrls, CatalogRefusal> {
     let mut parser = M3uParser::with_limits(reader, limits);
-    let mut sanitizer = SecretSanitizer::new(Some(config_url));
+    let mut sanitizer = SecretSanitizer::new((!config_url.is_empty()).then_some(config_url));
     let missing = CatalogRefusal::new(refusal::OFFER_URL_MISSING);
     let ambiguous = CatalogRefusal::new(refusal::OFFER_URL_AMBIGUOUS);
     let mut results: OfferUrls = keys.into_iter().map(|key| (key, Err(missing))).collect();
@@ -614,6 +645,11 @@ fn scan(
             _ => continue,
         };
         let own = sanitizer.observe(&entry)?;
+        if config_url.is_empty()
+            && super::fetch::validate_file_address(entry.url.expose_raw()).is_err()
+        {
+            continue;
+        }
         let Ok(offer) = normalize_entry(&entry) else {
             continue;
         };
@@ -670,6 +706,29 @@ mod tests {
             .expect("fixture produces a synchronized offer")
             .offer_key()
             .clone()
+    }
+
+    #[test]
+    fn a_rejected_local_url_does_not_make_a_valid_offer_ambiguous() {
+        let key = fixture_key(SINGLE);
+        let list = format!(
+            "{SINGLE}{}",
+            CONFLICT.replace("example.invalid", "127.0.0.1")
+        );
+        let result = scan(
+            list.as_bytes(),
+            "",
+            M3uLimits::default(),
+            HashSet::from([key.clone()]),
+        )
+        .unwrap();
+        assert!(
+            result[&key]
+                .as_ref()
+                .unwrap()
+                .expose_raw()
+                .contains("example.invalid")
+        );
     }
 
     #[test]

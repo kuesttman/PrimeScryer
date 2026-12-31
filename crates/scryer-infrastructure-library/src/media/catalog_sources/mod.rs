@@ -20,6 +20,7 @@ mod accounts;
 mod cipher;
 mod comparison;
 mod decisions;
+mod files;
 mod numbering_changes;
 mod offer_downloads;
 mod prune;

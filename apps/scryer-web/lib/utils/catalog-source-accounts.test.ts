@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   accountChange,
+  accountFilePending,
   accountKindPatch,
   accountDraftBlank,
   accountStatus,
@@ -375,7 +376,7 @@ const fileAnalysis = {
   reason: null,
 };
 
-test("a file draft cannot save before analysis, after cancellation, or for mixed playlists", () => {
+test("a file draft cannot save before analysis, after cancellation, or for unstaged mixed playlists", () => {
   const row = { ...draft("1"), kind: "M3U_FILE" as const };
   for (const analysis of [
     undefined,
@@ -438,4 +439,45 @@ test("switching account kind discards an analyzed file even on switching back", 
     const back = { ...switched, ...accountKindPatch(switched, "M3U_FILE") };
     assert.equal(accountChange(back).kind, "invalid");
   }
+});
+
+test("a staged mixed playlist saves only its opaque FILE ticket", () => {
+  const row = {
+    ...newAccountDraft("1", "Demo"),
+    kind: "M3U_FILE" as const,
+    fileAnalysis: { ...fileAnalysis, convertible: false, reason: null },
+  };
+  assert.deepEqual(accountChange(row), {
+    kind: "add",
+    input: {
+      label: "Demo",
+      kind: "FILE",
+      enabled: true,
+      connections: 1,
+      analysisId: fileAnalysis.analysisId,
+    },
+  });
+});
+
+test("FILE edits retain the current version until a new ticket is available", () => {
+  const file = { ...saved, kind: "FILE" as const };
+  const draft = draftFromAccount(file);
+  assert.deepEqual(accountChange(draft), { kind: "unchanged" });
+  assert.equal(accountFilePending(draft), false);
+  const replacing = { ...draft, replacing: true };
+  assert.equal(accountFilePending(replacing), true);
+  assert.equal(accountChange(replacing).kind, "invalid");
+  const change = accountChange({
+    ...replacing,
+    fileAnalysis: { ...fileAnalysis, convertible: false },
+  });
+  assert.equal(change.kind, "update");
+  if (change.kind === "update") {
+    assert.equal(change.input.kind, "FILE");
+    assert.equal(change.input.analysisId, fileAnalysis.analysisId);
+  }
+  assert.equal(
+    accountFilePending(draftFromAccount({ ...file, hasUrl: false })),
+    true,
+  );
 });

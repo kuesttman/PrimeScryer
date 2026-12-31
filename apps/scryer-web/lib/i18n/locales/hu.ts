@@ -17062,8 +17062,20 @@ const hu: LocaleDictionary = {
     "Ez a lejátszási lista csak élő csatornákat tartalmaz. Nincsenek benne filmek vagy sorozatok.",
   "catalogSources.refusal.fileUploadInterrupted":
     "A feltöltés megszakadt vagy túllépte az időkorlátot. Próbálja újra.",
+  "catalogSources.accounts.fileStored":
+    "A listát titkosítva tároljuk. A meg nem erősített feltöltést egy óra múlva, a régi verziót csere után, az aktuális fájlt a fiók vagy a forrás eltávolításakor töröljük.",
+  "catalogSources.accounts.fileReplace": "Új verzió feltöltése",
+  "catalogSources.accounts.fileDelta":
+    "Hozzáadott címek: {{added}} · Eltávolítva: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Töltse fel újra a fájlt.",
+  "catalogSources.refusal.filePendingLimit":
+    "Elérte a függőben lévő lejátszási listák korlátját. Erősítsen meg egy feltöltést, vagy várja meg, amíg lejár.",
+  "catalogSources.refusal.fileSpaceLow": "Nincs elég szabad hely.",
+  "catalogSources.refusal.fileUnknown": "Az ismeretlen fájl megmaradt.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "A törlés sikertelen. Újra megpróbáljuk.",
   "catalogSources.refusal.fileNotConvertible":
-    "A lista több fiókot egyesít, vagy nem felel meg az Xtream formátumának. A következő verzióban már tárolhatsz fájlokat.",
+    "A lista több fiókot egyesít, vagy nem felel meg az Xtream formátumának.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Az elemzés eredménye lejárt vagy érvénytelen. Töltsd fel újra a fájlt.",
   "catalogSources.refusal.fileAnalysisBusy":

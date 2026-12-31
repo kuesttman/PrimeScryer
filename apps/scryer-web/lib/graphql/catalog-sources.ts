@@ -49,6 +49,8 @@ const ACCOUNT_FIELDS = `
   label
   kind
   hasUrl
+  fileSize
+  fileUploadedAt
   ${CHECK_FIELDS}
   connections
   enabled

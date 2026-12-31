@@ -156,6 +156,8 @@ impl CatalogSyncTriggerValue {
 /// How an account receives its playlist address.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 pub enum CatalogSourceAccountKind {
+    /// A locally stored encrypted M3U playlist.
+    File,
     /// A direct M3U playlist URL.
     #[graphql(name = "M3U_URL")]
     M3uUrl,
@@ -166,6 +168,7 @@ pub enum CatalogSourceAccountKind {
 impl From<AccountKind> for CatalogSourceAccountKind {
     fn from(value: AccountKind) -> Self {
         match value {
+            AccountKind::File => Self::File,
             AccountKind::M3uUrl => Self::M3uUrl,
             AccountKind::Xtream => Self::Xtream,
         }
@@ -175,6 +178,7 @@ impl From<AccountKind> for CatalogSourceAccountKind {
 impl From<CatalogSourceAccountKind> for AccountKind {
     fn from(value: CatalogSourceAccountKind) -> Self {
         match value {
+            CatalogSourceAccountKind::File => Self::File,
             CatalogSourceAccountKind::M3uUrl => Self::M3uUrl,
             CatalogSourceAccountKind::Xtream => Self::Xtream,
         }
@@ -235,6 +239,10 @@ pub struct CatalogSourceAccountPayload {
     pub kind: CatalogSourceAccountKind,
     /// Whether an address is stored.
     pub has_url: bool,
+    /// Uncompressed playlist size in bytes, for stored files only.
+    pub file_size: Option<i32>,
+    /// Upload time of the active local playlist.
+    pub file_uploaded_at: Option<DateTime<Utc>>,
     /// Expiration instant, or null. Expired accounts are not used.
     pub expires_at: Option<DateTime<Utc>>,
     /// Who supplied the expiration, or null.
@@ -272,6 +280,16 @@ impl From<CatalogSourceAccount> for CatalogSourceAccountPayload {
             label: account.label,
             kind: account.kind.into(),
             has_url: account.url.is_some(),
+            file_size: account
+                .url
+                .as_ref()
+                .and_then(|url| url.file())
+                .map(|f| f.size as i32),
+            file_uploaded_at: account
+                .url
+                .as_ref()
+                .and_then(|url| url.file())
+                .map(|f| f.uploaded_at),
             expires_at: account.expiration.map(|expiry| expiry.at),
             expires_origin: account.expiration.map(|expiry| match expiry.origin {
                 ExpirationOrigin::Manual => CatalogSourceExpirationOrigin::Manual,
@@ -281,7 +299,11 @@ impl From<CatalogSourceAccount> for CatalogSourceAccountPayload {
             enabled: account.enabled,
             position: account.position,
             checked_at: account.checked_at,
-            check_reason: account.check_reason.map(str::to_owned),
+            check_reason: if account.kind == AccountKind::File && account.url.is_none() {
+                Some(refusal::FILE_UPLOAD_REQUIRED.to_owned())
+            } else {
+                account.check_reason.map(str::to_owned)
+            },
             provider_status: account.provider.map(|info| match info.status {
                 ProviderStatus::Active => CatalogSourceAccountProviderStatus::Active,
                 ProviderStatus::Expired => CatalogSourceAccountProviderStatus::Expired,
@@ -325,7 +347,7 @@ pub struct CatalogSourceAccountInput {
     /// Server and credentials for XTREAM. The API never returns them.
     #[graphql(secret)]
     pub xtream: Option<CatalogSourceXtreamInput>,
-    /// Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+    /// Single-use analysis ID for XTREAM (ten minutes) or FILE (one hour).
     #[graphql(secret)]
     pub analysis_id: Option<String>,
     /// Expiration instant. Expired accounts are not used.
@@ -367,7 +389,7 @@ pub struct UpdateCatalogSourceAccountInput {
     /// Replacement Xtream server and credentials. Omit all address fields to keep the saved address.
     #[graphql(secret)]
     pub xtream: Option<CatalogSourceXtreamInput>,
-    /// Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+    /// Single-use analysis ID for XTREAM (ten minutes) or FILE (one hour).
     #[graphql(secret)]
     pub analysis_id: Option<String>,
     /// Expiration instant. Omit to keep it, except for provider expiration when replacing the address. Pass null to clear it.
@@ -406,7 +428,7 @@ fn account_address(
     analyses: &mut FileReservations<'_>,
 ) -> Result<Option<AccountAddress>, CatalogRefusal> {
     if let Some(id) = analysis_id {
-        if kind != CatalogSourceAccountKind::Xtream || url.is_some() || xtream.is_some() {
+        if kind == CatalogSourceAccountKind::M3uUrl || url.is_some() || xtream.is_some() {
             return Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID));
         }
         return analyses.reserve(&id).map(Some);

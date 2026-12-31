@@ -26,7 +26,7 @@ fn build(list: &[u8], max_total_bytes: u64) -> (Result<Built, BuildStop>, Vec<us
         max_total_bytes,
         ..M3uLimits::default()
     };
-    let result = build_snapshot(list, limits, None, None, |batch| {
+    let result = build_snapshot(list, limits, None, false, None, |batch| {
         batches.push(batch.len());
         Ok(OfferBatchOutcome::Written {
             rows: u64::try_from(batch.len()).unwrap_or(0),
@@ -91,14 +91,14 @@ fn a_list_past_the_byte_limit_is_too_large() {
 fn a_snapshot_no_longer_building_stops_the_reading() {
     let list = films(1_500);
     let mut calls = 0;
-    let result = build_snapshot(&list[..], M3uLimits::default(), None, None, |_| {
+    let result = build_snapshot(&list[..], M3uLimits::default(), None, false, None, |_| {
         calls += 1;
         Ok(OfferBatchOutcome::NotBuilding)
     });
     assert!(matches!(result, Err(BuildStop::NotBuilding)));
     assert_eq!(calls, 1, "nothing is written after the stop");
 
-    let result = build_snapshot(&list[..], M3uLimits::default(), None, None, |_| {
+    let result = build_snapshot(&list[..], M3uLimits::default(), None, false, None, |_| {
         Err(AppError::Repository("synthetic store failure".to_owned()))
     });
     match result {
@@ -137,7 +137,7 @@ async fn the_body_reader_feeds_the_parser_across_chunks() {
     let handle = Handle::current();
     let built = tokio::task::spawn_blocking(move || {
         let reader = BodyReader::new(Box::new(Chunks(chunks, None)), handle, None);
-        build_snapshot(reader, M3uLimits::default(), None, None, |batch| {
+        build_snapshot(reader, M3uLimits::default(), None, false, None, |batch| {
             Ok(OfferBatchOutcome::Written {
                 rows: u64::try_from(batch.len()).unwrap_or(0),
             })
@@ -159,7 +159,7 @@ async fn the_body_reader_feeds_the_parser_across_chunks() {
             handle,
             None,
         );
-        build_snapshot(reader, M3uLimits::default(), None, None, |_| {
+        build_snapshot(reader, M3uLimits::default(), None, false, None, |_| {
             Ok(OfferBatchOutcome::Written { rows: 0 })
         })
     })
@@ -224,6 +224,7 @@ async fn cancellation_stops_blocked_body_reading_and_between_batches() {
             reader,
             M3uLimits::default(),
             None,
+            false,
             Some(&stop_for_reader),
             |batch| {
                 Ok(OfferBatchOutcome::Written {
@@ -252,6 +253,7 @@ async fn cancellation_stops_blocked_body_reading_and_between_batches() {
         &list[..],
         M3uLimits::default(),
         None,
+        false,
         Some(&stop),
         |batch| {
             batches += 1;

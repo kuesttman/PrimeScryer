@@ -20,6 +20,7 @@ const LABEL: &str = "catalog source url";
 /// Seals and opens source URLs with the instance's key.
 #[derive(Clone)]
 pub struct KeyedSourceUrlCipher {
+    directory: Option<std::path::PathBuf>,
     key: Arc<RwLock<Option<EncryptionKey>>>,
 }
 
@@ -34,7 +35,15 @@ impl KeyedSourceUrlCipher {
     /// The cipher over the instance's key state, the one every
     /// configuration secret uses.
     pub fn new(key: Arc<RwLock<Option<EncryptionKey>>>) -> Self {
-        Self { key }
+        Self {
+            key,
+            directory: None,
+        }
+    }
+
+    pub fn with_data_dir(mut self, path: &std::path::Path) -> Self {
+        self.directory = Some(path.join("catalog-source-files"));
+        self
     }
 
     fn key(&self) -> Result<EncryptionKey, CatalogRefusal> {
@@ -46,6 +55,14 @@ impl KeyedSourceUrlCipher {
 }
 
 impl SourceUrlCipher for KeyedSourceUrlCipher {
+    fn file_vault(&self) -> Result<FileVault, CatalogRefusal> {
+        let directory = self
+            .directory
+            .clone()
+            .ok_or(CatalogRefusal::new(refusal::FILE_STORAGE_FAILED))?;
+        Ok(FileVault::new(directory, Arc::new(VaultKey(self.key()?))))
+    }
+
     fn encrypt(&self, url: &SourceUrl) -> Result<EncryptedSourceUrl, CatalogRefusal> {
         let key = self.key()?;
         let sealed = encrypt_value(Some(&key), url.expose_raw(), LABEL, true)
@@ -61,5 +78,19 @@ impl SourceUrlCipher for KeyedSourceUrlCipher {
         let raw = decrypt_value(Some(&key), url.stored().to_owned(), LABEL, true)
             .map_err(|_| CatalogRefusal::new(refusal::URL_UNREADABLE))?;
         SourceUrl::parse(&raw)
+    }
+}
+
+use scryer_application::catalog_sources::stored_files::{FileKey, FileVault};
+
+struct VaultKey(EncryptionKey);
+
+impl FileKey for VaultKey {
+    fn seal(&self, aad: &[u8], bytes: &[u8]) -> Option<Vec<u8>> {
+        self.0.seal_catalog_block(aad, bytes)
+    }
+
+    fn open(&self, aad: &[u8], bytes: &[u8]) -> Option<Vec<u8>> {
+        self.0.open_catalog_block(aad, bytes)
     }
 }

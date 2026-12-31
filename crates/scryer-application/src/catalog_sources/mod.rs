@@ -21,6 +21,7 @@ pub mod domain;
 pub mod events;
 pub mod fetch;
 pub mod file_analysis;
+mod file_blocks;
 pub mod job;
 pub mod key;
 pub mod local_facts;
@@ -36,6 +37,7 @@ pub mod runtime;
 pub mod runtime_ports;
 pub mod secrets;
 pub mod source_service;
+pub mod stored_files;
 pub mod sync_service;
 pub mod write;
 

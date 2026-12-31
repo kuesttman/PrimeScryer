@@ -16617,8 +16617,20 @@ const ko: LocaleDictionary = {
     "이 재생목록에는 실시간 채널만 있습니다. 영화나 시리즈가 없습니다.",
   "catalogSources.refusal.fileUploadInterrupted":
     "업로드가 중단되었거나 시간이 초과되었습니다. 다시 시도하세요.",
+  "catalogSources.accounts.fileStored":
+    "목록은 암호화하여 저장합니다. 확인하지 않은 파일은 한 시간 후에, 이전 버전은 교체 후에, 현재 파일은 계정이나 소스를 제거할 때 삭제됩니다.",
+  "catalogSources.accounts.fileReplace": "새 버전 업로드",
+  "catalogSources.accounts.fileDelta":
+    "추가한 제목: {{added}} · 제거한 제목: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "파일을 다시 업로드하세요.",
+  "catalogSources.refusal.filePendingLimit":
+    "대기 중인 재생목록이 한도에 도달했습니다. 업로드를 확인하거나 만료될 때까지 기다리세요.",
+  "catalogSources.refusal.fileSpaceLow": "여유 공간이 부족합니다.",
+  "catalogSources.refusal.fileUnknown": "알 수 없는 파일을 보존했습니다.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "삭제하지 못했습니다. 다시 시도합니다.",
   "catalogSources.refusal.fileNotConvertible":
-    "이 재생 목록에는 여러 계정이 섞여 있거나 Xtream 형식을 따르지 않는 항목이 있습니다. 다음 버전부터 파일을 보관할 수 있습니다.",
+    "이 재생 목록에는 여러 계정이 섞여 있거나 Xtream 형식을 따르지 않는 항목이 있습니다.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "분석 결과가 만료되었거나 유효하지 않습니다. 파일을 다시 업로드하세요.",
   "catalogSources.refusal.fileAnalysisBusy":

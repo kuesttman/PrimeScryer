@@ -15359,8 +15359,19 @@ const zh_HK: LocaleDictionary = {
     "此播放清單只有直播頻道，沒有電影或劇集。",
   "catalogSources.refusal.fileUploadInterrupted":
     "上載已中斷或逾時，請再試一次。",
+  "catalogSources.accounts.fileStored":
+    "播放清單會加密儲存。未確認的檔案會於一小時後刪除，舊版本會在取代後刪除，目前的檔案則在移除帳戶或來源時刪除。",
+  "catalogSources.accounts.fileReplace": "上載新版本",
+  "catalogSources.accounts.fileDelta":
+    "新增片名：{{added}} · 移除片名：{{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "請重新上載檔案。",
+  "catalogSources.refusal.filePendingLimit":
+    "待確認的播放清單已達上限。請確認一項上載或等候其到期。",
+  "catalogSources.refusal.fileSpaceLow": "可用空間不足。",
+  "catalogSources.refusal.fileUnknown": "已保留不明檔案。",
+  "catalogSources.refusal.fileDiscardFailed": "刪除失敗，稍後會重試。",
   "catalogSources.refusal.fileNotConvertible":
-    "此播放清單混用了多個帳戶或不符合 Xtream 格式。下一個版本將支援儲存檔案。",
+    "此播放清單混用了多個帳戶或不符合 Xtream 格式。",
   "catalogSources.refusal.fileAnalysisInvalid":
     "分析結果已過期或無效。請重新上載檔案。",
   "catalogSources.refusal.fileAnalysisBusy": "請待目前的分析完成後再試。",

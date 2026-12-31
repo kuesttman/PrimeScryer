@@ -28,6 +28,8 @@ const LIST: &str =
 async fn large_frames_are_copied_in_bounded_chunks_and_early_eof_is_an_error() {
     let bytes = vec![b'x'; 200_000];
     let mut upload = Upload::new(Body::from(bytes), Some(200_001));
+    assert_eq!(upload.content_length(), Some(200_001));
+    assert_eq!(Upload::new(Body::empty(), None).content_length(), None);
     tokio::time::timeout(Duration::from_secs(5), async {
         let mut read = 0;
         while read < 200_000 {
@@ -54,15 +56,21 @@ async fn upload_requires_catalog_permission_then_creates_and_replaces_a_secret_a
 
 async fn exercise_route() {
     let ctx = integration_test_common::TestContext::new().await;
-    let cipher = Arc::new(KeyedSourceUrlCipher::new(ctx.db.encryption_key_state()));
-    let runtime = Arc::new(CatalogSourcesRuntime::new(
-        Arc::new(CatalogSourceStore::new(ctx.db.datastore())),
-        cipher.clone(),
-        Arc::new(HttpCatalogListFetcher::new()),
-        Arc::new(NullCatalogSourceEvents),
-        Arc::new(SystemCatalogClock),
-        Arc::new(CatalogLocalFactsStore::new(ctx.db.datastore())),
-    ));
+    let scratch = tempfile::tempdir().unwrap();
+    let cipher = Arc::new(
+        KeyedSourceUrlCipher::new(ctx.db.encryption_key_state()).with_data_dir(scratch.path()),
+    );
+    let runtime = Arc::new(
+        CatalogSourcesRuntime::new(
+            Arc::new(CatalogSourceStore::new(ctx.db.datastore())),
+            cipher.clone(),
+            Arc::new(HttpCatalogListFetcher::new()),
+            Arc::new(NullCatalogSourceEvents),
+            Arc::new(SystemCatalogClock),
+            Arc::new(CatalogLocalFactsStore::new(ctx.db.datastore())),
+        )
+        .with_file_store(Arc::new(CatalogSourceStore::new(ctx.db.datastore()))),
+    );
     let app = ctx
         .app
         .with_test_overrides(|builder| builder.with_catalog_sources(runtime.clone()));
@@ -114,8 +122,8 @@ async fn exercise_route() {
             list_account_origin_policy: Default::default(),
             authless_web_client_proof: proof.clone(),
         });
-    let upload = |token: Option<&str>, body: Body, status| {
-        let mut request = Request::post(PATH);
+    let post_file = |path: &str, token: Option<&str>, body: Body, status| {
+        let mut request = Request::post(path);
         if let Some(token) = token {
             request = request.header(header::AUTHORIZATION, format!("Bearer {token}"));
         }
@@ -138,6 +146,7 @@ async fn exercise_route() {
             serde_json::from_slice::<serde_json::Value>(&bytes).unwrap()
         }
     };
+    let upload = |token: Option<&str>, body: Body, status| post_file(PATH, token, body, status);
     upload(None, Body::from(LIST), StatusCode::UNAUTHORIZED).await;
     upload(Some(&viewer_token), Body::from(LIST), StatusCode::FORBIDDEN).await;
     upload(
@@ -217,6 +226,33 @@ async fn exercise_route() {
             {label: \"First\", kind: XTREAM, analysisId: $id}
         ]}) { id accounts { id kind hasUrl } }
     }";
+    let mixed = format!("{LIST}{}", LIST.replace("sampleuser", "different"));
+    let staged = post_file(
+        &format!("{PATH}?store=true"),
+        Some(&admin_token),
+        Body::from(mixed.clone()),
+        StatusCode::OK,
+    )
+    .await;
+    assert_eq!(staged["convertible"], false);
+    assert!(staged["analysisId"].is_string());
+    let local = create
+        .replace("Provider", "Local")
+        .replace("XTREAM", "FILE")
+        .replace(
+            "kind hasUrl",
+            "kind hasUrl fileSize fileUploadedAt checkReason",
+        );
+    let response = schema
+        .execute(request(&local, json!({"id": staged["analysisId"]})))
+        .await;
+    assert!(response.errors.is_empty());
+    let data = response.data.into_json().unwrap();
+    let account = &data["createCatalogSource"]["accounts"][0];
+    assert_eq!(account["kind"], "FILE");
+    assert_eq!(account["fileSize"], mixed.len());
+    assert!(account["fileUploadedAt"].is_string());
+    assert!(account["checkReason"].is_null());
     let vars = json!({"id": summary["analysisId"]});
     let conflict = create.replace(
         "analysisId: $id",

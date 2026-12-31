@@ -2,15 +2,18 @@ use std::collections::HashMap;
 
 use super::{CatalogSourceService, checked_id, not_found, refused, validate_source_name, written};
 use crate::AppResult;
+use crate::catalog_sources::accounts::{AccountAddress, AccountKind};
 use crate::catalog_sources::accounts::{
     AccountEdit, AccountExpiration, AccountInput, CatalogSourceAccount, ExpirationOrigin,
     MAX_ACCOUNT_CONNECTIONS, MAX_SOURCE_ACCOUNTS,
 };
 use crate::catalog_sources::domain::{CatalogSource, SourceOrigin, check_text};
 use crate::catalog_sources::file_analysis::FileReservations;
+use crate::catalog_sources::ports::EncryptedSourceUrl;
 use crate::catalog_sources::refusal::{self, CatalogRefusal};
 use crate::catalog_sources::runtime_ports::SourceChange;
 use crate::catalog_sources::secrets::SourceUrl;
+use crate::catalog_sources::stored_files::{Activation, StoredFile};
 use chrono::{DateTime, Utc};
 
 const MAX_ACCOUNT_LABEL: usize = 120;
@@ -18,6 +21,7 @@ const MAX_ACCOUNT_LABEL: usize = 120;
 pub(super) struct PreparedAccount<Expiration = Option<DateTime<Utc>>> {
     pub(super) input: AccountInput<Expiration>,
     pub(super) url: Option<SourceUrl>,
+    pub(super) file: Option<StoredFile>,
 }
 
 impl<Expiration> PreparedAccount<Expiration> {
@@ -29,7 +33,13 @@ impl<Expiration> PreparedAccount<Expiration> {
         if !(1..=MAX_ACCOUNT_CONNECTIONS).contains(&input.connections) {
             return Err(refused(refusal::ACCOUNT_CONNECTIONS_INVALID));
         }
+        let mut file = None;
         let url = match input.address.take() {
+            Some(AccountAddress::File(upload)) if input.kind == AccountKind::File => {
+                validate_label(&input.label, None)?;
+                file = Some(upload);
+                None
+            }
             Some(address) => {
                 let (kind, url) = address.into_url().map_err(CatalogRefusal::into_app_error)?;
                 if kind != input.kind {
@@ -40,7 +50,7 @@ impl<Expiration> PreparedAccount<Expiration> {
             }
             None => None,
         };
-        Ok(Self { input, url })
+        Ok(Self { input, url, file })
     }
 }
 
@@ -102,7 +112,30 @@ impl CatalogSourceService {
                     .find(|account| account.id == id)
                     .ok_or_else(|| refused(refusal::ACCOUNT_NOT_FOUND))?;
                 let input = PreparedAccount::new(input)?;
-                if let Some(url) = &input.url {
+                if account.kind == AccountKind::File && input.input.kind != AccountKind::File {
+                    return Err(refused(refusal::ACCOUNT_INPUT_INVALID));
+                }
+                if let Some(file) = input.file {
+                    if file.identity.account_id != account.id
+                        || file.activation
+                            != Some(Activation::Replace {
+                                revision: account.url_revision,
+                            })
+                    {
+                        return Err(refused(refusal::EDIT_CONFLICT));
+                    }
+                    account.url = Some(EncryptedSourceUrl::local(file));
+                    account.url_revision += 1;
+                    account.provider = None;
+                    account.checked_at = None;
+                    account.check_reason = None;
+                    if account
+                        .expiration
+                        .is_some_and(|e| e.origin == ExpirationOrigin::Provider)
+                    {
+                        account.expiration = None;
+                    }
+                } else if let Some(url) = &input.url {
                     validate_source_name(source.name.as_str(), Some(url.expose_raw()))
                         .map_err(CatalogRefusal::into_app_error)?;
                     account.url = Some(
@@ -167,6 +200,13 @@ impl CatalogSourceService {
                 account.updated_at = now;
             }
         }
+        let activates_file = accounts.iter().any(|account| {
+            account
+                .url
+                .as_ref()
+                .and_then(EncryptedSourceUrl::file)
+                .is_some_and(|file| file.activation.is_some())
+        });
         let result = written(
             self.sources
                 .write_source_accounts(&source, accounts, now)
@@ -174,6 +214,12 @@ impl CatalogSourceService {
         )?;
         if let Some(analyses) = analyses {
             analyses.commit();
+        }
+        if let Some(files) = self.files.as_ref().and_then(std::sync::Weak::upgrade) {
+            files.signal_cleanup();
+            if activates_file && result.enabled {
+                files.signal_sync();
+            }
         }
         self.changed(source_id, SourceChange::Edited).await;
         Ok(result)
@@ -183,6 +229,9 @@ impl CatalogSourceService {
         &self,
         account: &CatalogSourceAccount,
     ) -> AppResult<Option<SourceUrl>> {
+        if account.kind == AccountKind::File {
+            return Ok(None);
+        }
         account
             .url
             .as_ref()
@@ -198,14 +247,25 @@ impl CatalogSourceService {
         position: usize,
         now: DateTime<Utc>,
     ) -> AppResult<CatalogSourceAccount> {
-        let PreparedAccount { input, url } = prepared;
-        let url = url.ok_or_else(|| refused(refusal::URL_REQUIRED))?;
-        let sealed = self
-            .cipher
-            .encrypt(&url)
-            .map_err(CatalogRefusal::into_app_error)?;
+        let PreparedAccount { input, url, file } = prepared;
+        let (id, sealed) = if let Some(file) = file {
+            if file.activation != Some(Activation::Create) {
+                return Err(refused(refusal::ACCOUNT_INPUT_INVALID));
+            }
+            (
+                file.identity.account_id.clone(),
+                EncryptedSourceUrl::local(file),
+            )
+        } else {
+            let url = url.ok_or_else(|| refused(refusal::URL_REQUIRED))?;
+            let sealed = self
+                .cipher
+                .encrypt(&url)
+                .map_err(CatalogRefusal::into_app_error)?;
+            (uuid::Uuid::new_v4().to_string(), sealed)
+        };
         Ok(CatalogSourceAccount {
-            id: uuid::Uuid::new_v4().to_string(),
+            id,
             source_id: source_id.to_owned(),
             label: input.label,
             kind: input.kind,

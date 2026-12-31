@@ -17056,8 +17056,20 @@ const uk: LocaleDictionary = {
     "У цьому списку відтворення лише канали прямого ефіру. Фільмів і серіалів немає.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Передавання перервано або минув час очікування. Спробуйте ще раз.",
+  "catalogSources.accounts.fileStored":
+    "Список зберігається зашифрованим. Непідтверджений файл видаляється за годину, стара версія після заміни, а поточний файл під час видалення облікового запису або джерела.",
+  "catalogSources.accounts.fileReplace": "Завантажити нову версію",
+  "catalogSources.accounts.fileDelta":
+    "Додано назв: {{added}} · Вилучено: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Завантажте файл ще раз.",
+  "catalogSources.refusal.filePendingLimit":
+    "Досягнуто ліміту списків відтворення, що очікують на підтвердження. Підтвердьте завантаження або зачекайте, доки спливе термін підтвердження.",
+  "catalogSources.refusal.fileSpaceLow": "Недостатньо вільного місця.",
+  "catalogSources.refusal.fileUnknown": "Невідомий файл збережено.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Не вдалося видалити. Спробуємо ще раз.",
   "catalogSources.refusal.fileNotConvertible":
-    "Цей список поєднує кілька облікових записів або не відповідає формату Xtream. У наступній версії можна буде зберігати файли.",
+    "Цей список поєднує кілька облікових записів або не відповідає формату Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Результат аналізу недійсний або застарілий. Передайте файл ще раз.",
   "catalogSources.refusal.fileAnalysisBusy":

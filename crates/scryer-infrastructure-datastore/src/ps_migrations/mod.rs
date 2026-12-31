@@ -360,6 +360,16 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0029_download_services.sql"
         ),
     },
+    PsMigration {
+        version: 30,
+        description: "catalog_source_files",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0030_catalog_source_files.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0030_catalog_source_files.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

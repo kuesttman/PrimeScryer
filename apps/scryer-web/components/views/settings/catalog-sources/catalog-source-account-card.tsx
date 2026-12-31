@@ -32,6 +32,7 @@ import {
   expirationWithTime,
 } from "@/lib/utils/catalog-source-accounts";
 import { catalogSourceReasonText } from "@/lib/utils/catalog-source-error-message";
+import { formatBytes } from "@/lib/utils/activity-utils";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 
 import { CatalogFilePicker } from "./catalog-file-picker";
@@ -242,7 +243,17 @@ export function CatalogSourceAccountCard({
           ) : null}
         </div>
       </header>
-      {stored && saved && !row.removing ? (
+      {saved?.kind === "FILE" && !row.removing && (
+        <p className="break-words text-sm text-muted-foreground">
+          {saved.fileUploadedAt && saved.fileSize != null
+            ? [
+                formatBytes(saved.fileSize),
+                formatUiDateTime(saved.fileUploadedAt, dateTimeFormat),
+              ].join(" · ")
+            : t("catalogSources.refusal.fileUploadRequired")}
+        </p>
+      )}
+      {stored && saved && saved.kind !== "FILE" && !row.removing ? (
         <div className="space-y-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -428,6 +439,7 @@ export function CatalogSourceAccountCard({
                 key={kind}
                 type="button"
                 className={`${BUTTON_CLASS} h-auto min-w-0 px-2 py-2`}
+                disabled={saved?.kind === "FILE" && kind !== "M3U_FILE"}
                 variant={row.kind === kind ? "default" : "outline"}
                 aria-pressed={row.kind === kind}
                 onClick={() => chooseKind(kind)}
@@ -441,7 +453,9 @@ export function CatalogSourceAccountCard({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
                 <Lock className="size-4 shrink-0" aria-hidden="true" />
-                {t("catalogSources.accounts.stored")}
+                {saved?.kind === "FILE"
+                  ? t("catalogSources.accounts.file")
+                  : t("catalogSources.accounts.stored")}
               </p>
               <Button
                 type="button"
@@ -453,13 +467,20 @@ export function CatalogSourceAccountCard({
                   patch({ replacing: true });
                 }}
               >
-                {t("catalogSources.accounts.replace")}
+                {t(
+                  saved?.kind === "FILE"
+                    ? "catalogSources.accounts.fileReplace"
+                    : "catalogSources.accounts.replace",
+                )}
               </Button>
             </div>
           ) : (
             <div className="space-y-3">
               {row.kind === "M3U_FILE" ? (
                 <CatalogFilePicker
+                  accountId={saved?.id}
+                  replacingFile={saved?.kind === "FILE"}
+                  focusInput={firstCredential}
                   analysis={row.fileAnalysis}
                   onAnalysis={(fileAnalysis) => patch({ fileAnalysis })}
                 />
@@ -565,7 +586,10 @@ export function CatalogSourceAccountCard({
                     patch({
                       ...EMPTY_ACCOUNT_ADDRESS,
                       replacing: false,
-                      kind: row.saved?.kind ?? row.kind,
+                      kind:
+                        row.saved?.kind === "FILE"
+                          ? "M3U_FILE"
+                          : (row.saved?.kind ?? row.kind),
                     });
                   }}
                 >

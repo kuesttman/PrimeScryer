@@ -642,7 +642,16 @@ fn catalog_tables_are_the_declared_catalog_exports() {
         .collect::<BTreeSet<_>>();
     assert_eq!(
         declared,
-        CATALOG_TABLES.into_iter().collect::<BTreeSet<_>>()
+        CATALOG_TABLES
+            .into_iter()
+            .chain(["ps_catalog_source_files"])
+            .collect::<BTreeSet<_>>()
+    );
+    assert!(
+        BACKUP_TABLE_CATALOG
+            .iter()
+            .any(|entry| entry.table == "ps_catalog_source_files"
+                && entry.classification == BackupTableClassification::ResetOnRestore)
     );
     for table in CATALOG_TABLES {
         assert!(
@@ -684,6 +693,19 @@ async fn sqlite_catalog_tables_round_trip_through_a_backup() {
     let temp = tempfile::tempdir().unwrap();
     let pool = migrated_pool(&temp).await;
     sqlx::raw_sql(CATALOG_ROWS).execute(&pool).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO ps_catalog_source_accounts
+            (id, source_id, label, kind, position, created_at, updated_at)
+         VALUES ('local-a', 'source-a', 'Local', 'file', 1,
+             '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+         INSERT INTO ps_catalog_source_files
+            (id, account_id, active_account_id, size_bytes, uploaded_at, discard_at, pending)
+         VALUES ('local-version', 'local-a', 'local-a', 1024,
+             '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     sqlx::raw_sql(MERGE_HISTORY_ROWS)
         .execute(&pool)
         .await
@@ -714,6 +736,8 @@ async fn sqlite_catalog_tables_round_trip_through_a_backup() {
     )
     .await
     .expect("a bundle with every catalog table restores");
+    assert!(!counts.contains_key("ps_catalog_source_files"));
+    assert!(ids(&pool, "ps_catalog_source_files").await.is_empty());
 
     assert_eq!(
         table_rows(&pool, tables).await,

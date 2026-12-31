@@ -60,6 +60,14 @@ impl SnapshotBuilder {
     /// URL's secrets, or a rejected entry), or the refusal that fails the
     /// whole sync.
     pub fn push(&mut self, item: &M3uItem) -> Result<Option<PreparedOffer>, CatalogRefusal> {
+        self.push_from(item, false)
+    }
+
+    pub(super) fn push_from(
+        &mut self,
+        item: &M3uItem,
+        stored_file: bool,
+    ) -> Result<Option<PreparedOffer>, CatalogRefusal> {
         if let M3uItem::Header(header) = item {
             // Guide URLs of the header often repeat the account.
             self.sanitizer.observe_header(header);
@@ -79,6 +87,10 @@ impl SnapshotBuilder {
         };
         self.entries_read += 1;
         let own = self.sanitizer.observe(entry)?;
+        if stored_file && super::fetch::validate_file_address(entry.url.expose_raw()).is_err() {
+            self.reject(EntryRejection::DirectiveMalformed);
+            return Ok(None);
+        }
         let offer = match normalize_entry(entry) {
             Ok(offer) => offer,
             Err(rejection) => {

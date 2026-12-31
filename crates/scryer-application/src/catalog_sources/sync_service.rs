@@ -389,6 +389,9 @@ impl CatalogSourceSyncService {
             .into_iter()
             .find(|account| account.id == account_id)
             .ok_or_else(|| refused(refusal::ACCOUNT_NOT_FOUND))?;
+        if account.kind == super::accounts::AccountKind::File {
+            return Err(refused(refusal::ACCOUNT_CHECK_UNSUPPORTED));
+        }
         let checks = check_batch(ports, std::slice::from_ref(&account), false).await;
         let saved = self.work.save_checks(source_id, checks).await?;
         if !saved
@@ -808,7 +811,13 @@ impl SyncWork {
     ) -> Result<Built, BuildStop> {
         if let Some(bytes) = upload {
             return self
-                .read_body(claimed, None, Box::new(UploadedListBody::new(bytes)), stop)
+                .read_body(
+                    claimed,
+                    None,
+                    Box::new(UploadedListBody::new(bytes)),
+                    false,
+                    stop,
+                )
                 .await;
         }
         let cancel = stop.clone().unwrap_or_default();
@@ -841,6 +850,18 @@ impl SyncWork {
             accounts = Cow::Owned(fresh);
         }
         let mut candidates = self.candidates(&accounts);
+        if candidates.is_empty()
+            && accounts.iter().any(|account| {
+                account.enabled
+                    && account.kind == super::accounts::AccountKind::File
+                    && account.url.is_none()
+            })
+        {
+            return Err(BuildStop::Refused(
+                CatalogRefusal::new(refusal::FILE_UPLOAD_REQUIRED),
+                no_counts(),
+            ));
+        }
         if reserved
             .as_ref()
             .is_some_and(|slot| !candidates.iter().any(|item| item.id == slot.account_id))
@@ -961,6 +982,51 @@ impl SyncWork {
                 .entry(selected.id)
                 .and_modify(|attempt| *attempt = None)
                 .or_insert_with(|| Some(self.ports.clock.now()));
+            if let Some(file) = sealed.file() {
+                let vault = match self.ports.cipher.file_vault() {
+                    Ok(vault) => vault,
+                    Err(error) => {
+                        first_refusal.get_or_insert((error, no_counts()));
+                        continue;
+                    }
+                };
+                let body = vault.body(file.identity.clone());
+                match self
+                    .read_body(claimed, None, body, true, stop.clone())
+                    .await
+                {
+                    Err(BuildStop::NoOffers(error, counts)) => {
+                        first_refusal.get_or_insert((error, counts));
+                        continue;
+                    }
+                    Err(BuildStop::Refused(error, counts))
+                        if matches!(
+                            error.reason(),
+                            refusal::FILE_UPLOAD_REQUIRED | refusal::FILE_UNKNOWN
+                        ) =>
+                    {
+                        // A bad terminal frame can arrive after full batches
+                        // were persisted. A fallback must start at ordinal one.
+                        if counts.entries_accepted >= BUILD_BATCH_SIZE as i64 {
+                            match self
+                                .ports
+                                .snapshots
+                                .reset_building_offers(&claimed.source_id, &claimed.snapshot_id)
+                                .await
+                            {
+                                Ok(OfferBatchOutcome::Written { .. }) => {}
+                                Ok(OfferBatchOutcome::NotBuilding) => {
+                                    return Err(BuildStop::NotBuilding);
+                                }
+                                Err(_) => return Err(BuildStop::Aborted(counts)),
+                            }
+                        }
+                        first_refusal.get_or_insert((error, counts));
+                        continue;
+                    }
+                    result => return result,
+                }
+            }
             let url = match self.ports.cipher.decrypt(sealed) {
                 Ok(url) => url,
                 Err(error) => {
@@ -982,7 +1048,10 @@ impl SyncWork {
                 None => self.ports.fetcher.open(&url).await,
             };
             match opened {
-                Ok(body) => match self.read_body(claimed, Some(url), body, stop.clone()).await {
+                Ok(body) => match self
+                    .read_body(claimed, Some(url), body, false, stop.clone())
+                    .await
+                {
                     Err(BuildStop::NoOffers(error, counts)) => {
                         first_refusal.get_or_insert((error, counts));
                     }
@@ -1012,6 +1081,7 @@ impl SyncWork {
         claimed: &ClaimedSnapshot,
         config_url: Option<SourceUrl>,
         body: Box<dyn CatalogListBody>,
+        stored_file: bool,
         stop: Option<CancellationToken>,
     ) -> Result<Built, BuildStop> {
         // The configured URL joins the sanitizer's needles; it stays in
@@ -1037,6 +1107,7 @@ impl SyncWork {
                     reader,
                     limits,
                     config_raw.as_deref(),
+                    stored_file,
                     stop.as_ref(),
                     |batch| {
                         handle.block_on(snapshots.write_offer_batch(
@@ -1263,6 +1334,7 @@ fn build_snapshot<R: BufRead>(
     reader: R,
     limits: M3uLimits,
     config_url: Option<&str>,
+    stored_file: bool,
     stop: Option<&CancellationToken>,
     mut write: impl FnMut(Vec<CatalogOfferWrite>) -> AppResult<OfferBatchOutcome>,
 ) -> Result<Built, BuildStop> {
@@ -1291,7 +1363,7 @@ fn build_snapshot<R: BufRead>(
                 counts(&builder, read),
             ));
         }
-        let prepared = match builder.push(&item) {
+        let prepared = match builder.push_from(&item, stored_file) {
             Ok(Some(prepared)) => prepared,
             Ok(None) => continue,
             Err(refusal) => return Err(BuildStop::Refused(refusal, counts(&builder, read))),

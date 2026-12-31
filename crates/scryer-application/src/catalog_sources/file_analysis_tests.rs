@@ -296,3 +296,39 @@ fn escapes_that_are_not_text_do_not_become_a_password() {
     let result = inspect(list.as_bytes(), MAX_LIST_BYTES).unwrap();
     assert!(result.credentials.is_none());
 }
+
+#[test]
+fn storage_checks_each_destination_and_bounds_expansion() {
+    for host in [
+        "127.0.0.1",
+        "[::1]",
+        "10.1.2.3",
+        "localhost",
+        "user:pass@fixture.invalid",
+    ] {
+        let list = format!("{MOVIE}{}", SERIES.replace("fixture.invalid", host));
+        for result in [
+            inspect(list.as_bytes(), MAX_LIST_BYTES),
+            inspect_upload(list.as_bytes(), MAX_LIST_BYTES, Some(&mut std::io::sink())),
+        ] {
+            let result = result.unwrap();
+            assert_eq!((result.movies, result.episodes, result.rejected), (1, 0, 1));
+            assert!(result.credentials.is_none());
+        }
+    }
+    let blocked = MOVIE.replace("fixture.invalid", "10.1.2.3");
+    let refusal = inspect_upload(
+        blocked.as_bytes(),
+        MAX_LIST_BYTES,
+        Some(&mut std::io::sink()),
+    )
+    .unwrap_err();
+    assert_eq!(refusal.reason(), refusal::DESTINATION_PRIVATE);
+    let compressed = gzip(MOVIE.repeat(50).as_bytes());
+    assert_eq!(
+        inspect_upload(&compressed[..], 512, Some(&mut std::io::sink()))
+            .unwrap_err()
+            .reason(),
+        refusal::FILE_TOO_LARGE
+    );
+}

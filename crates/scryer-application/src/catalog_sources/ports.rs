@@ -61,7 +61,7 @@ pub const ENCRYPTED_URL_MIN_BYTES: usize = 12 + 16;
 /// accepted, so a URL in clear never reaches a store. `Debug` never prints
 /// it.
 #[derive(Clone, PartialEq, Eq)]
-pub struct EncryptedSourceUrl(String);
+pub struct EncryptedSourceUrl(String, Option<super::stored_files::StoredFile>);
 
 impl EncryptedSourceUrl {
     /// Takes the encrypted form, as the encryption helper writes it or as
@@ -85,7 +85,20 @@ impl EncryptedSourceUrl {
                 rule: "url_encrypted_is_an_envelope",
             });
         }
-        Ok(Self(stored))
+        Ok(Self(stored, None))
+    }
+
+    /// In-memory playlist reference. It is never serialized as an address.
+    pub fn local(file: super::stored_files::StoredFile) -> Self {
+        Self(String::new(), Some(file))
+    }
+
+    pub fn file(&self) -> Option<&super::stored_files::StoredFile> {
+        self.1.as_ref()
+    }
+
+    pub fn envelope(&self) -> Option<String> {
+        self.1.is_none().then(|| self.0.clone())
     }
 
     /// The encrypted form, to store or to decrypt.
@@ -591,6 +604,14 @@ pub trait CatalogSnapshotSyncRepository: Send + Sync {
         source_id: &str,
         snapshot_id: &str,
         offers: Vec<CatalogOfferWrite>,
+    ) -> AppResult<OfferBatchOutcome>;
+
+    /// Remove batches from a failed file read before trying another account.
+    /// Never clear a snapshot after it has left the building state.
+    async fn reset_building_offers(
+        &self,
+        source_id: &str,
+        snapshot_id: &str,
     ) -> AppResult<OfferBatchOutcome>;
 
     /// Step 5: activates the snapshot and records the sync on the source.

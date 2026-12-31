@@ -15,11 +15,20 @@ import type { CatalogFileAnalysis } from "@/lib/utils/catalog-source-accounts";
 import { catalogSourceReasonKey } from "@/lib/utils/catalog-source-error-message";
 
 type Props = {
+  accountId?: string;
+  replacingFile?: boolean;
+  focusInput?: React.RefObject<HTMLInputElement | null>;
   analysis?: CatalogFileAnalysis;
   onAnalysis: (analysis?: CatalogFileAnalysis) => void;
 };
 
-export function CatalogFilePicker({ analysis, onAnalysis }: Props) {
+export function CatalogFilePicker({
+  analysis,
+  onAnalysis,
+  accountId,
+  replacingFile,
+  focusInput,
+}: Props) {
   const t = useTranslate();
   const input = React.useRef<HTMLInputElement>(null);
   const active = React.useRef<AbortController | null>(null);
@@ -48,15 +57,32 @@ export function CatalogFilePicker({ analysis, onAnalysis }: Props) {
       const token = getAuthToken();
       const proof = token ? null : await getAuthlessWebClientProof();
       if (signal.aborted) return;
-      const result = await analyzeCatalogFile({
-        file,
-        token,
-        proof,
-        signal,
-        request: new XMLHttpRequest(),
-        url: getRuntimeBackendUrl("/api/catalog-sources/analyze-m3u"),
-        onProgress: setPercent,
-      });
+      const url = getRuntimeBackendUrl("/api/catalog-sources/analyze-m3u");
+      const send = (store: boolean) =>
+        analyzeCatalogFile({
+          file,
+          token,
+          proof,
+          signal,
+          request: new XMLHttpRequest(),
+          url: store
+            ? url +
+              "?store=true" +
+              (accountId ? "&accountId=" + encodeURIComponent(accountId) : "")
+            : url,
+          onProgress: setPercent,
+        });
+      let result = await send(Boolean(replacingFile));
+      if (signal.aborted) return;
+      if (
+        !replacingFile &&
+        result &&
+        "analysis" in result &&
+        result.analysis.reason === "CATALOG_SOURCE_FILE_NOT_CONVERTIBLE"
+      ) {
+        setPercent(0);
+        result = await send(true);
+      }
       if (!result || signal.aborted) return;
       if ("analysis" in result) onAnalysis(result.analysis);
       else setErrorKey(result.errorKey);
@@ -84,7 +110,10 @@ export function CatalogFilePicker({ analysis, onAnalysis }: Props) {
         <FileUp aria-hidden="true" className="size-5 text-muted-foreground" />
         {t("catalogSources.accounts.chooseFile")}
         <input
-          ref={input}
+          ref={(element) => {
+            input.current = element;
+            if (focusInput) focusInput.current = element;
+          }}
           type="file"
           accept=".m3u,.m3u8,.gz"
           className="absolute inset-0 size-full cursor-pointer opacity-0"
@@ -117,18 +146,35 @@ export function CatalogFilePicker({ analysis, onAnalysis }: Props) {
             </p>
             <p
               className={
-                analysis.convertible
+                analysis.analysisId
                   ? "font-medium"
                   : "text-[var(--scry-danger-text)]"
               }
             >
               {analysis.convertible
                 ? t("catalogSources.accounts.fileConvertible")
-                : t(
-                    catalogSourceReasonKey(analysis.reason) ??
-                      "catalogSources.refusal.fileNotConvertible",
-                  )}
+                : analysis.analysisId
+                  ? [
+                      replacingFile
+                        ? null
+                        : t("catalogSources.refusal.fileNotConvertible"),
+                      t("catalogSources.accounts.fileStored"),
+                    ]
+                      .filter(Boolean)
+                      .join(" ")
+                  : t(
+                      catalogSourceReasonKey(analysis.reason) ??
+                        "catalogSources.refusal.fileNotConvertible",
+                    )}
             </p>
+            {analysis.added != null && analysis.removed != null && (
+              <p className="font-medium tabular-nums">
+                {t("catalogSources.accounts.fileDelta", {
+                  added: analysis.added,
+                  removed: analysis.removed,
+                })}
+              </p>
+            )}
           </>
         ) : errorKey ? (
           <p className="text-[var(--scry-danger-text)]">{t(errorKey)}</p>

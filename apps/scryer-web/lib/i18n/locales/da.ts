@@ -17020,8 +17020,20 @@ const da: LocaleDictionary = {
     "Denne afspilningsliste indeholder kun livekanaler. Der er ingen film eller serier.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Uploaden blev afbrudt eller tog for lang tid. Prøv igen.",
+  "catalogSources.accounts.fileStored":
+    "Listen gemmes krypteret. Ubekræftede filer slettes efter en time, gamle versioner efter udskiftning og den aktuelle fil, når kontoen eller kilden fjernes.",
+  "catalogSources.accounts.fileReplace": "Upload ny version",
+  "catalogSources.accounts.fileDelta":
+    "Tilføjede titler: {{added}} · Fjernet: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Upload filen igen.",
+  "catalogSources.refusal.filePendingLimit":
+    "Grænsen for afventende afspilningslister er nået. Bekræft en upload, eller vent på, at den udløber.",
+  "catalogSources.refusal.fileSpaceLow": "Ikke nok ledig plads.",
+  "catalogSources.refusal.fileUnknown": "Ukendt fil bevaret.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Sletning mislykkedes. Vi prøver igen.",
   "catalogSources.refusal.fileNotConvertible":
-    "Listen blander flere konti eller følger ikke Xtream-formatet. I næste version kan du gemme filer.",
+    "Listen blander flere konti eller følger ikke Xtream-formatet.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Analysen er udløbet eller ugyldig. Upload filen igen.",
   "catalogSources.refusal.fileAnalysisBusy":

@@ -48,6 +48,8 @@ function readResult(
     servers,
     serversCapped,
     convertible,
+    added,
+    removed,
     analysisId,
     reason,
   } = data;
@@ -61,7 +63,9 @@ function readResult(
     !count(servers) ||
     typeof serversCapped !== "boolean" ||
     typeof convertible !== "boolean" ||
-    (convertible && (typeof analysisId !== "string" || !analysisId))
+    ((convertible || reason === null) &&
+      (typeof analysisId !== "string" || !analysisId)) ||
+    ((added != null || removed != null) && (!count(added) || !count(removed)))
   ) {
     return { errorKey: "catalogSources.uploadError" };
   }
@@ -74,7 +78,8 @@ function readResult(
       servers,
       serversCapped,
       convertible,
-      analysisId: convertible ? analysisId! : null,
+      analysisId: convertible || reason === null ? analysisId! : null,
+      ...(count(added) && count(removed) ? { added, removed } : {}),
       reason: typeof reason === "string" ? reason : null,
     },
   };

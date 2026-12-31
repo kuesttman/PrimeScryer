@@ -2943,7 +2943,7 @@ input CatalogSourceAccountInput {
 	"""
 	xtream: CatalogSourceXtreamInput
 	"""
-	Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+	Single-use analysis ID for XTREAM (ten minutes) or FILE (one hour).
 	"""
 	analysisId: String
 	"""
@@ -2964,6 +2964,10 @@ input CatalogSourceAccountInput {
 How an account receives its playlist address.
 """
 enum CatalogSourceAccountKind {
+	"""
+	A locally stored encrypted M3U playlist.
+	"""
+	FILE
 	"""
 	A direct M3U playlist URL.
 	"""
@@ -2994,6 +2998,14 @@ type CatalogSourceAccountPayload {
 	Whether an address is stored.
 	"""
 	hasUrl: Boolean!
+	"""
+	Uncompressed playlist size in bytes, for stored files only.
+	"""
+	fileSize: Int
+	"""
+	Upload time of the active local playlist.
+	"""
+	fileUploadedAt: DateTime
 	"""
 	Expiration instant, or null. Expired accounts are not used.
 	"""
@@ -53153,7 +53165,7 @@ input UpdateCatalogSourceAccountInput {
 	"""
 	xtream: CatalogSourceXtreamInput
 	"""
-	Single-use file analysis ID for XTREAM instead of explicit credentials. Expires after ten minutes.
+	Single-use analysis ID for XTREAM (ten minutes) or FILE (one hour).
 	"""
 	analysisId: String
 	"""

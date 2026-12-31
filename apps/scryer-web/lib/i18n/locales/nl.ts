@@ -17113,8 +17113,20 @@ const nl: LocaleDictionary = {
     "Deze afspeellijst bevat alleen livezenders. Er staan geen films of series in.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Het uploaden is onderbroken of duurde te lang. Probeer het opnieuw.",
+  "catalogSources.accounts.fileStored":
+    "De lijst wordt versleuteld opgeslagen. Onbevestigde uploads worden na een uur verwijderd, oude versies na vervanging en het huidige bestand als het account of de bron wordt verwijderd.",
+  "catalogSources.accounts.fileReplace": "Nieuwe versie uploaden",
+  "catalogSources.accounts.fileDelta":
+    "Titels toegevoegd: {{added}} · Verwijderd: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Upload het bestand opnieuw.",
+  "catalogSources.refusal.filePendingLimit":
+    "De limiet voor wachtende afspeellijsten is bereikt. Bevestig een upload of wacht tot deze verloopt.",
+  "catalogSources.refusal.fileSpaceLow": "Onvoldoende vrije ruimte.",
+  "catalogSources.refusal.fileUnknown": "Onbekend bestand behouden.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Verwijderen mislukt. We proberen het opnieuw.",
   "catalogSources.refusal.fileNotConvertible":
-    "Deze lijst bevat meerdere accounts of volgt de Xtream-indeling niet. Vanaf de volgende versie kun je bestanden bewaren.",
+    "Deze lijst bevat meerdere accounts of volgt de Xtream-indeling niet.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "De analyse is verlopen of ongeldig. Upload het bestand opnieuw.",
   "catalogSources.refusal.fileAnalysisBusy":

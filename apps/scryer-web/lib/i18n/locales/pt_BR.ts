@@ -17208,8 +17208,20 @@ const pt_BR: LocaleDictionary = {
     "Esta lista só contém canais ao vivo. Não há filmes nem séries.",
   "catalogSources.refusal.fileUploadInterrupted":
     "O envio foi interrompido ou demorou demais. Tente novamente.",
+  "catalogSources.accounts.fileStored":
+    "A lista fica guardada com criptografia. O envio sem confirmação é apagado após uma hora, a versão antiga após a troca e o arquivo atual ao remover a conta ou a fonte.",
+  "catalogSources.accounts.fileReplace": "Enviar versão nova",
+  "catalogSources.accounts.fileDelta":
+    "Títulos que entraram: {{added}} · Saíram: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Envie o arquivo de novo.",
+  "catalogSources.refusal.filePendingLimit":
+    "Limite de listas pendentes atingido. Confirme um envio ou aguarde até que ele expire.",
+  "catalogSources.refusal.fileSpaceLow": "Espaço livre insuficiente.",
+  "catalogSources.refusal.fileUnknown": "Arquivo desconhecido preservado.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Falha ao apagar. Tentaremos de novo.",
   "catalogSources.refusal.fileNotConvertible":
-    "Esta lista mistura contas ou não segue o padrão Xtream. A próxima versão permitirá guardar arquivos.",
+    "Esta lista mistura contas ou não segue o padrão Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "A análise expirou ou é inválida. Envie o arquivo novamente.",
   "catalogSources.refusal.fileAnalysisBusy":

@@ -538,6 +538,16 @@ impl CatalogSnapshotSyncRepository for RecordingStore {
             .await
     }
 
+    async fn reset_building_offers(
+        &self,
+        source_id: &str,
+        snapshot_id: &str,
+    ) -> AppResult<OfferBatchOutcome> {
+        self.inner
+            .reset_building_offers(source_id, snapshot_id)
+            .await
+    }
+
     async fn activate_snapshot(
         &self,
         activation: SnapshotActivation,
@@ -988,6 +998,12 @@ fn snapshot_of(outcome: &SyncRunOutcome) -> String {
 }
 
 on_both_engines!(
+    local_playlist_lifecycle,
+    local_playlist_recovery,
+    local_playlist_capacity,
+    local_playlist_failed_upload_size,
+    local_playlist_retry_schedule,
+    local_playlist_protects_neighbors,
     sources_validate_seal_and_announce,
     sources_archive_and_unarchive,
     sources_list_and_history_check_their_pages,
@@ -4147,4 +4163,63 @@ async fn transfer_uses_the_next_account_at_the_expiration_boundary(harness: &Har
     assert_eq!(settings.accounts.len(), 2);
     assert_eq!(settings.accounts[0].id, first.account_id);
     assert_eq!(settings.accounts[1].id, second.account_id);
+}
+
+#[path = "stored_files.rs"]
+mod stored_files;
+
+async fn local_playlist_lifecycle(harness: &Harness) {
+    bounded("local playlist lifecycle", stored_files::exercise(harness)).await;
+}
+
+async fn local_playlist_protects_neighbors(harness: &Harness) {
+    bounded(
+        "foreign playlist and symlink",
+        stored_files::neighbors(harness),
+    )
+    .await;
+}
+
+async fn local_playlist_recovery(harness: &Harness) {
+    bounded("local playlist recovery", stored_files::recovery(harness)).await;
+}
+
+async fn local_playlist_capacity(harness: &Harness) {
+    bounded("local playlist capacity", stored_files::capacity(harness)).await;
+}
+
+async fn local_playlist_failed_upload_size(harness: &Harness) {
+    bounded(
+        "failed playlist upload",
+        stored_files::failed_upload_size(harness),
+    )
+    .await;
+}
+
+async fn local_playlist_retry_schedule(harness: &Harness) {
+    bounded("retry with another eligible account", async {
+        harness.source("src-a", "Remote").await;
+        let claim = harness.claimed("src-a", "snap-a").await;
+        let outcome = harness
+            .store
+            .fail_snapshot(
+                SnapshotFailure {
+                    source_id: claim.source_id,
+                    snapshot_id: claim.snapshot_id,
+                    reason: refusal::FILE_UPLOAD_REQUIRED,
+                    counts: super::counts(0),
+                },
+                later(1),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(
+            outcome,
+            FailureOutcome::Failed {
+                next_sync_at: Some(_),
+                ..
+            }
+        ));
+    })
+    .await;
 }

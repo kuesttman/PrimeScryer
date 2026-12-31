@@ -132,7 +132,7 @@ impl CatalogSourceRepository for CatalogSourceStore {
             SqlArg::Text(source.name.as_str().to_owned()),
             SqlArg::Text(source.adapter.as_str().to_owned()),
             SqlArg::Text(source.origin.as_str().to_owned()),
-            SqlArg::OptText(first_url.map(|url| url.stored().to_owned())),
+            SqlArg::OptText(first_url.and_then(|url| url.envelope())),
             SqlArg::I64(i64::from(source.enabled)),
             SqlArg::Text(source.network_policy.as_str().to_owned()),
             SqlArg::I64(source.sync_interval.seconds()),
@@ -154,6 +154,7 @@ impl CatalogSourceRepository for CatalogSourceStore {
                     return Err(name_taken());
                 }
                 store_accounts(tx, &accounts, false).await?;
+                super::files::activate(tx, &accounts, now).await?;
                 source_in_tx(tx, &id).await?.ok_or_else(source_missing)
             })
         })
@@ -381,6 +382,7 @@ impl CatalogSourceRepository for CatalogSourceStore {
                 }
                 remove_other_accounts(tx, &source_id, &accounts).await?;
                 store_accounts(tx, &accounts, true).await?;
+                let activated = super::files::activate(tx, &accounts, now).await?;
                 let first_url = accounts.first().and_then(|account| account.url.as_ref());
                 let wake = accounts.iter().any(|account| account.eligible_at(now)).then_some(now);
                 let postgres = is_postgres_tx(tx);
@@ -388,11 +390,12 @@ impl CatalogSourceRepository for CatalogSourceStore {
                     SqlExec::Tx(tx),
                     "UPDATE ps_catalog_sources SET url_encrypted = {}, url_revision = url_revision + 1,
                         updated_at = {},
-                        next_sync_at = CASE WHEN enabled = 1 THEN COALESCE(next_sync_at, {}) END
+                        next_sync_at = CASE WHEN enabled = 1 THEN COALESCE({}, next_sync_at, {}) END
                      WHERE id = {}",
                     &[
-                        SqlArg::OptText(first_url.map(|url| url.stored().to_owned())),
+                        SqlArg::OptText(first_url.and_then(|url| url.envelope())),
                         time_arg(postgres, now),
+                        opt_time_arg(postgres, activated.then_some(now)),
                         opt_time_arg(postgres, wake),
                         SqlArg::Text(source_id.clone()),
                     ],

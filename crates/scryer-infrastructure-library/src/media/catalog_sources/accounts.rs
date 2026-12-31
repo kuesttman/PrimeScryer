@@ -8,7 +8,7 @@ use scryer_application::catalog_sources::ports::EncryptedSourceUrl;
 use scryer_application::catalog_sources::{CatalogRefusal, SourceOrigin, refusal};
 use scryer_application::{AppError, AppResult};
 
-use super::{is_postgres_tx, opt_reason, opt_source_url, opt_time_arg, time_arg, unreadable};
+use super::{is_postgres_tx, opt_reason, opt_time_arg, time_arg, unreadable};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx};
 
 const ACCOUNT_COLUMNS: &str = "id, source_id, label, kind, url_encrypted, url_revision,
@@ -51,7 +51,7 @@ fn account_from_row(row: &SqlRow) -> AppResult<CatalogSourceAccount> {
         source_id: row.text("source_id")?,
         label: row.text("label")?,
         kind,
-        url: opt_source_url(row)?,
+        url: super::files::playlist(row, &row.text("id")?)?,
         url_revision: row.i64("url_revision")?,
         expiration,
         connections: row.i32("connections")?,
@@ -85,8 +85,12 @@ pub(super) async fn read_accounts(
     SqlRuntime::fetch_all(
         exec,
         &format!(
-            "SELECT {ACCOUNT_COLUMNS}, {PROVIDER_COLUMNS} FROM ps_catalog_source_accounts
-            WHERE source_id IN ({binds}) ORDER BY source_id, position, id LIMIT {{}}"
+            "SELECT a.id, source_id, label, kind, url_encrypted, url_revision, expires_at,
+                    expires_origin, connections, enabled, position, checked_at, check_reason,
+                    created_at, updated_at, {PROVIDER_COLUMNS}, f.id AS file_id, f.size_bytes, f.uploaded_at
+             FROM ps_catalog_source_accounts a
+             LEFT JOIN ps_catalog_source_files f ON f.active_account_id = a.id
+            WHERE source_id IN ({binds}) ORDER BY source_id, position, a.id LIMIT {{}}"
         ),
         &args,
     )
@@ -103,8 +107,12 @@ pub(super) async fn accounts_in_tx(
     SqlRuntime::fetch_all(
         SqlExec::Tx(tx),
         &format!(
-            "SELECT {ACCOUNT_COLUMNS}, {PROVIDER_COLUMNS} FROM ps_catalog_source_accounts
-                  WHERE source_id = {{}} ORDER BY position, id LIMIT {{}}"
+            "SELECT a.id, source_id, label, kind, url_encrypted, url_revision, expires_at,
+                    expires_origin, connections, enabled, position, checked_at, check_reason,
+                    created_at, updated_at, {PROVIDER_COLUMNS}, f.id AS file_id, f.size_bytes, f.uploaded_at
+             FROM ps_catalog_source_accounts a
+             LEFT JOIN ps_catalog_source_files f ON f.active_account_id = a.id
+                  WHERE source_id = {{}} ORDER BY position, a.id LIMIT {{}}"
         ),
         &[
             SqlArg::Text(source_id.to_owned()),
@@ -239,7 +247,7 @@ pub(super) async fn store_accounts(
                 SqlArg::Text(account.source_id.clone()),
                 SqlArg::Text(account.label.clone()),
                 SqlArg::Text(account.kind.as_str().to_owned()),
-                SqlArg::OptText(account.url.as_ref().map(|url| url.stored().to_owned())),
+                SqlArg::OptText(account.url.as_ref().and_then(EncryptedSourceUrl::envelope)),
                 SqlArg::I64(account.url_revision),
                 opt_time_arg(postgres, expiration.map(|expiry| expiry.at)),
                 SqlArg::OptText(expiration.map(|expiry| expiry.origin.as_str().to_owned())),

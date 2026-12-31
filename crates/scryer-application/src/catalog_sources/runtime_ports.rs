@@ -21,6 +21,13 @@ use super::secrets::SourceUrl;
 
 /// Seals and opens the source URL with the instance's at-rest key.
 pub trait SourceUrlCipher: Send + Sync {
+    /// Local encrypted playlist storage, when configured by the runtime.
+    fn file_vault(&self) -> Result<super::stored_files::FileVault, CatalogRefusal> {
+        Err(CatalogRefusal::new(
+            super::refusal::ENCRYPTION_KEY_UNAVAILABLE,
+        ))
+    }
+
     /// Encrypts the URL. Without a key, nothing is sealed:
     /// `CATALOG_SOURCE_ENCRYPTION_KEY_UNAVAILABLE`.
     fn encrypt(&self, url: &SourceUrl) -> Result<EncryptedSourceUrl, CatalogRefusal>;

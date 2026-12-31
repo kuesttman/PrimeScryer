@@ -17260,8 +17260,20 @@ const it: LocaleDictionary = {
     "Questa playlist contiene solo canali in diretta. Non ci sono film né serie.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Il caricamento si è interrotto o ha richiesto troppo tempo. Riprova.",
+  "catalogSources.accounts.fileStored":
+    "La lista viene salvata cifrata. I caricamenti non confermati vengono eliminati dopo un’ora, la vecchia versione dopo la sostituzione e il file attuale alla rimozione dell’account o della fonte.",
+  "catalogSources.accounts.fileReplace": "Carica nuova versione",
+  "catalogSources.accounts.fileDelta":
+    "Titoli aggiunti: {{added}} · Rimossi: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Carica di nuovo il file.",
+  "catalogSources.refusal.filePendingLimit":
+    "Limite di playlist in sospeso raggiunto. Conferma un caricamento o attendi che scada.",
+  "catalogSources.refusal.fileSpaceLow": "Spazio libero insufficiente.",
+  "catalogSources.refusal.fileUnknown": "File sconosciuto conservato.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Eliminazione non riuscita. Verrà eseguito un altro tentativo.",
   "catalogSources.refusal.fileNotConvertible":
-    "Questa playlist contiene più account o non rispetta il formato Xtream. La prossima versione consentirà di conservare i file.",
+    "Questa playlist contiene più account o non rispetta il formato Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "L’analisi è scaduta o non è valida. Carica di nuovo il file.",
   "catalogSources.refusal.fileAnalysisBusy":
