@@ -741,6 +741,15 @@ export function buildRouteCommands({
             onSelect: buildNavigate(onNavigate, "settings", "catalogSources"),
           } satisfies RouteCommand,
           {
+            id: "settings-telegram",
+            label: `${settingsGroupLabel} / ${t("settings.telegram")}`,
+            description: t("settings.telegram"),
+            groupLabel: settingsGroupLabel,
+            keywords: ["settings", "telegram", "channels", "groups"],
+            icon: Settings,
+            onSelect: buildNavigate(onNavigate, "settings", "telegram"),
+          } satisfies RouteCommand,
+          {
             id: "settings-rules",
             label: `${automationGroupLabel} / ${t("nav.rules")} / ${t("settings.rulesScoring")}`,
             description: t("settings.rulesScoring"),
