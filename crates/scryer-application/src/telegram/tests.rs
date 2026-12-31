@@ -1,9 +1,53 @@
 use super::reason;
 use super::suggest::{
-    Channel, ChannelKind, ChannelText, ContentKind::*, Level, MediaCounts, Shortlist, shortlist,
-    suggest,
+    Channel, ChannelKind, ChannelText, ContentKind::*, Level, MediaCounts, Sample, Shortlist,
+    Suggestion, shortlist, suggest,
 };
 use Level::{Maybe, None as No, Suggested};
+
+pub(super) fn samples(names: &[&str]) -> Vec<Sample> {
+    names
+        .iter()
+        .map(|name| Sample {
+            name: name.to_string(),
+            caption: String::new(),
+            video: false,
+        })
+        .collect()
+}
+
+#[test]
+fn caption_hits_are_per_message_and_reject_non_media_topics() {
+    let mut files = samples(&["", "E05.mp4", "Bruma.S01E06.mkv", "notas.pdf"]);
+    for file in &mut files {
+        file.caption = "🎬 Série: Bruma Rubra\nTemporada: 1\nEp 5".into();
+    }
+    files[0].video = true;
+    fn assess(sample: &[Sample]) -> Suggestion {
+        suggest(Channel {
+            sample,
+            ..channel("Bruma")
+        })
+    }
+    let result = assess(&files);
+    assert!(
+        result
+            .reasons
+            .iter()
+            .any(|r| r.code == reason::EPISODES && r.count == 3 && r.total == Some(4))
+    );
+    for topic in ["Curso", "Apostas", "Investimentos"] {
+        for file in &mut files {
+            file.caption = format!("{topic}\nTítulo: Bruma Rubra\nT01E05");
+        }
+        assert!(
+            assess(&files)
+                .reasons
+                .iter()
+                .any(|r| r.code == reason::NO_MATCHES)
+        );
+    }
+}
 
 fn channel(name: &str) -> Channel<'_> {
     Channel {
@@ -55,7 +99,7 @@ fn unknown_evidence_differs_from_an_unrecognized_sample() {
     assert_eq!(unknown.reasons[0].code, reason::NO_EVIDENCE);
     assert_eq!(unknown.reasons[0].total, None);
     let sampled = suggest(Channel {
-        sample: OTHER,
+        sample: &samples(OTHER),
         ..input
     });
     let reason = &sampled.reasons[0];
@@ -253,7 +297,7 @@ fn sample_outweighs_the_name_and_never_penalizes_a_channel() {
     ];
     for (name, sample, level, content) in cases {
         let input = Channel {
-            sample,
+            sample: &samples(sample),
             ..channel(name)
         };
         let result = suggest(input);
@@ -282,7 +326,7 @@ fn strong_sample_beats_even_stale_empty_counts_and_a_contrary_group_name() {
     let input = Channel {
         kind: ChannelKind::Group,
         counts: Some(counts(0, 0)),
-        sample: EPISODES,
+        sample: &samples(EPISODES),
         ..channel("Condomínio das Flores")
     };
     let result = suggest(input);
@@ -294,7 +338,7 @@ fn strong_sample_beats_even_stale_empty_counts_and_a_contrary_group_name() {
     ];
     assert_eq!(
         suggest(Channel {
-            sample: &variant,
+            sample: &samples(&variant),
             ..input
         }),
         result
@@ -309,7 +353,7 @@ fn reasons_expose_counts_and_include_unrecognized_files_in_the_denominator() {
     let mut sample: Vec<_> = files.iter().map(String::as_str).collect();
     sample.extend(["notes.pdf", "clip.mp4"]);
     let result = suggest(Channel {
-        sample: &sample,
+        sample: &samples(&sample),
         counts: Some(counts(18, 2)),
         ..channel("Trabalho")
     });
@@ -330,7 +374,7 @@ fn reasons_expose_counts_and_include_unrecognized_files_in_the_denominator() {
     let sparse = [EPISODES[0], OTHER[0], OTHER[1], OTHER[2]];
     assert_eq!(
         suggest(Channel {
-            sample: &sparse,
+            sample: &samples(&sparse),
             ..channel("Y")
         })
         .level,
@@ -356,7 +400,7 @@ fn bounded_fields_cannot_fabricate_evidence_or_multiply_repeated_words() {
             username: &huge,
             description: &huge,
         },
-        sample: &sample,
+        sample: &samples(&sample),
         counts: Some(counts(0, u32::MAX)),
         ..channel("")
     };
@@ -365,7 +409,7 @@ fn bounded_fields_cannot_fabricate_evidence_or_multiply_repeated_words() {
     assert!(result.reasons.iter().any(|r| r.count == u32::MAX));
     assert_eq!(
         suggest(Channel {
-            sample: &sample[..30],
+            sample: &samples(&sample[..30]),
             ..input
         }),
         result

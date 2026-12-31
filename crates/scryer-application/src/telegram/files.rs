@@ -1,5 +1,8 @@
+use super::caption::{self, Caption};
 use regex::Regex;
+use scryer_domain::title_spelling::title_lookup_form;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -14,6 +17,33 @@ pub struct MessageFile {
     pub height: Option<i32>,
     pub caption: String,
     pub grouped_id: Option<i64>,
+    /// Caption on a photo in the album or immediately before this message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo_caption: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum IdentificationSource {
+    Filename,
+    Caption,
+    Both,
+    Album,
+    Poster,
+    Conflict,
+}
+
+impl IdentificationSource {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::Filename => "FILENAME",
+            Self::Caption => "CAPTION",
+            Self::Both => "BOTH",
+            Self::Album => "ALBUM",
+            Self::Poster => "POSTER",
+            Self::Conflict => "CONFLICT",
+        }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -24,6 +54,10 @@ pub struct FileRelease {
     pub episode: Option<u32>,
     pub resolution: Option<String>,
     pub language: Option<String>,
+    #[serde(default)]
+    pub audio: Option<String>,
+    #[serde(default)]
+    pub identification_source: Option<IdentificationSource>,
     #[serde(default)]
     pub episodes: Vec<u32>,
     #[serde(default)]
@@ -126,7 +160,7 @@ fn split_part(name: &str) -> Option<(FilePart, String)> {
     if number == 0 || total.is_some_and(|n| n < number) {
         return None;
     }
-    // A caption can contain 1024 multi-byte characters. Never truncate a
+    // A caption can contain thousands of multi-byte characters. Never truncate a
     // group key into a collision or exceed the PostgreSQL index entry size.
     let release = format!("{stem}{suffix}");
     let key = format!("{style}:{release}").to_lowercase();
@@ -163,29 +197,132 @@ pub fn episode_group(key: &str, members: i64, known: i64, shortest: f64, seconds
         && seconds > 14400.0
 }
 
+static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^(?:[st](\d{1,3})[ ._-]*)?e(?:p(?:is[oó]dio)?)?[ ._-]*(\d{1,4})$").unwrap()
+});
+
+fn opaque(name: &str) -> bool {
+    let name = name.trim();
+    GENERIC.is_match(name)
+        || NUMBER.is_match(name)
+        || !name.chars().any(char::is_alphabetic)
+        || (name.len() >= 8
+            && name.bytes().all(|c| c.is_ascii_alphanumeric())
+            && name.bytes().filter(u8::is_ascii_digit).count() >= 2
+            && name
+                .trim_end_matches(|c: char| c.is_ascii_digit())
+                .bytes()
+                .any(|c| c.is_ascii_digit()))
+        || (name.len() >= 16 && name.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-'))
+}
+
+fn different(a: &str, b: &str) -> bool {
+    !a.is_empty() && !b.is_empty() && title_lookup_form(a) != title_lookup_form(b)
+}
+
+// One pass per channel page. Only a shared title, season and release facts
+// may cross message boundaries. An episode belongs to its own message.
+pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
+    let mut albums = HashMap::new();
+    let mut conflicts = std::collections::HashSet::new();
+    let mut captions = Vec::with_capacity(files.len());
+    for file in &files {
+        let caption = Caption::parse(&file.caption);
+        if let Some(id) = file.grouped_id {
+            let shared = if caption.title.is_empty() {
+                file.photo_caption
+                    .as_deref()
+                    .map(Caption::parse)
+                    .unwrap_or_default()
+            } else {
+                caption.clone()
+            };
+            if !shared.title.is_empty() {
+                let first: &Caption = albums.entry(id).or_insert_with(|| shared.clone());
+                if different(&first.title, &shared.title)
+                    || first.season.zip(shared.season).is_some_and(|(a, b)| a != b)
+                {
+                    conflicts.insert(id);
+                }
+            }
+        }
+        captions.push(caption);
+    }
+    files
+        .into_iter()
+        .zip(captions)
+        .map(|(file, mut caption)| {
+            let mut source = IdentificationSource::Caption;
+            if let Some(id) = file.grouped_id {
+                if let Some(album) = albums.get(&id)
+                    && caption.title.is_empty()
+                {
+                    caption.title.clone_from(&album.title);
+                    caption.original.clone_from(&album.original);
+                    caption.year = caption.year.or(album.year);
+                    caption.season = caption.season.or(album.season);
+                    caption.series |= album.series;
+                    caption.quality = caption.quality.or_else(|| album.quality.clone());
+                    caption.audio = caption.audio.or_else(|| album.audio.clone());
+                    caption.language = caption.language.or_else(|| album.language.clone());
+                    source = if conflicts.contains(&id) {
+                        IdentificationSource::Conflict
+                    } else {
+                        IdentificationSource::Album
+                    };
+                }
+            } else if file.caption.trim().is_empty()
+                && let Some(photo) = &file.photo_caption
+            {
+                caption.title = Caption::parse(photo).title;
+                source = IdentificationSource::Poster;
+            }
+            analyze(file, caption, source)
+        })
+        .collect()
+}
+
 pub fn analyze_file(media: MessageFile) -> HistoryFile {
+    analyze_files(vec![media]).pop().unwrap()
+}
+
+fn analyze(media: MessageFile, caption: Caption, mut source: IdentificationSource) -> HistoryFile {
+    use IdentificationSource::*;
     let name = media.name.trim();
-    let source = if GENERIC.is_match(name) && !media.caption.trim().is_empty() {
-        media.caption.trim().lines().next().unwrap_or_default()
-    } else {
+    let (part, release) = split_part(name)
+        .or_else(|| {
+            GENERIC
+                .is_match(name)
+                .then(|| split_part(media.caption.trim().lines().next()?))
+                .flatten()
+        })
+        .unzip();
+    let release = release.as_deref().unwrap_or(name);
+    let filename = if GENERIC.is_match(name) {
         name
+    } else {
+        release
     };
-    let (part, release) = split_part(source).unzip();
-    let release = release.as_deref().unwrap_or(source);
-    let filename = if source == name { release } else { name };
     let accepted = filename
         .rsplit_once('.')
-        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("mkv") || ext.eq_ignore_ascii_case("mp4"));
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("mkv") || ext.eq_ignore_ascii_case("mp4"))
+        || (filename.is_empty() && matches!(media.mime.as_str(), "video/mp4" | "video/x-matroska"));
     let parsed = crate::parse_release_metadata(release);
-    let episode = parsed.episode.as_ref();
+    let stem = release.rsplit_once('.').map_or(release, |(stem, _)| stem);
+    let numbers = NUMBER.captures(stem);
+    let number = |i| numbers.as_ref()?.get(i)?.as_str().parse::<u32>().ok();
+    let weak = opaque(stem) || opaque(&parsed.normalized_title);
+    let episode = parsed
+        .episode
+        .as_ref()
+        .filter(|_| !weak || numbers.is_some());
     let absolute_range = episode.is_some_and(|e| {
         e.season.is_none() && e.episode_numbers.is_empty() && e.absolute_episode_numbers.len() > 1
     });
-    let parsed = FileRelease {
+    let mut result = FileRelease {
         accepted,
-        // Parser hints come from the same name and may include title words.
         edition: super::Edition::of(None, release),
-        episodic: episode.is_some(),
+        episodic: episode.is_some() || numbers.is_some(),
         absolute_range,
         episodes: episode
             .map(|e| {
@@ -196,19 +333,73 @@ pub fn analyze_file(media: MessageFile) -> HistoryFile {
                 }
             })
             .unwrap_or_default(),
-        title: parsed.normalized_title,
-        year: parsed.year,
-        season: episode.and_then(|e| e.season),
-        episode: episode.and_then(|e| e.first_episode().or(e.absolute_episode)),
-        resolution: parsed.quality.or_else(|| {
-            crate::catalog_sources::resolution_class(media.width, media.height)
-                .map(|r| r.as_str().to_owned())
-        }),
+        title: if weak {
+            String::new()
+        } else {
+            parsed.normalized_title
+        },
+        year: parsed.year.filter(|_| !weak),
+        season: number(1).or_else(|| episode.and_then(|e| e.season)),
+        episode: number(2)
+            .or_else(|| episode.and_then(|e| e.first_episode().or(e.absolute_episode))),
+        resolution: parsed.quality,
         language: parsed.languages_audio.into_iter().next(),
+        audio: caption::audio(stem).or_else(|| parsed.is_dual_audio.then(|| "DUAL".into())),
+        identification_source: (!weak).then_some(Filename),
     };
+    if source == Poster && !weak {
+        source = Filename;
+    } else if different(&result.title, &caption.title)
+        && (caption.original.is_empty() || different(&result.title, &caption.original))
+        || result.year.zip(caption.year).is_some_and(|(a, b)| a != b)
+        || result
+            .season
+            .zip(caption.season)
+            .is_some_and(|(a, b)| a != b)
+        || result
+            .episode
+            .zip(caption.episode)
+            .is_some_and(|(a, b)| a != b && !result.episodes.contains(&b))
+    {
+        source = Conflict;
+    }
+    if source == Conflict {
+        result.identification_source = Some(Conflict);
+    } else if source != Filename {
+        let use_title = weak && !caption.title.is_empty();
+        let supplemental = (result.year.is_none() && caption.year.is_some())
+            || (result.season.is_none() && caption.season.is_some())
+            || (result.episode.is_none() && caption.episode.is_some())
+            || (result.resolution.is_none() && caption.quality.is_some())
+            || (result.language.is_none() && caption.language.is_some())
+            || (result.audio.is_none() && caption.audio.is_some())
+            || (!result.episodic && caption.series);
+        if use_title || supplemental {
+            result.identification_source =
+                Some(if (!weak || numbers.is_some()) && source == Caption {
+                    Both
+                } else {
+                    source
+                });
+        }
+        if use_title {
+            result.title = caption.title;
+        }
+        result.year = result.year.or(caption.year);
+        result.season = result.season.or(caption.season);
+        result.episode = result.episode.or(caption.episode);
+        result.episodic |= caption.series;
+        result.resolution = result.resolution.or(caption.quality);
+        result.audio = result.audio.or(caption.audio);
+        result.language = result.language.or(caption.language);
+    }
+    result.resolution = result.resolution.or_else(|| {
+        crate::catalog_sources::resolution_class(media.width, media.height)
+            .map(|r| r.as_str().to_owned())
+    });
     HistoryFile {
         media,
-        parsed,
+        parsed: result,
         part,
     }
 }
@@ -306,7 +497,8 @@ mod tests {
             duration: None,
             width: None,
             height: None,
-            caption: "Orbita.S02E04.1080p.WEB-DL".into(),
+            caption: String::new(),
+            photo_caption: None,
             grouped_id: None,
         }
     }
@@ -473,8 +665,107 @@ mod tests {
     }
 
     #[test]
+    fn episode_filename_gets_title_and_season_from_the_caption() {
+        let mut file = message("E05.mp4");
+        file.caption = "🎬 Órbita Azul, Temporada 2".into();
+        let r = analyze_file(file).parsed;
+        assert_eq!((r.season, r.episode), (Some(2), Some(5)));
+        assert_eq!(r.title, "Órbita Azul");
+    }
+
+    #[test]
+    fn conflicting_titles_do_not_reach_catalog_matching() {
+        let mut file = message("Bruma.Rubra.2024.mp4");
+        file.caption = "Filme: Órbita Azul (2024)".into();
+        let input = super::super::ComparisonInput::new(analyze_file(file).parsed, COMPLETE.into());
+        assert!(input.offers().is_empty());
+        assert_eq!(input.decide(&[]).unwrap().situation, "AMBIGUOUS");
+    }
+
+    #[test]
+    fn structured_fields_survive_noise_and_long_captions() {
+        for name in ["", "video.mp4", "312.mp4", "aX1nV4Jt98.mkv"] {
+            let mut file = message(name);
+            file.caption = format!(
+                "📖 Sinopse: {}\nElenco: Inês Lua\nhttps://example.invalid\n@Bruma\n#PlanetaAzul\n🎬 Nome: Órbita Azul\nTítulo original: Blue Circuit\nAno: 2023\n1ª Temporada\nEpisódio 05\nÁudio: Dual\nIdioma: Português\nQualidade: 1080p",
+                "a".repeat(1400)
+            );
+            let r = analyze_file(file).parsed;
+            assert_eq!(r.title, "Órbita Azul", "{name}");
+            assert_eq!(
+                (r.year, r.season, r.episode),
+                (Some(2023), Some(1), Some(5))
+            );
+            assert_eq!(r.audio.as_deref(), Some("DUAL"));
+            assert_eq!(r.language.as_deref(), Some("por-BR"));
+            assert_eq!(r.resolution.as_deref(), Some("1080p"));
+            assert_eq!(r.identification_source, Some(IdentificationSource::Caption));
+            assert!(r.accepted);
+        }
+        let mut file = message("video.mp4");
+        file.caption = "#OrbitaAzul\n@Bruma\nSinopse: Órbita Azul\nOutra frase\nElenco: Ana".into();
+        assert!(analyze_file(file).parsed.title.is_empty());
+    }
+
+    #[test]
+    fn original_title_is_an_alias_and_quality_can_come_from_the_name() {
+        let mut file = message("Blue.Circuit.2023.720p.mkv");
+        file.caption =
+            "Filme: Órbita Azul\nTítulo original: Blue Circuit\nDublado\nQualidade: 1080p".into();
+        let r = analyze_file(file).parsed;
+        assert_eq!(r.identification_source, Some(IdentificationSource::Both));
+        assert_eq!(r.audio.as_deref(), Some("DUBBED"));
+        assert_eq!(r.resolution.as_deref(), Some("720p"));
+    }
+
+    #[test]
+    fn albums_share_a_season_but_never_an_episode() {
+        let mut files = vec![
+            message("E06.mp4"),
+            message("video.mp4"),
+            message("E05.mp4"),
+            message("E07.mp4"),
+        ];
+        for (i, file) in files.iter_mut().enumerate() {
+            file.id = i as i32 + 1;
+            file.grouped_id = Some(if i == 3 { 2 } else { 1 });
+        }
+        files[2].caption = "Série: Órbita Azul\nT01E05\nLegendado".into();
+        let rows = analyze_files(files);
+        assert_eq!(
+            rows[0].parsed.identification_source,
+            Some(IdentificationSource::Album)
+        );
+        assert_eq!(rows[0].parsed.title, "Órbita Azul");
+        assert_eq!(rows[0].parsed.audio.as_deref(), Some("SUBTITLED"));
+        assert_eq!(
+            (rows[0].parsed.season, rows[0].parsed.episode),
+            (Some(1), Some(6))
+        );
+        assert_eq!(rows[1].parsed.episode, None);
+        assert!(rows[1].parsed.episodic);
+        assert_eq!(rows[2].parsed.episode, Some(5));
+        assert!(rows[3].parsed.title.is_empty());
+    }
+
+    #[test]
+    fn adjacent_poster_is_review_only() {
+        let mut file = message("video.mp4");
+        file.photo_caption = Some("🎬 Filme: Bruma Rubra".into());
+        let parsed = analyze_file(file).parsed;
+        assert_eq!(parsed.title, "Bruma Rubra");
+        let input = super::super::ComparisonInput::new(parsed, COMPLETE.into());
+        assert!(input.offers().is_empty());
+        assert_eq!(
+            input.decide(&[]).unwrap().reason,
+            super::super::comparison_reason::POSTER
+        );
+    }
+
+    #[test]
     fn uses_caption_only_when_the_filename_has_no_identity() {
         let mut file = message("video.mp4");
+        file.caption = "Orbita.S02E04.1080p.WEB-DL".into();
         let release = analyze_file(file.clone()).parsed;
         assert_eq!((release.season, release.episode), (Some(2), Some(4)));
         assert!(release.resolution.is_some());

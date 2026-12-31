@@ -215,13 +215,19 @@ pub struct MediaCounts {
     pub documents: u32,
 }
 
+pub struct Sample {
+    pub name: String,
+    pub caption: String,
+    pub video: bool,
+}
+
 #[derive(Clone, Copy)]
 pub struct Channel<'a> {
     pub text: ChannelText<'a>,
     pub kind: ChannelKind,
     pub counts: Option<MediaCounts>,
-    /// Recent file names, newest first. Empty when unavailable.
-    pub sample: &'a [&'a str],
+    /// Recent media messages, newest first. Empty when unavailable.
+    pub sample: &'a [Sample],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -394,6 +400,7 @@ pub fn suggest(channel: Channel<'_>) -> Suggestion {
     };
     let described = reasons.len();
     let (content, strong) = sample_content(channel.sample, hint, &mut reasons);
+    let contrary = reasons.iter().any(|r| r.code == reason::CONTRARY);
     // Words alone are a promise. Only files seen in the channel suggest it.
     let has_files = channel
         .counts
@@ -408,7 +415,7 @@ pub fn suggest(channel: Channel<'_>) -> Suggestion {
         });
     }
     let score = reasons.iter().map(|r| r.points).sum::<i32>();
-    let level = if score >= SUGGESTED && has_files && (!hints.contrary || strong) {
+    let level = if score >= SUGGESTED && has_files && (!contrary || strong) {
         Level::Suggested
     } else if score >= MAYBE {
         Level::Maybe
@@ -424,7 +431,7 @@ pub fn suggest(channel: Channel<'_>) -> Suggestion {
 }
 
 fn sample_content(
-    files: &[&str],
+    files: &[Sample],
     hint: ContentKind,
     reasons: &mut Vec<Reason>,
 ) -> (ContentKind, bool) {
@@ -433,8 +440,15 @@ fn sample_content(
     let mut votes = HashMap::<ContentKind, u32>::new();
     let mut hits = 0;
     let mut strong_hits = 0;
-    for name in sample {
-        if let Some((kind, strong)) = file_content(name, hint) {
+    let mut contrary = 0;
+    for file in sample {
+        if !file.caption.is_empty()
+            && (blocked(&field(&file.caption, 4096)) || blocked(&field(&file.name, FILE_BYTES)))
+        {
+            contrary += 1;
+            continue;
+        }
+        if let Some((kind, strong)) = message_content(file, hint) {
             *votes.entry(kind).or_default() += 1;
             hits += 1;
             strong_hits += u32::from(strong);
@@ -444,6 +458,14 @@ fn sample_content(
         return (hint, false);
     }
 
+    if contrary > 0 && !reasons.iter().any(|r| r.code == reason::CONTRARY) {
+        reasons.push(Reason {
+            code: reason::CONTRARY,
+            count: contrary,
+            total: Some(total),
+            points: CONTRARY_POINTS,
+        });
+    }
     let points = sample_points(hits, total);
     let strong = sample_points(strong_hits, total) >= STRONG_POINTS;
     let movies = votes.get(&Movies).copied().unwrap_or_default();
@@ -500,6 +522,45 @@ static EPISODE: LazyLock<Regex> = LazyLock::new(|| {
     )
     .expect("constant episode labels")
 });
+
+fn blocked(folded: &str) -> bool {
+    folded
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| COURSE_WORDS.contains(&w) || CONTRARY.contains(&w))
+}
+
+fn message_content(file: &Sample, hint: ContentKind) -> Option<(ContentKind, bool)> {
+    if file.caption.trim().is_empty() {
+        return file_content(&file.name, hint);
+    }
+    let from_name = file_content(&file.name, hint);
+    if file.name.len() > FILE_BYTES
+        || super::file_part(&file.name).is_some()
+        || !(scryer_domain::is_standalone_video_file(Path::new(&file.name))
+            || (file.video && !file.name.contains('.')))
+    {
+        return from_name;
+    }
+    let c = super::caption::Caption::parse(&file.caption);
+    let titled = !c.title.is_empty();
+    let evidence = if c.series {
+        let kind = match hint {
+            Anime | Cartoons | Novelas => hint,
+            _ => Series,
+        };
+        (titled || c.episode.is_some()).then_some((kind, c.episode.is_some() && c.season.is_some()))
+    } else {
+        (titled
+            && (c.labeled
+                || c.year.is_some()
+                || (c.quality.is_some() && (hint == Movies || c.audio.is_some()))))
+        .then_some((Movies, c.quality.is_some() && c.year.is_some()))
+    };
+    match (from_name, evidence) {
+        (Some((_, false)), Some(stronger @ (_, true))) => Some(stronger),
+        (name, caption) => name.or(caption),
+    }
+}
 
 // The second value indicates evidence strong enough to counter unrelated text.
 fn file_content(name: &str, hint: ContentKind) -> Option<(ContentKind, bool)> {
@@ -580,7 +641,7 @@ mod tests {
                 videos: 40,
                 documents: 12,
             }),
-            sample,
+            sample: &super::super::tests::samples(sample),
         })
     }
 

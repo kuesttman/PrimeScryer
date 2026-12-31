@@ -7,8 +7,27 @@ use crate::queries::{
 use scryer_application::AppResult;
 use std::collections::BTreeSet;
 
-pub(super) fn item_id(owner: i64, channel: i64, message: i32) -> String {
-    format!("{owner}:{channel}:{message}")
+// Version the local search projection. The unique index also lets us
+// revisit pre-caption keys and find album members across page boundaries.
+pub(super) fn item_id(
+    owner: i64,
+    channel: i64,
+    file: &scryer_application::telegram::MessageFile,
+) -> String {
+    let group = file.grouped_id.map(|g| g.to_string()).unwrap_or_default();
+    format!("v2:{owner}:{channel}:{group}:{}", file.id)
+}
+
+pub(super) async fn remove_terms(tx: &mut SqlTx<'_>, ids: &[SqlArg]) -> AppResult<()> {
+    if !ids.is_empty() {
+        let slots = vec!["{}"; ids.len()].join(",");
+        tx.execute(
+            &format!("DELETE FROM ps_telegram_item_terms WHERE item_id IN ({slots})"),
+            ids,
+        )
+        .await?;
+    }
+    Ok(())
 }
 
 pub(super) async fn refresh(tx: &mut SqlTx<'_>, ids: &[SqlArg]) -> AppResult<()> {
@@ -44,11 +63,7 @@ pub(super) async fn refresh(tx: &mut SqlTx<'_>, ids: &[SqlArg]) -> AppResult<()>
                 ]);
             }
         }
-        tx.execute(
-            &format!("DELETE FROM ps_telegram_item_terms WHERE item_id IN ({slots})"),
-            batch,
-        )
-        .await?;
+        remove_terms(tx, batch).await?;
         SqlRuntime::execute_batch_insert(
             tx,
             "INSERT INTO ps_telegram_item_terms (item_id, term)",

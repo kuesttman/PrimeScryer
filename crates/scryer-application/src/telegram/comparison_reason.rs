@@ -1,6 +1,10 @@
 //! Stable Telegram comparison evidence. Uncertain catalog outcomes
 //! retain the catalog policy's original reason codes.
 
+/// Independent message fields disagree about the release.
+pub const CONFLICT: &str = "TELEGRAM_CONFLICT";
+/// A nearby poster is insufficient for automatic matching.
+pub const POSTER: &str = "TELEGRAM_POSTER";
 /// The file has no accepted video container.
 pub const UNSUPPORTED_FORMAT: &str = "TELEGRAM_UNSUPPORTED_FORMAT";
 /// The parser could not recover a title.
@@ -25,6 +29,8 @@ pub const INCOMPLETE: &str = "TELEGRAM_INCOMPLETE";
 pub const DELETED: &str = "TELEGRAM_DELETED";
 
 pub const ALL: &[&str] = &[
+    CONFLICT,
+    POSTER,
     UNSUPPORTED_FORMAT,
     NO_TITLE,
     INVALID_PARSED,

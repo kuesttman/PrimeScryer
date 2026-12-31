@@ -211,13 +211,22 @@ impl TelegramService {
                     }
                     Err(code) => return Err(refused(code)),
                 };
-                let names: Vec<_> = files.iter().map(String::as_str).collect();
-                let suggestion = suggest::suggest(suggest::Channel {
-                    text,
-                    kind: peer.kind,
-                    counts: media,
-                    sample: &names,
-                });
+                // Up to 30 long captions and release parses per dialog.
+                let (peer, suggestion) = tokio::task::spawn_blocking(move || {
+                    let suggestion = suggest::suggest(suggest::Channel {
+                        text: suggest::ChannelText {
+                            name: &peer.name,
+                            username: peer.username.as_deref().unwrap_or_default(),
+                            description: peer.description.as_deref().unwrap_or_default(),
+                        },
+                        kind: peer.kind,
+                        counts: media,
+                        sample: &files,
+                    });
+                    (peer, suggestion)
+                })
+                .await
+                .map_err(|_| refused(INVALID_RESPONSE))?;
                 rows.push(Channel {
                     id: peer.id,
                     name: peer.name,

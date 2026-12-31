@@ -80,7 +80,7 @@ export const filesQuery = `
   query TelegramFiles($channelId: ID, $kind: String, $situation: String, $search: String, $limit: Int!, $offset: Int!) {
     telegramFiles(channelId: $channelId, kind: $kind, situation: $situation, search: $search, limit: $limit, offset: $offset) {
       channelId channelName messageId name title matchedTitle year season episode
-      kind totalSize parts resolution situation
+      kind totalSize parts resolution situation identificationSource
     }
   }
 `;

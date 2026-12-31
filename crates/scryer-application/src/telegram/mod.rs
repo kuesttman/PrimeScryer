@@ -1,5 +1,6 @@
 //! Single-account Telegram connection and read-only discovery.
 
+mod caption;
 pub mod reason;
 pub mod suggest;
 

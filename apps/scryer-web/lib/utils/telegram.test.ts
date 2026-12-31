@@ -8,6 +8,7 @@ import * as operations from "../graphql/telegram.ts";
 import {
   TELEGRAM_REFUSAL_KEYS,
   TELEGRAM_REASON_KEYS,
+  identificationKeys,
   errorKey,
   historyState,
   focusTarget,
@@ -35,6 +36,45 @@ const schema = buildSchema(
     "utf8",
   ),
 );
+
+test("file rows expose the identification source, including review cases", () => {
+  for (const identificationSource of [
+    "FILENAME",
+    "CAPTION",
+    "BOTH",
+    "ALBUM",
+    "POSTER",
+    "CONFLICT",
+  ]) {
+    assert.ok(en[identificationKeys[identificationSource]]);
+    const result = executeSync({
+      schema,
+      document: parse(operations.filesQuery),
+      variableValues: { limit: 1, offset: 0 },
+      rootValue: {
+        telegramFiles: [
+          {
+            identificationSource,
+            channelId: "1",
+            channelName: "Bruma",
+            messageId: 1,
+            name: "E05.mp4",
+            kind: "SERIES",
+            totalSize: 12,
+            parts: 1,
+            situation: "AMBIGUOUS",
+          },
+        ],
+      },
+    });
+    assert.equal(result.errors, undefined);
+    assert.equal(
+      (result.data?.telegramFiles as Record<string, unknown>[])[0]
+        .identificationSource,
+      identificationSource,
+    );
+  }
+});
 
 test("Telegram counts support the same kind and search as the inventory", () => {
   assert.deepEqual(

@@ -289,12 +289,16 @@ impl Client for Fake {
         })
     }
 
-    async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<String>> {
+    async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<suggest::Sample>> {
         if let Some(code) = self.0.sample_error.lock().unwrap().take() {
             return Err(Failure::new(code));
         }
         assert_ne!(id, 3, "a known empty dialog must not be sampled");
-        Ok(vec!["Example.2024.1080p.mkv".into()])
+        Ok(vec![suggest::Sample {
+            name: "Example.2024.1080p.mkv".into(),
+            caption: String::new(),
+            video: true,
+        }])
     }
 }
 
@@ -990,6 +994,7 @@ fn message(id: i32, name: &str) -> MessageFile {
         height: Some(600),
         caption: String::new(),
         grouped_id: Some(42),
+        photo_caption: None,
     }
 }
 
@@ -1594,6 +1599,35 @@ async fn history_scenario(h: &Harness) {
     }
     shutdown.cancel();
     running.await.unwrap();
+    // A row already checked by 0034 must be reidentified without
+    // advancing history. Its previous terms reference the old item key.
+    let mut legacy = message(900, "E05.mp4");
+    legacy.grouped_id = Some(900);
+    legacy.caption = "🎬 Órbita Azul, Temporada 2".into();
+    h.exec("INSERT INTO ps_telegram_files (account_id, channel_id, message_id, item_id, media, parsed, parts, status, checked_sequence)
+        VALUES (17, 1, 900, '17:1:900', {}, 'null', 1, 'COMPLETE', 0)",
+        vec![crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&legacy).unwrap())]).await;
+    h.exec(
+        "INSERT INTO ps_telegram_item_terms (item_id, term) VALUES ('17:1:900','old')",
+        vec![],
+    )
+    .await;
+    let before = app.history_progress(1).await.unwrap();
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let mut next = message(901, "E06.mp4");
+    next.grouped_id = Some(900);
+    h.exec("INSERT INTO ps_telegram_files (account_id, channel_id, message_id, media, parsed, parts, status)
+        VALUES (17, 1, 901, {}, 'null', 1, 'COMPLETE')",
+        vec![crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&next).unwrap())]).await;
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let rows = h.rows("SELECT parsed FROM ps_telegram_files WHERE account_id = 17 AND channel_id = 1 AND message_id IN (900,901) ORDER BY message_id", &[]).await;
+    assert_eq!(rows.len(), 2);
+    for (row, episode) in rows.iter().zip([5, 6]) {
+        let parsed: FileRelease = serde_json::from_str(&row.text("parsed").unwrap()).unwrap();
+        assert_eq!(parsed.title, "Órbita Azul");
+        assert_eq!((parsed.season, parsed.episode), (Some(2), Some(episode)));
+    }
+    assert!(before.cursor == app.history_progress(1).await.unwrap().cursor);
     history_target_plans(h).await;
     h.exec("DELETE FROM ps_telegram_files WHERE channel_id = 1", vec![])
         .await;

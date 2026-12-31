@@ -267,12 +267,16 @@ impl HistoryRepository for Store {
         let mut ids = Vec::new();
         let mut term_ids = Vec::new();
         let mut keys = HashSet::new();
+        let mut albums = HashSet::new();
+        let mut new_keys = HashMap::new();
         for file in files {
+            albums.extend(file.media.grouped_id);
             let part = file.part;
             let key = part.as_ref().map(|p| p.key.clone());
             keys.extend(key.iter().cloned());
             ids.push(I64(file.media.id.into()));
-            let item_id = terms::item_id(owner, channel, file.media.id);
+            let item_id = terms::item_id(owner, channel, &file.media);
+            new_keys.insert(file.media.id, item_id.clone());
             term_ids.push(Text(item_id.clone()));
             rows.push(vec![
                 I64(owner),
@@ -288,15 +292,11 @@ impl HistoryRepository for Store {
                 Text(if part.is_some() { "PART" } else { COMPLETE }.into()),
             ]);
         }
-        term_ids.extend(
-            deleted
-                .iter()
-                .map(|&mid| Text(terms::item_id(owner, channel, mid))),
-        );
         ids.extend(deleted.iter().map(|&id| I64(id.into())));
         SqlRuntime::run_in_transaction(&self.0, "telegram_history", move |tx| {
             let (rows, mut keys, ids, deleted) = (rows.clone(), keys.clone(), ids.clone(), deleted.clone());
-            let term_ids = term_ids.clone();
+            let mut term_ids = term_ids.clone();
+            let (mut albums, new_keys) = (albums.clone(), new_keys.clone());
             let cursor = target.cursor.clone();
             Box::pin(async move {
                 let lock = if matches!(tx, SqlTx::Postgres(_)) { " FOR UPDATE" } else { "" };
@@ -308,14 +308,24 @@ impl HistoryRepository for Store {
                 }
                 let mut added = rows.len() as i64;
                 if !ids.is_empty() {
-                    let sql = format!("SELECT message_id, part_key FROM ps_telegram_files WHERE account_id = {{}} AND channel_id = {{}} AND message_id IN ({})", slots(ids.len()));
+                    let sql = format!("SELECT message_id, part_key, item_id FROM ps_telegram_files WHERE account_id = {{}} AND channel_id = {{}} AND message_id IN ({})", slots(ids.len()));
                     let mut args = vec![I64(owner), I64(channel)];
                     args.extend(ids);
-                    let removed: HashSet<_> = deleted.iter().copied().collect();
+                    let mut retired = Vec::new();
                     for row in SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await? {
                         keys.extend(row.opt_text("part_key")?);
-                        if !removed.contains(&(row.i64("message_id")? as i32)) { added -= 1; }
+                        let id = row.i64("message_id")? as i32;
+                        let next = new_keys.get(&id);
+                        if next.is_some() { added -= 1; }
+                        if let Some(key) = row.opt_text("item_id")? {
+                            if key.starts_with("v2:") {
+                                albums.extend(key.split(':').nth(3).and_then(|g| g.parse::<i64>().ok()));
+                            }
+                            if next.is_none() { term_ids.push(Text(key)); }
+                            else if next != Some(&key) { retired.push(Text(key)); }
+                        }
                     }
+                    terms::remove_terms(tx, &retired).await?;
                 }
                 SqlRuntime::execute_batch_insert(tx, "INSERT INTO ps_telegram_files
                     (account_id, channel_id, message_id, item_id, media, parsed, part_key, part_number, part_total, parts, status)",
@@ -334,6 +344,7 @@ impl HistoryRepository for Store {
                     args.extend(deleted.into_iter().map(|id| I64(id.into())));
                     tx.execute(&sql, &args).await?;
                 }
+                refresh_albums(tx, owner, channel, albums, &mut term_ids).await?;
                 regroup(tx, owner, channel, keys, term_ids).await?;
                 tx.execute("INSERT INTO ps_telegram_history
                     (account_id, channel_id, high_id, pending_high, new_before, old_before, exhausted, files_read, last_read_at)
@@ -567,4 +578,83 @@ pub(super) fn release(row: &SqlRow, status: &str, parts: i64) -> AppResult<Optio
         parsed.episodic = true;
     }
     Ok(Some(parsed))
+}
+
+// A history page, revisit or local upgrade can split an album. Seek each
+// affected prefix in one statement, including the old album of an edit.
+// The channel lock covers both the snapshot and the projection update.
+pub(super) async fn refresh_albums(
+    tx: &mut SqlTx<'_>,
+    owner: i64,
+    channel: i64,
+    albums: HashSet<i64>,
+    term_ids: &mut Vec<SqlArg>,
+) -> AppResult<()> {
+    if albums.is_empty() {
+        return Ok(());
+    }
+    let mut args = Vec::new();
+    let mut seeks = Vec::new();
+    for group in albums {
+        let prefix = format!("v2:{owner}:{channel}:{group}");
+        args.extend([Text(format!("{prefix}:")), Text(format!("{prefix};"))]);
+        seeks.push(
+            "SELECT * FROM (SELECT item_id, media, parsed FROM ps_telegram_files
+            WHERE item_id >= {} AND item_id < {} AND status <> 'DELETED'
+            ORDER BY item_id LIMIT 10) AS members",
+        );
+    }
+    let rows = SqlRuntime::fetch_all(SqlExec::Tx(tx), &seeks.join(" UNION ALL "), &args).await?;
+    let current: HashSet<_> = term_ids
+        .iter()
+        .filter_map(|id| {
+            if let Text(s) = id {
+                Some(s.as_str())
+            } else {
+                None
+            }
+        })
+        .collect();
+    let mut saved = Vec::new();
+    let mut split = false;
+    for row in rows {
+        let key = row.text("item_id")?;
+        split |= !current.contains(key.as_str());
+        saved.push((key, row.text("media")?, row.text("parsed")?));
+    }
+    if !split {
+        return Ok(());
+    }
+    let changes = tokio::task::spawn_blocking(move || {
+        let files = saved
+            .iter()
+            .map(|(_, raw, _)| serde_json::from_str(raw).map_err(|_| refused(STORE)))
+            .collect::<AppResult<Vec<_>>>()?;
+        let mut changes = Vec::new();
+        for (file, (key, _, previous)) in analyze_files(files).into_iter().zip(saved) {
+            let parsed = serde_json::to_string(&file.parsed).map_err(|_| refused(STORE))?;
+            if parsed != previous {
+                changes.push((key, parsed));
+            }
+        }
+        Ok::<_, scryer_application::AppError>(changes)
+    })
+    .await
+    .map_err(|_| refused(STORE))??;
+    if changes.is_empty() {
+        return Ok(());
+    }
+    let values = vec!["(CAST({} AS TEXT), CAST({} AS TEXT))"; changes.len()].join(",");
+    args.clear();
+    for (key, parsed) in changes {
+        term_ids.push(Text(key.clone()));
+        args.extend([Text(key), Text(parsed)]);
+    }
+    tx.execute(&format!("WITH batch(k, data) AS (VALUES {values})
+        UPDATE ps_telegram_files SET parsed = batch.data, checked_sequence = NULL, revision = revision + 1,
+        matched_title_id = NULL, episode_ids = NULL,
+        situation = CASE WHEN status = 'INCOMPLETE' THEN status ELSE 'UNKNOWN' END,
+        match_reason = CASE WHEN status = 'INCOMPLETE' THEN 'TELEGRAM_INCOMPLETE' ELSE 'TELEGRAM_PENDING' END
+        FROM batch WHERE item_id = batch.k"), &args).await?;
+    Ok(())
 }

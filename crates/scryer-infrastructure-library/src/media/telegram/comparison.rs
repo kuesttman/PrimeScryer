@@ -284,51 +284,74 @@ async fn apply(
 // changing the history cursor, message bytes or a deletion marker.
 async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> {
     use crate::queries::sql_runtime::{SqlExec, SqlTx};
-    let rows = SqlRuntime::fetch_all(
+    let mut rows = SqlRuntime::fetch_all(
         db.read_exec(),
-        "SELECT channel_id, media, part_key FROM ps_telegram_files WHERE account_id = {}
+        "SELECT channel_id, media, part_key, item_id, status FROM ps_telegram_files WHERE account_id = {}
          AND item_id IS NULL AND channel_id = (SELECT channel_id FROM ps_telegram_files
             WHERE account_id = {} AND item_id IS NULL ORDER BY channel_id, message_id LIMIT 1)
          ORDER BY message_id LIMIT 40",
         &[I64(owner), I64(owner)],
     )
     .await?;
+    if rows.is_empty() {
+        // Previously projected rows used owner:channel:message. A prefix
+        // seek leaves no scan or watermark write once all keys are current.
+        rows = SqlRuntime::fetch_all(
+            db.read_exec(),
+            "SELECT channel_id, media, part_key, item_id, status FROM ps_telegram_files
+             WHERE item_id >= {} AND item_id < {} ORDER BY item_id LIMIT 40",
+            &[Text(format!("{owner}:")), Text(format!("{owner};"))],
+        )
+        .await?;
+    }
     let Some(first) = rows.first() else {
         return Ok(false);
     };
     let channel = first.i64("channel_id")?;
     let mut keys = std::collections::HashSet::new();
     let mut messages = Vec::new();
+    let mut old_ids = Vec::new();
     for row in rows {
+        if row.i64("channel_id")? != channel {
+            break;
+        }
         keys.extend(row.opt_text("part_key")?);
-        messages.push(row.text("media")?);
+        old_ids.extend(row.opt_text("item_id")?.map(Text));
+        messages.push((row.text("media")?, row.text("status")? == DELETED));
     }
     let files = tokio::task::spawn_blocking(move || {
-        messages
-            .into_iter()
-            .map(|raw| {
-                serde_json::from_str(&raw)
-                    .map(analyze_file)
-                    .map_err(|_| refused(STORE))
-            })
-            .collect::<AppResult<Vec<_>>>()
+        let mut live = Vec::new();
+        let mut files = Vec::new();
+        for (raw, deleted) in messages {
+            let file = serde_json::from_str(&raw).map_err(|_| refused(STORE))?;
+            if deleted {
+                files.push(analyze_file(file));
+            } else {
+                live.push(file);
+            }
+        }
+        files.extend(analyze_files(live));
+        Ok::<_, scryer_application::AppError>(files)
     })
     .await
     .map_err(|_| refused(STORE))??;
     let values = vec![
-        "SELECT CAST({} AS BIGINT) AS mid, CAST({} AS TEXT) AS item_key,
+        "SELECT CAST({} AS BIGINT) AS mid, CAST({} AS TEXT) AS item_key, CAST({} AS TEXT) AS legacy,
         CAST({} AS TEXT) AS parsed_release, CAST({} AS TEXT) AS group_key,
         CAST({} AS BIGINT) AS num, CAST({} AS BIGINT) AS expected";
         files.len()
     ]
     .join(" UNION ALL ");
     let mut args = Vec::new();
+    let mut albums = std::collections::HashSet::new();
     for file in files {
+        albums.extend(file.media.grouped_id);
         let key = file.part.as_ref().map(|p| p.key.clone());
         keys.extend(key.iter().cloned());
         args.extend([
             I64(file.media.id.into()),
-            Text(terms::item_id(owner, channel, file.media.id)),
+            Text(terms::item_id(owner, channel, &file.media)),
+            Text(format!("{owner}:{channel}:{}", file.media.id)),
             Text(serde_json::to_string(&file.parsed).map_err(|_| refused(STORE))?),
             OptText(key),
             SqlArg::OptI64(file.part.as_ref().map(|p| p.number)),
@@ -341,20 +364,25 @@ async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> 
         part_key = batch.group_key, part_number = batch.num, part_total = batch.expected,
         status = CASE WHEN status = 'DELETED' THEN 'DELETED'
                       WHEN batch.group_key IS NULL THEN 'COMPLETE' ELSE 'PART' END,
-        checked_sequence = NULL, revision = revision + 1
+        checked_sequence = NULL, revision = revision + 1, matched_title_id = NULL, episode_ids = NULL,
+        situation = CASE WHEN status = 'DELETED' THEN 'DELETED' ELSE 'UNKNOWN' END,
+        match_reason = CASE WHEN status = 'DELETED' THEN 'TELEGRAM_DELETED' ELSE 'TELEGRAM_PENDING' END
         FROM ({values}) AS batch WHERE account_id = {{}} AND channel_id = {{}}
-        AND message_id = batch.mid AND item_id IS NULL RETURNING item_id"
+        AND message_id = batch.mid AND (item_id IS NULL OR item_id = batch.legacy) RETURNING item_id"
     );
     SqlRuntime::run_in_transaction(db, "telegram_upgrade_saved", move |tx| {
         let (keys, sql, args) = (keys.clone(), sql.clone(), args.clone());
+        let (old_ids, albums) = (old_ids.clone(), albums.clone());
         Box::pin(async move {
             if matches!(tx, SqlTx::Postgres(_)) {
                 SqlRuntime::fetch_optional(SqlExec::Tx(tx),
                     "SELECT id FROM ps_telegram_channels WHERE account_id = {} AND id = {} FOR UPDATE",
                     &[I64(owner), I64(channel)]).await?;
             }
+            terms::remove_terms(tx, &old_ids).await?;
             let saved = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
-            let ids = saved.iter().map(|row| row.text("item_id").map(Text)).collect::<AppResult<Vec<_>>>()?;
+            let mut ids = saved.iter().map(|row| row.text("item_id").map(Text)).collect::<AppResult<Vec<_>>>()?;
+            super::history::refresh_albums(tx, owner, channel, albums, &mut ids).await?;
             super::history::regroup(tx, owner, channel, keys, ids).await
         })
     }).await?;

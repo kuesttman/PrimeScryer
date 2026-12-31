@@ -88,6 +88,8 @@ pub struct MediaCounts {
 }
 
 pub struct FileSample {
+    pub caption: String,
+    pub video: bool,
     pub name: String,
 }
 
@@ -184,12 +186,25 @@ impl Telegram {
                 let Some(Document::Document(document)) = media.document else {
                     continue;
                 };
+                let video = document.mime_type.starts_with("video/")
+                    || document
+                        .attributes
+                        .iter()
+                        .any(|a| matches!(a, DocumentAttribute::Video(_)));
                 let name = document.attributes.into_iter().find_map(|attr| match attr {
                     DocumentAttribute::Filename(f) if !f.file_name.is_empty() => Some(f.file_name),
                     _ => None,
                 });
-                if let Some(name) = name {
-                    rows.push((m.id, FileSample { name }));
+                let caption = crate::history::caption(&m.message);
+                if name.is_some() || (video && !caption.trim().is_empty()) {
+                    rows.push((
+                        m.id,
+                        FileSample {
+                            name: name.unwrap_or_default(),
+                            caption,
+                            video,
+                        },
+                    ));
                 }
             }
         }

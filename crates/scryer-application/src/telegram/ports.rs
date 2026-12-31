@@ -106,7 +106,8 @@ pub trait Client: Send + Sync {
     async fn public_name(&mut self, cancel: &CancellationToken) -> Remote<Option<String>>;
     async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page>;
     async fn counts(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Counts>;
-    async fn sample(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Vec<String>>;
+    async fn sample(&mut self, id: i64, cancel: &CancellationToken)
+    -> Remote<Vec<suggest::Sample>>;
     async fn history(
         &mut self,
         id: i64,

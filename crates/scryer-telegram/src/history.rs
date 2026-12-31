@@ -18,6 +18,7 @@ pub struct MediaMessage {
     pub height: Option<i32>,
     pub caption: String,
     pub grouped_id: Option<i64>,
+    pub photo_caption: Option<String>,
 }
 
 #[derive(Default)]
@@ -79,6 +80,10 @@ impl Telegram {
     }
 }
 
+pub(crate) fn caption(value: &str) -> String {
+    text(value, 4096)
+}
+
 fn text(value: &str, limit: usize) -> String {
     value.chars().filter(|c| *c != '\0').take(limit).collect()
 }
@@ -105,6 +110,7 @@ fn project(
             .collect::<std::collections::HashSet<_>>()
     });
     let mut page = HistoryPage::default();
+    let mut photos = std::collections::HashMap::new();
     for message in messages {
         let (id, source) = match &message {
             Message::Message(m) => (m.id, Some(&m.peer_id)),
@@ -132,6 +138,13 @@ fn project(
         };
         let document = match m.media {
             Some(MessageMedia::Document(media)) => media.document,
+            Some(MessageMedia::Photo(_)) if !m.message.trim().is_empty() => {
+                photos.insert(
+                    (m.grouped_id, if m.grouped_id.is_some() { 0 } else { id }),
+                    caption(&m.message),
+                );
+                None
+            }
             _ => None,
         };
         let Some(Document::Document(document)) = document else {
@@ -145,8 +158,9 @@ fn project(
             date: m.date,
             size: document.size,
             mime: text(&document.mime_type, 128),
-            caption: text(&m.message, 1024),
+            caption: caption(&m.message),
             grouped_id: m.grouped_id,
+            photo_caption: None,
             name: String::new(),
             duration: None,
             width: None,
@@ -170,6 +184,19 @@ fn project(
             }
         }
         page.files.push(file);
+    }
+    for file in &mut page.files {
+        if file.mime.starts_with("video/") || file.duration.is_some() && file.width.is_some() {
+            let key = (
+                file.grouped_id,
+                if file.grouped_id.is_some() {
+                    0
+                } else {
+                    file.id - 1
+                },
+            );
+            file.photo_caption = photos.get(&key).cloned();
+        }
     }
     page.files.sort_unstable_by_key(|f| std::cmp::Reverse(f.id));
     page.files.dedup_by_key(|f| f.id);

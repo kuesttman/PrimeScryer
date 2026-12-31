@@ -1,6 +1,9 @@
 //! Telegram supplies release facts. Candidate selection, confidence, numbering
 //! and possession decisions belong to the catalog comparison policy.
-use super::{COMPLETE, FileRelease, TelegramService, comparison_reason as reason, refusal::*};
+use super::{
+    COMPLETE, FileRelease, IdentificationSource, TelegramService, comparison_reason as reason,
+    refusal::*,
+};
 use crate::{
     AppResult, AppUseCase,
     catalog_sources::{
@@ -180,11 +183,20 @@ impl ComparisonInput {
         self.release.as_ref().map(|r| r.edition).unwrap_or_default()
     }
 
+    fn review_reason(&self) -> Option<&'static str> {
+        match self.release.as_ref()?.identification_source? {
+            IdentificationSource::Conflict => Some(reason::CONFLICT),
+            IdentificationSource::Poster => Some(reason::POSTER),
+            _ => None,
+        }
+    }
+
     pub fn offers(&self) -> Vec<CompareOffer<'_>> {
         let Some(r) = &self.release else {
             return Vec::new();
         };
         if self.status != COMPLETE
+            || self.review_reason().is_some()
             || !r.accepted
             || self.form.is_empty()
             || r.episodes.len() > MAX_EPISODES
@@ -235,6 +247,11 @@ impl ComparisonInput {
             return Err(refused(STORE));
         }
         if offers.is_empty() {
+            if self.status == COMPLETE
+                && let Some(reason) = self.review_reason()
+            {
+                return Ok(unresolved("AMBIGUOUS", reason));
+            }
             let reason = match self.status.as_str() {
                 super::INCOMPLETE => return Ok(unresolved(super::INCOMPLETE, reason::INCOMPLETE)),
                 super::DELETED => return Ok(unresolved(super::DELETED, reason::DELETED)),
