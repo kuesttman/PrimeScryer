@@ -181,6 +181,80 @@ async fn graphql_scan_title_library_removes_stale_media_file_when_file_deleted_o
 }
 
 #[tokio::test]
+async fn title_scan_preserves_an_episode_renamed_after_the_missing_path_probe() {
+    let ctx = TestContext::new().await;
+    let root = tempfile::tempdir().unwrap();
+    let (title, collection) =
+        create_series_scan_title(&ctx, root.path(), "Moving Show", vec![]).await;
+    let episode = create_series_scan_episode(&ctx, &title, &collection, "1", "1", "S01E01").await;
+    let folder = root.path().join(&title.name);
+    std::fs::create_dir_all(&folder).unwrap();
+    let old = folder.join("Moving.Show.S01E01.mkv");
+    let new = root.path().join("Relocated").join("S01E01.mkv");
+    std::fs::create_dir_all(new.parent().unwrap()).unwrap();
+    std::fs::write(&new, b"episode").unwrap();
+    let destination = new.to_string_lossy().into_owned();
+    let file_id = ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: old.to_string_lossy().into_owned(),
+            size_bytes: 7,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    ctx.link_primary_file_to_episode(&title.id, &file_id, &episode.id)
+        .await
+        .unwrap();
+
+    // The file has moved on disk. Only the cleanup hook can publish the new
+    // name in the catalog, so skipping cleanup cannot make this test pass.
+    let app = ctx.app.with_test_overrides(|builder| {
+        builder.with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
+            inner: ctx.media_files.clone(),
+            fail_file_id: String::new(),
+            commit_fault: None,
+            rename_before_cleanup: Some((file_id.clone(), destination.clone())),
+        }))
+    });
+    let actor = app.find_or_create_default_user().await.unwrap();
+    let updates = title_updated_events(&ctx, &title.id).await;
+    let summary = tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        app.scan_title_library(&actor, &title.id),
+    )
+    .await
+    .expect("title scan completed")
+    .unwrap();
+
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&title.id)
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 1);
+    assert_eq!(files[0].id, file_id);
+    assert_eq!(files[0].file_path, destination);
+    assert_eq!(files[0].episode_id.as_deref(), Some(episode.id.as_str()));
+    assert_eq!(files[0].role, MediaFileRole::Primary);
+    assert_eq!(std::fs::read(new).unwrap(), b"episode");
+    assert_eq!(summary, Default::default());
+    assert_eq!(title_updated_events(&ctx, &title.id).await, updates);
+    let history = app
+        .list_title_history_for_title(
+            &actor,
+            &title.id,
+            Some(&[scryer_domain::TitleHistoryEventType::FileDeleted]),
+            1,
+            0,
+        )
+        .await
+        .unwrap();
+    assert!(history.records.is_empty());
+}
+
+#[tokio::test]
 async fn graphql_scan_title_library_matches_x_episode_numbering_with_title_context() {
     let ctx = TestContext::new().await;
     let media_root = tempfile::tempdir().expect("media root tempdir");
