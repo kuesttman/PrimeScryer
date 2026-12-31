@@ -297,7 +297,9 @@ pub struct HistoryTarget {
     pub stop_reason: Option<String>,
 }
 
+#[derive(Default)]
 pub struct HistoryProgress {
+    pub reading: bool,
     pub cursor: HistoryCursor,
     pub files_read: i64,
     pub last_read_at: Option<DateTime<Utc>>,
@@ -305,7 +307,18 @@ pub struct HistoryProgress {
 }
 
 #[derive(Default)]
+pub struct ChannelStats {
+    pub progress: HistoryProgress,
+    pub missing: i64,
+}
+
+#[derive(Default)]
 pub struct FileCounts {
+    pub missing: i64,
+    pub better: i64,
+    pub owned: i64,
+    pub unknown: i64,
+    pub ambiguous: i64,
     pub complete: i64,
     pub incomplete: i64,
     pub deleted: i64,
@@ -313,6 +326,12 @@ pub struct FileCounts {
 
 #[derive(Default)]
 pub struct FileFilter {
+    pub situation: Option<String>,
+    pub kind: Option<String>,
+    pub search: Option<String>,
+    pub include_channel_name: bool,
+    pub include_matched_title: bool,
+    pub include_episodes: bool,
     pub status: Option<String>,
     pub limit: Option<i32>,
     pub offset: Option<i32>,
@@ -327,8 +346,23 @@ pub trait HistoryRepository: Send + Sync {
         after: Option<i64>,
     ) -> AppResult<Vec<HistoryTarget>>;
     async fn history_progress(&self, channel: i64) -> AppResult<HistoryProgress>;
-    async fn file_counts(&self, channel: i64) -> AppResult<FileCounts>;
-    async fn files(&self, channel: i64, filter: FileFilter) -> AppResult<Vec<super::FileItem>>;
+    async fn channel_stats(
+        &self,
+        ids: &[i64],
+        history: bool,
+        missing: bool,
+    ) -> AppResult<std::collections::HashMap<i64, ChannelStats>>;
+    async fn compare_page(
+        &self,
+        cursor: &mut super::ComparisonCursor,
+        disabled: &[scryer_domain::MediaFacet],
+    ) -> AppResult<bool>;
+    async fn file_counts(&self, channel: Option<i64>, filter: FileFilter) -> AppResult<FileCounts>;
+    async fn files(
+        &self,
+        channel: Option<i64>,
+        filter: FileFilter,
+    ) -> AppResult<Vec<super::FileItem>>;
     async fn revisit_files(
         &self,
         target: &HistoryTarget,

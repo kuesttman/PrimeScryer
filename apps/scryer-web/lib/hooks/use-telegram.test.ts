@@ -18,7 +18,7 @@ const discovery = {
 };
 
 // Drive one render at a time so assertions can inspect both halves of a refresh.
-function fixture() {
+function fixture(overrides: Record<string, unknown> = {}) {
   let index = 0;
   const state: unknown[] = [];
   const deps: unknown[][] = [];
@@ -29,6 +29,7 @@ function fixture() {
     return !prev || next.some((v, j) => v !== prev[j]);
   }
   const react = {
+    useMemo: (create: () => unknown) => create(),
     useRef(initial: unknown) {
       const i = index++;
       return (state[i] ??= { current: initial });
@@ -79,7 +80,7 @@ function fixture() {
     );
     const exports = {} as T;
     new Function("require", "exports", "document", js.outputText)(
-      (id: string) => modules[id] ?? {},
+      (id: string) => overrides[id] ?? modules[id] ?? {},
       exports,
       { hidden: false },
     );
@@ -115,15 +116,17 @@ function inventoryFixture() {
   const filters = {};
   return {
     duplicates,
+    pending,
     render(
       version: number,
       filter: telegram.Filters = filters,
       cursor: telegram.Cursor | null = null,
+      visible = true,
     ) {
       reset();
       return hooks.useInventory(
         client,
-        true,
+        visible,
         discovery,
         version,
         filter,
@@ -298,4 +301,179 @@ test("navigation keeps the displayed page through loading and retry in both dire
   assert.equal(render(0, filters).page, second.page);
   await respond(api.channelsQuery, { telegramChannels: firstRows });
   assert.deepEqual(render(0, filters).page, first.page);
+});
+
+test("the files tab follows catalog access independently of system settings", () => {
+  for (const access of [false, true]) {
+    const { load } = fixture({
+      "@/lib/hooks/use-telegram": {
+        useTelegram: () => ({
+          tab: "files",
+          status: {
+            telegramDiscovery: discovery,
+            telegramConnection: { connected: true, revocationPending: false },
+          },
+        }),
+      },
+      "@/components/views/settings/telegram/files": {
+        TelegramFiles: "files-panel",
+      },
+    });
+    const { SettingsTelegramContainer } = load<
+      typeof import("../../components/containers/settings/settings-telegram-container")
+    >("../../components/containers/settings/settings-telegram-container.tsx");
+    const tree = SettingsTelegramContainer({
+      canManageSystemSettings: false,
+      canManageCatalogSettings: access,
+      uiLanguage: "en",
+    });
+    let disabled: boolean | undefined;
+    let mounted = false;
+    function visit(node: unknown) {
+      if (Array.isArray(node)) return node.forEach(visit);
+      if (!node || typeof node !== "object" || !("props" in node)) return;
+      if ("type" in node && node.type === "files-panel") mounted = true;
+      const props = node.props as { children?: unknown; disabled?: boolean };
+      if (props.children === "telegram.files") disabled = props.disabled;
+      visit(props.children);
+    }
+    visit(tree);
+    assert.equal(disabled, !access);
+    assert.equal(mounted, access);
+  }
+});
+
+test("Telegram channel selection accepts a single character while file search requires two", () => {
+  assert.equal(telegram.pagedSearchTerm("  é ", "channels"), "é");
+  assert.equal(telegram.pagedSearchTerm("  ", "channels"), undefined);
+  assert.equal(telegram.pagedSearchTerm("  é ", "files"), undefined);
+  assert.equal(telegram.pagedSearchTerm("  él ", "files"), "él");
+});
+
+test("Telegram files refresh on visibility and scope counts independently of page and situation", async () => {
+  const { load, reset } = fixture();
+  const hooks = load<typeof import("./use-telegram.ts")>("./use-telegram.ts");
+  const requests: { query: string; variables: Record<string, unknown> }[] = [];
+  const client = {
+    query(query: string, variables: Record<string, unknown>) {
+      requests.push({ query, variables });
+      return {
+        toPromise: async () => ({
+          data: {
+            telegramFiles: [{ messageId: variables.offset }],
+            telegramFileCounts: { missing: 99 },
+          },
+        }),
+      };
+    },
+  } as unknown as Parameters<typeof hooks.useTelegramFiles>[0];
+  function render(
+    visible: boolean,
+    situation?: telegram.Situation,
+    offset = 0,
+    search = "demo",
+  ) {
+    reset();
+    return hooks.useTelegramFiles(
+      client,
+      visible,
+      {
+        channelId: "9",
+        kind: "SERIES",
+        search: telegram.pagedSearchTerm(search, "files"),
+        situation,
+      },
+      offset,
+    );
+  }
+  render(false);
+  assert.equal(requests.length, 0);
+  const loading = render(true);
+  loading.rows.retry();
+  loading.counts.retry();
+  render(true);
+  await setImmediate();
+  assert.equal(render(true).counts.data?.missing, 99);
+  assert.deepEqual(
+    requests.find((r) => r.query === api.fileCountsQuery)?.variables,
+    { channelId: "9", kind: "SERIES", search: "demo" },
+  );
+  assert.equal(requests.length, 2);
+  render(true, "MISSING", 50);
+  await setImmediate();
+  assert.equal(render(true, "MISSING", 50).rows.data?.[0].messageId, 50);
+  assert.deepEqual(requests[2], {
+    query: api.filesQuery,
+    variables: {
+      channelId: "9",
+      kind: "SERIES",
+      situation: "MISSING",
+      offset: 50,
+      limit: 50,
+      search: "demo",
+    },
+  });
+  render(false, "MISSING", 50);
+  assert.equal(requests.length, 3);
+  const restored = render(true, "MISSING", 50);
+  restored.rows.retry();
+  restored.counts.retry();
+  render(true, "MISSING", 50);
+  await setImmediate();
+  assert.equal(requests.length, 5);
+  const changed = render(true, "MISSING", 0, "new");
+  assert.equal(changed.counts.data, undefined);
+  assert.equal(changed.rows.data, undefined);
+  assert.equal(requests.length, 7);
+  await setImmediate();
+  render(true, "MISSING", 0, "");
+  await setImmediate();
+  assert.equal(requests.length, 9);
+  for (const short of ["x", "  é ", "𐐀", " "]) {
+    render(true, "MISSING", 0, short);
+    await setImmediate();
+    assert.equal(requests.length, 9);
+  }
+  render(true, "MISSING", 0, "  céu ");
+  assert.equal(requests.length, 11);
+  assert.equal(requests.at(-1)?.variables.search, "céu");
+});
+
+test("a visible read refreshes only the current page and stops when the channel is idle", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { render, pending, respond, duplicates } = inventoryFixture();
+  render(0);
+  await respond(api.countsQuery, {
+    telegramChannelCounts: {
+      total: 1,
+      suggested: 1,
+      maybe: 0,
+      none: 0,
+      absent: 0,
+      enabled: 1,
+    },
+  });
+  render(0);
+  const data = (reading: boolean) => ({
+    telegramChannels: [{ id: "1", history: { reading } }],
+  });
+  await respond(api.channelsQuery, data(true));
+  render(0);
+  await respond(api.librariesQuery, { libraries: [] });
+  render(0, undefined, null, false);
+  t.mock.timers.tick(60_000);
+  assert.equal(pending.size, 0);
+  render(0);
+  assert.deepEqual([...pending.keys()], [api.channelsQuery]);
+  await respond(api.channelsQuery, data(true));
+  render(0);
+  t.mock.timers.tick(60_000);
+  render(0);
+  assert.deepEqual([...pending.keys()], [api.channelsQuery]);
+  await respond(api.channelsQuery, data(false));
+  render(0);
+  t.mock.timers.tick(60_000);
+  render(0);
+  assert.equal(pending.size, 0);
+  assert.deepEqual(duplicates, []);
 });

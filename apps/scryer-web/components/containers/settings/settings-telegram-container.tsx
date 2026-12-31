@@ -3,6 +3,7 @@ import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TelegramConnection } from "@/components/views/settings/telegram/connection";
+import { TelegramFiles } from "@/components/views/settings/telegram/files";
 import { TelegramChannels } from "@/components/views/settings/telegram/channels";
 import { useTranslate } from "@/lib/context/translate-context";
 import { stopMutation } from "@/lib/graphql/telegram";
@@ -17,13 +18,15 @@ import {
 
 export function SettingsTelegramContainer({
   canManageSystemSettings,
+  canManageCatalogSettings,
   uiLanguage,
 }: {
   canManageSystemSettings: boolean;
+  canManageCatalogSettings: boolean;
   uiLanguage: string;
 }) {
   const format = useMemo(
-    () => new Intl.NumberFormat(uiLanguage).format,
+    () => new Intl.NumberFormat(uiLanguage.replace("_", "-")).format,
     [uiLanguage],
   );
   const t = useTranslate();
@@ -39,7 +42,7 @@ export function SettingsTelegramContainer({
     retry,
     client,
     inventoryVersion,
-  } = useTelegram(canManageSystemSettings);
+  } = useTelegram(canManageSystemSettings, canManageCatalogSettings);
   const [now, setNow] = useState(Date.now);
   const login = status?.telegramLogin;
   const discovery = status?.telegramDiscovery;
@@ -61,6 +64,8 @@ export function SettingsTelegramContainer({
     (warning && (!login || login.phase === "IDLE") && !discovery?.running
       ? errorKey(warning)
       : null);
+  const canBrowse =
+    canManageCatalogSettings && (!canManageSystemSettings || connected);
   const channels = status && (
     <TelegramChannels
       client={client}
@@ -101,8 +106,10 @@ export function SettingsTelegramContainer({
             )}
           </div>
         )}
-      {!status && !error && <p role="status">{t("label.loading")}</p>}
-      {status && (
+      {canManageCatalogSettings && !status && !error && (
+        <p role="status">{t("label.loading")}</p>
+      )}
+      {(status || !canManageCatalogSettings) && (
         <>
           {discovery?.running && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/40 p-3 text-sm">
@@ -135,7 +142,7 @@ export function SettingsTelegramContainer({
               {t("telegram.wait", { time: clock(waiting) })}
             </p>
           )}
-          {!canManageSystemSettings ? (
+          {status && !canManageSystemSettings ? (
             <>
               {!connected && !pending && (
                 <p
@@ -153,25 +160,34 @@ export function SettingsTelegramContainer({
                   {t("telegram.refusal.logoutUnconfirmed")}
                 </p>
               )}
-              {channels}
             </>
-          ) : (
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList
-                aria-label={t("settings.telegram")}
-                className="mb-2 flex h-auto flex-wrap justify-start rounded-none border-b bg-transparent p-0"
-              >
+          ) : null}
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList
+              aria-label={t("settings.telegram")}
+              className="mb-2 flex h-auto flex-wrap justify-start rounded-none border-b bg-transparent p-0"
+            >
+              {status && canManageSystemSettings && (
                 <TabsTrigger className={tabStyle} value="connection">
                   {t("profile.linkedAccountConnection")}
                 </TabsTrigger>
-                <TabsTrigger
-                  className={tabStyle}
-                  value="channels"
-                  disabled={!connected}
-                >
-                  {t("telegram.channels")}
-                </TabsTrigger>
-              </TabsList>
+              )}
+              <TabsTrigger
+                className={tabStyle}
+                value="channels"
+                disabled={!canBrowse}
+              >
+                {t("telegram.channels")}
+              </TabsTrigger>
+              <TabsTrigger
+                className={tabStyle}
+                value="files"
+                disabled={!canBrowse}
+              >
+                {t("telegram.files")}
+              </TabsTrigger>
+            </TabsList>
+            {status && canManageSystemSettings && (
               <TabsContent
                 data-telegram-focus
                 value="connection"
@@ -185,11 +201,20 @@ export function SettingsTelegramContainer({
                   now={now}
                 />
               </TabsContent>
-              <TabsContent value="channels" className={panelStyle}>
-                {connected && channels}
-              </TabsContent>
-            </Tabs>
-          )}
+            )}
+            <TabsContent value="channels" className={panelStyle}>
+              {canBrowse && channels}
+            </TabsContent>
+            <TabsContent value="files" className={panelStyle}>
+              {canBrowse && (
+                <TelegramFiles
+                  client={client}
+                  visible={visible}
+                  format={format}
+                />
+              )}
+            </TabsContent>
+          </Tabs>
         </>
       )}
     </div>

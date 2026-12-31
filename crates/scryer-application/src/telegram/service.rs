@@ -115,6 +115,7 @@ pub(super) enum Work {
         cancel: CancellationToken,
         done: Completion,
         channels: std::collections::HashSet<i64>,
+        reading: Option<i64>,
     },
     Discovery {
         cancel: CancellationToken,
@@ -128,6 +129,7 @@ pub struct TelegramService {
     gateway: Arc<dyn Gateway>,
     pub(super) clock: Arc<dyn TelegramClock>,
     pub(super) work: Mutex<Work>,
+    pub(super) compare_wake: tokio::sync::Notify,
     pub(super) history_wake: tokio::sync::Notify,
     pub(super) history_shutdown: CancellationToken,
     history_admission: Mutex<()>,
@@ -149,6 +151,7 @@ impl TelegramService {
             gateway,
             clock,
             work: Mutex::new(Work::Idle),
+            compare_wake: Default::default(),
             history_wake: Default::default(),
             history_shutdown: CancellationToken::new(),
             history_admission: Mutex::new(()),
@@ -531,6 +534,9 @@ impl TelegramService {
         {
             let done = done.clone();
             cancel.cancel();
+            // The admission lock keeps the automatic worker out until the
+            // caller has the slot, even if the manual request is refused.
+            self.history_wake.notify_one();
             drop(work);
             done.wait().await?;
             work = self.work.lock().await;
