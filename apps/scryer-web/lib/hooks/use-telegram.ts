@@ -61,7 +61,10 @@ export type RunAction = (
   variables?: Record<string, unknown>,
 ) => Promise<void>;
 
-export function useTelegram(canManageSystemSettings: boolean) {
+export function useTelegram(
+  canManageSystemSettings: boolean,
+  canManageCatalogSettings: boolean,
+) {
   const [client] = useState(createTelegramClient);
   const [visible, setVisible] = useState(
     () => typeof document !== "undefined" && !document.hidden,
@@ -106,7 +109,7 @@ export function useTelegram(canManageSystemSettings: boolean) {
       ),
   );
   useEffect(() => {
-    if (!visible || changingStatus) return;
+    if (!canManageCatalogSettings || !visible || changingStatus) return;
     let stale = false;
     let timer: ReturnType<typeof setTimeout>;
     async function update() {
@@ -137,7 +140,14 @@ export function useTelegram(canManageSystemSettings: boolean) {
       stale = true;
       clearTimeout(timer);
     };
-  }, [client, visible, changingStatus, refresh, canManageSystemSettings]);
+  }, [
+    client,
+    visible,
+    changingStatus,
+    refresh,
+    canManageSystemSettings,
+    canManageCatalogSettings,
+  ]);
 
   const run: RunAction = async (mutation, variables = {}) => {
     if (busy) return;
@@ -190,6 +200,7 @@ function useRead<T>(
   refreshOnShow = false,
 ) {
   const wasVisible = useRef(visible);
+  const inFlight = useRef(false);
   const [result, setResult] = useState<{
     key: string;
     load?: () => Promise<T>;
@@ -208,22 +219,22 @@ function useRead<T>(
     )
       return;
     let stale = false;
+    inFlight.current = true;
     void load().then(
       (data) => {
-        if (!stale) setResult({ key, load, data });
+        if (stale) return;
+        inFlight.current = false;
+        setResult({ key, load, data });
       },
       (err) => {
-        if (!stale)
-          setResult({
-            key,
-            load,
-            data,
-            error: errorKey(err),
-          });
+        if (stale) return;
+        inFlight.current = false;
+        setResult({ key, load, data, error: errorKey(err) });
       },
     );
     return () => {
       stale = true;
+      inFlight.current = false;
     };
   }, [visible, key, load, result, data, refreshOnShow]);
   return {
@@ -232,6 +243,7 @@ function useRead<T>(
     // A late mutation or a repeated click must not invalidate a different
     // page or restart the load already in flight.
     retry: useCallback(() => {
+      if (inFlight.current) return;
       setResult((current) =>
         current?.key === key && current.load === load
           ? { key, data: current.data }

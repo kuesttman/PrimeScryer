@@ -27,6 +27,8 @@ pub struct FileRelease {
     #[serde(default)]
     pub episodes: Vec<u32>,
     #[serde(default)]
+    pub absolute_range: bool,
+    #[serde(default)]
     pub edition: super::Edition,
     #[serde(default)]
     pub episodic: bool,
@@ -176,18 +178,23 @@ pub fn analyze_file(media: MessageFile) -> HistoryFile {
         .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("mkv") || ext.eq_ignore_ascii_case("mp4"));
     let parsed = crate::parse_release_metadata(release);
     let episode = parsed.episode.as_ref();
+    let absolute_range = episode.is_some_and(|e| {
+        e.season.is_none() && e.episode_numbers.is_empty() && e.absolute_episode_numbers.len() > 1
+    });
     let parsed = FileRelease {
         accepted,
-        edition: super::Edition::of(
-            parsed
-                .edition
-                .as_deref()
-                .or(parsed.is_uncensored.then_some("Uncut")),
-            release,
-        ),
+        // Parser hints come from the same name and may include title words.
+        edition: super::Edition::of(None, release),
         episodic: episode.is_some(),
+        absolute_range,
         episodes: episode
-            .map(|e| e.episode_numbers.clone())
+            .map(|e| {
+                if absolute_range {
+                    e.absolute_episode_numbers.clone()
+                } else {
+                    e.episode_numbers.clone()
+                }
+            })
             .unwrap_or_default(),
         title: parsed.normalized_title,
         year: parsed.year,
@@ -338,6 +345,115 @@ mod tests {
         ] {
             assert_eq!(Edition::of(None, &format!("Orbit.2024.{tag}.mkv")), edition);
             assert_eq!(Edition::of(Some(tag), "Orbit.mp4"), edition);
+        }
+    }
+
+    #[test]
+    fn compares_every_absolute_episode_in_an_anime_range() {
+        let file = analyze_file(message(
+            "[GroupTag] Quiet Meridian 001-003 (1080p) [Batch].mkv",
+        ));
+        assert_eq!(file.parsed.season, None);
+        assert!(file.parsed.absolute_range);
+        assert_eq!(file.parsed.episodes, [1, 2, 3]);
+        let input = super::super::ComparisonInput::new(file.parsed, COMPLETE.into());
+        assert_eq!(
+            input
+                .offers()
+                .iter()
+                .map(|offer| offer.episode_number)
+                .collect::<Vec<_>>(),
+            [Some(1), Some(2), Some(3)]
+        );
+    }
+
+    #[test]
+    fn unresolved_anime_keeps_its_kind_without_claiming_a_title() {
+        use crate::catalog_sources::{LocalFacts, LocalTitle, LocalTitleKind};
+        use scryer_domain::MediaFacet;
+        let file = analyze_file(message("Orbit.S01E03.1080p.mkv"));
+        let input = super::super::ComparisonInput::new(file.parsed, COMPLETE.into());
+        let title = |id: &str, facet| LocalTitle {
+            title_id: id.into(),
+            facet,
+            kind: LocalTitleKind::Series,
+            under_form: true,
+            imdb: Default::default(),
+            year: None,
+            possession: Default::default(),
+            episodes: vec![],
+        };
+        let anime = title("a", MediaFacet::Anime);
+        for (titles, situation, kind) in [
+            (vec![anime.clone()], "UNKNOWN", "ANIME"),
+            (
+                vec![anime.clone(), title("b", MediaFacet::Anime)],
+                "AMBIGUOUS",
+                "ANIME",
+            ),
+            (
+                vec![anime, title("c", MediaFacet::Series)],
+                "AMBIGUOUS",
+                "SERIES",
+            ),
+        ] {
+            let n = titles.len();
+            let facts = LocalFacts::new(titles, n, 0).unwrap();
+            let result = input.decide(&[facts]).unwrap();
+            assert_eq!((result.situation, result.kind), (situation, kind));
+            assert!(result.title_id.is_none());
+        }
+    }
+
+    #[test]
+    fn recognizes_special_editions_in_release_names() {
+        use super::super::Edition::*;
+        for (name, edition) in [
+            ("Filme (2019) Versão Estendida 1080p.mkv", Extended),
+            ("Filme.2019.VERSAO_ESTENDIDO.mkv", Extended),
+            ("Filme.2019.Versao-Extendida.mkv", Extended),
+            ("Filme.2019.Versao.do.Diretor.mkv", DirectorsCut),
+            ("Filme.2019.VERSÃO_DO_DIRETOR.mkv", DirectorsCut),
+            ("Filme.2019.Corte_do-diretor.mkv", DirectorsCut),
+            ("Filme.2019.Remasterizado.mkv", Remaster),
+            ("Filme.2019.Remasterizada.mkv", Remaster),
+            ("Filme.2019.Sem.Cortes.mkv", Uncut),
+            ("Filme.2019.Sem-Censura.mkv", Uncut),
+            ("Filme.2019.SEM_CENSURAS.mkv", Uncut),
+            ("Filme.2019.Unrated.mkv", Uncut),
+        ] {
+            assert_eq!(
+                analyze_file(message(name)).parsed.edition,
+                edition,
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn edition_tags_must_be_outside_the_title() {
+        use super::super::Edition::*;
+        for (name, edition) in [
+            ("Uncut.Gems.2019.mkv", Standard),
+            ("Uncensored.2019.mkv", Standard),
+            ("Extended.Story.S01E01.mkv", Standard),
+            ("Orbit.Extended.mkv", Standard),
+            ("Orbit.Sem.Censura.mp4", Standard),
+            ("Orbit (Extended).mkv", Extended),
+            ("Orbit [Sem censura].mp4", Uncut),
+            ("Orbit.S01E01.Extended.mkv", Extended),
+            ("Orbit.1x03.Unrated.mkv", Uncut),
+            ("Orbit.1080p.Uncut.mkv", Uncut),
+            ("Orbit.1920x1080.Uncut.mkv", Uncut),
+            ("Orbit.WEB-DL.Remastered.mkv", Remaster),
+            ("Orbit.BluRay.Director's.Cut.mkv", DirectorsCut),
+            ("Uncut.Gems.2019.Extended.mkv", Extended),
+        ] {
+            assert_eq!(
+                analyze_file(message(name)).parsed.edition,
+                edition,
+                "{name}"
+            );
         }
     }
 

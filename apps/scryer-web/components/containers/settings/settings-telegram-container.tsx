@@ -18,9 +18,11 @@ import {
 
 export function SettingsTelegramContainer({
   canManageSystemSettings,
+  canManageCatalogSettings,
   uiLanguage,
 }: {
   canManageSystemSettings: boolean;
+  canManageCatalogSettings: boolean;
   uiLanguage: string;
 }) {
   const format = useMemo(
@@ -40,7 +42,7 @@ export function SettingsTelegramContainer({
     retry,
     client,
     inventoryVersion,
-  } = useTelegram(canManageSystemSettings);
+  } = useTelegram(canManageSystemSettings, canManageCatalogSettings);
   const [now, setNow] = useState(Date.now);
   const login = status?.telegramLogin;
   const discovery = status?.telegramDiscovery;
@@ -62,7 +64,8 @@ export function SettingsTelegramContainer({
     (warning && (!login || login.phase === "IDLE") && !discovery?.running
       ? errorKey(warning)
       : null);
-  const canBrowse = !canManageSystemSettings || connected;
+  const canBrowse =
+    canManageCatalogSettings && (!canManageSystemSettings || connected);
   const channels = status && (
     <TelegramChannels
       client={client}
@@ -103,8 +106,10 @@ export function SettingsTelegramContainer({
             )}
           </div>
         )}
-      {!status && !error && <p role="status">{t("label.loading")}</p>}
-      {status && (
+      {canManageCatalogSettings && !status && !error && (
+        <p role="status">{t("label.loading")}</p>
+      )}
+      {(status || !canManageCatalogSettings) && (
         <>
           {discovery?.running && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/40 p-3 text-sm">
@@ -137,7 +142,7 @@ export function SettingsTelegramContainer({
               {t("telegram.wait", { time: clock(waiting) })}
             </p>
           )}
-          {!canManageSystemSettings ? (
+          {status && !canManageSystemSettings ? (
             <>
               {!connected && !pending && (
                 <p
@@ -162,7 +167,7 @@ export function SettingsTelegramContainer({
               aria-label={t("settings.telegram")}
               className="mb-2 flex h-auto flex-wrap justify-start rounded-none border-b bg-transparent p-0"
             >
-              {canManageSystemSettings && (
+              {status && canManageSystemSettings && (
                 <TabsTrigger className={tabStyle} value="connection">
                   {t("profile.linkedAccountConnection")}
                 </TabsTrigger>
@@ -182,7 +187,7 @@ export function SettingsTelegramContainer({
                 {t("telegram.files")}
               </TabsTrigger>
             </TabsList>
-            {canManageSystemSettings && (
+            {status && canManageSystemSettings && (
               <TabsContent
                 data-telegram-focus
                 value="connection"

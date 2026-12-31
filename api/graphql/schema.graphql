@@ -39084,7 +39084,7 @@ type QueryRoot {
 		"""
 		kind: String,
 		"""
-		Literal part of the title or file name.
+		Each word must prefix a word in the file name or matched title.
 		"""
 		search: String,
 		"""
@@ -39113,7 +39113,7 @@ type QueryRoot {
 		"""
 		kind: String,
 		"""
-		Literal part of the title or file name.
+		Each word must prefix a word in the file name or matched title.
 		"""
 		search: String
 	): TelegramFileCounts!

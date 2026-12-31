@@ -940,6 +940,25 @@ async fn changes(h: &Harness) -> Option<i64> {
     }
 }
 
+async fn assert_search(app: &TelegramService, search: &str, expected: &[i32]) {
+    let filter = || FileFilter {
+        search: Some(search.into()),
+        ..Default::default()
+    };
+    let found = app.files(None, filter()).await.unwrap();
+    assert_eq!(
+        found.iter().map(|f| f.media.id).collect::<Vec<_>>(),
+        expected,
+        "{search}"
+    );
+    let counts = app.filtered_counts(None, filter()).await.unwrap();
+    assert_eq!(
+        counts.complete + counts.incomplete + counts.deleted,
+        expected.len() as i64,
+        "{search}"
+    );
+}
+
 async fn comparison_changes(h: &Harness, app: &TelegramService, cursor: &mut ComparisonCursor) {
     use crate::media::catalog_local_facts::tests::{add_file, add_title};
     use crate::queries::sql_runtime::SqlArg;
@@ -964,6 +983,12 @@ async fn comparison_changes(h: &Harness, app: &TelegramService, cursor: &mut Com
         Some(2024),
     )
     .await;
+    // The lookup alias stays Rivers. The displayed title adds distinct tokens.
+    h.exec(
+        "UPDATE titles SET name = 'Rivers do Céu' WHERE id = 'river'",
+        vec![],
+    )
+    .await;
     event("title_added").await;
     assert!(app.compare_page(cursor, &[]).await.unwrap());
     let found = app
@@ -978,7 +1003,8 @@ async fn comparison_changes(h: &Harness, app: &TelegramService, cursor: &mut Com
         .await
         .unwrap();
     assert_eq!(found.len(), 1);
-    assert_eq!(found[0].matched_title.as_deref(), Some("Rivers"));
+    assert_eq!(found[0].matched_title.as_deref(), Some("Rivers do Céu"));
+    assert_search(app, "ceu 720", &[11]).await;
     assert_eq!(
         app.channel_stats(&[1], false, true).await.unwrap()[&1].missing,
         1
@@ -1077,8 +1103,34 @@ async fn history_scenario(h: &Harness) {
     );
     assert!(rows[0].parsed.is_none());
     assert_eq!(rows[0].total_size, 2468);
+    assert_search(&app, "720 RÍv riv", &[11]).await;
+    assert_search(&app, "ivers", &[]).await;
+    assert_search(&app, "orb riv", &[]).await;
+    // A bad saved projection must neither block the next movie nor keep
+    // requeuing this page. The backfill below restores the original data.
+    h.exec(
+        "UPDATE ps_telegram_files SET parsed = 'broken' WHERE channel_id = 1 AND message_id = 12",
+        vec![],
+    )
+    .await;
     let mut comparison_cursor = ComparisonCursor::default();
     assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let page = app
+        .files(
+            1,
+            FileFilter {
+                include_parsed: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(page.len(), 2);
+    assert_eq!(page[0].situation, "UNKNOWN");
+    assert_eq!(page[0].reason, comparison_reason::INVALID_PARSED);
+    assert!(page[0].parsed.is_none());
+    assert!(page[1].parsed.is_some());
+    assert_eq!(page[1].reason, comparison_reason::NOT_IN_CATALOG);
     let before = changes(h).await;
     assert!(!app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
     assert_eq!(changes(h).await, before);
@@ -1113,15 +1165,17 @@ async fn history_scenario(h: &Harness) {
     assert_eq!(stats[&1].progress.files_read, 3);
     assert_eq!(stats[&1].missing, 0);
     comparison_changes(h, &app, &mut comparison_cursor).await;
+    h.exec("DELETE FROM ps_telegram_item_terms", vec![]).await;
     // Simulate the projection before 0034 and exercise the local backfill.
     h.exec(
-        "UPDATE ps_telegram_files SET search_text = NULL, parsed = 'null' WHERE channel_id = 1",
+        "UPDATE ps_telegram_files SET item_id = NULL, parsed = 'null' WHERE channel_id = 1",
         vec![],
     )
     .await;
     assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
     assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
     assert_eq!(app.file_counts(1).await.unwrap().owned, 1);
+    assert_search(&app, "720 ceu", &[11]).await;
     assert_eq!(app.history_progress(1).await.unwrap().files_read, 3);
     let app = build();
     assert_eq!(
@@ -1219,6 +1273,9 @@ async fn history_scenario(h: &Harness) {
     assert_eq!(rows[0].media.id, 11);
     assert_eq!(rows[0].parsed.as_ref().unwrap().year, Some(2025));
     assert!(rows[0].matched_title_id.is_none());
+    assert_search(&app, "ceu", &[]).await;
+    assert_search(&app, "720", &[]).await;
+    assert_search(&app, "1080 riv", &[11]).await;
     assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
     let counts = app.file_counts(1).await.unwrap();
     assert_eq!(
@@ -1462,6 +1519,16 @@ async fn history_scenario(h: &Harness) {
     shutdown.cancel();
     running.await.unwrap();
     history_target_plans(h).await;
+    h.exec("DELETE FROM ps_telegram_files WHERE channel_id = 1", vec![])
+        .await;
+    assert!(
+        h.rows(
+            "SELECT 1 FROM ps_telegram_item_terms WHERE term = 'rivers' LIMIT 1",
+            &[]
+        )
+        .await
+        .is_empty()
+    );
 }
 
 async fn history_target_plans(h: &Harness) {
@@ -1498,6 +1565,95 @@ async fn history_target_plans(h: &Harness) {
             !plan.contains("TEMP B-TREE") && !plan.contains("Sort Key: c."),
             "{plan}"
         );
+    }
+    if matches!(&h.datastore, StoreDatastore::Sqlite { .. }) {
+        file_plans_sqlite(h).await;
+    }
+}
+
+async fn file_plans_sqlite(h: &Harness) {
+    use crate::queries::sql_runtime::SqlArg;
+    h.exec(
+        "WITH RECURSIVE ids(n) AS (
+            SELECT 1 UNION ALL SELECT n + 1 FROM ids WHERE n < 8000
+        ) INSERT INTO ps_telegram_files
+          (account_id, channel_id, message_id, item_id, media, parsed, parts, status, situation, checked_sequence)
+          SELECT 17, 100 + n % 40, n, 'fixture:' || n, 'fixture', 'fixture', 1,
+          CASE n % 7 WHEN 0 THEN 'PART' WHEN 1 THEN 'INCOMPLETE' WHEN 2 THEN 'DELETED' ELSE 'COMPLETE' END,
+          CASE WHEN n % 11 = 0 THEN 'MISSING' ELSE 'UNKNOWN' END,
+          CASE WHEN n % 101 <> 0 THEN n END FROM ids",
+        vec![],
+    ).await;
+    h.exec(
+        "INSERT INTO ps_telegram_item_terms (item_id, term)
+         SELECT item_id, 'word' || message_id FROM ps_telegram_files WHERE channel_id >= 100",
+        vec![],
+    )
+    .await;
+    h.exec("ANALYZE ps_telegram_item_terms", vec![]).await;
+    h.exec("ANALYZE ps_telegram_files", vec![]).await;
+    let filter = FileFilter {
+        search: Some("word12 word1".into()),
+        ..Default::default()
+    };
+    for (sql, args) in [
+        super::history::files_query(None, &filter),
+        super::history::counts_query(None, &filter),
+    ] {
+        let plan = h
+            .rows(&format!("EXPLAIN QUERY PLAN {sql}"), &args)
+            .await
+            .iter()
+            .map(|r| r.text("detail").unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_eq!(
+            plan.matches("ps_idx_telegram_term (term>? AND term<?)")
+                .count(),
+            2,
+            "{sql}\n{plan}"
+        );
+        assert!(plan.contains("ps_idx_telegram_item_id"), "{sql}\n{plan}");
+    }
+    let list = |channel, status: Option<&str>, situation: Option<&str>| {
+        super::history::files_query(
+            channel,
+            &FileFilter {
+                status: status.map(str::to_owned),
+                situation: situation.map(str::to_owned),
+                ..Default::default()
+            },
+        )
+    };
+    for ((sql, args), index) in [
+        (list(None, None, None), "ps_idx_telegram_feed"),
+        (
+            list(None, None, Some("MISSING")),
+            "ps_idx_telegram_situation",
+        ),
+        (list(Some(101), None, None), "ps_idx_telegram_items"),
+        (
+            list(Some(101), Some(INCOMPLETE), None),
+            "ps_idx_telegram_status",
+        ),
+        (
+            list(Some(101), None, Some("MISSING")),
+            "ps_idx_telegram_channel_situation",
+        ),
+        (
+            (super::comparison::pending_query(), vec![SqlArg::I64(17)]),
+            "ps_idx_telegram_check",
+        ),
+    ] {
+        let plan = h
+            .rows(&format!("EXPLAIN QUERY PLAN {sql}"), &args)
+            .await
+            .iter()
+            .map(|r| r.text("detail").unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(plan.contains(index), "{sql}\n{plan}");
+        assert!(!plan.contains("TEMP B-TREE"), "{sql}\n{plan}");
     }
 }
 

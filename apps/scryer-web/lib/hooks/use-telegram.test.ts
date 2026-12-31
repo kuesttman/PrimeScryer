@@ -18,7 +18,7 @@ const discovery = {
 };
 
 // Drive one render at a time so assertions can inspect both halves of a refresh.
-function fixture() {
+function fixture(overrides: Record<string, unknown> = {}) {
   let index = 0;
   const state: unknown[] = [];
   const deps: unknown[][] = [];
@@ -29,6 +29,7 @@ function fixture() {
     return !prev || next.some((v, j) => v !== prev[j]);
   }
   const react = {
+    useMemo: (create: () => unknown) => create(),
     useRef(initial: unknown) {
       const i = index++;
       return (state[i] ??= { current: initial });
@@ -79,7 +80,7 @@ function fixture() {
     );
     const exports = {} as T;
     new Function("require", "exports", "document", js.outputText)(
-      (id: string) => modules[id] ?? {},
+      (id: string) => overrides[id] ?? modules[id] ?? {},
       exports,
       { hidden: false },
     );
@@ -302,6 +303,46 @@ test("navigation keeps the displayed page through loading and retry in both dire
   assert.deepEqual(render(0, filters).page, first.page);
 });
 
+test("the files tab follows catalog access independently of system settings", () => {
+  for (const access of [false, true]) {
+    const { load } = fixture({
+      "@/lib/hooks/use-telegram": {
+        useTelegram: () => ({
+          tab: "files",
+          status: {
+            telegramDiscovery: discovery,
+            telegramConnection: { connected: true, revocationPending: false },
+          },
+        }),
+      },
+      "@/components/views/settings/telegram/files": {
+        TelegramFiles: "files-panel",
+      },
+    });
+    const { SettingsTelegramContainer } = load<
+      typeof import("../../components/containers/settings/settings-telegram-container")
+    >("../../components/containers/settings/settings-telegram-container.tsx");
+    const tree = SettingsTelegramContainer({
+      canManageSystemSettings: false,
+      canManageCatalogSettings: access,
+      uiLanguage: "en",
+    });
+    let disabled: boolean | undefined;
+    let mounted = false;
+    function visit(node: unknown) {
+      if (Array.isArray(node)) return node.forEach(visit);
+      if (!node || typeof node !== "object" || !("props" in node)) return;
+      if ("type" in node && node.type === "files-panel") mounted = true;
+      const props = node.props as { children?: unknown; disabled?: boolean };
+      if (props.children === "telegram.files") disabled = props.disabled;
+      visit(props.children);
+    }
+    visit(tree);
+    assert.equal(disabled, !access);
+    assert.equal(mounted, access);
+  }
+});
+
 test("Telegram files refresh on visibility and scope counts independently of page and situation", async () => {
   const { load, reset } = fixture();
   const hooks = load<typeof import("./use-telegram.ts")>("./use-telegram.ts");
@@ -329,7 +370,12 @@ test("Telegram files refresh on visibility and scope counts independently of pag
     return hooks.useTelegramFiles(
       client,
       visible,
-      { channelId: "9", kind: "SERIES", search, situation },
+      {
+        channelId: "9",
+        kind: "SERIES",
+        search: telegram.fileSearch(search),
+        situation,
+      },
       offset,
     );
   }
@@ -362,6 +408,9 @@ test("Telegram files refresh on visibility and scope counts independently of pag
   });
   render(false, "MISSING", 50);
   assert.equal(requests.length, 3);
+  const restored = render(true, "MISSING", 50);
+  restored.rows.retry();
+  restored.counts.retry();
   render(true, "MISSING", 50);
   await setImmediate();
   assert.equal(requests.length, 5);
@@ -369,6 +418,18 @@ test("Telegram files refresh on visibility and scope counts independently of pag
   assert.equal(changed.counts.data, undefined);
   assert.equal(changed.rows.data, undefined);
   assert.equal(requests.length, 7);
+  await setImmediate();
+  render(true, "MISSING", 0, "");
+  await setImmediate();
+  assert.equal(requests.length, 9);
+  for (const short of ["x", "  é ", "𐐀", " "]) {
+    render(true, "MISSING", 0, short);
+    await setImmediate();
+    assert.equal(requests.length, 9);
+  }
+  render(true, "MISSING", 0, "  céu ");
+  assert.equal(requests.length, 11);
+  assert.equal(requests.at(-1)?.variables.search, "céu");
 });
 
 test("a visible read refreshes only the current page and stops when the channel is idle", async (t) => {

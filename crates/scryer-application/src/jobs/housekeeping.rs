@@ -1218,6 +1218,7 @@ impl AppUseCase {
             discovery_pruned_runs: 0,
             ran_at: String::new(),
         };
+        let mut changed_titles = HashSet::new();
         let orphaned_media_files = if pass == HousekeepingPass::Database {
             0
         } else {
@@ -1316,7 +1317,10 @@ impl AppUseCase {
                                 )
                                 .await
                             {
-                                Ok(true) => deleted = deleted.saturating_add(1),
+                                Ok(true) => {
+                                    deleted = deleted.saturating_add(1);
+                                    changed_titles.insert(orphan.title_id);
+                                }
                                 Ok(false) => {}
                                 Err(error) => {
                                     warn!(%error, file_id = %orphan.media_file_id, "orphan row cleanup failed")
@@ -1332,6 +1336,27 @@ impl AppUseCase {
             deleted
         };
         report.orphaned_media_files = orphaned_media_files;
+        // Publish after releasing both file guards, including the work
+        // already committed if the sweep stopped between two files.
+        let changed_titles: Vec<_> = changed_titles.into_iter().collect();
+        for ids in changed_titles.chunks(128) {
+            let titles = match self.services.catalog.titles.get_by_ids(ids).await {
+                Ok(titles) => titles,
+                Err(error) => {
+                    warn!(%error, "failed to load titles after orphan cleanup");
+                    continue;
+                }
+            };
+            let events: Vec<_> = titles
+                .iter()
+                .map(|title| crate::events::activity_api::title_updated_domain_event(None, title))
+                .collect();
+            if !events.is_empty()
+                && let Err(error) = self.append_domain_events(events).await
+            {
+                warn!(%error, "failed to publish title updates after orphan cleanup");
+            }
+        }
         if stopped() {
             return Ok(self.stopped_housekeeping_report(report));
         }

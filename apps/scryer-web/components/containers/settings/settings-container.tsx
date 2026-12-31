@@ -977,7 +977,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     <SettingsCatalogSourcesContainer />
                   ) : settingsSection === "telegram" ? (
                     <SettingsTelegramContainer
-                      key={String(canManageSystemSettings)}
+                      key={JSON.stringify([canManageSystemSettings, canManageCatalogSettings])}
+                      canManageCatalogSettings={canManageCatalogSettings}
                       canManageSystemSettings={canManageSystemSettings}
                       uiLanguage={uiLanguage}
                     />

@@ -155,6 +155,7 @@ macro_rules! on_both_engines {
 
 on_both_engines!(
     telegram_compares_editions_and_episode_spans,
+    telegram_compares_absolute_anime_ranges,
     forms_are_counted_over_the_three_facets,
     forms_follow_the_upstream_year_rule,
     form_counts_stop_at_the_cap_whatever_was_read,
@@ -555,6 +556,7 @@ async fn telegram_compares_editions_and_episode_spans(db: StoreDatastore) {
                     resolution: Some("1080p".into()),
                     language: None,
                     episodes,
+                    absolute_range: false,
                     episodic,
                     accepted: true,
                     edition: Edition::of(None, name),
@@ -563,8 +565,8 @@ async fn telegram_compares_editions_and_episode_spans(db: StoreDatastore) {
             )
         };
         let standard = input("Orbit.mkv", vec![]);
-        let extended = input("Orbit.Extended.mkv", vec![]);
-        let uncut = input("Orbit.Sem.Censura.mp4", vec![]);
+        let extended = input("Orbit.2024.Extended.mkv", vec![]);
+        let uncut = input("Orbit.2024.Sem.Censura.mp4", vec![]);
         let span = input("Signal.Fire.S01E01E02.mkv", vec![1, 2]);
         let mut requests = vec![];
         let mut editions = vec![];
@@ -604,6 +606,66 @@ async fn telegram_compares_editions_and_episode_spans(db: StoreDatastore) {
         // Ordinary catalog offers still consider every edition.
         let ordinary = collect(&db, &requests[..1]).await;
         assert_eq!(standard.decide(&ordinary).unwrap().situation, "OWNED");
+    })
+    .await
+    .unwrap();
+}
+
+async fn telegram_compares_absolute_anime_ranges(db: StoreDatastore) {
+    use scryer_application::telegram::{COMPLETE, ComparisonInput, Edition, FileRelease};
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        add_title(&db, "anime", "Quiet Meridian", MediaFacet::Anime, None).await;
+        add_episode(&db, "first", "anime", "1", "1").await;
+        add_episode(&db, "second", "anime", "1", "2").await;
+        add_episode(&db, "third", "anime", "2", "1").await;
+        run(
+            &db,
+            "UPDATE episodes SET absolute_number = CASE id
+             WHEN 'first' THEN '001' WHEN 'second' THEN '002' ELSE '003' END
+             WHERE title_id = 'anime'",
+            vec![],
+        )
+        .await;
+        add_file(&db, "held", "anime", Some(1920), Some(1080)).await;
+        link_file(&db, "held", "first").await;
+        link_file(&db, "held", "second").await;
+        let input = ComparisonInput::new(
+            FileRelease {
+                title: "Quiet Meridian".into(),
+                year: None,
+                season: None,
+                episode: Some(1),
+                resolution: None,
+                language: None,
+                episodes: vec![1, 2, 3],
+                absolute_range: true,
+                edition: Edition::Standard,
+                episodic: true,
+                accepted: true,
+            },
+            COMPLETE.into(),
+        );
+        let requests = input.offers().into_iter().map(plain).collect::<Vec<_>>();
+        let store = CatalogLocalFactsStore::new(db.clone());
+        let facts = store
+            .collect_telegram(&requests, &[Edition::Standard; 3], &[])
+            .await
+            .unwrap();
+        let result = input.decide(&facts).unwrap();
+        assert_eq!(result.episode_ids, ["first", "second", "third"]);
+        assert_eq!(result.situation, "MISSING");
+        // Never fill a gap on the contiguous scale from a raw TVDB number.
+        run(
+            &db,
+            "UPDATE episodes SET contiguous_absolute_number = 1 WHERE id = 'first'",
+            vec![],
+        )
+        .await;
+        let facts = store
+            .collect_telegram(&requests, &[Edition::Standard; 3], &[])
+            .await
+            .unwrap();
+        assert_eq!(input.decide(&facts).unwrap().situation, "UNKNOWN");
     })
     .await
     .unwrap();

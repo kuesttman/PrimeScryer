@@ -1,6 +1,6 @@
 //! Only the saved Telegram projection is writable here. Replaying an event
 //! after restart is safe because each item records its own catalog watermark.
-use super::history::release;
+use super::{history::release, terms};
 use crate::{
     media::catalog_local_facts::CatalogLocalFactsStore,
     queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore},
@@ -25,6 +25,14 @@ fn mask(disabled: &[MediaFacet]) -> i64 {
             MediaFacet::Anime => 4,
         }
     })
+}
+
+pub(super) fn pending_query() -> String {
+    format!(
+        "SELECT {FIELDS} FROM ps_telegram_files f
+        WHERE f.account_id = {{}} AND f.status <> 'PART' AND f.checked_sequence IS NULL
+        ORDER BY f.channel_id, f.message_id LIMIT {COMPARISON_PAGE}"
+    )
 }
 
 pub(super) async fn compare_page(
@@ -65,11 +73,7 @@ pub(super) async fn compare_page(
         cursor.owner = Some(owner);
     }
 
-    let pending = format!(
-        "SELECT {FIELDS} FROM ps_telegram_files f
-        WHERE f.account_id = {{}} AND f.status <> 'PART' AND f.checked_sequence IS NULL
-        ORDER BY f.channel_id, f.message_id LIMIT {COMPARISON_PAGE}"
-    );
+    let pending = pending_query();
     let mut rows = SqlRuntime::fetch_all(db.read_exec(), &pending, &[I64(owner)]).await?;
     if rows.is_empty() {
         // Index seeks for the other masks, including re-enabling a facet.
@@ -246,7 +250,7 @@ async fn apply(
         matched_title_id = batch.tid, episode_ids = batch.episodes, lookup_form = batch.form
         FROM ({values}) AS batch WHERE account_id = {{}} AND channel_id = batch.cid
         AND message_id = batch.mid AND revision = batch.rev AND status <> 'PART'
-        RETURNING channel_id, message_id, revision"
+        RETURNING channel_id, message_id, revision, item_id"
     );
     SqlRuntime::run_in_transaction(db, "telegram_comparison", move |tx| {
         let (args, sql, candidates) = (args.clone(), sql.clone(), candidates.clone());
@@ -254,7 +258,9 @@ async fn apply(
             use crate::queries::sql_runtime::SqlExec;
             let saved = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
             let mut links = Vec::new();
+            let mut term_ids = Vec::new();
             for row in saved {
+                term_ids.push(Text(row.text("item_id")?));
                 let key = (row.i64("channel_id")?, row.i64("message_id")?);
                 if let Some(titles) = candidates.get(&key) {
                     for (slot, id) in titles.iter().enumerate() {
@@ -263,6 +269,7 @@ async fn apply(
                     }
                 }
             }
+            terms::refresh(tx, &term_ids).await?;
             SqlRuntime::execute_batch_insert(tx, "INSERT INTO ps_telegram_candidates
                 (account_id, channel_id, message_id, slot, revision, title_id, checked_sequence)",
                 7, links, "ON CONFLICT(account_id, channel_id, message_id, slot) DO UPDATE SET
@@ -280,8 +287,8 @@ async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> 
     let rows = SqlRuntime::fetch_all(
         db.read_exec(),
         "SELECT channel_id, media, part_key FROM ps_telegram_files WHERE account_id = {}
-         AND search_text IS NULL AND channel_id = (SELECT channel_id FROM ps_telegram_files
-            WHERE account_id = {} AND search_text IS NULL ORDER BY channel_id, message_id LIMIT 1)
+         AND item_id IS NULL AND channel_id = (SELECT channel_id FROM ps_telegram_files
+            WHERE account_id = {} AND item_id IS NULL ORDER BY channel_id, message_id LIMIT 1)
          ORDER BY message_id LIMIT 40",
         &[I64(owner), I64(owner)],
     )
@@ -309,7 +316,7 @@ async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> 
     .await
     .map_err(|_| refused(STORE))??;
     let values = vec![
-        "SELECT CAST({} AS BIGINT) AS mid, CAST({} AS TEXT) AS search,
+        "SELECT CAST({} AS BIGINT) AS mid, CAST({} AS TEXT) AS item_key,
         CAST({} AS TEXT) AS parsed_release, CAST({} AS TEXT) AS group_key,
         CAST({} AS BIGINT) AS num, CAST({} AS BIGINT) AS expected";
         files.len()
@@ -321,7 +328,7 @@ async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> 
         keys.extend(key.iter().cloned());
         args.extend([
             I64(file.media.id.into()),
-            Text(format!("{}\n{}", file.media.name, file.parsed.title).to_lowercase()),
+            Text(terms::item_id(owner, channel, file.media.id)),
             Text(serde_json::to_string(&file.parsed).map_err(|_| refused(STORE))?),
             OptText(key),
             SqlArg::OptI64(file.part.as_ref().map(|p| p.number)),
@@ -330,13 +337,13 @@ async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> 
     }
     args.extend([I64(owner), I64(channel)]);
     let sql = format!(
-        "UPDATE ps_telegram_files SET search_text = batch.search, parsed = batch.parsed_release,
+        "UPDATE ps_telegram_files SET item_id = batch.item_key, parsed = batch.parsed_release,
         part_key = batch.group_key, part_number = batch.num, part_total = batch.expected,
         status = CASE WHEN status = 'DELETED' THEN 'DELETED'
                       WHEN batch.group_key IS NULL THEN 'COMPLETE' ELSE 'PART' END,
         checked_sequence = NULL, revision = revision + 1
         FROM ({values}) AS batch WHERE account_id = {{}} AND channel_id = {{}}
-        AND message_id = batch.mid AND search_text IS NULL"
+        AND message_id = batch.mid AND item_id IS NULL RETURNING item_id"
     );
     SqlRuntime::run_in_transaction(db, "telegram_upgrade_saved", move |tx| {
         let (keys, sql, args) = (keys.clone(), sql.clone(), args.clone());
@@ -346,8 +353,9 @@ async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> 
                     "SELECT id FROM ps_telegram_channels WHERE account_id = {} AND id = {} FOR UPDATE",
                     &[I64(owner), I64(channel)]).await?;
             }
-            tx.execute(&sql, &args).await?;
-            super::history::regroup(tx, owner, channel, keys).await
+            let saved = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+            let ids = saved.iter().map(|row| row.text("item_id").map(Text)).collect::<AppResult<Vec<_>>>()?;
+            super::history::regroup(tx, owner, channel, keys, ids).await
         })
     }).await?;
     Ok(true)

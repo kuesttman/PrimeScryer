@@ -45,33 +45,76 @@ pub enum Edition {
 
 impl Edition {
     pub fn of(edition: Option<&str>, filename: &str) -> Self {
-        use crate::overlays::edition_token;
-        let filename = filename.rsplit(['/', '\\']).next().unwrap_or_default();
-        for text in edition.into_iter().chain([filename]) {
-            let token = format!("_{}_", edition_token(text));
-            if token.contains("_uncut_")
-                || token.contains("_sem_censura_")
-                || token.contains("_uncensored_")
-            {
-                return Self::Uncut;
-            }
-            if token.contains("_extended_") {
-                return Self::Extended;
-            }
-            if token.contains("_directors_cut_") || token.contains("_director_cut_") {
-                return Self::DirectorsCut;
-            }
-            if token.contains("_remaster_") || token.contains("_remastered_") {
-                return Self::Remaster;
-            }
+        use regex::Regex;
+        use std::sync::LazyLock;
+        static MARKER: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(
+                r"(?ix)(?:^|[^\pL\pN])(?:
+                (?:18|19|20)[0-9]{2}
+                | (?:s[0-9]{1,3}[\s._-]*)?e(?:p)?[0-9]{1,5}(?:e[0-9]{1,5})*
+                | [0-9]{1,3}x[0-9]{1,5} | [0-9]{3}-[0-9]{3}
+                | [0-9]{3,4}x[0-9]{3,4} | (?:360|480|576|720|1080|1440|2160|4320)[pi] | [48]k
+                | web(?:[\s._-]?(?:dl|rip))? | blu[\s._-]?ray | bd(?:rip|remux)
+                | brrip | dvd(?:rip)? | hdtv | uhd
+            )(?:$|[^\pL\pN])",
+            )
+            .unwrap()
+        });
+        static LABEL: LazyLock<Regex> =
+            LazyLock::new(|| Regex::new(r"\[[^\[\]]*\]|\([^()]*\)").unwrap());
+        if let Some(tag) = edition.and_then(Self::tag) {
+            return tag;
         }
-        Self::Standard
+        let filename = filename.rsplit(['/', '\\']).next().unwrap_or_default();
+        if let Some(marker) = MARKER.find(filename) {
+            return Self::tag(&filename[marker.end()..]).unwrap_or_default();
+        }
+        LABEL
+            .find_iter(filename)
+            .find_map(|label| Self::tag(label.as_str()))
+            .unwrap_or_default()
+    }
+
+    fn tag(text: &str) -> Option<Self> {
+        use crate::overlays::edition_token;
+        use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+        let folded: String = text.nfd().filter(|&ch| !is_combining_mark(ch)).collect();
+        let token = format!("_{}_", edition_token(&folded));
+        let has = |tags: &[&str]| tags.iter().any(|&tag| token.contains(tag));
+        if has(&[
+            "_uncut_",
+            "_uncensored_",
+            "_unrated_",
+            "_sem_cortes_",
+            "_sem_censura_",
+            "_sem_censuras_",
+        ]) {
+            Some(Self::Uncut)
+        } else if has(&["_extended_", "_estendida_", "_estendido_", "_extendida_"]) {
+            Some(Self::Extended)
+        } else if has(&[
+            "_directors_cut_",
+            "_director_cut_",
+            "_versao_do_diretor_",
+            "_corte_do_diretor_",
+        ]) {
+            Some(Self::DirectorsCut)
+        } else if has(&[
+            "_remaster_",
+            "_remastered_",
+            "_remasterizado_",
+            "_remasterizada_",
+        ]) {
+            Some(Self::Remaster)
+        } else {
+            None
+        }
     }
 }
 
 pub struct ComparisonInput {
     pub form: String,
-    release: FileRelease,
+    release: Option<FileRelease>,
     status: String,
 }
 
@@ -84,20 +127,26 @@ pub struct Comparison {
 }
 
 impl ComparisonInput {
-    pub fn new(release: FileRelease, status: String) -> Self {
+    pub fn new(release: impl Into<Option<FileRelease>>, status: String) -> Self {
+        let release = release.into();
         Self {
-            form: title_lookup_form(&release.title),
+            form: release
+                .as_ref()
+                .map(|r| title_lookup_form(&r.title))
+                .unwrap_or_default(),
             release,
             status,
         }
     }
 
     pub fn edition(&self) -> Edition {
-        self.release.edition
+        self.release.as_ref().map(|r| r.edition).unwrap_or_default()
     }
 
     pub fn offers(&self) -> Vec<CompareOffer<'_>> {
-        let r = &self.release;
+        let Some(r) = &self.release else {
+            return Vec::new();
+        };
         if self.status != COMPLETE
             || !r.accepted
             || self.form.is_empty()
@@ -114,7 +163,11 @@ impl ComparisonInput {
             title_normalized: &self.form,
             year: r.year.map(i64::from),
             season_number: r.season.map(i64::from),
-            episode_number: number.map(i64::from),
+            // A seasonless counter (for example an OVA) is not evidence
+            // of an absolute anime range.
+            episode_number: number
+                .filter(|_| r.season.is_some() || r.absolute_range)
+                .map(i64::from),
             tvg_id: None,
             resolution: r.resolution.as_deref().and_then(Resolution::parse),
         };
@@ -128,7 +181,7 @@ impl ComparisonInput {
     pub fn decide(&self, facts: &[LocalFacts]) -> AppResult<Comparison> {
         let kind = if self.form.is_empty() {
             "UNKNOWN"
-        } else if self.release.episodic {
+        } else if self.release.as_ref().is_some_and(|r| r.episodic) {
             "SERIES"
         } else {
             "MOVIE"
@@ -148,7 +201,10 @@ impl ComparisonInput {
             let reason = match self.status.as_str() {
                 super::INCOMPLETE => return Ok(unresolved(super::INCOMPLETE, reason::INCOMPLETE)),
                 super::DELETED => return Ok(unresolved(super::DELETED, reason::DELETED)),
-                _ if !self.release.accepted => reason::UNSUPPORTED_FORMAT,
+                _ if self.release.is_none() => reason::INVALID_PARSED,
+                _ if !self.release.as_ref().is_some_and(|r| r.accepted) => {
+                    reason::UNSUPPORTED_FORMAT
+                }
                 _ if self.form.is_empty() => reason::NO_TITLE,
                 _ => reason::EPISODE_LIMIT,
             };
@@ -157,17 +213,39 @@ impl ComparisonInput {
         let mut result = unresolved("OWNED", reason::LINKED_FILE);
         // Every episode must resolve to the same title. A missing episode
         // takes precedence over a resolution upgrade in a mixed span.
-        for (offer, facts) in offers.iter().zip(facts) {
-            let outcome = compare(offer, facts, None, &CATALOG_COMPARE_V3);
+        for (mut offer, facts) in offers.into_iter().zip(facts) {
+            // For absolute numbering the collector returns only the episode
+            // at this position. Give V3 its real catalog pair, never guess S01.
+            if offer.kind == OfferKind::Episode
+                && offer.season_number.is_none()
+                && offer.episode_number.is_some()
+                && let [title] = facts.titles()
+                && title.facet == MediaFacet::Anime
+                && let [episode] = title.episodes.as_slice()
+                && episode.season_number >= 0
+                && episode.episode_number >= 0
+            {
+                offer.season_number = Some(episode.season_number);
+                offer.episode_number = Some(episode.episode_number);
+            }
+            let outcome = compare(&offer, facts, None, &CATALOG_COMPARE_V3);
             match outcome.verdict {
                 MatchVerdict::Uncertain => {
                     let reason = outcome.reason_code.ok_or_else(|| refused(STORE))?;
                     let ambiguous =
                         matches!(reason, COMPARE_AMBIGUOUS | COMPARE_TOO_MANY_CANDIDATES);
-                    return Ok(unresolved(
-                        if ambiguous { "AMBIGUOUS" } else { "UNKNOWN" },
-                        reason,
-                    ));
+                    let mut item =
+                        unresolved(if ambiguous { "AMBIGUOUS" } else { "UNKNOWN" }, reason);
+                    // An unknown episode can have no target at all. The
+                    // facet is still known when all candidates agree.
+                    if outcome.target_facet == Some(MediaFacet::Anime)
+                        || (outcome.target_facet.is_none()
+                            && !facts.titles().is_empty()
+                            && facts.titles().iter().all(|t| t.facet == MediaFacet::Anime))
+                    {
+                        item.kind = "ANIME";
+                    }
+                    return Ok(item);
                 }
                 MatchVerdict::NotInCatalog => {
                     return Ok(unresolved("UNKNOWN", reason::NOT_IN_CATALOG));
@@ -195,6 +273,12 @@ impl ComparisonInput {
     }
 }
 
+fn entered_failure(unavailable: &mut bool, failed: bool) -> bool {
+    let was_unavailable = *unavailable;
+    *unavailable = failed;
+    failed && !was_unavailable
+}
+
 impl TelegramService {
     pub async fn compare_page(
         &self,
@@ -206,19 +290,19 @@ impl TelegramService {
 
     pub async fn run_comparisons(self: Arc<Self>, app: AppUseCase, shutdown: CancellationToken) {
         let mut cursor = ComparisonCursor::default();
+        let mut unavailable = false;
         while !shutdown.is_cancelled() {
             let result = async {
                 let disabled = app.disabled_facets().await?;
                 self.compare_page(&mut cursor, &disabled).await
             }
             .await;
-            match result {
-                Ok(true) => {
-                    tokio::task::yield_now().await;
-                    continue;
-                }
-                Ok(false) => {}
-                Err(_) => tracing::warn!("Telegram library comparison unavailable"),
+            if entered_failure(&mut unavailable, result.is_err()) {
+                tracing::warn!("Telegram library comparison unavailable");
+            }
+            if matches!(result, Ok(true)) {
+                tokio::task::yield_now().await;
+                continue;
             }
             tokio::select! {
                 _ = shutdown.cancelled() => break,
@@ -226,5 +310,18 @@ impl TelegramService {
                 _ = self.clock.until(self.clock.now() + chrono::Duration::minutes(1)) => {},
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn warns_once_per_outage_and_rearms_after_recovery() {
+        let mut unavailable = false;
+        let warnings = [false, true, true, true, false, true]
+            .map(|failed| entered_failure(&mut unavailable, failed));
+        assert_eq!(warnings, [false, true, false, false, false, true]);
     }
 }

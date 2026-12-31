@@ -5,6 +5,8 @@
 pub const UNSUPPORTED_FORMAT: &str = "TELEGRAM_UNSUPPORTED_FORMAT";
 /// The parser could not recover a title.
 pub const NO_TITLE: &str = "TELEGRAM_NO_TITLE";
+/// The saved release metadata cannot be decoded.
+pub const INVALID_PARSED: &str = "TELEGRAM_INVALID_PARSED";
 /// The episode span exceeds a single catalog batch.
 pub const EPISODE_LIMIT: &str = "TELEGRAM_EPISODE_LIMIT";
 /// The library holds this edition.
@@ -25,6 +27,7 @@ pub const DELETED: &str = "TELEGRAM_DELETED";
 pub const ALL: &[&str] = &[
     UNSUPPORTED_FORMAT,
     NO_TITLE,
+    INVALID_PARSED,
     EPISODE_LIMIT,
     LINKED_FILE,
     NOT_IN_CATALOG,

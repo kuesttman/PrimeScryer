@@ -313,6 +313,11 @@ export type FileCounts = Record<
   number
 >;
 export type Situation = Uppercase<keyof FileCounts>;
+export function fileSearch(value: string) {
+  const term = value.trim();
+  return Array.from(term).length >= 2 ? term : undefined;
+}
+
 export type FileFilters = {
   channelId?: string;
   kind?: string;

@@ -35,6 +35,7 @@ import {
 } from "@/lib/hooks/use-telegram";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import {
+  fileSearch,
   restoreTelegramFocus,
   type ChannelOption,
   type FileCounts,
@@ -106,7 +107,7 @@ function usePagedSearch() {
   const [value, setValue] = useState("");
   const [search, setSearch] = useState<string>();
   const [offset, setOffset] = useState(0);
-  const term = value.trim() || undefined;
+  const term = fileSearch(value);
   useEffect(() => {
     if (term === search) return;
     const timer = setTimeout(() => {

@@ -413,7 +413,7 @@ impl TelegramQueries {
         #[graphql(desc = "Dialog identifier.")] channel_id: Option<ID>,
         #[graphql(desc = "Filter by comparison or availability.")] situation: Option<String>,
         #[graphql(desc = "MOVIE, SERIES, ANIME or UNKNOWN.")] kind: Option<String>,
-        #[graphql(desc = "Literal part of the title or file name.")] search: Option<String>,
+        #[graphql(desc = "Each word must prefix a word in the file name or matched title.")] search: Option<String>,
         #[graphql(desc = "Filter by COMPLETE, INCOMPLETE or DELETED.")] status: Option<String>,
         #[graphql(desc = "Page size from 1 through 200, default 50.")] limit: Option<i32>,
         #[graphql(desc = "Number of items to skip, default zero.")] offset: Option<i32>,
@@ -502,7 +502,7 @@ impl TelegramQueries {
         ctx: &Context<'_>,
         #[graphql(desc = "Dialog identifier.")] channel_id: Option<ID>,
         #[graphql(desc = "MOVIE, SERIES, ANIME or UNKNOWN.")] kind: Option<String>,
-        #[graphql(desc = "Literal part of the title or file name.")] search: Option<String>,
+        #[graphql(desc = "Each word must prefix a word in the file name or matched title.")] search: Option<String>,
     ) -> GqlResult<TelegramFileCounts> {
         require_app_permission(ctx, AppPermission::ManageCatalogSettings).await?;
         let app = app_from_ctx(ctx)?.telegram().map_err(to_gql_error)?.clone();

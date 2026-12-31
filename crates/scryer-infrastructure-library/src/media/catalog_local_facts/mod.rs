@@ -1268,6 +1268,47 @@ fn sorted<T: Ord>(values: impl IntoIterator<Item = T>) -> Vec<T> {
 type EpisodeKey = (String, i64, i64);
 type TranslatedEpisodeKey = (EpisodeKey, i64);
 
+// Telegram anime ranges have no season. Mirror AbsoluteScale::for_catalog
+// across the whole title before filtering to the requested numbers. A shared
+// number cannot identify an episode safely.
+async fn telegram_absolute_episodes(
+    reader: &mut Reader,
+    wanted: BTreeSet<(String, i64)>,
+) -> AppResult<BTreeMap<(String, i64), EpisodeRow>> {
+    let pairs = wanted
+        .into_iter()
+        .map(|(id, number)| vec![SqlArg::Text(id), SqlArg::Text(number.to_string())])
+        .collect::<Vec<_>>();
+    let rows = reader
+        .fetch_listed(&pairs, &[], &[0], |n| {
+            format!(
+                "WITH wanted(tid, num) AS (VALUES {}),
+         numbered AS (
+            SELECT title_id, id, season_number, episode_number,
+              CASE WHEN MAX(contiguous_absolute_number) OVER (PARTITION BY title_id) > 0
+                   THEN CAST(contiguous_absolute_number AS TEXT)
+                   ELSE LTRIM(TRIM(absolute_number), '0') END AS abs_num
+            FROM episodes WHERE title_id IN ({})
+         )
+         SELECT title_id, abs_num, MIN(id) AS id, MIN(season_number) AS season_number,
+                MIN(episode_number) AS episode_number
+         FROM numbered WHERE (title_id, abs_num) IN (SELECT tid, num FROM wanted)
+         GROUP BY title_id, abs_num HAVING COUNT(*) = 1",
+                values_rows(n, "(CAST({} AS TEXT), CAST({} AS TEXT))"),
+                placeholders(n)
+            )
+        })
+        .await?;
+    let mut episodes = BTreeMap::new();
+    for row in &rows {
+        let episode = EpisodeRow::read(row)?;
+        if let Some(number) = stored_number(&row.text("abs_num")?) {
+            episodes.insert((episode.title_id.clone(), number), episode);
+        }
+    }
+    Ok(episodes)
+}
+
 async fn read_numbered_episodes(
     reader: &mut Reader,
     wanted: &BTreeSet<EpisodeKey>,
@@ -1461,9 +1502,22 @@ async fn gather(
     // 5: each listed series title with the offer's own numbers, and the
     // accepted episodes.
     let mut wanted = BTreeSet::new();
+    let mut absolute = BTreeSet::new();
     let mut release_pairs = BTreeSet::new();
     for ((plan, found), request) in plans.iter().zip(&found).zip(requests) {
         let Some((season, episode)) = plan.numbers else {
+            if editions.is_some()
+                && request.offer.kind == OfferKind::Episode
+                && let Some(number) = request.offer.episode_number.filter(|n| *n > 0)
+            {
+                for id in &found.listed {
+                    if titles.get(id).is_some_and(|t| {
+                        t.facet == MediaFacet::Anime && t.kind == LocalTitleKind::Series
+                    }) {
+                        absolute.insert((id.clone(), number));
+                    }
+                }
+            }
             continue;
         };
         for id in found.listed.iter().filter(|id| is_series(&titles, id)) {
@@ -1474,6 +1528,7 @@ async fn gather(
             wanted.insert(key);
         }
     }
+    let absolute = telegram_absolute_episodes(reader, absolute).await?;
     let numbered = read_numbered_episodes(reader, &wanted).await?;
     let translated = read_translated_episodes(reader, &release_pairs, &numbered).await?;
     let accepted_episode_ids = sorted(
@@ -1509,6 +1564,11 @@ async fn gather(
                 } else if request.offer.kind == OfferKind::Episode
                     && let Some((season, number)) = plan.numbers
                     && let Some(row) = translated.get(&(title_id.clone(), season, number))
+                {
+                    episodes.insert(row.id.clone(), row.clone());
+                } else if plan.numbers.is_none()
+                    && let Some(number) = request.offer.episode_number
+                    && let Some(row) = absolute.get(&(title_id.clone(), number))
                 {
                     episodes.insert(row.id.clone(), row.clone());
                 }
