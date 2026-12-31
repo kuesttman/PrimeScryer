@@ -1129,9 +1129,9 @@ async fn lifecycle_legacy_container_lists_the_analyzed_file_until_an_upgrade_is_
     );
     sqlx::query(
         "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, role,
-                                  scan_status, video_height, container_format)
+                                  scan_status, video_height, video_codec, container_format)
          VALUES ('alternative', 'legacy-film', '/synthetic/copy.webm', 2, '2026-01-01T00:00:00Z',
-                 'additional', 'scanned', 720, 'webm')",
+                 'additional', 'scanned', 720, 'vp9', 'webm')",
     )
     .execute(&ctx.db.pool)
     .await
