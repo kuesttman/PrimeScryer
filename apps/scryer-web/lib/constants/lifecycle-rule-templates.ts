@@ -70,7 +70,16 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
   }),
   fileTagTemplate("legacy-container", "fileTags.legacyContainer", {
     kind: "LEGACY_CONTAINER",
-    containers: ["MKV", "MP4", "M4V", "WEBM"],
+    containers: ["MKV", "MP4"],
+  }),
+  fileTagTemplate("unsupported-video-codec", "fileTags.unsupportedVideoCodec", {
+    kind: "UNSUPPORTED_VIDEO_CODEC",
+    codecs: ["H.264", "H.265"],
+  }),
+  fileTagTemplate("unsupported-audio-codec", "fileTags.unsupportedAudioCodec", {
+    kind: "UNSUPPORTED_AUDIO_CODEC",
+    codecs: ["AAC", "AC3", "EAC3", "FLAC", "MP3", "OPUS"],
+    tracks: "PRIMARY",
   }),
   fileTagTemplate("missing-medium", "fileTags.missingMedium", {
     kind: "MISSING_MEDIUM",

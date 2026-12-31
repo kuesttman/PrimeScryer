@@ -9773,9 +9773,21 @@ const es: LocaleDictionary = {
     "No hay ninguna versión en el intervalo intermedio de resolución esperado.",
   "fileTags.lowQuality": "Baja calidad",
   "fileTags.lowQualityDetail": "Este archivo no alcanza la calidad esperada.",
+  "fileTags.unsupportedVideoCodec": "Códec de vídeo",
+  "fileTags.unsupportedAudioCodec": "Códec de audio",
+  "fileTags.audioTracks": "Pistas de audio",
+  "fileTags.primaryTrack": "Pista principal",
+  "fileTags.anyTrack": "Cualquier pista",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Códec de vídeo fuera de la lista de permitidos",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Códec de audio fuera de la lista de permitidos",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Etiquetar archivos con un códec de vídeo no permitido.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Etiquetar archivos cuando una pista de audio seleccionada use un códec no permitido.",
   "fileTags.legacyContainer": "Formato antiguo",
-  "fileTags.legacyContainerDetail":
-    "Buscar una versión mejor en MKV, MP4, M4V o WebM",
+  "fileTags.legacyContainerDetail": "Buscar una versión mejor en MKV o MP4",
   "fileTags.allowedContainers": "Contenedores permitidos",
   "fileTags.legacyContainerRuleDescription":
     "Etiquetar los archivos cuyo contenedor detectado en el análisis no figure en la lista de permitidos.",

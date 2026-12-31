@@ -9859,9 +9859,20 @@ const ro: LocaleDictionary = {
   "fileTags.lowQuality": "Calitate scăzută",
   "fileTags.lowQualityDetail":
     "Calitatea acestui fișier este sub nivelul așteptat.",
+  "fileTags.unsupportedVideoCodec": "Codec video",
+  "fileTags.unsupportedAudioCodec": "Codec audio",
+  "fileTags.audioTracks": "Piste audio",
+  "fileTags.primaryTrack": "Pista principală",
+  "fileTags.anyTrack": "Orice pistă",
+  "fileTags.unsupportedVideoCodecDetail": "Codec video în afara listei permise",
+  "fileTags.unsupportedAudioCodecDetail": "Codec audio în afara listei permise",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Etichetează fișierele cu un codec video nepermis.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Etichetează fișierele dacă o pistă audio selectată folosește un codec nepermis.",
   "fileTags.legacyContainer": "Format vechi",
   "fileTags.legacyContainerDetail":
-    "Caută o versiune mai bună în format MKV, MP4, M4V sau WebM",
+    "Caută o versiune mai bună în format MKV sau MP4",
   "fileTags.allowedContainers": "Containere permise",
   "fileTags.legacyContainerRuleDescription":
     "Etichetează fișierele al căror container detectat la analiză nu se află pe lista celor permise.",

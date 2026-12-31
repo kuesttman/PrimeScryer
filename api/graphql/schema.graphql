@@ -27184,6 +27184,14 @@ enum MissingLibraryImprovementReason {
 	"""
 	LEGACY_CONTAINER
 	"""
+	No analyzed alternative of equal or greater height has an allowed video codec and container.
+	"""
+	UNSUPPORTED_VIDEO_CODEC
+	"""
+	No analyzed alternative of equal or greater height has an allowed audio codec and container.
+	"""
+	UNSUPPORTED_AUDIO_CODEC
+	"""
 	The chosen medium profile lacks a valid copy, or the file tag applies.
 	"""
 	MISSING_MEDIUM

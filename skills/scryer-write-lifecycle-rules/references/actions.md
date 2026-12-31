@@ -53,10 +53,16 @@ from the expected codec, using canonical names for comparison and evidence.
 comma-separated allowlist, for example `"H.264,H.265,AV1"`.
 `container_allowlist` matches when the published analysis reports a container
 outside a comma-separated list of canonical codes. The Legacy format template
-uses `LEGACY_CONTAINER` with `"MKV,MP4,M4V,WEBM"`. Matroska maps to MKV and
+uses `LEGACY_CONTAINER` with `"MKV,MP4"`. Matroska maps to MKV and
 MOV to MP4. Missing or unsupported analysis, unknown containers, stream
 links, playlists and disc images are indeterminate, even when the analyzer
 reports a filename extension. This rule only marks files.
+The Video codec template pairs `UNSUPPORTED_VIDEO_CODEC` with
+`video_codec_allowlist` and `"H.264,H.265"`. The Audio codec template pairs
+`UNSUPPORTED_AUDIO_CODEC` with `audio_codec_allowlist` and
+`"PRIMARY:AAC,AC3,EAC3,FLAC,MP3,OPUS"`. Use `ANY:` instead of `PRIMARY:` to include
+secondary tracks. Missing analysis and unidentified codecs do not trigger
+a mark. DDP and EAC3 Atmos count as EAC3. These actions only tag files.
 `missing_medium` matches the subject's existing files when none of its
 versions fit the inclusive resolution class range and optional inclusive
 video bitrate range. Both resolution bounds must be known classes. Write

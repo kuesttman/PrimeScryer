@@ -9502,9 +9502,21 @@ const en: LocaleDictionary = {
     "No version is available in the expected middle resolution range.",
   "fileTags.lowQuality": "Low quality",
   "fileTags.lowQualityDetail": "This file is below the expected quality.",
+  "fileTags.unsupportedVideoCodec": "Video codec",
+  "fileTags.unsupportedAudioCodec": "Audio codec",
+  "fileTags.audioTracks": "Audio tracks",
+  "fileTags.primaryTrack": "Primary track",
+  "fileTags.anyTrack": "Any track",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Video codec outside the allowed list",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Audio codec outside the allowed list",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Tag files with a video codec outside the allowed list.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Tag files when a selected audio track uses a codec outside the allowed list.",
   "fileTags.legacyContainer": "Legacy format",
-  "fileTags.legacyContainerDetail":
-    "Look for a better version in MKV, MP4, M4V, or WebM",
+  "fileTags.legacyContainerDetail": "Look for a better version in MKV or MP4",
   "fileTags.allowedContainers": "Allowed containers",
   "fileTags.legacyContainerRuleDescription":
     "Tag files whose analyzed container is outside the allowed list.",

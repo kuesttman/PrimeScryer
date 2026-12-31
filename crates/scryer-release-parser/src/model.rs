@@ -246,22 +246,29 @@ impl VideoCodec {
         }
     }
 
+    /// Shared with the catalog comparison of stored analyzer labels.
+    pub const ALIASES: &'static [(Self, &'static [&'static str])] = &[
+        (Self::H264, &["AVC", "AVC1", "H264", "H.264", "X264"]),
+        (
+            Self::H265,
+            &["HEVC", "HEV1", "H265", "H.265", "HVC1", "X265"],
+        ),
+        (Self::Av1, &["AV1", "AV01"]),
+        (Self::Vp9, &["VP9"]),
+        (Self::Vc1, &["VC1", "VC-1"]),
+        (Self::Mpeg2, &["MPEG2", "MPEG-2"]),
+        (Self::Mpeg4, &["MPEG4", "MPEG-4", "MP4V"]),
+        (Self::Xvid, &["XVID"]),
+        (Self::Divx, &["DIVX"]),
+        (Self::Vvc, &["VVC", "H266", "H.266"]),
+    ];
+
     #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
-        let value = raw.trim();
-        match value.to_ascii_uppercase().as_str() {
-            "AVC" | "AVC1" | "H264" | "H.264" | "X264" => Some(Self::H264),
-            "HEVC" | "HEV1" | "H265" | "H.265" | "HVC1" | "X265" => Some(Self::H265),
-            "AV1" | "AV01" => Some(Self::Av1),
-            "VP9" => Some(Self::Vp9),
-            "VC1" | "VC-1" => Some(Self::Vc1),
-            "MPEG2" | "MPEG-2" => Some(Self::Mpeg2),
-            "MPEG4" | "MPEG-4" | "MP4V" => Some(Self::Mpeg4),
-            "XVID" => Some(Self::Xvid),
-            "DIVX" => Some(Self::Divx),
-            "VVC" | "H266" | "H.266" => Some(Self::Vvc),
-            _ => None,
-        }
+        let value = raw.trim().to_ascii_uppercase();
+        Self::ALIASES
+            .iter()
+            .find_map(|(codec, names)| names.contains(&value.as_str()).then_some(*codec))
     }
 }
 
@@ -310,6 +317,100 @@ pub enum AudioCodec {
 }
 
 impl AudioCodec {
+    /// File analysis uses the base codec even when a profile carries Atmos.
+    /// Keep release parsing separate: e.g. DDP remains a distinct release label.
+    pub const FILE_ALIASES: &'static [(Self, &'static [&'static str])] = &[
+        (
+            Self::Aac,
+            &[
+                "AAC",
+                "AAC-LC",
+                "AACLC",
+                "HE-AAC",
+                "HEAAC",
+                "AAC_LATM",
+                "MP4A",
+                "MP4A.40.2",
+            ],
+        ),
+        (
+            Self::Ac3,
+            &["AC3", "AC-3", "DD", "DOLBY DIGITAL", "DOLBYDIGITAL"],
+        ),
+        (
+            Self::Eac3,
+            &[
+                "EAC3",
+                "E-AC-3",
+                "EAC-3",
+                "E-AC3",
+                "EAC",
+                "EC3",
+                "EC-3",
+                "DDP",
+                "DD+",
+                "DD PLUS",
+                "DDPLUS",
+                "DOLBY DIGITAL PLUS",
+                "DOLBY DIGITAL+",
+                "DOLBYDIGITALPLUS",
+                "DOLBYDIGITAL+",
+                "EAC3 ATMOS",
+                "EAC3+ATMOS",
+                "EAC3/ATMOS",
+                "EAC3 (ATMOS)",
+                "E-AC-3+ATMOS",
+                "E-AC-3 ATMOS",
+                "EAC3 JOC",
+                "E-AC-3 JOC",
+                "DDP ATMOS",
+                "DD+ ATMOS",
+                "DOLBY DIGITAL PLUS ATMOS",
+            ],
+        ),
+        (
+            Self::TrueHd,
+            &[
+                "TRUEHD",
+                "TRUEHD ATMOS",
+                "DOLBY TRUEHD",
+                "DOLBY TRUEHD ATMOS",
+            ],
+        ),
+        (
+            Self::DtsMa,
+            &["DTSMA", "DTSHDMA", "DTS-HD MA", "DTS-HD MASTER AUDIO"],
+        ),
+        (Self::DtsX, &["DTSX", "DTS:X"]),
+        (Self::DtsHd, &["DTSHD", "DTS-HD", "DTS-HD HRA"]),
+        (Self::Dts, &["DTS"]),
+        (Self::Flac, &["FLAC"]),
+        (Self::Opus, &["OPUS"]),
+        (Self::Vorbis, &["VORBIS"]),
+        (Self::Mp3, &["MP3", "MPEG3", "MPEG AUDIO LAYER 3"]),
+        (
+            Self::Pcm,
+            &[
+                "PCM",
+                "LPCM",
+                "PCM_S16LE",
+                "PCM_S16BE",
+                "PCM_S24LE",
+                "PCM_S24BE",
+                "PCM_S32LE",
+                "PCM_S32BE",
+            ],
+        ),
+    ];
+
+    #[must_use]
+    pub fn parse_file(raw: &str) -> Option<Self> {
+        let value = raw.trim().to_ascii_uppercase();
+        Self::FILE_ALIASES
+            .iter()
+            .find_map(|(codec, names)| names.contains(&value.as_str()).then_some(*codec))
+    }
+
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {

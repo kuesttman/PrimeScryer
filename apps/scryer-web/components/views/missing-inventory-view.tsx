@@ -56,6 +56,8 @@ const GAP_OPTIONS = {
 } as const;
 const REASON_LABELS = {
   LOW_QUALITY: "fileTags.lowQuality",
+  UNSUPPORTED_VIDEO_CODEC: "fileTags.unsupportedVideoCodecDetail",
+  UNSUPPORTED_AUDIO_CODEC: "fileTags.unsupportedAudioCodecDetail",
   LEGACY_CONTAINER: "fileTags.legacyContainerDetail",
   MISSING_MEDIUM: "fileTags.missingMedium",
   CUT_CONFIRMED: "missingInventory.cutConfirmed",
@@ -212,7 +214,10 @@ type ImprovementEpisode = {
 
 function ImprovementBadge({ reason }: { reason: ImprovementReason }) {
   const t = useTranslate();
-  return reason === "CUT_CONFIRMED" || reason === "LEGACY_CONTAINER" ? (
+  return reason === "CUT_CONFIRMED" ||
+    reason === "LEGACY_CONTAINER" ||
+    reason === "UNSUPPORTED_AUDIO_CODEC" ||
+    reason === "UNSUPPORTED_VIDEO_CODEC" ? (
     <IconBadge
       icon={TriangleAlert}
       tone="warning"

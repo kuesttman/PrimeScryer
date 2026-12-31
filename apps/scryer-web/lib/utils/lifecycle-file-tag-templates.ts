@@ -1,4 +1,12 @@
-import { VIDEO_CODEC_CHOICES } from "../constants/quality-profiles.ts";
+import {
+  AUDIO_CODEC_CHOICES,
+  VIDEO_CODEC_CHOICES,
+} from "../constants/quality-profiles.ts";
+
+// DDP and EAC3 are the same base codec in analyzed audio.
+export const FILE_TAG_AUDIO_CHOICES = AUDIO_CODEC_CHOICES.filter(
+  ({ value }) => value !== "DDP",
+);
 
 export const FILE_TAG_CONTAINER_CHOICES = [
   "MKV",
@@ -14,7 +22,15 @@ export const FILE_TAG_CONTAINER_CHOICES = [
 export type FileTagTemplateParameters =
   | { kind: "LEGACY_CONTAINER"; containers: readonly string[] }
   | { kind: "LOW_QUALITY"; minResolution: string; minMbps: string }
-  | { kind: "NONSTANDARD_CODEC"; codecs: readonly string[] }
+  | {
+      kind: "NONSTANDARD_CODEC" | "UNSUPPORTED_VIDEO_CODEC";
+      codecs: readonly string[];
+    }
+  | {
+      kind: "UNSUPPORTED_AUDIO_CODEC";
+      codecs: readonly string[];
+      tracks: "PRIMARY" | "ANY";
+    }
   | {
       kind: "MISSING_MEDIUM";
       minResolution: string;
@@ -67,15 +83,25 @@ function fileTagChecks(parameters: FileTagTemplateParameters): FileTagCheck[] {
       { measure: "container_allowlist", threshold: containers.join(",") },
     ];
   }
-  if (parameters.kind === "NONSTANDARD_CODEC") {
+  if ("codecs" in parameters) {
+    const audio = parameters.kind === "UNSUPPORTED_AUDIO_CODEC";
+    const choices = audio ? FILE_TAG_AUDIO_CHOICES : VIDEO_CODEC_CHOICES;
     const codecs = [...new Set(parameters.codecs)];
     if (
       !codecs.length ||
-      !codecs.every((codec) =>
-        VIDEO_CODEC_CHOICES.some(({ value }) => value === codec),
-      )
+      !codecs.every((codec) => choices.some(({ value }) => value === codec))
     )
       return [];
+    if (audio) {
+      if (parameters.tracks !== "PRIMARY" && parameters.tracks !== "ANY")
+        return [];
+      return [
+        {
+          measure: "audio_codec_allowlist",
+          threshold: `${parameters.tracks}:${codecs.join(",")}`,
+        },
+      ];
+    }
     return [{ measure: "video_codec_allowlist", threshold: codecs.join(",") }];
   }
   const minResolution = resolution(parameters.minResolution);
@@ -168,9 +194,21 @@ export function fileTagTemplateFromSource(
         containers: checks.get("container_allowlist")?.split(",") ?? [],
       };
       break;
+    case "UNSUPPORTED_AUDIO_CODEC": {
+      const [tracks, list] =
+        checks.get("audio_codec_allowlist")?.split(":") ?? [];
+      if (tracks !== "PRIMARY" && tracks !== "ANY") return undefined;
+      parameters = {
+        kind: "UNSUPPORTED_AUDIO_CODEC",
+        tracks,
+        codecs: list?.split(",") ?? [],
+      };
+      break;
+    }
+    case "UNSUPPORTED_VIDEO_CODEC":
     case "NONSTANDARD_CODEC":
       parameters = {
-        kind: "NONSTANDARD_CODEC",
+        kind: literals[0][1],
         codecs: checks.get("video_codec_allowlist")?.split(",") ?? [],
       };
       break;

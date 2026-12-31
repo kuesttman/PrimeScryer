@@ -9694,9 +9694,22 @@ const sv: LocaleDictionary = {
     "Det finns ingen version inom det förväntade mellanintervallet för upplösning.",
   "fileTags.lowQuality": "Låg kvalitet",
   "fileTags.lowQualityDetail": "Den här filen har lägre kvalitet än förväntat.",
+  "fileTags.unsupportedVideoCodec": "Videokodek",
+  "fileTags.unsupportedAudioCodec": "Ljudkodek",
+  "fileTags.audioTracks": "Ljudspår",
+  "fileTags.primaryTrack": "Huvudspår",
+  "fileTags.anyTrack": "Valfritt spår",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Videokodeken finns inte i listan över tillåtna kodekar",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Ljudkodeken finns inte i listan över tillåtna kodekar",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Märk filer med en videokodek som inte är tillåten.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Märk filer när ett valt ljudspår använder en kodek som inte är tillåten.",
   "fileTags.legacyContainer": "Äldre format",
   "fileTags.legacyContainerDetail":
-    "Sök efter en bättre version i MKV, MP4, M4V eller WebM",
+    "Sök efter en bättre version i MKV eller MP4",
   "fileTags.allowedContainers": "Tillåtna behållare",
   "fileTags.legacyContainerRuleDescription":
     "Märk filer vars behållare enligt analysen inte finns i listan över tillåtna behållare.",

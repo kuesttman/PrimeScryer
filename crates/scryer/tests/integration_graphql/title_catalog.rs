@@ -6663,6 +6663,8 @@ async fn file_tags_match_title_tag_permissions_and_batch_atomically() {
             "NONSTANDARD_CODEC",
             "SUBTITLED_ONLY",
             "UNKNOWN_LANGUAGE",
+            "UNSUPPORTED_AUDIO_CODEC",
+            "UNSUPPORTED_VIDEO_CODEC",
         ]
     );
     assert!(definitions.iter().all(|definition| {

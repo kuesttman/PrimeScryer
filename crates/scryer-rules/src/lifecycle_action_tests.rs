@@ -66,8 +66,9 @@ fn file_tag_heads_require_a_literal_definition_and_read_file_ids() {
 
 #[test]
 fn file_tag_template_thresholds_validate_and_decode() {
+    use crate::lifecycle_actions::AudioTrackScope;
     use crate::lifecycle_actions::{FileTagThreshold, MediumVersionRange};
-    use scryer_release_parser::VideoCodec;
+    use scryer_release_parser::{AudioCodec, VideoCodec};
 
     let body = |measure, threshold| {
         format!(
@@ -87,6 +88,22 @@ fn file_tag_template_thresholds_validate_and_decode() {
             "video_codec_allowlist",
             "H.264,HEVC",
             FileTagThreshold::VideoCodecAllowlist(vec![VideoCodec::H264, VideoCodec::H265]),
+        ),
+        (
+            "audio_codec_allowlist",
+            "mp4a,ddp",
+            FileTagThreshold::AudioCodecAllowlist(
+                AudioTrackScope::Primary,
+                vec![AudioCodec::Aac, AudioCodec::Eac3],
+            ),
+        ),
+        (
+            "audio_codec_allowlist",
+            "ANY:e-ac-3,FLAC",
+            FileTagThreshold::AudioCodecAllowlist(
+                AudioTrackScope::Any,
+                vec![AudioCodec::Eac3, AudioCodec::Flac],
+            ),
         ),
         (
             "container_allowlist",
@@ -121,6 +138,10 @@ fn file_tag_template_thresholds_validate_and_decode() {
         ("container_allowlist", "MKV,"),
         ("container_allowlist", "MKV,mkv"),
         ("container_allowlist", "MKV,invalid!"),
+        ("audio_codec_allowlist", "ANY:"),
+        ("audio_codec_allowlist", "PRIMARY:ddp,e-ac-3"),
+        ("audio_codec_allowlist", "ALL:AAC"),
+        ("audio_codec_allowlist", "AAC,unknown"),
         ("video_codec_allowlist", ""),
         ("video_codec_allowlist", "AV1,unknown"),
         ("missing_medium", "1080:720"),

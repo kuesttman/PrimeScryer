@@ -1,9 +1,10 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
-use scryer_media_types::ProbeStatus;
+use scryer_media_types::{Codec, ProbeStatus, StreamKind};
 use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
 use scryer_rules::lifecycle_actions::{
-    FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck, MediumVersionRange,
+    AudioTrackScope, FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck,
+    MediumVersionRange,
 };
 use scryer_rules::validation::ValidationDiagnostic;
 
@@ -324,7 +325,7 @@ pub(super) fn preview_checks<'a>(
                     });
                     missing_medium_evidence(file, range, best)
                 }
-                threshold => evidence(file, threshold),
+                threshold => evidence(file, threshold, &check.tag_code),
             };
             Ok(EvaluatedFileTagCheck {
                 file,
@@ -336,9 +337,64 @@ pub(super) fn preview_checks<'a>(
         .collect()
 }
 
+fn video_evidence(file: &TitleMediaFile, codecs: &[crate::VideoCodec]) -> Option<(String, bool)> {
+    if file.analysis_details.report.status == ProbeStatus::Unsupported {
+        return None;
+    }
+    if let Some(codec) = file.video_codec {
+        return Some((codec.to_string(), !codecs.contains(&codec)));
+    }
+    // A known probe format such as VP8 can be absent from the release enum.
+    let codec = file.analysis_details.selected_video()?.codec.as_ref()?;
+    if let Some(value) = crate::VideoCodec::parse(codec.as_str()) {
+        return Some((value.to_string(), !codecs.contains(&value)));
+    }
+    (codec.kind() == Some(StreamKind::Video)).then(|| (codec.as_str().to_ascii_uppercase(), true))
+}
+
+// The analyzer chooses the primary stream, which need not be the first.
+fn audio_evidence(
+    file: &TitleMediaFile,
+    scope: AudioTrackScope,
+    codecs: &[crate::AudioCodec],
+) -> Option<(String, bool)> {
+    if file.analysis_details.report.status == ProbeStatus::Unsupported {
+        return None;
+    }
+    let mut accepted = None;
+    let mut unknown = false;
+    let streams = match scope {
+        AudioTrackScope::Primary => &[][..],
+        AudioTrackScope::Any => file.audio_streams.as_slice(),
+    };
+    let streams = streams.iter().map(|stream| stream.codec.as_deref());
+    for raw in std::iter::once(file.audio_codec.as_deref()).chain(streams) {
+        match raw.and_then(crate::AudioCodec::parse_file) {
+            Some(codec) if !codecs.contains(&codec) => return Some((codec.to_string(), true)),
+            Some(codec) => accepted = Some(codec),
+            None => {
+                // The probe also recognizes codecs outside the release vocabulary.
+                if let Some(raw) = raw {
+                    let codec = Codec::from(raw.trim().to_ascii_lowercase());
+                    if codec.kind() == Some(StreamKind::Audio) {
+                        return Some((codec.as_str().to_ascii_uppercase(), true));
+                    }
+                }
+                unknown = true;
+            }
+        }
+    }
+    if unknown {
+        None
+    } else {
+        accepted.map(|codec| (codec.to_string(), false))
+    }
+}
+
 fn evidence(
     file: &TitleMediaFile,
     threshold: &FileTagThreshold,
+    tag_code: &str,
 ) -> (FileTagPreviewEvidence, FileTagPreviewStatus) {
     let numeric = |value: Option<i32>, threshold: i32| {
         positive_measure(value).map(|value| (value.to_string(), value < threshold))
@@ -368,14 +424,34 @@ fn evidence(
         ),
         FileTagThreshold::VideoCodecAllowlist(codecs) => (
             "video_codec_allowlist",
-            file.video_codec
-                .map(|value| (value.to_string(), !codecs.contains(&value))),
+            if tag_code == "UNSUPPORTED_VIDEO_CODEC" {
+                video_evidence(file, codecs)
+            } else {
+                file.video_codec
+                    .map(|value| (value.to_string(), !codecs.contains(&value)))
+            },
             codecs
                 .iter()
                 .map(|codec| codec.as_str())
                 .collect::<Vec<_>>()
                 .join(","),
         ),
+        FileTagThreshold::AudioCodecAllowlist(scope, codecs) => {
+            let mode = match scope {
+                AudioTrackScope::Primary => "PRIMARY",
+                AudioTrackScope::Any => "ANY",
+            };
+            let list = codecs
+                .iter()
+                .map(|codec| codec.as_str())
+                .collect::<Vec<_>>()
+                .join(",");
+            (
+                "audio_codec_allowlist",
+                audio_evidence(file, *scope, codecs),
+                format!("{mode}:{list}"),
+            )
+        }
         FileTagThreshold::ContainerAllowlist(containers) => (
             "container_allowlist",
             file.container_format
@@ -518,6 +594,144 @@ pub(super) fn merge_preview(
 
 #[cfg(test)]
 #[test]
+fn codec_checks_distinguish_probe_only_formats_from_unknown_streams() {
+    use crate::{AudioCodec, VideoCodec};
+    use FileTagPreviewStatus::{Indeterminate, Marked};
+    use scryer_media_types::{StreamDetail, StreamMetadata};
+
+    let mut file = TitleMediaFile {
+        scan_status: "scanned".into(),
+        ..Default::default()
+    };
+    let audio =
+        FileTagThreshold::AudioCodecAllowlist(AudioTrackScope::Primary, vec![AudioCodec::Aac]);
+    let video = FileTagThreshold::VideoCodecAllowlist(vec![VideoCodec::H264]);
+    file.analysis_details.selected_video_id = Some("v".into());
+    file.analysis_details.streams.push(StreamDetail {
+        kind: StreamKind::Video,
+        metadata: StreamMetadata {
+            id: Some("v".into()),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    for (video_label, audio_label, expected) in [
+        ("vp8", "mp2", Marked),
+        ("unknown", "unknown", Indeterminate),
+        ("future", "future", Indeterminate),
+    ] {
+        file.analysis_details.streams[0].codec = Some(Codec::from(video_label));
+        file.audio_codec = Some(audio_label.into());
+        assert_eq!(
+            evidence(&file, &video, "NONSTANDARD_CODEC").1,
+            Indeterminate
+        );
+        assert_eq!(
+            evidence(&file, &video, "UNSUPPORTED_VIDEO_CODEC").1,
+            expected
+        );
+        assert_eq!(
+            evidence(&file, &audio, "UNSUPPORTED_AUDIO_CODEC").1,
+            expected
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn codec_checks_require_published_known_codecs_and_respect_audio_scope() {
+    use crate::{AudioCodec, VideoCodec};
+    use FileTagPreviewStatus::{Clear, Indeterminate, Marked};
+    let video = FileTagThreshold::VideoCodecAllowlist(vec![VideoCodec::H264, VideoCodec::H265]);
+    let audio = |scope| {
+        FileTagThreshold::AudioCodecAllowlist(
+            scope,
+            vec![
+                AudioCodec::Aac,
+                AudioCodec::Ac3,
+                AudioCodec::Eac3,
+                AudioCodec::Flac,
+            ],
+        )
+    };
+    let primary = audio(AudioTrackScope::Primary);
+    let any = audio(AudioTrackScope::Any);
+    let checks = [
+        (&video, "UNSUPPORTED_VIDEO_CODEC"),
+        (&primary, "UNSUPPORTED_AUDIO_CODEC"),
+        (&any, "UNSUPPORTED_AUDIO_CODEC"),
+    ];
+    let mut file = TitleMediaFile {
+        video_codec: Some(VideoCodec::Vp9),
+        audio_codec: Some("dts".into()),
+        ..Default::default()
+    };
+    for (check, code) in checks {
+        assert_eq!(evidence(&file, check, code).1, Indeterminate);
+    }
+    file.scan_status = "scanned".into();
+    for (check, code) in checks {
+        assert_eq!(evidence(&file, check, code).1, Marked);
+    }
+    for alias in ["avc", "x264", "h.264", "hevc", "x265"] {
+        file.video_codec = VideoCodec::parse(alias);
+        assert_eq!(evidence(&file, &video, "UNSUPPORTED_VIDEO_CODEC").1, Clear);
+    }
+    file.video_codec = None;
+    assert_eq!(
+        evidence(&file, &video, "UNSUPPORTED_VIDEO_CODEC").1,
+        Indeterminate
+    );
+    for alias in [
+        "e-ac-3",
+        "ddp",
+        "EAC3 Atmos",
+        "DD+",
+        "mp4a",
+        "aac",
+        "ac-3",
+        "flac",
+    ] {
+        file.audio_codec = Some(alias.into());
+        assert_eq!(
+            evidence(&file, &primary, "UNSUPPORTED_AUDIO_CODEC").1,
+            Clear,
+            "{alias}"
+        );
+    }
+    file.audio_streams = vec![
+        serde_json::from_str(r#"{"codec":"opus"}"#).unwrap(),
+        serde_json::from_str(r#"{"codec":"flac"}"#).unwrap(),
+    ];
+    assert_eq!(
+        evidence(&file, &primary, "UNSUPPORTED_AUDIO_CODEC").1,
+        Clear
+    );
+    let (proof, status) = evidence(&file, &any, "UNSUPPORTED_AUDIO_CODEC");
+    assert_eq!(status, Marked);
+    assert_eq!(proof.measured_value.as_deref(), Some("OPUS"));
+    assert_eq!(proof.threshold, "ANY:AAC,AC3,EAC3,FLAC");
+    file.audio_codec = Some("unidentified".into());
+    assert_eq!(
+        evidence(&file, &primary, "UNSUPPORTED_AUDIO_CODEC").1,
+        Indeterminate
+    );
+    assert_eq!(evidence(&file, &any, "UNSUPPORTED_AUDIO_CODEC").1, Marked);
+    file.audio_streams.clear();
+    assert_eq!(
+        evidence(&file, &any, "UNSUPPORTED_AUDIO_CODEC").1,
+        Indeterminate
+    );
+    file.analysis_details.report.status = ProbeStatus::Unsupported;
+    file.audio_codec = Some("mp3".into());
+    file.video_codec = Some(VideoCodec::Av1);
+    for (check, code) in checks {
+        assert_eq!(evidence(&file, check, code).1, Indeterminate);
+    }
+}
+
+#[cfg(test)]
+#[test]
 fn container_checks_use_only_published_analysis() {
     use FileTagPreviewStatus::{Clear, Indeterminate, Marked};
 
@@ -539,8 +753,8 @@ fn container_checks_use_only_published_analysis() {
         ("mp4", Clear, Some("MP4")),
         ("mov", Clear, Some("MP4")),
         ("mov,mp4,m4a,3gp,3g2,mj2", Clear, Some("MP4")),
-        ("M4V", Clear, Some("M4V")),
-        ("webm", Clear, Some("WEBM")),
+        ("M4V", Marked, Some("M4V")),
+        ("webm", Marked, Some("WEBM")),
         ("strm", Indeterminate, None),
         (" ISO ", Indeterminate, None),
         ("img", Indeterminate, None),
@@ -555,24 +769,30 @@ fn container_checks_use_only_published_analysis() {
         (" ", Indeterminate, None),
     ] {
         file.container_format = Some(raw.into());
-        let (proof, status) = evidence(&file, &threshold);
+        let (proof, status) = evidence(&file, &threshold, "LEGACY_CONTAINER");
         assert_eq!(status, expected, "{raw}");
         assert_eq!(proof.measured_value.as_deref(), value);
-        assert_eq!(proof.threshold, "MKV,MP4,M4V,WEBM");
+        assert_eq!(proof.threshold, "MKV,MP4");
     }
     file.file_path = "/fixture/wrong.avi".into();
-    assert_eq!(evidence(&file, &threshold).1, Indeterminate);
+    assert_eq!(
+        evidence(&file, &threshold, "LEGACY_CONTAINER").1,
+        Indeterminate
+    );
     file.container_format = Some("avi".into());
     file.scan_status = "pending".into();
-    assert_eq!(evidence(&file, &threshold).1, Indeterminate);
+    assert_eq!(
+        evidence(&file, &threshold, "LEGACY_CONTAINER").1,
+        Indeterminate
+    );
     file.analysis_details.revision = 1;
-    assert_eq!(evidence(&file, &threshold).1, Marked);
+    assert_eq!(evidence(&file, &threshold, "LEGACY_CONTAINER").1, Marked);
     let allow_avi = FileTagThreshold::ContainerAllowlist(vec!["AVI".into()]);
-    assert_eq!(evidence(&file, &allow_avi).1, Clear);
+    assert_eq!(evidence(&file, &allow_avi, "LEGACY_CONTAINER").1, Clear);
 
     file.analysis_details.report.status = ProbeStatus::Unsupported;
     for check in [&threshold, &allow_avi] {
-        let (proof, status) = evidence(&file, check);
+        let (proof, status) = evidence(&file, check, "LEGACY_CONTAINER");
         assert_eq!(status, Indeterminate);
         assert_eq!(proof.measured_value, None);
     }

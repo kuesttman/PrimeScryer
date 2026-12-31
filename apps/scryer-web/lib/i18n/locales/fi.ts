@@ -9649,9 +9649,21 @@ const fi: LocaleDictionary = {
     "Odotetulla keskitasoisella tarkkuusalueella ei ole saatavilla versiota.",
   "fileTags.lowQuality": "Heikko laatu",
   "fileTags.lowQualityDetail": "Tämän tiedoston laatu alittaa odotetun tason.",
+  "fileTags.unsupportedVideoCodec": "Videokoodekki",
+  "fileTags.unsupportedAudioCodec": "Äänikoodekki",
+  "fileTags.audioTracks": "Ääniraidat",
+  "fileTags.primaryTrack": "Ensisijainen raita",
+  "fileTags.anyTrack": "Mikä tahansa raita",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Videokoodekki ei ole sallittujen luettelossa",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Äänikoodekki ei ole sallittujen luettelossa",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Merkitse tiedostot, joiden videokoodekki ei ole sallittu.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Merkitse tiedostot, jos valittu ääniraita käyttää koodekkia, jota ei sallita.",
   "fileTags.legacyContainer": "Vanha tiedostomuoto",
-  "fileTags.legacyContainerDetail":
-    "Etsi parempi versio MKV-, MP4-, M4V- tai WebM-muodossa",
+  "fileTags.legacyContainerDetail": "Etsi parempi versio MKV- tai MP4-muodossa",
   "fileTags.allowedContainers": "Sallitut säiliömuodot",
   "fileTags.legacyContainerRuleDescription":
     "Merkitse tiedostot, joiden analyysissä havaittu säiliömuoto ei ole sallittujen luettelossa.",

@@ -9640,9 +9640,20 @@ const ja: LocaleDictionary = {
     "想定される中解像度の範囲に該当するバージョンがありません。",
   "fileTags.lowQuality": "低品質",
   "fileTags.lowQualityDetail": "このファイルは想定される品質を下回っています。",
+  "fileTags.unsupportedVideoCodec": "映像コーデック",
+  "fileTags.unsupportedAudioCodec": "音声コーデック",
+  "fileTags.audioTracks": "音声トラック",
+  "fileTags.primaryTrack": "メイントラック",
+  "fileTags.anyTrack": "いずれかのトラック",
+  "fileTags.unsupportedVideoCodecDetail": "許可リストにない映像コーデック",
+  "fileTags.unsupportedAudioCodecDetail": "許可リストにない音声コーデック",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "許可リストにない映像コーデックを使用するファイルにタグを付けます。",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "選択した音声トラックのいずれかが許可リストにないコーデックを使用しているファイルにタグを付けます。",
   "fileTags.legacyContainer": "旧形式",
   "fileTags.legacyContainerDetail":
-    "MKV、MP4、M4V または WebM でより高品質なバージョンを探す",
+    "MKV または MP4 でより高品質なバージョンを探す",
   "fileTags.allowedContainers": "許可するコンテナ",
   "fileTags.legacyContainerRuleDescription":
     "解析で検出されたコンテナが許可リストにないファイルにタグを付けます。",

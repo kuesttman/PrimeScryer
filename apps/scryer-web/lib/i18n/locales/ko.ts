@@ -9410,9 +9410,19 @@ const ko: LocaleDictionary = {
     "예상한 중간 해상도 범위에 해당하는 버전이 없습니다.",
   "fileTags.lowQuality": "낮은 품질",
   "fileTags.lowQualityDetail": "이 파일의 품질이 예상 수준보다 낮습니다.",
+  "fileTags.unsupportedVideoCodec": "비디오 코덱",
+  "fileTags.unsupportedAudioCodec": "오디오 코덱",
+  "fileTags.audioTracks": "오디오 트랙",
+  "fileTags.primaryTrack": "기본 트랙",
+  "fileTags.anyTrack": "모든 트랙 중 하나",
+  "fileTags.unsupportedVideoCodecDetail": "허용 목록에 없는 비디오 코덱",
+  "fileTags.unsupportedAudioCodecDetail": "허용 목록에 없는 오디오 코덱",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "허용 목록에 없는 비디오 코덱을 사용하는 파일에 태그를 지정합니다.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "선택한 오디오 트랙 중 하나가 허용 목록에 없는 코덱을 사용하면 파일에 태그를 지정합니다.",
   "fileTags.legacyContainer": "이전 형식",
-  "fileTags.legacyContainerDetail":
-    "MKV, MP4, M4V 또는 WebM 형식의 더 나은 버전 찾기",
+  "fileTags.legacyContainerDetail": "MKV 또는 MP4 형식의 더 나은 버전 찾기",
   "fileTags.allowedContainers": "허용된 컨테이너",
   "fileTags.legacyContainerRuleDescription":
     "분석에서 감지된 컨테이너가 허용 목록에 없는 파일에 태그를 지정합니다.",

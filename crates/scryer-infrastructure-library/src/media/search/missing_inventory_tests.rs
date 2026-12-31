@@ -58,6 +58,8 @@ const EDITORIAL: &str = "
 const LEGACY_TAGS: &str = "
     INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
     SELECT id, CASE WHEN id = 'file-season-series-8000-1' THEN 'system:legacy_container'
+                    WHEN id = 'file-season-series-8000-2' THEN 'system:unsupported_video_codec'
+                    WHEN id = 'file-season-series-8000-3' THEN 'system:unsupported_audio_codec'
                     ELSE 'system:low_quality' END, '', '2020-01-01T00:00:00.000Z'
     FROM media_files;
     ANALYZE ps_file_tag_assignments;";
@@ -70,12 +72,12 @@ const FEW_TAGS: &str = "
     WHERE file_id NOT LIKE 'file-season-series-80%';
     ANALYZE ps_file_tag_assignments;";
 
-// One legacy tag is sparse. Without a reason filter all 32,000 tags qualify.
+// Each upgrade tag is sparse. Without a reason filter all 32,000 tags qualify.
 async fn improvement_plans(
     db: &StoreDatastore,
     explain: &str,
     many_tags: bool,
-) -> [Vec<SqlRow>; 2] {
+) -> [Vec<SqlRow>; 4] {
     use scryer_application::missing_inventory::{ImprovementQuery, ImprovementReason};
 
     let mut query = ImprovementQuery {
@@ -93,6 +95,16 @@ async fn improvement_plans(
         .await
         .unwrap();
 
+    query.reason = Some(ImprovementReason::UnsupportedVideoCodec);
+    let (sql, args) = improvements::statement(db, &query, Some(&page), true, false);
+    let video = SqlRuntime::fetch_all(db.read_exec(), &format!("{explain} {sql}"), &args)
+        .await
+        .unwrap();
+    query.reason = Some(ImprovementReason::UnsupportedAudioCodec);
+    let (sql, args) = improvements::statement(db, &query, Some(&page), true, false);
+    let audio = SqlRuntime::fetch_all(db.read_exec(), &format!("{explain} {sql}"), &args)
+        .await
+        .unwrap();
     query.reason = None;
     page.after = Some(TitleKey {
         high_priority: false,
@@ -106,7 +118,7 @@ async fn improvement_plans(
     let dense = SqlRuntime::fetch_all(db.read_exec(), &format!("{explain} {sql}"), &args)
         .await
         .unwrap();
-    [sparse, dense]
+    [sparse, video, audio, dense]
 }
 
 const ONE_PRIORITY: &str = "
@@ -359,24 +371,26 @@ async fn missing_inventory_sqlite_query_plans() {
         .execute(services.pool())
         .await
         .unwrap();
-    let [sparse, dense] =
+    let [sparse, video, audio, dense] =
         improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN", true).await;
     sqlx::raw_sql(FEW_TAGS)
         .execute(services.pool())
         .await
         .unwrap();
-    let [_, few] = improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN", false).await;
-    let legacy = details(&sparse);
-    for index in [
-        "ps_idx_file_tag_assignments_tag_file",
-        "idx_file_episode_map_episode",
-    ] {
-        assert!(
-            legacy
-                .iter()
-                .any(|line| line.starts_with("SEARCH ") && line.contains(index)),
-            "{legacy:?}"
-        );
+    let [_, _, _, few] =
+        improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN", false).await;
+    let sparse = [sparse, video, audio].map(|rows| details(&rows));
+    for plan in &sparse {
+        for index in [
+            "ps_idx_file_tag_assignments_tag_file",
+            "idx_file_episode_map_episode",
+        ] {
+            assert!(
+                plan.iter()
+                    .any(|line| line.starts_with("SEARCH ") && line.contains(index)),
+                "{plan:?}"
+            );
+        }
     }
     let dense = details(&dense);
     assert!(
@@ -384,13 +398,13 @@ async fn missing_inventory_sqlite_query_plans() {
             && line.contains("idx_titles_library_catalog_order_asc")),
         "{dense:?}"
     );
-    for plan in [legacy, dense, details(&few)] {
+    for plan in sparse.into_iter().chain([dense, details(&few)]) {
         assert!(
             !plan.iter().any(|line| {
                 line.starts_with("SCAN ")
                     && matches!(
                         line.split_whitespace().nth(1),
-                        Some("mf" | "better" | "other_link" | "link" | "tag" | "e")
+                        Some("mf" | "better" | "other_link" | "link" | "tag" | "e" | "other_tag")
                     )
             }),
             "{plan:?}"
@@ -586,7 +600,8 @@ async fn missing_inventory_postgres_query_plans() {
     let editorial = editorial_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     let review_move = review_move_plan(&datastore, "EXPLAIN (FORMAT JSON)").await;
     sqlx::raw_sql(LEGACY_TAGS).execute(&pool).await.unwrap();
-    let [legacy, dense] = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", true).await;
+    let [legacy, video, audio, dense] =
+        improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", true).await;
     // Vacuumed tables, as in production, make a full index-only scan cheaper.
     sqlx::query("VACUUM (ANALYZE) media_files, file_episode_map, ps_file_tag_assignments")
         .execute(&pool)
@@ -603,20 +618,24 @@ async fn missing_inventory_postgres_query_plans() {
     .await
     .unwrap();
 
+    let video = postgres_plan(&video);
+    let audio = postgres_plan(&audio);
     let legacy = postgres_plan(&legacy);
     let dense = postgres_plan(&dense);
-    assert!(
-        postgres_nodes(&legacy)
-            .iter()
-            .any(|node| { node["Index Name"] == "ps_idx_file_tag_assignments_tag_file" }),
-        "{legacy}"
-    );
+    for plan in [&legacy, &video, &audio] {
+        assert!(
+            postgres_nodes(plan)
+                .iter()
+                .any(|node| { node["Index Name"] == "ps_idx_file_tag_assignments_tag_file" }),
+            "{plan}"
+        );
+    }
     let others: Vec<_> = vacuumed
         .iter()
         .chain(&few)
         .map(|rows| postgres_plan(rows))
         .collect();
-    for plan in [&legacy, &dense].into_iter().chain(&others) {
+    for plan in [&legacy, &video, &audio, &dense].into_iter().chain(&others) {
         assert_no_catalog_scan(plan);
         for node in postgres_nodes(plan) {
             assert!(

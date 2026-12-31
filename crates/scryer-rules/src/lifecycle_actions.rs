@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use regorus::Value;
 use regorus::unstable::{Expr, Literal, Module, Query, Rule, RuleHead};
-use scryer_release_parser::VideoCodec;
+use scryer_release_parser::{AudioCodec, VideoCodec};
 use serde::{Deserialize, Serialize};
 
 use crate::RulesError;
@@ -412,6 +412,12 @@ pub struct LifecycleFileTagCheck {
     pub threshold: FileTagThreshold,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AudioTrackScope {
+    Primary,
+    Any,
+}
+
 /// A comparison to perform against the live file or its subject's versions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileTagThreshold {
@@ -420,6 +426,7 @@ pub enum FileTagThreshold {
     VideoBitrateKbps(i32),
     VideoCodec(VideoCodec),
     VideoCodecAllowlist(Vec<VideoCodec>),
+    AudioCodecAllowlist(AudioTrackScope, Vec<AudioCodec>),
     ContainerAllowlist(Vec<String>),
     MissingMedium(MediumVersionRange),
 }
@@ -487,6 +494,25 @@ impl FileTagThreshold {
                     codecs.push(codec);
                 }
                 Some(Self::VideoCodecAllowlist(codecs))
+            }
+            "audio_codec_allowlist" => {
+                let (scope, list) = if let Some(list) = threshold.strip_prefix("ANY:") {
+                    (AudioTrackScope::Any, list)
+                } else {
+                    (
+                        AudioTrackScope::Primary,
+                        threshold.strip_prefix("PRIMARY:").unwrap_or(threshold),
+                    )
+                };
+                let mut codecs = Vec::new();
+                for value in list.split(',') {
+                    let codec = AudioCodec::parse_file(value)?;
+                    if codecs.contains(&codec) {
+                        return None;
+                    }
+                    codecs.push(codec);
+                }
+                Some(Self::AudioCodecAllowlist(scope, codecs))
             }
             "container_allowlist" => {
                 let mut containers = Vec::new();

@@ -133,14 +133,44 @@ test("file tag templates generate checks for movies and episodes and reopen with
   ]) {
     assert.ok(templates.includes(code), `Missing template ${code}`);
   }
+  for (const expected of [
+    { kind: "UNSUPPORTED_VIDEO_CODEC", codecs: ["H.264", "H.265"] },
+    {
+      kind: "UNSUPPORTED_AUDIO_CODEC",
+      codecs: ["AAC", "AC3", "EAC3", "FLAC", "MP3", "OPUS"],
+      tracks: "PRIMARY",
+    },
+  ]) {
+    assert.deepEqual(
+      LIFECYCLE_RULE_TEMPLATES.find((entry) => entry.name === expected.kind)
+        ?.fileTagTemplate,
+      expected,
+    );
+  }
   const legacy = LIFECYCLE_RULE_TEMPLATES.find(
     (entry) => entry.name === "LEGACY_CONTAINER",
   );
   assert.deepEqual(legacy?.fileTagTemplate, {
     kind: "LEGACY_CONTAINER",
-    containers: ["MKV", "MP4", "M4V", "WEBM"],
+    containers: ["MKV", "MP4"],
   });
   const cases = [
+    [
+      { kind: "UNSUPPORTED_VIDEO_CODEC", codecs: ["H.265", "VP9"] },
+      [["video_codec_allowlist", "H.265,VP9"]],
+    ],
+    [
+      {
+        kind: "UNSUPPORTED_AUDIO_CODEC",
+        codecs: ["OPUS", "AC3"],
+        tracks: "ANY",
+      },
+      [["audio_codec_allowlist", "ANY:OPUS,AC3"]],
+    ],
+    [
+      { kind: "UNSUPPORTED_AUDIO_CODEC", codecs: ["AAC"], tracks: "PRIMARY" },
+      [["audio_codec_allowlist", "PRIMARY:AAC"]],
+    ],
     [
       { kind: "LEGACY_CONTAINER", containers: ["MKV", "MP4"] },
       [["container_allowlist", "MKV,MP4"]],
@@ -238,6 +268,16 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
     }).regoSource,
     "",
   );
+  for (const codecs of [[], ["DDP"], ["AV1"], ["unknown"]]) {
+    assert.equal(
+      applyLifecycleFileTagTemplate(draft, {
+        kind: "UNSUPPORTED_AUDIO_CODEC",
+        tracks: "ANY",
+        codecs,
+      }).regoSource,
+      "",
+    );
+  }
   for (const containers of [[], ["MKV", "invalid!"]]) {
     assert.equal(
       applyLifecycleFileTagTemplate(draft, {

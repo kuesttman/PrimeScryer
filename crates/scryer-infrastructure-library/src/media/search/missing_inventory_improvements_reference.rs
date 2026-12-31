@@ -87,7 +87,7 @@ pub(super) fn statement(
     (format!(
         "WITH {medium}
          SELECT t.id AS title_id, e.id AS episode_id, {low} AS low_quality,
-                FALSE AS legacy_container,
+                FALSE AS legacy_container, FALSE AS unsupported_video_codec, FALSE AS unsupported_audio_codec,
                 {cut_confirmed} AS cut_confirmed,
                 CASE WHEN {configured} THEN NOT {medium_present} AND {holds_file}
                      WHEN m.profile_slot IS NULL THEN {missing_tag} ELSE FALSE END AS missing_medium,

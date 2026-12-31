@@ -9888,9 +9888,21 @@ const el: LocaleDictionary = {
   "fileTags.lowQuality": "Χαμηλή ποιότητα",
   "fileTags.lowQualityDetail":
     "Η ποιότητα αυτού του αρχείου είναι χαμηλότερη από την αναμενόμενη.",
+  "fileTags.unsupportedVideoCodec": "Codec βίντεο",
+  "fileTags.unsupportedAudioCodec": "Codec ήχου",
+  "fileTags.audioTracks": "Κομμάτια ήχου",
+  "fileTags.primaryTrack": "Κύριο κομμάτι",
+  "fileTags.anyTrack": "Οποιοδήποτε κομμάτι",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Codec βίντεο εκτός της λίστας επιτρεπόμενων",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Codec ήχου εκτός της λίστας επιτρεπόμενων",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Προσθήκη ετικέτας σε αρχεία με μη επιτρεπόμενο codec βίντεο.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Προσθήκη ετικέτας αν ένα επιλεγμένο κομμάτι ήχου χρησιμοποιεί μη επιτρεπόμενο codec.",
   "fileTags.legacyContainer": "Παλιότερη μορφή",
-  "fileTags.legacyContainerDetail":
-    "Αναζήτηση καλύτερης έκδοσης σε MKV, MP4, M4V ή WebM",
+  "fileTags.legacyContainerDetail": "Αναζήτηση καλύτερης έκδοσης σε MKV ή MP4",
   "fileTags.allowedContainers": "Επιτρεπόμενοι περιέκτες",
   "fileTags.legacyContainerRuleDescription":
     "Προσθήκη ετικέτας σε αρχεία όταν η ανάλυση εντοπίζει περιέκτη εκτός της λίστας επιτρεπόμενων περιεκτών.",
