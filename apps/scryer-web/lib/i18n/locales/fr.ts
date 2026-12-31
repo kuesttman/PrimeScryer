@@ -17382,15 +17382,20 @@ const fr: LocaleDictionary = {
     "Cette liste ne contient que des chaînes en direct. Elle ne contient ni films ni séries.",
   "catalogSources.refusal.fileUploadInterrupted":
     "L’envoi a été interrompu ou a pris trop de temps. Réessayez.",
-  "catalogSources.accounts.fileStored": "La liste est stockée chiffrée. Un envoi non confirmé est supprimé après une heure, l’ancienne version après remplacement et le fichier actuel à la suppression du compte ou de la source.",
+  "catalogSources.accounts.fileStored":
+    "La liste est stockée chiffrée. Un envoi non confirmé est supprimé après une heure, l’ancienne version après remplacement et le fichier actuel à la suppression du compte ou de la source.",
   "catalogSources.accounts.fileReplace": "Envoyer une nouvelle version",
-  "catalogSources.accounts.fileDelta": "Titres ajoutés : {{added}} · Retirés : {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Titres ajoutés : {{added}} · Retirés : {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Renvoyez le fichier.",
-  "catalogSources.refusal.filePendingLimit": "La limite de listes en attente est atteinte. Confirmez un envoi ou attendez son expiration.",
+  "catalogSources.refusal.filePendingLimit":
+    "La limite de listes en attente est atteinte. Confirmez un envoi ou attendez son expiration.",
   "catalogSources.refusal.fileSpaceLow": "Espace libre insuffisant.",
   "catalogSources.refusal.fileUnknown": "Fichier inconnu conservé.",
-  "catalogSources.refusal.fileDiscardFailed": "Échec de la suppression. Nouvel essai prévu.",
-  "catalogSources.refusal.fileNotConvertible": "Cette liste regroupe plusieurs comptes ou ne respecte pas le format Xtream.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Échec de la suppression. Nouvel essai prévu.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Cette liste regroupe plusieurs comptes ou ne respecte pas le format Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "L’analyse a expiré ou est invalide. Renvoyez le fichier.",
   "catalogSources.refusal.fileAnalysisBusy":

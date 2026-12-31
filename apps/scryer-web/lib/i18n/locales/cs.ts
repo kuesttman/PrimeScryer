@@ -16815,15 +16815,20 @@ const cs: LocaleDictionary = {
     "Seznam obsahuje pouze živé kanály. Neobsahuje žádné filmy ani seriály.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Nahrávání bylo přerušeno nebo vypršel časový limit. Zkuste to znovu.",
-  "catalogSources.accounts.fileStored": "Seznam se ukládá šifrovaně. Nepotvrzený soubor se smaže po hodině, stará verze po nahrazení a aktuální soubor při odebrání účtu nebo zdroje.",
+  "catalogSources.accounts.fileStored":
+    "Seznam se ukládá šifrovaně. Nepotvrzený soubor se smaže po hodině, stará verze po nahrazení a aktuální soubor při odebrání účtu nebo zdroje.",
   "catalogSources.accounts.fileReplace": "Nahrát novou verzi",
-  "catalogSources.accounts.fileDelta": "Přidané tituly: {{added}} · Odebrané: {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Přidané tituly: {{added}} · Odebrané: {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Nahrajte soubor znovu.",
-  "catalogSources.refusal.filePendingLimit": "Byl dosažen limit čekajících seznamů skladeb. Potvrďte nahrání nebo počkejte, až vyprší jeho platnost.",
+  "catalogSources.refusal.filePendingLimit":
+    "Byl dosažen limit čekajících seznamů skladeb. Potvrďte nahrání nebo počkejte, až vyprší jeho platnost.",
   "catalogSources.refusal.fileSpaceLow": "Nedostatek volného místa.",
   "catalogSources.refusal.fileUnknown": "Neznámý soubor byl zachován.",
-  "catalogSources.refusal.fileDiscardFailed": "Smazání selhalo. Zkusíme to znovu.",
-  "catalogSources.refusal.fileNotConvertible": "Tento seznam kombinuje více účtů nebo neodpovídá formátu Xtream.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Smazání selhalo. Zkusíme to znovu.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Tento seznam kombinuje více účtů nebo neodpovídá formátu Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Platnost analýzy vypršela nebo je analýza neplatná. Nahrajte soubor znovu.",
   "catalogSources.refusal.fileAnalysisBusy":

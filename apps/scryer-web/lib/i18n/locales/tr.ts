@@ -16764,15 +16764,19 @@ const tr: LocaleDictionary = {
     "Bu oynatma listesinde yalnızca canlı kanallar var. Film veya dizi yok.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Yükleme kesintiye uğradı veya zaman aşımına uğradı. Tekrar deneyin.",
-  "catalogSources.accounts.fileStored": "Liste şifreli saklanır. Onaylanmayan dosya bir saat sonra, eski sürüm değiştirildikten sonra, geçerli dosya ise hesap veya kaynak kaldırıldığında silinir.",
+  "catalogSources.accounts.fileStored":
+    "Liste şifreli saklanır. Onaylanmayan dosya bir saat sonra, eski sürüm değiştirildikten sonra, geçerli dosya ise hesap veya kaynak kaldırıldığında silinir.",
   "catalogSources.accounts.fileReplace": "Yeni sürüm yükle",
-  "catalogSources.accounts.fileDelta": "Eklenen başlıklar: {{added}} · Kaldırılanlar: {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Eklenen başlıklar: {{added}} · Kaldırılanlar: {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Dosyayı yeniden yükleyin.",
-  "catalogSources.refusal.filePendingLimit": "Bekleyen oynatma listesi sınırına ulaşıldı. Bir yüklemeyi onaylayın veya süresinin dolmasını bekleyin.",
+  "catalogSources.refusal.filePendingLimit":
+    "Bekleyen oynatma listesi sınırına ulaşıldı. Bir yüklemeyi onaylayın veya süresinin dolmasını bekleyin.",
   "catalogSources.refusal.fileSpaceLow": "Yeterli boş alan yok.",
   "catalogSources.refusal.fileUnknown": "Bilinmeyen dosya korundu.",
   "catalogSources.refusal.fileDiscardFailed": "Silinemedi. Yeniden denenecek.",
-  "catalogSources.refusal.fileNotConvertible": "Bu liste birden fazla hesap içeriyor veya Xtream biçimine uymuyor.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Bu liste birden fazla hesap içeriyor veya Xtream biçimine uymuyor.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Analizin süresi doldu veya analiz geçersiz. Dosyayı yeniden yükleyin.",
   "catalogSources.refusal.fileAnalysisBusy":

@@ -17026,15 +17026,21 @@ const ja: LocaleDictionary = {
     "このプレイリストにはライブチャンネルしかありません。映画やシリーズは含まれていません。",
   "catalogSources.refusal.fileUploadInterrupted":
     "アップロードが中断されたか、タイムアウトしました。もう一度お試しください。",
-  "catalogSources.accounts.fileStored": "リストは暗号化して保存します。未確認のファイルは1時間後、旧版は置き換え後、現在のファイルはアカウントまたはソースの削除時に削除します。",
+  "catalogSources.accounts.fileStored":
+    "リストは暗号化して保存します。未確認のファイルは1時間後、旧版は置き換え後、現在のファイルはアカウントまたはソースの削除時に削除します。",
   "catalogSources.accounts.fileReplace": "新版をアップロード",
-  "catalogSources.accounts.fileDelta": "追加タイトル数：{{added}} · 削除タイトル数：{{removed}}",
-  "catalogSources.refusal.fileUploadRequired": "ファイルを再度アップロードしてください。",
-  "catalogSources.refusal.filePendingLimit": "確認待ちのプレイリストが上限に達しました。アップロードを確定するか、期限が切れるまでお待ちください。",
+  "catalogSources.accounts.fileDelta":
+    "追加タイトル数：{{added}} · 削除タイトル数：{{removed}}",
+  "catalogSources.refusal.fileUploadRequired":
+    "ファイルを再度アップロードしてください。",
+  "catalogSources.refusal.filePendingLimit":
+    "確認待ちのプレイリストが上限に達しました。アップロードを確定するか、期限が切れるまでお待ちください。",
   "catalogSources.refusal.fileSpaceLow": "空き容量が不足しています。",
   "catalogSources.refusal.fileUnknown": "不明なファイルを保持しました。",
-  "catalogSources.refusal.fileDiscardFailed": "削除に失敗しました。再試行します。",
-  "catalogSources.refusal.fileNotConvertible": "複数のアカウントが混在しているか、プレイリストが Xtream 形式に従っていません。",
+  "catalogSources.refusal.fileDiscardFailed":
+    "削除に失敗しました。再試行します。",
+  "catalogSources.refusal.fileNotConvertible":
+    "複数のアカウントが混在しているか、プレイリストが Xtream 形式に従っていません。",
   "catalogSources.refusal.fileAnalysisInvalid":
     "解析結果の有効期限が切れているか、結果が無効です。ファイルを再度アップロードしてください。",
   "catalogSources.refusal.fileAnalysisBusy":

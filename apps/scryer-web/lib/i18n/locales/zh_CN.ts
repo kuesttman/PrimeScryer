@@ -15338,15 +15338,19 @@ const zh_CN: LocaleDictionary = {
   "catalogSources.refusal.fileNoMoviesOrSeries":
     "此播放列表仅包含直播频道，没有电影或剧集。",
   "catalogSources.refusal.fileUploadInterrupted": "上传已中断或超时，请重试。",
-  "catalogSources.accounts.fileStored": "播放列表会加密保存。未确认的文件将在一小时后删除，旧版本在替换后删除，当前文件在移除账号或来源时删除。",
+  "catalogSources.accounts.fileStored":
+    "播放列表会加密保存。未确认的文件将在一小时后删除，旧版本在替换后删除，当前文件在移除账号或来源时删除。",
   "catalogSources.accounts.fileReplace": "上传新版本",
-  "catalogSources.accounts.fileDelta": "新增片名：{{added}} · 移除片名：{{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "新增片名：{{added}} · 移除片名：{{removed}}",
   "catalogSources.refusal.fileUploadRequired": "请重新上传文件。",
-  "catalogSources.refusal.filePendingLimit": "待确认的播放列表已达上限。请确认一次上传或等待其过期。",
+  "catalogSources.refusal.filePendingLimit":
+    "待确认的播放列表已达上限。请确认一次上传或等待其过期。",
   "catalogSources.refusal.fileSpaceLow": "可用空间不足。",
   "catalogSources.refusal.fileUnknown": "已保留未知文件。",
   "catalogSources.refusal.fileDiscardFailed": "删除失败，稍后将重试。",
-  "catalogSources.refusal.fileNotConvertible": "此播放列表混用了多个账号或不符合 Xtream 格式。",
+  "catalogSources.refusal.fileNotConvertible":
+    "此播放列表混用了多个账号或不符合 Xtream 格式。",
   "catalogSources.refusal.fileAnalysisInvalid":
     "分析结果已过期或无效。请重新上传文件。",
   "catalogSources.refusal.fileAnalysisBusy": "请等待当前分析完成后再试。",

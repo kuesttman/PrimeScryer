@@ -17320,15 +17320,20 @@ const es: LocaleDictionary = {
     "Esta lista solo contiene canales en directo. No hay películas ni series.",
   "catalogSources.refusal.fileUploadInterrupted":
     "La subida se interrumpió o tardó demasiado. Inténtalo de nuevo.",
-  "catalogSources.accounts.fileStored": "La lista se guarda cifrada. Se elimina la carga sin confirmar tras una hora, la versión anterior al sustituirla y el archivo actual al eliminar la cuenta o la fuente.",
+  "catalogSources.accounts.fileStored":
+    "La lista se guarda cifrada. Se elimina la carga sin confirmar tras una hora, la versión anterior al sustituirla y el archivo actual al eliminar la cuenta o la fuente.",
   "catalogSources.accounts.fileReplace": "Subir nueva versión",
-  "catalogSources.accounts.fileDelta": "Títulos añadidos: {{added}} · Eliminados: {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Títulos añadidos: {{added}} · Eliminados: {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Vuelve a subir el archivo.",
-  "catalogSources.refusal.filePendingLimit": "Se alcanzó el límite de listas pendientes. Confirma una carga o espera a que caduque.",
+  "catalogSources.refusal.filePendingLimit":
+    "Se alcanzó el límite de listas pendientes. Confirma una carga o espera a que caduque.",
   "catalogSources.refusal.fileSpaceLow": "No hay suficiente espacio libre.",
   "catalogSources.refusal.fileUnknown": "Se conservó un archivo desconocido.",
-  "catalogSources.refusal.fileDiscardFailed": "No se pudo eliminar. Se volverá a intentar.",
-  "catalogSources.refusal.fileNotConvertible": "Esta lista mezcla cuentas o no sigue el formato de Xtream.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "No se pudo eliminar. Se volverá a intentar.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Esta lista mezcla cuentas o no sigue el formato de Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "El análisis ha caducado o no es válido. Vuelve a subir el archivo.",
   "catalogSources.refusal.fileAnalysisBusy":

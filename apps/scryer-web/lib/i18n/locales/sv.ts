@@ -17074,15 +17074,20 @@ const sv: LocaleDictionary = {
     "Den här spellistan innehåller bara direktsända kanaler. Den saknar filmer och serier.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Uppladdningen avbröts eller tog för lång tid. Försök igen.",
-  "catalogSources.accounts.fileStored": "Listan lagras krypterad. Obekräftade uppladdningar raderas efter en timme, gamla versioner efter byte och den aktuella filen när kontot eller källan tas bort.",
+  "catalogSources.accounts.fileStored":
+    "Listan lagras krypterad. Obekräftade uppladdningar raderas efter en timme, gamla versioner efter byte och den aktuella filen när kontot eller källan tas bort.",
   "catalogSources.accounts.fileReplace": "Ladda upp ny version",
-  "catalogSources.accounts.fileDelta": "Tillagda titlar: {{added}} · Borttagna: {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Tillagda titlar: {{added}} · Borttagna: {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Ladda upp filen igen.",
-  "catalogSources.refusal.filePendingLimit": "Gränsen för väntande spellistor har nåtts. Bekräfta en uppladdning eller vänta tills den löper ut.",
+  "catalogSources.refusal.filePendingLimit":
+    "Gränsen för väntande spellistor har nåtts. Bekräfta en uppladdning eller vänta tills den löper ut.",
   "catalogSources.refusal.fileSpaceLow": "För lite ledigt utrymme.",
   "catalogSources.refusal.fileUnknown": "Okänd fil har sparats.",
-  "catalogSources.refusal.fileDiscardFailed": "Raderingen misslyckades. Vi försöker igen.",
-  "catalogSources.refusal.fileNotConvertible": "Listan blandar flera konton eller följer inte Xtream-formatet.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Raderingen misslyckades. Vi försöker igen.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Listan blandar flera konton eller följer inte Xtream-formatet.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Analysen har löpt ut eller är ogiltig. Ladda upp filen igen.",
   "catalogSources.refusal.fileAnalysisBusy":

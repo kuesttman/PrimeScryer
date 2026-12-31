@@ -17357,15 +17357,20 @@ const ro: LocaleDictionary = {
     "Această listă conține doar canale în direct. Nu conține filme sau seriale.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Încărcarea a fost întreruptă sau a durat prea mult. Încearcă din nou.",
-  "catalogSources.accounts.fileStored": "Lista este stocată criptat. Încărcările neconfirmate sunt șterse după o oră, versiunile vechi după înlocuire, iar fișierul actual la eliminarea contului sau a sursei.",
+  "catalogSources.accounts.fileStored":
+    "Lista este stocată criptat. Încărcările neconfirmate sunt șterse după o oră, versiunile vechi după înlocuire, iar fișierul actual la eliminarea contului sau a sursei.",
   "catalogSources.accounts.fileReplace": "Încarcă o versiune nouă",
-  "catalogSources.accounts.fileDelta": "Titluri adăugate: {{added}} · Eliminate: {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Titluri adăugate: {{added}} · Eliminate: {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Încarcă din nou fișierul.",
-  "catalogSources.refusal.filePendingLimit": "S-a atins limita listelor de redare în așteptare. Confirmă o încărcare sau așteaptă să expire.",
+  "catalogSources.refusal.filePendingLimit":
+    "S-a atins limita listelor de redare în așteptare. Confirmă o încărcare sau așteaptă să expire.",
   "catalogSources.refusal.fileSpaceLow": "Spațiu liber insuficient.",
   "catalogSources.refusal.fileUnknown": "Fișier necunoscut păstrat.",
-  "catalogSources.refusal.fileDiscardFailed": "Ștergerea a eșuat. Vom încerca din nou.",
-  "catalogSources.refusal.fileNotConvertible": "Această listă combină mai multe conturi sau nu respectă formatul Xtream.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Ștergerea a eșuat. Vom încerca din nou.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Această listă combină mai multe conturi sau nu respectă formatul Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Analiza a expirat sau nu este validă. Încarcă din nou fișierul.",
   "catalogSources.refusal.fileAnalysisBusy":

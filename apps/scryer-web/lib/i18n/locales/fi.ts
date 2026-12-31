@@ -16981,15 +16981,20 @@ const fi: LocaleDictionary = {
     "Tässä soittolistassa on vain suoria kanavia. Siinä ei ole elokuvia eikä sarjoja.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Lähetys keskeytyi tai aikakatkaistiin. Yritä uudelleen.",
-  "catalogSources.accounts.fileStored": "Lista tallennetaan salattuna. Vahvistamaton tiedosto poistetaan tunnin kuluttua, vanha versio korvaamisen jälkeen ja nykyinen tiedosto tilin tai lähteen poiston yhteydessä.",
+  "catalogSources.accounts.fileStored":
+    "Lista tallennetaan salattuna. Vahvistamaton tiedosto poistetaan tunnin kuluttua, vanha versio korvaamisen jälkeen ja nykyinen tiedosto tilin tai lähteen poiston yhteydessä.",
   "catalogSources.accounts.fileReplace": "Lähetä uusi versio",
-  "catalogSources.accounts.fileDelta": "Lisätyt nimekkeet: {{added}} · Poistetut: {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Lisätyt nimekkeet: {{added}} · Poistetut: {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Lähetä tiedosto uudelleen.",
-  "catalogSources.refusal.filePendingLimit": "Odottavien soittolistojen enimmäismäärä on saavutettu. Vahvista lataus tai odota sen vanhenemista.",
+  "catalogSources.refusal.filePendingLimit":
+    "Odottavien soittolistojen enimmäismäärä on saavutettu. Vahvista lataus tai odota sen vanhenemista.",
   "catalogSources.refusal.fileSpaceLow": "Vapaa tila ei riitä.",
   "catalogSources.refusal.fileUnknown": "Tuntematon tiedosto säilytettiin.",
-  "catalogSources.refusal.fileDiscardFailed": "Poisto epäonnistui. Yritämme uudelleen.",
-  "catalogSources.refusal.fileNotConvertible": "Listalla on useita tilejä tai se ei noudata Xtream-muotoa.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Poisto epäonnistui. Yritämme uudelleen.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Listalla on useita tilejä tai se ei noudata Xtream-muotoa.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Analyysi on vanhentunut tai virheellinen. Lähetä tiedosto uudelleen.",
   "catalogSources.refusal.fileAnalysisBusy":

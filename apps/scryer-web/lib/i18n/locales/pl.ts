@@ -17164,15 +17164,20 @@ const pl: LocaleDictionary = {
     "Ta lista zawiera tylko kanały na żywo. Nie ma na niej filmów ani seriali.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Przesyłanie zostało przerwane lub trwało zbyt długo. Spróbuj ponownie.",
-  "catalogSources.accounts.fileStored": "Lista jest przechowywana w postaci zaszyfrowanej. Niepotwierdzony plik jest usuwany po godzinie, stara wersja po zastąpieniu, a bieżący plik po usunięciu konta lub źródła.",
+  "catalogSources.accounts.fileStored":
+    "Lista jest przechowywana w postaci zaszyfrowanej. Niepotwierdzony plik jest usuwany po godzinie, stara wersja po zastąpieniu, a bieżący plik po usunięciu konta lub źródła.",
   "catalogSources.accounts.fileReplace": "Prześlij nową wersję",
-  "catalogSources.accounts.fileDelta": "Dodane tytuły: {{added}} · Usunięte: {{removed}}",
+  "catalogSources.accounts.fileDelta":
+    "Dodane tytuły: {{added}} · Usunięte: {{removed}}",
   "catalogSources.refusal.fileUploadRequired": "Prześlij plik ponownie.",
-  "catalogSources.refusal.filePendingLimit": "Osiągnięto limit oczekujących list odtwarzania. Potwierdź przesłanie pliku lub poczekaj, aż upłynie termin potwierdzenia.",
+  "catalogSources.refusal.filePendingLimit":
+    "Osiągnięto limit oczekujących list odtwarzania. Potwierdź przesłanie pliku lub poczekaj, aż upłynie termin potwierdzenia.",
   "catalogSources.refusal.fileSpaceLow": "Za mało wolnego miejsca.",
   "catalogSources.refusal.fileUnknown": "Zachowano nieznany plik.",
-  "catalogSources.refusal.fileDiscardFailed": "Usuwanie nie powiodło się. Spróbujemy ponownie.",
-  "catalogSources.refusal.fileNotConvertible": "Ta lista łączy kilka kont lub jest niezgodna z formatem Xtream.",
+  "catalogSources.refusal.fileDiscardFailed":
+    "Usuwanie nie powiodło się. Spróbujemy ponownie.",
+  "catalogSources.refusal.fileNotConvertible":
+    "Ta lista łączy kilka kont lub jest niezgodna z formatem Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Wynik analizy wygasł lub jest nieprawidłowy. Prześlij plik ponownie.",
   "catalogSources.refusal.fileAnalysisBusy":
