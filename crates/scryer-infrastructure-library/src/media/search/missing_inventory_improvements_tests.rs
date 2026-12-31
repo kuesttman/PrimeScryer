@@ -194,7 +194,7 @@ async fn assert_equivalent(db: &StoreDatastore) {
 // alternative. Neither a CAM nor a lower copy can replace the tagged movie.
 const LEGACY_FIXTURE: &str = "
     UPDATE media_files SET scan_status = 'scanned', video_height = 720, container_format = 'avi',
-                           grabbed_release_title = NULL;
+                           video_codec = 'h264', grabbed_release_title = NULL;
     UPDATE media_files SET container_format = 'matroska,webm' WHERE id = 'medium';
     UPDATE media_files SET container_format = 'mp4' WHERE id = 'cam';
     UPDATE media_files SET container_format = 'mov', video_height = 480 WHERE id = 'stale-cam';
@@ -249,7 +249,13 @@ const LEGACY_CASES: &[(&str, bool, &[&str])] = &[
         &[],
     ),
     (
-        "UPDATE media_files SET container_format = 'iso' WHERE id = 'pack';
+        "UPDATE media_files SET video_codec = NULL WHERE id IN ('medium', 'stale-cam');",
+        true,
+        &["e1", "e2"],
+    ),
+    (
+        "UPDATE media_files SET video_codec = 'h264' WHERE id IN ('medium', 'stale-cam');
+         UPDATE media_files SET container_format = 'iso' WHERE id = 'pack';
          UPDATE media_files SET container_format = 'avi' WHERE id = 'medium';",
         false,
         &[],

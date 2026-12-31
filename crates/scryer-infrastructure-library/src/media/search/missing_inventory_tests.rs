@@ -62,8 +62,20 @@ const LEGACY_TAGS: &str = "
     FROM media_files;
     ANALYZE ps_file_tag_assignments;";
 
+// Few files keep a tag this page reads; the rest carry one it must not walk.
+const FEW_TAGS: &str = "
+    INSERT INTO ps_file_tag_definitions (id, code, name, color, symbol, created_by)
+    VALUES ('plan-other', 'PLAN_OTHER', 'Other', 'gray', 'tag', 'operator');
+    UPDATE ps_file_tag_assignments SET tag_id = 'plan-other'
+    WHERE file_id NOT LIKE 'file-season-series-80%';
+    ANALYZE ps_file_tag_assignments;";
+
 // One legacy tag is sparse. Without a reason filter all 32,000 tags qualify.
-async fn improvement_plans(db: &StoreDatastore, explain: &str) -> [Vec<SqlRow>; 2] {
+async fn improvement_plans(
+    db: &StoreDatastore,
+    explain: &str,
+    many_tags: bool,
+) -> [Vec<SqlRow>; 2] {
     use scryer_application::missing_inventory::{ImprovementQuery, ImprovementReason};
 
     let mut query = ImprovementQuery {
@@ -90,7 +102,7 @@ async fn improvement_plans(db: &StoreDatastore, explain: &str) -> [Vec<SqlRow>; 
         tie_key: "Series 4000".into(),
         year: None,
     });
-    let (sql, args) = improvements::statement(db, &query, Some(&page), true, true);
+    let (sql, args) = improvements::statement(db, &query, Some(&page), true, many_tags);
     let dense = SqlRuntime::fetch_all(db.read_exec(), &format!("{explain} {sql}"), &args)
         .await
         .unwrap();
@@ -347,7 +359,13 @@ async fn missing_inventory_sqlite_query_plans() {
         .execute(services.pool())
         .await
         .unwrap();
-    let [sparse, dense] = improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN").await;
+    let [sparse, dense] =
+        improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN", true).await;
+    sqlx::raw_sql(FEW_TAGS)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    let [_, few] = improvement_plans(&services.datastore(), "EXPLAIN QUERY PLAN", false).await;
     let legacy = details(&sparse);
     for index in [
         "ps_idx_file_tag_assignments_tag_file",
@@ -366,7 +384,7 @@ async fn missing_inventory_sqlite_query_plans() {
             && line.contains("idx_titles_library_catalog_order_asc")),
         "{dense:?}"
     );
-    for plan in [legacy, dense] {
+    for plan in [legacy, dense, details(&few)] {
         assert!(
             !plan.iter().any(|line| {
                 line.starts_with("SCAN ")
@@ -568,7 +586,15 @@ async fn missing_inventory_postgres_query_plans() {
     let editorial = editorial_plans(&datastore, "EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF)").await;
     let review_move = review_move_plan(&datastore, "EXPLAIN (FORMAT JSON)").await;
     sqlx::raw_sql(LEGACY_TAGS).execute(&pool).await.unwrap();
-    let [legacy, dense] = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)").await;
+    let [legacy, dense] = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", true).await;
+    // Vacuumed tables, as in production, make a full index-only scan cheaper.
+    sqlx::query("VACUUM (ANALYZE) media_files, file_episode_map, ps_file_tag_assignments")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let vacuumed = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", true).await;
+    sqlx::raw_sql(FEW_TAGS).execute(&pool).await.unwrap();
+    let few = improvement_plans(&datastore, "EXPLAIN (FORMAT JSON)", false).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"
@@ -585,7 +611,12 @@ async fn missing_inventory_postgres_query_plans() {
             .any(|node| { node["Index Name"] == "ps_idx_file_tag_assignments_tag_file" }),
         "{legacy}"
     );
-    for plan in [&legacy, &dense] {
+    let others: Vec<_> = vacuumed
+        .iter()
+        .chain(&few)
+        .map(|rows| postgres_plan(rows))
+        .collect();
+    for plan in [&legacy, &dense].into_iter().chain(&others) {
         assert_no_catalog_scan(plan);
         for node in postgres_nodes(plan) {
             assert!(

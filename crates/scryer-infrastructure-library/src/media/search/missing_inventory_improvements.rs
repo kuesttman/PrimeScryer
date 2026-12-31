@@ -108,10 +108,11 @@ fn legacy_match(datastore: &StoreDatastore, inventory: &InventorySql) -> String 
                    ',' || CASE {name} {aliases} ELSE {name} END || ',') > 0"
     );
     // Without the old copy's height we cannot establish an upgrade. Keep the reason.
+    // An unreadable import has a container and height taken from its name, but no codec.
     let alternative = format!(
         "better.id <> mf.id AND better.title_id = t.id AND {live}
          AND (better.scan_status = 'scanned' OR better.analysis_revision > 0)
-         AND {name} NOT IN ({ignored})
+         AND better.video_codec IS NOT NULL AND {name} NOT IN ({ignored})
          AND mf.video_height > 0 AND better.video_height >= mf.video_height AND {allowed}"
     );
     format!(
