@@ -483,6 +483,8 @@ export const LOGS_SECTION_PATH: Record<LogsSection, string> = {
 export const SYSTEM_SECTION_PATH: Record<SystemSection, string> = {
   overview: "overview",
   jobs: "jobs",
+  operations: "operations",
+  operationResults: "operations/results",
   recycleBin: "recycle-bin",
 };
 
@@ -1295,6 +1297,22 @@ export function resolveAppRoute(
   }
 
   if (root === "system") {
+    if (
+      normalizedSegments[1] === "operations" &&
+      (rawSegments.length === 2 ||
+        (rawSegments.length === 3 && normalizedSegments[2] === "results"))
+    ) {
+      const systemSection =
+        rawSegments.length === 2 ? "operations" : "operationResults";
+      return canonicalOrRedirect(
+        currentPath,
+        parsedRoute(`/system/${SYSTEM_SECTION_PATH[systemSection]}`, "system", {
+          systemSection,
+        }),
+        search,
+        hash,
+      );
+    }
     const section = normalizedSegments[1] ?? "overview";
     if (rawSegments.length > 2) {
       return { kind: "not-found" };

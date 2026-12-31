@@ -808,3 +808,21 @@ test("a run that failed the output check says which check from its facts", () =>
     general,
   );
 });
+
+test("external control refusals and lost reports translate by code", () => {
+  const error = {
+    graphQLErrors: [
+      {
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "EXTERNAL_WORK_STOPPING",
+        },
+      },
+    ],
+  };
+  assert.equal(jobRunRefusalKey(error), "operations.refusal.stopping");
+  assert.equal(
+    jobRunOutcomeKey("EXTERNAL_WORK_ORPHANED"),
+    "operations.refusal.orphaned",
+  );
+});

@@ -95,6 +95,8 @@ test("canonical route families resolve to typed application state", () => {
     "/settings/scripts",
     "/system",
     "/system/jobs",
+    "/system/operations",
+    "/system/operations/results",
     "/system/recycle-bin",
     "/system/users",
     "/system/security",
