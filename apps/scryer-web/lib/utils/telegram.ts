@@ -151,6 +151,15 @@ export type Channel = {
   present: boolean;
   enabled: boolean;
   libraryId: string | null;
+  missing: number;
+  history: {
+    reading: boolean;
+    filesRead: number;
+    exhausted: boolean;
+    pendingHigh: number;
+    stopReason: string | null;
+    lastReadAt: string | null;
+  };
   reasons: { code: string; count: number; total: number | null }[];
 };
 
@@ -264,3 +273,65 @@ export function destinationChoices(
     (lib) => lib.id === saved || isVisible(lib.facet),
   );
 }
+
+export function historyState(
+  { history, enabled, present }: Channel,
+  connected: boolean,
+): {
+  key: string;
+  tone: "warning" | "positive" | "info" | "neutral";
+  reason?: string;
+} {
+  if (history.reading && connected && enabled && present)
+    return { key: "telegram.reading", tone: "info" };
+  if (!history.lastReadAt && (!enabled || !history.stopReason))
+    return { key: "telegram.unread", tone: "neutral" };
+  const reason = !connected
+    ? "telegram.disconnected"
+    : !present
+      ? "telegram.refusal.channelAbsent"
+      : !enabled
+        ? "telegram.refusal.channelDisabled"
+        : history.stopReason
+          ? errorKey(history.stopReason)
+          : undefined;
+  if (reason) return { key: "telegram.stopped", tone: "warning", reason };
+  if (history.pendingHigh || !history.exhausted)
+    return { key: "telegram.partial", tone: "info" };
+  return { key: "telegram.current", tone: "positive" };
+}
+
+export type ChannelOption = Pick<Channel, "id" | "name">;
+export type FileCounts = Record<
+  | "missing"
+  | "better"
+  | "owned"
+  | "unknown"
+  | "ambiguous"
+  | "incomplete"
+  | "deleted",
+  number
+>;
+export type Situation = Uppercase<keyof FileCounts>;
+export type FileFilters = {
+  channelId?: string;
+  kind?: string;
+  situation?: Situation;
+  search?: string;
+};
+export type TelegramFile = {
+  channelId: string;
+  channelName: string;
+  messageId: number;
+  name: string;
+  title: string | null;
+  matchedTitle: string | null;
+  year: number | null;
+  season: number | null;
+  episode: number | null;
+  kind: string;
+  totalSize: number;
+  parts: number;
+  resolution: string | null;
+  situation: Situation;
+};

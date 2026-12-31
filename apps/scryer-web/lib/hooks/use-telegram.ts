@@ -1,5 +1,11 @@
 import { Client, fetchExchange } from "@urql/core";
-import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { getGraphqlLanguage, scryerFetch } from "@/lib/graphql/urql-client";
 import { getRuntimeGraphqlUrl } from "@/lib/runtime-config";
 import { getAuthToken } from "@/lib/hooks/use-auth";
@@ -9,6 +15,10 @@ import {
   errorKey,
   shouldPoll,
   type Channel,
+  type ChannelOption,
+  type FileCounts,
+  type FileFilters,
+  type TelegramFile,
   type Counts,
   type Cursor,
   type Filters,
@@ -57,7 +67,9 @@ export function useTelegram(canManageSystemSettings: boolean) {
     () => typeof document !== "undefined" && !document.hidden,
   );
   const [status, setStatus] = useState<TelegramStatus>();
-  const [tab, setTab] = useState("connection");
+  const [tab, setTab] = useState(
+    canManageSystemSettings ? "connection" : "channels",
+  );
   const [pending, setPending] = useState<"inventory" | "status" | null>(null);
   const busy = pending !== null;
   const changingStatus = pending === "status";
@@ -79,7 +91,8 @@ export function useTelegram(canManageSystemSettings: boolean) {
     ) {
       setTab("channels");
       setActionError(undefined);
-    } else if (!result.telegramConnection.connected) setTab("connection");
+    } else if (canManageSystemSettings && !result.telegramConnection.connected)
+      setTab("connection");
     setStatus(result);
     setReadError(undefined);
   });
@@ -97,6 +110,7 @@ export function useTelegram(canManageSystemSettings: boolean) {
     let stale = false;
     let timer: ReturnType<typeof setTimeout>;
     async function update() {
+      if (document.hidden) return;
       try {
         const result = await read<TelegramStatus>(client, api.statusQuery, {
           canManageSystemSettings,
@@ -169,7 +183,13 @@ export function useTelegram(canManageSystemSettings: boolean) {
 
 // The key identifies what is displayed. A new loader refreshes the same
 // selection without unmounting controls, even if the read needs a retry.
-function useRead<T>(visible: boolean, key: string, load: () => Promise<T>) {
+function useRead<T>(
+  visible: boolean,
+  key: string,
+  load: () => Promise<T>,
+  refreshOnShow = false,
+) {
+  const wasVisible = useRef(visible);
   const [result, setResult] = useState<{
     key: string;
     load?: () => Promise<T>;
@@ -179,7 +199,14 @@ function useRead<T>(visible: boolean, key: string, load: () => Promise<T>) {
 
   const data = result?.key === key ? result.data : undefined;
   useEffect(() => {
-    if (!visible || (result?.key === key && result.load === load)) return;
+    const restored = refreshOnShow && !wasVisible.current;
+    wasVisible.current = visible;
+    if (
+      !visible ||
+      document.hidden ||
+      (!restored && result?.key === key && result.load === load)
+    )
+      return;
     let stale = false;
     void load().then(
       (data) => {
@@ -198,11 +225,19 @@ function useRead<T>(visible: boolean, key: string, load: () => Promise<T>) {
     return () => {
       stale = true;
     };
-  }, [visible, key, load, result, data]);
+  }, [visible, key, load, result, data, refreshOnShow]);
   return {
     data,
     error: result?.key === key ? result.error : undefined,
-    retry: () => setResult({ key, data }),
+    // A late mutation or a repeated click must not invalidate a different
+    // page or restart the load already in flight.
+    retry: useCallback(() => {
+      setResult((current) =>
+        current?.key === key && current.load === load
+          ? { key, data: current.data }
+          : current,
+      );
+    }, [key, load]),
   };
 }
 
@@ -258,7 +293,21 @@ export function useInventory(
     // filter makes the previous rows irrelevant.
     JSON.stringify(filters),
     loadPage,
+    true,
   );
+  const refreshPage = page.retry;
+  useEffect(() => {
+    if (
+      !visible ||
+      page.error ||
+      !page.data?.page.rows.some((row) => row.history?.reading)
+    )
+      return;
+    const timer = setTimeout(() => {
+      if (!document.hidden) refreshPage();
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [visible, page.data, page.error, refreshPage]);
   const loadLibraries = useCallback(async () => {
     const result = await read<{ libraries: Library[] }>(
       client,
@@ -273,6 +322,7 @@ export function useInventory(
   );
   const failure = [totals, page, libraries].find((r) => r.error);
   return {
+    refreshPage,
     counts: snapshot?.counts,
     page: page.data?.page,
     pageNumber: page.data?.pageNumber,
@@ -282,4 +332,68 @@ export function useInventory(
     libraries: libraries.data,
     failure,
   };
+}
+
+export const FILE_PAGE_SIZE = 50;
+export const CHANNEL_OPTION_PAGE_SIZE = 20;
+
+export function useTelegramFiles(
+  client: Client,
+  visible: boolean,
+  { channelId, kind, situation, search }: FileFilters,
+  offset: number,
+) {
+  const loadCounts = useCallback(async () => {
+    const result = await read<{ telegramFileCounts: FileCounts }>(
+      client,
+      api.fileCountsQuery,
+      { channelId, kind, search },
+    );
+    return result.telegramFileCounts;
+  }, [client, channelId, kind, search]);
+  const counts = useRead(
+    visible,
+    JSON.stringify([channelId, kind, search]),
+    loadCounts,
+    true,
+  );
+  const loadRows = useCallback(async () => {
+    const result = await read<{ telegramFiles: TelegramFile[] }>(
+      client,
+      api.filesQuery,
+      {
+        channelId,
+        kind,
+        situation,
+        search,
+        offset,
+        limit: FILE_PAGE_SIZE,
+      },
+    );
+    return result.telegramFiles;
+  }, [client, channelId, kind, situation, search, offset]);
+  const rows = useRead(
+    visible,
+    JSON.stringify([channelId, kind, search, situation, offset]),
+    loadRows,
+    true,
+  );
+  return { counts, rows };
+}
+
+export function useChannelOptions(
+  client: Client,
+  visible: boolean,
+  search: string | undefined,
+  offset: number,
+) {
+  const load = useCallback(async () => {
+    const result = await read<{ telegramChannels: ChannelOption[] }>(
+      client,
+      api.channelOptionsQuery,
+      { search, offset, limit: CHANNEL_OPTION_PAGE_SIZE + 1 },
+    );
+    return result.telegramChannels;
+  }, [client, search, offset]);
+  return useRead(visible, JSON.stringify([search, offset]), load);
 }

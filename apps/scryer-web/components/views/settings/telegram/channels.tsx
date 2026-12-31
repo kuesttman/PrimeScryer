@@ -28,6 +28,7 @@ import * as api from "@/lib/graphql/telegram";
 import { useInventory, type RunAction } from "@/lib/hooks/use-telegram";
 import {
   destinationChoices,
+  historyState,
   levels,
   canSuggest,
   selectedSuggestions,
@@ -117,13 +118,16 @@ function Destination({
 
 function Evidence({
   channel,
+  connected,
   format,
 }: {
   channel: Channel;
+  connected: boolean;
   format: Props["format"];
 }) {
   const t = useTranslate();
   const chip = "max-w-full whitespace-normal";
+  const state = historyState(channel, connected);
   return (
     <div className="min-w-0 flex-1 basis-64 space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -156,6 +160,9 @@ function Evidence({
               : levelKeys[channel.level],
           )}
         </Badge>
+        <Badge className={chip} tone={state.tone}>
+          {t(state.key)}
+        </Badge>
         {!channel.present && (
           <Badge tone="warning" className={chip}>
             {t("telegram.absent")}
@@ -167,6 +174,19 @@ function Evidence({
           </Badge>
         )}
       </div>
+      <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular-nums">
+        <span>
+          {t("telegram.filesRead")} · {format(channel.history.filesRead)}
+        </span>
+        <span>
+          {t("telegram.libraryMissing")} · {format(channel.missing)}
+        </span>
+      </div>
+      {state.reason && (
+        <p className="text-xs text-[var(--scry-warning-text)]">
+          {t(state.reason)}
+        </p>
+      )}
       <div className="flex flex-wrap gap-1">
         {channel.reasons.map(({ code, count, total }) => {
           const key = Object.hasOwn(TELEGRAM_REASON_KEYS, code)
@@ -233,16 +253,23 @@ export function TelegramChannels({
     setHistory(next);
   };
   const cursor = history.at(-1) ?? null;
-  const { counts, page, pageNumber, libraries, failure, refreshing } =
-    useInventory(
-      client,
-      visible,
-      discovery,
-      version,
-      filters,
-      cursor,
-      history.length + 1,
-    );
+  const {
+    counts,
+    page,
+    pageNumber,
+    libraries,
+    failure,
+    refreshing,
+    refreshPage,
+  } = useInventory(
+    client,
+    visible,
+    discovery,
+    version,
+    filters,
+    cursor,
+    history.length + 1,
+  );
   useLayoutEffect(() => {
     if (!navigating.current || !page || refreshing) return;
     const button = navigating.current;
@@ -461,7 +488,34 @@ export function TelegramChannels({
                   }
                 />
               )}
-              <Evidence channel={channel} format={format} />
+              <Evidence
+                channel={channel}
+                format={format}
+                connected={connected}
+              />
+              {connected && channel.enabled && channel.present && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-auto max-w-full whitespace-normal aria-disabled:opacity-50"
+                  aria-label={t("telegram.readNow") + " · " + channel.name}
+                  aria-disabled={
+                    blocked || refreshDisabled || channel.history.reading
+                  }
+                  onClick={() => {
+                    if (
+                      !blocked &&
+                      !refreshDisabled &&
+                      !channel.history.reading
+                    )
+                      void run(api.historyMutation, {
+                        channelId: channel.id,
+                      }).then(refreshPage);
+                  }}
+                >
+                  {t("telegram.readNow")}
+                </Button>
+              )}
               <Destination
                 channel={channel}
                 libraries={libraryMap}

@@ -9,6 +9,7 @@ import {
   TELEGRAM_REFUSAL_KEYS,
   TELEGRAM_REASON_KEYS,
   errorKey,
+  historyState,
   focusTarget,
   restoreTelegramFocus,
   discoveryProgress,
@@ -52,7 +53,7 @@ test("the settings page has a translated channels tab", () => {
 });
 
 test("Telegram GraphQL documents validate and send secrets as variables", () => {
-  assert.equal(Object.keys(operations).length, 15);
+  assert.equal(Object.keys(operations).length, 19);
   for (const [name, source] of Object.entries(operations)) {
     const doc = parse(source);
     assert.deepEqual(
@@ -206,7 +207,53 @@ const row: Channel = {
   inexact: false,
   libraryId: null,
   reasons: [],
+  missing: 0,
+  history: {
+    reading: false,
+    filesRead: 0,
+    exhausted: false,
+    pendingHigh: 0,
+    stopReason: null,
+    lastReadAt: null,
+  },
 };
+
+test("channel history distinguishes a gap, an active retry, and stopped monitoring", () => {
+  assert.equal(historyState(row, true).key, "telegram.unread");
+  const enabled = { ...row, enabled: true };
+  const history = {
+    ...row.history,
+    lastReadAt: "2026-03-01T00:00:00Z",
+    exhausted: true,
+  };
+  assert.equal(
+    historyState({ ...enabled, history }, true).key,
+    "telegram.current",
+  );
+  assert.equal(
+    historyState({ ...enabled, history: { ...history, pendingHigh: 42 } }, true)
+      .key,
+    "telegram.partial",
+  );
+  assert.equal(
+    historyState({ ...row, history }, true).reason,
+    "telegram.refusal.channelDisabled",
+  );
+  const stopped = { ...history, stopReason: "TELEGRAM_FLOOD_WAIT" };
+  assert.equal(
+    historyState({ ...enabled, history: stopped }, true).reason,
+    "telegram.refusal.floodWait",
+  );
+  assert.equal(
+    historyState({ ...enabled, history: { ...stopped, reading: true } }, true)
+      .key,
+    "telegram.reading",
+  );
+  assert.equal(
+    historyState({ ...enabled, history }, false).reason,
+    "telegram.disconnected",
+  );
+});
 test("batch activation is limited to checked, eligible suggestions on this page", () => {
   const rows = [
     row,
