@@ -9842,6 +9842,8 @@ const ro: LocaleDictionary = {
   "scoring.refreshFailed":
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
+  "mediaFile.manualPrimary": "Principal (manual)",
+  "mediaFile.clearManualPrimary": "Revino la selecția automată",
   "mediaFile.additional": "Suplimentar",
   "fileTags.title": "Etichete de fișier",
   "fileTags.allTags": "Toate etichetele",
@@ -10259,8 +10261,8 @@ const ro: LocaleDictionary = {
     "{{name}} a fost adăugat în catalog. Căutarea automată a fost pusă în coadă.",
   "status.requestSubmitted": "Cererea pentru {{name}} a fost trimisă.",
   "status.queueSuccess": "{{name}} a fost pus în coadă",
-  "status.primaryMovieFileUpdated":
-    "Fișierul principal al filmului a fost actualizat",
+  "status.primaryFileUpdated":
+    "Preferința pentru fișierul principal a fost actualizată",
   "status.blocklistEntryCleared": "Lansarea blocată a fost eliminată",
   "status.episodeFilesDeleteQueued":
     "Ștergere pusă în coadă pentru fișiere de episoade: {{count}}",
@@ -11318,6 +11320,7 @@ const ro: LocaleDictionary = {
   "history.fileDeleted": "Șters",
   "history.fileRestored": "Restaurat",
   "history.markedBad": "Marcat ca defect",
+  "history.primaryFileChanged": "Fișier principal schimbat",
   "history.fileRenamed": "Redenumit",
   "history.titleMoved": "Mutat",
   "history.rematched": "Repotrivit",

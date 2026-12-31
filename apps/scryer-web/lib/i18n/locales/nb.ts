@@ -9679,6 +9679,8 @@ const nb: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kunne ikke oppdatere poengsummer. Sjekk utvalget og tillatelsene dine.",
   "mediaFile.primary": "Primær",
+  "mediaFile.manualPrimary": "Primær (manuelt valgt)",
+  "mediaFile.clearManualPrimary": "Tilbake til automatisk valg",
   "mediaFile.additional": "Tillegg",
   "fileTags.title": "Filmerker",
   "fileTags.allTags": "Alle merker",
@@ -10084,7 +10086,7 @@ const nb: LocaleDictionary = {
     "{{name}} er lagt til i katalogen. Automatisk søk er lagt i kø.",
   "status.requestSubmitted": "Forespørsel sendt for {{name}}.",
   "status.queueSuccess": "{{name}} lagt i kø",
-  "status.primaryMovieFileUpdated": "Primær filmfil oppdatert",
+  "status.primaryFileUpdated": "Valget av primærfil er oppdatert",
   "status.blocklistEntryCleared": "Blokkert utgivelse fjernet",
   "status.episodeFilesDeleteQueued":
     "Sletting av {{count}} episodefiler lagt i kø",
@@ -11132,6 +11134,7 @@ const nb: LocaleDictionary = {
   "history.fileDeleted": "Slettet",
   "history.fileRestored": "Gjenopprettet",
   "history.markedBad": "Merket som dårlig",
+  "history.primaryFileChanged": "Primærfil endret",
   "history.fileRenamed": "Nytt navn",
   "history.titleMoved": "Flyttet",
   "history.rematched": "Koblet på nytt",

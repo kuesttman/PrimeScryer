@@ -9633,6 +9633,8 @@ const fi: LocaleDictionary = {
   "scoring.refreshFailed":
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
+  "mediaFile.manualPrimary": "Ensisijainen (käsin valittu)",
+  "mediaFile.clearManualPrimary": "Palaa automaattiseen valintaan",
   "mediaFile.additional": "Lisätiedosto",
   "fileTags.title": "Tiedostotunnisteet",
   "fileTags.allTags": "Kaikki tunnisteet",
@@ -10042,7 +10044,7 @@ const fi: LocaleDictionary = {
     "Lisätty luetteloon: {{name}}. Automaattinen haku lisätty jonoon.",
   "status.requestSubmitted": "Pyyntö lähetetty: {{name}}.",
   "status.queueSuccess": "Lisätty jonoon: {{name}}",
-  "status.primaryMovieFileUpdated": "Elokuvan ensisijainen tiedosto päivitetty",
+  "status.primaryFileUpdated": "Ensisijaisen tiedoston valinta päivitettiin",
   "status.blocklistEntryCleared": "Estetty julkaisu poistettu",
   "status.episodeFilesDeleteQueued":
     "Jaksotiedostojen poisto lisätty jonoon ({{count}} kpl)",
@@ -11068,6 +11070,7 @@ const fi: LocaleDictionary = {
   "history.fileDeleted": "Poistettu",
   "history.fileRestored": "Palautettu",
   "history.markedBad": "Merkitty huonoksi",
+  "history.primaryFileChanged": "Ensisijainen tiedosto vaihdettu",
   "history.fileRenamed": "Nimetty uudelleen",
   "history.titleMoved": "Siirretty",
   "history.rematched": "Yhdistetty uudelleen",

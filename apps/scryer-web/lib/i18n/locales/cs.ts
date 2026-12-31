@@ -6488,6 +6488,8 @@ const cs: LocaleDictionary = {
   "scoring.refreshFailed":
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
+  "mediaFile.manualPrimary": "Primární (ručně)",
+  "mediaFile.clearManualPrimary": "Zpět na automatický výběr",
   "mediaFile.additional": "Doplňkové",
   "fileTags.title": "Štítky souborů",
   "fileTags.allTags": "Všechny štítky",
@@ -6890,7 +6892,8 @@ const cs: LocaleDictionary = {
     "{{name}} přidáno do katalogu. Automatické vyhledávání zařazeno do fronty.",
   "status.requestSubmitted": "Žádost o {{name}} byla odeslána.",
   "status.queueSuccess": "{{name}} zařazeno do fronty",
-  "status.primaryMovieFileUpdated": "Primární soubor filmu aktualizován",
+  "status.primaryFileUpdated":
+    "Nastavení primárního souboru bylo aktualizováno",
   "status.blocklistEntryCleared": "Blokované vydání odebráno",
   "status.episodeFilesDeleteQueued":
     "Zařazeno do fronty smazání souborů epizod: {{count}}",
@@ -8057,6 +8060,7 @@ const cs: LocaleDictionary = {
   "history.fileDeleted": "Smazáno",
   "history.fileRestored": "Obnoveno",
   "history.markedBad": "Označeno jako vadné",
+  "history.primaryFileChanged": "Změna primárního souboru",
   "history.fileRenamed": "Přejmenováno",
   "history.titleMoved": "Přesunuto",
   "history.rematched": "Přiřazeno znovu",

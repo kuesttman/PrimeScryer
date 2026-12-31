@@ -9651,6 +9651,8 @@ const sr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Бодови нису могли да се освеже. Проверите избор и дозволе.",
   "mediaFile.primary": "Главна",
+  "mediaFile.manualPrimary": "Главна (ручно)",
+  "mediaFile.clearManualPrimary": "Врати аутоматски избор",
   "mediaFile.additional": "Додатна",
   "fileTags.title": "Oznake datoteka",
   "fileTags.allTags": "Sve oznake",
@@ -10057,7 +10059,7 @@ const sr: LocaleDictionary = {
     "{{name}} је додат у каталог. Аутоматска претрага је стављена у ред.",
   "status.requestSubmitted": "Захтев за {{name}} је послат.",
   "status.queueSuccess": "{{name}} је стављен у ред",
-  "status.primaryMovieFileUpdated": "Главна датотека филма је ажурирана",
+  "status.primaryFileUpdated": "Избор главне датотеке је ажуриран",
   "status.blocklistEntryCleared": "Блокирано издање је уклоњено",
   "status.episodeFilesDeleteQueued":
     "Брисање датотека епизода стављено у ред: {{count}}",
@@ -11084,6 +11086,7 @@ const sr: LocaleDictionary = {
   "history.fileDeleted": "Обрисано",
   "history.fileRestored": "Враћено",
   "history.markedBad": "Означено као лоше",
+  "history.primaryFileChanged": "Промењена главна датотека",
   "history.fileRenamed": "Преименовано",
   "history.titleMoved": "Премештено",
   "history.rematched": "Поново упарено",

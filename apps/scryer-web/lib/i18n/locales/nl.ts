@@ -9630,6 +9630,8 @@ const nl: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kan scores niet vernieuwen. Controleer je selectie en rechten.",
   "mediaFile.primary": "Primair",
+  "mediaFile.manualPrimary": "Primair (handmatig)",
+  "mediaFile.clearManualPrimary": "Terug naar automatische selectie",
   "mediaFile.additional": "Extra",
   "fileTags.title": "Bestandstags",
   "fileTags.allTags": "Alle tags",
@@ -10047,7 +10049,7 @@ const nl: LocaleDictionary = {
     "{{name}} toegevoegd aan catalogus. Automatisch zoeken in wachtrij gezet.",
   "status.requestSubmitted": "Aanvraag ingediend voor {{name}}.",
   "status.queueSuccess": "{{name}} in wachtrij gezet",
-  "status.primaryMovieFileUpdated": "Primair filmbestand bijgewerkt",
+  "status.primaryFileUpdated": "Voorkeur voor het primaire bestand bijgewerkt",
   "status.blocklistEntryCleared": "Geblokkeerde release verwijderd",
   "status.episodeFilesDeleteQueued":
     "Verwijdering van {{count}} afleveringsbestanden in wachtrij gezet",
@@ -11027,6 +11029,7 @@ const nl: LocaleDictionary = {
   "history.fileDeleted": "Verwijderd",
   "history.fileRestored": "Hersteld",
   "history.markedBad": "Als slecht gemarkeerd",
+  "history.primaryFileChanged": "Primair bestand gewijzigd",
   "history.fileRenamed": "Hernoemd",
   "history.titleMoved": "Verplaatst",
   "history.rematched": "Opnieuw gematcht",

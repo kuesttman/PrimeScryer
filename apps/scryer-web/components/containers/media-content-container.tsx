@@ -1,3 +1,4 @@
+import type { PrimaryFileChange } from "@/lib/types/titles";
 import { formatBytes } from "@/lib/utils/activity-utils";
 import { hasGraphQlErrorReason } from "@/lib/graphql/error-message";
 import { titleDeleteErrorMessage } from "@/lib/utils/title-delete-error-message";
@@ -28,7 +29,7 @@ import {
   deleteLibraryMutation,
   scanLibraryMutation,
   deleteTitlesMutation,
-  setPrimaryMovieFileMutation,
+  buildPrimaryFileMutation,
   setTitleMonitoredMutation,
   updateLibraryMutation,
   updateRuleSetMutation,
@@ -3254,26 +3255,25 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     selectedOverviewUsesMovieSidePanelRecord,
   ]);
 
-  const makeSelectedOverviewMovieFilePrimary = React.useCallback(
-    async (title: TitleRecord, fileId: string) => {
+  const changeSelectedOverviewMoviePrimary = React.useCallback(
+    async (title: TitleRecord, { fileId, action }: PrimaryFileChange) => {
       if (title.facet !== "MOVIE") {
         return;
       }
       setSelectedOverviewPrimaryMovieFileUpdatingId(fileId);
       try {
         recordCriticalCatalogMutation();
+        const { mutation, variables } = buildPrimaryFileMutation(title.id, {
+          fileId,
+          action,
+        });
         const { error } = await client
-          .mutation(setPrimaryMovieFileMutation, {
-            input: {
-              titleId: title.id,
-              fileId,
-            },
-          })
+          .mutation(mutation, variables)
           .toPromise();
         if (error) {
           throw error;
         }
-        setGlobalStatus(t("status.primaryMovieFileUpdated"), {
+        setGlobalStatus(t("status.primaryFileUpdated"), {
           level: "SUCCESS",
         });
         await refreshMovieSidePanelOverview(title.id);
@@ -5802,7 +5802,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           reloadSelectedOverviewBlocklist,
           selectedOverviewExternalSubtitles,
           refreshSelectedOverviewExternalSubtitles,
-          makeSelectedOverviewMovieFilePrimary,
+          changeSelectedOverviewMoviePrimary,
           selectedOverviewPrimaryMovieFileUpdatingId,
           recordCriticalCatalogMutation,
           setSelectedOverviewTitleId: selectOverviewTitle,

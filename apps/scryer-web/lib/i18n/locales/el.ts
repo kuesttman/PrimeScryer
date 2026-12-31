@@ -9871,6 +9871,8 @@ const el: LocaleDictionary = {
   "scoring.refreshFailed":
     "Δεν ήταν δυνατή η ανανέωση των βαθμολογιών. Ελέγξτε την επιλογή και τα δικαιώματά σας.",
   "mediaFile.primary": "Κύριο",
+  "mediaFile.manualPrimary": "Κύριο (χειροκίνητα)",
+  "mediaFile.clearManualPrimary": "Επιστροφή στην αυτόματη επιλογή",
   "mediaFile.additional": "Πρόσθετο",
   "fileTags.title": "Ετικέτες αρχείων",
   "fileTags.allTags": "Όλες οι ετικέτες",
@@ -10293,7 +10295,7 @@ const el: LocaleDictionary = {
     "Προστέθηκε στον κατάλογο: {{name}}. Η αυτόματη αναζήτηση μπήκε στην ουρά.",
   "status.requestSubmitted": "Υποβλήθηκε αίτημα: {{name}}.",
   "status.queueSuccess": "Στην ουρά: {{name}}",
-  "status.primaryMovieFileUpdated": "Το κύριο αρχείο ταινίας ενημερώθηκε",
+  "status.primaryFileUpdated": "Η επιλογή κύριου αρχείου ενημερώθηκε",
   "status.blocklistEntryCleared": "Η αποκλεισμένη κυκλοφορία αφαιρέθηκε",
   "status.episodeFilesDeleteQueued":
     "Διαγραφή αρχείων επεισοδίων στην ουρά: {{count}}",
@@ -11355,6 +11357,7 @@ const el: LocaleDictionary = {
   "history.fileDeleted": "Διαγράφηκε",
   "history.fileRestored": "Επαναφέρθηκε",
   "history.markedBad": "Σημάνθηκε ως προβληματικό",
+  "history.primaryFileChanged": "Αλλαγή κύριου αρχείου",
   "history.fileRenamed": "Μετονομάστηκε",
   "history.titleMoved": "Μετακινήθηκε",
   "history.rematched": "Νέα αντιστοίχιση",

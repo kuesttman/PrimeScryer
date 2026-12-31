@@ -9757,6 +9757,8 @@ const es: LocaleDictionary = {
   "scoring.refreshFailed":
     "No se pudieron actualizar las puntuaciones. Revisa tu selección y tus permisos.",
   "mediaFile.primary": "Principal",
+  "mediaFile.manualPrimary": "Principal (manual)",
+  "mediaFile.clearManualPrimary": "Volver a la selección automática",
   "mediaFile.additional": "Adicional",
   "fileTags.title": "Etiquetas de archivos",
   "fileTags.allTags": "Todas las etiquetas",
@@ -10173,7 +10175,8 @@ const es: LocaleDictionary = {
     "{{name}} añadido al catálogo. Búsqueda automática en cola.",
   "status.requestSubmitted": "Solicitud enviada para {{name}}.",
   "status.queueSuccess": "{{name}} en cola",
-  "status.primaryMovieFileUpdated": "Archivo principal de película actualizado",
+  "status.primaryFileUpdated":
+    "Se actualizó la preferencia del archivo principal",
   "status.blocklistEntryCleared": "Lanzamiento bloqueado quitado",
   "status.episodeFilesDeleteQueued":
     "Eliminación de {{count}} archivos de episodios en cola",
@@ -11102,6 +11105,7 @@ const es: LocaleDictionary = {
   "history.fileDeleted": "Eliminado",
   "history.fileRestored": "Restaurado",
   "history.markedBad": "Marcado como defectuoso",
+  "history.primaryFileChanged": "Archivo principal cambiado",
   "history.fileRenamed": "Renombrado",
   "history.titleMoved": "Movido",
   "history.rematched": "Reasignado",

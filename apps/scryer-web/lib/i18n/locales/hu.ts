@@ -9700,6 +9700,8 @@ const hu: LocaleDictionary = {
   "scoring.refreshFailed":
     "Nem sikerült frissíteni a pontszámokat. Ellenőrizze a kijelölést és a jogosultságait.",
   "mediaFile.primary": "Elsődleges",
+  "mediaFile.manualPrimary": "Elsődleges (kézi)",
+  "mediaFile.clearManualPrimary": "Vissza az automatikus kiválasztáshoz",
   "mediaFile.additional": "További",
   "fileTags.title": "Fájlcímkék",
   "fileTags.allTags": "Minden címke",
@@ -10110,7 +10112,7 @@ const hu: LocaleDictionary = {
     "{{name}} hozzáadva a katalógushoz. Automatikus keresés sorba állítva.",
   "status.requestSubmitted": "Kérés elküldve: {{name}}.",
   "status.queueSuccess": "Sorba állítva: {{name}}",
-  "status.primaryMovieFileUpdated": "Az elsődleges filmfájl frissítve",
+  "status.primaryFileUpdated": "Az elsődleges fájl beállítása frissült",
   "status.blocklistEntryCleared": "Tiltott kiadás eltávolítva",
   "status.episodeFilesDeleteQueued":
     "{{count}} epizódfájl törlése sorba állítva",
@@ -11145,6 +11147,7 @@ const hu: LocaleDictionary = {
   "history.fileDeleted": "Törölve",
   "history.fileRestored": "Visszaállítva",
   "history.markedBad": "Hibásnak jelölve",
+  "history.primaryFileChanged": "Elsődleges fájl módosítva",
   "history.fileRenamed": "Átnevezve",
   "history.titleMoved": "Áthelyezve",
   "history.rematched": "Újraegyeztetve",

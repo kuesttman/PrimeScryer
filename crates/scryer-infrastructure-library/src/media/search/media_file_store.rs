@@ -5355,14 +5355,10 @@ impl MediaFileRepository for MediaFileStore {
         primary_file_id: &str,
         additional_file_ids: &[String],
     ) -> AppResult<()> {
-        let mut ids = Vec::with_capacity(additional_file_ids.len() + 1);
-        ids.push(primary_file_id.to_string());
-        for file_id in additional_file_ids {
-            if file_id != primary_file_id && !ids.contains(file_id) {
-                ids.push(file_id.clone());
-            }
-        }
-
+        let mut ids = additional_file_ids.to_vec();
+        ids.push(primary_file_id.to_owned());
+        ids.sort_unstable();
+        ids.dedup();
         let title_id = title_id.to_string();
         let episode_id = episode_id.to_string();
         let primary_file_id = primary_file_id.to_string();
@@ -5376,16 +5372,19 @@ impl MediaFileRepository for MediaFileStore {
                 let ids = ids.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
-                    episode_segments::mark_role_edits(tx, std::slice::from_ref(&episode_id), &primary_file_id).await?;
+                    let episodes = std::slice::from_ref(&episode_id);
+                    primary::guard_episode_choices(tx, &title_id, episodes, &primary_file_id).await?;
+                    episode_segments::mark_role_edits(tx, episodes, &primary_file_id).await?;
                     // Every statement keeps to the primary's quality profile:
                     // an id from another one fails the count, and that
                     // profile's primary keeps its role.
-                    let mut candidate_args = vec![
+                    let values = file_tags::json_values(matches!(tx, SqlTx::Postgres(_)));
+                    let candidate_args = [
                         SqlArg::Text(episode_id.clone()),
                         SqlArg::Text(primary_file_id.clone()),
+                        SqlArg::Json(serde_json::json!(ids)),
+                        SqlArg::Text(title_id.clone()),
                     ];
-                    candidate_args.extend(ids.iter().cloned().map(SqlArg::Text));
-                    candidate_args.push(SqlArg::Text(title_id.clone()));
                     let updated = SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         &format!(
@@ -5393,14 +5392,13 @@ impl MediaFileRepository for MediaFileStore {
                                 SET role = 'additional'
                               WHERE episode_id = {{}}
                                 AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}
-                                AND file_id IN ({})
+                                AND file_id IN ({values})
                                 AND EXISTS (
                                     SELECT 1
                                     FROM media_files mf
                                     WHERE mf.id = file_episode_map.file_id
                                       AND mf.title_id = {{}}
-                                )",
-                            placeholders(ids.len())
+                                )"
                         ),
                         &candidate_args,
                     )
@@ -5536,25 +5534,10 @@ impl MediaFileRepository for MediaFileStore {
         episode_ids: &[String],
         primary_file_id: &str,
     ) -> AppResult<()> {
-        // Keeps every statement well under both engines' bind limits.
-        const MAX_ROLE_BATCH_EPISODES: usize = 1_000;
-        // Each episode's writes touch only that episode's map rows, and
-        // (file_id, episode_id) is the key, so the per-episode steps applied
-        // to every episode at once end the same.
-        let mut episodes = Vec::with_capacity(episode_ids.len());
-        for episode_id in episode_ids {
-            if !episodes.contains(episode_id) {
-                episodes.push(episode_id.clone());
-            }
-        }
+        let mut episodes = episode_ids.to_vec();
+        episodes.sort_unstable();
+        episodes.dedup();
         if episodes.is_empty() {
-            return Ok(());
-        }
-        if episodes.len() > MAX_ROLE_BATCH_EPISODES {
-            for episode_id in &episodes {
-                self.set_media_file_roles_for_episode(title_id, episode_id, primary_file_id, &[])
-                    .await?;
-            }
             return Ok(());
         }
         let title_id = title_id.to_string();
@@ -5568,11 +5551,12 @@ impl MediaFileRepository for MediaFileStore {
                 let episodes = episodes.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
+                    primary::guard_episode_choices(tx, &title_id, &episodes, &primary_file_id).await?;
                     episode_segments::mark_role_edits(tx, &episodes, &primary_file_id).await?;
-                    let episode_placeholders = placeholders(episodes.len());
-                    let episode_args = episodes.iter().cloned().map(SqlArg::Text);
+                    let episode_placeholders = file_tags::json_values(matches!(tx, SqlTx::Postgres(_)));
+                    let episode_args = SqlArg::Json(serde_json::json!(episodes));
                     let owned_args = || {
-                        let mut args = episode_args.clone().collect::<Vec<_>>();
+                        let mut args = vec![episode_args.clone()];
                         args.push(SqlArg::Text(primary_file_id.clone()));
                         args.push(SqlArg::Text(title_id.clone()));
                         args
@@ -5603,7 +5587,7 @@ impl MediaFileRepository for MediaFileStore {
 
                     // Only the primary's own quality profile steps down;
                     // another quality profile's primary keeps its role.
-                    let mut demote_args = episode_args.clone().collect::<Vec<_>>();
+                    let mut demote_args = vec![episode_args.clone()];
                     demote_args.push(SqlArg::Text(primary_file_id.clone()));
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),

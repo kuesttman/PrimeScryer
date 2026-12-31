@@ -1,3 +1,4 @@
+import type { PrimaryFileChange } from "@/lib/types/titles";
 import * as React from "react";
 import { useScoreRefreshUpdates } from "@/components/common/refresh-scores-button";
 import { useSearchParams } from "react-router";
@@ -27,7 +28,7 @@ import {
   deleteTitlesMutation,
   setCollectionMonitoredMutation,
   setEpisodeMonitoredMutation,
-  setPrimaryMovieFileMutation,
+  buildPrimaryFileMutation,
   setSeriesMovieMonitoredMutation,
   setTitleMonitoredMutation,
   updateTitleMutation,
@@ -318,6 +319,7 @@ export type EpisodeMediaFile = {
   episodeId: string | null;
   seriesMovieLinkIds: string[];
   role: string;
+  manualPrimary?: boolean;
   tags?: readonly import("@/lib/types/file-tags").FileTagAssignment[] | null;
   filePath: string;
   sizeBytes: number;
@@ -1937,24 +1939,34 @@ export const SeriesOverviewContainer = React.memo(
       trackJobRun,
     ]);
 
-    const handleMakePrimaryMovieFile = React.useCallback(
-      async (fileId: string) => {
-        if (!title) return;
-        setPrimaryMovieFileUpdatingId(fileId);
+    const handleChangePrimaryFile = React.useCallback(
+      async (change: PrimaryFileChange) => {
+        if (!title || !canManageTitle) return;
+        setPrimaryMovieFileUpdatingId(change.fileId);
         try {
+          const { mutation, variables } = buildPrimaryFileMutation(
+            title.id,
+            change,
+          );
           const { error } = await client
-            .mutation(setPrimaryMovieFileMutation, {
-              input: {
-                titleId: title.id,
-                fileId,
-              },
-            })
+            .mutation(mutation, variables)
             .toPromise();
           if (error) throw error;
-          setGlobalStatus(t("status.primaryMovieFileUpdated"), {
+          setGlobalStatus(t("status.primaryFileUpdated"), {
             level: "SUCCESS",
           });
           await refreshTitleDetail();
+          if (currentTitleIdRef.current !== title.id) return;
+          // The overview retains the loaded file lists. Reload just the
+          // affected detail, including its other files and their new roles.
+          if (change.episodeId) {
+            await fetchEpisodeDetail(change.episodeId);
+          } else if (change.seriesMovieLinkId) {
+            const link = seriesMovieLinks.find(
+              (item) => item.id === change.seriesMovieLinkId,
+            );
+            if (link) await loadSeriesMovieDetail(link);
+          }
         } catch (error: unknown) {
           setGlobalStatus(
             userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
@@ -1964,7 +1976,17 @@ export const SeriesOverviewContainer = React.memo(
           setPrimaryMovieFileUpdatingId(null);
         }
       },
-      [client, refreshTitleDetail, setGlobalStatus, t, title],
+      [
+        canManageTitle,
+        client,
+        fetchEpisodeDetail,
+        loadSeriesMovieDetail,
+        refreshTitleDetail,
+        seriesMovieLinks,
+        setGlobalStatus,
+        t,
+        title,
+      ],
     );
 
     // A reassigned file leaves its old episodes and joins new ones, and a
@@ -2435,8 +2457,8 @@ export const SeriesOverviewContainer = React.memo(
           onRequestDeleteEpisodeFiles={handleRequestDeleteEpisodeFiles}
           episodeSelectionResetToken={episodeSelectionResetToken}
           pendingEpisodeIds={pendingEpisodeFileDeletionEpisodeIds}
-          onMakePrimaryFile={
-            canManageTitle ? handleMakePrimaryMovieFile : undefined
+          onChangePrimaryFile={
+            canManageTitle ? handleChangePrimaryFile : undefined
           }
           onAssignFileToEpisode={
             canManageTitle ? handleAssignFileToEpisode : undefined

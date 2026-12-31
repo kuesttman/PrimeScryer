@@ -9499,6 +9499,8 @@ const tr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
+  "mediaFile.manualPrimary": "Birincil (elle seçildi)",
+  "mediaFile.clearManualPrimary": "Otomatik seçime dön",
   "mediaFile.additional": "Ek",
   "fileTags.title": "Dosya etiketleri",
   "fileTags.allTags": "Tüm etiketler",
@@ -9902,7 +9904,7 @@ const tr: LocaleDictionary = {
     "Kataloğa eklendi: {{name}}. Otomatik arama kuyruğa alındı.",
   "status.requestSubmitted": "İstek gönderildi: {{name}}.",
   "status.queueSuccess": "Kuyruğa alındı: {{name}}",
-  "status.primaryMovieFileUpdated": "Birincil film dosyası güncellendi",
+  "status.primaryFileUpdated": "Birincil dosya tercihi güncellendi",
   "status.blocklistEntryCleared": "Engellenen sürüm kaldırıldı",
   "status.episodeFilesDeleteQueued":
     "{{count}} bölüm dosyasının silinmesi kuyruğa alındı",
@@ -10929,6 +10931,7 @@ const tr: LocaleDictionary = {
   "history.fileDeleted": "Silindi",
   "history.fileRestored": "Geri yüklendi",
   "history.markedBad": "Kötü olarak işaretlendi",
+  "history.primaryFileChanged": "Birincil dosya değiştirildi",
   "history.fileRenamed": "Yeniden adlandırıldı",
   "history.titleMoved": "Taşındı",
   "history.rematched": "Yeniden eşleştirildi",

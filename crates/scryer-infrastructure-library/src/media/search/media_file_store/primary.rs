@@ -160,6 +160,57 @@ pub(super) async fn change(
         .map(Some)
 }
 
+/// Scan and import decisions may predate an operator choice. Check under
+/// the same title lock, before touching either segment metadata or roles.
+pub(super) async fn guard_episode_choices(
+    tx: &mut SqlTx<'_>,
+    title_id: &str,
+    episodes: &[String],
+    chosen: &str,
+) -> AppResult<()> {
+    use scryer_application::{RefusalFact, episode_file_reassign_refusal as refusal};
+    let postgres = matches!(tx, SqlTx::Postgres(_));
+    let dialect = if postgres {
+        SqlDialect::Postgres
+    } else {
+        SqlDialect::Sqlite
+    };
+    let values = file_tags::json_values(postgres);
+    let live = live_media_file_predicate(dialect, "mf");
+    let pinned = SqlRuntime::fetch_optional(
+        SqlExec::Tx(tx),
+        &format!(
+            "SELECT e.episode_id, p.file_id FROM file_episode_map e
+             JOIN ps_manual_primaries p ON p.file_id = e.file_id
+                 AND e.episode_id = substr(p.scope, 9) AND p.profile_slot = e.profile_slot
+             JOIN media_files mf ON mf.id = p.file_id AND mf.title_id = p.title_id
+                 AND mf.profile_slot = p.profile_slot
+             WHERE p.scope IN (SELECT 'episode:' || requested.value FROM ({values}) requested)
+                 AND e.role = 'primary' AND p.title_id = {{}}
+                 AND p.profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}
+                 AND p.file_id <> {{}} AND {live} LIMIT 1"
+        ),
+        &[
+            SqlArg::Json(serde_json::json!(episodes)),
+            Text(title_id.to_owned()),
+            Text(chosen.to_owned()),
+            Text(chosen.to_owned()),
+        ],
+    )
+    .await?;
+    if let Some(row) = pinned {
+        return Err(AppError::validation_refused_with_facts(
+            refusal::PRIMARY_CONFLICT,
+            "the episode already has a manually selected primary file",
+            vec![
+                RefusalFact::new(refusal::CONFLICTING_FILE_ID_FACT, row.text("file_id")?),
+                RefusalFact::new(refusal::EPISODE_ID_FACT, row.text("episode_id")?),
+            ],
+        ));
+    }
+    Ok(())
+}
+
 pub(super) async fn choices(
     store: &MediaFileStore,
     file_ids: &[String],

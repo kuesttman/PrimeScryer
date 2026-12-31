@@ -1,3 +1,4 @@
+import type { PrimaryFileChange } from "../types/titles.ts";
 import {
   ACTIVITY_JOB_RUN_FIELDS,
   BACKUP_INFO_FIELDS,
@@ -2156,6 +2157,31 @@ export const setPrimaryMovieFileMutation = `mutation SetPrimaryMovieFile($input:
     id
   }
 }`;
+
+export const setPrimaryEpisodeFileMutation = `mutation SetPrimaryEpisodeFile($input: SetPrimaryEpisodeFileInput!) {
+  setPrimaryEpisodeFile(input: $input) { id }
+}`;
+
+export const clearManualPrimaryMutation = `mutation ClearManualPrimary($input: ClearManualPrimaryInput!) {
+  clearManualPrimary(input: $input) { id }
+}`;
+
+export function buildPrimaryFileMutation(
+  titleId: string,
+  { action, fileId, episodeId }: PrimaryFileChange,
+) {
+  const mutation =
+    action === "clear"
+      ? clearManualPrimaryMutation
+      : episodeId !== undefined
+        ? setPrimaryEpisodeFileMutation
+        : setPrimaryMovieFileMutation;
+  const input =
+    episodeId !== undefined
+      ? { titleId, fileId, episodeId }
+      : { titleId, fileId };
+  return { mutation, variables: { input } };
+}
 
 // One server-side interactive search job replaces the retired
 // per-item trigger mutations; progress is polled via acquisitionSearchJobQuery.

@@ -9663,6 +9663,8 @@ const uk: LocaleDictionary = {
   "scoring.refreshFailed":
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
+  "mediaFile.manualPrimary": "Основний (вручну)",
+  "mediaFile.clearManualPrimary": "Повернути автоматичний вибір",
   "mediaFile.additional": "Додатковий",
   "fileTags.title": "Мітки файлів",
   "fileTags.allTags": "Усі мітки",
@@ -10072,7 +10074,7 @@ const uk: LocaleDictionary = {
     "{{name}} додано до каталогу. Автоматичний пошук поставлено в чергу.",
   "status.requestSubmitted": "Запит на {{name}} надіслано.",
   "status.queueSuccess": "{{name}} поставлено в чергу",
-  "status.primaryMovieFileUpdated": "Основний файл фільму оновлено",
+  "status.primaryFileUpdated": "Налаштування основного файлу оновлено",
   "status.blocklistEntryCleared": "Заблокований реліз вилучено",
   "status.episodeFilesDeleteQueued":
     "Видалення файлів епізодів поставлено в чергу: {{count}}",
@@ -11108,6 +11110,7 @@ const uk: LocaleDictionary = {
   "history.fileDeleted": "Видалено",
   "history.fileRestored": "Відновлено",
   "history.markedBad": "Позначено як поганий",
+  "history.primaryFileChanged": "Основний файл змінено",
   "history.fileRenamed": "Перейменовано",
   "history.titleMoved": "Переміщено",
   "history.rematched": "Повторно зіставлено",
