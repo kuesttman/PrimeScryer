@@ -1,5 +1,6 @@
 //! Encrypted local playlists. Names are immutable. Publication is the account
 //! transaction's switch of the active reference, never an overwrite in place.
+use std::cell::Cell;
 use std::io::{BufWriter, Read, Write};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -71,6 +72,8 @@ pub trait FileStore: Send + Sync {
         in_flight: u64,
     ) -> AppResult<()>;
     async fn uploaded(&self, id: String, size: i64, now: DateTime<Utc>) -> AppResult<()>;
+    /// Charge a failed upload without extending its original discard deadline.
+    async fn record_partial(&self, id: String, size: i64) -> AppResult<()>;
     /// The flag is true on the first claim, including across restarts.
     async fn claim_discard(&self, now: DateTime<Utc>) -> AppResult<Vec<(FileIdentity, bool)>>;
     async fn forget(&self, ids: Vec<String>) -> AppResult<()>;
@@ -99,13 +102,14 @@ impl SpaceReservation {
         available: impl FnOnce() -> Result<u64, CatalogRefusal>,
     ) -> Result<Self, CatalogRefusal> {
         let mut reservation = Self { pool, bytes: 0 };
-        reservation.grow(length.unwrap_or(MAX_LIST_BYTES), available)?;
+        reservation.grow(length.unwrap_or(MAX_LIST_BYTES), 0, available)?;
         Ok(reservation)
     }
 
     fn grow(
         &mut self,
         bytes: u64,
+        written: u64,
         available: impl FnOnce() -> Result<u64, CatalogRefusal>,
     ) -> Result<(), CatalogRefusal> {
         if bytes > MAX_LIST_BYTES {
@@ -114,7 +118,9 @@ impl SpaceReservation {
         let mut reserved = self.pool.lock().unwrap_or_else(|e| e.into_inner());
         let total = *reserved - self.bytes + bytes;
         // Allow for incompressible frames, tags, header and terminal frame.
-        if available()? < total + total / 50 + 4096 * 4 {
+        // Free space already excludes the frames that reached the file.
+        let remaining = (total + total / 50 + 4096 * 4).saturating_sub(written);
+        if available()? < remaining {
             return Err(CatalogRefusal::new(refusal::FILE_SPACE_LOW));
         }
         *reserved = total;
@@ -180,6 +186,7 @@ impl FileVault {
         &self,
         file: &FileIdentity,
         mut reservation: SpaceReservation,
+        stored: &Cell<u64>,
         fill: impl FnOnce(&mut dyn Write) -> Result<T, CatalogRefusal>,
     ) -> Result<T, CatalogRefusal> {
         let disk = Disk::process();
@@ -196,7 +203,7 @@ impl FileVault {
             )
             .map_err(|_| failed())?;
         out.try_lock().map_err(|_| failed())?;
-        let mut frames = Blocks::new(&mut out, self.key.as_ref(), file);
+        let mut frames = Blocks::new(CountedFile(&mut out, stored), self.key.as_ref(), file);
         frames.start().map_err(|_| failed())?;
         let result = {
             let mut writer = BufWriter::with_capacity(64 * 1024, &mut frames);
@@ -205,6 +212,7 @@ impl FileVault {
                 reservation: &mut reservation,
                 writer: &mut writer,
                 written: 0,
+                stored,
             })?;
             writer.flush().map_err(|_| failed())?;
             result
@@ -426,6 +434,22 @@ impl Inventory {
     }
 }
 
+// Count successful writes below buffering, compression and encryption,
+// including partial writes before an I/O error.
+struct CountedFile<'a>(&'a mut dyn Write, &'a Cell<u64>);
+
+impl Write for CountedFile<'_> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        let n = self.0.write(bytes)?;
+        self.1.set(self.1.get() + n as u64);
+        Ok(n)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
 /// Content-Length bounds the wire, not the decoded gzip stream. Extend
 /// the reservation before writing beyond that length, in geometric steps.
 struct ReservedWriter<'a> {
@@ -433,6 +457,7 @@ struct ReservedWriter<'a> {
     reservation: &'a mut SpaceReservation,
     writer: &'a mut dyn Write,
     written: u64,
+    stored: &'a Cell<u64>,
 }
 
 impl Write for ReservedWriter<'_> {
@@ -441,7 +466,7 @@ impl Write for ReservedWriter<'_> {
         if end > self.reservation.bytes {
             let target = end.max((self.reservation.bytes * 2).min(MAX_LIST_BYTES));
             self.reservation
-                .grow(target, || self.vault.available())
+                .grow(target, self.stored.get(), || self.vault.available())
                 .map_err(std::io::Error::other)?;
         }
         let n = self.writer.write(bytes)?;
@@ -468,6 +493,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn gzip_growth_only_needs_space_for_the_remaining_bytes() {
+        let pool = Arc::new(Mutex::new(0));
+        let mut upload =
+            SpaceReservation::acquire(pool.clone(), Some(100_000), || Ok(200_000)).unwrap();
+        let _other = SpaceReservation::acquire(pool.clone(), Some(50_000), || Ok(200_000)).unwrap();
+        let written = 80_000;
+        // 170,000 outstanding bytes plus 5,000 frame overhead and 16 KiB margin.
+        let remaining = 191_384;
+        assert_eq!(
+            upload
+                .grow(200_000, written, || Ok(remaining - 1))
+                .unwrap_err()
+                .reason(),
+            refusal::FILE_SPACE_LOW
+        );
+        assert_eq!(*pool.lock().unwrap(), 150_000);
+        upload.grow(200_000, written, || Ok(remaining)).unwrap();
+        assert_eq!(*pool.lock().unwrap(), 250_000);
+    }
+
+    #[test]
     fn capacity_includes_frame_overhead_and_names_are_canonical() {
         let pool = Arc::new(Mutex::new(0));
         let reserve =
@@ -479,7 +525,7 @@ mod tests {
         let mut first = reserve(Some(MAX_LIST_BYTES / 2)).unwrap();
         assert_eq!(
             first
-                .grow(MAX_LIST_BYTES, || Ok(MAX_LIST_BYTES))
+                .grow(MAX_LIST_BYTES, 0, || Ok(MAX_LIST_BYTES))
                 .unwrap_err()
                 .reason(),
             refusal::FILE_SPACE_LOW

@@ -611,6 +611,41 @@ pub(super) async fn recovery(harness: &Harness) {
     }
 }
 
+pub(super) async fn failed_upload_size(harness: &Harness) {
+    let scratch = tempfile::tempdir().unwrap();
+    let runtime = runtime_for(harness, scratch.path());
+    let body = Box::new(ScriptedBody {
+        chunks: chunked(&films("Partial", 1500), 8192),
+        end: Some(CatalogRefusal::new(refusal::SYNC_INTERRUPTED)),
+        hold: None,
+        block_after_empty: None,
+    });
+    let error = runtime
+        .files
+        .stage("owner", None, body)
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(error.reason(), Some(refusal::SYNC_INTERRUPTED));
+    let rows = harness
+        .rows(
+            "SELECT id, size_bytes, discard_at FROM ps_catalog_source_files WHERE pending = 1",
+            &[],
+        )
+        .await;
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    let id = row.text("id").unwrap();
+    let part = scratch
+        .path()
+        .join("catalog-source-files")
+        .join(format!("{id}.part"));
+    let bytes = Disk::process().read_blocking(&part).unwrap();
+    assert!(!bytes.is_empty());
+    assert_eq!(row.i64("size_bytes").unwrap(), bytes.len() as i64);
+    assert_eq!(row.timestamp("discard_at").unwrap(), later(3600));
+}
+
 pub(super) async fn capacity(harness: &Harness) {
     let scratch = tempfile::tempdir().unwrap();
     let runtime = runtime_for(harness, scratch.path());
@@ -622,10 +657,22 @@ pub(super) async fn capacity(harness: &Harness) {
         let json = serde_json::to_value(stage(None).await.unwrap()).unwrap();
         tickets.push(json["analysisId"].as_str().unwrap().to_owned());
     }
+    // A convertible preview writes no file and must leave all four tickets intact.
+    let body = Box::new(ScriptedBody {
+        chunks: chunked(&films("Xtream", 1), 17),
+        end: None,
+        hold: None,
+        block_after_empty: None,
+    });
+    let preview = runtime.files.analyze("owner", body).await.unwrap();
+    let json = serde_json::to_value(preview).unwrap();
+    assert_eq!(json["convertible"], true);
+    let xtream = json["analysisId"].as_str().unwrap();
     assert_eq!(
         stage(None).await.err().unwrap().reason(),
         Some(refusal::FILE_PENDING_LIMIT)
     );
+    assert!(runtime.files.reservations("owner").reserve(xtream).is_ok());
     for id in &tickets {
         assert!(runtime.files.reservations("owner").reserve(id).is_ok());
     }

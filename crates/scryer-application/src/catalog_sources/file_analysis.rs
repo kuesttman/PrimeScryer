@@ -360,6 +360,25 @@ struct State {
 }
 
 impl State {
+    fn check_stage(&mut self, owner: &str, now: DateTime<Utc>) -> Result<(), CatalogRefusal> {
+        self.pending.retain(|entry| entry.expires > now);
+        if self
+            .pending
+            .iter()
+            .filter(|entry| {
+                entry.owner == owner && matches!(entry.address, AccountAddress::File(_))
+            })
+            .count()
+            >= MAX_PER_OWNER
+        {
+            return Err(CatalogRefusal::new(refusal::FILE_PENDING_LIMIT));
+        }
+        if self.pending.len() >= MAX_PENDING {
+            return Err(busy());
+        }
+        Ok(())
+    }
+
     // Check before reading the body and again before insertion. Only evict
     // after a successful analysis, in insertion order even for equal clocks.
     fn replacement(
@@ -368,31 +387,16 @@ impl State {
         now: DateTime<Utc>,
     ) -> Result<Option<usize>, CatalogRefusal> {
         self.pending.retain(|entry| entry.expires > now);
-        if self
-            .pending
-            .iter()
-            .filter(|entry| entry.owner == owner)
-            .count()
-            >= MAX_PER_OWNER
-        {
+        let preview = |entry: &Pending| {
+            entry.owner == owner && !matches!(entry.address, AccountAddress::File(_))
+        };
+        if self.pending.iter().filter(|entry| preview(entry)).count() >= MAX_PER_OWNER {
             return self
                 .pending
                 .iter()
-                .position(|entry| {
-                    entry.owner == owner
-                        && !entry.reserved
-                        && !matches!(entry.address, AccountAddress::File(_))
-                })
+                .position(|entry| preview(entry) && !entry.reserved)
                 .map(Some)
-                .ok_or_else(|| {
-                    if self.pending.iter().any(|entry| {
-                        entry.owner == owner && matches!(entry.address, AccountAddress::File(_))
-                    }) {
-                        CatalogRefusal::new(refusal::FILE_PENDING_LIMIT)
-                    } else {
-                        busy()
-                    }
-                });
+                .ok_or_else(busy);
         }
         if self.pending.len() >= MAX_PENDING {
             return Err(busy());
@@ -497,6 +501,10 @@ impl FileAnalyses {
     fn begin(self: &Arc<Self>, owner: &str) -> Result<Permit, CatalogRefusal> {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         state.replacement(owner, self.clock.now())?;
+        self.permit(&mut state, owner)
+    }
+
+    fn permit(self: &Arc<Self>, state: &mut State, owner: &str) -> Result<Permit, CatalogRefusal> {
         if state.running.len() >= MAX_RUNNING || !state.running.insert(owner.to_owned()) {
             return Err(busy());
         }
@@ -631,11 +639,15 @@ impl FileAnalyses {
         let _ = self.sync_wake.set(wake);
     }
 
-    pub(super) fn signal_sync(&self) {
+    pub(crate) fn signal_sync(&self) {
         if let Some(wake) = self.sync_wake.get() {
-            self.sync_requested.store(true, Ordering::Release);
+            self.restore_sync_request();
             wake.notify_one();
         }
+    }
+
+    pub(crate) fn restore_sync_request(&self) {
+        self.sync_requested.store(true, Ordering::Release);
     }
 
     /// Coalesce activations into one pass that includes due sources.
@@ -695,7 +707,13 @@ impl FileAnalyses {
         account: Option<String>,
         body: Box<dyn CatalogListBody>,
     ) -> crate::AppResult<FileSummary> {
-        let permit = self.begin(owner).map_err(CatalogRefusal::into_app_error)?;
+        let permit = {
+            let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            state
+                .check_stage(owner, self.clock.now())
+                .and_then(|()| self.permit(&mut state, owner))
+                .map_err(CatalogRefusal::into_app_error)?
+        };
         let (store, cipher) = self
             .storage
             .as_ref()
@@ -729,6 +747,7 @@ impl FileAnalyses {
         let reader = BodyReader::new(body, tokio::runtime::Handle::current(), Some(stop.clone()));
         let _cancel = stop.drop_guard();
         let creating = activation == Activation::Create;
+        let journal = store.clone();
         let (identity, result, added, removed, _permit) = tokio::task::spawn_blocking(move || {
             // A missing or unreadable baseline only prevents the comparison.
             let old = previous.and_then(|file| {
@@ -737,7 +756,8 @@ impl FileAnalyses {
                     .ok()
                     .and_then(|inspection| inspection.titles)
             });
-            let mut result = vault.save(&identity, reservation, |out| {
+            let stored = std::cell::Cell::new(0);
+            let saved = vault.save(&identity, reservation, &stored, |out| {
                 let result = inspect_upload(reader, MAX_LIST_BYTES, Some(out))?;
                 if result.movies + result.episodes == 0 {
                     return Err(CatalogRefusal::new(refusal::FILE_NO_MOVIES_OR_SERIES));
@@ -746,7 +766,20 @@ impl FileAnalyses {
                     return Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID));
                 }
                 Ok(result)
-            })?;
+            });
+            // Keep accounting with the writer even if the request was cancelled.
+            if saved.is_err()
+                && stored.get() > 0
+                && tokio::runtime::Handle::current()
+                    .block_on(journal.record_partial(identity.id.clone(), stored.get() as i64))
+                    .is_err()
+            {
+                tracing::warn!(
+                    reason = refusal::FILE_STORAGE_FAILED,
+                    "failed to record partial catalog file size"
+                );
+            }
+            let mut result = saved?;
             let current = result.titles.take().unwrap_or_default();
             let added = old.as_ref().map(|old| current.difference(old).count());
             let removed = old.as_ref().map(|old| old.difference(&current).count());
@@ -761,12 +794,9 @@ impl FileAnalyses {
             .await?;
         let id = uuid::Uuid::new_v4().to_string();
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(index) = state
-            .replacement(owner, now)
-            .map_err(CatalogRefusal::into_app_error)?
-        {
-            state.pending.remove(index);
-        }
+        state
+            .check_stage(owner, now)
+            .map_err(CatalogRefusal::into_app_error)?;
         state.pending.push_back(Pending {
             id: id.clone(),
             owner: owner.to_owned(),

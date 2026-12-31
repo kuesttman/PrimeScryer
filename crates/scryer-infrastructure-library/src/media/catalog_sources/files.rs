@@ -138,6 +138,19 @@ impl FileStore for CatalogSourceStore {
         .await
     }
 
+    async fn record_partial(&self, id: String, size: i64) -> AppResult<()> {
+        // Already on disk, even if this takes the pending total over quota.
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "catalog_file_partial",
+            "UPDATE ps_catalog_source_files SET size_bytes = {}
+             WHERE id = {} AND pending = 1 AND size_bytes = 0",
+            vec![SqlArg::I64(size), SqlArg::Text(id)],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn claim_discard(&self, now: DateTime<Utc>) -> AppResult<Vec<(FileIdentity, bool)>> {
         // Idle passes never take a writer. Recheck inside the claim in case
         // confirmation won. A crashed or failed unlink becomes due again.

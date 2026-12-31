@@ -1001,6 +1001,7 @@ on_both_engines!(
     local_playlist_lifecycle,
     local_playlist_recovery,
     local_playlist_capacity,
+    local_playlist_failed_upload_size,
     local_playlist_retry_schedule,
     local_playlist_protects_neighbors,
     sources_validate_seal_and_announce,
@@ -4185,6 +4186,14 @@ async fn local_playlist_recovery(harness: &Harness) {
 
 async fn local_playlist_capacity(harness: &Harness) {
     bounded("local playlist capacity", stored_files::capacity(harness)).await;
+}
+
+async fn local_playlist_failed_upload_size(harness: &Harness) {
+    bounded(
+        "failed playlist upload",
+        stored_files::failed_upload_size(harness),
+    )
+    .await;
 }
 
 async fn local_playlist_retry_schedule(harness: &Harness) {

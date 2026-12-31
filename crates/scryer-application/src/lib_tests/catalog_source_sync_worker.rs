@@ -881,6 +881,52 @@ async fn stop_worker(token: CancellationToken, worker: tokio::task::JoinHandle<(
 }
 
 #[tokio::test(start_paused = true)]
+async fn busy_catalog_job_preserves_the_file_request_without_waking_itself() {
+    use crate::acquisition::workflow::run_catalog_source_sync_pass;
+    use futures_util::FutureExt;
+
+    tokio::time::timeout(WAIT_BOUND, async {
+        let store = FakeCatalogStore::two_compared();
+        let (app, _) =
+            app_with_fake_catalog_store(store.clone(), Arc::new(EmptyFactsCollector), 1000).await;
+        store.check_due.store(true, Ordering::SeqCst);
+        let active = app
+            .register_job_run(crate::JobRunRegistration::new(
+                JobKey::CatalogSourceSync,
+                crate::JobTriggerSource::Manual,
+                crate::DomainEventActor::system(),
+            ))
+            .await
+            .unwrap();
+        let files = &app.catalog_sources().unwrap().files;
+        let wake = &app.runtime.jobs.catalog_source_sync_wake;
+        files.bind_sync_wake(wake.clone());
+        files.signal_sync();
+        assert!(wake.notified().now_or_never().is_some());
+        let error = run_catalog_source_sync_pass(&app, true).await.unwrap_err();
+        assert_eq!(
+            error.reason(),
+            Some(crate::error_reasons::jobs::ALREADY_RUNNING)
+        );
+        assert!(wake.notified().now_or_never().is_none());
+
+        active
+            .finish(crate::JobRunOutcome::Cancelled {
+                summary_text: None,
+                summary_json: None,
+            })
+            .await
+            .unwrap();
+        run_catalog_source_sync_pass(&app, true).await.unwrap();
+        assert_eq!(store.check_reads.load(Ordering::SeqCst), 2);
+        assert_eq!(store.write_calls(), 1);
+        assert!(!files.take_sync_request());
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test(start_paused = true)]
 async fn only_due_accounts_wake_one_run_with_one_check_query_per_tick() {
     tokio::time::timeout(WAIT_BOUND, async {
         let store = FakeCatalogStore::two_compared();

@@ -8835,6 +8835,32 @@ pub async fn start_background_acquisition_poller(
     }
 }
 
+pub(crate) async fn run_catalog_source_sync_pass(
+    app: &AppUseCase,
+    follow_up: bool,
+) -> crate::AppResult<()> {
+    let requested = app
+        .catalog_sources()
+        .filter(|runtime| follow_up && runtime.files.take_sync_request());
+    if follow_up && requested.is_none() {
+        return app.run_catalog_source_sync_follow_up().await;
+    }
+    let result = app
+        .run_scheduled_job_now(
+            JobKey::CatalogSourceSync,
+            JobTriggerSource::ScheduledInterval,
+        )
+        .await;
+    if let Some(runtime) = requested
+        && let Err(error) = &result
+        && error.reason() == Some(crate::error_reasons::jobs::ALREADY_RUNNING)
+    {
+        // Preserve the request for the next wake without spinning on the active job.
+        runtime.files.restore_sync_request();
+    }
+    result
+}
+
 pub(crate) async fn run_catalog_source_sync_worker(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
@@ -8898,10 +8924,7 @@ pub(crate) async fn run_catalog_source_sync_worker(
             }
         }
 
-        let is_follow_up = matches!(trigger, Trigger::FollowUp)
-            && app
-                .catalog_sources()
-                .is_none_or(|runtime| !runtime.files.take_sync_request());
+        let follow_up = matches!(trigger, Trigger::FollowUp);
         let shutdown = app.runtime.jobs.catalog_source_sync_shutdown.clone();
         let stop_watch = token.clone();
         let cancel_on_shutdown = tokio::spawn(async move {
@@ -8911,16 +8934,7 @@ pub(crate) async fn run_catalog_source_sync_worker(
         run_task("catalog_source_sync", {
             let app = app.clone();
             async move {
-                let result = if is_follow_up {
-                    app.run_catalog_source_sync_follow_up().await
-                } else {
-                    app.run_scheduled_job_now(
-                        JobKey::CatalogSourceSync,
-                        JobTriggerSource::ScheduledInterval,
-                    )
-                    .await
-                };
-                if let Err(e) = result {
+                if let Err(e) = run_catalog_source_sync_pass(&app, follow_up).await {
                     warn!(
                         reason = e.reason().unwrap_or("CATALOG_SOURCE_SYNC_ABORTED"),
                         "scheduled catalog source sync failed"
