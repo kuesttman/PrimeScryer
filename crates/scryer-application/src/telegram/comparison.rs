@@ -79,11 +79,32 @@ impl Edition {
             .unwrap_or_default()
     }
 
+    /// Drops the words that only accompany an edition in a label, such as
+    /// "Extended Edition", "Versão Estendida" and "Uncut 1080p".
+    fn label_core(token: &str) -> String {
+        let mut words: Vec<&str> = token
+            .split('_')
+            .filter(|word| {
+                let resolution = word
+                    .strip_suffix(['p', 'i'])
+                    .is_some_and(|n| n.len() >= 3 && n.bytes().all(|b| b.is_ascii_digit()));
+                !word.is_empty() && !resolution && !matches!(*word, "edition" | "version")
+            })
+            .collect();
+        if matches!(words.as_slice(), ["versao" | "edicao", next, ..] if *next != "do") {
+            words.remove(0);
+        }
+        format!("_{}_", words.join("_"))
+    }
+
     fn tag(text: &str, whole_label: bool) -> Option<Self> {
         use crate::overlays::edition_token;
         use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
         let folded: String = text.nfd().filter(|&ch| !is_combining_mark(ch)).collect();
-        let token = format!("_{}_", edition_token(&folded));
+        let mut token = format!("_{}_", edition_token(&folded));
+        if whole_label {
+            token = Self::label_core(&token);
+        }
         let has = |tags: &[&str]| {
             if whole_label {
                 tags.contains(&token.as_str())
@@ -105,9 +126,7 @@ impl Edition {
             "_estendida_",
             "_estendido_",
             "_extendida_",
-            "_versao_estendida_",
-            "_versao_estendido_",
-            "_versao_extendida_",
+            "_extended_cut_",
         ]) {
             Some(Self::Extended)
         } else if has(&[
