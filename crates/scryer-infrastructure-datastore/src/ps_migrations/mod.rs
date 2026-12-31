@@ -413,11 +413,11 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         ),
     },
     PsMigration {
-        version: 35,
+        version: 36,
         description: "manual_primaries",
-        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0035_manual_primaries.sql"),
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0036_manual_primaries.sql"),
         postgres: include_str!(
-            "../../../scryer/src/db/primescryer/postgres/0035_manual_primaries.sql"
+            "../../../scryer/src/db/primescryer/postgres/0036_manual_primaries.sql"
         ),
     },
 ];
