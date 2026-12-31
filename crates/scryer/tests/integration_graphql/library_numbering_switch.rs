@@ -823,16 +823,6 @@ async fn a_layout_write_that_moves_no_filed_episode_keeps_the_applied_record() {
     assert!(layout_applied(&ctx, &chain.title_id).await);
 }
 
-async fn title_updated_events(ctx: &TestContext, title_id: &str) -> i64 {
-    sqlx::query_scalar(
-        "SELECT COUNT(*) FROM domain_events WHERE title_id = ? AND event_type = 'title_updated'",
-    )
-    .bind(title_id)
-    .fetch_one(ctx.db.pool())
-    .await
-    .expect("count title updated events")
-}
-
 /// Switching back from Community runs the same chain the other way: each
 /// file takes the path the file before it holds.
 #[tokio::test]
@@ -1234,6 +1224,7 @@ async fn a_chain_whose_occupant_path_cannot_be_recorded_keeps_every_file_tracked
             .with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
                 inner: ctx.media_files.clone(),
                 commit_fault: None,
+                rename_before_cleanup: None,
                 fail_file_id: occupant_id.clone(),
             }))
     });

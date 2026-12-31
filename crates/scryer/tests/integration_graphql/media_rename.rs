@@ -1975,6 +1975,7 @@ async fn apply_media_rename_for_anime_rolls_back_when_media_file_update_fails() 
         builder.with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
             inner: ctx.media_files.clone(),
             commit_fault: None,
+            rename_before_cleanup: None,
             fail_file_id: file_id.clone(),
         }))
     });
@@ -4165,6 +4166,7 @@ async fn apply_media_rename_rolls_companions_back_with_their_primary_on_a_db_fai
             .with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
                 inner: ctx.media_files.clone(),
                 commit_fault: None,
+                rename_before_cleanup: None,
                 fail_file_id: file_id.clone(),
             }))
     });
@@ -4302,6 +4304,7 @@ async fn apply_media_rename_reports_a_companion_that_could_not_be_rolled_back_at
             .with_media_files(std::sync::Arc::new(FailingMediaFileRepo {
                 inner: ctx.media_files.clone(),
                 commit_fault: None,
+                rename_before_cleanup: None,
                 fail_file_id: file_id.clone(),
             }))
     });
@@ -6829,6 +6832,7 @@ async fn file_journal_reconciles_a_lost_commit_response_in_the_same_process() {
                     inner: ctx.media_files.clone(),
                     fail_file_id: String::new(),
                     commit_fault: Some(Arc::clone(&fault)),
+                    rename_before_cleanup: None,
                 }))
         });
         let actor = ctx.app.find_or_create_default_user().await.unwrap();
