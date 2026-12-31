@@ -2,6 +2,7 @@ mod application_upgrade;
 mod catalog_sources;
 mod collections;
 mod config;
+mod download_service;
 mod drive_connections;
 mod filesystem;
 mod interactive_search;
@@ -65,6 +66,7 @@ pub struct MutationRoot(
     scryer_interface_settings::TranscodeJobMutations,
     scryer_interface_settings::TranscodeExecutorMutations,
     lists::ListMutations,
+    download_service::DownloadServiceMutations,
     catalog_sources::CatalogSourceMutations,
     telegram::TelegramMutations,
     drive_connections::DriveConnectionMutations,

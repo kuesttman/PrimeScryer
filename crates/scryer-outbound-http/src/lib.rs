@@ -2591,6 +2591,18 @@ pub fn plugin_reqwest_client() -> Client {
     CLIENT.clone()
 }
 
+/// Direct connection to the operator's download service. Its bearer key is
+/// valid only at that destination, including when the service runs on a LAN.
+pub fn download_service_client() -> reqwest::Result<Client> {
+    reqwest_client_builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .timeout(Duration::from_secs(10))
+        .pool_max_idle_per_host(4)
+        .build()
+}
+
 pub fn no_redirect_reqwest_client() -> Client {
     static CLIENT: LazyLock<Client> = LazyLock::new(|| {
         reqwest_client_builder()

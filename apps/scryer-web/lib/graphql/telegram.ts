@@ -1,0 +1,66 @@
+export const statusQuery = `
+  query TelegramStatus($canManageSystemSettings: Boolean!) {
+    telegramConnection {
+      connected revocationPending lastError
+      configured @include(if: $canManageSystemSettings)
+      publicName @include(if: $canManageSystemSettings)
+    }
+    telegramLogin @include(if: $canManageSystemSettings) { phase qrUrl qrExpiresAt expiresAt }
+    telegramDiscovery { running processed waitUntil error }
+  }
+`;
+
+export const countsQuery = `
+  query TelegramCounts($kind: String, $search: String) {
+    telegramChannelCounts(kind: $kind, search: $search) {
+      total suggested maybe none enabled absent
+    }
+  }
+`;
+
+export const channelsQuery = `
+  query TelegramChannels($level: String!, $kind: String, $enabled: Boolean, $search: String, $limit: Int!, $offset: Int!) {
+    telegramChannels(level: $level, kind: $kind, enabled: $enabled, search: $search, limit: $limit, offset: $offset) {
+      id name username kind restricted inexact level present enabled libraryId
+      reasons { code count total }
+    }
+  }
+`;
+
+export const librariesQuery = `
+  query TelegramLibraries { libraries { id name facet } }
+`;
+
+export const credentialsMutation = `
+  mutation TelegramCredentials($apiId: Int!, $apiHash: String!) {
+    setTelegramCredentials(apiId: $apiId, apiHash: $apiHash)
+  }
+`;
+export const loginMutation = `
+  mutation TelegramLogin($phone: String) { startTelegramLogin(phone: $phone) }
+`;
+export const codeMutation = `
+  mutation TelegramCode($code: String!) { submitTelegramCode(code: $code) }
+`;
+export const passwordMutation = `
+  mutation TelegramPassword($password: String!) { submitTelegramPassword(password: $password) }
+`;
+export const cancelMutation = `mutation TelegramCancel { cancelTelegramLogin }`;
+export const logoutMutation = `mutation TelegramLogout($forget: Boolean! = false) { logoutTelegram(forget: $forget) }`;
+export const refreshMutation = `mutation TelegramRefresh { startTelegramDiscovery }`;
+export const stopMutation = `mutation TelegramStop { cancelTelegramDiscovery }`;
+export const enableMutation = `
+  mutation TelegramEnable($id: ID!, $enabled: Boolean!) {
+    setTelegramChannelEnabled(id: $id, enabled: $enabled)
+  }
+`;
+export const suggestionsMutation = `
+  mutation TelegramSuggestions($ids: [ID!]!) {
+    enableSuggestedTelegramChannels(ids: $ids)
+  }
+`;
+export const libraryMutation = `
+  mutation TelegramLibrary($id: ID!, $libraryId: ID) {
+    setTelegramChannelLibrary(id: $id, libraryId: $libraryId)
+  }
+`;

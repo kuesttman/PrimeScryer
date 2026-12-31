@@ -14,6 +14,7 @@ mod contracts;
 pub mod delete_refusal;
 #[cfg(feature = "runtime-diagnostics")]
 pub mod diagnostics;
+pub mod download_service;
 pub mod drive_connections;
 pub mod identify;
 pub mod intake;

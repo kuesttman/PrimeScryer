@@ -85,6 +85,7 @@ pub(crate) use on_both_engines_with_catalog;
 mod comparison;
 mod comparison_services;
 mod decisions;
+mod download_service;
 mod prune;
 mod reads;
 mod review_reads;

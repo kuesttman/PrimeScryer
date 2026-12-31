@@ -1198,6 +1198,15 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     for name in [
+        "downloadServiceConnection",
+        "downloadServiceHealth",
+        "downloadServiceScans",
+        "downloadServiceDownloads",
+        "downloadServiceLogs",
+    ] {
+        assert!(query_field_names.contains(&name), "missing query {name}");
+    }
+    for name in [
         "telegramConnection",
         "telegramLogin",
         "telegramDiscovery",
@@ -1210,7 +1219,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        query_field_count, 311,
+        query_field_count, 316,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1641,6 +1650,17 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(query_field_names.contains(&"intakeDiscardPath"));
     assert!(mutation_field_names.contains(&"checkCatalogSourceAccount"));
     for name in [
+        "createDownloadService",
+        "updateDownloadService",
+        "removeDownloadService",
+        "testDownloadService",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
+    for name in [
         "setTelegramCredentials",
         "startTelegramLogin",
         "submitTelegramCode",
@@ -1659,7 +1679,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 454,
+        mutation_field_count, 458,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2682,8 +2702,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Editing a catalog source account adds its own input: 1549->1550.
         // Live transfer usage adds the account status payload.
         // Account checks expose the closed provider status.
+        // The download service adds its connection, readings and input.
         // Telegram connection, login, discovery, channel, channel counts and reason.
-        1558,
+        1578,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2877,7 +2898,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Improvements and their title groups add six objects: 818->824.
     // TelegramChannelCounts adds one object.
     assert!(public_type_names.contains(&"TelegramChannelCounts"));
-    assert_eq!(kind_count("OBJECT"), 841);
+    assert_eq!(kind_count("OBJECT"), 860);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -2931,7 +2952,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds one input: 326->327.
     // Tagged media files add one input: 327->328.
     // Intake identification: 328->331.
-    assert_eq!(kind_count("INPUT_OBJECT"), 339);
+    assert_eq!(kind_count("INPUT_OBJECT"), 340);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

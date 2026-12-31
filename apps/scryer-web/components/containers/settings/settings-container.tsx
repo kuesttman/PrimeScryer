@@ -42,6 +42,7 @@ import {
   User,
   Users,
   HardDrive,
+  Send,
 } from "lucide-react";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
 import {
@@ -155,10 +156,18 @@ const SettingsAcquisitionSourcesContainer = lazy(async () => ({
     await import("@/components/containers/settings/settings-acquisition-sources-container")
   ).SettingsAcquisitionSourcesContainer,
 }));
+const SettingsDownloadService = lazy(
+  () => import("@/components/containers/settings/settings-download-service"),
+);
 const SettingsCatalogSourcesContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-catalog-sources-container")
   ).SettingsCatalogSourcesContainer,
+}));
+const SettingsTelegramContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-telegram-container")
+  ).SettingsTelegramContainer,
 }));
 const SettingsGoogleDriveContainer = lazy(async () => ({
   default: (
@@ -504,15 +513,19 @@ export const SettingsContainer = memo(function SettingsContainer({
                                               : settingsSection ===
                                                   "catalogSources"
                                                 ? t("settings.catalogSources")
-                                                : settingsSection ===
-                                                    "googleDrive"
-                                                  ? t("settings.googleDrive")
+                                                : settingsSection === "telegram"
+                                                  ? t("settings.telegram")
                                                   : settingsSection ===
-                                                      "acquisition"
-                                                    ? t("settings.acquisition")
-                                                    : t(
-                                                        "settings.qualityProfiles",
-                                                      );
+                                                      "googleDrive"
+                                                    ? t("settings.googleDrive")
+                                                    : settingsSection ===
+                                                        "acquisition"
+                                                      ? t(
+                                                          "settings.acquisition",
+                                                        )
+                                                      : t(
+                                                          "settings.qualityProfiles",
+                                                        );
   const primarySettingsNav = [
     {
       section: "profile" as const,
@@ -557,9 +570,21 @@ export const SettingsContainer = memo(function SettingsContainer({
       visible: canManageCatalogSettings,
     },
     {
+      section: "downloadService" as const,
+      label: t("downloadService.title"),
+      icon: Download,
+      visible: canManageCatalogSettings,
+    },
+    {
       section: "catalogSources" as const,
       label: t("settings.catalogSources"),
       icon: Link2,
+      visible: canManageCatalogSettings,
+    },
+    {
+      section: "telegram" as const,
+      label: t("settings.telegram"),
+      icon: Send,
       visible: canManageCatalogSettings,
     },
     {
@@ -649,7 +674,9 @@ export const SettingsContainer = memo(function SettingsContainer({
     ? t(posterOverlayTab.labelKey)
     : settingsSection === "acquisitionSources"
       ? t("settings.sources")
-      : settingsSectionLabel;
+      : settingsSection === "downloadService"
+        ? t("downloadService.title")
+        : settingsSectionLabel;
   const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
@@ -754,7 +781,9 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "qualityProfiles" &&
                   settingsSection !== "delayProfiles" &&
                   settingsSection !== "titleTags" &&
+                  settingsSection !== "downloadService" &&
                   settingsSection !== "catalogSources" &&
+                  settingsSection !== "telegram" &&
                   settingsSection !== "acquisitionSources" &&
                   settingsSection !== "googleDrive" &&
                   settingsSection !== "plugins" &&
@@ -940,8 +969,18 @@ export const SettingsContainer = memo(function SettingsContainer({
                         {t("status.permissionDenied")}
                       </p>
                     )
+                  ) : settingsSection === "downloadService" ? (
+                    <SettingsDownloadService
+                      canEdit={canManageSystemSettings}
+                    />
                   ) : settingsSection === "catalogSources" ? (
                     <SettingsCatalogSourcesContainer />
+                  ) : settingsSection === "telegram" ? (
+                    <SettingsTelegramContainer
+                      key={String(canManageSystemSettings)}
+                      canManageSystemSettings={canManageSystemSettings}
+                      uiLanguage={uiLanguage}
+                    />
                   ) : settingsSection === "googleDrive" ? (
                     <SettingsGoogleDriveContainer />
                   ) : settingsSection === "acquisition" ? (

@@ -723,6 +723,15 @@ export function buildRouteCommands({
             onSelect: buildNavigate(onNavigate, "settings", "titleTags"),
           } satisfies RouteCommand,
           {
+            id: "settings-download-service",
+            label: `${settingsGroupLabel} / ${t("downloadService.title")}`,
+            description: t("downloadService.title"),
+            groupLabel: settingsGroupLabel,
+            keywords: ["settings", "download", "service"],
+            icon: Settings,
+            onSelect: buildNavigate(onNavigate, "settings", "downloadService"),
+          } satisfies RouteCommand,
+          {
             id: "settings-catalog-sources",
             label: `${settingsGroupLabel} / ${t("settings.catalogSources")}`,
             description: t("settings.catalogSources"),
@@ -730,6 +739,15 @@ export function buildRouteCommands({
             keywords: ["settings", "catalog", "sources", "m3u", "playlist"],
             icon: Settings,
             onSelect: buildNavigate(onNavigate, "settings", "catalogSources"),
+          } satisfies RouteCommand,
+          {
+            id: "settings-telegram",
+            label: `${settingsGroupLabel} / ${t("settings.telegram")}`,
+            description: t("settings.telegram"),
+            groupLabel: settingsGroupLabel,
+            keywords: ["settings", "telegram", "channels", "groups"],
+            icon: Settings,
+            onSelect: buildNavigate(onNavigate, "settings", "telegram"),
           } satisfies RouteCommand,
           {
             id: "settings-rules",

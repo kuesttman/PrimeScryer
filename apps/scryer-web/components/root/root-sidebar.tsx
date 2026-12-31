@@ -75,6 +75,7 @@ import {
   User,
   Users,
   HardDrive,
+  Send,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Link, useLocation } from "react-router";
@@ -464,9 +465,21 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
   },
   {
+    id: "downloadService",
+    label: (t) => t("downloadService.title"),
+    icon: Download,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
     id: "catalogSources",
     label: (t) => t("settings.catalogSources"),
     icon: Link2,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "telegram",
+    label: (t) => t("settings.telegram"),
+    icon: Send,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
@@ -585,6 +598,8 @@ const SETTINGS_NAV_GROUPS: Array<{
       "delayProfiles",
       "titleTags",
       "catalogSources",
+      "telegram",
+      "downloadService",
       "googleDrive",
       "plugins",
       "scripts",
