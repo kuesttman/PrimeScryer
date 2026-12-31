@@ -569,6 +569,7 @@ struct FailingMediaFileRepo {
     inner: MediaFileStore,
     fail_file_id: String,
     commit_fault: Option<std::sync::Arc<FileJournalCommitFault>>,
+    rename_before_cleanup: Option<(String, String)>,
 }
 
 #[async_trait]
@@ -602,6 +603,7 @@ impl MediaFileRepository for FailingMediaFileRepo {
 
     fn supports_file_journal(&self) -> bool {
         self.commit_fault.is_some()
+            || (self.rename_before_cleanup.is_some() && self.inner.supports_file_journal())
     }
 
     async fn delete_missing_media_file_if_unreserved(
@@ -609,6 +611,13 @@ impl MediaFileRepository for FailingMediaFileRepo {
         file_id: &str,
         expected_path: Option<&str>,
     ) -> AppResult<bool> {
+        // The scan has already confirmed the old path missing. Commit the new
+        // path before the store can act on that observation.
+        if let Some((id, destination)) = &self.rename_before_cleanup
+            && file_id == id
+        {
+            self.inner.update_media_file_path(id, destination).await?;
+        }
         self.inner
             .delete_missing_media_file_if_unreserved(file_id, expected_path)
             .await
@@ -3098,6 +3107,16 @@ async fn seed_unchecked_title_folder_path(
             .await
             .expect("seed unchecked title folder path");
     assert_eq!(updated.rows_affected(), 1, "title {title_id} exists");
+}
+
+async fn title_updated_events(ctx: &TestContext, title_id: &str) -> i64 {
+    sqlx::query_scalar(
+        "SELECT COUNT(*) FROM domain_events WHERE title_id = ? AND event_type = 'title_updated'",
+    )
+    .bind(title_id)
+    .fetch_one(ctx.db.pool())
+    .await
+    .expect("count title updated events")
 }
 
 async fn activity_kinds_for_title(ctx: &TestContext, title_id: &str) -> Vec<String> {

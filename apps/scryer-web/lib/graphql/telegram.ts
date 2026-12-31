@@ -23,6 +23,7 @@ export const channelsQuery = `
     telegramChannels(level: $level, kind: $kind, enabled: $enabled, search: $search, limit: $limit, offset: $offset) {
       id name username kind restricted inexact level present enabled libraryId
       reasons { code count total }
+      missing history { filesRead reading exhausted pendingHigh lastReadAt stopReason }
     }
   }
 `;
@@ -62,5 +63,32 @@ export const suggestionsMutation = `
 export const libraryMutation = `
   mutation TelegramLibrary($id: ID!, $libraryId: ID) {
     setTelegramChannelLibrary(id: $id, libraryId: $libraryId)
+  }
+`;
+
+export const historyMutation = `
+  mutation TelegramRead($channelId: ID!) { startTelegramHistory(channelId: $channelId) }
+`;
+
+export const channelOptionsQuery = `
+  query TelegramChannelOptions($search: String, $limit: Int!, $offset: Int!) {
+    telegramChannels(search: $search, limit: $limit, offset: $offset) { id name }
+  }
+`;
+
+export const filesQuery = `
+  query TelegramFiles($channelId: ID, $kind: String, $situation: String, $search: String, $limit: Int!, $offset: Int!) {
+    telegramFiles(channelId: $channelId, kind: $kind, situation: $situation, search: $search, limit: $limit, offset: $offset) {
+      channelId channelName messageId name title matchedTitle year season episode
+      kind totalSize parts resolution situation
+    }
+  }
+`;
+
+export const fileCountsQuery = `
+  query TelegramFileCounts($channelId: ID, $kind: String, $search: String) {
+    telegramFileCounts(channelId: $channelId, kind: $kind, search: $search) {
+      missing better owned unknown ambiguous incomplete deleted
+    }
   }
 `;
