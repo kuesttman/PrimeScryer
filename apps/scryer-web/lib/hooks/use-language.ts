@@ -237,6 +237,8 @@ export function useLanguage(
           if (requestId !== languageRequestRef.current) {
             return;
           }
+          // Number and date formatters read lang during the next render.
+          document.documentElement.lang = normalized;
           setUiLanguage(normalized);
           writeStoredLanguageCode(normalized);
           if (notify) {

@@ -245,13 +245,10 @@ export const EpisodeRow = React.memo(function EpisodeRow({
     () => formatRuntimeFromSeconds(episode.durationSeconds),
     [episode.durationSeconds],
   );
-  const episodeSizeLabel = React.useMemo(
-    () =>
-      typeof episode.sizeBytes === "number" && episode.sizeBytes >= 0
-        ? formatFileSize(episode.sizeBytes)
-        : null,
-    [episode.sizeBytes],
-  );
+  const episodeSizeLabel =
+    typeof episode.sizeBytes === "number" && episode.sizeBytes >= 0
+      ? formatFileSize(episode.sizeBytes)
+      : null;
 
   const openPanelTab = React.useCallback(
     (tab: EpisodePanelTab) => {

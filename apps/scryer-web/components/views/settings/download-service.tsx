@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
-import { scaleByteCount } from "@/lib/utils/byte-size";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { documentUiLanguage } from "@/lib/utils/cron-description";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
@@ -59,14 +59,8 @@ function useLabels() {
     count: (value: number | null) => displayValue(value, number, missing),
     duration: (seconds: number | null) =>
       seconds === null ? null : quietTime(seconds, locale),
-    size: (bytes: number | null) => {
-      const scaled = bytes === null ? null : scaleByteCount(bytes);
-      if (!scaled) return missing;
-      const value = Number(scaled.value).toLocaleString(locale, {
-        minimumFractionDigits: scaled.value.includes(".") ? 1 : 0,
-      });
-      return value + " " + scaled.unit;
-    },
+    size: (bytes: number | null) =>
+      displayValue(bytes, formatByteCount, missing),
   };
 }
 

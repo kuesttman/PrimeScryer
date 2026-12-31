@@ -54,7 +54,9 @@ root.render(<PageShellFallback />);
 
 async function bootstrap() {
   try {
-    await loadLocaleDictionary(initialUiLanguage());
+    const language = initialUiLanguage();
+    await loadLocaleDictionary(language);
+    document.documentElement.lang = language;
   } catch (error) {
     console.error("Failed to load the initial translation dictionary.", error);
   }

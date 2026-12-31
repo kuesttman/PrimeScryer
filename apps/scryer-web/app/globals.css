@@ -27,6 +27,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --background-color-primary: var(--primary-fill);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -123,7 +124,7 @@
   --scry-danger-bg-strong: rgba(var(--scry-danger-rgb), 0.18);
   --scry-danger-border: rgba(var(--scry-danger-rgb), 0.34);
   --scry-danger-border-strong: rgba(var(--scry-danger-rgb), 0.56);
-  --scry-danger-text: #b91c1c;
+  --scry-danger-text: #af1a1a;
   --scry-danger-text-soft: #dc2626;
   --scry-danger-solid: #dc2626;
   --scry-danger-solid-hover: #b91c1c;
@@ -134,7 +135,7 @@
   --scry-warning-bg-strong: rgba(var(--scry-warning-rgb), 0.2);
   --scry-warning-border: rgba(var(--scry-warning-rgb), 0.38);
   --scry-warning-border-strong: rgba(var(--scry-warning-rgb), 0.56);
-  --scry-warning-text: #b45309;
+  --scry-warning-text: #964508;
   --scry-warning-solid: #d97706;
   --scry-warning-solid-hover: #b45309;
   --scry-warning-on-solid: #451a03;
@@ -191,9 +192,9 @@
   --scry-text2: #36425c;
   --scry-text3: #3d4a63;
   --scry-text4: #55607a;
-  --scry-muted: #5f6b86;
-  --scry-muted2: #7a8499;
-  --scry-muted3: #687596;
+  --scry-muted: #57627b;
+  --scry-muted2: #5c6474;
+  --scry-muted3: #5a6582;
   --scry-faint: #7a8499;
   --scry-faint2: #8b93a6;
   --scry-faint3: #99a1b3;
@@ -253,13 +254,20 @@
   --popover-foreground: #2d3850;
   --primary: var(--scry-accent);
   --primary-foreground: #ffffff;
+  --primary-fill: #575ff4;
+  /* Shift the opaque fill away from the label, including custom accents. */
+  --primary-hover: color-mix(
+    in srgb,
+    var(--primary-fill) 94%,
+    hsl(from var(--primary-foreground) 0 0 calc(100 - l))
+  );
   --secondary: #eef1f8;
   --secondary-foreground: #1b2740;
   --muted: #eef1f8;
   --muted-foreground: #5f6b86;
   --accent: #eef1f8;
   --accent-foreground: #1b2740;
-  --destructive: var(--scry-danger-solid);
+  --destructive: var(--scry-danger-text);
   --destructive-foreground: #fef2f2;
   --border-color: #e3e7f0;
   --input: #d9dee9;
@@ -297,9 +305,9 @@
   --scry-danger-bg-strong: rgba(var(--scry-danger-rgb), 0.2);
   --scry-danger-border: rgba(var(--scry-danger-rgb), 0.36);
   --scry-danger-border-strong: rgba(var(--scry-danger-rgb), 0.58);
-  --scry-danger-text: #fca5a5;
+  --scry-danger-text: #fcacac;
   --scry-danger-text-soft: #f87171;
-  --scry-danger-solid: #ef4444;
+  --scry-danger-solid: #cf3939;
   --scry-danger-solid-hover: #dc2626;
   --scry-danger-on-solid: #fff7f7;
   --scry-warning: #fbbf24;
@@ -393,13 +401,14 @@
   --popover-foreground: #dbe5ff;
   --primary: var(--scry-accent);
   --primary-foreground: #f9fbff;
+  --primary-fill: #585ff4;
   --secondary: #0e1730;
   --secondary-foreground: #dbe5ff;
   --muted: #101a30;
   --muted-foreground: #8b96b9;
   --accent: #0e1730;
   --accent-foreground: #dbe5ff;
-  --destructive: var(--scry-danger-solid);
+  --destructive: var(--scry-danger-text);
   --destructive-foreground: #fef2f2;
   --border-color: #16213c;
   --input: #2a3656;
@@ -416,6 +425,20 @@
   --sidebar-ring: var(--ring);
   --dark-atmo-emerald: rgba(var(--scry-accent-rgb), 0.026);
   --dark-atmo-white: rgba(255, 255, 255, 0.014);
+}
+
+/* Some callers supply the old translucent hover class themselves, overriding
+   the Button variant. Keep those primary fills opaque too. */
+@layer utilities {
+  @media (hover: hover) {
+    .bg-primary.hover\:bg-primary\/90:hover {
+      background-color: var(--primary-hover);
+    }
+
+    .\!bg-primary.hover\:\!bg-primary\/90:hover {
+      background-color: var(--primary-hover) !important;
+    }
+  }
 }
 
 html {

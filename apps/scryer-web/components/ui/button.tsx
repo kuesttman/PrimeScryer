@@ -10,9 +10,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "border-0 bg-primary text-primary-foreground shadow-none hover:bg-primary/90 focus-visible:ring-[var(--scry-accent-ring)]",
+          "border-0 bg-primary text-primary-foreground shadow-none hover:bg-[var(--primary-hover)] focus-visible:ring-[var(--scry-accent-ring)]",
         primary:
-          "border-0 bg-primary text-primary-foreground shadow-none hover:bg-primary/90 focus-visible:ring-[var(--scry-accent-ring)]",
+          "border-0 bg-primary text-primary-foreground shadow-none hover:bg-[var(--primary-hover)] focus-visible:ring-[var(--scry-accent-ring)]",
         destructive:
           "border border-[var(--scry-danger-border)] bg-[var(--scry-danger-solid)] text-[var(--scry-danger-on-solid)] hover:border-[var(--scry-danger-border-strong)] hover:bg-[var(--scry-danger-solid-hover)] focus-visible:ring-[var(--scry-danger-border-strong)]",
         warning:

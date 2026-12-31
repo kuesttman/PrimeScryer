@@ -80,6 +80,7 @@ const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
 
 /** CSS custom properties derived from a single highlight color. */
 const ACCENT_CSS_VARS = [
+  "--primary-fill",
   "--primary-foreground",
   "--scry-accent",
   "--scry-accent-rgb",
@@ -205,6 +206,7 @@ export function deriveAccentCssVars(
   const luminance =
     0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b);
   return {
+    "--primary-fill": accent,
     "--primary-foreground": luminance > 0.179 ? "#000000" : "#ffffff",
     "--scry-accent": accent,
     "--scry-accent-rgb": `${rgb.r}, ${rgb.g}, ${rgb.b}`,
