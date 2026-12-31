@@ -156,6 +156,10 @@ test("file tag templates generate checks for movies and episodes and reopen with
   });
   const cases = [
     [
+      { kind: "UNSUPPORTED_VIDEO_CODEC", codecs: ["MPEG2", "MPEG4"] },
+      [["video_codec_allowlist", "MPEG2,MPEG4"]],
+    ],
+    [
       { kind: "UNSUPPORTED_VIDEO_CODEC", codecs: ["H.265", "VP9"] },
       [["video_codec_allowlist", "H.265,VP9"]],
     ],
@@ -268,6 +272,15 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
     }).regoSource,
     "",
   );
+  for (const codec of ["XVID", "DIVX"]) {
+    assert.equal(
+      applyLifecycleFileTagTemplate(draft, {
+        kind: "UNSUPPORTED_VIDEO_CODEC",
+        codecs: [codec],
+      }).regoSource,
+      "",
+    );
+  }
   for (const codecs of [[], ["DDP"], ["AV1"], ["unknown"]]) {
     assert.equal(
       applyLifecycleFileTagTemplate(draft, {

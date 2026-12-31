@@ -306,6 +306,8 @@ fn payload<T, U: From<T>>(page: Page<T>) -> (Vec<U>, MissingLibraryPageInfo) {
 }
 
 /// Why an existing title or episode has a version to improve.
+/// For container and codec reasons, a replacement must have none of the three
+/// file tags for unsupported containers, video codecs or audio codecs.
 #[derive(Clone, Copy, Eq, PartialEq, Enum)]
 enum MissingLibraryImprovementReason {
     /// An ordinary live copy has the low-quality tag.

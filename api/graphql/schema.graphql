@@ -27173,6 +27173,8 @@ type MissingLibraryImprovementPage {
 
 """
 Why an existing title or episode has a version to improve.
+For container and codec reasons, a replacement must have none of the three
+file tags for unsupported containers, video codecs or audio codecs.
 """
 enum MissingLibraryImprovementReason {
 	"""

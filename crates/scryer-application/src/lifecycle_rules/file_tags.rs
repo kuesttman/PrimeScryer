@@ -346,7 +346,7 @@ fn video_evidence(file: &TitleMediaFile, codecs: &[crate::VideoCodec]) -> Option
     }
     // A known probe format such as VP8 can be absent from the release enum.
     let codec = file.analysis_details.selected_video()?.codec.as_ref()?;
-    if let Some(value) = crate::VideoCodec::parse(codec.as_str()) {
+    if let Some(value) = crate::VideoCodec::parse_file(codec.as_str()) {
         return Some((value.to_string(), !codecs.contains(&value)));
     }
     (codec.kind() == Some(StreamKind::Video)).then(|| (codec.as_str().to_ascii_uppercase(), true))
@@ -367,9 +367,12 @@ fn audio_evidence(
         AudioTrackScope::Primary => &[][..],
         AudioTrackScope::Any => file.audio_streams.as_slice(),
     };
-    let streams = streams.iter().map(|stream| stream.codec.as_deref());
-    for raw in std::iter::once(file.audio_codec.as_deref()).chain(streams) {
-        match raw.and_then(crate::AudioCodec::parse_file) {
+    let primary = (file.audio_codec.as_deref(), file.audio_profile.as_deref());
+    let streams = streams
+        .iter()
+        .map(|stream| (stream.codec.as_deref(), stream.profile.as_deref()));
+    for (raw, profile) in std::iter::once(primary).chain(streams) {
+        match raw.and_then(|codec| crate::AudioCodec::from_analysis(codec, profile)) {
             Some(codec) if !codecs.contains(&codec) => return Some((codec.to_string(), true)),
             Some(codec) => accepted = Some(codec),
             None => {
@@ -615,6 +618,12 @@ fn codec_checks_distinguish_probe_only_formats_from_unknown_streams() {
         },
         ..Default::default()
     });
+    file.analysis_details.streams[0].codec = Some(Codec::from("mpeg2video"));
+    let mpeg2 = FileTagThreshold::VideoCodecAllowlist(vec![VideoCodec::Mpeg2]);
+    assert_eq!(
+        evidence(&file, &mpeg2, "UNSUPPORTED_VIDEO_CODEC").1,
+        FileTagPreviewStatus::Clear
+    );
     for (video_label, audio_label, expected) in [
         ("vp8", "mp2", Marked),
         ("unknown", "unknown", Indeterminate),
@@ -699,6 +708,20 @@ fn codec_checks_require_published_known_codecs_and_respect_audio_scope() {
             "{alias}"
         );
     }
+    file.audio_codec = Some("dts".into());
+    file.audio_profile = Some("DTS-HD MA".into());
+    file.audio_streams =
+        vec![serde_json::from_str(r#"{"codec":"dts","profile":"DTS-HD MA + DTS:X"}"#).unwrap()];
+    assert_eq!(
+        audio_evidence(&file, AudioTrackScope::Primary, &[AudioCodec::DtsMa]),
+        Some(("DTSMA".into(), false))
+    );
+    assert_eq!(
+        audio_evidence(&file, AudioTrackScope::Any, &[AudioCodec::DtsMa]),
+        Some(("DTSX".into(), true))
+    );
+    file.audio_codec = Some("flac".into());
+    file.audio_profile = None;
     file.audio_streams = vec![
         serde_json::from_str(r#"{"codec":"opus"}"#).unwrap(),
         serde_json::from_str(r#"{"codec":"flac"}"#).unwrap(),

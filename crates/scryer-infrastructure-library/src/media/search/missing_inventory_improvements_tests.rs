@@ -222,6 +222,21 @@ const MP4_ONLY: &str = "
 const LEGACY_CASES: &[(&str, bool, &[&str])] = &[
     (LEGACY_FIXTURE, true, &["e2"]),
     (BETTER_COPIES, false, &[]),
+    // Even an allowed container cannot replace a legacy copy if its
+    // video or audio has been rejected.
+    (
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at) VALUES
+            ('medium', 'system:unsupported_video_codec', '', '2020-01-01T00:00:00.000Z'),
+            ('stale-cam', 'system:unsupported_audio_codec', '', '2020-01-01T00:00:00.000Z');",
+        true,
+        &["e1", "e2"],
+    ),
+    (
+        "DELETE FROM ps_file_tag_assignments WHERE tag_id IN
+            ('system:unsupported_video_codec', 'system:unsupported_audio_codec');",
+        false,
+        &[],
+    ),
     (MP4_ONLY, false, &["e1", "e2"]),
     (
         "UPDATE media_files SET container_format = 'webm' WHERE id = 'stale-cam';
@@ -304,23 +319,24 @@ const CODEC_CASES: &[CodecCase<'_>] = &[
          UPDATE media_files SET scan_status = 'imported' WHERE id = 'stale-cam';",
         false, &["e2"], false, &["e2"],
     ),
-    // Both primaries pass, but ANY found DTS on secondary tracks. The files
-    // must not hide each other. A different rule keeps its own policy.
+    // ANY found DTS on secondary tracks. Neither copy can clear any
+    // upgrade reason, even if the other assignment came from another rule.
     (
         "UPDATE media_files SET audio_codec = 'aac' WHERE id = 'pack';
          UPDATE ps_file_tag_assignments SET threshold = 'ANY:AAC,EAC3', measured_value = 'DTS' WHERE rule_id = 'a';
          INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, measured_value, threshold, assigned_at)
          VALUES ('medium', 'system:unsupported_audio_codec', 'a', 'audio_codec_allowlist', 'DTS', 'ANY:AAC,EAC3', '2020-01-01T00:00:00.000Z');",
-        false, &["e2"], false, &["e1", "e2"],
+        false, &["e1", "e2"], false, &["e1", "e2"],
     ),
     (
         "UPDATE ps_file_tag_assignments SET rule_id = 'b', threshold = 'ANY:FLAC' WHERE file_id = 'medium' AND rule_id = 'a';
          UPDATE media_files SET audio_codec = 'flac' WHERE id = 'pack';",
-        false, &["e2"], false, &["e2"],
+        false, &["e1", "e2"], false, &["e1", "e2"],
     ),
     // Raising the rule's bar keeps the same H.264 copy from clearing e1.
     (
-        "UPDATE ps_file_tag_assignments
+        "DELETE FROM ps_file_tag_assignments WHERE rule_id = 'b';
+         UPDATE ps_file_tag_assignments
          SET rule_id = 'v', measure = 'video_codec_allowlist', threshold = 'H.265'
          WHERE file_id = 'pack' AND tag_id = 'system:unsupported_video_codec';",
         false, &["e1", "e2"], false, &["e2"],
@@ -328,6 +344,50 @@ const CODEC_CASES: &[CodecCase<'_>] = &[
     (
         "UPDATE media_files SET video_codec = 'HEVC' WHERE id = 'medium';",
         false, &["e2"], false, &["e2"],
+    ),
+    // A container rejection also disqualifies a copy with accepted codecs.
+    (
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ('medium', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z');",
+        false, &["e1", "e2"], false, &["e1", "e2"],
+    ),
+    // The analyzer stores MPEG-2 and PCM under probe-specific names.
+    (
+        "DELETE FROM ps_file_tag_assignments WHERE file_id = 'medium' AND tag_id = 'system:legacy_container';
+         UPDATE ps_file_tag_assignments SET threshold = 'MPEG2' WHERE rule_id = 'v';
+         UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:PCM' WHERE rule_id = 'a' AND file_id = 'pack';
+         UPDATE media_files SET video_codec = 'mpeg2video', audio_codec = 'pcm_bluray' WHERE id = 'medium';",
+        false, &["e2"], false, &["e2"],
+    ),
+    (
+        "UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:DTSMA' WHERE rule_id = 'a' AND file_id = 'pack';
+         UPDATE media_files SET audio_codec = 'dts', audio_profile = 'DTS-HD MA' WHERE id = 'medium';",
+        false, &["e2"], false, &["e2"],
+    ),
+    (
+        "UPDATE media_files SET audio_profile = 'DTS-HD MA + DTS:X IMAX' WHERE id = 'medium';",
+        false, &["e2"], false, &["e1", "e2"],
+    ),
+    (
+        "UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:DTSX' WHERE rule_id = 'a' AND file_id = 'pack';",
+        false, &["e2"], false, &["e2"],
+    ),
+    (
+        "UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:DTSHD' WHERE rule_id = 'a' AND file_id = 'pack';
+         UPDATE media_files SET audio_profile = 'DTS-HD HRA' WHERE id = 'medium';",
+        false, &["e2"], false, &["e2"],
+    ),
+    // Same movie, same height. A passes audio, B passes video, but neither
+    // is an acceptable replacement. Both old review sizes are stale.
+    (
+        "UPDATE ps_missing_movie_file_reviews SET size_bytes = 10 WHERE file_id = 'cut';
+         UPDATE media_files SET scan_status = 'scanned', container_format = 'mkv', video_height = 1080,
+            video_codec = 'av1', audio_codec = 'aac' WHERE id = 'stale-cam';
+         UPDATE media_files SET container_format = 'mkv', video_height = 1080,
+            video_codec = 'h264', audio_codec = 'dts' WHERE id = 'cut';
+         UPDATE ps_file_tag_assignments SET file_id = 'cut', threshold = 'PRIMARY:AAC,EAC3'
+            WHERE file_id = 'stale-cam' AND tag_id = 'system:unsupported_audio_codec';",
+        true, &["e2"], true, &["e2"],
     ),
 ];
 
@@ -440,6 +500,7 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
         )
         .await;
     }
+    assert_equivalent(&services.datastore()).await;
 }
 
 #[tokio::test]
@@ -495,6 +556,7 @@ async fn missing_inventory_improvements_postgres_equivalence() {
         )
         .await;
     }
+    assert_equivalent(&db).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"

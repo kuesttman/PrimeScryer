@@ -44,7 +44,7 @@ pub(crate) fn for_title(
         num_chapters: i32::try_from(title.chapters.len()).ok(),
         video_codec: video
             .and_then(|stream| stream.codec.as_ref())
-            .and_then(|codec| crate::release_parser::VideoCodec::parse(codec.as_str())),
+            .and_then(|codec| crate::release_parser::VideoCodec::parse_file(codec.as_str())),
         video_width: video.and_then(|stream| stream.width),
         video_height: video.and_then(|stream| stream.height),
         video_bitrate_kbps: video.and_then(|stream| kbps(stream.metadata.bitrate_bps)),

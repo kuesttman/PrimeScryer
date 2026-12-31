@@ -3,9 +3,16 @@ import {
   VIDEO_CODEC_CHOICES,
 } from "../constants/quality-profiles.ts";
 
+// The probe identifies XviD and DivX as MPEG-4, regardless of encoder.
+export const FILE_TAG_VIDEO_CHOICES = VIDEO_CODEC_CHOICES.filter(
+  ({ value }) => value !== "XVID" && value !== "DIVX",
+);
+
 // DDP and EAC3 are the same base codec in analyzed audio.
 export const FILE_TAG_AUDIO_CHOICES = AUDIO_CODEC_CHOICES.filter(
   ({ value }) => value !== "DDP",
+).map((choice) =>
+  choice.value === "DTSHD" ? { ...choice, label: "DTS-HD HRA" } : choice,
 );
 
 export const FILE_TAG_CONTAINER_CHOICES = [
@@ -85,7 +92,7 @@ function fileTagChecks(parameters: FileTagTemplateParameters): FileTagCheck[] {
   }
   if ("codecs" in parameters) {
     const audio = parameters.kind === "UNSUPPORTED_AUDIO_CODEC";
-    const choices = audio ? FILE_TAG_AUDIO_CHOICES : VIDEO_CODEC_CHOICES;
+    const choices = audio ? FILE_TAG_AUDIO_CHOICES : FILE_TAG_VIDEO_CHOICES;
     const codecs = [...new Set(parameters.codecs)];
     if (
       !codecs.length ||

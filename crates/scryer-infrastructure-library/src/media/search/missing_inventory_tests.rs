@@ -400,6 +400,12 @@ async fn missing_inventory_sqlite_query_plans() {
     );
     for plan in sparse.into_iter().chain([dense, details(&few)]) {
         assert!(
+            plan.iter().any(|line| line.starts_with("SEARCH other_tag ")
+                && line.contains("file_id=?")
+                && line.contains("tag_id=?")),
+            "{plan:?}"
+        );
+        assert!(
             !plan.iter().any(|line| {
                 line.starts_with("SCAN ")
                     && matches!(
@@ -637,6 +643,17 @@ async fn missing_inventory_postgres_query_plans() {
         .collect();
     for plan in [&legacy, &video, &audio, &dense].into_iter().chain(&others) {
         assert_no_catalog_scan(plan);
+        assert!(
+            postgres_nodes(plan).iter().any(|node| {
+                node["Alias"]
+                    .as_str()
+                    .is_some_and(|alias| alias.starts_with("other_tag"))
+                    && node["Index Cond"]
+                        .as_str()
+                        .is_some_and(|condition| condition.contains("file_id"))
+            }),
+            "{plan}"
+        );
         for node in postgres_nodes(plan) {
             assert!(
                 node["Node Type"] != "Seq Scan"

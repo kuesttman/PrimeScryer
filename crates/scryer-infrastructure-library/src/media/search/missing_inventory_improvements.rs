@@ -162,9 +162,11 @@ fn needs_alternative(reason: Option<ImprovementReason>) -> bool {
 
 // Generate the SQL mapping from the same closed vocabulary as rule evidence.
 // An unrecognized value yields NULL and can never prove an acceptable upgrade.
-fn canonical_codec<T: std::fmt::Display>(column: &str, aliases: &[(T, &[&str])]) -> String {
+fn canonical_codec<T: std::fmt::Display + Copy>(
+    column: &str,
+    aliases: impl Iterator<Item = (T, &'static [&'static str])>,
+) -> String {
     let cases = aliases
-        .iter()
         .flat_map(|(codec, names)| {
             names
                 .iter()
@@ -175,25 +177,29 @@ fn canonical_codec<T: std::fmt::Display>(column: &str, aliases: &[(T, &[&str])])
     format!("CASE UPPER(TRIM({column})) {cases} END")
 }
 
-fn audio_allowed(position: &str, per_row: &str) -> String {
+fn audio_allowed(position: &str) -> String {
+    use scryer_application::AudioCodec;
     use scryer_domain::file_tags::DEFAULT_AUDIO_CODEC_ALLOWLIST;
-    let codec = canonical_codec(
+    let base = canonical_codec(
         "better.audio_codec",
-        scryer_application::AudioCodec::FILE_ALIASES,
+        AudioCodec::FILE_ALIASES.iter().copied(),
     );
-    // The analyzer stores the primary codec in media_files. The other streams
-    // are compressed. ANY evaluates them in the rule pass, so reject a copy
-    // marked by that same rule, without reading blobs or mixing policies.
+    let dts = canonical_codec(
+        "better.audio_profile",
+        AudioCodec::DTS_PROFILES.iter().copied(),
+    );
+    let codec = format!(
+        "CASE WHEN UPPER(TRIM(better.audio_codec)) = 'DTS' THEN COALESCE({dts}, 'DTS')
+              WHEN SUBSTR(UPPER(TRIM(better.audio_codec)), 1, 4) = 'PCM_'
+                   AND LENGTH(TRIM(better.audio_codec)) > 4 THEN 'PCM'
+              ELSE {base} END"
+    );
     format!(
         "{position}(',' || CASE WHEN tag.measure = 'audio_codec_allowlist' THEN
              CASE WHEN tag.threshold LIKE 'ANY:%' THEN substr(tag.threshold, 5)
                   WHEN tag.threshold LIKE 'PRIMARY:%' THEN substr(tag.threshold, 9)
                   ELSE tag.threshold END ELSE '{DEFAULT_AUDIO_CODEC_ALLOWLIST}' END || ',',
-             ',' || {codec} || ',') > 0
-         AND NOT EXISTS (
-             SELECT 1 FROM ps_file_tag_assignments other_tag
-             WHERE tag.threshold LIKE 'ANY:%' AND other_tag.file_id = better.id
-               AND other_tag.tag_id = tag.tag_id AND other_tag.rule_id = tag.rule_id {per_row})"
+             ',' || {codec} || ',') > 0"
     )
 }
 
@@ -238,12 +244,12 @@ fn upgrade_match(datastore: &StoreDatastore, inventory: &InventorySql, tag: &str
                 use scryer_domain::file_tags::DEFAULT_VIDEO_CODEC_ALLOWLIST;
                 let canonical = canonical_codec(
                     "better.video_codec",
-                    scryer_application::VideoCodec::ALIASES,
+                    scryer_application::VideoCodec::file_aliases(),
                 );
                 format!("{position}(',' || CASE WHEN tag.measure = 'video_codec_allowlist'
                     THEN tag.threshold ELSE '{DEFAULT_VIDEO_CODEC_ALLOWLIST}' END || ',', ',' || {canonical} || ',') > 0")
             } else {
-                audio_allowed(position, per_row)
+                audio_allowed(position)
             };
             (source, format!(" AND ({codec})"))
         }
@@ -251,11 +257,17 @@ fn upgrade_match(datastore: &StoreDatastore, inventory: &InventorySql, tag: &str
     };
     // Without the old copy's height we cannot establish an upgrade. Keep the reason.
     // An unreadable import has a container and height taken from its name, but no codec.
+    // A single replacement must clear all three tags, including ANY audio
+    // failures on secondary streams that are not in the flat catalog.
     let alternative = format!(
         "better.id <> mf.id AND better.title_id = t.id AND {live}
          AND (better.scan_status = 'scanned' OR better.analysis_revision > 0)
          AND better.video_codec IS NOT NULL AND {name} NOT IN ({ignored})
-         AND mf.video_height > 0 AND better.video_height >= mf.video_height AND {allowed}{codec}"
+         AND mf.video_height > 0 AND better.video_height >= mf.video_height AND {allowed}{codec}
+         AND NOT EXISTS (
+             SELECT 1 FROM ps_file_tag_assignments other_tag
+             WHERE other_tag.file_id = better.id
+               AND other_tag.tag_id IN ('{LEGACY_TAG}', '{VIDEO_TAG}', '{AUDIO_TAG}') {per_row})"
     );
     format!(
         "EXISTS (

@@ -2,12 +2,12 @@ import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
-import { VIDEO_CODEC_CHOICES } from "@/lib/constants/quality-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   FILE_TAG_AUDIO_CHOICES,
   FILE_TAG_CONTAINER_CHOICES,
   FILE_TAG_RESOLUTION_CHOICES,
+  FILE_TAG_VIDEO_CHOICES,
   LOW_QUALITY_RESOLUTION_CHOICES,
   type FileTagTemplateParameters,
 } from "@/lib/utils/lifecycle-file-tag-templates";
@@ -25,7 +25,7 @@ export function LifecycleFileTagTemplateFields({
     const choices = codec
       ? parameters.kind === "UNSUPPORTED_AUDIO_CODEC"
         ? FILE_TAG_AUDIO_CHOICES
-        : VIDEO_CODEC_CHOICES
+        : FILE_TAG_VIDEO_CHOICES
       : FILE_TAG_CONTAINER_CHOICES.map((value) => ({ value, label: value }));
     const selected = codec ? parameters.codecs : parameters.containers;
     return (
