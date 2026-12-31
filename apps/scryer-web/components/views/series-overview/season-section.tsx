@@ -477,13 +477,10 @@ function SeasonSectionImpl({
     return getCollectionEpisodeProgressPresentation(counts, t);
   }, [collection, episodes, mediaFilesByEpisode, t]);
 
-  const collectionSizeLabel = React.useMemo(() => {
-    if (typeof collection.sizeBytes === "number" && collection.sizeBytes >= 0) {
-      return formatFileSize(collection.sizeBytes);
-    }
-
-    return null;
-  }, [collection.sizeBytes]);
+  const collectionSizeLabel =
+    typeof collection.sizeBytes === "number" && collection.sizeBytes >= 0
+      ? formatFileSize(collection.sizeBytes)
+      : null;
 
   const isSpecials = isSpecialsCollection(collection);
   const showCollectionHeader = true;

@@ -81,12 +81,15 @@ export function ConfirmDialog({
                 document.activeElement instanceof HTMLElement
                   ? document.activeElement
                   : null;
+              const field = contentRef.current?.querySelector<HTMLElement>(
+                ':is(input:not([type="hidden"]), textarea, select):enabled:not([hidden])',
+              );
               const target = isBusy
                 ? contentRef
                 : confirmButtonVariant === "destructive" || confirmDisabled
                   ? cancelRef
                   : confirmRef;
-              target.current?.focus();
+              (field ?? target.current)?.focus();
             }}
             onCloseAutoFocus={(event) => {
               const restoreTarget = restoreFocusRef.current;

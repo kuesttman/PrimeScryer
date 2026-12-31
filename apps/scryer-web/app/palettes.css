@@ -87,7 +87,7 @@ html[data-palette="EMBER"] {
 
 html[data-palette="PAPYRUS"] {
   --scry-warning-text: #7d3906;
-  --destructive: #9f1c1c;
+  --scry-danger-text: #991717;
   --palette-page: #d8d0c4;
   --palette-surface: #ece6dc;
   --palette-ink: #37312b;
@@ -448,6 +448,7 @@ html:is(
   --popover-foreground: var(--foreground);
   --primary: var(--scry-accent);
   --primary-foreground: var(--palette-on-accent, #ffffff);
+  --primary-fill: var(--palette-primary-fill, var(--primary));
   --secondary: var(--scry-hover);
   --secondary-foreground: var(--foreground);
   --muted: var(--scry-hover);
@@ -996,7 +997,7 @@ html.dark[data-style="GLASS"] {
 
 /* Classic has no palette variables of its own; Square and Glass read them. */
 html:is([data-palette="CLASSIC"], [data-palette="SCRYER_DEFAULT"]) {
-  --palette-on-accent: #000000;
+  --palette-primary-fill: #5a63fd;
   --palette-page: #f4f6fb;
   --palette-surface: #ffffff;
   --palette-ink: #16203a;
@@ -1024,7 +1025,7 @@ html.dark[data-palette="ARCTIC"] {
   --palette-page: #0e141c;
   --palette-surface: #172231;
   --palette-ink: #f5f5f7;
-  --palette-on-accent: #000000;
+  --palette-primary-fill: #0975e2;
   --scry-accent: #0a84ff;
   --scry-accent-rgb: 10, 132, 255;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
@@ -1062,7 +1063,6 @@ html[data-palette="SEQUOIA"] {
   --palette-page: #e8eee8;
   --palette-surface: #f7faf7;
   --palette-ink: #18231b;
-  --palette-on-accent: #000000;
   --scry-accent: #248a3d;
   --scry-accent-rgb: 36, 138, 61;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
@@ -1099,7 +1099,7 @@ html.dark[data-palette="DUSK"] {
   --palette-page: #131119;
   --palette-surface: #211c2b;
   --palette-ink: #f3eff8;
-  --palette-on-accent: #000000;
+  --palette-primary-fill: #a64ed3;
   --scry-accent: #bf5af2;
   --scry-accent-rgb: 191, 90, 242;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 75%, white);
@@ -1155,7 +1155,6 @@ html[data-palette="NEON"] {
   --palette-page: #eef3f8;
   --palette-surface: #fbfdff;
   --palette-ink: #152030;
-  --palette-on-accent: #000000;
   --scry-accent: #0089a6;
   --scry-accent-rgb: 0, 137, 166;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
@@ -1181,7 +1180,6 @@ html[data-palette="REACTOR"] {
   --palette-page: #f8f2ea;
   --palette-surface: #fefbf6;
   --palette-ink: #2b1f12;
-  --palette-on-accent: #000000;
   --scry-accent: #b86e00;
   --scry-accent-rgb: 184, 110, 0;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
@@ -1207,7 +1205,6 @@ html[data-palette="ACID"] {
   --palette-page: #eef6f0;
   --palette-surface: #fbfefc;
   --palette-ink: #14241a;
-  --palette-on-accent: #000000;
   --scry-accent: #2f8a0a;
   --scry-accent-rgb: 47, 138, 10;
   --scry-accent2: color-mix(in srgb, var(--scry-accent) 80%, white);
@@ -1253,7 +1250,28 @@ html.dark[data-palette="SYNTHWAVE"] {
   --scry-muted: color-mix(in srgb, var(--palette-ink) 62%, transparent);
 }
 
-/* Inset fields over the darkest end of the Glass wallpaper. */
+/* Darken only the filled control. Dark mode uses a different accent and label. */
+html:not(.dark)[data-palette="SEQUOIA"] {
+  --palette-primary-fill: #24883c;
+}
+
+html:not(.dark)[data-palette="NEON"] {
+  --palette-primary-fill: #00819d;
+}
+
+html:not(.dark)[data-palette="REACTOR"] {
+  --palette-primary-fill: #ab6600;
+}
+
+html:not(.dark)[data-palette="ACID"] {
+  --palette-primary-fill: #2e880a;
+}
+
+/* Inset fields and status badges over the darkest end of the Glass wallpaper. */
+html[data-style="GLASS"][data-palette="PAPYRUS"] {
+  --scry-danger-text: #7d1313;
+}
+
 html:not(.dark)[data-style="GLASS"]:is(
     [data-palette="CLASSIC"],
     [data-palette="SCRYER_DEFAULT"],
@@ -1261,7 +1279,7 @@ html:not(.dark)[data-style="GLASS"]:is(
     [data-palette="EMBER"]
   ) {
   --scry-warning-text: #8f4207;
-  --destructive: #b72020;
+  --scry-danger-text: #9c1818;
 }
 
 html:not(.dark)[data-style="GLASS"]:is(
@@ -1280,7 +1298,7 @@ html:not(.dark)[data-style="GLASS"]:is(
   ) {
   --scry-muted: color-mix(in srgb, var(--palette-ink) 79%, transparent);
   --scry-warning-text: #672f05;
-  --destructive: #831717;
+  --scry-danger-text: #3b0909;
 }
 
 /* Under Glass, the wave palettes are glass tinted with their own surface

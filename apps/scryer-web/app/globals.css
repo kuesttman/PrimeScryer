@@ -27,6 +27,7 @@
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
+  --background-color-primary: var(--primary-fill);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -123,7 +124,7 @@
   --scry-danger-bg-strong: rgba(var(--scry-danger-rgb), 0.18);
   --scry-danger-border: rgba(var(--scry-danger-rgb), 0.34);
   --scry-danger-border-strong: rgba(var(--scry-danger-rgb), 0.56);
-  --scry-danger-text: #b91c1c;
+  --scry-danger-text: #af1a1a;
   --scry-danger-text-soft: #dc2626;
   --scry-danger-solid: #dc2626;
   --scry-danger-solid-hover: #b91c1c;
@@ -252,11 +253,12 @@
   --popover: #ffffff;
   --popover-foreground: #2d3850;
   --primary: var(--scry-accent);
-  --primary-foreground: #000000;
+  --primary-foreground: #ffffff;
+  --primary-fill: #5a63fd;
   /* Shift the opaque fill away from the label, including custom accents. */
   --primary-hover: color-mix(
     in srgb,
-    var(--primary) 94%,
+    var(--primary-fill) 94%,
     hsl(from var(--primary-foreground) 0 0 calc(100 - l))
   );
   --secondary: #eef1f8;
@@ -303,9 +305,9 @@
   --scry-danger-bg-strong: rgba(var(--scry-danger-rgb), 0.2);
   --scry-danger-border: rgba(var(--scry-danger-rgb), 0.36);
   --scry-danger-border-strong: rgba(var(--scry-danger-rgb), 0.58);
-  --scry-danger-text: #fca5a5;
+  --scry-danger-text: #fcacac;
   --scry-danger-text-soft: #f87171;
-  --scry-danger-solid: #d13b3b;
+  --scry-danger-solid: #cf3939;
   --scry-danger-solid-hover: #dc2626;
   --scry-danger-on-solid: #fff7f7;
   --scry-warning: #fbbf24;
@@ -398,6 +400,8 @@
   --popover: #0a1120;
   --popover-foreground: #dbe5ff;
   --primary: var(--scry-accent);
+  --primary-foreground: #f9fbff;
+  --primary-fill: #5961f8;
   --secondary: #0e1730;
   --secondary-foreground: #dbe5ff;
   --muted: #101a30;
