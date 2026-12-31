@@ -407,7 +407,7 @@ html:is(
   --scry-text3: var(--palette-ink);
   --scry-text4: var(--scry-muted);
   --scry-muted2: var(--scry-muted);
-  --scry-muted3: var(--scry-muted);
+  --scry-muted3: color-mix(in srgb, var(--scry-muted) 99%, transparent);
   --scry-faint: var(--scry-muted);
   --scry-faint2: var(--scry-muted);
   --scry-faint3: var(--scry-muted);
