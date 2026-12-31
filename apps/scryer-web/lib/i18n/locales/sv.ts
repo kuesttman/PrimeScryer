@@ -17467,6 +17467,12 @@ const sv: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Krypteringsnyckeln är inte tillgänglig.",
   "telegram.refusal.secretUnreadable":
     "Det gick inte att dekryptera inloggningsuppgifterna.",
+  "telegram.refusal.channelAbsent":
+    "Den här chatten finns inte längre på kontot.",
+  "telegram.refusal.channelDisabled":
+    "Bevakning av den här chatten är avstängd.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram nekade åtkomst till den här chatten.",
   "telegram.refusal.channelLimit":
     "Gränsen på 10 000 kanaler och grupper har nåtts.",
   "telegram.refusal.invalidRequest":

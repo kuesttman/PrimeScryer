@@ -17662,6 +17662,12 @@ const it: LocaleDictionary = {
   "telegram.refusal.loginExpired": "Tempo per l’accesso scaduto.",
   "telegram.refusal.keyUnavailable": "Chiave di cifratura non disponibile.",
   "telegram.refusal.secretUnreadable": "Impossibile decifrare le credenziali.",
+  "telegram.refusal.channelAbsent":
+    "Questa chat non fa più parte di questo account.",
+  "telegram.refusal.channelDisabled":
+    "Il monitoraggio di questa chat è disattivato.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram ha negato l’accesso a questa chat.",
   "telegram.refusal.channelLimit":
     "Limite di 10.000 canali e gruppi raggiunto.",
   "telegram.refusal.invalidRequest":

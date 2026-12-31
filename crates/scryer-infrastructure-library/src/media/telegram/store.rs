@@ -7,7 +7,7 @@ use scryer_application::AppResult;
 use scryer_application::drive_connections::SealedSecret;
 use scryer_application::telegram::{refusal::*, *};
 
-pub(super) struct Store(StoreDatastore);
+pub(super) struct Store(pub(super) StoreDatastore);
 
 impl Store {
     pub(super) fn new(db: StoreDatastore) -> Self {
@@ -74,7 +74,8 @@ fn decode(row: &SqlRow, include_reasons: bool) -> AppResult<Channel> {
     })
 }
 
-const OWNER: &str = "account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)";
+pub(super) const OWNER: &str =
+    "account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)";
 
 fn inventory(sql: &mut String, kind: Option<String>, search: Option<String>) -> Vec<SqlArg> {
     sql.push_str(" FROM ps_telegram_channels WHERE ");
@@ -375,6 +376,19 @@ impl Repository for Store {
                     WHERE account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)
                     AND present = 1 AND generation <> {}",
                     &[Text(generation)],
+                )
+                .await?;
+                // A completed discovery can establish membership again.
+                tx.execute(
+                    "UPDATE ps_telegram_history SET stop_reason = NULL
+                     WHERE account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1)
+                     AND stop_reason IN ({}, {}) AND channel_id IN (
+                       SELECT id FROM ps_telegram_channels WHERE present = 1
+                       AND account_id = (SELECT account_id FROM ps_telegram_account WHERE id = 1))",
+                    &[
+                        Text(CHANNEL_ABSENT.into()),
+                        Text(CHANNEL_INACCESSIBLE.into()),
+                    ],
                 )
                 .await?;
                 Ok(())

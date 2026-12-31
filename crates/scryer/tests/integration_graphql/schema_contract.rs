@@ -1212,6 +1212,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "telegramDiscovery",
         "telegramChannels",
         "telegramChannelCounts",
+        "telegramFiles",
+        "telegramFileCounts",
+        "telegramHistory",
     ] {
         assert!(
             query_field_names.contains(&name),
@@ -1219,7 +1222,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        query_field_count, 316,
+        query_field_count, 319,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1672,6 +1675,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "setTelegramChannelEnabled",
         "enableSuggestedTelegramChannels",
         "setTelegramChannelLibrary",
+        "startTelegramHistory",
     ] {
         assert!(
             mutation_field_names.contains(&name),
@@ -1679,7 +1683,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 458,
+        mutation_field_count, 459,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2704,7 +2708,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Account checks expose the closed provider status.
         // The download service adds its connection, readings and input.
         // Telegram connection, login, discovery, channel, channel counts and reason.
-        1578,
+        // Telegram files, counts and history.
+        1581,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2898,7 +2903,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Improvements and their title groups add six objects: 818->824.
     // TelegramChannelCounts adds one object.
     assert!(public_type_names.contains(&"TelegramChannelCounts"));
-    assert_eq!(kind_count("OBJECT"), 860);
+    for name in ["TelegramFile", "TelegramFileCounts", "TelegramHistory"] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 863);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

@@ -1,4 +1,5 @@
 //! The only adapter that knows Telegram peer handles and continuation tokens.
+mod history;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -183,6 +184,46 @@ impl Client for ConnectionClient {
             .ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
         let files = self.inner.sample(peer, cancel).await.map_err(failure)?;
         Ok(files.into_iter().map(|f| f.name).collect())
+    }
+
+    async fn history(
+        &mut self,
+        id: i64,
+        request: HistoryRequest,
+        cancel: &CancellationToken,
+    ) -> Remote<HistoryPage> {
+        let peer = self
+            .peers
+            .get(&id)
+            .ok_or_else(|| Failure::new(refusal::CHANNEL_ABSENT))?;
+        let page = match request {
+            HistoryRequest::Window { before, above } => {
+                self.inner.history(peer, before, above, cancel).await
+            }
+            HistoryRequest::Revisit(ids) => self.inner.revisit(peer, &ids, cancel).await,
+        }
+        .map_err(failure)?;
+        Ok(HistoryPage {
+            newest: page.newest,
+            oldest: page.oldest,
+            deleted: page.deleted,
+            files: page
+                .files
+                .into_iter()
+                .map(|f| MessageFile {
+                    id: f.id,
+                    date: f.date,
+                    name: f.name,
+                    size: f.size,
+                    mime: f.mime,
+                    duration: f.duration,
+                    width: f.width,
+                    height: f.height,
+                    caption: f.caption,
+                    grouped_id: f.grouped_id,
+                })
+                .collect(),
+        })
     }
 }
 

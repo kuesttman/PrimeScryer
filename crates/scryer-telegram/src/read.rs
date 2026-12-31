@@ -27,7 +27,7 @@ pub enum ChannelKind {
 
 /// Only the dialog projection below can create a readable peer.
 pub struct Channel {
-    peer: PeerRef,
+    pub(crate) peer: PeerRef,
     pub kind: ChannelKind,
     pub name: String,
     pub username: Option<String>,

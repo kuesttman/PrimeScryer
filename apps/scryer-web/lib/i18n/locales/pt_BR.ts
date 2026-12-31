@@ -17595,6 +17595,12 @@ const pt_BR: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Chave de criptografia indisponível.",
   "telegram.refusal.secretUnreadable":
     "Não foi possível decifrar as credenciais.",
+  "telegram.refusal.channelAbsent":
+    "Este canal ou grupo não faz mais parte desta conta.",
+  "telegram.refusal.channelDisabled":
+    "O monitoramento deste canal ou grupo está desativado.",
+  "telegram.refusal.channelInaccessible":
+    "O Telegram negou acesso a este canal ou grupo.",
   "telegram.refusal.channelLimit": "Limite de 10.000 canais e grupos atingido.",
   "telegram.refusal.invalidRequest":
     "Confira o canal, a biblioteca e os filtros.",

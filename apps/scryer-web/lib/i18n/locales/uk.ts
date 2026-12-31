@@ -17453,6 +17453,11 @@ const uk: LocaleDictionary = {
   "telegram.refusal.loginExpired": "Час для входу минув.",
   "telegram.refusal.keyUnavailable": "Ключ шифрування недоступний.",
   "telegram.refusal.secretUnreadable": "Не вдалося розшифрувати облікові дані.",
+  "telegram.refusal.channelAbsent":
+    "Обліковий запис уже не є учасником цього чату.",
+  "telegram.refusal.channelDisabled": "Відстеження цього чату вимкнено.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram відмовив у доступі до цього чату.",
   "telegram.refusal.channelLimit": "Досягнуто ліміту в 10 000 каналів і груп.",
   "telegram.refusal.invalidRequest": "Перевірте канал, бібліотеку й фільтри.",
   "telegram.refusal.notConfigured": "Спочатку збережіть облікові дані API.",

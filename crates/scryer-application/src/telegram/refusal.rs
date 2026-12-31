@@ -57,7 +57,17 @@ pub const NOT_CONFIGURED: &str = "TELEGRAM_NOT_CONFIGURED";
 /// The Telegram changes could not be saved.
 pub const STORE: &str = "TELEGRAM_STORE";
 
+/// The session cannot read this dialog.
+pub const CHANNEL_INACCESSIBLE: &str = "TELEGRAM_CHANNEL_INACCESSIBLE";
+/// Monitoring was disabled by the operator.
+pub const CHANNEL_DISABLED: &str = "TELEGRAM_CHANNEL_DISABLED";
+/// The dialog no longer appears in this account.
+pub const CHANNEL_ABSENT: &str = "TELEGRAM_CHANNEL_ABSENT";
+
 pub const ALL: &[&str] = &[
+    CHANNEL_INACCESSIBLE,
+    CHANNEL_DISABLED,
+    CHANNEL_ABSENT,
     INVALID_CREDENTIALS,
     INVALID_SESSION,
     INVALID_STATE,
@@ -119,6 +129,9 @@ pub fn refused(code: &'static str) -> crate::AppError {
         CHANNEL_LIMIT => "The Telegram inventory cannot exceed 10000 channels and groups.",
         INVALID_REQUEST => "Check the channel, destination and page parameters.",
         NOT_CONFIGURED => "Configure the Telegram API credentials first.",
+        CHANNEL_INACCESSIBLE => "Telegram denied access to this dialog.",
+        CHANNEL_DISABLED => "Monitoring is disabled for this dialog.",
+        CHANNEL_ABSENT => "This dialog is no longer available.",
         STORE => "The Telegram changes could not be saved.",
         _ => "Telegram is unavailable.",
     };

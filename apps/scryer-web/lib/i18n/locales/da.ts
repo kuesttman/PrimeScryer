@@ -17410,6 +17410,10 @@ const da: LocaleDictionary = {
   "telegram.refusal.loginExpired": "Tiden til at logge ind er udløbet.",
   "telegram.refusal.keyUnavailable": "Krypteringsnøglen er ikke tilgængelig.",
   "telegram.refusal.secretUnreadable": "Oplysningerne kunne ikke dekrypteres.",
+  "telegram.refusal.channelAbsent": "Denne chat er ikke længere på kontoen.",
+  "telegram.refusal.channelDisabled": "Overvågning af denne chat er slået fra.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram nægtede adgang til denne chat.",
   "telegram.refusal.channelLimit":
     "Grænsen på 10.000 kanaler og grupper er nået.",
   "telegram.refusal.invalidRequest": "Tjek kanalen, biblioteket og filtrene.",

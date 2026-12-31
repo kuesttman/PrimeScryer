@@ -2776,6 +2776,10 @@ async fn bootstrap_application(
             }
         });
     }
+    if let Ok(telegram) = app_use_case.telegram() {
+        let shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(telegram.clone().run_history(shutdown));
+    }
     restore_workers.spawn_worker(start_background_acquisition_poller(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),

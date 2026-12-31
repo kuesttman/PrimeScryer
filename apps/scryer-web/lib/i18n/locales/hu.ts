@@ -17457,6 +17457,11 @@ const hu: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "A titkosítási kulcs nem érhető el.",
   "telegram.refusal.secretUnreadable":
     "Nem sikerült visszafejteni a hitelesítő adatokat.",
+  "telegram.refusal.channelAbsent":
+    "Ez a csevegés már nem tartozik ehhez a fiókhoz.",
+  "telegram.refusal.channelDisabled": "A csevegés figyelése ki van kapcsolva.",
+  "telegram.refusal.channelInaccessible":
+    "A Telegram megtagadta a hozzáférést ehhez a csevegéshez.",
   "telegram.refusal.channelLimit":
     "A csatornák és csoportok száma elérte a 10 000-es korlátot.",
   "telegram.refusal.invalidRequest":

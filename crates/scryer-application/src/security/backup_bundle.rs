@@ -579,6 +579,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_telegram_history",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_telegram_files",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "ps_drive_accounts",
         classification: BackupTableClassification::Export,
     },
@@ -2503,6 +2511,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_telegram_channels",
         references: &[],
         instants: &["last_message_at", "seen_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_telegram_history",
+        references: &["ps_telegram_channels"],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_telegram_files",
+        references: &["ps_telegram_channels"],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_drive_accounts",

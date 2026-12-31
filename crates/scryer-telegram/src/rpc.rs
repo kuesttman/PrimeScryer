@@ -54,6 +54,7 @@ pub(crate) trait Rpc: Send + Sync {
         &mut self,
         request: messages::GetSearchCounters,
     ) -> Result<Vec<tl::enums::messages::SearchCounter>>;
+    async fn history(&mut self, request: HistoryRpc) -> Result<tl::enums::messages::Messages>;
     async fn search(&mut self, request: messages::Search) -> Result<tl::enums::messages::Messages>;
 }
 
@@ -343,7 +344,21 @@ impl Rpc for Grammers {
         Ok(self.client.invoke(&request).await?)
     }
 
+    async fn history(&mut self, request: HistoryRpc) -> Result<tl::enums::messages::Messages> {
+        Ok(match request {
+            HistoryRpc::Page(req) => self.client.invoke(&req).await?,
+            HistoryRpc::Channel(req) => self.client.invoke(&req).await?,
+            HistoryRpc::Group(req) => self.client.invoke(&req).await?,
+        })
+    }
+
     async fn search(&mut self, request: messages::Search) -> Result<tl::enums::messages::Messages> {
         Ok(self.client.invoke(&request).await?)
     }
+}
+
+pub(crate) enum HistoryRpc {
+    Page(messages::GetHistory),
+    Channel(tl::functions::channels::GetMessages),
+    Group(messages::GetMessages),
 }

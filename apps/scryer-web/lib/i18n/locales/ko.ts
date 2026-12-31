@@ -16996,6 +16996,11 @@ const ko: LocaleDictionary = {
   "telegram.refusal.loginExpired": "로그인 시간이 만료되었습니다.",
   "telegram.refusal.keyUnavailable": "암호화 키를 사용할 수 없습니다.",
   "telegram.refusal.secretUnreadable": "인증 정보를 복호화할 수 없습니다.",
+  "telegram.refusal.channelAbsent":
+    "이 계정은 더 이상 이 대화에 참여하지 않습니다.",
+  "telegram.refusal.channelDisabled": "이 대화의 모니터링이 꺼져 있습니다.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram에서 이 대화에 대한 접근을 거부했습니다.",
   "telegram.refusal.channelLimit":
     "채널 및 그룹 한도인 10,000개에 도달했습니다.",
   "telegram.refusal.invalidRequest": "채널, 라이브러리 및 필터를 확인하세요.",

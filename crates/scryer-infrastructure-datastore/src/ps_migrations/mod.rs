@@ -394,6 +394,14 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
     },
     LEGACY_CONTAINER_TAG_MIGRATION,
     UNSUPPORTED_CODEC_TAGS_MIGRATION,
+    PsMigration {
+        version: 33,
+        description: "telegram_history",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0033_telegram_history.sql"),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0033_telegram_history.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

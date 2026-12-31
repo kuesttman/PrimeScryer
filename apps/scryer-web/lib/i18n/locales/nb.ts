@@ -17447,6 +17447,12 @@ const nb: LocaleDictionary = {
   "telegram.refusal.loginExpired": "Tiden for pålogging er utløpt.",
   "telegram.refusal.keyUnavailable": "Krypteringsnøkkelen er utilgjengelig.",
   "telegram.refusal.secretUnreadable": "Kunne ikke dekryptere legitimasjonen.",
+  "telegram.refusal.channelAbsent":
+    "Denne chatten finnes ikke lenger på denne kontoen.",
+  "telegram.refusal.channelDisabled":
+    "Overvåking av denne chatten er slått av.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram nektet tilgang til denne chatten.",
   "telegram.refusal.channelLimit":
     "Grensen på 10 000 kanaler og grupper er nådd.",
   "telegram.refusal.invalidRequest": "Sjekk kanalen, biblioteket og filtrene.",

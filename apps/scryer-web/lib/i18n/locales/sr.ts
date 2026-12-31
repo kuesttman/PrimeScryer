@@ -17431,6 +17431,10 @@ const sr: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Кључ за шифровање није доступан.",
   "telegram.refusal.secretUnreadable":
     "Није могуће дешифровати приступне податке.",
+  "telegram.refusal.channelAbsent": "Налог више није члан овог ћаскања.",
+  "telegram.refusal.channelDisabled": "Праћење овог ћаскања је искључено.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram је одбио приступ овом ћаскању.",
   "telegram.refusal.channelLimit":
     "Достигнуто је ограничење од 10.000 канала и група.",
   "telegram.refusal.invalidRequest": "Провери канал, библиотеку и филтере.",

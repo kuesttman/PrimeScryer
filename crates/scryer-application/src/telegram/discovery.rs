@@ -89,10 +89,7 @@ impl TelegramService {
     }
 
     pub async fn refresh(self: &Arc<Self>) -> AppResult<()> {
-        let mut work = self.work.lock().await;
-        if !matches!(*work, Work::Idle) {
-            return Err(refused(BUSY));
-        }
+        let mut work = self.acquire_work(false).await?;
         let data = self.credentials().await?;
         if data.session.is_none() || data.revocation_pending {
             return Err(refused(INVALID_STATE));
@@ -133,6 +130,7 @@ impl TelegramService {
                     .await;
             } else {
                 service.progress.send_modify(|p| p.running = false);
+                service.history_wake.notify_one();
             }
             *work = Work::Idle;
             guard.finish(None);
@@ -208,7 +206,9 @@ impl TelegramService {
                 }
                 let (counts, media, files) = match assessment {
                     Ok((counts, media, files)) => (Some(counts), Some(media), files),
-                    Err(REJECTED | INVALID_RESPONSE | TIMEOUT) => (None, None, Vec::new()),
+                    Err(REJECTED | CHANNEL_INACCESSIBLE | INVALID_RESPONSE | TIMEOUT) => {
+                        (None, None, Vec::new())
+                    }
                     Err(code) => return Err(refused(code)),
                 };
                 let names: Vec<_> = files.iter().map(String::as_str).collect();

@@ -7,6 +7,9 @@ pub mod suggest;
 mod tests;
 
 mod discovery;
+mod files;
+mod history;
+pub use files::*;
 mod ports;
 pub mod refusal;
 mod service;

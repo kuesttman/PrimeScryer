@@ -96,6 +96,61 @@ impl Rpc for Script {
         Ok(counters())
     }
 
+    async fn history(
+        &mut self,
+        request: crate::rpc::HistoryRpc,
+    ) -> Result<tl::enums::messages::Messages> {
+        let messages = match request {
+            crate::rpc::HistoryRpc::Page(req) => {
+                assert_eq!((req.limit, req.offset_id, req.min_id), (100, 15, 9));
+                assert!(req.peer == tl::types::InputPeerChat { chat_id: 7 }.into());
+                let mut file = file_message(7, 14, &"é".repeat(280));
+                if let tl::enums::Message::Message(m) = &mut file {
+                    m.message = "ç".repeat(2000);
+                    m.grouped_id = Some(99);
+                }
+                vec![
+                    file_message(7, 10, "old.mkv"),
+                    file_message(8, 13, "foreign.mkv"),
+                    file,
+                    file_message(7, 9, "previous.mkv"),
+                ]
+            }
+            crate::rpc::HistoryRpc::Group(req) => {
+                assert_eq!(req.id.len(), 3);
+                let mut edited = file_message(7, 10, "old.mkv");
+                if let tl::enums::Message::Message(m) = &mut edited {
+                    m.media = Some(
+                        tl::types::MessageMediaPhoto {
+                            spoiler: false,
+                            live_photo: false,
+                            photo: Some(tl::types::PhotoEmpty { id: 42 }.into()),
+                            ttl_seconds: None,
+                            video: None,
+                        }
+                        .into(),
+                    );
+                }
+                vec![
+                    edited,
+                    tl::types::MessageEmpty {
+                        id: 14,
+                        peer_id: None,
+                    }
+                    .into(),
+                ]
+            }
+            _ => panic!("unexpected peer"),
+        };
+        Ok(tl::types::messages::Messages {
+            messages,
+            topics: vec![],
+            chats: vec![],
+            users: vec![],
+        }
+        .into())
+    }
+
     async fn search(
         &mut self,
         request: tl::functions::messages::Search,
@@ -341,6 +396,14 @@ fn secrets_and_unknown_rpc_details_are_redacted() {
     for forbidden in [marker, "1234567", "91, 91"] {
         assert!(!text.contains(forbidden));
     }
+}
+
+#[test]
+fn channel_access_denial_has_a_stable_reason() {
+    assert_eq!(
+        rpc_error(400, "CHANNEL_PRIVATE"),
+        Error::ChannelInaccessible
+    );
 }
 
 #[test]
@@ -1082,4 +1145,29 @@ async fn cancellation_during_password_computation_prevents_the_send() {
     .await
     .unwrap();
     assert!(matches!(result, Err(Error::Cancelled)));
+}
+
+#[tokio::test]
+async fn history_bounds_peer_caption_and_explicit_deletion() {
+    let rpc = Script {
+        pages: [(0, 0, 0, counted_slice(&[7], 1))].into(),
+        ..Default::default()
+    };
+    let (mut client, _) = scripted(rpc, LoginState::Authorized);
+    let cancel = CancellationToken::new();
+    let page = client.channels(None, &cancel).await.unwrap();
+    let channel = &page.channels[0];
+    let page = client.history(channel, 15, 9, &cancel).await.unwrap();
+    assert_eq!((page.newest, page.oldest, page.files.len()), (14, 10, 2));
+    let first = &page.files[0];
+    assert_eq!((first.id, first.grouped_id), (14, Some(99)));
+    assert_eq!(first.caption.chars().count(), 1024);
+    assert_eq!(first.name.chars().count(), 255);
+    // 10 became a photo, 14 was deleted, and the omitted 12 proves nothing.
+    let check = client
+        .revisit(channel, &[14, 10, 12], &cancel)
+        .await
+        .unwrap();
+    assert_eq!(check.deleted, [10, 14]);
+    assert!(check.files.is_empty());
 }

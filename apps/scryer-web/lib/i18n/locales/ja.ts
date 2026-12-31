@@ -17421,6 +17421,11 @@ const ja: LocaleDictionary = {
   "telegram.refusal.loginExpired": "サインインの制限時間を過ぎました。",
   "telegram.refusal.keyUnavailable": "暗号化キーを利用できません。",
   "telegram.refusal.secretUnreadable": "認証情報を復号できませんでした。",
+  "telegram.refusal.channelAbsent":
+    "このアカウントはこのチャットに参加していません。",
+  "telegram.refusal.channelDisabled": "このチャットの監視は無効です。",
+  "telegram.refusal.channelInaccessible":
+    "Telegram がこのチャットへのアクセスを拒否しました。",
   "telegram.refusal.channelLimit":
     "チャンネルとグループの合計が上限の 10,000 件に達しました。",
   "telegram.refusal.invalidRequest":

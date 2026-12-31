@@ -17567,6 +17567,11 @@ const pl: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Klucz szyfrowania jest niedostępny.",
   "telegram.refusal.secretUnreadable":
     "Nie udało się odszyfrować danych uwierzytelniających.",
+  "telegram.refusal.channelAbsent": "Konto już nie należy do tego czatu.",
+  "telegram.refusal.channelDisabled":
+    "Monitorowanie tego czatu jest wyłączone.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram odmówił dostępu do tego czatu.",
   "telegram.refusal.channelLimit": "Osiągnięto limit 10 000 kanałów i grup.",
   "telegram.refusal.invalidRequest": "Sprawdź kanał, bibliotekę i filtry.",
   "telegram.refusal.notConfigured":

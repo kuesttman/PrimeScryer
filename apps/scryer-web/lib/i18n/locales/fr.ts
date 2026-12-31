@@ -17790,6 +17790,12 @@ const fr: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Clé de chiffrement indisponible.",
   "telegram.refusal.secretUnreadable":
     "Impossible de déchiffrer les identifiants.",
+  "telegram.refusal.channelAbsent":
+    "Cette discussion ne figure plus dans ce compte.",
+  "telegram.refusal.channelDisabled":
+    "La surveillance de cette discussion est désactivée.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram a refusé l’accès à cette discussion.",
   "telegram.refusal.channelLimit":
     "Limite de 10 000 chaînes et groupes atteinte.",
   "telegram.refusal.invalidRequest":

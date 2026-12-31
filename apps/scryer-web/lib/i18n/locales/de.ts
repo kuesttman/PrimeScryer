@@ -17675,6 +17675,12 @@ const de: LocaleDictionary = {
     "Der Verschlüsselungsschlüssel ist nicht verfügbar.",
   "telegram.refusal.secretUnreadable":
     "Die Zugangsdaten konnten nicht entschlüsselt werden.",
+  "telegram.refusal.channelAbsent":
+    "Dieser Chat ist in diesem Konto nicht mehr verfügbar.",
+  "telegram.refusal.channelDisabled":
+    "Die Überwachung dieses Chats ist deaktiviert.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram hat den Zugriff auf diesen Chat verweigert.",
   "telegram.refusal.channelLimit":
     "Das Limit von 10.000 Kanälen und Gruppen ist erreicht.",
   "telegram.refusal.invalidRequest":

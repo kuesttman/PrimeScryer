@@ -17512,6 +17512,11 @@ const nl: LocaleDictionary = {
     "De versleutelingssleutel is niet beschikbaar.",
   "telegram.refusal.secretUnreadable":
     "De inloggegevens konden niet worden ontsleuteld.",
+  "telegram.refusal.channelAbsent": "Deze chat staat niet meer in dit account.",
+  "telegram.refusal.channelDisabled":
+    "Monitoring is uitgeschakeld voor deze chat.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram heeft de toegang tot deze chat geweigerd.",
   "telegram.refusal.channelLimit":
     "De limiet van 10.000 kanalen en groepen is bereikt.",
   "telegram.refusal.invalidRequest":

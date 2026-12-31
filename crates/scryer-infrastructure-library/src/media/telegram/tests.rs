@@ -14,7 +14,10 @@ use std::sync::{
 use tokio::sync::{Notify, watch};
 use tokio_util::sync::CancellationToken;
 
-struct Clock(watch::Sender<DateTime<Utc>>);
+struct Clock(
+    watch::Sender<DateTime<Utc>>,
+    watch::Sender<Option<DateTime<Utc>>>,
+);
 
 #[async_trait]
 impl TelegramClock for Clock {
@@ -23,6 +26,7 @@ impl TelegramClock for Clock {
     }
 
     async fn until(&self, end: DateTime<Utc>) {
+        self.1.send_replace(Some(end));
         self.0
             .subscribe()
             .wait_for(|now| *now >= end)
@@ -33,8 +37,14 @@ impl TelegramClock for Clock {
 
 #[derive(Default)]
 struct Script {
+    history: std::sync::Mutex<std::collections::VecDeque<(HistoryRequest, HistoryStep)>>,
+    three_dialogs: AtomicBool,
+    history_reads: std::sync::Mutex<Vec<i64>>,
+    history_entered: Notify,
+    history_cancelled: Notify,
     scan: Notify,
     shorter: AtomicBool,
+    missing_dialog: AtomicBool,
     restored: AtomicBool,
     offline: AtomicBool,
     flood_login: AtomicBool,
@@ -50,6 +60,13 @@ struct Script {
     truncated: AtomicBool,
     count_error: std::sync::Mutex<Option<&'static str>>,
     sample_error: std::sync::Mutex<Option<&'static str>>,
+}
+
+enum HistoryStep {
+    Page(HistoryPage),
+    Flood,
+    AccessDenied,
+    AwaitCancel,
 }
 
 struct Fake(Arc<Script>, i64, bool);
@@ -141,6 +158,20 @@ impl Client for Fake {
                 channels: ids.map(peer).collect(),
             });
         }
+        if self.0.three_dialogs.load(Ordering::SeqCst) {
+            return Ok(Page {
+                channels: vec![peer(4), peer(2), peer(3)],
+                more: false,
+                truncated: false,
+            });
+        }
+        if self.0.missing_dialog.load(Ordering::SeqCst) {
+            return Ok(Page {
+                channels: vec![],
+                more: false,
+                truncated: false,
+            });
+        }
         let mut channels = vec![peer(self.1)];
         if self.0.peer_after_failure.load(Ordering::SeqCst) {
             channels.push(peer(2));
@@ -150,6 +181,56 @@ impl Client for Fake {
             more: self.1 < 3 && !self.0.shorter.load(Ordering::SeqCst),
             channels,
         })
+    }
+
+    async fn history(
+        &mut self,
+        id: i64,
+        request: HistoryRequest,
+        cancel: &CancellationToken,
+    ) -> Remote<HistoryPage> {
+        if self.0.three_dialogs.load(Ordering::SeqCst) {
+            if self.2 {
+                return Err(Failure::flood(60));
+            }
+            self.2 = true;
+            self.0.history_reads.lock().unwrap().push(id);
+            // The first two channels are idle. On the last one the second
+            // request (backfill) hits the same limit as on previous passes.
+            let bound = if id == 3 { 7 } else { 0 };
+            return Ok(HistoryPage {
+                newest: bound,
+                oldest: bound,
+                ..Default::default()
+            });
+        }
+        let expected_id = if self.0.peer_after_failure.load(Ordering::SeqCst)
+            && matches!(&request, HistoryRequest::Window { above: 0, .. })
+        {
+            2
+        } else {
+            1
+        };
+        assert_eq!(id, expected_id);
+        let (expected, step) = self
+            .0
+            .history
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("unexpected read");
+        assert_eq!(request, expected);
+        match step {
+            HistoryStep::Page(page) => Ok(page),
+            HistoryStep::Flood => Err(Failure::flood(60)),
+            HistoryStep::AccessDenied => Err(Failure::new(refusal::CHANNEL_INACCESSIBLE)),
+            HistoryStep::AwaitCancel => {
+                self.0.history_entered.notify_one();
+                cancel.cancelled().await;
+                self.0.history_cancelled.notify_one();
+                Err(Failure::new(refusal::CANCELLED))
+            }
+        }
     }
 
     async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {
@@ -228,6 +309,7 @@ async fn scenario(h: &Harness) {
     let script = Arc::new(Script::default());
     let clock = Arc::new(Clock(
         watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+        watch::channel(None).0,
     ));
     let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
         EncryptionKey::generate(),
@@ -815,6 +897,503 @@ async fn telegram_postgres() {
             .await
             .expect("SCRYER_TEST_POSTGRES_URL is required");
         scenario(&h).await;
+        h.finish().await;
+    })
+    .await
+    .unwrap();
+}
+
+fn message(id: i32, name: &str) -> MessageFile {
+    MessageFile {
+        id,
+        name: name.into(),
+        date: 1,
+        size: 1234,
+        mime: "video/mp4".into(),
+        duration: Some(12.5),
+        width: Some(800),
+        height: Some(600),
+        caption: String::new(),
+        grouped_id: Some(42),
+    }
+}
+
+fn history_page(newest: i32, oldest: i32, files: Vec<MessageFile>) -> HistoryStep {
+    HistoryStep::Page(HistoryPage {
+        newest,
+        oldest,
+        files,
+        deleted: vec![],
+    })
+}
+
+async fn changes(h: &Harness) -> Option<i64> {
+    use crate::queries::sql_runtime::StoreDatastore;
+    match &h.datastore {
+        StoreDatastore::Sqlite { pool, .. } => Some(
+            sqlx::query_scalar("SELECT total_changes()")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+        ),
+        StoreDatastore::Postgres { .. } => None,
+    }
+}
+
+async fn history_scenario(h: &Harness) {
+    use HistoryRequest::{Revisit, Window};
+    let script = Arc::new(Script::default());
+    script.shorter.store(true, Ordering::SeqCst);
+    let clock = Arc::new(Clock(
+        watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+        watch::channel(None).0,
+    ));
+    let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+        EncryptionKey::generate(),
+    )))));
+    let build = || {
+        Arc::new(TelegramService::new(
+            Arc::new(super::Store::new(h.datastore.clone())),
+            cipher.clone(),
+            Arc::new(Factory(script.clone())),
+            clock.clone(),
+        ))
+    };
+    let app = build();
+    app.configure(123, SecretText::new("a".repeat(32)))
+        .await
+        .unwrap();
+    login_and_wait(&app, &script).await;
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .err()
+            .unwrap()
+            .validation_reason(),
+        Some(refusal::CHANNEL_DISABLED)
+    );
+    app.enable(1, true).await.unwrap();
+    let second = message(12, "Orbit.part2.rar");
+    let first = message(10, "Orbit.part1.rar");
+    let movie = message(11, "Rivers.2024.720p.mkv");
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 0,
+            },
+            history_page(12, 11, vec![second.clone(), movie.clone(), movie.clone()]),
+        ),
+        (
+            Window {
+                before: 11,
+                above: 0,
+            },
+            history_page(10, 10, vec![first.clone()]),
+        ),
+        (
+            Window {
+                before: 10,
+                above: 0,
+            },
+            HistoryStep::Flood,
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    let progress = app.history_progress(1).await.unwrap();
+    assert_eq!(
+        (
+            progress.files_read,
+            progress.cursor.high,
+            progress.cursor.old_before
+        ),
+        (3, 12, 10)
+    );
+    assert_eq!(progress.stop_reason.as_deref(), Some(refusal::FLOOD_WAIT));
+    let rows = app.files(1, FileFilter::default()).await.unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        (rows[0].media.id, rows[0].parts, rows[0].status.as_str()),
+        (12, 2, COMPLETE)
+    );
+    assert!(rows[0].parsed.is_none());
+    let app = build();
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .err()
+            .unwrap()
+            .validation_reason(),
+        Some(refusal::FLOOD_WAIT)
+    );
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 12,
+            },
+            history_page(18, 15, vec![message(18, "North.2020.mkv")]),
+        ),
+        (
+            Window {
+                before: 15,
+                above: 12,
+            },
+            HistoryStep::Flood,
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    let cursor = app.history_progress(1).await.unwrap().cursor;
+    assert_eq!(
+        (
+            cursor.high,
+            cursor.new_before,
+            cursor.pending_high,
+            cursor.old_before
+        ),
+        (12, 15, 18, 10)
+    );
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    let app = build();
+    let edited = message(11, "Rivers.2025.1080p.mkv");
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 15,
+                above: 12,
+            },
+            history_page(14, 13, vec![]),
+        ),
+        (
+            Window {
+                before: 10,
+                above: 0,
+            },
+            history_page(0, 0, vec![]),
+        ),
+        (
+            Revisit(vec![12, 11, 10]),
+            HistoryStep::Page(HistoryPage {
+                files: vec![edited.clone()],
+                deleted: vec![10],
+                ..Default::default()
+            }),
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    let progress = app.history_progress(1).await.unwrap();
+    assert_eq!(progress.cursor.high, 18);
+    assert!(progress.cursor.exhausted);
+    assert!(progress.stop_reason.is_none());
+    assert_eq!(progress.files_read, 4);
+    let counts = app.file_counts(1).await.unwrap();
+    assert_eq!(
+        (counts.complete, counts.incomplete, counts.deleted),
+        (2, 1, 1)
+    );
+    let rows = app
+        .files(
+            1,
+            FileFilter {
+                status: Some(COMPLETE.into()),
+                limit: Some(1),
+                offset: Some(1),
+                include_parsed: true,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].media.id, 11);
+    assert_eq!(rows[0].parsed.as_ref().unwrap().year, Some(2025));
+    assert!(
+        app.files(
+            1,
+            FileFilter {
+                limit: Some(201),
+                ..Default::default()
+            }
+        )
+        .await
+        .is_err()
+    );
+    let before = changes(h).await;
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::minutes(5));
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            history_page(0, 0, vec![]),
+        ),
+        (
+            Revisit(vec![18, 12, 11]),
+            history_page(0, 0, vec![edited, second]),
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    assert_eq!(before, changes(h).await);
+    assert_eq!(
+        progress.last_read_at,
+        app.history_progress(1).await.unwrap().last_read_at
+    );
+    // The adapter reports the former document as deleted after a photo
+    // edit. An omitted ID (18) must remain complete.
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            history_page(0, 0, vec![]),
+        ),
+        (
+            Revisit(vec![18, 12, 11]),
+            HistoryStep::Page(HistoryPage {
+                deleted: vec![11],
+                ..Default::default()
+            }),
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    let counts = app.file_counts(1).await.unwrap();
+    assert_eq!(
+        (counts.complete, counts.incomplete, counts.deleted),
+        (1, 1, 2)
+    );
+    let rows = app.files(1, FileFilter::default()).await.unwrap();
+    assert!(
+        rows.iter()
+            .any(|row| row.media.id == 11 && row.status == DELETED)
+    );
+    assert!(
+        rows.iter()
+            .any(|row| row.media.id == 18 && row.status == COMPLETE)
+    );
+
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            HistoryStep::AccessDenied,
+        ),
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            HistoryStep::AwaitCancel,
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    assert_eq!(
+        app.history_progress(1)
+            .await
+            .unwrap()
+            .stop_reason
+            .as_deref(),
+        Some(refusal::CHANNEL_INACCESSIBLE)
+    );
+    let store = super::Store::new(h.datastore.clone());
+    assert!(store.history_targets(None, None).await.unwrap().is_empty());
+    let mut progress = app.observe();
+    app.refresh().await.unwrap();
+    progress.wait_for(|p| !p.running).await.unwrap();
+    // Refresh interrupts the automatic pass and wakes it after discovery.
+    let blocked = || {
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            HistoryStep::AwaitCancel,
+        )
+    };
+    script
+        .history
+        .lock()
+        .unwrap()
+        .extend([blocked(), blocked()]);
+    let shutdown = CancellationToken::new();
+    let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
+    script.history_entered.notified().await;
+    app.refresh().await.unwrap();
+    script.history_cancelled.notified().await;
+    progress
+        .wait_for(|p| !p.running && p.error.is_none())
+        .await
+        .unwrap();
+    script.history_entered.notified().await;
+
+    // A manual read also has priority. A second user request remains busy.
+    let manual = app.request_history(1).await.unwrap();
+    script.history_cancelled.notified().await;
+    script.history_entered.notified().await;
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .err()
+            .unwrap()
+            .validation_reason(),
+        Some(refusal::BUSY)
+    );
+    assert_eq!(
+        app.refresh().await.unwrap_err().validation_reason(),
+        Some(refusal::BUSY)
+    );
+    shutdown.cancel();
+    script.history_cancelled.notified().await;
+    running.await.unwrap();
+    manual.await.unwrap();
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .unwrap_err()
+            .validation_reason(),
+        Some(refusal::CANCELLED)
+    );
+
+    // Restart without a pending wake. Disabling the active channel must
+    // immediately give the second channel a turn, with no clock advance.
+    script.peer_after_failure.store(true, Ordering::SeqCst);
+    let app = build();
+    let mut progress = app.observe();
+    app.refresh().await.unwrap();
+    progress.wait_for(|p| !p.running).await.unwrap();
+    app.enable(2, true).await.unwrap();
+    let app = build();
+    script.history.lock().unwrap().extend([
+        blocked(),
+        (
+            Window {
+                before: 0,
+                above: 0,
+            },
+            HistoryStep::AwaitCancel,
+        ),
+    ]);
+    let shutdown = CancellationToken::new();
+    let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
+    script.history_entered.notified().await;
+    app.enable(1, false).await.unwrap();
+    script.history_cancelled.notified().await;
+    script.history_entered.notified().await;
+    shutdown.cancel();
+    script.history_cancelled.notified().await;
+    running.await.unwrap();
+    let app = build();
+    let mut progress = app.observe();
+    app.enable(2, false).await.unwrap();
+    script.peer_after_failure.store(false, Ordering::SeqCst);
+    assert!(script.history.lock().unwrap().is_empty());
+    let stopped = app.history_progress(1).await.unwrap();
+    assert_eq!(
+        stopped.stop_reason.as_deref(),
+        Some(refusal::CHANNEL_DISABLED)
+    );
+    assert_eq!(stopped.files_read, 4);
+    assert!(store.history_targets(None, None).await.unwrap().is_empty());
+    app.enable(1, true).await.unwrap();
+    script.missing_dialog.store(true, Ordering::SeqCst);
+    app.request_history(1).await.unwrap().await.unwrap();
+    assert_eq!(
+        app.history_progress(1)
+            .await
+            .unwrap()
+            .stop_reason
+            .as_deref(),
+        Some(refusal::CHANNEL_ABSENT)
+    );
+    assert!(store.history_targets(None, None).await.unwrap().is_empty());
+    assert_eq!(app.files(1, FileFilter::default()).await.unwrap().len(), 4);
+
+    script.three_dialogs.store(true, Ordering::SeqCst);
+    app.refresh().await.unwrap();
+    progress.wait_for(|p| !p.running).await.unwrap();
+    for id in 2..=4 {
+        app.enable(id, true).await.unwrap();
+    }
+    let app = build();
+    let shutdown = CancellationToken::new();
+    let mut timers = clock.1.subscribe();
+    let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
+    for expected in [&[4][..], &[4, 2], &[4, 2, 3]] {
+        let deadline = clock.now() + chrono::Duration::seconds(60);
+        timers.wait_for(|at| *at == Some(deadline)).await.unwrap();
+        assert_eq!(script.history_reads.lock().unwrap().as_slice(), expected);
+        if expected.len() < 3 {
+            clock.0.send_replace(deadline);
+        }
+    }
+    shutdown.cancel();
+    running.await.unwrap();
+    history_target_plans(h).await;
+}
+
+async fn history_target_plans(h: &Harness) {
+    use crate::queries::sql_runtime::{SqlRuntime, StoreDatastore};
+    // A sparse monitored subset at inventory scale, with room for two pages.
+    let seed = "WITH RECURSIVE ids(n) AS (
+        SELECT 100 UNION ALL SELECT n + 1 FROM ids WHERE n < 8099
+    ) INSERT INTO ps_telegram_channels
+        (account_id, id, kind, name, sort_name, level, content, reasons, generation, seen_at, enabled)
+        SELECT 17, n, 'CHANNEL', 'fixture', 'fixture', 'NONE', 'MIXED', '[]', 'fixture',
+               CURRENT_TIMESTAMP, CASE WHEN n % 20 = 0 THEN 1 ELSE 0 END FROM ids";
+    for sql in [seed, "ANALYZE ps_telegram_channels"] {
+        SqlRuntime::execute_write(&h.datastore, "telegram_plan_fixture", sql, vec![])
+            .await
+            .unwrap();
+    }
+    let (explain, column) = match &h.datastore {
+        StoreDatastore::Postgres { .. } => ("EXPLAIN", "QUERY PLAN"),
+        StoreDatastore::Sqlite { .. } => ("EXPLAIN QUERY PLAN", "detail"),
+    };
+    for after in [None, Some(2100)] {
+        let (sql, args) = super::history::target_query(None, after);
+        let rows =
+            SqlRuntime::fetch_all(h.datastore.read_exec(), &format!("{explain} {sql}"), &args)
+                .await
+                .unwrap();
+        let plan = rows
+            .iter()
+            .map(|row| row.text(column).unwrap())
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(plan.contains("ps_idx_telegram_monitored"), "{plan}");
+        assert!(
+            !plan.contains("TEMP B-TREE") && !plan.contains("Sort Key: c."),
+            "{plan}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn telegram_history_sqlite() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        history_scenario(&Harness::sqlite_with_catalog().await).await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn telegram_history_postgres() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::postgres_with_catalog("telegram_history")
+            .await
+            .expect("isolated database");
+        history_scenario(&h).await;
         h.finish().await;
     })
     .await

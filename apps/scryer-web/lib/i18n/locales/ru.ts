@@ -17587,6 +17587,10 @@ const ru: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Ключ шифрования недоступен.",
   "telegram.refusal.secretUnreadable":
     "Не удалось расшифровать учётные данные.",
+  "telegram.refusal.channelAbsent": "Аккаунт больше не участвует в этом чате.",
+  "telegram.refusal.channelDisabled": "Отслеживание этого чата отключено.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram отказал в доступе к этому чату.",
   "telegram.refusal.channelLimit": "Достигнут лимит в 10 000 каналов и групп.",
   "telegram.refusal.invalidRequest": "Проверьте канал, библиотеку и фильтры.",
   "telegram.refusal.notConfigured": "Сначала сохраните учётные данные API.",

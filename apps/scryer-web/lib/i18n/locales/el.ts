@@ -17818,6 +17818,12 @@ const el: LocaleDictionary = {
     "Το κλειδί κρυπτογράφησης δεν είναι διαθέσιμο.",
   "telegram.refusal.secretUnreadable":
     "Αδυναμία αποκρυπτογράφησης των διαπιστευτηρίων.",
+  "telegram.refusal.channelAbsent":
+    "Αυτή η συνομιλία δεν ανήκει πλέον σε αυτόν τον λογαριασμό.",
+  "telegram.refusal.channelDisabled":
+    "Η παρακολούθηση αυτής της συνομιλίας είναι απενεργοποιημένη.",
+  "telegram.refusal.channelInaccessible":
+    "Το Telegram αρνήθηκε την πρόσβαση σε αυτή τη συνομιλία.",
   "telegram.refusal.channelLimit":
     "Συμπληρώθηκε το όριο των 10.000 καναλιών και ομάδων.",
   "telegram.refusal.invalidRequest":
