@@ -9680,7 +9680,8 @@ const uk: LocaleDictionary = {
   "fileTags.lowQuality": "Низька якість",
   "fileTags.lowQualityDetail": "Якість цього файлу нижча за очікувану.",
   "fileTags.legacyContainer": "Застарілий формат",
-  "fileTags.legacyContainerDetail": "Знайти кращу версію у форматі MKV або MP4",
+  "fileTags.legacyContainerDetail":
+    "Знайти кращу версію у форматі MKV, MP4, M4V або WebM",
   "fileTags.allowedContainers": "Дозволені контейнери",
   "fileTags.legacyContainerRuleDescription":
     "Позначити файли, якщо виявленого під час аналізу контейнера немає в списку дозволених.",

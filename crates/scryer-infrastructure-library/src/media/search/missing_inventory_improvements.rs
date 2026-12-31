@@ -81,7 +81,9 @@ fn has_tag(tag: &str, inventory: &InventorySql) -> String {
 /// The movie probe starts at title_id, the episode probe at episode_id,
 /// so another episode of the same series cannot satisfy the comparison.
 fn legacy_match(datastore: &StoreDatastore, inventory: &InventorySql) -> String {
-    use scryer_domain::file_tags::{CONTAINER_ALIASES, DEFAULT_CONTAINER_ALLOWLIST};
+    use scryer_domain::file_tags::{
+        CONTAINER_ALIASES, DEFAULT_CONTAINER_ALLOWLIST, INDETERMINATE_CONTAINERS,
+    };
 
     let live = live_media_file_predicate_for(datastore, "better");
     let per_row = inventory.per_row;
@@ -94,21 +96,29 @@ fn legacy_match(datastore: &StoreDatastore, inventory: &InventorySql) -> String 
         .map(|(alias, code)| format!("WHEN '{alias}' THEN '{code}'"))
         .collect::<Vec<_>>()
         .join(" ");
+    let ignored = INDETERMINATE_CONTAINERS
+        .iter()
+        .map(|code| format!("'{code}'"))
+        .collect::<Vec<_>>()
+        .join(", ");
     let name = "UPPER(TRIM(better.container_format))";
     let allowed = format!(
         "{position}(',' || CASE WHEN tag.measure = 'container_allowlist'
                    THEN tag.threshold ELSE '{DEFAULT_CONTAINER_ALLOWLIST}' END || ',',
                    ',' || CASE {name} {aliases} ELSE {name} END || ',') > 0"
     );
+    // Without the old copy's height we cannot establish an upgrade. Keep the reason.
     let alternative = format!(
         "better.id <> mf.id AND better.title_id = t.id AND {live}
          AND (better.scan_status = 'scanned' OR better.analysis_revision > 0)
+         AND {name} NOT IN ({ignored})
          AND mf.video_height > 0 AND better.video_height >= mf.video_height AND {allowed}"
     );
     format!(
         "EXISTS (
              SELECT 1 FROM ps_file_tag_assignments tag
              WHERE tag.file_id = mf.id AND tag.tag_id = '{LEGACY_TAG}'
+               AND COALESCE(UPPER(TRIM(mf.container_format)), '') NOT IN ({ignored})
                AND ({ordinary}) AND NOT EXISTS (
                    SELECT 1 FROM media_files better
                    WHERE t.facet = 'movie' AND {alternative}
@@ -116,7 +126,7 @@ fn legacy_match(datastore: &StoreDatastore, inventory: &InventorySql) -> String 
                          SELECT 1 FROM ps_missing_movie_file_reviews rejected
                          WHERE rejected.title_id = t.id AND rejected.file_id = better.id
                            AND rejected.size_bytes = better.size_bytes
-                           AND rejected.reason = 'CAM_REJECTED' {per_row})
+                           AND rejected.reason IN ('CAM_REJECTED', 'CUT_CONFIRMED') {per_row})
                    UNION ALL
                    SELECT 1 FROM file_episode_map other_link CROSS JOIN media_files better
                    WHERE other_link.episode_id = link.episode_id
@@ -219,15 +229,15 @@ fn tagged_titles(
     let live = &inventory.live_media_file;
     let per_row = inventory.per_row;
     let (coverage, covers) = tag_coverage(inventory, query.reason);
-    let height = if enabled(query.reason, ImprovementReason::LegacyContainer) {
-        ", mf.video_height"
+    let legacy_columns = if enabled(query.reason, ImprovementReason::LegacyContainer) {
+        ", mf.video_height, mf.container_format"
     } else {
         ""
     };
     format!(
         "SELECT t.id AS title_id FROM (
              SELECT tag.tag_id, mf.id, mf.title_id, mf.size_bytes, mf.edition,
-                    mf.grabbed_release_title, mf.scene_name, mf.original_file_path, mf.file_path{height}
+                    mf.grabbed_release_title, mf.scene_name, mf.original_file_path, mf.file_path{legacy_columns}
              FROM ps_file_tag_assignments tag CROSS JOIN media_files mf
              WHERE tag.{filter} AND mf.id = tag.file_id {per_row}
          ) mf CROSS JOIN scoped t {coverage} {REVIEW}

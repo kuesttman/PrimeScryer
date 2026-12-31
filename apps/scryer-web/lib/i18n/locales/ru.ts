@@ -3721,7 +3721,8 @@ const ru: LocaleDictionary = {
   "fileTags.lowQuality": "Низкое качество",
   "fileTags.lowQualityDetail": "Качество этого файла ниже ожидаемого.",
   "fileTags.legacyContainer": "Устаревший формат",
-  "fileTags.legacyContainerDetail": "Найти версию лучше в формате MKV или MP4",
+  "fileTags.legacyContainerDetail":
+    "Найти версию лучше в формате MKV, MP4, M4V или WebM",
   "fileTags.allowedContainers": "Разрешённые контейнеры",
   "fileTags.legacyContainerRuleDescription":
     "Отметить файлы, если обнаруженный при анализе контейнер не входит в список разрешённых.",

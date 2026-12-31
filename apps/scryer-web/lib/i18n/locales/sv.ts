@@ -9696,7 +9696,7 @@ const sv: LocaleDictionary = {
   "fileTags.lowQualityDetail": "Den här filen har lägre kvalitet än förväntat.",
   "fileTags.legacyContainer": "Äldre format",
   "fileTags.legacyContainerDetail":
-    "Sök efter en bättre version i MKV eller MP4",
+    "Sök efter en bättre version i MKV, MP4, M4V eller WebM",
   "fileTags.allowedContainers": "Tillåtna behållare",
   "fileTags.legacyContainerRuleDescription":
     "Märk filer vars behållare enligt analysen inte finns i listan över tillåtna behållare.",

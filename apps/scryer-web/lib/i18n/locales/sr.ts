@@ -9669,7 +9669,7 @@ const sr: LocaleDictionary = {
   "fileTags.lowQualityDetail": "Kvalitet ove datoteke je ispod očekivanog.",
   "fileTags.legacyContainer": "Zastareli format",
   "fileTags.legacyContainerDetail":
-    "Potraži bolju verziju u formatu MKV ili MP4",
+    "Potraži bolju verziju u formatu MKV, MP4, M4V ili WebM",
   "fileTags.allowedContainers": "Dozvoljeni kontejneri",
   "fileTags.legacyContainerRuleDescription":
     "Označi datoteke čiji kontejner otkriven analizom nije na listi dozvoljenih.",

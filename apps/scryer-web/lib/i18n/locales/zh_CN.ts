@@ -8586,7 +8586,7 @@ const zh_CN: LocaleDictionary = {
   "fileTags.lowQuality": "低画质",
   "fileTags.lowQualityDetail": "此文件的画质低于预期。",
   "fileTags.legacyContainer": "旧格式",
-  "fileTags.legacyContainerDetail": "查找更好的 MKV 或 MP4 版本",
+  "fileTags.legacyContainerDetail": "查找更好的 MKV、MP4、M4V 或 WebM 版本",
   "fileTags.allowedContainers": "允许的封装格式",
   "fileTags.legacyContainerRuleDescription":
     "为分析检测出的封装格式不在允许列表中的文件添加标签。",

@@ -9682,7 +9682,8 @@ const da: LocaleDictionary = {
   "fileTags.lowQuality": "Lav kvalitet",
   "fileTags.lowQualityDetail": "Denne fil har lavere kvalitet end forventet.",
   "fileTags.legacyContainer": "Ældre format",
-  "fileTags.legacyContainerDetail": "Find en bedre version i MKV eller MP4",
+  "fileTags.legacyContainerDetail":
+    "Find en bedre version i MKV, MP4, M4V eller WebM",
   "fileTags.allowedContainers": "Tilladte containere",
   "fileTags.legacyContainerRuleDescription":
     "Mærk filer, hvor analysen viser en container, der ikke er på listen over tilladte containere.",

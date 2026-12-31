@@ -6506,7 +6506,7 @@ const cs: LocaleDictionary = {
   "fileTags.lowQualityDetail": "Tento soubor nedosahuje očekávané kvality.",
   "fileTags.legacyContainer": "Zastaralý formát",
   "fileTags.legacyContainerDetail":
-    "Vyhledat lepší verzi ve formátu MKV nebo MP4",
+    "Vyhledat lepší verzi ve formátu MKV, MP4, M4V nebo WebM",
   "fileTags.allowedContainers": "Povolené kontejnery",
   "fileTags.legacyContainerRuleDescription":
     "Označit soubory, u kterých analýza zjistila kontejner mimo seznam povolených.",

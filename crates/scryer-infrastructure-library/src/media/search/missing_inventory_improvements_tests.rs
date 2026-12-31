@@ -203,7 +203,7 @@ const LEGACY_FIXTURE: &str = "
            ('special', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z'),
            ('retired', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z');
     INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, threshold, assigned_at)
-    VALUES ('pack', 'system:legacy_container', 'rule', 'container_allowlist', 'MKV,MP4,M4V',
+    VALUES ('pack', 'system:legacy_container', 'rule', 'container_allowlist', 'MKV,MP4,M4V,WEBM',
             '2020-01-01T00:00:00.000Z');";
 
 const BETTER_COPIES: &str = "
@@ -215,6 +215,46 @@ const BETTER_COPIES: &str = "
 // manual tag and keeps the default even when the pack's rule changes.
 const MP4_ONLY: &str = "
     UPDATE ps_file_tag_assignments SET threshold = 'MP4' WHERE rule_id = 'rule';";
+
+// Each step builds on the preceding catalog state, on both engines.
+const LEGACY_CASES: &[(&str, bool, &[&str])] = &[
+    (LEGACY_FIXTURE, true, &["e2"]),
+    (BETTER_COPIES, false, &[]),
+    (MP4_ONLY, false, &["e1", "e2"]),
+    (
+        "UPDATE media_files SET container_format = 'webm' WHERE id = 'stale-cam';
+         UPDATE media_files SET container_format = 'strm' WHERE id = 'medium';
+         UPDATE ps_file_tag_assignments SET threshold = 'STRM,ISO,IMG,MP4' WHERE rule_id = 'rule';",
+        false,
+        &["e1", "e2"],
+    ),
+    (
+        "UPDATE media_files SET video_height = NULL WHERE id = 'cut';
+         UPDATE media_files SET container_format = ' ISO ' WHERE id = 'medium';",
+        true,
+        &["e1", "e2"],
+    ),
+    (
+        "UPDATE media_files SET video_height = 720 WHERE id = 'cut';
+         UPDATE ps_missing_movie_file_reviews SET size_bytes = 14, reason = 'CUT_CONFIRMED'
+         WHERE file_id = 'stale-cam';
+         UPDATE media_files SET container_format = 'img' WHERE id = 'medium';",
+        true,
+        &["e1", "e2"],
+    ),
+    (
+        "UPDATE ps_missing_movie_file_reviews SET size_bytes = 13 WHERE file_id = 'stale-cam';
+         UPDATE media_files SET container_format = 'mp4' WHERE id = 'medium';",
+        false,
+        &[],
+    ),
+    (
+        "UPDATE media_files SET container_format = 'iso' WHERE id = 'pack';
+         UPDATE media_files SET container_format = 'avi' WHERE id = 'medium';",
+        false,
+        &[],
+    ),
+];
 
 async fn assert_legacy(db: &StoreDatastore, movie: bool, expected_episodes: &[&str]) {
     let filter = Filter {
@@ -292,21 +332,10 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
             .unwrap();
         assert_equivalent(&services.datastore()).await;
     }
-    sqlx::raw_sql(LEGACY_FIXTURE)
-        .execute(services.pool())
-        .await
-        .unwrap();
-    assert_legacy(&services.datastore(), true, &["e2"]).await;
-    sqlx::raw_sql(BETTER_COPIES)
-        .execute(services.pool())
-        .await
-        .unwrap();
-    assert_legacy(&services.datastore(), false, &[]).await;
-    sqlx::raw_sql(MP4_ONLY)
-        .execute(services.pool())
-        .await
-        .unwrap();
-    assert_legacy(&services.datastore(), false, &["e1", "e2"]).await;
+    for &(sql, movie, episodes) in LEGACY_CASES {
+        sqlx::raw_sql(sql).execute(services.pool()).await.unwrap();
+        assert_legacy(&services.datastore(), movie, episodes).await;
+    }
 }
 
 #[tokio::test]
@@ -341,12 +370,10 @@ async fn missing_inventory_improvements_postgres_equivalence() {
     sqlx::raw_sql(FIXTURE).execute(&pool).await.unwrap();
     let db = StoreDatastore::Postgres { pool: pool.clone() };
     assert_equivalent(&db).await;
-    sqlx::raw_sql(LEGACY_FIXTURE).execute(&pool).await.unwrap();
-    assert_legacy(&db, true, &["e2"]).await;
-    sqlx::raw_sql(BETTER_COPIES).execute(&pool).await.unwrap();
-    assert_legacy(&db, false, &[]).await;
-    sqlx::raw_sql(MP4_ONLY).execute(&pool).await.unwrap();
-    assert_legacy(&db, false, &["e1", "e2"]).await;
+    for &(sql, movie, episodes) in LEGACY_CASES {
+        sqlx::raw_sql(sql).execute(&pool).await.unwrap();
+        assert_legacy(&db, movie, episodes).await;
+    }
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"

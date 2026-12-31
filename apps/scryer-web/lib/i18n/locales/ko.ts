@@ -9411,7 +9411,8 @@ const ko: LocaleDictionary = {
   "fileTags.lowQuality": "낮은 품질",
   "fileTags.lowQualityDetail": "이 파일의 품질이 예상 수준보다 낮습니다.",
   "fileTags.legacyContainer": "이전 형식",
-  "fileTags.legacyContainerDetail": "MKV 또는 MP4 형식의 더 나은 버전 찾기",
+  "fileTags.legacyContainerDetail":
+    "MKV, MP4, M4V 또는 WebM 형식의 더 나은 버전 찾기",
   "fileTags.allowedContainers": "허용된 컨테이너",
   "fileTags.legacyContainerRuleDescription":
     "분석에서 감지된 컨테이너가 허용 목록에 없는 파일에 태그를 지정합니다.",

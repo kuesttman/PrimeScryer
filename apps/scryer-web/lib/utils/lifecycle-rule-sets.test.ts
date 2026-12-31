@@ -138,7 +138,7 @@ test("file tag templates generate checks for movies and episodes and reopen with
   );
   assert.deepEqual(legacy?.fileTagTemplate, {
     kind: "LEGACY_CONTAINER",
-    containers: ["MKV", "MP4", "M4V"],
+    containers: ["MKV", "MP4", "M4V", "WEBM"],
   });
   const cases = [
     [

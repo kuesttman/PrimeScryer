@@ -1182,7 +1182,23 @@ async fn file_tags_have_independent_sources(datastore: StoreDatastore) {
     let case = Case::new(&datastore, "file-tags", Serves::Film).await;
     let store = &case.store;
     let definitions = store.list_definitions("", 20).await.unwrap();
-    assert_eq!(definitions.len(), 6);
+    let mut codes: Vec<_> = definitions
+        .iter()
+        .map(|definition| definition.code.as_str())
+        .collect();
+    codes.sort_unstable();
+    assert_eq!(
+        codes,
+        [
+            "EPISODE_SEGMENTS",
+            "LEGACY_CONTAINER",
+            "LOW_QUALITY",
+            "MISSING_MEDIUM",
+            "NONSTANDARD_CODEC",
+            "SUBTITLED_ONLY",
+            "UNKNOWN_LANGUAGE",
+        ]
+    );
     assert!(
         definitions
             .iter()

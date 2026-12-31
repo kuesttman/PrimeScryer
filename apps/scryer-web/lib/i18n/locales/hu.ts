@@ -9718,7 +9718,7 @@ const hu: LocaleDictionary = {
   "fileTags.lowQualityDetail": "A fájl minősége a várt szint alatt van.",
   "fileTags.legacyContainer": "Elavult formátum",
   "fileTags.legacyContainerDetail":
-    "Jobb verzió keresése MKV vagy MP4 formátumban",
+    "Jobb verzió keresése MKV, MP4, M4V vagy WebM formátumban",
   "fileTags.allowedContainers": "Engedélyezett konténerek",
   "fileTags.legacyContainerRuleDescription":
     "Azon fájlok címkézése, amelyeknél az elemzés az engedélyezett listán nem szereplő konténert észlelt.",

@@ -9650,7 +9650,8 @@ const fi: LocaleDictionary = {
   "fileTags.lowQuality": "Heikko laatu",
   "fileTags.lowQualityDetail": "Tämän tiedoston laatu alittaa odotetun tason.",
   "fileTags.legacyContainer": "Vanha tiedostomuoto",
-  "fileTags.legacyContainerDetail": "Etsi parempi versio MKV- tai MP4-muodossa",
+  "fileTags.legacyContainerDetail":
+    "Etsi parempi versio MKV-, MP4-, M4V- tai WebM-muodossa",
   "fileTags.allowedContainers": "Sallitut säiliömuodot",
   "fileTags.legacyContainerRuleDescription":
     "Merkitse tiedostot, joiden analyysissä havaittu säiliömuoto ei ole sallittujen luettelossa.",

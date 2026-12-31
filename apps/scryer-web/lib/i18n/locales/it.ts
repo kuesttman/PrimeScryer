@@ -9744,7 +9744,8 @@ const it: LocaleDictionary = {
   "fileTags.lowQualityDetail":
     "La qualità di questo file è inferiore a quella prevista.",
   "fileTags.legacyContainer": "Formato obsoleto",
-  "fileTags.legacyContainerDetail": "Cerca una versione migliore in MKV o MP4",
+  "fileTags.legacyContainerDetail":
+    "Cerca una versione migliore in MKV, MP4, M4V o WebM",
   "fileTags.allowedContainers": "Contenitori consentiti",
   "fileTags.legacyContainerRuleDescription":
     "Etichetta i file il cui contenitore rilevato durante l’analisi non figura tra quelli consentiti.",

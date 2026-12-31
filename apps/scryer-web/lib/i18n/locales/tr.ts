@@ -9517,7 +9517,7 @@ const tr: LocaleDictionary = {
   "fileTags.lowQualityDetail": "Bu dosyanın kalitesi beklenen düzeyin altında.",
   "fileTags.legacyContainer": "Eski biçim",
   "fileTags.legacyContainerDetail":
-    "MKV veya MP4 biçiminde daha iyi bir sürüm ara",
+    "MKV, MP4, M4V veya WebM biçiminde daha iyi bir sürüm ara",
   "fileTags.allowedContainers": "İzin verilen kapsayıcılar",
   "fileTags.legacyContainerRuleDescription":
     "Analizde saptanan kapsayıcısı izin verilenler listesinde olmayan dosyaları etiketle.",

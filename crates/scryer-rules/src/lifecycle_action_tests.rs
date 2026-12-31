@@ -90,8 +90,13 @@ fn file_tag_template_thresholds_validate_and_decode() {
         ),
         (
             "container_allowlist",
-            "mkv,MP4,M4V",
-            FileTagThreshold::ContainerAllowlist(vec!["MKV".into(), "MP4".into(), "M4V".into()]),
+            "mkv,MP4,M4V,webm",
+            FileTagThreshold::ContainerAllowlist(vec![
+                "MKV".into(),
+                "MP4".into(),
+                "M4V".into(),
+                "WEBM".into(),
+            ]),
         ),
         (
             "missing_medium",

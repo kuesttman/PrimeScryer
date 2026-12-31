@@ -6046,7 +6046,7 @@ const zh_TW: LocaleDictionary = {
   "fileTags.lowQuality": "低畫質",
   "fileTags.lowQualityDetail": "此檔案的畫質低於預期。",
   "fileTags.legacyContainer": "舊版格式",
-  "fileTags.legacyContainerDetail": "尋找品質更好的 MKV 或 MP4 版本",
+  "fileTags.legacyContainerDetail": "尋找品質更好的 MKV、MP4、M4V 或 WebM 版本",
   "fileTags.allowedContainers": "允許的容器格式",
   "fileTags.legacyContainerRuleDescription":
     "若分析偵測到的容器格式不在允許清單中，便為檔案加上標籤。",

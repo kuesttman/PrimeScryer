@@ -9889,7 +9889,8 @@ const el: LocaleDictionary = {
   "fileTags.lowQualityDetail":
     "Η ποιότητα αυτού του αρχείου είναι χαμηλότερη από την αναμενόμενη.",
   "fileTags.legacyContainer": "Παλιότερη μορφή",
-  "fileTags.legacyContainerDetail": "Αναζήτηση καλύτερης έκδοσης σε MKV ή MP4",
+  "fileTags.legacyContainerDetail":
+    "Αναζήτηση καλύτερης έκδοσης σε MKV, MP4, M4V ή WebM",
   "fileTags.allowedContainers": "Επιτρεπόμενοι περιέκτες",
   "fileTags.legacyContainerRuleDescription":
     "Προσθήκη ετικέτας σε αρχεία όταν η ανάλυση εντοπίζει περιέκτη εκτός της λίστας επιτρεπόμενων περιεκτών.",

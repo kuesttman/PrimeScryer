@@ -9696,7 +9696,8 @@ const nb: LocaleDictionary = {
   "fileTags.lowQuality": "Lav kvalitet",
   "fileTags.lowQualityDetail": "Denne filen har lavere kvalitet enn forventet.",
   "fileTags.legacyContainer": "Eldre format",
-  "fileTags.legacyContainerDetail": "Finn en bedre versjon i MKV eller MP4",
+  "fileTags.legacyContainerDetail":
+    "Finn en bedre versjon i MKV, MP4, M4V eller WebM",
   "fileTags.allowedContainers": "Tillatte beholdere",
   "fileTags.legacyContainerRuleDescription":
     "Merk filer der analysen viser en beholder som ikke står på listen over tillatte beholdere.",

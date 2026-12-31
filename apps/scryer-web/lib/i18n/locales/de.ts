@@ -9734,7 +9734,7 @@ const de: LocaleDictionary = {
     "Diese Datei liegt unter der erwarteten Qualität.",
   "fileTags.legacyContainer": "Veraltetes Format",
   "fileTags.legacyContainerDetail":
-    "Nach einer besseren Version in MKV oder MP4 suchen",
+    "Nach einer besseren Version in MKV, MP4, M4V oder WebM suchen",
   "fileTags.allowedContainers": "Zulässige Container",
   "fileTags.legacyContainerRuleDescription":
     "Dateien markieren, deren bei der Analyse erkannter Container nicht auf der Liste der zulässigen Container steht.",

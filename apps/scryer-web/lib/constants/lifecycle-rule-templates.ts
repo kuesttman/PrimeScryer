@@ -70,7 +70,7 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
   }),
   fileTagTemplate("legacy-container", "fileTags.legacyContainer", {
     kind: "LEGACY_CONTAINER",
-    containers: ["MKV", "MP4", "M4V"],
+    containers: ["MKV", "MP4", "M4V", "WEBM"],
   }),
   fileTagTemplate("missing-medium", "fileTags.missingMedium", {
     kind: "MISSING_MEDIUM",

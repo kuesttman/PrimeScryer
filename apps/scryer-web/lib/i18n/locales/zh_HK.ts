@@ -6042,7 +6042,7 @@ const zh_HK: LocaleDictionary = {
   "fileTags.lowQuality": "低畫質",
   "fileTags.lowQualityDetail": "此檔案的畫質低於預期。",
   "fileTags.legacyContainer": "舊格式",
-  "fileTags.legacyContainerDetail": "尋找更佳的 MKV 或 MP4 版本",
+  "fileTags.legacyContainerDetail": "尋找更佳的 MKV、MP4、M4V 或 WebM 版本",
   "fileTags.allowedContainers": "允許的封裝格式",
   "fileTags.legacyContainerRuleDescription":
     "如分析偵測到的封裝格式不在允許清單內，便為檔案加上標籤。",
