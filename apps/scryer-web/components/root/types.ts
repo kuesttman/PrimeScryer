@@ -38,6 +38,7 @@ export type SettingsSection =
   | "titleTags"
   | "acquisitionSources"
   | "catalogSources"
+  | "downloadService"
   | "googleDrive"
   | "acquisition"
   | "rules"
