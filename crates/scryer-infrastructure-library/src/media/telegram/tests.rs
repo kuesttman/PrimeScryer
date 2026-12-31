@@ -344,6 +344,8 @@ async fn consecutive_channel_timeouts(app: &Arc<TelegramService>, script: &Scrip
 
 async fn archive_discovery(app: &Arc<TelegramService>, script: &Script) {
     let mut progress = app.observe();
+    // Login reused its client. Each manual refresh opens the saved session.
+    assert!(!script.restored.load(Ordering::SeqCst));
     for (archive, error) in [
         (Archive::Complete, None),
         (Archive::Failed, Some(refusal::UNAVAILABLE)),
@@ -351,6 +353,7 @@ async fn archive_discovery(app: &Arc<TelegramService>, script: &Script) {
     ] {
         *script.archive.lock().unwrap() = Some(archive);
         app.refresh().await.unwrap();
+        assert!(script.restored.swap(false, Ordering::SeqCst));
         progress.wait_for(|p| !p.running).await.unwrap();
         assert_eq!(progress.borrow().error, error);
         let counts = app.counts(None, None).await.unwrap();
