@@ -42,7 +42,22 @@ struct Pass {
 }
 
 impl TelegramService {
-    pub async fn files(&self, channel: i64, filter: FileFilter) -> AppResult<Vec<FileItem>> {
+    fn validate_files(filter: &FileFilter) -> AppResult<()> {
+        if !matches!(
+            filter.situation.as_deref(),
+            None | Some(
+                "MISSING" | "BETTER" | "OWNED" | "UNKNOWN" | "AMBIGUOUS" | INCOMPLETE | DELETED
+            )
+        ) || !matches!(
+            filter.kind.as_deref(),
+            None | Some("MOVIE" | "SERIES" | "ANIME" | "UNKNOWN")
+        ) || filter
+            .search
+            .as_ref()
+            .is_some_and(|q| q.len() > 512 || q.contains('\0'))
+        {
+            return Err(refused(INVALID_REQUEST));
+        }
         if !matches!(
             filter.status.as_deref(),
             None | Some(COMPLETE | INCOMPLETE | DELETED)
@@ -51,15 +66,60 @@ impl TelegramService {
         {
             return Err(refused(INVALID_REQUEST));
         }
-        self.store.files(channel, filter).await
+        Ok(())
+    }
+
+    pub async fn files(
+        &self,
+        channel: impl Into<Option<i64>>,
+        filter: FileFilter,
+    ) -> AppResult<Vec<FileItem>> {
+        Self::validate_files(&filter)?;
+        self.store.files(channel.into(), filter).await
     }
 
     pub async fn file_counts(&self, channel: i64) -> AppResult<FileCounts> {
-        self.store.file_counts(channel).await
+        self.filtered_counts(Some(channel), FileFilter::default())
+            .await
+    }
+
+    pub async fn filtered_counts(
+        &self,
+        channel: Option<i64>,
+        filter: FileFilter,
+    ) -> AppResult<FileCounts> {
+        Self::validate_files(&filter)?;
+        self.store.file_counts(channel, filter).await
+    }
+
+    pub async fn channel_stats(
+        &self,
+        ids: &[i64],
+        history: bool,
+        missing: bool,
+    ) -> AppResult<HashMap<i64, ChannelStats>> {
+        if ids.len() > 200 {
+            return Err(refused(INVALID_REQUEST));
+        }
+        if ids.is_empty() || !(history || missing) {
+            return Ok(HashMap::new());
+        }
+        let mut stats = self.store.channel_stats(ids, history, missing).await?;
+        if history
+            && let Work::History {
+                reading: Some(id), ..
+            } = &*self.work.lock().await
+            && let Some(row) = stats.get_mut(id)
+        {
+            row.progress.reading = true;
+        }
+        Ok(stats)
     }
 
     pub async fn history_progress(&self, channel: i64) -> AppResult<HistoryProgress> {
-        self.store.history_progress(channel).await
+        let mut progress = self.store.history_progress(channel).await?;
+        progress.reading = matches!(&*self.work.lock().await, Work::History { reading: Some(id), .. } if *id == channel);
+        Ok(progress)
     }
 
     pub async fn request_history(
@@ -131,7 +191,7 @@ impl TelegramService {
         let targets = self.store.history_targets(channel, after).await?;
         if targets.is_empty() {
             if let Some(id) = channel {
-                let reason = self.history_progress(id).await?.stop_reason;
+                let reason = self.store.history_progress(id).await?.stop_reason;
                 return Err(refused(match reason.as_deref() {
                     Some(CHANNEL_DISABLED) => CHANNEL_DISABLED,
                     Some(CHANNEL_ABSENT) => CHANNEL_ABSENT,
@@ -151,6 +211,7 @@ impl TelegramService {
         let done = Completion::default();
         *work = Work::History {
             automatic: channel.is_none(),
+            reading: channel,
             cancel: cancel.clone(),
             done: done.clone(),
             channels: targets.iter().map(|t| t.channel).collect(),
@@ -235,7 +296,13 @@ impl TelegramService {
                 let Some(mut target) = pass.targets.remove(&peer.id) else {
                     continue;
                 };
+                if let Work::History { reading, .. } = &mut *self.work.lock().await {
+                    *reading = Some(peer.id);
+                }
                 let result = self.read_channel(pass, &mut target).await;
+                if let Work::History { reading, .. } = &mut *self.work.lock().await {
+                    *reading = None;
+                }
                 if let Err(error) = result {
                     let code = error.validation_reason().unwrap_or(STORE);
                     // Retry the interrupted channel first next time. If it
@@ -445,6 +512,7 @@ impl TelegramService {
                 self.clock.now(),
             )
             .await?;
+        self.compare_wake.notify_one();
         target.stop_reason = None;
         Ok(())
     }

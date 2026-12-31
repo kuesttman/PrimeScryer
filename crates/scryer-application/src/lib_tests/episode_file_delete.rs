@@ -3517,6 +3517,58 @@ async fn bulk_episode_delete_leaves_two_surviving_additional_files_additional() 
 }
 
 #[tokio::test]
+async fn housekeeping_orphan_cleanup_notifies_once_per_changed_title() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let fixture = seed_episode_delete_fixture().await;
+        let kept = fixture
+            .add_episode_file("Emberfall/Season 01/kept.mkv", "episode-1")
+            .await;
+        let mut missing = Vec::new();
+        for name in ["one.mkv", "two.mkv"] {
+            let path = fixture.root.join("Emberfall/Season 01").join(name);
+            missing.push(
+                fixture
+                    .insert_media_file_row(&path.to_string_lossy(), None)
+                    .await,
+            );
+        }
+        let events = &fixture.app.services.events.domain_events;
+        let mut filter = scryer_domain::DomainEventFilter {
+            title_id: Some(fixture.title_id.clone()),
+            event_types: Some(vec![scryer_domain::DomainEventType::TitleUpdated]),
+            limit: 2,
+            ..Default::default()
+        };
+        filter.after_sequence = events
+            .list(&filter)
+            .await
+            .unwrap()
+            .first()
+            .map(|e| e.sequence);
+        fixture
+            .run_housekeeping_over(&[&missing[0], &kept, &missing[1]])
+            .await;
+        let remaining = fixture
+            .app
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&fixture.title_id)
+            .await
+            .unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].id, kept);
+        let updates = events.list(&filter).await.unwrap();
+        assert_eq!(updates.len(), 1);
+        filter.after_sequence = Some(updates[0].sequence);
+        fixture.run_housekeeping_over(&[&kept]).await;
+        assert!(events.list(&filter).await.unwrap().is_empty());
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn housekeeping_orphan_cleanup_leaves_the_sole_remaining_additional_file_additional() {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture

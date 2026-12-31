@@ -130,8 +130,8 @@ impl TelegramService {
                     .await;
             } else {
                 service.progress.send_modify(|p| p.running = false);
-                service.history_wake.notify_one();
             }
+            service.history_wake.notify_one();
             *work = Work::Idle;
             guard.finish(None);
         });

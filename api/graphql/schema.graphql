@@ -39078,7 +39078,19 @@ type QueryRoot {
 		"""
 		Dialog identifier.
 		"""
-		channelId: ID!,
+		channelId: ID,
+		"""
+		Filter by comparison or availability.
+		"""
+		situation: String,
+		"""
+		MOVIE, SERIES, ANIME or UNKNOWN.
+		"""
+		kind: String,
+		"""
+		Each word must prefix a word in the file name or matched title.
+		"""
+		search: String,
 		"""
 		Filter by COMPLETE, INCOMPLETE or DELETED.
 		"""
@@ -39099,7 +39111,15 @@ type QueryRoot {
 		"""
 		Dialog identifier.
 		"""
-		channelId: ID!
+		channelId: ID,
+		"""
+		MOVIE, SERIES, ANIME or UNKNOWN.
+		"""
+		kind: String,
+		"""
+		Each word must prefix a word in the file name or matched title.
+		"""
+		search: String
 	): TelegramFileCounts!
 	"""
 	Read the saved Telegram history progress.
@@ -45946,6 +45966,14 @@ type TelegramChannel {
 	Last time this dialog appeared in discovery.
 	"""
 	seenAt: DateTime!
+	"""
+	Saved progress and current read activity.
+	"""
+	history: TelegramHistory!
+	"""
+	Complete items missing from the library.
+	"""
+	missing: Long!
 }
 
 """
@@ -46106,10 +46134,46 @@ type TelegramFile {
 	First audio language inferred from the name.
 	"""
 	language: String
+	"""
+	Dialog identifier.
+	"""
+	channelId: ID!
+	"""
+	Current dialog name.
+	"""
+	channelName: String!
+	"""
+	Combined size of distinct parts in bytes.
+	"""
+	totalSize: Long!
+	"""
+	MISSING, BETTER, OWNED, UNKNOWN, AMBIGUOUS, INCOMPLETE or DELETED.
+	"""
+	situation: String!
+	"""
+	MOVIE, SERIES, ANIME or UNKNOWN.
+	"""
+	kind: String!
+	"""
+	Stable comparison or availability reason.
+	"""
+	reason: String!
+	"""
+	Matched library title identifier.
+	"""
+	matchedTitleId: ID
+	"""
+	Matched library title name.
+	"""
+	matchedTitle: String
+	"""
+	Matched library episode identifiers.
+	"""
+	episodeIds: [ID!]!
 }
 
 """
-Item counts for one Telegram dialog.
+Item counts across matching Telegram dialogs.
 """
 type TelegramFileCounts {
 	"""
@@ -46124,6 +46188,26 @@ type TelegramFileCounts {
 	Messages confirmed deleted by Telegram.
 	"""
 	deleted: Long!
+	"""
+	Missing items.
+	"""
+	missing: Long!
+	"""
+	Higher resolution items.
+	"""
+	better: Long!
+	"""
+	Items already held.
+	"""
+	owned: Long!
+	"""
+	Unidentified or pending items.
+	"""
+	unknown: Long!
+	"""
+	Items with conflicting candidates.
+	"""
+	ambiguous: Long!
 }
 
 """
@@ -46162,6 +46246,10 @@ type TelegramHistory {
 	Stable code explaining a pause or failure.
 	"""
 	stopReason: String
+	"""
+	Whether this dialog is in an active read.
+	"""
+	reading: Boolean!
 }
 
 """

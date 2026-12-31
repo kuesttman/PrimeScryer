@@ -73,7 +73,7 @@ use scryer_application::catalog_sources::{
     LocalFactsRequest, LocalTitle, LocalTitleKind, OfferKind, Possession, Resolution,
     TITLES_PER_KEY_CAP, UNNUMBERED_EPISODE, resolution_class,
 };
-use scryer_application::{AppError, AppResult};
+use scryer_application::{AppError, AppResult, telegram::Edition};
 use scryer_domain::title_spelling::{strip_trailing_year, title_match_form};
 use scryer_domain::{
     EpisodeType, MediaFacet, NumberingBridge, NumberingBridgeSource, ReleaseNumbering,
@@ -113,6 +113,34 @@ impl CatalogLocalFactsStore {
     /// A collector over `datastore`.
     pub fn new(datastore: StoreDatastore) -> Self {
         Self { datastore }
+    }
+
+    /// Restrict possession to the requested cut and exclude disabled facets
+    /// before applying the ordinary catalog candidate caps.
+    pub(super) async fn collect_telegram(
+        &self,
+        requests: &[LocalFactsRequest<'_>],
+        editions: &[Edition],
+        disabled: &[MediaFacet],
+    ) -> Result<Vec<LocalFacts>, LocalFactsCollectError> {
+        if requests.len() > LOCAL_FACTS_BATCH_MAX {
+            return Err(LocalFactsCollectError::BatchTooLarge {
+                offers: requests.len(),
+            });
+        }
+        if requests.is_empty() {
+            return Ok(Vec::new());
+        }
+        if editions.len() != requests.len() {
+            return Err(scryer_application::telegram::refusal::refused(
+                scryer_application::telegram::refusal::STORE,
+            )
+            .into());
+        }
+        let mut reader = Reader::begin(&self.datastore).await?;
+        let facts = gather(&mut reader, requests, disabled, Some(editions)).await?;
+        reader.finish().await?;
+        Ok(facts)
     }
 
     /// The facts of `requests` and the number of statements read for them.
@@ -159,7 +187,7 @@ async fn read_batch(
     mut reader: Reader,
     requests: &[LocalFactsRequest<'_>],
 ) -> Result<(Vec<LocalFacts>, usize), LocalFactsCollectError> {
-    let facts = gather(&mut reader, requests).await?;
+    let facts = gather(&mut reader, requests, &[], None).await?;
     let statements = reader.statements;
     reader.finish().await?;
     Ok((facts, statements))
@@ -673,6 +701,13 @@ pub(super) async fn release_bridges(
 }
 
 /// Read 6: the files of film titles. Binds the title ids.
+fn movie_files_by_edition(ids: usize) -> String {
+    format!(
+        "SELECT title_id, video_width, video_height, file_path, edition FROM media_files WHERE title_id IN ({})",
+        placeholders(ids)
+    )
+}
+
 fn movie_files_sql(ids: usize) -> String {
     format!(
         "SELECT title_id, video_width, video_height FROM media_files WHERE title_id IN ({})",
@@ -682,6 +717,11 @@ fn movie_files_sql(ids: usize) -> String {
 
 /// Read 7: the files linked to episodes. A link whose file row is gone still
 /// links the episode. Binds the episode ids.
+fn episode_files_by_edition(ids: usize) -> String {
+    format!("SELECT m.episode_id, f.video_width, f.video_height, f.file_path, f.edition FROM file_episode_map m
+        LEFT JOIN media_files f ON f.id = m.file_id WHERE m.episode_id IN ({})", placeholders(ids))
+}
+
 fn episode_files_sql(ids: usize) -> String {
     format!(
         "SELECT m.episode_id, f.video_width, f.video_height FROM file_episode_map m \
@@ -1002,6 +1042,7 @@ fn insert_capped<K: Ord>(map: &mut BTreeMap<K, BTreeSet<String>>, key: K, value:
 
 async fn read_forms(
     reader: &mut Reader,
+    disabled: &[MediaFacet],
     keys: &[FormKey],
 ) -> AppResult<BTreeMap<FormKey, BTreeSet<String>>> {
     let rows = keys
@@ -1017,6 +1058,9 @@ async fn read_forms(
     let postgres = reader.is_postgres();
     let mut by_key = BTreeMap::new();
     for facet in &FACETS {
+        if disabled.contains(facet) {
+            continue;
+        }
         let facet = [SqlArg::Text(facet.as_str().to_owned())];
         let sql = |keys| form_sql(keys, postgres);
         for row in &reader.fetch_listed(&rows, &facet, &[0], sql).await? {
@@ -1036,6 +1080,7 @@ async fn read_forms(
 
 async fn read_form_candidates(
     reader: &mut Reader,
+    disabled: &[MediaFacet],
     keys: &[CandidateKey],
 ) -> AppResult<BTreeMap<CandidateKey, BTreeMap<String, i64>>> {
     if keys.is_empty() {
@@ -1044,6 +1089,9 @@ async fn read_form_candidates(
     let postgres = reader.is_postgres();
     let mut by_key = BTreeMap::<CandidateKey, BTreeMap<String, i64>>::new();
     for facet in &FACETS {
+        if disabled.contains(facet) {
+            continue;
+        }
         let rows = keys
             .iter()
             .filter(|(_, scope, _, _)| match facet {
@@ -1172,21 +1220,30 @@ async fn read_title_imdb(
 
 /// Linked files by owner id, with the highest class among them. An id
 /// absent from the map has no linked file.
-fn linked_classes(
-    rows: &[SqlRow],
-    owner_column: &str,
-) -> AppResult<BTreeMap<String, Option<Resolution>>> {
-    let mut linked = BTreeMap::<String, Option<Resolution>>::new();
+fn linked_classes(rows: &[SqlRow], owner_column: &str, by_edition: bool) -> AppResult<LinkedFiles> {
+    let mut linked = LinkedFiles::new();
     for row in rows {
         let class = file_class(row)?;
-        let held = linked.entry(row.text(owner_column)?).or_default();
+        let edition = if by_edition {
+            Edition::of(
+                row.opt_text("edition")?.as_deref(),
+                &row.opt_text("file_path")?.unwrap_or_default(),
+            )
+        } else {
+            Edition::Standard
+        };
+        let held = linked
+            .entry((row.text(owner_column)?, edition))
+            .or_default();
         *held = higher_class(*held, class);
     }
     Ok(linked)
 }
 
-fn possession_of(linked: &BTreeMap<String, Option<Resolution>>, id: &str) -> Possession {
-    match linked.get(id) {
+type LinkedFiles = BTreeMap<(String, Edition), Option<Resolution>>;
+
+fn possession_of(linked: &LinkedFiles, id: &str, edition: Edition) -> Possession {
+    match linked.get(&(id.to_owned(), edition)) {
         Some(max_resolution) => Possession::Linked {
             max_resolution: *max_resolution,
         },
@@ -1210,6 +1267,47 @@ fn sorted<T: Ord>(values: impl IntoIterator<Item = T>) -> Vec<T> {
 
 type EpisodeKey = (String, i64, i64);
 type TranslatedEpisodeKey = (EpisodeKey, i64);
+
+// Telegram anime ranges have no season. Mirror AbsoluteScale::for_catalog
+// across the whole title before filtering to the requested numbers. A shared
+// number cannot identify an episode safely.
+async fn telegram_absolute_episodes(
+    reader: &mut Reader,
+    wanted: BTreeSet<(String, i64)>,
+) -> AppResult<BTreeMap<(String, i64), EpisodeRow>> {
+    let pairs = wanted
+        .into_iter()
+        .map(|(id, number)| vec![SqlArg::Text(id), SqlArg::Text(number.to_string())])
+        .collect::<Vec<_>>();
+    let rows = reader
+        .fetch_listed(&pairs, &[], &[0], |n| {
+            format!(
+                "WITH wanted(tid, num) AS (VALUES {}),
+         numbered AS (
+            SELECT title_id, id, season_number, episode_number,
+              CASE WHEN MAX(contiguous_absolute_number) OVER (PARTITION BY title_id) > 0
+                   THEN CAST(contiguous_absolute_number AS TEXT)
+                   ELSE LTRIM(TRIM(absolute_number), '0') END AS abs_num
+            FROM episodes WHERE title_id IN ({})
+         )
+         SELECT title_id, abs_num, MIN(id) AS id, MIN(season_number) AS season_number,
+                MIN(episode_number) AS episode_number
+         FROM numbered WHERE (title_id, abs_num) IN (SELECT tid, num FROM wanted)
+         GROUP BY title_id, abs_num HAVING COUNT(*) = 1",
+                values_rows(n, "(CAST({} AS TEXT), CAST({} AS TEXT))"),
+                placeholders(n)
+            )
+        })
+        .await?;
+    let mut episodes = BTreeMap::new();
+    for row in &rows {
+        let episode = EpisodeRow::read(row)?;
+        if let Some(number) = stored_number(&row.text("abs_num")?) {
+            episodes.insert((episode.title_id.clone(), number), episode);
+        }
+    }
+    Ok(episodes)
+}
 
 async fn read_numbered_episodes(
     reader: &mut Reader,
@@ -1346,6 +1444,8 @@ async fn read_translated_episodes(
 async fn gather(
     reader: &mut Reader,
     requests: &[LocalFactsRequest<'_>],
+    disabled: &[MediaFacet],
+    editions: Option<&[Edition]>,
 ) -> Result<Vec<LocalFacts>, LocalFactsCollectError> {
     if requests.is_empty() {
         return Ok(Vec::new());
@@ -1354,7 +1454,7 @@ async fn gather(
 
     // 1 and 2: the titles under each lookup key and with each IMDb key.
     let form_keys = sorted(plans.iter().flat_map(|plan| plan.keys.iter().cloned()));
-    let by_form = read_forms(reader, &form_keys).await?;
+    let by_form = read_forms(reader, disabled, &form_keys).await?;
     let saturated_candidate_keys = sorted(plans.iter().flat_map(|plan| {
         let form_count = plan
             .keys
@@ -1369,7 +1469,7 @@ async fn gather(
             Vec::new()
         }
     }));
-    let by_candidates = read_form_candidates(reader, &saturated_candidate_keys).await?;
+    let by_candidates = read_form_candidates(reader, disabled, &saturated_candidate_keys).await?;
     let imdb_keys = sorted(
         plans
             .iter()
@@ -1402,9 +1502,22 @@ async fn gather(
     // 5: each listed series title with the offer's own numbers, and the
     // accepted episodes.
     let mut wanted = BTreeSet::new();
+    let mut absolute = BTreeSet::new();
     let mut release_pairs = BTreeSet::new();
     for ((plan, found), request) in plans.iter().zip(&found).zip(requests) {
         let Some((season, episode)) = plan.numbers else {
+            if editions.is_some()
+                && request.offer.kind == OfferKind::Episode
+                && let Some(number) = request.offer.episode_number.filter(|n| *n > 0)
+            {
+                for id in &found.listed {
+                    if titles.get(id).is_some_and(|t| {
+                        t.facet == MediaFacet::Anime && t.kind == LocalTitleKind::Series
+                    }) {
+                        absolute.insert((id.clone(), number));
+                    }
+                }
+            }
             continue;
         };
         for id in found.listed.iter().filter(|id| is_series(&titles, id)) {
@@ -1415,6 +1528,7 @@ async fn gather(
             wanted.insert(key);
         }
     }
+    let absolute = telegram_absolute_episodes(reader, absolute).await?;
     let numbered = read_numbered_episodes(reader, &wanted).await?;
     let translated = read_translated_episodes(reader, &release_pairs, &numbered).await?;
     let accepted_episode_ids = sorted(
@@ -1452,6 +1566,11 @@ async fn gather(
                     && let Some(row) = translated.get(&(title_id.clone(), season, number))
                 {
                     episodes.insert(row.id.clone(), row.clone());
+                } else if plan.numbers.is_none()
+                    && let Some(number) = request.offer.episode_number
+                    && let Some(row) = absolute.get(&(title_id.clone(), number))
+                {
+                    episodes.insert(row.id.clone(), row.clone());
                 }
                 if let Some(target) = plan.accepted
                     && target.title_id == title_id.as_str()
@@ -1474,8 +1593,18 @@ async fn gather(
         .map(|(id, _)| id.clone())
         .collect::<Vec<_>>();
     let movie_files = linked_classes(
-        &reader.fetch_by_ids(&movie_ids, movie_files_sql).await?,
+        &reader
+            .fetch_by_ids(
+                &movie_ids,
+                if editions.is_some() {
+                    movie_files_by_edition
+                } else {
+                    movie_files_sql
+                },
+            )
+            .await?,
         "title_id",
+        editions.is_some(),
     )?;
     let episode_ids = sorted(offer_episodes.iter().flat_map(|by_title| {
         by_title
@@ -1483,8 +1612,18 @@ async fn gather(
             .flat_map(|episodes| episodes.keys().cloned())
     }));
     let episode_files = linked_classes(
-        &reader.fetch_by_ids(&episode_ids, episode_files_sql).await?,
+        &reader
+            .fetch_by_ids(
+                &episode_ids,
+                if editions.is_some() {
+                    episode_files_by_edition
+                } else {
+                    episode_files_sql
+                },
+            )
+            .await?,
         "episode_id",
+        editions.is_some(),
     )?;
 
     // The facts of each offer.
@@ -1492,6 +1631,7 @@ async fn gather(
     for (offer, ((plan, found), episodes)) in
         plans.iter().zip(&found).zip(&offer_episodes).enumerate()
     {
+        let edition = editions.map_or(Edition::Standard, |e| e[offer]);
         let mut listed = Vec::with_capacity(found.listed.len());
         for title_id in &found.listed {
             let Some(title) = titles.get(title_id) else {
@@ -1510,7 +1650,7 @@ async fn gather(
                 .and_then(|(season, number)| translated.get(&(title_id.clone(), season, number)));
             let (possession, title_episodes) = match title.kind {
                 LocalTitleKind::Movie if title.possession_known => {
-                    (possession_of(&movie_files, title_id), Vec::new())
+                    (possession_of(&movie_files, title_id, edition), Vec::new())
                 }
                 LocalTitleKind::Movie => (Possession::Unknown, Vec::new()),
                 LocalTitleKind::Series => (
@@ -1526,7 +1666,7 @@ async fn gather(
                             release_numbers: plan
                                 .numbers
                                 .filter(|_| translation.is_some_and(|row| row.id == episode.id)),
-                            possession: possession_of(&episode_files, &episode.id),
+                            possession: possession_of(&episode_files, &episode.id, edition),
                         })
                         .collect(),
                 ),
@@ -1555,4 +1695,4 @@ async fn gather(
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
