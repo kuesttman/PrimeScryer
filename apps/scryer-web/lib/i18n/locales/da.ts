@@ -6243,8 +6243,7 @@ const da: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "Anvendes, når ingen seedingprofil dækker den indekser, en udgivelse kom fra. Angiv 0 for at tillade udgivelser uden seedere overalt.",
   "settings.seedingMinimumSeedersFloorSaved": "Standard minimum seedere gemt.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Ønsket tid til seeding.",
+  "settings.seedingProfileSeedTimeHelp": "Ønsket tid til seeding.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission har ingen samlet grænse for seedingtid, så dette svarer der til dens grænse for inaktivitet.",
   "settings.seedingProfileBehaviorColumn": "Adfærd",
@@ -6263,8 +6262,7 @@ const da: LocaleDictionary = {
     "Seedingtid for sæsonpakker",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "Disse mål gælder kun for sæsonpakker med tilsidesættelse.",
-  "settings.seedingProfileRequireBothLabel":
-    "Kræv både ratio og seedtid",
+  "settings.seedingProfileRequireBothLabel": "Kræv både ratio og seedtid",
   "settings.seedingProfileRequireBothHelp":
     "Ellers er ét mål nok. Trackerens minimumskrav gælder altid.",
   "settings.seedingProfilePostImportTrackingLabel": "Efter import",

@@ -3132,8 +3132,7 @@ const cs: LocaleDictionary = {
     "Použije se, pokud žádný profil seedování nepokrývá indexer, ze kterého vydání pochází. Zadejte 0 pro povolení vydání bez seederů kdekoli.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Výchozí minimální počet seederů uložen.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Cílová doba seedování.",
+  "settings.seedingProfileSeedTimeHelp": "Cílová doba seedování.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission nemá celkový limit doby seedování, takže se zde namapuje na jeho limit nečinnosti.",
   "settings.seedingProfileBehaviorColumn": "Chování",
@@ -3152,8 +3151,7 @@ const cs: LocaleDictionary = {
     "Čas seedování pro balíček řady",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "Tyto cíle platí jen pro balíčky řad v režimu přepsání.",
-  "settings.seedingProfileRequireBothLabel":
-    "Vyžadovat poměr i dobu seedování",
+  "settings.seedingProfileRequireBothLabel": "Vyžadovat poměr i dobu seedování",
   "settings.seedingProfileRequireBothHelp":
     "Jinak stačí splnit jeden cíl. Minima trackeru platí vždy.",
   "settings.seedingProfilePostImportTrackingLabel": "Po importu",

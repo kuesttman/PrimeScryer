@@ -5988,8 +5988,7 @@ const nl: LocaleDictionary = {
     "Toegepast wanneer geen seedingprofiel de indexer dekt waar een release van komt. Voer 0 in om releases zonder seeders overal toe te staan.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Standaard minimum seeders opgeslagen.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Gewenste seedtijd.",
+  "settings.seedingProfileSeedTimeHelp": "Gewenste seedtijd.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission heeft geen totale seedtijdslimiet, dus dit wordt daar gemapt naar de idle-limiet.",
   "settings.seedingProfileBehaviorColumn": "Gedrag",

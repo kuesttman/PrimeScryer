@@ -6254,8 +6254,7 @@ const fi: LocaleDictionary = {
     "Käytetään, kun mikään jakoprofiili ei kata hakupalvelua, josta julkaisu tuli. Anna 0 salliaksesi julkaisut, joilla ei ole jakajia missään.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Jakajien oletusvähimmäismäärä tallennettu.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Tavoiteltu jakoaika.",
+  "settings.seedingProfileSeedTimeHelp": "Tavoiteltu jakoaika.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmissionissa ei ole kokonaisjakoajan rajaa, joten tämä vastaa siellä sen joutoajan rajaa.",
   "settings.seedingProfileBehaviorColumn": "Toiminta",

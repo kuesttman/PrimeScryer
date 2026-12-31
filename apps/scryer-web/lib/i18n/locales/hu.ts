@@ -6292,8 +6292,7 @@ const hu: LocaleDictionary = {
     "Akkor érvényes, ha egyetlen seedelési profil sem vonatkozik arra az indexelőre, ahonnan a kiadás származik. Adjon meg 0-t, ha seeder nélküli kiadásokat is engedélyez mindenhol.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Alapértelmezett minimális seederszám mentve.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Megcélzott megosztási idő.",
+  "settings.seedingProfileSeedTimeHelp": "Megcélzott megosztási idő.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "A Transmissionnek nincs teljes seedelési időkorlátja, ezért ott ez a tétlenségi korlátra képeződik le.",
   "settings.seedingProfileBehaviorColumn": "Viselkedés",

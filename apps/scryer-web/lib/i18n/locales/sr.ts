@@ -6266,8 +6266,7 @@ const sr: LocaleDictionary = {
     "Примењује се када ниједан профил донирања не покрива индексер са ког је издање дошло. Унесите 0 да бисте свуда дозволили издања без донора.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Подразумевани најмањи број донора је сачуван.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Жељено време дељења.",
+  "settings.seedingProfileSeedTimeHelp": "Жељено време дељења.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission нема ограничење укупног времена донирања, па се ово тамо пресликава на ограничење неактивности.",
   "settings.seedingProfileBehaviorColumn": "Понашање",
@@ -6286,8 +6285,7 @@ const sr: LocaleDictionary = {
     "Време донирања за пакете сезона",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "Ови циљеви важе само за пакете сезона у режиму замене.",
-  "settings.seedingProfileRequireBothLabel":
-    "Захтевај и однос и време дељења",
+  "settings.seedingProfileRequireBothLabel": "Захтевај и однос и време дељења",
   "settings.seedingProfileRequireBothHelp":
     "У супротном је довољан један циљ. Минимални захтеви трекера увек важе.",
   "settings.seedingProfilePostImportTrackingLabel": "После увоза",

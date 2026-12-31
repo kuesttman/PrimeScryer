@@ -6135,8 +6135,7 @@ const es: LocaleDictionary = {
     "Se aplica cuando ningún perfil de siembra cubre el indexador del que procede un lanzamiento. Introduce 0 para permitir lanzamientos sin seeders en ningún sitio.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Mínimo predeterminado de seeders guardado.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Tiempo de siembra deseado.",
+  "settings.seedingProfileSeedTimeHelp": "Tiempo de siembra deseado.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission no tiene límite de tiempo total de siembra, así que allí esto se asigna a su límite de inactividad.",
   "settings.seedingProfileBehaviorColumn": "Comportamiento",

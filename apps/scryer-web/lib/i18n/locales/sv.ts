@@ -6254,8 +6254,7 @@ const sv: LocaleDictionary = {
     "Används när ingen distributionsprofil täcker indexeraren som en utgåva kom från. Ange 0 för att tillåta utgåvor helt utan distributörer.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Standard för minsta antal distributörer har sparats.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Önskad seedningstid.",
+  "settings.seedingProfileSeedTimeHelp": "Önskad seedningstid.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission har ingen gräns för total distributionstid, så det här motsvarar dess gräns för inaktivitet där.",
   "settings.seedingProfileBehaviorColumn": "Beteende",
@@ -6274,8 +6273,7 @@ const sv: LocaleDictionary = {
     "Distributionstid för säsongspaket",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "Dessa mål gäller bara för säsongspaket i åsidosättningsläge.",
-  "settings.seedingProfileRequireBothLabel":
-    "Kräv både kvot och seedningstid",
+  "settings.seedingProfileRequireBothLabel": "Kräv både kvot och seedningstid",
   "settings.seedingProfileRequireBothHelp":
     "Annars räcker det att nå ett mål. Trackerns minimikrav gäller alltid.",
   "settings.seedingProfilePostImportTrackingLabel": "Efter import",

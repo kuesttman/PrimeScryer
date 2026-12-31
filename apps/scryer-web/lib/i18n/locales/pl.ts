@@ -6327,8 +6327,7 @@ const pl: LocaleDictionary = {
     "Stosowana, gdy żaden profil seedowania nie obejmuje indeksera, z którego pochodzi wydanie. Wpisz 0, aby dopuścić wydania bez żadnych seedów.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Zapisano domyślną minimalną liczbę seedów.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Docelowy czas udostępniania.",
+  "settings.seedingProfileSeedTimeHelp": "Docelowy czas udostępniania.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission nie ma limitu łącznego czasu seedowania, więc tam odpowiada to limitowi bezczynności.",
   "settings.seedingProfileBehaviorColumn": "Zachowanie",

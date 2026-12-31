@@ -6368,8 +6368,7 @@ const ro: LocaleDictionary = {
     "Se aplică atunci când niciun profil de partajare nu acoperă indexatorul de la care provine o lansare. Introduceți 0 pentru a permite oriunde lansări fără seederi.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Numărul minim implicit de seederi a fost salvat.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Durata de partajare dorită.",
+  "settings.seedingProfileSeedTimeHelp": "Durata de partajare dorită.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission nu are o limită totală a timpului de partajare, așa că acolo aceasta corespunde limitei de inactivitate.",
   "settings.seedingProfileBehaviorColumn": "Comportament",

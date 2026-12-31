@@ -6138,8 +6138,7 @@ const fr: LocaleDictionary = {
     "Appliqué lorsqu'aucun profil de partage ne couvre l'indexeur d'où provient une release. Saisissez 0 pour autoriser partout les releases sans seeders.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Nombre minimal de seeders par défaut enregistré.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Durée de partage visée.",
+  "settings.seedingProfileSeedTimeHelp": "Durée de partage visée.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission n'a pas de limite de durée totale de partage ; ce réglage y correspond donc à sa limite d'inactivité.",
   "settings.seedingProfileBehaviorColumn": "Comportement",

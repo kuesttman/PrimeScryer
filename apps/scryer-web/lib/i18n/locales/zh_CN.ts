@@ -5722,8 +5722,7 @@ const zh_CN: LocaleDictionary = {
   "settings.seedingProfileNamePlaceholder": "例如：私有 Tracker — 1.0 分享率",
   "settings.seedingProfileGoalPlaceholder": "留空以使用客户端本身的限制",
   "settings.seedingProfileRatioLabel": "分享率",
-  "settings.seedingProfileRatioHelp":
-    "目标分享率。设为零即可立即达到此目标。",
+  "settings.seedingProfileRatioHelp": "目标分享率。设为零即可立即达到此目标。",
   "settings.seedingProfileNameRequired": "请为此配置文件输入名称。",
   "settings.seedingProfileRatioInvalid": "请输入零或以上的数字，或留空。",
   "settings.seedingProfileDurationInvalid":
@@ -5749,8 +5748,7 @@ const zh_CN: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "当没有做种配置文件涵盖发布版本来源的索引器时套用。输入 0 允许完全无做种者的发布版本。",
   "settings.seedingMinimumSeedersFloorSaved": "已保存默认做种者数量下限。",
-  "settings.seedingProfileSeedTimeHelp":
-    "目标做种时间。",
+  "settings.seedingProfileSeedTimeHelp": "目标做种时间。",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission 没有总做种时间限制，因此在此处会对应至其闲置时间限制。",
   "settings.seedingProfileBehaviorColumn": "行为",
@@ -5767,8 +5765,7 @@ const zh_CN: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel": "季度合集做种时间",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "这些目标仅在覆盖模式下适用于整季资源包。",
-  "settings.seedingProfileRequireBothLabel":
-    "同时要求分享率和做种时间达标",
+  "settings.seedingProfileRequireBothLabel": "同时要求分享率和做种时间达标",
   "settings.seedingProfileRequireBothHelp":
     "否则达到任一目标即可。始终须满足 Tracker 的最低要求。",
   "settings.seedingProfilePostImportTrackingLabel": "导入后追踪",

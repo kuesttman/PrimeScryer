@@ -6175,8 +6175,7 @@ const en: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "Applied when no seeding profile covers the indexer a release came from. Enter 0 to allow releases with no seeders anywhere.",
   "settings.seedingMinimumSeedersFloorSaved": "Default minimum seeders saved.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Target time spent seeding.",
+  "settings.seedingProfileSeedTimeHelp": "Target time spent seeding.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission has no total seed-time limit, so this maps to its idle limit there.",
   "settings.seedingProfileBehaviorColumn": "Behavior",
@@ -6194,8 +6193,7 @@ const en: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel": "Season pack seed time",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "These goals apply only to season packs in override mode.",
-  "settings.seedingProfileRequireBothLabel":
-    "Require both ratio and seed time",
+  "settings.seedingProfileRequireBothLabel": "Require both ratio and seed time",
   "settings.seedingProfileRequireBothHelp":
     "Otherwise either goal is enough. Tracker minimums always apply.",
   "settings.seedingProfilePostImportTrackingLabel": "After import",

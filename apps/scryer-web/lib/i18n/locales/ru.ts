@@ -12653,8 +12653,7 @@ const ru: LocaleDictionary = {
     "Применяется, если индексатор, из которого получен релиз, не охвачен профилем сидирования. Введите 0, чтобы повсеместно разрешить релизы без сидов.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Минимум сидов по умолчанию сохранён.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Целевое время раздачи.",
+  "settings.seedingProfileSeedTimeHelp": "Целевое время раздачи.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "В Transmission нет ограничения общего времени сидирования, поэтому там используется ограничение времени простоя.",
   "settings.seedingProfileBehaviorColumn": "Поведение",

@@ -6382,8 +6382,7 @@ const el: LocaleDictionary = {
     "Εφαρμόζεται όταν κανένα προφίλ seeding δεν καλύπτει τον indexer από τον οποίο προήλθε μια κυκλοφορία. Εισαγάγετε 0 για να επιτρέπονται παντού κυκλοφορίες χωρίς seeder.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Οι προεπιλεγμένοι ελάχιστοι seeder αποθηκεύτηκαν.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Επιθυμητή διάρκεια διαμοιρασμού.",
+  "settings.seedingProfileSeedTimeHelp": "Επιθυμητή διάρκεια διαμοιρασμού.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Το Transmission δεν έχει όριο συνολικού χρόνου seeding, οπότε εκεί αυτό αντιστοιχεί στο όριο αδράνειας.",
   "settings.seedingProfileBehaviorColumn": "Συμπεριφορά",

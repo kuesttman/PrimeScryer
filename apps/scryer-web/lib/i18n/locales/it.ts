@@ -6109,8 +6109,7 @@ const it: LocaleDictionary = {
     "Si applica quando nessun profilo di seeding copre l'indexer da cui proviene una release. Inserisci 0 per consentire ovunque release senza seeder.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Seeder minimi predefiniti salvati.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Tempo di seeding desiderato.",
+  "settings.seedingProfileSeedTimeHelp": "Tempo di seeding desiderato.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission non ha un limite di tempo di seeding totale, quindi lì corrisponde al suo limite di inattività.",
   "settings.seedingProfileBehaviorColumn": "Comportamento",

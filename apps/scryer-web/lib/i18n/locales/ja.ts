@@ -6088,8 +6088,7 @@ const ja: LocaleDictionary = {
     "リリースの取得元インデクサーに適用されるシードプロファイルがない場合に使用します。0 を入力すると、どこからでもシーダーのいないリリースを許可します。",
   "settings.seedingMinimumSeedersFloorSaved":
     "デフォルトの最小シーダー数を保存しました。",
-  "settings.seedingProfileSeedTimeHelp":
-    "目標のシード時間。",
+  "settings.seedingProfileSeedTimeHelp": "目標のシード時間。",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission には合計シード時間の制限がないため、Transmission ではアイドル制限に割り当てられます。",
   "settings.seedingProfileBehaviorColumn": "動作",

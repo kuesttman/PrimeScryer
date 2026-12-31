@@ -6274,8 +6274,7 @@ const uk: LocaleDictionary = {
     "Застосовується, коли жоден профіль роздачі не охоплює індексатор, з якого надійшов реліз. Введіть 0, щоб скрізь дозволити релізи без сідів.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Типовий мінімум сідів збережено.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Цільовий час роздачі.",
+  "settings.seedingProfileSeedTimeHelp": "Цільовий час роздачі.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission не має обмеження загального часу роздачі, тож там це відповідає його обмеженню бездіяльності.",
   "settings.seedingProfileBehaviorColumn": "Поведінка",

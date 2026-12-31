@@ -6155,8 +6155,7 @@ const tr: LocaleDictionary = {
     "Sürümün geldiği indeksleyiciyi hiçbir gönderim profili kapsamadığında uygulanır. Hiç gönderen olmayan sürümlere her yerde izin vermek için 0 girin.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Varsayılan en az gönderen kaydedildi.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Hedef paylaşım süresi.",
+  "settings.seedingProfileSeedTimeHelp": "Hedef paylaşım süresi.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission'da toplam gönderim süresi sınırı yoktur, bu yüzden orada boşta kalma sınırına eşlenir.",
   "settings.seedingProfileBehaviorColumn": "Davranış",

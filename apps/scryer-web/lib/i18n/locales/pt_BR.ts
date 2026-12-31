@@ -6116,8 +6116,7 @@ const pt_BR: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "Aplicado quando nenhum perfil de semeadura abrange o indexador de onde veio um lançamento. Informe 0 para permitir lançamentos sem nenhum seeder.",
   "settings.seedingMinimumSeedersFloorSaved": "Mínimo padrão de seeders salvo.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Tempo desejado de semeadura.",
+  "settings.seedingProfileSeedTimeHelp": "Tempo desejado de semeadura.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "O Transmission não tem limite de tempo total de semeadura, então lá isto corresponde ao limite de inatividade.",
   "settings.seedingProfileBehaviorColumn": "Comportamento",

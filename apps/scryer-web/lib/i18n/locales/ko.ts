@@ -5977,8 +5977,7 @@ const ko: LocaleDictionary = {
     "릴리스가 나온 인덱서에 적용되는 시딩 프로필이 없을 때 사용됩니다. 0을 입력하면 모든 곳에서 시더가 없는 릴리스를 허용합니다.",
   "settings.seedingMinimumSeedersFloorSaved":
     "기본 최소 시더 수를 저장했습니다.",
-  "settings.seedingProfileSeedTimeHelp":
-    "목표 시딩 시간입니다.",
+  "settings.seedingProfileSeedTimeHelp": "목표 시딩 시간입니다.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission에는 총 시딩 시간 제한이 없으므로 이 값은 유휴 제한으로 적용됩니다.",
   "settings.seedingProfileBehaviorColumn": "동작",
@@ -5995,8 +5994,7 @@ const ko: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel": "시즌 팩 시딩 시간",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "이 목표는 재정의 모드의 시즌 팩에만 적용됩니다.",
-  "settings.seedingProfileRequireBothLabel":
-    "공유 비율과 시딩 시간 모두 요구",
+  "settings.seedingProfileRequireBothLabel": "공유 비율과 시딩 시간 모두 요구",
   "settings.seedingProfileRequireBothHelp":
     "끄면 한 가지 목표만 달성해도 됩니다. 트래커의 최소 요건은 항상 적용됩니다.",
   "settings.seedingProfilePostImportTrackingLabel": "가져온 후",

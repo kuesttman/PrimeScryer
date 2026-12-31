@@ -6128,8 +6128,7 @@ const de: LocaleDictionary = {
     "Gilt, wenn kein Seeding-Profil den Indexer abdeckt, von dem ein Release stammt. Gib 0 ein, um überall Releases ohne Seeder zu erlauben.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Standard-Mindestzahl an Seedern gespeichert.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Angestrebte Seed-Zeit.",
+  "settings.seedingProfileSeedTimeHelp": "Angestrebte Seed-Zeit.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission hat kein Limit für die gesamte Seed-Zeit, daher wird dies dort auf das Leerlauflimit abgebildet.",
   "settings.seedingProfileBehaviorColumn": "Verhalten",
@@ -6148,8 +6147,7 @@ const de: LocaleDictionary = {
     "Seed-Zeit für Staffelpakete",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "Diese Ziele gelten nur für Staffelpakete im Modus „Überschreiben“.",
-  "settings.seedingProfileRequireBothLabel":
-    "Ratio und Seed-Zeit verlangen",
+  "settings.seedingProfileRequireBothLabel": "Ratio und Seed-Zeit verlangen",
   "settings.seedingProfileRequireBothHelp":
     "Sonst genügt eines der Ziele. Die Mindestanforderungen des Trackers gelten immer.",
   "settings.seedingProfilePostImportTrackingLabel": "Nach dem Import",

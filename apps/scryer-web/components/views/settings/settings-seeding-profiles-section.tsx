@@ -792,9 +792,7 @@ export function SettingsSeedingProfilesSection({
                 label={t("settings.seedingProfileRequireBothLabel")}
                 labelAccessory={
                   <FieldInfo
-                    content={t(
-                      "settings.seedingProfileRequireBothHelp",
-                    )}
+                    content={t("settings.seedingProfileRequireBothHelp")}
                   />
                 }
                 className="text-[var(--scry-ink2)]"

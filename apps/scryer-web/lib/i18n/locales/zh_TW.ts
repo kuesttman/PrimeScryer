@@ -2671,8 +2671,7 @@ const zh_TW: LocaleDictionary = {
   "settings.seedingProfileNamePlaceholder": "例如：私有 Tracker — 1.0 分享率",
   "settings.seedingProfileGoalPlaceholder": "留空以使用用戶端本身的限制",
   "settings.seedingProfileRatioLabel": "分享率",
-  "settings.seedingProfileRatioHelp":
-    "目標分享率。設為零即可立即達成此目標。",
+  "settings.seedingProfileRatioHelp": "目標分享率。設為零即可立即達成此目標。",
   "settings.seedingProfileNameRequired": "請為此設定檔輸入名稱。",
   "settings.seedingProfileRatioInvalid": "請輸入零或以上的數字，或留空。",
   "settings.seedingProfileDurationInvalid":
@@ -2698,8 +2697,7 @@ const zh_TW: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "當沒有做種設定檔涵蓋發行版本來源的索引器時套用。輸入 0 允許完全無做種者的發行版本。",
   "settings.seedingMinimumSeedersFloorSaved": "已儲存預設做種者數量下限。",
-  "settings.seedingProfileSeedTimeHelp":
-    "目標做種時間。",
+  "settings.seedingProfileSeedTimeHelp": "目標做種時間。",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission 沒有總做種時間限制，因此在此處會對應至其閒置時間限制。",
   "settings.seedingProfileBehaviorColumn": "行為",
@@ -2716,8 +2714,7 @@ const zh_TW: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel": "季度合集做種時間",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "這些目標僅適用於覆寫模式下的整季套件。",
-  "settings.seedingProfileRequireBothLabel":
-    "要求分享率與做種時間皆達標",
+  "settings.seedingProfileRequireBothLabel": "要求分享率與做種時間皆達標",
   "settings.seedingProfileRequireBothHelp":
     "否則達到任一目標即可。仍須符合追蹤器的最低要求。",
   "settings.seedingProfilePostImportTrackingLabel": "匯入後追蹤",

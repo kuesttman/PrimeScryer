@@ -6260,8 +6260,7 @@ const nb: LocaleDictionary = {
     "Brukes når ingen delingsprofil dekker indekseren en utgivelse kom fra. Skriv inn 0 for å tillate utgivelser uten noen delere.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Standard minste antall delere lagret.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Ønsket seedetid.",
+  "settings.seedingProfileSeedTimeHelp": "Ønsket seedetid.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission har ingen grense for total delingstid, så dette tilordnes inaktivitetsgrensen der.",
   "settings.seedingProfileBehaviorColumn": "Oppførsel",
@@ -6280,8 +6279,7 @@ const nb: LocaleDictionary = {
     "Delingstid for sesongpakker",
   "settings.seedingProfileSeasonPackGoalsHelp":
     "Disse målene gjelder bare for sesongpakker i overstyringsmodus.",
-  "settings.seedingProfileRequireBothLabel":
-    "Krev både ratio og seedetid",
+  "settings.seedingProfileRequireBothLabel": "Krev både ratio og seedetid",
   "settings.seedingProfileRequireBothHelp":
     "Ellers holder det å nå ett mål. Trackerens minstekrav gjelder alltid.",
   "settings.seedingProfilePostImportTrackingLabel": "Etter import",
