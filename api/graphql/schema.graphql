@@ -8339,6 +8339,470 @@ enum DownloadSeedingStateValue {
 }
 
 """
+Component checks from the same snapshot.
+"""
+type DownloadServiceChecks {
+	"""
+	Service and batch status.
+	"""
+	service: DownloadServiceStatus!
+	"""
+	Site session status.
+	"""
+	session: DownloadServiceSession!
+	"""
+	Upload status.
+	"""
+	drive: DownloadServiceDrive!
+	"""
+	Free space and threshold.
+	"""
+	disk: DownloadServiceDisk!
+	"""
+	Known files.
+	"""
+	inventory: DownloadServiceInventory!
+}
+
+"""
+Public settings for the download service.
+"""
+type DownloadServiceConnection {
+	"""
+	Display name.
+	"""
+	name: String!
+	"""
+	Base URL including the API path.
+	"""
+	baseUrl: String!
+	"""
+	Whether polling is enabled.
+	"""
+	enabled: Boolean!
+	"""
+	Whether the instance holds an access key.
+	"""
+	hasKey: Boolean!
+	"""
+	Last change of the test result.
+	"""
+	checkedAt: DateTime
+	"""
+	Result code of the last connection test.
+	"""
+	resultCode: String
+}
+
+"""
+Title count for a service status.
+"""
+type DownloadServiceCount {
+	"""
+	Service status.
+	"""
+	status: String!
+	"""
+	Number of titles.
+	"""
+	count: Long!
+}
+
+"""
+Daily search.
+"""
+type DownloadServiceDailyScan {
+	"""
+	Run state.
+	"""
+	state: String!
+	"""
+	Units processed.
+	"""
+	done: Long
+	"""
+	Total units if known.
+	"""
+	total: Long
+	"""
+	Whether the total is an estimate.
+	"""
+	totalIsEstimate: Boolean!
+	"""
+	Unit of progress.
+	"""
+	unit: String!
+	"""
+	Start time.
+	"""
+	startedAt: DateTime
+	"""
+	Finish time.
+	"""
+	finishedAt: DateTime
+	"""
+	Next scheduled run if known.
+	"""
+	nextAt: DateTime
+	"""
+	Title counts by status.
+	"""
+	titles: [DownloadServiceCount!]!
+}
+
+"""
+Storage status.
+"""
+type DownloadServiceDisk {
+	"""
+	Current health state.
+	"""
+	state: String!
+	"""
+	Storage result code.
+	"""
+	code: String!
+	"""
+	Free space in bytes.
+	"""
+	freeBytes: Long!
+	"""
+	Free space required for another download.
+	"""
+	limitBytes: Long!
+}
+
+"""
+Transfers and one page of queued titles.
+"""
+type DownloadServiceDownloads {
+	"""
+	Current transfers.
+	"""
+	inProgress: [DownloadServiceTransfer!]!
+	"""
+	Page of queued titles.
+	"""
+	queue: DownloadServiceQueue!
+}
+
+"""
+Upload status.
+"""
+type DownloadServiceDrive {
+	"""
+	Current health state.
+	"""
+	state: String!
+	"""
+	Upload result code.
+	"""
+	code: String!
+	"""
+	Incomplete or failed uploads.
+	"""
+	failedTitles: Long!
+	"""
+	Time of the last upload.
+	"""
+	lastUploadAt: DateTime
+}
+
+"""
+Full site scan.
+"""
+type DownloadServiceFullScan {
+	"""
+	Run state.
+	"""
+	state: String!
+	"""
+	Units processed.
+	"""
+	done: Long
+	"""
+	Total units if known.
+	"""
+	total: Long
+	"""
+	Whether the total is an estimate.
+	"""
+	totalIsEstimate: Boolean!
+	"""
+	Unit of progress.
+	"""
+	unit: String!
+	"""
+	Start time.
+	"""
+	startedAt: DateTime
+	"""
+	Finish time.
+	"""
+	finishedAt: DateTime
+	"""
+	Next scheduled run if known.
+	"""
+	nextAt: DateTime
+	"""
+	Most recent progress.
+	"""
+	lastProgressAt: DateTime
+}
+
+"""
+Health snapshot from the download service.
+"""
+type DownloadServiceHealth {
+	"""
+	Worst check state.
+	"""
+	state: String!
+	"""
+	Time of the snapshot.
+	"""
+	checkedAt: DateTime!
+	"""
+	Checks for each component.
+	"""
+	checks: DownloadServiceChecks!
+}
+
+"""
+Settings of the download service.
+"""
+input DownloadServiceInput {
+	"""
+	Display name.
+	"""
+	name: String!
+	"""
+	Base URL including the API path.
+	"""
+	baseUrl: String!
+	"""
+	Whether to allow polling.
+	"""
+	enabled: Boolean!
+	"""
+	New access key. Omit to keep the current key at the same address.
+	"""
+	apiKey: String
+}
+
+"""
+Inventory status.
+"""
+type DownloadServiceInventory {
+	"""
+	Current health state.
+	"""
+	state: String!
+	"""
+	Inventory result code.
+	"""
+	code: String!
+	"""
+	Known file count, if available.
+	"""
+	files: Long
+}
+
+"""
+One service log entry.
+"""
+type DownloadServiceLogEntry {
+	"""
+	Entry timestamp.
+	"""
+	at: DateTime!
+	"""
+	Severity.
+	"""
+	level: String!
+	"""
+	Emitting process.
+	"""
+	source: String!
+	"""
+	Log text for display.
+	"""
+	message: String!
+}
+
+"""
+Service log page.
+"""
+type DownloadServiceLogs {
+	"""
+	Entries in service order.
+	"""
+	items: [DownloadServiceLogEntry!]!
+	"""
+	Cursor to keep even for an empty page.
+	"""
+	next: String!
+}
+
+"""
+One page of queued titles.
+"""
+type DownloadServiceQueue {
+	"""
+	Titles on this page.
+	"""
+	items: [DownloadServiceQueuedTitle!]!
+	"""
+	Current queue length.
+	"""
+	total: Long!
+	"""
+	Cursor for the next page.
+	"""
+	next: String
+}
+
+"""
+Queued title.
+"""
+type DownloadServiceQueuedTitle {
+	"""
+	Source path.
+	"""
+	source: String!
+	"""
+	Queue status.
+	"""
+	status: String!
+	"""
+	Time the title entered this state.
+	"""
+	since: DateTime
+}
+
+"""
+Rescan for version replacements.
+"""
+type DownloadServiceReopenScan {
+	"""
+	Run state.
+	"""
+	state: String!
+	"""
+	Units processed.
+	"""
+	done: Long
+	"""
+	Total units if known.
+	"""
+	total: Long
+	"""
+	Whether the total is an estimate.
+	"""
+	totalIsEstimate: Boolean!
+	"""
+	Unit of progress.
+	"""
+	unit: String!
+	"""
+	Start time.
+	"""
+	startedAt: DateTime
+	"""
+	Finish time.
+	"""
+	finishedAt: DateTime
+	"""
+	Next scheduled run if known.
+	"""
+	nextAt: DateTime
+}
+
+"""
+Latest scan runs.
+"""
+type DownloadServiceScans {
+	"""
+	Full site scan.
+	"""
+	full: DownloadServiceFullScan!
+	"""
+	Daily search.
+	"""
+	daily: DownloadServiceDailyScan!
+	"""
+	Version replacements.
+	"""
+	reopen: DownloadServiceReopenScan!
+}
+
+"""
+Site session status.
+"""
+type DownloadServiceSession {
+	"""
+	Current health state.
+	"""
+	state: String!
+	"""
+	Session result code.
+	"""
+	code: String!
+}
+
+"""
+Service status.
+"""
+type DownloadServiceStatus {
+	"""
+	Current health state.
+	"""
+	state: String!
+	"""
+	Service result code.
+	"""
+	code: String!
+	"""
+	Current batch state.
+	"""
+	batch: String!
+	"""
+	Seconds without progress when stalled.
+	"""
+	quietSeconds: Long
+	"""
+	Number of unfinished titles.
+	"""
+	failedTitles: Long!
+}
+
+"""
+One active transfer.
+"""
+type DownloadServiceTransfer {
+	"""
+	Temporary path.
+	"""
+	path: String!
+	"""
+	Transfer stage.
+	"""
+	stage: String!
+	"""
+	Bytes transferred.
+	"""
+	bytesDone: Long!
+	"""
+	Total size if known.
+	"""
+	bytesTotal: Long
+	"""
+	Mean speed if available.
+	"""
+	bytesPerSecond: Long
+}
+
+"""
 Source form used to acquire a release.
 """
 enum DownloadSourceKindValue {
@@ -31051,6 +31515,32 @@ type MutationRoot {
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
 	"""
+	Create the download service connection.
+	"""
+	createDownloadService(
+		"""
+		Connection settings and access key.
+		"""
+		input: DownloadServiceInput!
+	): Boolean!
+	"""
+	Edit the download service connection.
+	"""
+	updateDownloadService(
+		"""
+		Replacement settings.
+		"""
+		input: DownloadServiceInput!
+	): Boolean!
+	"""
+	Remove only the local connection.
+	"""
+	removeDownloadService: Boolean!
+	"""
+	Test the saved connection and return its result code.
+	"""
+	testDownloadService: String!
+	"""
 	Requests explicit downloads from active offers, with results in input order.
 	"""
 	downloadCatalogOffers(
@@ -38326,6 +38816,48 @@ type QueryRoot {
 	management permission.
 	"""
 	listMemberPolicies: [MemberListPolicyPayload!]!
+	"""
+	Saved settings without the access key.
+	"""
+	downloadServiceConnection: DownloadServiceConnection
+	"""
+	Current service health.
+	"""
+	downloadServiceHealth: DownloadServiceHealth!
+	"""
+	Latest scan runs.
+	"""
+	downloadServiceScans: DownloadServiceScans!
+	"""
+	Current transfers and queued titles.
+	"""
+	downloadServiceDownloads(
+		"""
+		Cursor returned by the previous queue page.
+		"""
+		after: String,
+		"""
+		Page size from 1 to 500, default 100.
+		"""
+		limit: Int
+	): DownloadServiceDownloads!
+	"""
+	Service logs at or above the minimum level.
+	"""
+	downloadServiceLogs(
+		"""
+		Cursor from the last page, including an empty page.
+		"""
+		after: String,
+		"""
+		Minimum level, info, warning or error.
+		"""
+		level: String,
+		"""
+		Page size from 1 to 500, default 100.
+		"""
+		limit: Int
+	): DownloadServiceLogs!
 	"""
 	Catalog sources by name. Archived sources are left out unless asked for.
 	"""

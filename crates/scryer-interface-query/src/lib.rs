@@ -21,6 +21,8 @@ use scryer_interface_settings::SettingsQueries;
 use std::{collections::HashMap, path::Path};
 
 mod catalog_sources;
+mod download_service;
+mod download_service_types;
 mod drive_connections;
 mod duration;
 mod lists;
@@ -1078,6 +1080,7 @@ pub struct QueryRoot(
     AccountQueries,
     IndexerErrorQueries,
     lists::ListQueries,
+    download_service::DownloadServiceQueries,
     catalog_sources::CatalogSourceQueries,
     telegram::TelegramQueries,
     drive_connections::DriveConnectionQueries,

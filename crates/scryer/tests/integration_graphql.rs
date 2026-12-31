@@ -23,6 +23,8 @@ mod dashboard;
 mod dataloader_enrichment;
 #[path = "integration_graphql/discovery_browse.rs"]
 mod discovery_browse;
+#[path = "integration_graphql/download_service.rs"]
+mod download_service;
 #[path = "integration_graphql/downloads_housekeeping_system.rs"]
 mod downloads_housekeeping_system;
 #[path = "integration_graphql/drive_connections.rs"]

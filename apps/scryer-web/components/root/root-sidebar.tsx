@@ -465,6 +465,12 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageSystemSettings],
   },
   {
+    id: "downloadService",
+    label: (t) => t("downloadService.title"),
+    icon: Download,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
     id: "catalogSources",
     label: (t) => t("settings.catalogSources"),
     icon: Link2,
@@ -593,6 +599,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       "titleTags",
       "catalogSources",
       "telegram",
+      "downloadService",
       "googleDrive",
       "plugins",
       "scripts",

@@ -827,6 +827,11 @@ impl AppServicesBuilder {
         self
     }
 
+    pub fn with_download_service(mut self, service: Arc<crate::download_service::Service>) -> Self {
+        self.services.download_service = Some(service);
+        self
+    }
+
     /// Not a required service: an assembly without it has no Drive screen.
     pub fn with_drive_connections(
         mut self,
