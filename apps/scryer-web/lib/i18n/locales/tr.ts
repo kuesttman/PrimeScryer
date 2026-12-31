@@ -17118,6 +17118,8 @@ const tr: LocaleDictionary = {
   "telegram.channel": "Kanal",
   "telegram.activate": "Önerilen {{count}} sohbeti etkinleştir",
   "telegram.activate.one": "Önerilen {{count}} sohbeti etkinleştir",
+  "telegram.archived": "Arşivlendi",
+  "telegram.archivedChannels": "Arşivlenenler",
   "telegram.absent": "Artık bu hesapta yok",
   "telegram.restricted": "İletme kısıtlı",
   "telegram.reason.content": "Medya anahtar sözcükleri",

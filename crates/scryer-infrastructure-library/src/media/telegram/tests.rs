@@ -43,6 +43,7 @@ struct Script {
     history_entered: Notify,
     history_cancelled: Notify,
     scan: Notify,
+    archive: std::sync::Mutex<Option<Archive>>,
     shorter: AtomicBool,
     missing_dialog: AtomicBool,
     restored: AtomicBool,
@@ -60,6 +61,13 @@ struct Script {
     truncated: AtomicBool,
     count_error: std::sync::Mutex<Option<&'static str>>,
     sample_error: std::sync::Mutex<Option<&'static str>>,
+}
+
+#[derive(Clone, Copy)]
+enum Archive {
+    Complete,
+    Failed,
+    Truncated,
 }
 
 enum HistoryStep {
@@ -136,7 +144,8 @@ impl Client for Fake {
             panic!("synthetic failure during discovery cancellation");
         }
         let timeouts = self.0.timeouts.load(Ordering::SeqCst);
-        if !timeouts && self.1 == 1 && !self.2 {
+        let archive = *self.0.archive.lock().unwrap();
+        if archive.is_none() && !timeouts && self.1 == 1 && !self.2 {
             self.2 = true;
             return Err(Failure::flood(60));
         }
@@ -148,8 +157,32 @@ impl Client for Fake {
             description: None,
             kind: suggest::ChannelKind::Channel,
             restricted: false,
+            archived: archive.is_some() && self.1 == 2,
             last_message_at: None,
         };
+        if let Some(archive) = archive {
+            if self.1 == 1 {
+                return Ok(Page {
+                    channels: vec![peer(2)],
+                    more: true,
+                    truncated: false,
+                });
+            }
+            assert_eq!(self.1, 2);
+            return match archive {
+                Archive::Failed => Err(Failure::new(refusal::UNAVAILABLE)),
+                Archive::Truncated => Ok(Page {
+                    channels: vec![],
+                    more: false,
+                    truncated: true,
+                }),
+                Archive::Complete => Ok(Page {
+                    channels: vec![peer(1), peer(3)],
+                    more: false,
+                    truncated: false,
+                }),
+            };
+        }
         if timeouts {
             let ids = if self.1 == 1 { 1..=2 } else { 3..=7 };
             return Ok(Page {
@@ -305,6 +338,47 @@ async fn consecutive_channel_timeouts(app: &Arc<TelegramService>, script: &Scrip
     script.timeouts.store(false, Ordering::SeqCst);
 }
 
+async fn archive_discovery(app: &Arc<TelegramService>, script: &Script) {
+    let mut progress = app.observe();
+    for (archive, error) in [
+        (Archive::Complete, None),
+        (Archive::Failed, Some(refusal::UNAVAILABLE)),
+        (Archive::Truncated, Some(refusal::TRUNCATED)),
+    ] {
+        *script.archive.lock().unwrap() = Some(archive);
+        app.refresh().await.unwrap();
+        progress.wait_for(|p| !p.running).await.unwrap();
+        assert_eq!(progress.borrow().error, error);
+        let counts = app.counts(None, None).await.unwrap();
+        assert_eq!((counts.total, counts.archived, counts.absent), (3, 2, 0));
+        let archived = app
+            .list(Filter {
+                archived: Some(true),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(archived.iter().map(|c| c.id).collect::<Vec<_>>(), [1, 3]);
+        assert!(archived.iter().all(|c| c.present && c.archived));
+        assert!(archived[0].enabled);
+        assert_eq!(
+            archived[0].library_id.as_deref(),
+            Some("movie_default_library")
+        );
+        let main = app
+            .list(Filter {
+                archived: Some(false),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert_eq!(main.len(), 1);
+        assert_eq!(main[0].id, 2);
+        assert!(!main[0].archived);
+    }
+    *script.archive.lock().unwrap() = None;
+}
+
 async fn scenario(h: &Harness) {
     let script = Arc::new(Script::default());
     let clock = Arc::new(Clock(
@@ -421,6 +495,7 @@ async fn scenario(h: &Harness) {
     app.destination(1, Some("movie_default_library".into()))
         .await
         .unwrap();
+    archive_discovery(&app, &script).await;
     let filtered = app
         .list(Filter {
             enabled: Some(false),
@@ -573,7 +648,7 @@ async fn scenario(h: &Harness) {
         .await
         .unwrap();
     let rows = app.list(Filter::default()).await.unwrap();
-    assert!(rows[0].enabled && rows[0].present && !rows[1].present);
+    assert!(rows[0].enabled && rows[0].present && !rows[0].archived && !rows[1].present);
     assert_eq!(rows[0].library_id.as_deref(), Some("movie_default_library"));
     assert_eq!(app.enable_suggested(vec![2]).await.unwrap(), 0);
     let counts = app

@@ -14,6 +14,7 @@ use crate::session::Store;
 struct Script {
     stall: Option<(&'static str, CancellationToken)>,
     logout_attempted: CancellationToken,
+    folders: VecDeque<i32>,
     pages: VecDeque<(i64, i32, i32, tl::enums::messages::Dialogs)>,
     searches: VecDeque<(tl::enums::MessagesFilter, Vec<tl::enums::Message>)>,
     steps: VecDeque<(&'static str, Result<Outcome>)>,
@@ -75,6 +76,10 @@ impl Rpc for Script {
         request: tl::functions::messages::GetDialogs,
     ) -> Result<tl::enums::messages::Dialogs> {
         let (peer, message, date, page) = self.pages.pop_front().expect("unexpected dialogs");
+        assert_eq!(
+            request.folder_id,
+            Some(self.folders.pop_front().unwrap_or(0))
+        );
         assert_eq!(request.limit, 100);
         assert_eq!(request.exclude_pinned, peer != 0);
         assert_eq!((request.offset_id, request.offset_date), (message, date));
@@ -955,6 +960,58 @@ fn counted_slice(ids: &[i64], count: i32) -> tl::enums::messages::Dialogs {
 }
 
 #[tokio::test(start_paused = true)]
+async fn channels_archive_resets_offsets_and_counts_overlapping_peers_per_folder() {
+    let rpc = Script {
+        folders: [0, 1, 1].into(),
+        pages: [
+            (0, 0, 0, counted_slice(&[7, 8], 2)),
+            // A move during discovery can make this whole page a duplicate.
+            (0, 0, 0, counted_slice(&[7], 2)),
+            (7, 10, 123, counted_slice(&[9], 2)),
+        ]
+        .into(),
+        ..Default::default()
+    };
+    let (mut client, _) = scripted(rpc, LoginState::Authorized);
+    let cancel = CancellationToken::new();
+    let main = client.channels(None, &cancel).await.unwrap();
+    assert_eq!(main.channels.len(), 2);
+    assert!(main.channels.iter().all(|c| !c.archived));
+    let duplicate = client
+        .channels(Some(main.next.as_ref().unwrap()), &cancel)
+        .await
+        .unwrap();
+    assert!(duplicate.channels.is_empty() && !duplicate.truncated);
+    let archive = client
+        .channels(Some(duplicate.next.as_ref().unwrap()), &cancel)
+        .await
+        .unwrap();
+    assert_eq!(archive.channels.len(), 1);
+    assert_eq!(archive.channels[0].id(), -9);
+    assert!(archive.channels[0].archived);
+    assert!(archive.next.is_none() && !archive.truncated);
+}
+
+#[tokio::test(start_paused = true)]
+async fn channels_archive_truncation_after_an_empty_main_folder_is_not_completion() {
+    let rpc = Script {
+        folders: [0, 1].into(),
+        pages: [
+            (0, 0, 0, counted_slice(&[], 0)),
+            (0, 0, 0, counted_slice(&[], 1)),
+        ]
+        .into(),
+        ..Default::default()
+    };
+    let (mut client, _) = scripted(rpc, LoginState::Authorized);
+    let cancel = CancellationToken::new();
+    let main = client.channels(None, &cancel).await.unwrap();
+    assert!(main.next.is_some() && !main.truncated);
+    let archive = client.channels(main.next.as_ref(), &cancel).await.unwrap();
+    assert!(archive.truncated && archive.next.is_none());
+}
+
+#[tokio::test(start_paused = true)]
 async fn channels_keep_last_message_offsets_and_end_on_repeated_page() {
     let rpc = Script {
         pages: [
@@ -1002,7 +1059,8 @@ async fn repeated_last_slice_uses_the_distinct_total_including_previous_pages() 
             .channels(second.next.as_ref(), &cancel)
             .await
             .unwrap();
-        assert!(last.channels.is_empty() && last.next.is_none());
+        assert!(last.channels.is_empty());
+        assert_eq!(last.next.is_none(), truncated);
         assert_eq!(last.truncated, truncated);
     }
 }
@@ -1053,12 +1111,19 @@ async fn channels_stop_at_the_page_limit_even_when_every_page_is_new() {
 
 async fn check_page_limit(total: i32) {
     let rpc = Script {
+        folders: std::iter::repeat_n(0, read::MAX_PAGES)
+            .chain([1, 1])
+            .collect(),
         pages: (1..=read::MAX_PAGES)
             .map(|n| {
                 let peer = n as i64 + 10;
                 let previous = if n == 1 { 0 } else { peer - 1 };
                 (previous, 0, 0, counted_slice(&[peer], total))
             })
+            .chain([
+                (0, 0, 0, counted_slice(&[8], 2)),
+                (8, 0, 0, counted_slice(&[9], 2)),
+            ])
             .collect(),
         ..Default::default()
     };
@@ -1073,7 +1138,13 @@ async fn check_page_limit(total: i32) {
             page == read::MAX_PAGES && total > read::MAX_PAGES as i32
         );
         cursor = result.next;
-        assert_eq!(cursor.is_none(), page == read::MAX_PAGES);
+        assert_eq!(cursor.is_none(), result.truncated);
+    }
+    if total == read::MAX_PAGES as i32 {
+        let first = client.channels(cursor.as_ref(), &cancel).await.unwrap();
+        assert!(first.next.is_some() && !first.truncated);
+        let last = client.channels(first.next.as_ref(), &cancel).await.unwrap();
+        assert!(last.next.is_none() && !last.truncated);
     }
 }
 
@@ -1087,7 +1158,8 @@ async fn final_dialogs_page_supplies_the_peer_for_counts_and_both_searches() {
         users: vec![],
     };
     let rpc = Script {
-        pages: [(0, 0, 0, last.into())].into(),
+        folders: [0, 1].into(),
+        pages: [(0, 0, 0, last.into()), (0, 0, 0, counted_slice(&[], 0))].into(),
         searches: [
             (
                 InputMessagesFilterVideo,
@@ -1110,7 +1182,9 @@ async fn final_dialogs_page_supplies_the_peer_for_counts_and_both_searches() {
     let (mut client, _) = scripted(rpc, LoginState::Authorized);
     let cancel = CancellationToken::new();
     let page = client.channels(None, &cancel).await.unwrap();
-    assert!(page.next.is_none());
+    assert!(page.next.is_some());
+    let archive = client.channels(page.next.as_ref(), &cancel).await.unwrap();
+    assert!(archive.next.is_none() && !archive.truncated);
     let channel = &page.channels[0];
     assert_eq!(
         client.media_counts(channel, &cancel).await.unwrap(),

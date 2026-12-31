@@ -17402,6 +17402,8 @@ const sr: LocaleDictionary = {
   "telegram.activate": "Омогући {{count}} предложених ћаскања",
   "telegram.activate.one": "Омогући {{count}} предложено ћаскање",
   "telegram.activate.few": "Омогући {{count}} предложена ћаскања",
+  "telegram.archived": "Архивирано",
+  "telegram.archivedChannels": "Архивирани",
   "telegram.absent": "Налог више није члан",
   "telegram.restricted": "Прослеђивање је ограничено",
   "telegram.reason.content": "Кључне речи за медије",

@@ -15647,6 +15647,8 @@ const zh_CN: LocaleDictionary = {
   "telegram.channel": "频道",
   "telegram.activate": "启用 {{count}} 个推荐聊天",
   "telegram.activate.one": "启用 {{count}} 个推荐聊天",
+  "telegram.archived": "已归档",
+  "telegram.archivedChannels": "已归档",
   "telegram.absent": "此账号已退出",
   "telegram.restricted": "限制转发",
   "telegram.reason.content": "媒体关键词",

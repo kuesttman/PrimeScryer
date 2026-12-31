@@ -17726,6 +17726,8 @@ const ro: LocaleDictionary = {
   "telegram.activate": "Activează {{count}} de conversații recomandate",
   "telegram.activate.one": "Activează {{count}} conversație recomandată",
   "telegram.activate.few": "Activează {{count}} conversații recomandate",
+  "telegram.archived": "Arhivat",
+  "telegram.archivedChannels": "Arhivate",
   "telegram.absent": "Nu mai face parte din acest cont",
   "telegram.restricted": "Redirecționare restricționată",
   "telegram.reason.content": "Cuvinte-cheie media",

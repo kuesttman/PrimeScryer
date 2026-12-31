@@ -17418,6 +17418,8 @@ const nb: LocaleDictionary = {
   "telegram.channel": "Kanal",
   "telegram.activate": "Aktiver {{count}} foreslåtte chatter",
   "telegram.activate.one": "Aktiver {{count}} foreslått chat",
+  "telegram.archived": "Arkivert",
+  "telegram.archivedChannels": "Arkiverte",
   "telegram.absent": "Ikke lenger på denne kontoen",
   "telegram.restricted": "Videresending begrenset",
   "telegram.reason.content": "Nøkkelord om medier",

@@ -17179,6 +17179,8 @@ const cs: LocaleDictionary = {
   "telegram.activate": "Povolit {{count}} doporučených chatů",
   "telegram.activate.one": "Povolit {{count}} doporučený chat",
   "telegram.activate.few": "Povolit {{count}} doporučené chaty",
+  "telegram.archived": "Archivováno",
+  "telegram.archivedChannels": "Archivované",
   "telegram.absent": "Už není součástí účtu",
   "telegram.restricted": "Přeposílání omezeno",
   "telegram.reason.content": "Klíčová slova médií",

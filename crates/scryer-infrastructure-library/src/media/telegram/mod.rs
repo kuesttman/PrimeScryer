@@ -149,6 +149,7 @@ impl Client for ConnectionClient {
                 username: peer.username.take(),
                 description: peer.description.take(),
                 restricted: peer.restricted,
+                archived: peer.archived,
                 last_message_at: peer
                     .last_message_at
                     .and_then(|v| DateTime::from_timestamp(i64::from(v), 0)),

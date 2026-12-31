@@ -16967,6 +16967,8 @@ const ko: LocaleDictionary = {
   "telegram.channel": "채널",
   "telegram.activate": "추천 대화 {{count}}개 활성화",
   "telegram.activate.one": "추천 대화 {{count}}개 활성화",
+  "telegram.archived": "보관됨",
+  "telegram.archivedChannels": "보관됨",
   "telegram.absent": "이 계정에서 더 이상 참여하지 않음",
   "telegram.restricted": "전달 제한됨",
   "telegram.reason.content": "미디어 키워드",

@@ -228,6 +228,7 @@ impl TelegramService {
                     }
                     .into(),
                     restricted: peer.restricted,
+                    archived: peer.archived,
                     videos: counts.as_ref().map(|c| i64::from(c.videos)),
                     documents: counts.as_ref().map(|c| i64::from(c.documents)),
                     inexact: counts.is_some_and(|c| c.inexact),

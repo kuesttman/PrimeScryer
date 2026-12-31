@@ -74,6 +74,8 @@ struct TelegramChannel {
     name: String,
     /// Public handle without the at sign.
     username: Option<String>,
+    /// Whether this dialog was last seen in the Telegram archive.
+    archived: bool,
     /// Whether Telegram restricts forwarding.
     restricted: bool,
     /// Video count when available.
@@ -121,6 +123,8 @@ struct TelegramChannelCounts {
     enabled: i32,
     /// Dialogs no longer present in the account.
     absent: i32,
+    /// Dialogs last seen in the Telegram archive.
+    archived: i32,
 }
 
 /// A saved document or the newest available message of a multipart item.
@@ -314,6 +318,7 @@ impl TelegramQueries {
         #[graphql(desc = "Suggestion level SUGGESTED, MAYBE or NONE.")] level: Option<String>,
         #[graphql(desc = "Dialog kind CHANNEL or GROUP.")] kind: Option<String>,
         #[graphql(desc = "Filter by operator activation.")] enabled: Option<bool>,
+        #[graphql(desc = "Filter by Telegram archive status.")] archived: Option<bool>,
         #[graphql(desc = "Literal part of a name or handle.")] search: Option<String>,
         #[graphql(desc = "Page size from 1 through 200, default 50.")] limit: Option<i32>,
         #[graphql(desc = "Number of matching rows to skip, default zero.")] offset: Option<i32>,
@@ -326,6 +331,7 @@ impl TelegramQueries {
                 level,
                 kind,
                 enabled,
+                archived,
                 search,
                 limit,
                 offset,
@@ -355,6 +361,7 @@ impl TelegramQueries {
                     kind: c.kind,
                     name: c.name,
                     username: c.username,
+                    archived: c.archived,
                     restricted: c.restricted,
                     videos: c.videos.map(Long::from),
                     documents: c.documents.map(Long::from),
@@ -403,6 +410,7 @@ impl TelegramQueries {
             none: counts.none,
             enabled: counts.enabled,
             absent: counts.absent,
+            archived: counts.archived,
         })
     }
 

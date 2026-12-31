@@ -17392,6 +17392,8 @@ const ja: LocaleDictionary = {
   "telegram.channel": "チャンネル",
   "telegram.activate": "おすすめのチャット {{count}} 件を有効にする",
   "telegram.activate.one": "おすすめのチャット {{count}} 件を有効にする",
+  "telegram.archived": "アーカイブ済み",
+  "telegram.archivedChannels": "アーカイブ済み",
   "telegram.absent": "このアカウントでは参加していません",
   "telegram.restricted": "転送制限あり",
   "telegram.reason.content": "メディア関連のキーワード",
