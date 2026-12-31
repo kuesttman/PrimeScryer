@@ -269,6 +269,7 @@ fn payload_title(payload: &DomainEventPayload) -> Option<&TitleContextSnapshot> 
     match payload {
         DomainEventPayload::TitleAdded(data) => Some(&data.title),
         DomainEventPayload::TitleUpdated(data) => Some(&data.title),
+        DomainEventPayload::PrimaryFileChanged(data) => Some(&data.title),
         DomainEventPayload::TitleRematched(data) => Some(&data.title),
         DomainEventPayload::TitleDeleted(data) => Some(&data.title),
         DomainEventPayload::MetadataHydrationUpdated(data) => Some(&data.title),
@@ -1208,6 +1209,13 @@ mod tests {
                 smg_id: None,
                 tmdb_id: None,
                 source: "manual".to_string(),
+            }),
+            DomainEventPayload::PrimaryFileChanged(scryer_domain::PrimaryFileChangedEventData {
+                title: title.clone(),
+                previous_file_ids: vec!["old".into()],
+                file_id: "new".into(),
+                episode_ids: vec![],
+                manual: true,
             }),
             DomainEventPayload::MovieFileReviewChanged(
                 scryer_domain::MovieFileReviewChangedEventData {

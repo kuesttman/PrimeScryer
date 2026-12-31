@@ -27,6 +27,7 @@ pub(super) const ORPHAN_ROWS_PER_PASS: u32 = 5_000;
 pub(super) struct OrphanFileDataCursor {
     releases: String,
     assignments: String,
+    primaries: String,
 }
 
 /// The marker that every file cataloged before the table has its row.
@@ -407,6 +408,14 @@ pub(crate) async fn delete_removed_file_data_tx(
     }
     let postgres = matches!(tx, SqlTx::Postgres(_));
     let ids = json_values(postgres);
+    tx.execute(
+        &format!(
+            "DELETE FROM ps_manual_primaries WHERE file_id IN ({ids})
+        AND NOT EXISTS (SELECT 1 FROM media_files m WHERE m.id = ps_manual_primaries.file_id)"
+        ),
+        &[SqlArg::Json(serde_json::json!(file_ids))],
+    )
+    .await?;
     let assignments = format!(
         "FROM ps_file_tag_assignments
           WHERE file_id IN ({ids})
@@ -632,7 +641,7 @@ pub(super) async fn save_release_history(
     .await
 }
 
-/// Finds orphaned file data even when only one of the two tables has a row.
+/// Finds orphaned file data even when only one table has a row.
 /// One pass reads at most `limit` rows from each table.
 pub(super) async fn prune_orphan_file_data(
     datastore: &StoreDatastore,
@@ -659,7 +668,17 @@ pub(super) async fn prune_orphan_file_data(
         &mut orphans,
     )
     .await?;
+    let primaries = orphan_page(
+        datastore,
+        "ps_manual_primaries",
+        "file_id",
+        &after.primaries,
+        limit,
+        &mut orphans,
+    )
+    .await?;
     let next = OrphanFileDataCursor {
+        primaries,
         releases,
         assignments,
     };
@@ -676,7 +695,7 @@ pub(super) async fn prune_orphan_file_data(
     Ok((removed, next))
 }
 
-// Both scan keys lead their table's primary key and use the catalog collation.
+// Each scan key leads an index and uses the catalog collation.
 async fn orphan_page(
     datastore: &StoreDatastore,
     table: &str,

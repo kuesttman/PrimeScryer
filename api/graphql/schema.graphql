@@ -3500,6 +3500,24 @@ type ClearExternalImportSetupSecretDraftPayload {
 }
 
 """
+Release a manual primary choice without changing file roles.
+"""
+input ClearManualPrimaryInput {
+	"""
+	Title owning the chosen file.
+	"""
+	titleId: ID!
+	"""
+	File whose manual choice to clear.
+	"""
+	fileId: ID!
+	"""
+	Required for an episode link, omitted for movies.
+	"""
+	episodeId: ID
+}
+
+"""
 Go back to the artwork Scryer picks for a title.
 """
 input ClearTitleArtworkChoiceInput {
@@ -7061,6 +7079,10 @@ enum DomainEventTypeValue {
 	An operator changed or cleared a decision on a movie copy.
 	"""
 	MOVIE_FILE_REVIEW_CHANGED
+	"""
+	The primary media file changed.
+	"""
+	PRIMARY_FILE_CHANGED
 	"""
 	A title completed a root move or library transfer.
 	"""
@@ -27747,6 +27769,24 @@ type MutationRoot {
 		input: SetPrimaryMovieFileInput!
 	): TitlePayload!
 	"""
+	Set the primary file for one episode in the file's quality profile.
+	"""
+	setPrimaryEpisodeFile(
+		"""
+		Title, episode and linked media file.
+		"""
+		input: SetPrimaryEpisodeFileInput!
+	): TitlePayload!
+	"""
+	Clear a manual preference and keep the current file roles.
+	"""
+	clearManualPrimary(
+		"""
+		Title, chosen file and optional episode.
+		"""
+		input: ClearManualPrimaryInput!
+	): TitlePayload!
+	"""
 	Correct which existing folder a title owns, rescanning it; never moves files.
 	
 	Ownership of a folder another title holds is never taken silently: the
@@ -44312,6 +44352,24 @@ input SetOverlayLibraryInput {
 }
 
 """
+Primary-file assignment for one episode.
+"""
+input SetPrimaryEpisodeFileInput {
+	"""
+	Title owning the episode.
+	"""
+	titleId: ID!
+	"""
+	Episode whose role changes.
+	"""
+	episodeId: ID!
+	"""
+	Linked media file to make primary.
+	"""
+	fileId: ID!
+}
+
+"""
 Primary-file assignment for a movie title.
 """
 input SetPrimaryMovieFileInput {
@@ -47778,6 +47836,10 @@ enum TitleHistoryEventTypeValue {
 	"""
 	FILE_RENAMED
 	"""
+	The primary media file changed.
+	"""
+	PRIMARY_FILE_CHANGED
+	"""
 	Title completed a root move or library transfer.
 	"""
 	TITLE_MOVED
@@ -48170,6 +48232,10 @@ type TitleMediaFilePayload {
 	the file was not grabbed by Scryer or the stored snapshot is unreadable.
 	"""
 	releaseListing: ReleaseListingPayload
+	"""
+	Whether the operator chose this primary file for the displayed movie or episode.
+	"""
+	manualPrimary: Boolean!
 	"""
 	Whether the file is an encode produced from another file. An encode is
 	ranked on the upgrade ladder by its source.

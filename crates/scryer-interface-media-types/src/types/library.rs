@@ -1617,6 +1617,28 @@ pub struct UpdateSeriesMovieTagsInput {
 }
 
 #[derive(InputObject)]
+/// Primary-file assignment for one episode.
+pub struct SetPrimaryEpisodeFileInput {
+    /// Title owning the episode.
+    pub title_id: ID,
+    /// Episode whose role changes.
+    pub episode_id: ID,
+    /// Linked media file to make primary.
+    pub file_id: ID,
+}
+
+#[derive(InputObject)]
+/// Release a manual primary choice without changing file roles.
+pub struct ClearManualPrimaryInput {
+    /// Title owning the chosen file.
+    pub title_id: ID,
+    /// File whose manual choice to clear.
+    pub file_id: ID,
+    /// Required for an episode link, omitted for movies.
+    pub episode_id: Option<ID>,
+}
+
+#[derive(InputObject)]
 /// Primary-file assignment for a movie title.
 pub struct SetPrimaryMovieFileInput {
     /// Movie title identity.

@@ -1,6 +1,7 @@
 pub(crate) mod episode_segments;
 mod file_journal;
 pub(crate) mod file_tags;
+mod primary;
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -5172,6 +5173,123 @@ impl MediaFileRepository for MediaFileStore {
             })
         })
         .await
+    }
+
+    async fn change_manual_primary(
+        &self,
+        request: scryer_application::primary_files::ManualPrimary,
+    ) -> AppResult<Option<scryer_domain::DomainEvent>> {
+        SqlRuntime::run_in_transaction(&self.datastore, "change_manual_primary", move |tx| {
+            Box::pin(primary::change(tx, request.clone()))
+        })
+        .await
+    }
+
+    async fn manual_primary_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<scryer_application::primary_files::ManualPrimaries> {
+        primary::choices(self, file_ids).await
+    }
+
+    async fn primary_segment_files(&self, file_ids: &[String]) -> AppResult<HashSet<String>> {
+        let mut result = HashSet::new();
+        let (files, size) = self.title_id_statements(file_ids);
+        for chunk in files.chunks(size) {
+            let sql = format!(
+                "SELECT DISTINCT file_id FROM ps_episode_file_segments WHERE file_id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                result.insert(row.text("file_id")?);
+            }
+        }
+        Ok(result)
+    }
+
+    async fn primary_episode_runtimes(
+        &self,
+        title_id: &str,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, i32>> {
+        let mut runtimes = HashMap::new();
+        let (ids, size) = id_list_statements(
+            ids,
+            1,
+            1,
+            max_binds(&self.datastore.read_exec()),
+            EPISODE_AVAILABILITY_ID_CHUNK,
+        );
+        for chunk in ids.chunks(size) {
+            let sql = format!(
+                "SELECT id, duration_seconds FROM episodes WHERE id IN ({}) AND title_id = {{}}",
+                placeholders(chunk.len())
+            );
+            let mut args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            args.push(SqlArg::Text(title_id.into()));
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                if let Some(seconds) = row.opt_i64("duration_seconds")? {
+                    runtimes.insert(row.text("id")?, (seconds / 60) as i32);
+                }
+            }
+        }
+        Ok(runtimes)
+    }
+
+    async fn primary_episode_page(
+        &self,
+        title_id: &str,
+        after: &str,
+        limit: u32,
+    ) -> AppResult<Vec<String>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT id FROM episodes WHERE title_id = {} AND id > {} ORDER BY id LIMIT {}",
+            &[
+                SqlArg::Text(title_id.into()),
+                SqlArg::Text(after.into()),
+                SqlArg::I64(i64::from(limit.clamp(1, 201))),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|r| r.text("id"))
+        .collect()
+    }
+
+    async fn demote_duplicate_movie_primaries(
+        &self,
+        title_id: &str,
+        keep: &str,
+        duplicates: &[String],
+    ) -> AppResult<bool> {
+        if duplicates.is_empty() {
+            return Ok(false);
+        }
+        let title_id = title_id.to_owned();
+        let keep = keep.to_owned();
+        let ids = serde_json::json!(duplicates);
+        SqlRuntime::run_in_transaction(&self.datastore, "demote_duplicate_movie_primaries", move |tx| {
+            let title_id = title_id.clone();
+            let keep = keep.clone();
+            let ids = ids.clone();
+            Box::pin(async move {
+                lock_title_numbering_tx(tx, &title_id).await?;
+                let values = file_tags::json_values(matches!(tx, SqlTx::Postgres(_)));
+                // A concurrent operator choice may have demoted the file
+                // the scan meant to keep since it read the folder.
+                let sql = format!("UPDATE media_files SET role = 'additional'
+                    WHERE title_id = {{}} AND role = 'primary' AND id IN ({values})
+                      AND profile_slot = (SELECT k.profile_slot FROM media_files k
+                          WHERE k.id = {{}} AND k.title_id = {{}} AND k.role = 'primary')
+                      AND NOT EXISTS (SELECT 1 FROM ps_manual_primaries p
+                          WHERE p.title_id = media_files.title_id AND p.scope = ''
+                            AND p.profile_slot = media_files.profile_slot AND p.file_id = media_files.id)");
+                Ok(tx.execute(&sql, &[SqlArg::Text(title_id.clone()),SqlArg::Json(ids),
+                    SqlArg::Text(keep),SqlArg::Text(title_id)]).await?>0)
+            })
+        }).await
     }
 
     async fn set_media_file_roles_for_title(

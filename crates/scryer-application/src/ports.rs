@@ -12795,6 +12795,57 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// The preference, role changes and history share one transaction.
+    async fn change_manual_primary(
+        &self,
+        _request: crate::primary_files::ManualPrimary,
+    ) -> AppResult<Option<scryer_domain::DomainEvent>> {
+        Err(AppError::Repository(
+            "manual primary selection unavailable".into(),
+        ))
+    }
+
+    async fn manual_primary_files(
+        &self,
+        _file_ids: &[String],
+    ) -> AppResult<crate::primary_files::ManualPrimaries> {
+        Ok(HashMap::new())
+    }
+
+    async fn primary_segment_files(&self, _file_ids: &[String]) -> AppResult<HashSet<String>> {
+        Ok(HashSet::new())
+    }
+
+    /// Runtime minutes for all links of the page's files, including spans crossing pages.
+    async fn primary_episode_runtimes(
+        &self,
+        _title_id: &str,
+        _ids: &[String],
+    ) -> AppResult<HashMap<String, i32>> {
+        Ok(HashMap::new())
+    }
+
+    async fn primary_episode_page(
+        &self,
+        _title_id: &str,
+        _after: &str,
+        _limit: u32,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
+    /// Scan repair can only demote duplicates, never promote a stale winner.
+    async fn demote_duplicate_movie_primaries(
+        &self,
+        _title_id: &str,
+        _keep: &str,
+        _duplicates: &[String],
+    ) -> AppResult<bool> {
+        Err(AppError::Repository(
+            "duplicate primary repair unavailable".into(),
+        ))
+    }
+
     async fn set_media_file_roles_for_title(
         &self,
         title_id: &str,

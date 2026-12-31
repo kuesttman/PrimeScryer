@@ -763,6 +763,48 @@ impl TitleMutations {
         Ok(from_title(&app, title))
     }
 
+    /// Set the primary file for one episode in the file's quality profile.
+    async fn set_primary_episode_file(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title, episode and linked media file.")]
+        input: SetPrimaryEpisodeFileInput,
+    ) -> GqlResult<TitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title = app
+            .set_primary_episode_file(
+                &actor,
+                input.title_id.as_str(),
+                input.episode_id.as_str(),
+                input.file_id.as_str(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_title(&app, title))
+    }
+
+    /// Clear a manual preference and keep the current file roles.
+    async fn clear_manual_primary(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Title, chosen file and optional episode.")]
+        input: ClearManualPrimaryInput,
+    ) -> GqlResult<TitlePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title = app
+            .clear_manual_primary(
+                &actor,
+                input.title_id.as_str(),
+                input.file_id.as_str(),
+                input.episode_id.as_ref().map(|id| id.as_str()),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_title(&app, title))
+    }
+
     /// Correct which existing folder a title owns, rescanning it; never moves files.
     ///
     /// Ownership of a folder another title holds is never taken silently: the

@@ -5818,6 +5818,14 @@ async fn movie_title_scan_preserves_user_selected_primary() {
     app.scan_title_library(&user, &title.id)
         .await
         .expect("scan movie title");
+    let choices = app
+        .services
+        .library
+        .media_files
+        .manual_primary_files(std::slice::from_ref(&selected_id))
+        .await
+        .unwrap();
+    assert!(choices.get(&selected_id).unwrap().1.contains(""));
 
     let files = app
         .services
@@ -5832,6 +5840,31 @@ async fn movie_title_scan_preserves_user_selected_primary() {
     );
     assert_eq!(
         media_file_role_for_path(&files, old_path.as_path()),
+        MediaFileRole::Additional
+    );
+    // Now deliberately pin the lower-ranked version. A later duplicate
+    // primary must not displace it during conflict repair.
+    let repo = &app.services.library.media_files;
+    let old_id = files
+        .iter()
+        .find(|f| f.id != selected_id)
+        .unwrap()
+        .id
+        .clone();
+    app.set_primary_movie_file(&user, &title.id, &old_id)
+        .await
+        .unwrap();
+    repo.set_media_file_roles_for_title(&title.id, &selected_id, &[])
+        .await
+        .unwrap();
+    app.scan_title_library(&user, &title.id).await.unwrap();
+    let repaired = repo.list_media_files_for_title(&title.id).await.unwrap();
+    assert_eq!(
+        media_file_role_for_path(&repaired, old_path.as_path()),
+        MediaFileRole::Primary
+    );
+    assert_eq!(
+        media_file_role_for_path(&repaired, selected_path.as_path()),
         MediaFileRole::Additional
     );
 }

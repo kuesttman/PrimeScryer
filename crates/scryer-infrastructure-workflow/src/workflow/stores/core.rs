@@ -2037,6 +2037,12 @@ fn title_history_event_type_parts(
                     DomainEventType::MediaFileRestored.as_str().into(),
                 ));
             }
+            TitleHistoryEventType::PrimaryFileChanged => {
+                parts.push("event_type = {}".to_string());
+                args.push(SqlArg::Text(
+                    DomainEventType::PrimaryFileChanged.as_str().into(),
+                ));
+            }
             TitleHistoryEventType::FileRenamed => {
                 parts.push("event_type = {}".to_string());
                 args.push(SqlArg::Text(
@@ -2454,6 +2460,7 @@ pub const TITLE_HISTORY_PAGE_DOMAIN_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::MediaFileDeleted,
     DomainEventType::MediaFileRestored,
     DomainEventType::MediaFileRenamed,
+    DomainEventType::PrimaryFileChanged,
     DomainEventType::SeedingStarted,
     DomainEventType::SeedingCompleted,
 ];

@@ -1013,114 +1013,69 @@ impl AppUseCase {
         title_id: &str,
         file_id: &str,
     ) -> AppResult<Title> {
+        self.change_primary_file(actor, title_id, file_id, None, false)
+            .await
+    }
+
+    pub async fn set_primary_episode_file(
+        &self,
+        actor: &User,
+        title_id: &str,
+        episode_id: &str,
+        file_id: &str,
+    ) -> AppResult<Title> {
+        self.change_primary_file(actor, title_id, file_id, Some(episode_id), false)
+            .await
+    }
+
+    pub async fn clear_manual_primary(
+        &self,
+        actor: &User,
+        title_id: &str,
+        file_id: &str,
+        episode_id: Option<&str>,
+    ) -> AppResult<Title> {
+        self.change_primary_file(actor, title_id, file_id, episode_id, true)
+            .await
+    }
+
+    async fn change_primary_file(
+        &self,
+        actor: &User,
+        title_id: &str,
+        file_id: &str,
+        episode_id: Option<&str>,
+        clear: bool,
+    ) -> AppResult<Title> {
         let title = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(title_id)
-            .await?
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::TITLE_NOT_FOUND, format!("title {title_id}")))?;
-        self.require_library_permission(
-            actor,
-            &title.library_id,
-            scryer_domain::LibraryPermission::ManageTitles,
-        )
-        .await?;
-        // Which file a title serves is part of the state an operation
-        // reconciles at its title checkpoint (FR-084).
+            .require_title_permission(
+                actor,
+                title_id,
+                scryer_domain::LibraryPermission::ManageTitles,
+            )
+            .await?;
         let _location_guard = self
             .acquire_location_title_mutation(
                 &crate::location::ownership_guard::MEDIA_FILE_PRIMARY_ENTRY,
                 &title.id,
             )
             .await?;
-
-        let media_files = self
+        let request = crate::primary_files::ManualPrimary {
+            title: title.clone(),
+            actor: actor.into(),
+            file_id: file_id.to_owned(),
+            episode_id: episode_id.map(str::to_owned),
+            clear,
+        };
+        if let Some(event) = self
             .services
             .library
             .media_files
-            .list_media_files_for_title(&title.id)
-            .await?;
-        let selected_file = media_files
-            .iter()
-            .find(|file| file.id == file_id)
-            .ok_or_else(|| AppError::not_found_reason(crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND, format!("media file {file_id}")))?;
-        if title.facet != MediaFacet::Movie {
-            if let Some(episode_id) = selected_file.episode_id.as_deref() {
-                let additional_file_ids = media_files
-                    .iter()
-                    .filter(|file| file.id != selected_file.id)
-                    .filter(|file| file.profile_slot == selected_file.profile_slot)
-                    .filter(|file| file.episode_id.as_deref() == Some(episode_id))
-                    .map(|file| file.id.clone())
-                    .collect::<Vec<_>>();
-
-                self.services
-                    .library
-                    .media_files
-                    .set_media_file_roles_for_episode(
-                        &title.id,
-                        episode_id,
-                        &selected_file.id,
-                        &additional_file_ids,
-                    )
-                    .await?;
-                self.emit_title_updated_activity(actor, &title).await;
-                return Ok(title);
-            }
-
-            let series_movie_link_id =
-                selected_file.series_movie_link_ids.first().ok_or_else(|| {
-                    AppError::validation_refused(crate::error_reasons::catalog::PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES, "primary movie file can only be set for movie titles, series movie files, or episode files"
-                            .to_string())
-                })?;
-            let additional_file_ids = media_files
-                .iter()
-                .filter(|file| file.id != selected_file.id)
-                .filter(|file| file.profile_slot == selected_file.profile_slot)
-                .filter(|file| {
-                    file.series_movie_link_ids
-                        .iter()
-                        .any(|link_id| link_id == series_movie_link_id)
-                })
-                .map(|file| file.id.clone())
-                .collect::<Vec<_>>();
-
-            self.services
-                .library
-                .media_files
-                .set_media_file_roles_for_title(&title.id, &selected_file.id, &additional_file_ids)
-                .await?;
-            self.emit_title_updated_activity(actor, &title).await;
-            return Ok(title);
+            .change_manual_primary(request)
+            .await?
+        {
+            self.publish_stored_domain_event(&event).await;
         }
-        let movie_scope =
-            crate::library::movie_scan_scope::MovieScanScope::from_title_folder_or_file(
-                title.folder_path.as_deref(),
-                &selected_file.file_path,
-            )
-            .ok_or_else(|| {
-                AppError::validation_refused(crate::error_reasons::catalog::MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH, "movie title does not have a canonical folder path".to_string())
-            })?;
-        if !movie_scope.file_is_inside_canonical_folder(&selected_file.file_path) {
-            return Err(AppError::validation_refused(crate::error_reasons::catalog::SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER, "selected file is outside the title's canonical movie folder".to_string()));
-        }
-
-        let additional_file_ids = media_files
-            .iter()
-            .filter(|file| file.id != selected_file.id)
-            // Each quality profile keeps its own primary.
-            .filter(|file| file.profile_slot == selected_file.profile_slot)
-            .filter(|file| movie_scope.file_is_inside_canonical_folder(&file.file_path))
-            .map(|file| file.id.clone())
-            .collect::<Vec<_>>();
-
-        self.services
-            .library
-            .media_files
-            .set_media_file_roles_for_title(&title.id, &selected_file.id, &additional_file_ids)
-            .await?;
-        self.emit_title_updated_activity(actor, &title).await;
         Ok(title)
     }
 }

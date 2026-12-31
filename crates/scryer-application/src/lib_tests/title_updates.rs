@@ -939,6 +939,14 @@ async fn set_primary_movie_file_scopes_episode_promotion_to_linked_files() {
     app.set_primary_movie_file(&user, &title.id, &new_primary_id)
         .await
         .expect("promote episode primary file");
+    app.set_primary_episode_file(&user, &title.id, "episode-1", &new_primary_id)
+        .await
+        .expect("reselect the same link");
+    assert!(
+        app.set_primary_episode_file(&user, &title.id, "episode-2", &new_primary_id)
+            .await
+            .is_err()
+    );
 
     let files = app
         .services
