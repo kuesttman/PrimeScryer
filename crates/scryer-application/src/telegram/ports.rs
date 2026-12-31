@@ -106,6 +106,12 @@ pub trait Client: Send + Sync {
     async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page>;
     async fn counts(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Counts>;
     async fn sample(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Vec<String>>;
+    async fn history(
+        &mut self,
+        id: i64,
+        request: HistoryRequest,
+        cancel: &CancellationToken,
+    ) -> Remote<HistoryPage>;
 }
 
 #[derive(Default)]
@@ -200,7 +206,7 @@ pub struct Filter {
 }
 
 #[async_trait]
-pub trait Repository: Send + Sync {
+pub trait Repository: Send + Sync + HistoryRepository {
     async fn connection(&self) -> AppResult<Connection>;
     async fn credentials(&self) -> AppResult<Option<Credentials>>;
     async fn wait_until(&self) -> AppResult<Option<DateTime<Utc>>>;
@@ -258,4 +264,88 @@ pub trait Repository: Send + Sync {
     async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>>;
     async fn enable(&self, ids: Vec<i64>, enabled: bool, suggested_only: bool) -> AppResult<i32>;
     async fn destination(&self, id: i64, library: Option<String>) -> AppResult<()>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HistoryRequest {
+    Window { before: i32, above: i32 },
+    Revisit(Vec<i32>),
+}
+
+#[derive(Default)]
+pub struct HistoryPage {
+    pub newest: i32,
+    pub oldest: i32,
+    pub files: Vec<super::MessageFile>,
+    pub deleted: Vec<i32>,
+}
+
+#[derive(Clone, Default, PartialEq)]
+pub struct HistoryCursor {
+    pub high: i32,
+    pub pending_high: i32,
+    pub new_before: i32,
+    pub old_before: i32,
+    pub exhausted: bool,
+}
+
+#[derive(Clone)]
+pub struct HistoryTarget {
+    pub owner: i64,
+    pub channel: i64,
+    pub cursor: HistoryCursor,
+    pub stop_reason: Option<String>,
+}
+
+pub struct HistoryProgress {
+    pub cursor: HistoryCursor,
+    pub files_read: i64,
+    pub last_read_at: Option<DateTime<Utc>>,
+    pub stop_reason: Option<String>,
+}
+
+#[derive(Default)]
+pub struct FileCounts {
+    pub complete: i64,
+    pub incomplete: i64,
+    pub deleted: i64,
+}
+
+#[derive(Default)]
+pub struct FileFilter {
+    pub status: Option<String>,
+    pub limit: Option<i32>,
+    pub offset: Option<i32>,
+    pub include_parsed: bool,
+}
+
+#[async_trait]
+pub trait HistoryRepository: Send + Sync {
+    async fn history_targets(
+        &self,
+        channel: Option<i64>,
+        after: Option<i64>,
+    ) -> AppResult<Vec<HistoryTarget>>;
+    async fn history_progress(&self, channel: i64) -> AppResult<HistoryProgress>;
+    async fn file_counts(&self, channel: i64) -> AppResult<FileCounts>;
+    async fn files(&self, channel: i64, filter: FileFilter) -> AppResult<Vec<super::FileItem>>;
+    async fn revisit_files(
+        &self,
+        target: &HistoryTarget,
+        before: Option<i32>,
+    ) -> AppResult<Vec<super::MessageFile>>;
+    async fn save_history(
+        &self,
+        revision: i64,
+        target: HistoryTarget,
+        files: Vec<super::HistoryFile>,
+        deleted: Vec<i32>,
+        at: DateTime<Utc>,
+    ) -> AppResult<()>;
+    async fn stop_history(
+        &self,
+        revision: i64,
+        targets: &[HistoryTarget],
+        reason: &'static str,
+    ) -> AppResult<()>;
 }

@@ -33,8 +33,12 @@ impl TelegramClock for Clock {
 
 #[derive(Default)]
 struct Script {
+    history: std::sync::Mutex<std::collections::VecDeque<(HistoryRequest, HistoryStep)>>,
+    history_entered: Notify,
+    history_cancelled: Notify,
     scan: Notify,
     shorter: AtomicBool,
+    missing_dialog: AtomicBool,
     restored: AtomicBool,
     offline: AtomicBool,
     flood_login: AtomicBool,
@@ -50,6 +54,13 @@ struct Script {
     truncated: AtomicBool,
     count_error: std::sync::Mutex<Option<&'static str>>,
     sample_error: std::sync::Mutex<Option<&'static str>>,
+}
+
+enum HistoryStep {
+    Page(HistoryPage),
+    Flood,
+    AccessDenied,
+    AwaitDisable,
 }
 
 struct Fake(Arc<Script>, i64, bool);
@@ -141,6 +152,13 @@ impl Client for Fake {
                 channels: ids.map(peer).collect(),
             });
         }
+        if self.0.missing_dialog.load(Ordering::SeqCst) {
+            return Ok(Page {
+                channels: vec![],
+                more: false,
+                truncated: false,
+            });
+        }
         let mut channels = vec![peer(self.1)];
         if self.0.peer_after_failure.load(Ordering::SeqCst) {
             channels.push(peer(2));
@@ -150,6 +168,34 @@ impl Client for Fake {
             more: self.1 < 3 && !self.0.shorter.load(Ordering::SeqCst),
             channels,
         })
+    }
+
+    async fn history(
+        &mut self,
+        id: i64,
+        request: HistoryRequest,
+        cancel: &CancellationToken,
+    ) -> Remote<HistoryPage> {
+        assert_eq!(id, 1);
+        let (expected, step) = self
+            .0
+            .history
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("unexpected read");
+        assert_eq!(request, expected);
+        match step {
+            HistoryStep::Page(page) => Ok(page),
+            HistoryStep::Flood => Err(Failure::flood(60)),
+            HistoryStep::AccessDenied => Err(Failure::new(refusal::CHANNEL_INACCESSIBLE)),
+            HistoryStep::AwaitDisable => {
+                self.0.history_entered.notify_one();
+                cancel.cancelled().await;
+                self.0.history_cancelled.notify_one();
+                Err(Failure::new(refusal::CANCELLED))
+            }
+        }
     }
 
     async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {
@@ -815,6 +861,338 @@ async fn telegram_postgres() {
             .await
             .expect("SCRYER_TEST_POSTGRES_URL is required");
         scenario(&h).await;
+        h.finish().await;
+    })
+    .await
+    .unwrap();
+}
+
+fn message(id: i32, name: &str) -> MessageFile {
+    MessageFile {
+        id,
+        name: name.into(),
+        date: 1,
+        size: 1234,
+        mime: "video/mp4".into(),
+        duration: Some(12.5),
+        width: Some(800),
+        height: Some(600),
+        caption: String::new(),
+        grouped_id: Some(42),
+    }
+}
+
+fn history_page(newest: i32, oldest: i32, files: Vec<MessageFile>) -> HistoryStep {
+    HistoryStep::Page(HistoryPage {
+        newest,
+        oldest,
+        files,
+        deleted: vec![],
+    })
+}
+
+async fn changes(h: &Harness) -> Option<i64> {
+    use crate::queries::sql_runtime::StoreDatastore;
+    match &h.datastore {
+        StoreDatastore::Sqlite { pool, .. } => Some(
+            sqlx::query_scalar("SELECT total_changes()")
+                .fetch_one(pool)
+                .await
+                .unwrap(),
+        ),
+        StoreDatastore::Postgres { .. } => None,
+    }
+}
+
+async fn history_scenario(h: &Harness) {
+    use HistoryRequest::{Revisit, Window};
+    let script = Arc::new(Script::default());
+    script.shorter.store(true, Ordering::SeqCst);
+    let clock = Arc::new(Clock(
+        watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+    ));
+    let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+        EncryptionKey::generate(),
+    )))));
+    let build = || {
+        Arc::new(TelegramService::new(
+            Arc::new(super::Store::new(h.datastore.clone())),
+            cipher.clone(),
+            Arc::new(Factory(script.clone())),
+            clock.clone(),
+        ))
+    };
+    let app = build();
+    app.configure(123, SecretText::new("a".repeat(32)))
+        .await
+        .unwrap();
+    login_and_wait(&app, &script).await;
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .err()
+            .unwrap()
+            .validation_reason(),
+        Some(refusal::CHANNEL_DISABLED)
+    );
+    app.enable(1, true).await.unwrap();
+    let second = message(12, "Orbit.part2.rar");
+    let first = message(10, "Orbit.part1.rar");
+    let movie = message(11, "Rivers.2024.720p.mkv");
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 0,
+            },
+            history_page(12, 11, vec![second.clone(), movie.clone(), movie.clone()]),
+        ),
+        (
+            Window {
+                before: 11,
+                above: 0,
+            },
+            history_page(10, 10, vec![first.clone()]),
+        ),
+        (
+            Window {
+                before: 10,
+                above: 0,
+            },
+            HistoryStep::Flood,
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    let progress = app.history_progress(1).await.unwrap();
+    assert_eq!(
+        (
+            progress.files_read,
+            progress.cursor.high,
+            progress.cursor.old_before
+        ),
+        (3, 12, 10)
+    );
+    assert_eq!(progress.stop_reason.as_deref(), Some(refusal::FLOOD_WAIT));
+    let rows = app.files(1, FileFilter::default()).await.unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        (rows[0].media.id, rows[0].parts, rows[0].status.as_str()),
+        (12, 2, COMPLETE)
+    );
+    assert!(rows[0].parsed.is_none());
+    let app = build();
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .err()
+            .unwrap()
+            .validation_reason(),
+        Some(refusal::FLOOD_WAIT)
+    );
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 12,
+            },
+            history_page(18, 15, vec![message(18, "North.2020.mkv")]),
+        ),
+        (
+            Window {
+                before: 15,
+                above: 12,
+            },
+            HistoryStep::Flood,
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    let cursor = app.history_progress(1).await.unwrap().cursor;
+    assert_eq!(
+        (
+            cursor.high,
+            cursor.new_before,
+            cursor.pending_high,
+            cursor.old_before
+        ),
+        (12, 15, 18, 10)
+    );
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::seconds(60));
+    let app = build();
+    let edited = message(11, "Rivers.2025.1080p.mkv");
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 15,
+                above: 12,
+            },
+            history_page(14, 13, vec![]),
+        ),
+        (
+            Window {
+                before: 10,
+                above: 0,
+            },
+            history_page(0, 0, vec![]),
+        ),
+        (
+            Revisit(vec![12, 11, 10]),
+            HistoryStep::Page(HistoryPage {
+                files: vec![edited.clone()],
+                deleted: vec![10],
+                ..Default::default()
+            }),
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    let progress = app.history_progress(1).await.unwrap();
+    assert_eq!(progress.cursor.high, 18);
+    assert!(progress.cursor.exhausted);
+    assert!(progress.stop_reason.is_none());
+    assert_eq!(progress.files_read, 4);
+    let counts = app.file_counts(1).await.unwrap();
+    assert_eq!(
+        (counts.complete, counts.incomplete, counts.deleted),
+        (2, 1, 1)
+    );
+    let rows = app
+        .files(
+            1,
+            FileFilter {
+                status: Some(COMPLETE.into()),
+                limit: Some(1),
+                offset: Some(1),
+                include_parsed: true,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].media.id, 11);
+    assert_eq!(rows[0].parsed.as_ref().unwrap().year, Some(2025));
+    assert!(
+        app.files(
+            1,
+            FileFilter {
+                limit: Some(201),
+                ..Default::default()
+            }
+        )
+        .await
+        .is_err()
+    );
+    let before = changes(h).await;
+    clock
+        .0
+        .send_modify(|at| *at += chrono::Duration::minutes(5));
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            history_page(0, 0, vec![]),
+        ),
+        (
+            Revisit(vec![18, 12, 11]),
+            history_page(0, 0, vec![edited, second]),
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    assert_eq!(before, changes(h).await);
+    assert_eq!(
+        progress.last_read_at,
+        app.history_progress(1).await.unwrap().last_read_at
+    );
+    script.history.lock().unwrap().extend([
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            HistoryStep::AccessDenied,
+        ),
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
+            HistoryStep::AwaitDisable,
+        ),
+    ]);
+    app.request_history(1).await.unwrap().await.unwrap();
+    assert_eq!(
+        app.history_progress(1)
+            .await
+            .unwrap()
+            .stop_reason
+            .as_deref(),
+        Some(refusal::CHANNEL_INACCESSIBLE)
+    );
+    let store = super::Store::new(h.datastore.clone());
+    assert!(store.history_targets(None, None).await.unwrap().is_empty());
+    let mut progress = app.observe();
+    app.refresh().await.unwrap();
+    progress.wait_for(|p| !p.running).await.unwrap();
+    let shutdown = CancellationToken::new();
+    let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
+    script.history_entered.notified().await;
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .err()
+            .unwrap()
+            .validation_reason(),
+        Some(refusal::BUSY)
+    );
+    app.enable(1, false).await.unwrap();
+    script.history_cancelled.notified().await;
+    shutdown.cancel();
+    running.await.unwrap();
+    assert!(script.history.lock().unwrap().is_empty());
+    let stopped = app.history_progress(1).await.unwrap();
+    assert_eq!(
+        stopped.stop_reason.as_deref(),
+        Some(refusal::CHANNEL_DISABLED)
+    );
+    assert_eq!(stopped.files_read, 4);
+    assert!(store.history_targets(None, None).await.unwrap().is_empty());
+    app.enable(1, true).await.unwrap();
+    script.missing_dialog.store(true, Ordering::SeqCst);
+    app.request_history(1).await.unwrap().await.unwrap();
+    assert_eq!(
+        app.history_progress(1)
+            .await
+            .unwrap()
+            .stop_reason
+            .as_deref(),
+        Some(refusal::CHANNEL_ABSENT)
+    );
+    assert!(store.history_targets(None, None).await.unwrap().is_empty());
+    assert_eq!(app.files(1, FileFilter::default()).await.unwrap().len(), 4);
+}
+
+#[tokio::test]
+async fn telegram_history_sqlite() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        history_scenario(&Harness::sqlite_with_catalog().await).await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn telegram_history_postgres() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::postgres_with_catalog("telegram_history")
+            .await
+            .expect("isolated database");
+        history_scenario(&h).await;
         h.finish().await;
     })
     .await

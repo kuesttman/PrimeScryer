@@ -133,6 +133,7 @@ impl TelegramService {
                     .await;
             } else {
                 service.progress.send_modify(|p| p.running = false);
+                service.history_wake.notify_one();
             }
             *work = Work::Idle;
             guard.finish(None);
@@ -208,7 +209,9 @@ impl TelegramService {
                 }
                 let (counts, media, files) = match assessment {
                     Ok((counts, media, files)) => (Some(counts), Some(media), files),
-                    Err(REJECTED | INVALID_RESPONSE | TIMEOUT) => (None, None, Vec::new()),
+                    Err(REJECTED | CHANNEL_INACCESSIBLE | INVALID_RESPONSE | TIMEOUT) => {
+                        (None, None, Vec::new())
+                    }
                     Err(code) => return Err(refused(code)),
                 };
                 let names: Vec<_> = files.iter().map(String::as_str).collect();
