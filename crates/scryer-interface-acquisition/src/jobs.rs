@@ -106,7 +106,9 @@ impl JobMutations {
             .map_err(to_gql_error)
     }
 
-    /// Report a snapshot and consume the pending command. Requires system settings management.
+    /// Report a snapshot. Every response repeats the desired state. Apply it idempotently:
+    /// PAUSE means stay paused, STOP means stop, and NONE means run or resume.
+    /// Keep reporting while paused. Requires system settings management.
     async fn report_external_work(
         &self,
         ctx: &Context<'_>,
@@ -154,7 +156,8 @@ impl JobMutations {
         )
     }
 
-    /// Store the last report and end external work. Requires system settings management.
+    /// End external work with the producer's outcome, even after a STOP request.
+    /// Requires system settings management.
     async fn finish_external_work(
         &self,
         ctx: &Context<'_>,
@@ -175,7 +178,7 @@ impl JobMutations {
             .map_err(to_gql_error)
     }
 
-    /// Set the command for the next report. Requires system settings management.
+    /// Set the desired state returned on every report. Requires system settings management.
     async fn control_external_work(
         &self,
         ctx: &Context<'_>,

@@ -11,10 +11,16 @@ fn external_work_is_an_activity_run_without_a_local_worker() {
 use crate::external_work::*;
 use chrono::{TimeDelta, Utc};
 
+fn at(seconds: i64) -> chrono::DateTime<Utc> {
+    chrono::DateTime::UNIX_EPOCH + TimeDelta::seconds(seconds)
+}
+
 fn instance(store: &Arc<RecordingJobRunRepo>) -> AppUseCase {
-    bootstrap_media_request_app()
+    let app = bootstrap_media_request_app()
         .app
-        .with_test_overrides(|services| services.with_job_runs(store.clone()))
+        .with_test_overrides(|services| services.with_job_runs(store.clone()));
+    app.runtime.environment.set_fixed_now_for_tests(Some(at(0)));
+    app
 }
 
 fn start() -> Start {
@@ -42,7 +48,7 @@ async fn external_work_throttles_changes_and_flushes_the_last_snapshot() {
     let store = Arc::new(RecordingJobRunRepo::default());
     let app = instance(&store);
     let actor = test_admin_user();
-    let now = Utc::now();
+    let now = at(0);
     let advance = |seconds| {
         app.runtime
             .environment
@@ -79,30 +85,18 @@ async fn external_work_throttles_changes_and_flushes_the_last_snapshot() {
     assert_eq!(writes(), 1);
     advance(329);
     let read = app.active_job_runs(&actor).await.unwrap().pop().unwrap();
-    assert!(
-        !read
-            .external_work()
-            .unwrap()
-            .no_signal(now + TimeDelta::seconds(329))
-    );
+    let details = read.external_work().unwrap();
+    assert!(!app.external_work_no_signal(details.last_report_at, details.timeout_minutes));
     advance(330);
-    assert!(
-        read.external_work()
-            .unwrap()
-            .no_signal(now + TimeDelta::seconds(330))
-    );
+    assert!(app.external_work_no_signal(details.last_report_at, details.timeout_minutes));
     assert_eq!(writes(), 1);
     app.report_external_work(&actor, id, report(20))
         .await
         .unwrap();
     assert_eq!(writes(), 2);
     let live = app.active_job_runs(&actor).await.unwrap().pop().unwrap();
-    assert!(
-        !live
-            .external_work()
-            .unwrap()
-            .no_signal(now + TimeDelta::seconds(330))
-    );
+    let details = live.external_work().unwrap();
+    assert!(!app.external_work_no_signal(details.last_report_at, details.timeout_minutes));
     advance(331);
     app.report_external_work(&actor, id, report(21))
         .await
@@ -134,7 +128,7 @@ async fn external_work_throttles_changes_and_flushes_the_last_snapshot() {
 }
 
 #[tokio::test]
-async fn external_work_resumes_and_consumes_controls_once_even_after_restart() {
+async fn external_work_repeats_desired_state_even_after_restart() {
     let store = Arc::new(RecordingJobRunRepo::default());
     let actor = test_admin_user();
     let app = instance(&store);
@@ -148,25 +142,29 @@ async fn external_work_resumes_and_consumes_controls_once_even_after_restart() {
     app.control_external_work(&actor, &id, Command::Pause)
         .await
         .unwrap();
+    assert_eq!(store.recorded_runs().await[0].summary_json, None);
     let app = instance(&store);
     assert_eq!(app.reconcile_interrupted_job_runs(&[]).await.unwrap(), 0);
     assert_eq!(
         app.active_job_runs(&actor).await.unwrap()[0].status,
         JobRunStatus::Paused
     );
+    let writes = || store.update_job_run_calls.load(Ordering::SeqCst);
+    let paused = writes();
     let (a, b) = tokio::join!(
         app.report_external_work(&actor, &id, report(1)),
         app.report_external_work(&actor, &id, report(1))
     );
-    let replies = [a.unwrap(), b.unwrap()];
-    assert!(replies.contains(&Some(Command::Pause)) && replies.contains(&None));
+    assert_eq!([a.unwrap(), b.unwrap()], [Some(Command::Pause); 2]);
+    assert_eq!(writes(), paused);
     let app = instance(&store);
     assert_eq!(
         app.report_external_work(&actor, &id, report(1))
             .await
             .unwrap(),
-        None
+        Some(Command::Pause)
     );
+    assert_eq!(writes(), paused);
     assert_eq!(
         app.start_external_work(&actor, start()).await.unwrap().id,
         id
@@ -179,22 +177,25 @@ async fn external_work_resumes_and_consumes_controls_once_even_after_restart() {
         app.report_external_work(&actor, &id, report(2))
             .await
             .unwrap(),
-        Some(Command::Resume)
+        None
     );
     app.cancel_job_run(&actor, &id).await.unwrap();
     assert!(app.pause_job_run(&actor, &id).await.is_err());
+    let stopping = writes();
     assert_eq!(
         app.report_external_work(&actor, &id, report(3))
             .await
             .unwrap(),
         Some(Command::Stop)
     );
+    let app = instance(&store);
     assert_eq!(
         app.report_external_work(&actor, &id, report(3))
             .await
             .unwrap(),
-        None
+        Some(Command::Stop)
     );
+    assert_eq!(writes(), stopping);
     assert_eq!(
         app.finish_external_work(&actor, &id, Outcome::Cancelled)
             .await
@@ -265,7 +266,7 @@ async fn external_work_rejects_before_delivery_and_can_retry_a_failed_finish() {
     });
     snapshot.failed = 1;
     snapshot.rate = Some(0.5);
-    snapshot.estimated_finish_at = Some(Utc::now() + TimeDelta::minutes(2));
+    snapshot.estimated_finish_at = Some(at(0) + TimeDelta::minutes(2));
     assert_eq!(
         app.report_external_work(&actor, &id, snapshot.clone())
             .await
@@ -280,7 +281,10 @@ async fn external_work_rejects_before_delivery_and_can_retry_a_failed_finish() {
     );
     let live = app.active_job_runs(&actor).await.unwrap().pop().unwrap();
     let details = live.external_work().unwrap();
-    assert!(details.no_signal(details.last_report_at + TimeDelta::minutes(1)));
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(at(60)));
+    assert!(app.external_work_no_signal(details.last_report_at, details.timeout_minutes));
     assert_eq!(live.status, JobRunStatus::Paused);
     store.reject_terminal_updates.store(false, Ordering::SeqCst);
     let finished = app
@@ -301,4 +305,149 @@ async fn external_work_rejects_before_delivery_and_can_retry_a_failed_finish() {
     assert_eq!(saved.external_work().unwrap().items, snapshot.items);
     assert_eq!(saved.external_work().unwrap().failed, 1);
     assert_eq!(saved.status, JobRunStatus::Warning);
+}
+
+#[tokio::test]
+async fn external_work_finish_after_stop_keeps_producer_result_and_no_command() {
+    let store = Arc::new(RecordingJobRunRepo::default());
+    let actor = test_admin_user();
+    let app = instance(&store);
+    let id = app.start_external_work(&actor, start()).await.unwrap().id;
+    app.cancel_job_run(&actor, &id).await.unwrap();
+    // Even a pending command from the previous format is cleared on finish.
+    store.runs.lock().await[0].summary_json = Some(r#"{"command":"STOP"}"#.into());
+    let app = instance(&store);
+    let ended = app
+        .finish_external_work(&actor, &id, Outcome::Completed)
+        .await
+        .unwrap();
+    assert_eq!(ended.status, JobRunStatus::Completed);
+    let record = &store.recorded_runs().await[0];
+    assert_eq!(record.status, JobRunStatus::Completed);
+    assert_eq!(record.activity.outcome_reason, None);
+    assert_eq!(record.summary_json, None);
+    assert_eq!(
+        app.report_external_work(&actor, &id, report(0))
+            .await
+            .unwrap_err()
+            .reason(),
+        Some(refusal::NOT_ACTIVE)
+    );
+}
+
+#[tokio::test]
+async fn external_work_restart_fails_only_runs_silent_for_more_than_a_day() {
+    let store = Arc::new(RecordingJobRunRepo::default());
+    let actor = test_admin_user();
+    let app = instance(&store);
+    let id = app.start_external_work(&actor, start()).await.unwrap().id;
+    app.cancel_job_run(&actor, &id).await.unwrap();
+    let app = instance(&store);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(at(86_400)));
+    app.reconcile_interrupted_job_runs(&[]).await.unwrap();
+    assert_eq!(
+        app.active_job_runs(&actor).await.unwrap()[0].status,
+        JobRunStatus::Cancelling
+    );
+
+    let app = instance(&store);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(at(86_401)));
+    app.reconcile_interrupted_job_runs(&[]).await.unwrap();
+    assert!(app.active_job_runs(&actor).await.unwrap().is_empty());
+    let ended = app.start_external_work(&actor, start()).await.unwrap();
+    assert_eq!(ended.status, JobRunStatus::Failed);
+    assert_eq!(
+        ended.activity.outcome_reason.as_deref(),
+        Some("EXTERNAL_WORK_ORPHANED")
+    );
+    assert!(ended.completed_at.is_some());
+    assert_eq!(store.recorded_runs().await[0].summary_json, None);
+}
+
+#[tokio::test]
+async fn external_work_full_admission_respects_live_heartbeats_and_flushes_stale_progress() {
+    let store = Arc::new(RecordingJobRunRepo::default());
+    let actor = test_admin_user();
+    let app = instance(&store);
+    let live = app.start_external_work(&actor, start()).await.unwrap().id;
+    let template = store.recorded_runs().await.pop().unwrap();
+    for index in 1..MAX_ACTIVE {
+        store
+            .seed(JobRunRecord {
+                id: format!("external-work-{index}"),
+                ..template.clone()
+            })
+            .await;
+    }
+    let app = instance(&store);
+    let mut new = start();
+    new.key = Some("new".into());
+    app.runtime.environment.set_fixed_now_for_tests(Some(at(1)));
+    app.report_external_work(&actor, "external-work-1", report(7))
+        .await
+        .unwrap();
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(at(86_400)));
+    assert_eq!(
+        app.start_external_work(&actor, new.clone())
+            .await
+            .unwrap_err()
+            .reason(),
+        Some(refusal::CAPACITY)
+    );
+    app.report_external_work(&actor, &live, report(0))
+        .await
+        .unwrap();
+    assert_eq!(store.update_job_run_calls.load(Ordering::SeqCst), 0);
+    app.runtime
+        .environment
+        .set_fixed_now_for_tests(Some(at(86_402)));
+    store.reject_terminal_updates.store(true, Ordering::SeqCst);
+    assert!(app.start_external_work(&actor, new.clone()).await.is_err());
+    store.reject_terminal_updates.store(false, Ordering::SeqCst);
+    app.start_external_work(&actor, new).await.unwrap();
+    let active = app.active_job_runs(&actor).await.unwrap();
+    assert_eq!(active.len(), 2);
+    assert!(active.iter().any(|run| run.id == live));
+    let records = store.recorded_runs().await;
+    let stale = records
+        .iter()
+        .find(|run| run.id == "external-work-1")
+        .unwrap();
+    assert_eq!(stale.status, JobRunStatus::Failed);
+    assert_eq!(stale.activity.progress.done, Some(7));
+    assert_eq!(
+        stale.activity.outcome_reason.as_deref(),
+        Some("EXTERNAL_WORK_ORPHANED")
+    );
+}
+
+#[tokio::test]
+async fn external_work_refuses_invalid_records_and_inactive_store_controls_by_code() {
+    let store = Arc::new(RecordingJobRunRepo::default());
+    let actor = test_admin_user();
+    let app = instance(&store);
+    let id = app.start_external_work(&actor, start()).await.unwrap().id;
+    store.runs.lock().await[0].progress_json = None;
+    let app = instance(&store);
+    assert_eq!(
+        app.report_external_work(&actor, &id, report(0))
+            .await
+            .unwrap_err()
+            .reason(),
+        Some("EXTERNAL_WORK_INVALID_RECORD")
+    );
+    store.runs.lock().await[0].status = JobRunStatus::Completed;
+    assert_eq!(
+        app.control_external_work(&actor, &id, Command::Pause)
+            .await
+            .unwrap_err()
+            .reason(),
+        Some(refusal::NOT_ACTIVE)
+    );
 }

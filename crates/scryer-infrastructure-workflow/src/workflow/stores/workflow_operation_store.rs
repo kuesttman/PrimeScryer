@@ -730,29 +730,39 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
-    async fn set_external_work_command(
-        &self,
-        id: &str,
-        status: JobRunStatus,
-        pending: Option<String>,
-    ) -> AppResult<()> {
-        let rows = SqlRuntime::execute_write(
-            &self.datastore,
-            "set_external_work_command",
-            &format!(
-                "UPDATE workflow_operations SET status = {{}}, summary_json = {{}}, updated_at = {{}}
-                 WHERE id = {{}} AND job_key = 'external_work' AND status IN ({})",
+    async fn fail_orphaned_external_work(&self, runs: &[JobRunRecord]) -> AppResult<()> {
+        // One snapshot per locked run. Include progress that had not yet reached
+        // its checkpoint interval, without rewriting any unrelated operation.
+        for chunk in runs.chunks(DISMISS_CHUNK) {
+            let sql = format!(
+                "WITH stale(run_id, snapshot, done, total, unit, rate, eta, phase) AS (VALUES {})
+                 UPDATE workflow_operations
+                 SET status = 'failed', completed_at = {{}}, updated_at = {{}},
+                     outcome_reason = {{}}, summary_json = NULL, progress_json = stale.snapshot,
+                     progress_done = stale.done, progress_total = stale.total, progress_unit = stale.unit,
+                     progress_rate = stale.rate, progress_estimated_finish_at = stale.eta, progress_phase = stale.phase
+                 FROM stale
+                 WHERE id = stale.run_id AND job_key = 'external_work' AND status IN ({})",
+                vec!["({}, {}, {}, {}, {}, {}, {}, {})"; chunk.len()].join(", "),
                 active_job_run_status_list()
-            ),
-            vec![
-                SqlArg::Text(status.as_str().to_owned()),
-                json_arg_for_datastore(&self.datastore, pending.as_deref())?,
-                SqlArg::Timestamp(Utc::now()),
-                SqlArg::Text(id.to_owned()),
-            ],
-        ).await?;
-        if rows == 0 {
-            return Err(AppError::Repository("inactive external run".into()));
+            );
+            let mut args = Vec::with_capacity(chunk.len() * 8 + 3);
+            for run in chunk {
+                args.push(SqlArg::Text(run.id.clone()));
+                args.push(json_arg_for_datastore(
+                    &self.datastore,
+                    run.progress_json.as_deref(),
+                )?);
+                args.extend(progress_args(run.activity.progress.clone()));
+            }
+            let first = &chunk[0];
+            args.extend([
+                SqlArg::Timestamp(first.updated_at),
+                SqlArg::Timestamp(first.updated_at),
+                SqlArg::OptText(first.activity.outcome_reason.clone()),
+            ]);
+            SqlRuntime::execute_write(&self.datastore, "fail_orphaned_external_work", &sql, args)
+                .await?;
         }
         Ok(())
     }
@@ -963,7 +973,9 @@ mod external_work_tests {
         for sql in [
             "CREATE TEMP TABLE workflow_operations (
                 id TEXT PRIMARY KEY NOT NULL, job_key TEXT, status TEXT, progress_json JSONB,
-                summary_json JSONB, error_text TEXT, completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ)",
+                summary_json JSONB, error_text TEXT, completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ,
+                outcome_reason TEXT, progress_done BIGINT, progress_total BIGINT, progress_unit TEXT,
+                progress_rate DOUBLE PRECISION, progress_estimated_finish_at TIMESTAMPTZ, progress_phase TEXT)",
             "CREATE TEMP TABLE workflow_private_inputs (run_id TEXT PRIMARY KEY NOT NULL, input_encrypted TEXT)",
             r#"INSERT INTO workflow_operations (id, job_key, status, progress_json)
                 VALUES ('remote', 'external_work', 'running', '{"failed":1}'),
@@ -972,11 +984,12 @@ mod external_work_tests {
             SqlRuntime::execute_write(&db, "external_work_fixture",sql,Vec::new()).await.unwrap();
         }
         let store = WorkflowOperationStore::new(db.clone());
-        let pending = r#"{"command":"PAUSE"}"#;
-        store
-            .set_external_work_command("remote", JobRunStatus::Paused, Some(pending.into()))
-            .await
-            .unwrap();
+        assert!(
+            store
+                .update_job_run_control_status("remote", JobRunStatus::Paused)
+                .await
+                .unwrap()
+        );
         assert_eq!(store.reconcile_interrupted_job_runs(&[]).await.unwrap(), 1);
         assert_eq!(
             store
@@ -985,28 +998,65 @@ mod external_work_tests {
                 .unwrap(),
             0
         );
-        for expected in [Some(pending), None] {
-            let row = SqlRuntime::fetch_optional(db.read_exec(),
-                "SELECT status, progress_json, summary_json FROM workflow_operations WHERE id = 'remote'", &[])
-                .await.unwrap().unwrap();
-            assert_eq!(row.text("status").unwrap(), "paused");
-            assert_eq!(
-                json_text_from_row(&row, "progress_json")
-                    .unwrap()
-                    .as_deref(),
-                Some(r#"{"failed":1}"#)
-            );
-            assert_eq!(
-                json_text_from_row(&row, "summary_json").unwrap().as_deref(),
-                expected
-            );
-            if expected.is_some() {
-                store
-                    .set_external_work_command("remote", JobRunStatus::Paused, None)
-                    .await
-                    .unwrap();
-            }
-        }
+        let row = SqlRuntime::fetch_optional(db.read_exec(),
+            "SELECT status, progress_json, summary_json FROM workflow_operations WHERE id = 'remote'", &[])
+            .await.unwrap().unwrap();
+        assert_eq!(row.text("status").unwrap(), "paused");
+        assert_eq!(
+            json_text_from_row(&row, "progress_json")
+                .unwrap()
+                .as_deref(),
+            Some(r#"{"failed":1}"#)
+        );
+        assert_eq!(json_text_from_row(&row, "summary_json").unwrap(), None);
+
+        let now = chrono::DateTime::UNIX_EPOCH;
+        let run = JobRunRecord {
+            id: "remote".into(),
+            job_key: JobKey::ExternalWork,
+            operation_type: "external_work".into(),
+            status: JobRunStatus::Failed,
+            trigger_source: scryer_application::JobTriggerSource::Manual,
+            actor_user_id: None,
+            progress_json: Some(r#"{"failed":2}"#.into()),
+            summary_json: None,
+            summary_text: None,
+            error_text: None,
+            started_at: now,
+            completed_at: Some(now),
+            created_at: now,
+            updated_at: now,
+            activity: scryer_application::JobRunActivity {
+                progress: JobRunProgress {
+                    done: Some(3),
+                    ..Default::default()
+                },
+                outcome_reason: Some("EXTERNAL_WORK_ORPHANED".into()),
+                ..Default::default()
+            },
+        };
+        store.fail_orphaned_external_work(&[run]).await.unwrap();
+        let row = SqlRuntime::fetch_optional(db.read_exec(),
+            "SELECT status, outcome_reason, progress_json, summary_json FROM workflow_operations WHERE id = 'remote' AND completed_at IS NOT NULL AND progress_done = 3", &[])
+            .await.unwrap().unwrap();
+        assert_eq!(row.text("status").unwrap(), "failed");
+        assert_eq!(
+            row.text("outcome_reason").unwrap(),
+            "EXTERNAL_WORK_ORPHANED"
+        );
+        assert_eq!(
+            json_text_from_row(&row, "progress_json")
+                .unwrap()
+                .as_deref(),
+            Some(r#"{"failed":2}"#)
+        );
+        assert_eq!(json_text_from_row(&row, "summary_json").unwrap(), None);
+        assert!(
+            !store
+                .update_job_run_control_status("remote", JobRunStatus::Running)
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]

@@ -695,6 +695,7 @@ pub struct ExternalWorkItemPayload {
 
 /// External details alongside the run's display name, worker and typed progress.
 #[derive(SimpleObject, Clone)]
+#[graphql(complex)]
 pub struct ExternalWorkPayload {
     pub kind: String,
     pub failed: Long,
@@ -702,6 +703,16 @@ pub struct ExternalWorkPayload {
     pub items: Vec<ExternalWorkItemPayload>,
     pub timeout_minutes: i32,
     pub last_report_at: DateTime<Utc>,
+    #[graphql(skip)]
+    pub active: bool,
+}
+
+#[ComplexObject]
+impl ExternalWorkPayload {
     /// True only while active and past the reporting deadline.
-    pub no_signal: bool,
+    async fn no_signal(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+        Ok(self.active
+            && app_from_ctx(ctx)?
+                .external_work_no_signal(self.last_report_at, self.timeout_minutes))
+    }
 }

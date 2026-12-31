@@ -1,8 +1,9 @@
 //! External producers own the lifetime of the work. The usual JobRun tracker
 //! owns the live view; its last checkpoint also serializes writes for that id.
 use super::*;
-use crate::domain_events::DomainEventActor;
+use crate::domain_events::{DomainEventActor, new_job_run_domain_event};
 use chrono::{DateTime, TimeDelta, Utc};
+use scryer_domain::{DomainEventPayload, JobRunFailedEventData};
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::{Mutex, OnceCell};
@@ -11,10 +12,12 @@ pub mod refusal;
 mod validation;
 
 pub(super) const ID_PREFIX: &str = "external-work-";
-const MAX_ACTIVE: usize = 256;
+pub(crate) const MAX_ACTIVE: usize = 256;
+const ORPHAN_TIMEOUT: TimeDelta = TimeDelta::hours(24);
 const WRITE_INTERVAL: TimeDelta = TimeDelta::seconds(15);
 
-type Records = Mutex<HashMap<String, Arc<Mutex<JobRunRecord>>>>;
+type Active = HashMap<String, Arc<Mutex<JobRunRecord>>>;
+type Records = Mutex<Active>;
 pub(super) type Checkpoints = OnceCell<Records>;
 
 #[derive(Clone, Copy, Debug)]
@@ -63,19 +66,11 @@ pub struct Report {
     pub items: Vec<Item>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Command {
     Pause,
     Resume,
     Stop,
-}
-
-// A JSON object round-trips through both stores. PostgreSQL decodes a
-// top-level JSON string as bare text.
-#[derive(Serialize, Deserialize)]
-struct Pending {
-    command: Command,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -98,10 +93,8 @@ pub struct Details {
     pub items: Vec<Item>,
 }
 
-impl Details {
-    pub fn no_signal(&self, now: DateTime<Utc>) -> bool {
-        now - self.last_report_at >= TimeDelta::minutes(i64::from(self.timeout_minutes))
-    }
+fn orphaned(progress: Option<&str>, now: DateTime<Utc>) -> bool {
+    decode(progress).is_some_and(|details| now - details.last_report_at > ORPHAN_TIMEOUT)
 }
 
 fn decode(json: Option<&str>) -> Option<Details> {
@@ -131,7 +124,7 @@ fn not_active() -> AppError {
 }
 
 fn invalid_record() -> AppError {
-    AppError::Repository("Invalid stored external work".into())
+    AppError::validation_refused(refusal::INVALID_RECORD, "Invalid stored external work")
 }
 
 fn run_id(actor: &User, key: Option<&str>) -> String {
@@ -151,6 +144,15 @@ fn run_id(actor: &User, key: Option<&str>) -> String {
 }
 
 impl AppUseCase {
+    pub fn external_work_no_signal(
+        &self,
+        last_report_at: DateTime<Utc>,
+        timeout_minutes: i32,
+    ) -> bool {
+        self.runtime.environment.now() - last_report_at
+            >= TimeDelta::minutes(i64::from(timeout_minutes))
+    }
+
     pub(super) async fn external_checkpoints(&self) -> AppResult<&Records> {
         let tracker = &self.runtime.jobs.job_run_tracker;
         tracker
@@ -170,6 +172,12 @@ impl AppUseCase {
                         MAX_ACTIVE,
                     )
                     .await?;
+                let now = self.runtime.environment.now();
+                let (mut stale, records): (Vec<_>, Vec<_>) = records
+                    .into_iter()
+                    .partition(|record| orphaned(record.progress_json.as_deref(), now));
+                self.fail_orphans(&mut stale, now).await?;
+                self.publish_orphans(stale).await;
                 let mut active = HashMap::new();
                 for record in records {
                     tracker
@@ -180,6 +188,81 @@ impl AppUseCase {
                 Ok(Mutex::new(active))
             })
             .await
+    }
+
+    async fn fail_orphans(&self, runs: &mut [JobRunRecord], now: DateTime<Utc>) -> AppResult<()> {
+        if runs.is_empty() {
+            return Ok(());
+        }
+        for run in runs.iter_mut() {
+            run.status = JobRunStatus::Failed;
+            run.completed_at = Some(now);
+            run.updated_at = now;
+            run.activity.outcome_reason = Some(refusal::ORPHANED.into());
+            run.summary_json = None;
+        }
+        self.services
+            .events
+            .job_runs
+            .fail_orphaned_external_work(runs)
+            .await
+    }
+
+    async fn publish_orphans(&self, runs: Vec<JobRunRecord>) {
+        if runs.is_empty() {
+            return;
+        }
+        let mut events = Vec::with_capacity(runs.len());
+        for run in runs {
+            self.runtime
+                .jobs
+                .job_run_tracker
+                .upsert_active_run(JobRun::from_record(&run, None))
+                .await;
+            events.push(new_job_run_domain_event(
+                DomainEventActor::system(),
+                run.id.clone(),
+                DomainEventPayload::JobRunFailed(JobRunFailedEventData {
+                    run_id: run.id,
+                    job_key: run.job_key.as_str().to_owned(),
+                    error_text: None,
+                }),
+            ));
+        }
+        let _ = self.append_domain_events(events).await;
+    }
+
+    async fn reclaim_external_slots(&self, active: &mut Active) -> AppResult<()> {
+        let now = self.runtime.environment.now();
+        let mut guards = Vec::new();
+        let mut stale = Vec::new();
+        for (id, slot) in active.iter() {
+            // Never wait for a finish holding the per-run lock while it waits
+            // to remove its slot. A concurrent report also gets precedence.
+            let Ok(saved) = slot.clone().try_lock_owned() else {
+                continue;
+            };
+            let Some(live) = self.runtime.jobs.job_run_tracker.active_run(id).await else {
+                continue;
+            };
+            // Idle heartbeats advance only the live clock.
+            if orphaned(live.progress_json.as_deref(), now) {
+                let mut record = saved.clone();
+                record.progress_json = live.progress_json;
+                record.activity.progress = live.activity.progress;
+                stale.push(record);
+                guards.push(saved);
+            }
+        }
+        self.fail_orphans(&mut stale, now).await?;
+        // Retire the slots before any further await, even if the request
+        // is cancelled while publishing the terminal events.
+        for mut saved in guards {
+            saved.status = JobRunStatus::Failed;
+            active.remove(&saved.id);
+        }
+        self.publish_orphans(stale).await;
+        Ok(())
     }
 
     pub async fn start_external_work(&self, actor: &User, start: Start) -> AppResult<JobRun> {
@@ -212,6 +295,9 @@ impl AppUseCase {
                 active.insert(id, Arc::new(Mutex::new(record)));
             }
             return Ok(run);
+        }
+        if active.len() >= MAX_ACTIVE {
+            self.reclaim_external_slots(&mut active).await?;
         }
         if active.len() >= MAX_ACTIVE {
             return Err(AppError::validation_refused(
@@ -313,28 +399,19 @@ impl AppUseCase {
         details.last_report_at = now;
         run.activity.progress = progress;
         run.progress_json = Some(serde_json::json!(details).to_string());
-        let command = saved
-            .summary_json
-            .as_deref()
-            .map(serde_json::from_str::<Pending>)
-            .transpose()
-            .map_err(|_| invalid_record())?
-            .map(|pending| pending.command);
-        let store = &self.services.events.job_runs;
         if due && dirty {
             let mut next = saved.clone();
             next.progress_json = run.progress_json.clone();
             next.activity.progress = run.activity.progress.clone();
             next.summary_json = None;
-            *saved = store.update_job_run(&next).await?;
-        } else if command.is_some() {
-            store
-                .set_external_work_command(id, saved.status, None)
-                .await?;
-            saved.summary_json = None;
+            *saved = self.services.events.job_runs.update_job_run(&next).await?;
         }
         tracker.upsert_active_run(run).await;
-        Ok(command)
+        Ok(match saved.status {
+            JobRunStatus::Paused => Some(Command::Pause),
+            JobRunStatus::Cancelling => Some(Command::Stop),
+            _ => None,
+        })
     }
 
     pub async fn control_external_work(
@@ -360,14 +437,16 @@ impl AppUseCase {
                 "External work is stopping",
             ));
         }
-        let pending = Some(serde_json::json!(Pending { command }).to_string());
-        self.services
+        if !self
+            .services
             .events
             .job_runs
-            .set_external_work_command(id, status, pending.clone())
-            .await?;
+            .update_job_run_control_status(id, status)
+            .await?
+        {
+            return Err(not_active());
+        }
         saved.status = status;
-        saved.summary_json = pending;
         run.status = status;
         tracker.upsert_active_run(run.clone()).await;
         Ok(run)

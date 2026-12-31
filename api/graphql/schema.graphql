@@ -28153,15 +28153,18 @@ type MutationRoot {
 	"""
 	startExternalWork(input: StartExternalWorkInput!): JobRunPayload!
 	"""
-	Report a snapshot and consume the pending command. Requires system settings management.
+	Report a snapshot. Every response repeats the desired state. Apply it idempotently:
+	PAUSE means stay paused, STOP means stop, and NONE means run or resume.
+	Keep reporting while paused. Requires system settings management.
 	"""
 	reportExternalWork(id: ID!, input: ReportExternalWorkInput!): ExternalWorkCommand!
 	"""
-	Store the last report and end external work. Requires system settings management.
+	End external work with the producer's outcome, even after a STOP request.
+	Requires system settings management.
 	"""
 	finishExternalWork(id: ID!, outcome: ExternalWorkOutcome!): JobRunPayload!
 	"""
-	Set the command for the next report. Requires system settings management.
+	Set the desired state returned on every report. Requires system settings management.
 	"""
 	controlExternalWork(id: ID!, command: ExternalWorkControl!): JobRunPayload!
 	"""

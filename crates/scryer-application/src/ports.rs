@@ -9789,23 +9789,13 @@ pub trait JobRunRepository: Send + Sync {
 
     async fn update_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
-    /// Store a control or its consumption separately from progress. The
-    /// summary slot holds a pending command only while the run is active.
-    async fn set_external_work_command(
-        &self,
-        id: &str,
-        status: JobRunStatus,
-        pending: Option<String>,
-    ) -> AppResult<()> {
-        let Some(mut run) = self.get_job_run(id).await? else {
-            return Err(AppError::Repository("missing external run".into()));
-        };
-        if run.status.is_terminal() || run.job_key != JobKey::ExternalWork {
-            return Err(AppError::Repository("inactive external run".into()));
+    /// Fail a bounded set of silent external runs with their last live snapshots.
+    /// SQL stores update the set in one statement. This default is for memory stores.
+    async fn fail_orphaned_external_work(&self, runs: &[JobRunRecord]) -> AppResult<()> {
+        for run in runs {
+            self.update_job_run(run).await?;
         }
-        run.status = status;
-        run.summary_json = pending;
-        self.update_job_run(&run).await.map(|_| ())
+        Ok(())
     }
 
     /// Set the status of a run that has not ended, as a cancel, pause or

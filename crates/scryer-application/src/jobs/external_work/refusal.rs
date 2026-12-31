@@ -14,6 +14,10 @@ pub const INVALID_PROGRESS: &str = "EXTERNAL_WORK_INVALID_PROGRESS";
 pub const TOO_MANY_ITEMS: &str = "EXTERNAL_WORK_TOO_MANY_ITEMS";
 /// The id does not identify active external work.
 pub const NOT_ACTIVE: &str = "EXTERNAL_WORK_NOT_ACTIVE";
+/// The stored run or its progress cannot identify valid external work.
+pub const INVALID_RECORD: &str = "EXTERNAL_WORK_INVALID_RECORD";
+/// No report has arrived for more than a day.
+pub const ORPHANED: &str = "EXTERNAL_WORK_ORPHANED";
 /// The run is already stopping.
 pub const STOPPING: &str = "EXTERNAL_WORK_STOPPING";
 /// The maximum number of simultaneous external runs was reached.
@@ -27,6 +31,8 @@ pub const ALL: &[&str] = &[
     INVALID_PROGRESS,
     TOO_MANY_ITEMS,
     NOT_ACTIVE,
+    INVALID_RECORD,
+    ORPHANED,
     STOPPING,
     CAPACITY,
 ];

@@ -712,7 +712,7 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let external_work = run.external_work().map(|details| {
         use scryer_application::external_work::ItemResult;
         ExternalWorkPayload {
-            no_signal: !run.status.is_terminal() && details.no_signal(Utc::now()),
+            active: !run.status.is_terminal(),
             kind: details.kind,
             failed: Long(details.failed),
             message: details.message,
