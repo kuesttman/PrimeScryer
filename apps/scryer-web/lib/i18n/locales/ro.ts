@@ -17756,6 +17756,12 @@ const ro: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Cheia de criptare nu este disponibilă.",
   "telegram.refusal.secretUnreadable":
     "Datele de autentificare nu au putut fi decriptate.",
+  "telegram.refusal.channelAbsent":
+    "Această conversație nu mai face parte din acest cont.",
+  "telegram.refusal.channelDisabled":
+    "Monitorizarea acestei conversații este dezactivată.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram a refuzat accesul la această conversație.",
   "telegram.refusal.channelLimit":
     "Ai atins limita de 10.000 de canale și grupuri.",
   "telegram.refusal.invalidRequest":

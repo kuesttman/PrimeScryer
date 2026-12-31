@@ -17145,6 +17145,10 @@ const tr: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Şifreleme anahtarı kullanılamıyor.",
   "telegram.refusal.secretUnreadable":
     "Kimlik bilgilerinin şifresi çözülemedi.",
+  "telegram.refusal.channelAbsent": "Bu sohbet artık bu hesapta yok.",
+  "telegram.refusal.channelDisabled": "Bu sohbetin takibi devre dışı.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram bu sohbete erişimi reddetti.",
   "telegram.refusal.channelLimit": "10.000 kanal ve grup sınırına ulaşıldı.",
   "telegram.refusal.invalidRequest":
     "Kanalı, kitaplığı ve filtreleri kontrol edin.",

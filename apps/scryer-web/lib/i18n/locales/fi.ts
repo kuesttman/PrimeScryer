@@ -17373,6 +17373,12 @@ const fi: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "Salausavain ei ole käytettävissä.",
   "telegram.refusal.secretUnreadable":
     "Tunnusten salauksen purkaminen epäonnistui.",
+  "telegram.refusal.channelAbsent":
+    "Tämä keskustelu ei ole enää tällä tilillä.",
+  "telegram.refusal.channelDisabled":
+    "Tämän keskustelun valvonta on poistettu käytöstä.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram esti pääsyn tähän keskusteluun.",
   "telegram.refusal.channelLimit":
     "Kanavien ja ryhmien enimmäismäärä 10 000 on saavutettu.",
   "telegram.refusal.invalidRequest":

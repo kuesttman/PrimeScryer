@@ -17097,6 +17097,10 @@ const en: LocaleDictionary = {
   "telegram.refusal.loginExpired": "Sign-in time expired.",
   "telegram.refusal.keyUnavailable": "Encryption key unavailable.",
   "telegram.refusal.secretUnreadable": "Could not decrypt the credentials.",
+  "telegram.refusal.channelAbsent": "This chat is no longer in this account.",
+  "telegram.refusal.channelDisabled": "Monitoring is disabled for this chat.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram denied access to this chat.",
   "telegram.refusal.channelLimit":
     "Limit of 10,000 channels and groups reached.",
   "telegram.refusal.invalidRequest": "Check the channel, library and filters.",

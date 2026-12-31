@@ -17721,6 +17721,11 @@ const es: LocaleDictionary = {
   "telegram.refusal.keyUnavailable": "La clave de cifrado no está disponible.",
   "telegram.refusal.secretUnreadable":
     "No se han podido descifrar las credenciales.",
+  "telegram.refusal.channelAbsent": "Este chat ya no está en esta cuenta.",
+  "telegram.refusal.channelDisabled":
+    "La monitorización de este chat está desactivada.",
+  "telegram.refusal.channelInaccessible":
+    "Telegram denegó el acceso a este chat.",
   "telegram.refusal.channelLimit":
     "Se ha alcanzado el límite de 10.000 canales y grupos.",
   "telegram.refusal.invalidRequest":
