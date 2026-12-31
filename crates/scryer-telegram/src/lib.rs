@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 mod error;
+mod history;
 mod read;
 mod rpc;
 mod secret;
@@ -20,6 +21,7 @@ use tokio::time::{Instant, sleep_until, timeout};
 use tokio_util::sync::CancellationToken;
 
 pub use error::{Error, codes};
+pub use history::{HistoryPage, MediaMessage};
 pub use read::{Channel, ChannelKind, ChannelPage, Cursor, FileSample, MediaCounts};
 use rpc::{Action, Outcome, Rpc};
 pub use secret::{Credentials, Secret};

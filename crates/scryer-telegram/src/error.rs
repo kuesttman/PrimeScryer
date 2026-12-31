@@ -37,6 +37,8 @@ pub mod codes {
     pub const TELEGRAM_UNAVAILABLE: &str = "TELEGRAM_UNAVAILABLE";
     /// Telegram returned an unexpected response.
     pub const TELEGRAM_INVALID_RESPONSE: &str = "TELEGRAM_INVALID_RESPONSE";
+    /// The session has no access to this channel.
+    pub const TELEGRAM_CHANNEL_INACCESSIBLE: &str = "TELEGRAM_CHANNEL_INACCESSIBLE";
     /// Telegram declined the request.
     pub const TELEGRAM_REJECTED: &str = "TELEGRAM_REJECTED";
 
@@ -59,6 +61,7 @@ pub mod codes {
         TELEGRAM_TIMEOUT,
         TELEGRAM_UNAVAILABLE,
         TELEGRAM_INVALID_RESPONSE,
+        TELEGRAM_CHANNEL_INACCESSIBLE,
         TELEGRAM_REJECTED,
     ];
 }
@@ -101,6 +104,8 @@ pub enum Error {
     Unavailable,
     #[error("Telegram returned an unexpected response")]
     InvalidResponse,
+    #[error("Channel access was denied")]
+    ChannelInaccessible,
     #[error("Telegram declined the request")]
     Rejected,
 }
@@ -126,6 +131,7 @@ impl Error {
             Self::Timeout => codes::TELEGRAM_TIMEOUT,
             Self::Unavailable => codes::TELEGRAM_UNAVAILABLE,
             Self::InvalidResponse => codes::TELEGRAM_INVALID_RESPONSE,
+            Self::ChannelInaccessible => codes::TELEGRAM_CHANNEL_INACCESSIBLE,
             Self::Rejected => codes::TELEGRAM_REJECTED,
         }
     }
@@ -163,6 +169,9 @@ impl From<InvocationError> for Error {
             | "SESSION_EXPIRED"
             | "AUTH_KEY_UNREGISTERED"
             | "AUTH_KEY_DUPLICATED" => Self::InvalidSession,
+            "CHANNEL_PRIVATE" | "CHANNEL_INVALID" | "CHAT_FORBIDDEN" | "USER_BANNED_IN_CHANNEL" => {
+                Self::ChannelInaccessible
+            }
             _ => Self::Rejected,
         }
     }
