@@ -6223,7 +6223,7 @@ const sv: LocaleDictionary = {
     "Lämna tomt för att använda klientens egen gräns",
   "settings.seedingProfileRatioLabel": "Kvot",
   "settings.seedingProfileRatioHelp":
-    "Sluta distribuera när den här delningskvoten har nåtts. Ange 0.00 för ingen distributionsskyldighet; spårares minimikrav som respekteras kan höja den. Tomt överlåter till nedladdningsklientens egen gräns.",
+    "Önskad delningskvot. Noll uppfyller målet direkt.",
   "settings.seedingProfileNameRequired": "Ange ett namn på den här profilen.",
   "settings.seedingProfileRatioInvalid":
     "Ange ett tal som är noll eller större, eller lämna tomt.",
@@ -6255,12 +6255,11 @@ const sv: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Standard för minsta antal distributörer har sparats.",
   "settings.seedingProfileSeedTimeHelp":
-    "Sluta distribuera när torrenten har distribuerats så här länge. Tomt överlåter till nedladdningsklientens egen gräns.",
+    "Önskad seedningstid.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission har ingen gräns för total distributionstid, så det här motsvarar dess gräns för inaktivitet där.",
   "settings.seedingProfileBehaviorColumn": "Beteende",
   "settings.seedingProfileSeasonPackSummary": "Säsongspaket: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignorerar spårarnas minimikrav",
   "settings.seedingProfileNoneAvailable":
     "Inga profiler än – skapa en under Inställningar → Distributionsprofiler",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6274,11 +6273,11 @@ const sv: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Distributionstid för säsongspaket",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Används bara i åsidosättningsläge. En kvot på 0.00 innebär ingen distributionsskyldighet; spårares minimikrav som respekteras kan höja den. Ett tomt fält överlåter det målet till nedladdningsklienten.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respektera spårarnas minimikrav",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Höj de beräknade målen till den minsta kvot och distributionstid som en utgåva anger, så att privata spårare inte registrerar en hit and run.",
+    "Dessa mål gäller bara för säsongspaket i åsidosättningsläge.",
+  "settings.seedingProfileRequireBothLabel":
+    "Kräv både kvot och seedningstid",
+  "settings.seedingProfileRequireBothHelp":
+    "Annars räcker det att nå ett mål. Trackerns minimikrav gäller alltid.",
   "settings.seedingProfilePostImportTrackingLabel": "Efter import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Om PrimeScryer fortsätter att hantera torrenten när filerna har importerats.",

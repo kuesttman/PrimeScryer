@@ -6215,7 +6215,7 @@ const da: LocaleDictionary = {
     "Lad feltet være tomt for at bruge klientens egen grænse",
   "settings.seedingProfileRatioLabel": "Forhold",
   "settings.seedingProfileRatioHelp":
-    "Stop seeding, når dette deleforhold er nået. Angiv 0.00 for ingen seedingforpligtelse; overholdte minimumskrav fra trackere kan hæve det. Tomt overlader det til downloadklientens egen grænse.",
+    "Ønsket delingsforhold. Nul opfylder straks dette mål.",
   "settings.seedingProfileNameRequired": "Angiv et navn til denne profil.",
   "settings.seedingProfileRatioInvalid":
     "Angiv et tal på nul eller mere, eller lad feltet være tomt.",
@@ -6244,12 +6244,11 @@ const da: LocaleDictionary = {
     "Anvendes, når ingen seedingprofil dækker den indekser, en udgivelse kom fra. Angiv 0 for at tillade udgivelser uden seedere overalt.",
   "settings.seedingMinimumSeedersFloorSaved": "Standard minimum seedere gemt.",
   "settings.seedingProfileSeedTimeHelp":
-    "Stop seeding, når torrenten har seedet så længe. Tomt overlader det til downloadklientens egen grænse.",
+    "Ønsket tid til seeding.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission har ingen samlet grænse for seedingtid, så dette svarer der til dens grænse for inaktivitet.",
   "settings.seedingProfileBehaviorColumn": "Adfærd",
   "settings.seedingProfileSeasonPackSummary": "Sæsonpakker: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignorerer trackeres minimumskrav",
   "settings.seedingProfileNoneAvailable":
     "Ingen profiler endnu – opret en under Indstillinger → Seedingprofiler",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6263,11 +6262,11 @@ const da: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Seedingtid for sæsonpakker",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Bruges kun i tilsidesættelsestilstand. Et forhold på 0.00 giver ingen seedingforpligtelse; overholdte minimumskrav fra trackere kan hæve det. Et tomt felt overlader det mål til downloadklienten.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Overhold trackeres minimumskrav",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Hæv de fastlagte mål til det minimumsforhold og den seedingtid, en udgivelse angiver, så private trackere ikke registrerer et hit-and-run.",
+    "Disse mål gælder kun for sæsonpakker med tilsidesættelse.",
+  "settings.seedingProfileRequireBothLabel":
+    "Kræv både ratio og seedtid",
+  "settings.seedingProfileRequireBothHelp":
+    "Ellers er ét mål nok. Trackerens minimumskrav gælder altid.",
   "settings.seedingProfilePostImportTrackingLabel": "Efter import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Om PrimeScryer fortsat administrerer torrenten, når filerne er importeret.",

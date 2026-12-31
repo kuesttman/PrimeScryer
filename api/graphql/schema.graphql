@@ -4551,6 +4551,10 @@ input CreateSeedingProfileInput {
 	"""
 	honorTrackerMinimums: Boolean
 	"""
+	Require both configured goals. Tracker minimums always apply.
+	"""
+	requireBothGoals: Boolean
+	"""
 	Action taken once the goal is met; defaults to removing the entry.
 	"""
 	goalMetAction: SeedGoalMetActionValue
@@ -43579,6 +43583,10 @@ type SeedingProfilePayload {
 	"""
 	honorTrackerMinimums: Boolean!
 	"""
+	Require both configured goals. Tracker minimums always apply.
+	"""
+	requireBothGoals: Boolean!
+	"""
 	Action taken once the seeding goal is met.
 	"""
 	goalMetAction: SeedGoalMetActionValue!
@@ -54610,6 +54618,10 @@ input UpdateSeedingProfileInput {
 	Replacement tracker-minimum handling; omission preserves it.
 	"""
 	honorTrackerMinimums: Boolean
+	"""
+	Require both configured goals. Tracker minimums always apply.
+	"""
+	requireBothGoals: Boolean
 	"""
 	Replacement goal-met action; omission preserves it.
 	"""

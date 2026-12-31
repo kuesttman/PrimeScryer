@@ -393,6 +393,7 @@ impl ConfigMutations {
                     season_pack_ratio: input.season_pack_ratio,
                     season_pack_seed_time_minutes: input.season_pack_seed_time_minutes,
                     honor_tracker_minimums: input.honor_tracker_minimums.unwrap_or(true),
+                    require_both_goals: input.require_both_goals.unwrap_or(false),
                     goal_met_action: input
                         .goal_met_action
                         .map_or_default(seed_goal_met_action_from_value),
@@ -433,6 +434,7 @@ impl ConfigMutations {
                         input.season_pack_seed_time_minutes,
                     ),
                     honor_tracker_minimums: input.honor_tracker_minimums,
+                    require_both_goals: input.require_both_goals,
                     goal_met_action: input.goal_met_action.map(seed_goal_met_action_from_value),
                     never_remove: input.never_remove,
                     minimum_seeders: optional_scalar_input(input.minimum_seeders),

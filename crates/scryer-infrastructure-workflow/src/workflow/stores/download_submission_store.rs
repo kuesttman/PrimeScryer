@@ -10,6 +10,7 @@ use scryer_application::{
     TerminalDownloadHistoryRow,
 };
 use scryer_domain::{Id, TrackedDownloadState, download_identity::DownloadId};
+use scryer_infrastructure_sql::seed_action;
 
 use super::unique_violation::run_in_transaction_retrying_unique_violation;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -1393,7 +1394,10 @@ impl DownloadSubmissionRepository for DownloadSubmissionStore {
                                 SqlArg::OptText(
                                     goals
                                         .goal_met_action
-                                        .map(|action| action.as_str().to_string()),
+                                        .map(|action| {
+                                            seed_action::encode(action, goals.seed_requirements)
+                                        })
+                                        .transpose()?,
                                 ),
                                 SqlArg::OptText(Some(
                                     goals.post_import_tracking.as_str().to_string(),
@@ -2964,15 +2968,20 @@ fn seed_goals_from_row(row: &SqlRow) -> AppResult<Option<PersistedSeedGoals>> {
     if source == SeedGoalResolutionSource::None {
         return Ok(None);
     }
+    let (goal_met_action, seed_requirements) = match row.opt_text("seed_goal_met_action")? {
+        Some(raw) => {
+            let (action, requirements) = seed_action::decode(&raw)?;
+            (Some(action), requirements)
+        }
+        None => (None, Default::default()),
+    };
     Ok(Some(PersistedSeedGoals {
         seeding_profile_id: row.opt_text("seeding_profile_id")?,
         seed_goal_ratio: row.opt_f64("seed_goal_ratio")?,
         seed_goal_seconds: row.opt_i64("seed_goal_seconds")?,
         never_remove: row.opt_bool("seed_never_remove")?.unwrap_or(false),
-        goal_met_action: row
-            .opt_text("seed_goal_met_action")?
-            .as_deref()
-            .and_then(scryer_domain::SeedGoalMetAction::parse),
+        goal_met_action,
+        seed_requirements,
         // Absent (rows written before migration 0166) or unparseable reads as
         // `Park`: Scryer keeps managing the torrent, which is the direction
         // that cannot lose a seeding obligation.
@@ -3235,6 +3244,7 @@ mod seed_goal_tests {
             seeding_profile_id: Some("profile-1".to_string()),
             seed_goal_ratio: Some(ratio),
             seed_goal_seconds: Some(7200),
+            seed_requirements: Default::default(),
             never_remove: true,
             goal_met_action: Some(scryer_domain::SeedGoalMetAction::StopSeeding),
             post_import_tracking: scryer_domain::PostImportTracking::HandOff,
@@ -4129,6 +4139,11 @@ mod seed_goal_tests {
         let store = store().await;
         let download_id = DownloadId::new();
         let zero = PersistedSeedGoals {
+            seed_requirements: scryer_domain::SeedRequirements {
+                require_both: true,
+                min_ratio: Some(1.25),
+                min_seconds: Some(7200),
+            },
             seed_goal_seconds: None,
             ..goals(0.0, None)
         };

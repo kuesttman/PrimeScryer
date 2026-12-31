@@ -518,6 +518,25 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
 
     let goals = input.goals.clone().unwrap_or_default();
 
+    // A client verdict or elapsed wall time cannot prove a tracker floor.
+    // Even a profile-less grab must clear these before the usual rails.
+    let requirements = goals.seed_requirements;
+    if requirements
+        .min_ratio
+        .is_some_and(|floor| !ratio_met(floor, observation.seed_ratio))
+        || requirements.min_seconds.is_some_and(|floor| {
+            !observation
+                .seed_time_seconds
+                .is_some_and(|seconds| seconds >= floor)
+        })
+    {
+        return SeedingGateDecision::new(
+            SeedingGateOutcome::Hold,
+            reason::PROFILE_GOAL_UNMET,
+            false,
+        );
+    }
+
     // The torrent the client seeded from is gone while the entry and its
     // local copy remain: seeding can never resume, so the obligation ends as
     // it does when the goal is met, and the profile's goal-met action applies
@@ -552,6 +571,8 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
         );
     }
 
+    // KEEP leaves a live seeder behind even after the goals are met.
+    let can_move = data_stable && goal_met_action_for(&goals) != SeedGoalMetAction::Keep;
     if goals.has_goals() {
         // The profile goal is authoritative in both directions: `can_remove`
         // reports a *client* limit, which is a different question.
@@ -561,7 +582,7 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
                     action: goal_met_action_for(&goals),
                 },
                 reason::PROFILE_GOAL_MET,
-                data_stable,
+                can_move,
             )
         } else {
             SeedingGateDecision::new(SeedingGateOutcome::Hold, reason::PROFILE_GOAL_UNMET, false)
@@ -576,7 +597,7 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
                 action: goal_met_action_for(&goals),
             },
             reason::CLIENT_OBLIGATION_MET,
-            data_stable,
+            can_move,
         ),
         Some(false) => {
             SeedingGateDecision::new(SeedingGateOutcome::Hold, reason::CLIENT_LIMIT_UNMET, false)
@@ -589,39 +610,41 @@ fn evaluate_seeding_obligation(input: &SeedingGateInput) -> SeedingGateDecision 
     }
 }
 
-/// Sonarr's OR-semantics: either axis reaching its goal discharges the
-/// obligation. The minimal Tier-B primitive; wave 3 extends it to continuous
-/// evaluation in the polling loop.
+fn ratio_met(goal: f64, observed: Option<f64>) -> bool {
+    goal == 0.0
+        || (goal.is_finite()
+            && goal > 0.0
+            && observed.is_some_and(|value| value.is_finite() && value >= goal))
+}
+
+/// Tracker floors have already been checked independently. An unset axis
+/// does not impose a second goal, even in a profile requiring both.
 fn scryer_goal_is_met(
     goals: &PersistedSeedGoals,
     observation: &TorrentSeedingObservation,
     now: DateTime<Utc>,
 ) -> bool {
-    // An explicit zero ratio has no seeding obligation, even on a client
-    // without ratio telemetry. Unset still defers to the client's limits.
-    if goals.seed_goal_ratio == Some(0.0) {
-        return true;
-    }
-    if let (Some(goal), Some(observed)) = (goals.seed_goal_ratio, observation.seed_ratio)
-        && goal.is_finite()
-        && goal > 0.0
-        && observed.is_finite()
-        && observed >= goal
-    {
-        return true;
-    }
-
-    let Some(goal_seconds) = goals.seed_goal_seconds.filter(|value| *value > 0) else {
-        return false;
-    };
-
-    match observation.seed_time_seconds {
-        Some(observed) => observed >= goal_seconds,
-        // No seed-time counter on this client. Wall clock since the payload
-        // finished is the same fallback Sonarr uses for rTorrent.
-        None => observation.completed_at.map_or_default(|completed_at| {
-            now.signed_duration_since(completed_at).num_seconds() >= goal_seconds
-        }),
+    let ratio = goals
+        .seed_goal_ratio
+        .map(|goal| ratio_met(goal, observation.seed_ratio));
+    let time = goals.seed_goal_seconds.map(|goal| {
+        if goal <= 0 {
+            return false;
+        }
+        match observation.seed_time_seconds {
+            Some(seconds) => seconds >= goal,
+            // Preserve the legacy fallback for clients without counters.
+            None => {
+                !goals.seed_requirements.require_both
+                    && observation
+                        .completed_at
+                        .is_some_and(|at| now.signed_duration_since(at).num_seconds() >= goal)
+            }
+        }
+    });
+    match (ratio, time) {
+        (Some(r), Some(t)) if goals.seed_requirements.require_both => r && t,
+        _ => ratio.unwrap_or(false) || time.unwrap_or(false),
     }
 }
 
@@ -1147,6 +1170,7 @@ mod tests {
             seeding_profile_id: Some("profile-1".to_string()),
             seed_goal_ratio: ratio,
             seed_goal_seconds: seconds,
+            seed_requirements: Default::default(),
             never_remove: false,
             goal_met_action: Some(SeedGoalMetAction::RemoveEntry),
             post_import_tracking: scryer_domain::PostImportTracking::Park,
@@ -1310,6 +1334,58 @@ mod tests {
             decision.import_mode(ImportMode::Move),
             ImportMode::HardlinkOrCopy
         );
+    }
+
+    #[test]
+    fn both_goals_require_evidence_for_every_configured_axis() {
+        let mut policy = goals(Some(2.0), Some(3600));
+        policy.seed_requirements.require_both = true;
+        let now = Utc::now();
+        for (ratio, seconds, expected) in [
+            (Some(2.0), Some(3599), false),
+            (Some(1.9), Some(3600), false),
+            (None, Some(3600), false),
+            (Some(2.0), None, false),
+            (Some(2.0), Some(3600), true),
+        ] {
+            let observation = TorrentSeedingObservation {
+                seed_ratio: ratio,
+                seed_time_seconds: seconds,
+                completed_at: Some(now - chrono::Duration::days(2)),
+                ..Default::default()
+            };
+            assert_eq!(scryer_goal_is_met(&policy, &observation, now), expected);
+        }
+        policy.seed_goal_seconds = None;
+        policy.seed_goal_ratio = Some(0.0);
+        assert!(scryer_goal_is_met(&policy, &Default::default(), now));
+    }
+
+    #[test]
+    fn tracker_floors_require_actual_counters_before_either_goal_can_release() {
+        let mut policy = goals(Some(2.0), Some(7200));
+        policy.seed_requirements.min_ratio = Some(1.0);
+        policy.seed_requirements.min_seconds = Some(3600);
+        for (ratio, seconds, hold) in [
+            (2.0, None, true),
+            (0.9, Some(7200), true),
+            (1.0, Some(7200), false),
+            (2.0, Some(3600), false),
+            (1.0, Some(3600), true),
+        ] {
+            let mut request = input(TorrentSeedingObservation {
+                seed_ratio: Some(ratio),
+                seed_time_seconds: seconds,
+                can_remove: Some(true),
+                can_move_files: Some(true),
+                completed_at: Some(Utc::now() - chrono::Duration::days(2)),
+                ..Default::default()
+            });
+            request.goals = Some(policy.clone());
+            let decision = evaluate_seeding_gate(&request);
+            assert_eq!(decision.outcome == SeedingGateOutcome::Hold, hold);
+            assert_eq!(decision.move_allowed, !hold);
+        }
     }
 
     #[test]
@@ -1558,6 +1634,7 @@ mod tests {
                 ..SeedingGateInput::default()
             });
             assert_eq!(decision.outcome, SeedingGateOutcome::Released { action });
+            assert_eq!(decision.move_allowed, action != SeedGoalMetAction::Keep);
         }
     }
 
@@ -1578,6 +1655,7 @@ mod tests {
                 torrent_gone: false,
                 seed_goal_ratio: None,
                 seed_goal_seconds: None,
+                seed_requirements: Default::default(),
                 never_remove: false,
             };
             let decision = evaluate_seeding_gate(&SeedingGateInput {

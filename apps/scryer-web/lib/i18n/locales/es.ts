@@ -6103,7 +6103,7 @@ const es: LocaleDictionary = {
     "Déjalo vacío para usar el límite propio del cliente",
   "settings.seedingProfileRatioLabel": "Ratio",
   "settings.seedingProfileRatioHelp":
-    "Deja de sembrar al alcanzar esta ratio de compartición. Introduce 0.00 para no tener obligación de siembra; los mínimos de tracker respetados pueden elevarla. Vacío delega en el límite propio del cliente de descarga.",
+    "Proporción de compartición deseada. Con cero se alcanza esta meta de inmediato.",
   "settings.seedingProfileNameRequired":
     "Introduce un nombre para este perfil.",
   "settings.seedingProfileRatioInvalid":
@@ -6136,13 +6136,12 @@ const es: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Mínimo predeterminado de seeders guardado.",
   "settings.seedingProfileSeedTimeHelp":
-    "Deja de sembrar cuando el torrent haya sembrado este tiempo. Vacío delega en el límite propio del cliente de descarga.",
+    "Tiempo de siembra deseado.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission no tiene límite de tiempo total de siembra, así que allí esto se asigna a su límite de inactividad.",
   "settings.seedingProfileBehaviorColumn": "Comportamiento",
   "settings.seedingProfileSeasonPackSummary":
     "Paquetes de temporada: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignora los mínimos del tracker",
   "settings.seedingProfileNoneAvailable":
     "Aún no hay perfiles: crea uno en Ajustes → Perfiles de siembra",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6158,11 +6157,11 @@ const es: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Tiempo de siembra de paquetes de temporada",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Solo se usa en el modo de anulación. Una ratio de 0.00 no tiene obligación de siembra; los mínimos de tracker respetados pueden elevarla. Un campo vacío delega ese objetivo en el cliente de descarga.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respetar los mínimos del tracker",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Eleva los objetivos resueltos a la ratio y el tiempo de siembra mínimos que declara un lanzamiento, para que los trackers privados no registren un hit and run.",
+    "Estas metas solo se aplican a paquetes de temporada en modo de sustitución.",
+  "settings.seedingProfileRequireBothLabel":
+    "Exigir proporción y tiempo de siembra",
+  "settings.seedingProfileRequireBothHelp":
+    "En caso contrario basta con una meta. Los mínimos del tracker siempre se aplican.",
   "settings.seedingProfilePostImportTrackingLabel": "Después de importar",
   "settings.seedingProfilePostImportTrackingHelp":
     "Si PrimeScryer sigue gestionando el torrent una vez importados los archivos.",

@@ -6107,7 +6107,7 @@ const fr: LocaleDictionary = {
     "Laissez vide pour utiliser la limite propre au client",
   "settings.seedingProfileRatioLabel": "Ratio",
   "settings.seedingProfileRatioHelp":
-    "Arrêter le partage une fois ce ratio atteint. Saisissez 0.00 pour aucune obligation de partage ; les minimums de tracker respectés peuvent l'augmenter. Vide : la limite propre au client de téléchargement s'applique.",
+    "Ratio de partage visé. Zéro remplit immédiatement cet objectif.",
   "settings.seedingProfileNameRequired": "Saisissez un nom pour ce profil.",
   "settings.seedingProfileRatioInvalid":
     "Saisissez un nombre supérieur ou égal à zéro, ou laissez vide.",
@@ -6139,12 +6139,11 @@ const fr: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Nombre minimal de seeders par défaut enregistré.",
   "settings.seedingProfileSeedTimeHelp":
-    "Arrêter le partage une fois que le torrent a été partagé pendant cette durée. Vide : la limite propre au client de téléchargement s'applique.",
+    "Durée de partage visée.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission n'a pas de limite de durée totale de partage ; ce réglage y correspond donc à sa limite d'inactivité.",
   "settings.seedingProfileBehaviorColumn": "Comportement",
   "settings.seedingProfileSeasonPackSummary": "Packs de saison : {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignore les minimums de tracker",
   "settings.seedingProfileNoneAvailable":
     "Aucun profil pour l'instant — créez-en un dans Paramètres → Profils de partage",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6158,11 +6157,11 @@ const fr: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Durée de partage des packs de saison",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Utilisé uniquement en mode remplacement. Un ratio de 0.00 n'impose aucune obligation de partage ; les minimums de tracker respectés peuvent l'augmenter. Un champ vide confie cet objectif au client de téléchargement.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respecter les minimums de tracker",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Relever les objectifs retenus au ratio et à la durée de partage minimaux déclarés par une release, afin que les trackers privés n'enregistrent pas de hit and run.",
+    "Ces objectifs ne concernent que les packs de saison en mode de remplacement.",
+  "settings.seedingProfileRequireBothLabel":
+    "Exiger le ratio et la durée de partage",
+  "settings.seedingProfileRequireBothHelp":
+    "Sinon, un seul objectif suffit. Les minimums du tracker restent obligatoires.",
   "settings.seedingProfilePostImportTrackingLabel": "Après l'importation",
   "settings.seedingProfilePostImportTrackingHelp":
     "Indique si PrimeScryer continue de gérer le torrent une fois les fichiers importés.",

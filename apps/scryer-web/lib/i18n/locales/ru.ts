@@ -12631,7 +12631,7 @@ const ru: LocaleDictionary = {
     "Оставьте пустым для использования собственного ограничения клиента",
   "settings.seedingProfileRatioLabel": "Коэффициент отдачи",
   "settings.seedingProfileRatioHelp":
-    "Прекратить сидирование при достижении этого коэффициента отдачи. Если поле пустое, используется собственное ограничение клиента загрузки.",
+    "Целевой рейтинг раздачи. При нуле эта цель достигнута сразу.",
   "settings.seedingProfileSeedTimeFormatHint":
     "Длительность, например 90m, 36h, 1d 12h или 2w. Число без единиц означает минуты.",
   "settings.seedingProfileSeedTimeLabel": "Время сидирования",
@@ -12654,12 +12654,11 @@ const ru: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Минимум сидов по умолчанию сохранён.",
   "settings.seedingProfileSeedTimeHelp":
-    "Прекратить сидирование, когда торрент раздаётся указанное время. Если поле пустое, используется собственное ограничение клиента загрузки.",
+    "Целевое время раздачи.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "В Transmission нет ограничения общего времени сидирования, поэтому там используется ограничение времени простоя.",
   "settings.seedingProfileBehaviorColumn": "Поведение",
   "settings.seedingProfileSeasonPackSummary": "Пакеты сезонов: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Игнорирует минимумы трекера",
   "settings.seedingProfileNoneAvailable":
     "Профилей пока нет — создайте профиль в разделе «Настройки → Профили сидирования»",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -12674,11 +12673,11 @@ const ru: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Время сидирования для пакетов сезонов",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Используется только в режиме переопределения. Пустое поле передаёт соответствующую цель под управление клиента загрузки.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Учитывать минимумы трекера",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Повышать итоговые цели до минимального коэффициента отдачи и времени сидирования, указанных релизом, чтобы приватные трекеры не фиксировали нарушение hit and run.",
+    "Эти цели применяются только к полным сезонам в режиме переопределения.",
+  "settings.seedingProfileRequireBothLabel":
+    "Требовать и рейтинг, и время раздачи",
+  "settings.seedingProfileRequireBothHelp":
+    "Иначе достаточно одной цели. Минимальные требования трекера действуют всегда.",
   "settings.seedingProfilePostImportTrackingLabel": "После импорта",
   "settings.seedingProfilePostImportTrackingHelp":
     "Продолжает ли PrimeScryer управлять торрентом после импорта файлов.",

@@ -2143,6 +2143,7 @@ fn weaver_seeding_snapshot(
         torrent_gone: false,
         seed_goal_ratio: None,
         seed_goal_seconds: None,
+        seed_requirements: Default::default(),
         never_remove: false,
     })
 }
@@ -2432,7 +2433,9 @@ fn weaver_client_request_id(
 /// out and inherits. Meeting the goals stops the torrent: Scryer's seeding
 /// gate, not Weaver, decides when it is removed.
 fn weaver_seeding_policy_input(request: &DownloadClientAddRequest) -> Option<Value> {
-    if request.seed_goal_ratio.is_none() && request.seed_goal_seconds.is_none() {
+    if request.seed_never_remove
+        || (request.seed_goal_ratio.is_none() && request.seed_goal_seconds.is_none())
+    {
         return None;
     }
     let season_pack = request.season_pack.unwrap_or(false);
@@ -6103,6 +6106,13 @@ mod tests {
         request.tracker_min_seed_ratio = tracker_ratio;
         request.tracker_min_seed_time_minutes = tracker_minutes;
         request
+    }
+
+    #[test]
+    fn weaver_does_not_send_stop_for_host_managed_seeding() {
+        let mut request = request_with_goals(Some(1.0), Some(60), None, Some(90));
+        request.seed_never_remove = true;
+        assert_eq!(super::weaver_seeding_policy_input(&request), None);
     }
 
     #[test]

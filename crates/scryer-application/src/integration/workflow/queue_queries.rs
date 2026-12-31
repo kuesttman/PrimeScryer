@@ -463,6 +463,14 @@ fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &Impo
     let error_code = error_message.as_ref().and(overlay.error_code);
     item.import_error_code = error_code;
     item.import_error_message = error_message.clone();
+    // A stored result can supply detail but must not overwrite the tracked
+    // refusal that keeps this unimported torrent visible after a restart.
+    if retained_import_refusal(item) {
+        if let Some(message) = error_message {
+            item.attention_reason = Some(message);
+        }
+        return;
+    }
     if let Some(error_message) = error_message {
         item.attention_reason = Some(error_message);
         item.attention_reason_code = overlay.reason_code.or_else(|| {
@@ -784,6 +792,7 @@ fn apply_seed_goals_to_queue_item(item: &mut DownloadQueueItem, goals: &crate::P
     let snapshot = item.seeding.get_or_insert_with(Default::default);
     snapshot.seed_goal_ratio = goals.seed_goal_ratio;
     snapshot.seed_goal_seconds = goals.seed_goal_seconds;
+    snapshot.seed_requirements = goals.seed_requirements;
     snapshot.never_remove = goals.never_remove;
 }
 async fn find_submission_for_queue_item_by_download_id(

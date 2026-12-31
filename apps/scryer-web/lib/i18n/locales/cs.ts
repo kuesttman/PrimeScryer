@@ -3103,7 +3103,7 @@ const cs: LocaleDictionary = {
     "Nechte prázdné pro použití vlastního limitu klienta",
   "settings.seedingProfileRatioLabel": "Poměr",
   "settings.seedingProfileRatioHelp":
-    "Zastavit seedování po dosažení tohoto poměru sdílení. Prázdné ponechává vlastní limit klienta pro stahování.",
+    "Cílový poměr sdílení. Nula splní tento cíl okamžitě.",
   "settings.seedingProfileNameRequired": "Zadejte název tohoto profilu.",
   "settings.seedingProfileRatioInvalid":
     "Zadejte číslo nula nebo větší, nebo pole nechte prázdné.",
@@ -3133,12 +3133,11 @@ const cs: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Výchozí minimální počet seederů uložen.",
   "settings.seedingProfileSeedTimeHelp":
-    "Zastavit seedování po dosažení této doby seedování torrentu. Prázdné ponechává vlastní limit klienta pro stahování.",
+    "Cílová doba seedování.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission nemá celkový limit doby seedování, takže se zde namapuje na jeho limit nečinnosti.",
   "settings.seedingProfileBehaviorColumn": "Chování",
   "settings.seedingProfileSeasonPackSummary": "Balíčky řad: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignoruje minima trackeru",
   "settings.seedingProfileNoneAvailable":
     "Zatím žádné profily — vytvořte jeden v Nastavení → Profily seedování",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -3152,11 +3151,11 @@ const cs: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Čas seedování pro balíček řady",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Použito pouze v režimu přepsání. Prázdné pole ponechává tento cíl na klientovi pro stahování.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respektovat minima trackeru",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Zvýší výsledné cíle na minimální poměr a čas seedování, které vydání deklaruje, aby soukromé trackery nezaznamenaly hit and run.",
+    "Tyto cíle platí jen pro balíčky řad v režimu přepsání.",
+  "settings.seedingProfileRequireBothLabel":
+    "Vyžadovat poměr i dobu seedování",
+  "settings.seedingProfileRequireBothHelp":
+    "Jinak stačí splnit jeden cíl. Minima trackeru platí vždy.",
   "settings.seedingProfilePostImportTrackingLabel": "Po importu",
   "settings.seedingProfilePostImportTrackingHelp":
     "Zda PrimeScryer po naimportování souborů dál spravuje torrent.",

@@ -6353,7 +6353,7 @@ const el: LocaleDictionary = {
     "Αφήστε κενό για χρήση του ορίου του προγράμματος",
   "settings.seedingProfileRatioLabel": "Αναλογία",
   "settings.seedingProfileRatioHelp":
-    "Διακοπή του seeding μόλις επιτευχθεί αυτή η αναλογία διαμοιρασμού. Εισαγάγετε 0.00 για καμία υποχρέωση seeding· τα ελάχιστα όρια tracker που τηρούνται μπορεί να την αυξήσουν. Με κενό ισχύει το όριο του προγράμματος λήψης.",
+    "Επιθυμητή αναλογία. Με μηδέν ο στόχος επιτυγχάνεται αμέσως.",
   "settings.seedingProfileNameRequired": "Εισαγάγετε όνομα για αυτό το προφίλ.",
   "settings.seedingProfileRatioInvalid":
     "Εισαγάγετε αριθμό μηδέν ή μεγαλύτερο ή αφήστε κενό.",
@@ -6383,12 +6383,11 @@ const el: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorSaved":
     "Οι προεπιλεγμένοι ελάχιστοι seeder αποθηκεύτηκαν.",
   "settings.seedingProfileSeedTimeHelp":
-    "Διακοπή του seeding μόλις το torrent έχει κάνει seeding για τόσο χρόνο. Με κενό ισχύει το όριο του προγράμματος λήψης.",
+    "Επιθυμητή διάρκεια διαμοιρασμού.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Το Transmission δεν έχει όριο συνολικού χρόνου seeding, οπότε εκεί αυτό αντιστοιχεί στο όριο αδράνειας.",
   "settings.seedingProfileBehaviorColumn": "Συμπεριφορά",
   "settings.seedingProfileSeasonPackSummary": "Πακέτα σεζόν: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Αγνοεί τα ελάχιστα όρια tracker",
   "settings.seedingProfileNoneAvailable":
     "Δεν υπάρχουν ακόμα προφίλ — δημιουργήστε ένα στις Ρυθμίσεις → Προφίλ seeding",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6402,11 +6401,11 @@ const el: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Χρόνος seeding πακέτων σεζόν",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Χρησιμοποιείται μόνο σε λειτουργία παράκαμψης. Αναλογία 0.00 σημαίνει καμία υποχρέωση seeding· τα ελάχιστα όρια tracker που τηρούνται μπορεί να την αυξήσουν. Ένα κενό πεδίο αφήνει αυτόν τον στόχο στο πρόγραμμα λήψης.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Τήρηση ελάχιστων ορίων tracker",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Αύξηση των στόχων στην ελάχιστη αναλογία και στον ελάχιστο χρόνο seeding που δηλώνει μια κυκλοφορία, ώστε οι ιδιωτικοί tracker να μην καταγράφουν hit and run.",
+    "Οι στόχοι αυτοί ισχύουν μόνο για πακέτα σεζόν σε λειτουργία παράκαμψης.",
+  "settings.seedingProfileRequireBothLabel":
+    "Να απαιτούνται αναλογία και χρόνος διαμοιρασμού",
+  "settings.seedingProfileRequireBothHelp":
+    "Διαφορετικά αρκεί ένας στόχος. Τα ελάχιστα όρια του tracker ισχύουν πάντα.",
   "settings.seedingProfilePostImportTrackingLabel": "Μετά την εισαγωγή",
   "settings.seedingProfilePostImportTrackingHelp":
     "Αν το PrimeScryer συνεχίζει να διαχειρίζεται το torrent αφού εισαχθούν τα αρχεία.",

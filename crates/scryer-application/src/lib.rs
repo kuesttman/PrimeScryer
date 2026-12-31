@@ -452,8 +452,8 @@ use tokio::sync::{Mutex, OnceCell, RwLock, Semaphore, broadcast};
 pub type AppResult<T> = Result<T, AppError>;
 
 pub use scryer_domain::{
-    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
-    TitleProfileSlotOverride, effective_profile_slots,
+    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement, SeedGoalMetAction,
+    SeedRequirements, TitleProfileSlotOverride, effective_profile_slots,
 };
 
 use crate::quality_profile::resolve_profile_id_for_title;

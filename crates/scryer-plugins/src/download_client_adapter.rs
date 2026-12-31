@@ -546,6 +546,7 @@ fn seeding_snapshot_for_item(item: &PluginDownloadItem) -> Option<DownloadSeedin
         // from the resolution that was frozen on the submission row at grab.
         seed_goal_ratio: None,
         seed_goal_seconds: None,
+        seed_requirements: Default::default(),
         never_remove: false,
     };
     (!snapshot.is_empty()).then_some(snapshot)
@@ -1011,6 +1012,11 @@ fn build_plugin_add_request(
     source_kind: DownloadSourceKind,
     resolved: ResolvedTorrentSource,
 ) -> PluginDownloadClientAddRequest {
+    let (seed_goal_ratio, seed_goal_seconds) = if request.seed_never_remove {
+        (None, None)
+    } else {
+        (request.seed_goal_ratio, request.seed_goal_seconds)
+    };
     let (info_hash_v1, info_hash_v2) = normalize_info_hash_pair(&PluginDownloadRelease {
         info_hash_hint: request.info_hash_hint.clone(),
         info_hash_v1: request.info_hash_hint.clone(),
@@ -1071,8 +1077,8 @@ fn build_plugin_add_request(
             info_hash_hint: request.info_hash_hint.clone(),
             info_hash_v1,
             info_hash_v2,
-            seed_goal_ratio: request.seed_goal_ratio,
-            seed_goal_seconds: request.seed_goal_seconds,
+            seed_goal_ratio,
+            seed_goal_seconds,
         },
         title: PluginDownloadTitle {
             title_id: Some(request.title.id.clone()),
@@ -1105,8 +1111,9 @@ fn build_plugin_add_request(
         )
         .then_some(PluginTorrentOptions {
             source_preference,
-            seed_goal_ratio: request.seed_goal_ratio,
-            seed_goal_seconds: request.seed_goal_seconds,
+            seed_goal_ratio,
+            seed_goal_seconds,
+            seed_unlimited: request.seed_never_remove.then_some(true),
             initial_state: None,
             queue_placement: queue_placement(request.queue_priority.as_deref()),
             priority_hint: request.queue_priority.clone(),
@@ -2312,6 +2319,27 @@ mod tests {
             grab.info_hash.as_deref(),
             Some("abcdef0123456789abcdef0123456789abcdef01")
         );
+    }
+
+    #[test]
+    fn unlimited_seeding_omits_both_copies_of_the_client_limits() {
+        let mut request = sample_request();
+        request.seed_never_remove = true;
+        let add = build_plugin_add_request(
+            &request,
+            DownloadSourceKind::TorrentFile,
+            Default::default(),
+        );
+        assert_eq!(
+            (add.release.seed_goal_ratio, add.release.seed_goal_seconds),
+            (None, None)
+        );
+        let torrent = add.torrent.unwrap();
+        assert_eq!(
+            (torrent.seed_goal_ratio, torrent.seed_goal_seconds),
+            (None, None)
+        );
+        assert_eq!(torrent.seed_unlimited, Some(true));
     }
 
     #[test]

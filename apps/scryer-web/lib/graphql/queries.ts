@@ -3859,6 +3859,7 @@ export const SEEDING_PROFILE_FIELDS = `
     seasonPackRatio
     seasonPackSeedTimeMinutes
     honorTrackerMinimums
+    requireBothGoals
     goalMetAction
     neverRemove
     minimumSeeders

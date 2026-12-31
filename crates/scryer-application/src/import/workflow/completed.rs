@@ -824,9 +824,6 @@ async fn terminal_failure_origin_for_tracked(
     if state == TrackedDownloadState::Failed && tracked.manual_failure_cleanup {
         return TerminalFailureOrigin::ManualBlocklist;
     }
-    if tracked.burned_by_import_gate {
-        return TerminalFailureOrigin::ImportGate;
-    }
     if state != TrackedDownloadState::Failed {
         return TerminalFailureOrigin::ClientFailure;
     }
@@ -918,10 +915,7 @@ async fn reconcile_unclaimed_terminal_cleanup(
     let (library_id, resolved_facet) =
         cleanup_routing_scope_for_title_id_cached(app, tracked.title_id.as_deref(), cache).await;
     let facet = resolved_facet.or_else(|| facet_from_tracked_label(tracked.facet.as_deref()));
-    let precomputed_should_remove = if rejected_torrent_goes_to_seeding_gate(app, tracked, state) {
-        // The seeding gate decides, not "Remove failed".
-        Some(true)
-    } else if state == TrackedDownloadState::Failed
+    let precomputed_should_remove = if state == TrackedDownloadState::Failed
         && !tracked.burned_by_import_gate
         && !tracked.manual_failure_cleanup
     {
@@ -1089,8 +1083,8 @@ async fn run_claimed_download_cleanup_with_completion(
         );
         let import_rejected = failure_reason.as_deref()
             == Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON);
-        // A torrent whose import was refused goes to the seeding gate whatever
-        // "Remove failed" says, the same as on the live path.
+        // Settle refused torrents before observation, including a restart
+        // with an absent entry and an old payload cleanup checkpoint.
         let rejected_torrent = import_rejected
             && crate::seeding_gate::download_job_is_torrent(
                 app,
@@ -1099,9 +1093,9 @@ async fn run_claimed_download_cleanup_with_completion(
             );
         // An ignored download keeps its client entry and its data: ignoring
         // only stops Scryer tracking it, so its cleanup settles as retained.
-        let remove = if state == TrackedDownloadState::Ignored {
+        let remove = if state == TrackedDownloadState::Ignored || rejected_torrent {
             false
-        } else if manual_cleanup || rejected_torrent {
+        } else if manual_cleanup {
             true
         } else {
             let facet = facet.as_ref().ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::CLEANUP_ATTRIBUTION_MISSING, CLEANUP_UNATTRIBUTED))?;
@@ -1153,6 +1147,8 @@ async fn run_claimed_download_cleanup_with_completion(
                 // flight (the plan and inventory are checkpointed): finish the
                 // verified deletion from that checkpoint, then settle.
                 let host_payload_in_flight = !payload_removed
+                    && (state.counts_as_imported() || manual_cleanup
+                        || !crate::seeding_gate::client_type_is_torrent(app, &record.client_type))
                     && checkpoint.as_ref().is_some_and(|checkpoint| checkpoint.get("completed").is_some());
                 let payload_removed = if host_payload_in_flight {
                     match remove_host_payload(
