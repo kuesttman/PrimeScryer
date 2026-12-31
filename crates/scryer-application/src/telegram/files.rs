@@ -434,6 +434,14 @@ mod tests {
     fn edition_tags_must_be_outside_the_title() {
         use super::super::Edition::*;
         for (name, edition) in [
+            ("[Grupo] Anime S2 - 05 [Uncensored][1080p].mkv", Uncut),
+            ("[Grupo] Anime S2 - 05 [Sem Censura][1080p].mkv", Uncut),
+            ("Anime S2 - 05 Uncensored 1080p.mkv", Uncut),
+            ("Orbit (Extended) 1080p.mkv", Extended),
+            ("Orbit (Sem Censura) 1080p.mkv", Uncut),
+            ("Orbit [Versão Estendida] 1080p.mkv", Extended),
+            ("Uncut Gems 2019 1080p", Standard),
+            ("Movie (Uncut Gems) 1080p", Standard),
             ("Uncut.Gems.2019.mkv", Standard),
             ("Uncensored.2019.mkv", Standard),
             ("Extended.Story.S01E01.mkv", Standard),

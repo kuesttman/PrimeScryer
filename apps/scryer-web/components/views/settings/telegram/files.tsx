@@ -35,7 +35,7 @@ import {
 } from "@/lib/hooks/use-telegram";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import {
-  fileSearch,
+  pagedSearchTerm,
   restoreTelegramFocus,
   type ChannelOption,
   type FileCounts,
@@ -103,11 +103,11 @@ const situations = {
 >;
 const choices = Object.keys(situations) as Situation[];
 
-function usePagedSearch() {
+function usePagedSearch(scope: "channels" | "files") {
   const [value, setValue] = useState("");
   const [search, setSearch] = useState<string>();
   const [offset, setOffset] = useState(0);
-  const term = fileSearch(value);
+  const term = pagedSearchTerm(value, scope);
   useEffect(() => {
     if (term === search) return;
     const timer = setTimeout(() => {
@@ -191,7 +191,8 @@ function ChannelPicker({
 }) {
   const t = useTranslate();
   const [open, setOpen] = useState(false);
-  const { value, setValue, search, offset, setOffset } = usePagedSearch();
+  const { value, setValue, search, offset, setOffset } =
+    usePagedSearch("channels");
   const options = useChannelOptions(client, visible && open, search, offset);
   const select = (channel?: ChannelOption) => {
     onSelect(channel);
@@ -333,7 +334,8 @@ export function TelegramFiles({ client, visible, format }: Props) {
   const [channel, setChannel] = useState<ChannelOption>();
   const [situation, setSituation] = useState<Situation>();
   const [kind, setKind] = useState<string>();
-  const { value, setValue, search, offset, setOffset } = usePagedSearch();
+  const { value, setValue, search, offset, setOffset } =
+    usePagedSearch("files");
   const list = useRef<HTMLUListElement>(null);
   const activeKind = isVisible(kind) ? kind : undefined;
   const { counts, rows } = useTelegramFiles(

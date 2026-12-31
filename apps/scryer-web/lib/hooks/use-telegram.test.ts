@@ -343,6 +343,13 @@ test("the files tab follows catalog access independently of system settings", ()
   }
 });
 
+test("Telegram channel selection accepts a single character while file search requires two", () => {
+  assert.equal(telegram.pagedSearchTerm("  é ", "channels"), "é");
+  assert.equal(telegram.pagedSearchTerm("  ", "channels"), undefined);
+  assert.equal(telegram.pagedSearchTerm("  é ", "files"), undefined);
+  assert.equal(telegram.pagedSearchTerm("  él ", "files"), "él");
+});
+
 test("Telegram files refresh on visibility and scope counts independently of page and situation", async () => {
   const { load, reset } = fixture();
   const hooks = load<typeof import("./use-telegram.ts")>("./use-telegram.ts");
@@ -373,7 +380,7 @@ test("Telegram files refresh on visibility and scope counts independently of pag
       {
         channelId: "9",
         kind: "SERIES",
-        search: telegram.fileSearch(search),
+        search: telegram.pagedSearchTerm(search, "files"),
         situation,
       },
       offset,

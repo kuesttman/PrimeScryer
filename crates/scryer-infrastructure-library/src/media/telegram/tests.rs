@@ -1005,6 +1005,7 @@ async fn comparison_changes(h: &Harness, app: &TelegramService, cursor: &mut Com
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].matched_title.as_deref(), Some("Rivers do Céu"));
     assert_search(app, "ceu 720", &[11]).await;
+    assert_search(app, "RÍv cé", &[11]).await;
     assert_eq!(
         app.channel_stats(&[1], false, true).await.unwrap()[&1].missing,
         1

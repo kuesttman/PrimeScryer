@@ -51,6 +51,7 @@ impl Edition {
             Regex::new(
                 r"(?ix)(?:^|[^\pL\pN])(?:
                 (?:18|19|20)[0-9]{2}
+                | s[0-9]+\s*-\s*[0-9]+
                 | (?:s[0-9]{1,3}[\s._-]*)?e(?:p)?[0-9]{1,5}(?:e[0-9]{1,5})*
                 | [0-9]{1,3}x[0-9]{1,5} | [0-9]{3}-[0-9]{3}
                 | [0-9]{3,4}x[0-9]{3,4} | (?:360|480|576|720|1080|1440|2160|4320)[pi] | [48]k
@@ -62,25 +63,34 @@ impl Edition {
         });
         static LABEL: LazyLock<Regex> =
             LazyLock::new(|| Regex::new(r"\[[^\[\]]*\]|\([^()]*\)").unwrap());
-        if let Some(tag) = edition.and_then(Self::tag) {
+        if let Some(tag) = edition.and_then(|text| Self::tag(text, false)) {
             return tag;
         }
         let filename = filename.rsplit(['/', '\\']).next().unwrap_or_default();
-        if let Some(marker) = MARKER.find(filename) {
-            return Self::tag(&filename[marker.end()..]).unwrap_or_default();
+        let marker = MARKER.find(filename);
+        if let Some(tag) = marker.and_then(|m| Self::tag(&filename[m.end()..], false)) {
+            return tag;
         }
+        // A word in the title may also be an edition (e.g. Uncut Gems).
         LABEL
             .find_iter(filename)
-            .find_map(|label| Self::tag(label.as_str()))
+            .take_while(|label| marker.is_none_or(|m| label.start() < m.start()))
+            .find_map(|label| Self::tag(label.as_str(), true))
             .unwrap_or_default()
     }
 
-    fn tag(text: &str) -> Option<Self> {
+    fn tag(text: &str, whole_label: bool) -> Option<Self> {
         use crate::overlays::edition_token;
         use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
         let folded: String = text.nfd().filter(|&ch| !is_combining_mark(ch)).collect();
         let token = format!("_{}_", edition_token(&folded));
-        let has = |tags: &[&str]| tags.iter().any(|&tag| token.contains(tag));
+        let has = |tags: &[&str]| {
+            if whole_label {
+                tags.contains(&token.as_str())
+            } else {
+                tags.iter().any(|&tag| token.contains(tag))
+            }
+        };
         if has(&[
             "_uncut_",
             "_uncensored_",
@@ -90,7 +100,15 @@ impl Edition {
             "_sem_censuras_",
         ]) {
             Some(Self::Uncut)
-        } else if has(&["_extended_", "_estendida_", "_estendido_", "_extendida_"]) {
+        } else if has(&[
+            "_extended_",
+            "_estendida_",
+            "_estendido_",
+            "_extendida_",
+            "_versao_estendida_",
+            "_versao_estendido_",
+            "_versao_extendida_",
+        ]) {
             Some(Self::Extended)
         } else if has(&[
             "_directors_cut_",

@@ -313,8 +313,9 @@ export type FileCounts = Record<
   number
 >;
 export type Situation = Uppercase<keyof FileCounts>;
-export function fileSearch(value: string) {
+export function pagedSearchTerm(value: string, scope: "channels" | "files") {
   const term = value.trim();
+  if (scope === "channels") return term || undefined;
   return Array.from(term).length >= 2 ? term : undefined;
 }
 
