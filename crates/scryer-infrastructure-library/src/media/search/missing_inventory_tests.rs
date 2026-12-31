@@ -534,6 +534,25 @@ async fn missing_inventory_postgres_query_plans() {
     ps_migrations::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
         .await
         .unwrap();
+    // A background vacuum would mark pages all-visible and change the plans
+    // under the assertions, depending on how long the fixture takes to load.
+    for table in [
+        "titles",
+        "collections",
+        "episodes",
+        "media_files",
+        "file_episode_map",
+        "ps_missing_priorities",
+        "ps_missing_movie_file_reviews",
+        "ps_file_tag_assignments",
+    ] {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
+            "ALTER TABLE {table} SET (autovacuum_enabled = false)"
+        )))
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
     sqlx::raw_sql(CATALOG).execute(&pool).await.unwrap();
     sqlx::raw_sql(ONE_PRIORITY).execute(&pool).await.unwrap();
     let datastore = StoreDatastore::Postgres { pool: pool.clone() };
