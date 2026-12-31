@@ -1,4 +1,5 @@
 //! The only adapter that knows Telegram peer handles and continuation tokens.
+mod comparison;
 mod history;
 mod store;
 #[cfg(test)]

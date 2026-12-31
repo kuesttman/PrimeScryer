@@ -940,6 +940,65 @@ async fn changes(h: &Harness) -> Option<i64> {
     }
 }
 
+async fn comparison_changes(h: &Harness, app: &TelegramService, cursor: &mut ComparisonCursor) {
+    use crate::media::catalog_local_facts::tests::{add_file, add_title};
+    use crate::queries::sql_runtime::SqlArg;
+    use scryer_domain::MediaFacet;
+    let event = |kind: &'static str| {
+        h.exec(
+            "INSERT INTO domain_events (event_id, occurred_at, title_id, schema_version,
+             stream_kind, stream_id, event_type, payload_json)
+         VALUES ({}, '2026-01-01T00:00:00Z', 'river', 1, 'title', 'river', {}, {})",
+            vec![
+                SqlArg::Text(kind.into()),
+                SqlArg::Text(kind.into()),
+                SqlArg::OptBytes(Some(vec![])),
+            ],
+        )
+    };
+    add_title(
+        &h.datastore,
+        "river",
+        "Rivers",
+        MediaFacet::Movie,
+        Some(2024),
+    )
+    .await;
+    event("title_added").await;
+    assert!(app.compare_page(cursor, &[]).await.unwrap());
+    let found = app
+        .files(
+            None,
+            FileFilter {
+                include_matched_title: true,
+                situation: Some("MISSING".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].matched_title.as_deref(), Some("Rivers"));
+    assert_eq!(
+        app.channel_stats(&[1], false, true).await.unwrap()[&1].missing,
+        1
+    );
+    add_file(&h.datastore, "ordinary", "river", Some(1920), Some(1080)).await;
+    event("media_file_imported").await;
+    let mut restart = ComparisonCursor::default();
+    assert!(app.compare_page(&mut restart, &[]).await.unwrap());
+    assert_eq!(app.file_counts(1).await.unwrap().owned, 1);
+    assert!(!app.compare_page(&mut restart, &[]).await.unwrap());
+    assert!(
+        app.compare_page(&mut restart, &[MediaFacet::Movie])
+            .await
+            .unwrap()
+    );
+    assert_eq!(app.file_counts(1).await.unwrap().unknown, 2);
+    assert!(app.compare_page(&mut restart, &[]).await.unwrap());
+    assert_eq!(app.file_counts(1).await.unwrap().owned, 1);
+}
+
 async fn history_scenario(h: &Harness) {
     use HistoryRequest::{Revisit, Window};
     let script = Arc::new(Script::default());
@@ -1017,6 +1076,53 @@ async fn history_scenario(h: &Harness) {
         (12, 2, COMPLETE)
     );
     assert!(rows[0].parsed.is_none());
+    assert_eq!(rows[0].total_size, 2468);
+    let mut comparison_cursor = ComparisonCursor::default();
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let before = changes(h).await;
+    assert!(!app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    assert_eq!(changes(h).await, before);
+    let found = app
+        .files(
+            None,
+            FileFilter {
+                kind: Some("MOVIE".into()),
+                search: Some("RivErs".into()),
+                situation: Some("UNKNOWN".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].channel_id, 1);
+    assert_eq!(found[0].reason, comparison_reason::NOT_IN_CATALOG);
+    assert!(
+        app.files(
+            None,
+            FileFilter {
+                search: Some("%_".into()),
+                ..Default::default()
+            }
+        )
+        .await
+        .unwrap()
+        .is_empty()
+    );
+    let stats = app.channel_stats(&[1], true, true).await.unwrap();
+    assert_eq!(stats[&1].progress.files_read, 3);
+    assert_eq!(stats[&1].missing, 0);
+    comparison_changes(h, &app, &mut comparison_cursor).await;
+    // Simulate the projection before 0034 and exercise the local backfill.
+    h.exec(
+        "UPDATE ps_telegram_files SET search_text = NULL, parsed = 'null' WHERE channel_id = 1",
+        vec![],
+    )
+    .await;
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    assert_eq!(app.file_counts(1).await.unwrap().owned, 1);
+    assert_eq!(app.history_progress(1).await.unwrap().files_read, 3);
     let app = build();
     assert_eq!(
         app.request_history(1)
@@ -1104,6 +1210,7 @@ async fn history_scenario(h: &Harness) {
                 limit: Some(1),
                 offset: Some(1),
                 include_parsed: true,
+                ..Default::default()
             },
         )
         .await
@@ -1111,6 +1218,13 @@ async fn history_scenario(h: &Harness) {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].media.id, 11);
     assert_eq!(rows[0].parsed.as_ref().unwrap().year, Some(2025));
+    assert!(rows[0].matched_title_id.is_none());
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let counts = app.file_counts(1).await.unwrap();
+    assert_eq!(
+        (counts.incomplete, counts.deleted, counts.missing),
+        (1, 1, 0)
+    );
     assert!(
         app.files(
             1,
@@ -1223,7 +1337,7 @@ async fn history_scenario(h: &Harness) {
         .history
         .lock()
         .unwrap()
-        .extend([blocked(), blocked()]);
+        .extend([blocked(), blocked(), blocked()]);
     let shutdown = CancellationToken::new();
     let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
     script.history_entered.notified().await;
@@ -1233,6 +1347,13 @@ async fn history_scenario(h: &Harness) {
         .wait_for(|p| !p.running && p.error.is_none())
         .await
         .unwrap();
+    script.history_entered.notified().await;
+
+    assert!(app.history_progress(1).await.unwrap().reading);
+    // A refused preemption must put the automatic reader back to work
+    // without advancing the fake clock.
+    assert!(app.request_history(2).await.is_err());
+    script.history_cancelled.notified().await;
     script.history_entered.notified().await;
 
     // A manual read also has priority. A second user request remains busy.
@@ -1285,6 +1406,9 @@ async fn history_scenario(h: &Harness) {
     let shutdown = CancellationToken::new();
     let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
     script.history_entered.notified().await;
+    let stats = app.channel_stats(&[1, 2], true, false).await.unwrap();
+    assert!(stats[&1].progress.reading);
+    assert!(!stats[&2].progress.reading);
     app.enable(1, false).await.unwrap();
     script.history_cancelled.notified().await;
     script.history_entered.notified().await;

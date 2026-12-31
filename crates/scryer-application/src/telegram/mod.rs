@@ -6,6 +6,9 @@ pub mod suggest;
 #[cfg(test)]
 mod tests;
 
+mod comparison;
+pub mod comparison_reason;
+pub use comparison::*;
 mod discovery;
 mod files;
 mod history;

@@ -7,7 +7,7 @@ use scryer_application::{
     AppResult,
     telegram::{refusal::*, *},
 };
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 const TRACKED: &str = " FROM ps_telegram_channels c
     LEFT JOIN ps_telegram_history h ON h.account_id = c.account_id AND h.channel_id = c.id";
@@ -84,37 +84,67 @@ impl HistoryRepository for Store {
         let row = SqlRuntime::fetch_optional(self.0.read_exec(), &sql, &[I64(channel)])
             .await?
             .ok_or_else(|| refused(INVALID_REQUEST))?;
-        let stop_reason = if row.i64("present")? == 0 {
-            Some(CHANNEL_ABSENT.into())
-        } else if row.i64("enabled")? == 0 {
-            Some(CHANNEL_DISABLED.into())
-        } else {
-            row.opt_text("stop_reason")?
-        };
-        Ok(HistoryProgress {
-            cursor: cursor(&row)?,
-            files_read: row.opt_i64("files_read")?.unwrap_or_default(),
-            last_read_at: row.opt_timestamp("last_read_at")?,
-            stop_reason,
-        })
+        progress(&row)
     }
 
-    async fn files(&self, channel: i64, filter: FileFilter) -> AppResult<Vec<FileItem>> {
-        let parsed = if filter.include_parsed {
-            ", parsed"
-        } else {
-            ""
-        };
-        let mut sql = format!(
-            "SELECT media, parts, status{parsed} FROM ps_telegram_files
-            WHERE {OWNER} AND channel_id = {{}} AND status <> 'PART'"
-        );
-        let mut args = vec![I64(channel)];
-        if let Some(status) = filter.status {
-            sql.push_str(" AND status = {}");
-            args.push(Text(status));
+    async fn channel_stats(
+        &self,
+        ids: &[i64],
+        history: bool,
+        missing: bool,
+    ) -> AppResult<HashMap<i64, ChannelStats>> {
+        let mut stats = HashMap::<i64, ChannelStats>::new();
+        if ids.is_empty() {
+            return Ok(stats);
         }
-        sql.push_str(" ORDER BY message_id DESC LIMIT {} OFFSET {}");
+        let args: Vec<_> = ids.iter().copied().map(I64).collect();
+        let list = slots(ids.len());
+        if history {
+            let sql = format!(
+                "SELECT c.id, c.enabled, c.present, h.files_read, h.last_read_at, {CURSOR}{TRACKED}
+                WHERE c.{OWNER} AND c.id IN ({list})"
+            );
+            for row in SqlRuntime::fetch_all(self.0.read_exec(), &sql, &args).await? {
+                stats.entry(row.i64("id")?).or_default().progress = progress(&row)?;
+            }
+        }
+        if missing {
+            let sql = format!("SELECT channel_id, COUNT(*) AS n FROM ps_telegram_files
+                WHERE {OWNER} AND channel_id IN ({list}) AND status <> 'PART' AND situation = 'MISSING' GROUP BY channel_id");
+            for row in SqlRuntime::fetch_all(self.0.read_exec(), &sql, &args).await? {
+                stats.entry(row.i64("channel_id")?).or_default().missing = row.i64("n")?;
+            }
+        }
+        Ok(stats)
+    }
+
+    async fn compare_page(
+        &self,
+        cursor: &mut ComparisonCursor,
+        disabled: &[scryer_domain::MediaFacet],
+    ) -> AppResult<bool> {
+        super::comparison::compare_page(&self.0, cursor, disabled).await
+    }
+
+    async fn files(&self, channel: Option<i64>, filter: FileFilter) -> AppResult<Vec<FileItem>> {
+        let mut sql = String::from(
+            "SELECT f.media, f.parts, f.status, f.channel_id, f.situation, f.file_kind,
+            f.total_size, f.match_reason, f.matched_title_id",
+        );
+        if filter.include_parsed {
+            sql.push_str(", f.parsed, f.part_number, f.part_total");
+        }
+        if filter.include_channel_name {
+            sql.push_str(", c.name AS channel_name");
+        }
+        if filter.include_matched_title {
+            sql.push_str(", t.name AS matched_title");
+        }
+        if filter.include_episodes {
+            sql.push_str(", f.episode_ids");
+        }
+        let mut args = file_scope(&mut sql, channel, &filter);
+        sql.push_str(" ORDER BY f.message_id DESC, f.channel_id LIMIT {} OFFSET {}");
         args.extend([
             I64(filter.limit.unwrap_or(50).clamp(1, 200).into()),
             I64(filter.offset.unwrap_or_default().into()),
@@ -123,38 +153,68 @@ impl HistoryRepository for Store {
             .await?
             .iter()
             .map(|row| {
+                let media: MessageFile =
+                    serde_json::from_str(&row.text("media")?).map_err(|_| refused(STORE))?;
+                let parts = row.i64("parts")?;
+                let status = row.text("status")?;
+                let parsed = if filter.include_parsed {
+                    Some(release(row, &status, parts)?)
+                } else {
+                    None
+                };
                 Ok(FileItem {
-                    media: serde_json::from_str(&row.text("media")?).map_err(|_| refused(STORE))?,
-                    parsed: if filter.include_parsed {
-                        Some(
-                            serde_json::from_str(&row.text("parsed")?)
-                                .map_err(|_| refused(STORE))?,
-                        )
+                    total_size: row.opt_i64("total_size")?.unwrap_or(media.size),
+                    media,
+                    parts,
+                    status,
+                    parsed,
+                    channel_id: row.i64("channel_id")?,
+                    channel_name: if filter.include_channel_name {
+                        row.text("channel_name")?
+                    } else {
+                        String::new()
+                    },
+                    kind: row.text("file_kind")?,
+                    situation: row.text("situation")?,
+                    reason: row.text("match_reason")?,
+                    matched_title_id: row.opt_text("matched_title_id")?,
+                    matched_title: if filter.include_matched_title {
+                        row.opt_text("matched_title")?
                     } else {
                         None
                     },
-                    parts: row.i64("parts")?,
-                    status: row.text("status")?,
+                    episode_ids: if filter.include_episodes
+                        && let Some(ids) = row.opt_text("episode_ids")?
+                    {
+                        serde_json::from_str(&ids).map_err(|_| refused(STORE))?
+                    } else {
+                        Vec::new()
+                    },
                 })
             })
             .collect()
     }
 
-    async fn file_counts(&self, channel: i64) -> AppResult<FileCounts> {
-        let sql = format!(
-            "SELECT status, COUNT(*) AS n FROM ps_telegram_files
-            WHERE {OWNER} AND channel_id = {{}} AND status <> 'PART' GROUP BY status"
-        );
+    async fn file_counts(&self, channel: Option<i64>, filter: FileFilter) -> AppResult<FileCounts> {
+        let mut sql = String::from("SELECT f.situation, COUNT(*) AS n");
+        let args = file_scope(&mut sql, channel, &filter);
+        sql.push_str(" GROUP BY f.situation");
         let mut counts = FileCounts::default();
-        for row in SqlRuntime::fetch_all(self.0.read_exec(), &sql, &[I64(channel)]).await? {
+        for row in SqlRuntime::fetch_all(self.0.read_exec(), &sql, &args).await? {
             let n = row.i64("n")?;
-            match row.text("status")?.as_str() {
-                COMPLETE => counts.complete = n,
+            match row.text("situation")?.as_str() {
+                "MISSING" => counts.missing = n,
+                "BETTER" => counts.better = n,
+                "OWNED" => counts.owned = n,
+                "UNKNOWN" => counts.unknown = n,
+                "AMBIGUOUS" => counts.ambiguous = n,
                 INCOMPLETE => counts.incomplete = n,
                 DELETED => counts.deleted = n,
                 _ => return Err(refused(STORE)),
             }
         }
+        counts.complete =
+            counts.missing + counts.better + counts.owned + counts.unknown + counts.ambiguous;
         Ok(counts)
     }
 
@@ -235,6 +295,7 @@ impl HistoryRepository for Store {
                 I64(owner),
                 I64(channel),
                 I64(file.media.id.into()),
+                Text(format!("{}\n{}", file.media.name, file.parsed.title).to_lowercase()),
                 Text(serde_json::to_string(&file.media).map_err(|_| refused(STORE))?),
                 Text(serde_json::to_string(&file.parsed).map_err(|_| refused(STORE))?),
                 OptText(key),
@@ -268,13 +329,17 @@ impl HistoryRepository for Store {
                     }
                 }
                 SqlRuntime::execute_batch_insert(tx, "INSERT INTO ps_telegram_files
-                    (account_id, channel_id, message_id, media, parsed, part_key, part_number, part_total, parts, status)",
-                    10, rows, "ON CONFLICT(account_id, channel_id, message_id) DO UPDATE SET
+                    (account_id, channel_id, message_id, search_text, media, parsed, part_key, part_number, part_total, parts, status)",
+                    11, rows, "ON CONFLICT(account_id, channel_id, message_id) DO UPDATE SET
                     media = excluded.media, parsed = excluded.parsed, part_key = excluded.part_key,
                     part_number = excluded.part_number, part_total = excluded.part_total,
-                    parts = excluded.parts, status = excluded.status").await?;
+                    parts = excluded.parts, status = excluded.status, search_text = excluded.search_text,
+                    revision = ps_telegram_files.revision + 1, checked_sequence = NULL, total_size = NULL,
+                    matched_title_id = NULL, episode_ids = NULL, situation = 'UNKNOWN', file_kind = 'UNKNOWN', match_reason = 'TELEGRAM_PENDING'").await?;
                 if !deleted.is_empty() {
-                    let sql = format!("UPDATE ps_telegram_files SET status = 'DELETED', parts = 1
+                    let sql = format!("UPDATE ps_telegram_files SET status = 'DELETED', parts = 1,
+                        situation = 'DELETED', match_reason = 'TELEGRAM_DELETED', matched_title_id = NULL, episode_ids = NULL,
+                        total_size = NULL, revision = revision + 1, checked_sequence = NULL
                         WHERE account_id = {{}} AND channel_id = {{}} AND message_id IN ({})", slots(deleted.len()));
                     let mut args = vec![I64(owner), I64(channel)];
                     args.extend(deleted.into_iter().map(|id| I64(id.into())));
@@ -303,7 +368,7 @@ fn slots(n: usize) -> String {
 
 // One result per affected key (including the old key of an edited message).
 // Never load all the messages of a channel to rebuild a group.
-async fn regroup(
+pub(super) async fn regroup(
     tx: &mut SqlTx<'_>,
     owner: i64,
     channel: i64,
@@ -318,16 +383,35 @@ async fn regroup(
     );
     let mut args = vec![I64(owner), I64(channel)];
     args.extend(keys.into_iter().map(Text));
-    tx.execute(&format!("UPDATE ps_telegram_files SET status = 'PART' WHERE {scope} AND status IN ('COMPLETE', 'INCOMPLETE')"), &args).await?;
+    tx.execute(&format!("UPDATE ps_telegram_files SET status = 'PART', revision = revision + 1,
+        total_size = NULL, parts = 1, matched_title_id = NULL, episode_ids = NULL, checked_sequence = NULL,
+        situation = 'UNKNOWN', match_reason = 'TELEGRAM_PENDING'
+        WHERE {scope} AND status IN ('COMPLETE', 'INCOMPLETE')"), &args).await?;
+    let (size, duration) = if matches!(tx, SqlTx::Postgres(_)) {
+        (
+            "CAST(media::json->>'size' AS BIGINT)",
+            "CAST(media::json->>'duration' AS DOUBLE PRECISION)",
+        )
+    } else {
+        (
+            "json_extract(media, '$.size')",
+            "json_extract(media, '$.duration')",
+        )
+    };
+    // A reposted part contributes its newest size only. All members must
+    // supply a duration before treating numbered videos as episodes.
     let sql = format!(
-        "SELECT MAX(message_id) AS representative, COUNT(DISTINCT part_number) AS n,
-        MAX(part_number) AS highest, MIN(part_total) AS smallest, MAX(part_total) AS largest
-        FROM ps_telegram_files WHERE {scope} AND status = 'PART' GROUP BY part_key"
+        "SELECT part_key, MAX(message_id) AS representative, COUNT(DISTINCT part_number) AS n,
+        MAX(part_number) AS highest, MIN(part_total) AS smallest, MAX(part_total) AS largest,
+        COUNT(*) AS members, COUNT(duration) AS known, MIN(duration) AS shortest,
+        SUM(CASE WHEN rn = 1 THEN duration END) AS seconds,
+        CAST(SUM(CASE WHEN rn = 1 THEN bytes END) AS BIGINT) AS total_size
+        FROM (SELECT part_key, part_number, part_total, message_id, {size} AS bytes, {duration} AS duration,
+              ROW_NUMBER() OVER (PARTITION BY part_key, part_number ORDER BY message_id DESC) AS rn
+              FROM ps_telegram_files WHERE {scope} AND status = 'PART') AS members_by_key GROUP BY part_key"
     );
     let groups = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
-    if groups.is_empty() {
-        return Ok(());
-    }
+    let mut episodes = Vec::new();
     let mut args = Vec::new();
     for row in &groups {
         let count = row.i64("n")?;
@@ -337,19 +421,127 @@ async fn regroup(
             row.opt_i64("smallest")?,
             row.opt_i64("largest")?,
         );
+        let key = row.text("part_key")?;
+        if status == COMPLETE
+            && episode_group(
+                &key,
+                row.i64("members")?,
+                row.i64("known")?,
+                row.opt_f64("shortest")?.unwrap_or_default(),
+                row.opt_f64("seconds")?.unwrap_or_default(),
+            )
+        {
+            episodes.push(Text(key));
+            continue;
+        }
         args.extend([
             I64(row.i64("representative")?),
             I64(count),
             Text(status.into()),
+            I64(row.i64("total_size")?),
         ]);
     }
-    let values = vec![
-        "SELECT CAST({} AS BIGINT) AS mid, CAST({} AS BIGINT) AS n, CAST({} AS TEXT) AS state";
-        groups.len()
-    ]
-    .join(" UNION ALL ");
-    args.extend([I64(owner), I64(channel)]);
-    tx.execute(&format!("UPDATE ps_telegram_files SET status = groupset.state, parts = groupset.n
-        FROM ({values}) AS groupset WHERE account_id = {{}} AND channel_id = {{}} AND message_id = groupset.mid"), &args).await?;
+    if !episodes.is_empty() {
+        let sql = format!(
+            "UPDATE ps_telegram_files SET status = 'COMPLETE' WHERE account_id = {{}}
+            AND channel_id = {{}} AND status = 'PART' AND part_key IN ({})",
+            slots(episodes.len())
+        );
+        let mut params = vec![I64(owner), I64(channel)];
+        params.extend(episodes);
+        tx.execute(&sql, &params).await?;
+    }
+    if !args.is_empty() {
+        let values = vec![
+            "SELECT CAST({} AS BIGINT) AS mid, CAST({} AS BIGINT) AS n, CAST({} AS TEXT) AS state, CAST({} AS BIGINT) AS bytes";
+            args.len()/4
+        ].join(" UNION ALL ");
+        args.extend([I64(owner), I64(channel)]);
+        tx.execute(&format!("UPDATE ps_telegram_files SET status = groupset.state, parts = groupset.n,
+            total_size = groupset.bytes,
+            situation = CASE WHEN groupset.state = 'INCOMPLETE' THEN 'INCOMPLETE' ELSE 'UNKNOWN' END,
+            match_reason = CASE WHEN groupset.state = 'INCOMPLETE' THEN 'TELEGRAM_INCOMPLETE' ELSE 'TELEGRAM_PENDING' END
+            FROM ({values}) AS groupset WHERE account_id = {{}} AND channel_id = {{}} AND message_id = groupset.mid"), &args).await?;
+    }
     Ok(())
+}
+
+fn progress(row: &SqlRow) -> AppResult<HistoryProgress> {
+    let stop_reason = if row.i64("present")? == 0 {
+        Some(CHANNEL_ABSENT.into())
+    } else if row.i64("enabled")? == 0 {
+        Some(CHANNEL_DISABLED.into())
+    } else {
+        row.opt_text("stop_reason")?
+    };
+    Ok(HistoryProgress {
+        reading: false,
+        cursor: cursor(row)?,
+        files_read: row.opt_i64("files_read")?.unwrap_or_default(),
+        last_read_at: row.opt_timestamp("last_read_at")?,
+        stop_reason,
+    })
+}
+
+fn file_scope(sql: &mut String, channel: Option<i64>, filter: &FileFilter) -> Vec<SqlArg> {
+    sql.push_str(" FROM ps_telegram_files f");
+    if filter.include_channel_name {
+        sql.push_str(
+            " JOIN ps_telegram_channels c ON c.account_id = f.account_id AND c.id = f.channel_id",
+        );
+    }
+    if filter.include_matched_title
+        || filter
+            .search
+            .as_deref()
+            .is_some_and(|q| !q.trim().is_empty())
+    {
+        sql.push_str(" LEFT JOIN titles t ON t.id = f.matched_title_id");
+    }
+    sql.push_str(&format!(" WHERE f.{OWNER} AND f.status <> 'PART'"));
+    let mut args = Vec::new();
+    if let Some(id) = channel {
+        sql.push_str(" AND f.channel_id = {}");
+        args.push(I64(id));
+    }
+    for (column, value) in [
+        ("status", &filter.status),
+        ("file_kind", &filter.kind),
+        ("situation", &filter.situation),
+    ] {
+        if let Some(value) = value {
+            sql.push_str(&format!(" AND f.{column} = {{}}"));
+            args.push(Text(value.clone()));
+        }
+    }
+    if let Some(q) = filter
+        .search
+        .as_deref()
+        .map(str::trim)
+        .filter(|q| !q.is_empty())
+    {
+        let needle = q
+            .to_lowercase()
+            .replace('!', "!!")
+            .replace('%', "!%")
+            .replace('_', "!_");
+        sql.push_str(" AND (f.search_text LIKE {} ESCAPE '!' OR lower(t.name) LIKE {} ESCAPE '!')");
+        let pattern = format!("%{needle}%");
+        args.extend([Text(pattern.clone()), Text(pattern)]);
+    }
+    args
+}
+
+pub(super) fn release(row: &SqlRow, status: &str, parts: i64) -> AppResult<FileRelease> {
+    let mut parsed: FileRelease =
+        serde_json::from_str(&row.text("parsed")?).map_err(|_| refused(STORE))?;
+    if status == COMPLETE && parts == 1 && row.opt_i64("part_total")?.is_some_and(|n| n > 1) {
+        parsed.season.get_or_insert(1);
+        parsed.episode = row
+            .opt_i64("part_number")?
+            .and_then(|n| u32::try_from(n).ok());
+        parsed.episodes = parsed.episode.into_iter().collect();
+        parsed.episodic = true;
+    }
+    Ok(parsed)
 }

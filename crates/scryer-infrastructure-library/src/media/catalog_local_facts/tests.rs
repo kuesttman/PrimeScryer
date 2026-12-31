@@ -154,6 +154,7 @@ macro_rules! on_both_engines {
 }
 
 on_both_engines!(
+    telegram_compares_editions_and_episode_spans,
     forms_are_counted_over_the_three_facets,
     forms_follow_the_upstream_year_rule,
     form_counts_stop_at_the_cap_whatever_was_read,
@@ -284,7 +285,7 @@ async fn add_title_with_ids(
         .expect("fixture title should be created");
 }
 
-async fn add_title(
+pub(in crate::media) async fn add_title(
     datastore: &StoreDatastore,
     id: &str,
     name: &str,
@@ -395,7 +396,7 @@ async fn add_episode(
     .await;
 }
 
-async fn add_file(
+pub(in crate::media) async fn add_file(
     datastore: &StoreDatastore,
     id: &str,
     title_id: &str,
@@ -523,6 +524,90 @@ fn episode_ids(title: &LocalTitle) -> Vec<&str> {
 }
 
 // --- scenarios ------------------------------------------------------------
+
+async fn telegram_compares_editions_and_episode_spans(db: StoreDatastore) {
+    use scryer_application::telegram::{COMPLETE, ComparisonInput, Edition, FileRelease};
+
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        add_title(&db, "orbit", "Orbit", MediaFacet::Movie, Some(2024)).await;
+        add_file(&db, "standard", "orbit", Some(1280), Some(720)).await;
+        add_file(&db, "other", "orbit", Some(3840), Some(2160)).await;
+        run(
+            &db,
+            "UPDATE media_files SET edition = 'Extended' WHERE id = 'other'",
+            vec![],
+        )
+        .await;
+        add_title(&db, "signal", "Signal Fire", MediaFacet::Series, None).await;
+        add_episode(&db, "one", "signal", "1", "1").await;
+        add_episode(&db, "two", "signal", "1", "2").await;
+        add_file(&db, "episode", "signal", Some(1920), Some(1080)).await;
+        link_file(&db, "episode", "one").await;
+
+        let input = |name: &str, episodes: Vec<u32>| {
+            let episodic = !episodes.is_empty();
+            ComparisonInput::new(
+                FileRelease {
+                    title: if episodic { "Signal Fire" } else { "Orbit" }.into(),
+                    year: (!episodic).then_some(2024),
+                    season: episodic.then_some(1),
+                    episode: episodes.first().copied(),
+                    resolution: Some("1080p".into()),
+                    language: None,
+                    episodes,
+                    episodic,
+                    accepted: true,
+                    edition: Edition::of(None, name),
+                },
+                COMPLETE.into(),
+            )
+        };
+        let standard = input("Orbit.mkv", vec![]);
+        let extended = input("Orbit.Extended.mkv", vec![]);
+        let uncut = input("Orbit.Sem.Censura.mp4", vec![]);
+        let span = input("Signal.Fire.S01E01E02.mkv", vec![1, 2]);
+        let mut requests = vec![];
+        let mut editions = vec![];
+        for item in [&standard, &extended, &uncut, &span] {
+            for offer in item.offers() {
+                requests.push(plain(offer));
+                editions.push(item.edition());
+            }
+        }
+        let store = CatalogLocalFactsStore::new(db.clone());
+        let facts = store
+            .collect_telegram(&requests, &editions, &[])
+            .await
+            .unwrap();
+        assert_eq!(standard.decide(&facts[..1]).unwrap().situation, "BETTER");
+        let mut candidates = facts[0].titles().to_vec();
+        let mut rival = candidates[0].clone();
+        rival.title_id = "rival".into();
+        candidates.push(rival);
+        let ambiguous = LocalFacts::new(candidates, 2, 0).unwrap();
+        let review = standard.decide(&[ambiguous]).unwrap();
+        assert_eq!(review.situation, "AMBIGUOUS");
+        assert_eq!(review.reason, refusal::COMPARE_AMBIGUOUS);
+        assert!(review.title_id.is_none());
+        assert_eq!(extended.decide(&facts[1..2]).unwrap().situation, "OWNED");
+        assert_eq!(uncut.decide(&facts[2..3]).unwrap().situation, "MISSING");
+        let result = span.decide(&facts[3..]).unwrap();
+        assert_eq!(result.situation, "MISSING");
+        assert_eq!(result.title_id.as_deref(), Some("signal"));
+        assert_eq!(result.episode_ids, ["one", "two"]);
+
+        let disabled = store
+            .collect_telegram(&requests[..1], &[Edition::Standard], &[MediaFacet::Movie])
+            .await
+            .unwrap();
+        assert_eq!(standard.decide(&disabled).unwrap().situation, "UNKNOWN");
+        // Ordinary catalog offers still consider every edition.
+        let ordinary = collect(&db, &requests[..1]).await;
+        assert_eq!(standard.decide(&ordinary).unwrap().situation, "OWNED");
+    })
+    .await
+    .unwrap();
+}
 
 async fn forms_are_counted_over_the_three_facets(datastore: StoreDatastore) {
     add_title(

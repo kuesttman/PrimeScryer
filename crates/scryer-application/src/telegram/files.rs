@@ -24,6 +24,14 @@ pub struct FileRelease {
     pub episode: Option<u32>,
     pub resolution: Option<String>,
     pub language: Option<String>,
+    #[serde(default)]
+    pub episodes: Vec<u32>,
+    #[serde(default)]
+    pub edition: super::Edition,
+    #[serde(default)]
+    pub episodic: bool,
+    #[serde(default)]
+    pub accepted: bool,
 }
 
 #[derive(Clone)]
@@ -41,6 +49,15 @@ pub struct HistoryFile {
 }
 
 pub struct FileItem {
+    pub channel_id: i64,
+    pub channel_name: String,
+    pub total_size: i64,
+    pub situation: String,
+    pub kind: String,
+    pub reason: String,
+    pub matched_title: Option<String>,
+    pub matched_title_id: Option<String>,
+    pub episode_ids: Vec<String>,
     pub media: MessageFile,
     pub parsed: Option<FileRelease>,
     pub parts: i64,
@@ -55,7 +72,7 @@ static PART: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
         r"(?ix)^(?<stem>.*?)(?:
             \.(?<split>[0-9]{3})
-          | \.part(?<part>[0-9]{1,5})(?<ext>\.[a-z0-9-]+)
+          | (?<separator>[._\s])part(?<part>[0-9]{1,5})(?<ext>\.[a-z0-9-]+)
           | [._\s-]*\(\s*(?<index>[0-9]{1,5})\s+(?:de|of)\s+(?<total>[0-9]{1,5})\s*\)(?<suffix>\.[a-z0-9]{2,8})?
         )$",
     ).unwrap()
@@ -87,7 +104,9 @@ fn split_part(name: &str) -> Option<(FilePart, String)> {
         ("split", split.as_str(), "")
     } else if let Some(part) = groups.name("part") {
         let ext = groups["ext"][1..].to_ascii_lowercase();
-        if !(archive(&ext) || (video(&ext) && part.as_str().starts_with('0'))) {
+        if !(archive(&ext)
+            || (&groups["separator"] == "." && video(&ext) && part.as_str().starts_with('0')))
+        {
             return None;
         }
         ("part", part.as_str(), &groups["ext"])
@@ -133,6 +152,15 @@ pub fn part_status(
     }
 }
 
+/// Only a declared (n of m) group can represent numbered episodes.
+pub fn episode_group(key: &str, members: i64, known: i64, shortest: f64, seconds: f64) -> bool {
+    key.starts_with("de:")
+        && members > 1
+        && members == known
+        && shortest >= 900.0
+        && seconds > 14400.0
+}
+
 pub fn analyze_file(media: MessageFile) -> HistoryFile {
     let name = media.name.trim();
     let source = if GENERIC.is_match(name) && !media.caption.trim().is_empty() {
@@ -141,14 +169,34 @@ pub fn analyze_file(media: MessageFile) -> HistoryFile {
         name
     };
     let (part, release) = split_part(source).unzip();
-    let parsed = crate::parse_release_metadata(release.as_deref().unwrap_or(source));
+    let release = release.as_deref().unwrap_or(source);
+    let filename = if source == name { release } else { name };
+    let accepted = filename
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("mkv") || ext.eq_ignore_ascii_case("mp4"));
+    let parsed = crate::parse_release_metadata(release);
     let episode = parsed.episode.as_ref();
     let parsed = FileRelease {
+        accepted,
+        edition: super::Edition::of(
+            parsed
+                .edition
+                .as_deref()
+                .or(parsed.is_uncensored.then_some("Uncut")),
+            release,
+        ),
+        episodic: episode.is_some(),
+        episodes: episode
+            .map(|e| e.episode_numbers.clone())
+            .unwrap_or_default(),
         title: parsed.normalized_title,
         year: parsed.year,
         season: episode.and_then(|e| e.season),
         episode: episode.and_then(|e| e.first_episode().or(e.absolute_episode)),
-        resolution: parsed.quality,
+        resolution: parsed.quality.or_else(|| {
+            crate::catalog_sources::resolution_class(media.width, media.height)
+                .map(|r| r.as_str().to_owned())
+        }),
         language: parsed.languages_audio.into_iter().next(),
     };
     HistoryFile {
@@ -174,6 +222,8 @@ mod tests {
             ["Orbita.part2.7z", "Orbita.part1.7z"],
             ["Orbita.part2.zip", "Orbita.part1.zip"],
             ["Orbita (2 of 3).mkv", "Orbita (1 of 3).mkv"],
+            ["Orbita part2.rar", "Orbita.part1.rar"],
+            ["Orbita_part2.rar", "Orbita.part1.rar"],
             ["Orbita.part2.rar", "Orbita.part1.rar"],
             ["Orbita (2 de 3).mkv", "Orbita (1 de 3).mkv"],
         ] {
@@ -195,6 +245,15 @@ mod tests {
     }
 
     #[test]
+    fn long_numbered_videos_are_episodes_only_on_complete_duration_evidence() {
+        assert!(episode_group("de:orbit.mkv", 12, 12, 900.0, 14401.0));
+        assert!(!episode_group("de:orbit.mkv", 12, 11, 900.0, 16000.0));
+        assert!(!episode_group("de:orbit.mkv", 12, 12, 899.0, 16000.0));
+        assert!(!episode_group("de:orbit.mkv", 12, 12, 900.0, 14400.0));
+        assert!(!episode_group("part:orbit.mkv", 12, 12, 900.0, 16000.0));
+    }
+
+    #[test]
     fn keeps_titles_episodes_and_codecs_intact() {
         for name in [
             "Show.S01E01.1080p.WEB-DL.AAC2.0.H.264.mkv",
@@ -203,6 +262,8 @@ mod tests {
             "One.Piece.001.mkv",
             "Dune.Part.2.mkv",
             "Dune.Part2.mkv",
+            "Dune Part02.mkv",
+            "Dune_Part02.mkv",
             "Filme.Parte.1.mkv",
             "Orbita.002",
             "Orbita.txt.001",
@@ -240,6 +301,43 @@ mod tests {
             height: None,
             caption: "Orbita.S02E04.1080p.WEB-DL".into(),
             grouped_id: None,
+        }
+    }
+
+    #[test]
+    fn compares_only_complete_accepted_containers() {
+        use crate::telegram::{ComparisonInput, Edition};
+        for (name, status, eligible) in [
+            ("Orbit.2024.1080p.MKV", COMPLETE, true),
+            ("Orbit.2024.mp4", COMPLETE, true),
+            ("Orbit.2024.mp4.001", COMPLETE, true),
+            ("Orbit.2024.2160p.avi", COMPLETE, false),
+            ("Orbit.2024.part01.rar", COMPLETE, false),
+            ("Orbit.2024 (1 de 2).mkv", INCOMPLETE, false),
+            ("Orbit.2024.mp4", DELETED, false),
+        ] {
+            let input = ComparisonInput::new(analyze_file(message(name)).parsed, status.into());
+            assert_eq!(!input.offers().is_empty(), eligible, "{name}");
+            if !eligible {
+                assert_eq!(
+                    input.decide(&[]).unwrap().situation,
+                    if status == COMPLETE {
+                        "UNKNOWN"
+                    } else {
+                        status
+                    }
+                );
+            }
+        }
+        for (tag, edition) in [
+            ("Uncut", Edition::Uncut),
+            ("Sem censura", Edition::Uncut),
+            ("Extended", Edition::Extended),
+            ("Director's Cut", Edition::DirectorsCut),
+            ("Remastered", Edition::Remaster),
+        ] {
+            assert_eq!(Edition::of(None, &format!("Orbit.2024.{tag}.mkv")), edition);
+            assert_eq!(Edition::of(Some(tag), "Orbit.mp4"), edition);
         }
     }
 
