@@ -1343,7 +1343,8 @@ impl DatastoreAssembly {
                 Arc::new(
                     scryer_infrastructure_library::catalog_sources::KeyedSourceUrlCipher::new(
                         encryption_key,
-                    ),
+                    )
+                    .with_data_dir(&self.config.data_dir),
                 ),
                 Arc::new(area::HttpCatalogListFetcher::new()),
                 events.clone(),
@@ -1355,6 +1356,7 @@ impl DatastoreAssembly {
                 ),
             )
             .with_domain_events(events)
+            .with_file_store(store.clone())
             .with_offer_downloads(store),
         )
     }
@@ -1421,7 +1423,7 @@ impl DatastoreAssembly {
         let repository = Arc::new(CatalogSourceStore::new(self.datastore()));
         let resolver = Arc::new(area::offer_resolution::OfferUrlResolver::new(
             Arc::new(area::HttpCatalogListFetcher::new()),
-            Arc::new(KeyedSourceUrlCipher::new(key)),
+            Arc::new(KeyedSourceUrlCipher::new(key).with_data_dir(&self.config.data_dir)),
             area::SyncLimits::default(),
         ));
         (repository, resolver)

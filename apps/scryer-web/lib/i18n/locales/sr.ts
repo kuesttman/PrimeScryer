@@ -17034,8 +17034,15 @@ const sr: LocaleDictionary = {
     "Ова листа садржи само канале уживо. Нема филмова ни серија.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Отпремање је прекинуто или је истекло време чекања. Покушајте поново.",
-  "catalogSources.refusal.fileNotConvertible":
-    "Ова листа обједињује више налога или не прати Xtream формат. Следећа верзија ће омогућити чување датотека.",
+  "catalogSources.accounts.fileStored": "Листа се чува шифрована. Непотврђена датотека се брише после сат времена, стара верзија након замене, а тренутна датотека при уклањању налога или извора.",
+  "catalogSources.accounts.fileReplace": "Отпреми нову верзију",
+  "catalogSources.accounts.fileDelta": "Додато наслова: {{added}} · Уклоњено: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Поново отпремите датотеку.",
+  "catalogSources.refusal.filePendingLimit": "Достигнуто је ограничење за листе на чекању. Потврдите отпремање или сачекајте да истекне рок за потврду.",
+  "catalogSources.refusal.fileSpaceLow": "Нема довољно слободног простора.",
+  "catalogSources.refusal.fileUnknown": "Непозната датотека је сачувана.",
+  "catalogSources.refusal.fileDiscardFailed": "Брисање није успело. Покушаћемо поново.",
+  "catalogSources.refusal.fileNotConvertible": "Ова листа обједињује више налога или не прати Xtream формат.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Резултат анализе је истекао или није важећи. Поново отпремите датотеку.",
   "catalogSources.refusal.fileAnalysisBusy":

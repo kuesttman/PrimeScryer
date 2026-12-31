@@ -2,8 +2,9 @@
 //! and (until the first mismatch) the single candidate account.
 use std::collections::{HashSet, VecDeque};
 use std::fmt;
-use std::io::{BufReader, Read};
-use std::sync::{Arc, Mutex};
+use std::io::{BufReader, Read, Write};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use chrono::{DateTime, Utc};
 use flate2::read::MultiGzDecoder;
@@ -11,9 +12,13 @@ use primescryer_m3u::{M3uEntry, M3uError, M3uItem, M3uLimits, M3uParser, UrlForm
 use tokio_util::sync::CancellationToken;
 use zeroize::Zeroizing;
 
+use super::SourceUrlCipher;
 use super::accounts::AccountAddress;
 use super::fetch::{CatalogListBody, MAX_LIST_BYTES};
 use super::refusal::{self, CatalogRefusal};
+use super::stored_files::{
+    Activation, FileIdentity, FileStore, SpaceReservation, StoredFile, failed,
+};
 use super::sync_service::BodyReader;
 use super::{CatalogClock, EntryRejection, ItemOutcome, OfferKind, normalize_item};
 use crate::helpers::{HashDomain, blake3_identity_bytes};
@@ -120,6 +125,8 @@ struct Inspection {
     servers_capped: bool,
     credentials: Option<Credentials>,
     divergent: bool,
+    titles: Option<HashSet<[u8; 32]>>,
+    size: i64,
 }
 
 impl Inspection {
@@ -143,11 +150,28 @@ impl Inspection {
                     return Ok(());
                 }
             }
-            ItemOutcome::Offer(offer) => match offer.kind {
-                OfferKind::Movie => self.movies += 1,
-                OfferKind::Episode => self.episodes += 1,
-                OfferKind::Unknown => self.rejected += 1,
-            },
+            ItemOutcome::Offer(offer) => {
+                if let Some(titles) = &mut self.titles
+                    && offer.kind != OfferKind::Unknown
+                {
+                    let title = format!(
+                        "{:?}/{:?}/{}",
+                        offer.kind, offer.year, offer.title_normalized
+                    );
+                    titles.insert(blake3_identity_bytes(
+                        HashDomain::CatalogSourceCredentialIdentity,
+                        &title,
+                    ));
+                    if titles.len() > super::domain::MAX_ENTRIES_PER_SNAPSHOT as usize {
+                        return Err(CatalogRefusal::new(refusal::FILE_TOO_LARGE));
+                    }
+                }
+                match offer.kind {
+                    OfferKind::Movie => self.movies += 1,
+                    OfferKind::Episode => self.episodes += 1,
+                    OfferKind::Unknown => self.rejected += 1,
+                }
+            }
             ItemOutcome::Rejected(_) => self.rejected += 1,
         }
         // Even an entry with a rejected title can contradict the account.
@@ -202,6 +226,14 @@ fn read_error(error: std::io::Error) -> CatalogRefusal {
 }
 
 fn inspect(reader: impl Read, limit: u64) -> Result<Inspection, CatalogRefusal> {
+    inspect_upload(reader, limit, None)
+}
+
+fn inspect_upload(
+    reader: impl Read,
+    limit: u64,
+    output: Option<&mut dyn Write>,
+) -> Result<Inspection, CatalogRefusal> {
     // Probe one byte past the wire limit. A plain Take(limit) would turn
     // truncation at a member or entry boundary into a successful EOF.
     let mut wire = reader.take(limit + 1);
@@ -209,9 +241,9 @@ fn inspect(reader: impl Read, limit: u64) -> Result<Inspection, CatalogRefusal> 
     wire.read_exact(&mut magic).map_err(read_error)?;
     let input = magic.as_slice().chain(&mut wire);
     let result = if magic == [0x1f, 0x8b] {
-        parse(MultiGzDecoder::new(input), limit)
+        parse_upload(MultiGzDecoder::new(input), limit, output)
     } else {
-        parse(input, limit)
+        parse_upload(input, limit, output)
     };
     if wire.limit() == 0 {
         return Err(CatalogRefusal::new(refusal::FILE_TOO_LARGE));
@@ -219,24 +251,73 @@ fn inspect(reader: impl Read, limit: u64) -> Result<Inspection, CatalogRefusal> 
     result
 }
 
-fn parse(reader: impl Read, limit: u64) -> Result<Inspection, CatalogRefusal> {
+struct Tee<'a, R>(R, &'a mut dyn Write);
+
+impl<R: Read> Read for Tee<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.read(buf)?;
+        self.1.write_all(&buf[..n]).map_err(|error| {
+            std::io::Error::other(
+                error
+                    .get_ref()
+                    .and_then(|inner| inner.downcast_ref::<CatalogRefusal>())
+                    .copied()
+                    .unwrap_or_else(failed),
+            )
+        })?;
+        Ok(n)
+    }
+}
+
+fn parse_upload(
+    reader: impl Read,
+    limit: u64,
+    output: Option<&mut dyn Write>,
+) -> Result<Inspection, CatalogRefusal> {
+    match output {
+        Some(out) => parse(Tee(reader.take(limit + 1), out), limit, true),
+        None => parse(reader, limit, false),
+    }
+}
+
+fn parse(reader: impl Read, limit: u64, storage: bool) -> Result<Inspection, CatalogRefusal> {
     let limits = M3uLimits {
         max_total_bytes: limit,
         ..M3uLimits::default()
     };
     let mut parser = M3uParser::with_limits(BufReader::new(reader), limits);
-    let mut result = Inspection::default();
+    let mut result = Inspection {
+        titles: storage.then(HashSet::new),
+        ..Default::default()
+    };
+    let mut first_address_error = None;
     for item in parser.by_ref() {
         let item = item.map_err(|error| match error {
             M3uError::Read(error) => read_error(error),
             M3uError::TotalBytesExceeded { .. } => CatalogRefusal::new(refusal::FILE_TOO_LARGE),
             _ => invalid(),
         })?;
+        if let M3uItem::Entry(entry) = &item
+            && let Err(error) = super::fetch::validate_file_address(entry.url.expose_raw())
+        {
+            first_address_error.get_or_insert(error);
+            // Do not silently convert the remaining entries to a single account.
+            result.rejected += 1;
+            result.divergent = true;
+            result.credentials = None;
+            continue;
+        }
         result.observe(&item)?;
     }
     let stats = parser.stats();
+    result.size = stats.bytes_read as i64;
     if stats.looks_like_hls_manifest() {
         return Err(CatalogRefusal::new(refusal::HLS_MANIFEST));
+    }
+    if result.movies + result.episodes == 0
+        && let Some(error) = first_address_error
+    {
+        return Err(error);
     }
     if stats.header_lines == 0 && stats.entries_accepted == 0 {
         return Err(invalid());
@@ -257,6 +338,10 @@ pub struct FileSummary {
     convertible: bool,
     reason: Option<&'static str>,
     analysis_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    added: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    removed: Option<usize>,
 }
 
 struct Pending {
@@ -264,7 +349,7 @@ struct Pending {
     reserved: bool,
     owner: String,
     expires: DateTime<Utc>,
-    credentials: Credentials,
+    address: AccountAddress,
 }
 
 #[derive(Default)]
@@ -293,9 +378,21 @@ impl State {
             return self
                 .pending
                 .iter()
-                .position(|entry| entry.owner == owner && !entry.reserved)
+                .position(|entry| {
+                    entry.owner == owner
+                        && !entry.reserved
+                        && !matches!(entry.address, AccountAddress::File(_))
+                })
                 .map(Some)
-                .ok_or_else(busy);
+                .ok_or_else(|| {
+                    if self.pending.iter().any(|entry| {
+                        entry.owner == owner && matches!(entry.address, AccountAddress::File(_))
+                    }) {
+                        CatalogRefusal::new(refusal::FILE_PENDING_LIMIT)
+                    } else {
+                        busy()
+                    }
+                });
         }
         if self.pending.len() >= MAX_PENDING {
             return Err(busy());
@@ -328,7 +425,7 @@ impl FileReservations<'_> {
             .ok_or_else(|| CatalogRefusal::new(refusal::FILE_ANALYSIS_INVALID))?;
         self.ids.insert(entry.id.clone());
         entry.reserved = true;
-        Ok(entry.credentials.address())
+        Ok(entry.address.clone())
     }
 
     pub(super) fn commit(mut self) {
@@ -357,7 +454,15 @@ impl Drop for FileReservations<'_> {
 /// One bounded store per catalog runtime. Both transports share it.
 pub struct FileAnalyses {
     clock: Arc<dyn CatalogClock>,
+    cleanup: Arc<tokio::sync::Notify>,
+    sync_wake: OnceLock<Arc<tokio::sync::Notify>>,
+    sync_requested: AtomicBool,
+    earlier_expiry: Arc<tokio::sync::Notify>,
+    started: std::sync::Once,
     state: Mutex<State>,
+    reserved_bytes: Arc<Mutex<u64>>,
+    inventory: Mutex<super::stored_files::Inventory>,
+    storage: Option<(Arc<dyn FileStore>, Arc<dyn SourceUrlCipher>)>,
 }
 
 struct Permit(Arc<FileAnalyses>, String);
@@ -378,6 +483,14 @@ impl FileAnalyses {
         Self {
             clock,
             state: Mutex::default(),
+            reserved_bytes: Arc::default(),
+            inventory: Mutex::default(),
+            storage: None,
+            cleanup: Arc::default(),
+            sync_wake: OnceLock::new(),
+            sync_requested: AtomicBool::new(false),
+            earlier_expiry: Arc::default(),
+            started: std::sync::Once::new(),
         }
     }
 
@@ -426,11 +539,13 @@ impl FileAnalyses {
                 reserved: false,
                 owner: owner.to_owned(),
                 expires: now + TTL,
-                credentials,
+                address: credentials.address(),
             });
             if !state.expiring {
                 state.expiring = true;
                 Self::expire(Arc::downgrade(self));
+            } else {
+                self.earlier_expiry.notify_one();
             }
             Some(id)
         } else {
@@ -450,6 +565,8 @@ impl FileAnalyses {
                 refusal::FILE_NOT_CONVERTIBLE
             }),
             analysis_id,
+            added: None,
+            removed: None,
         })
     }
 
@@ -468,8 +585,12 @@ impl FileAnalyses {
                     };
                     (next - now).to_std().unwrap_or_default()
                 };
+                let earlier = files.earlier_expiry.clone();
                 drop(files);
-                tokio::time::sleep(delay).await;
+                tokio::select! {
+                    _ = tokio::time::sleep(delay) => {}
+                    _ = earlier.notified() => {}
+                }
             }
         });
     }
@@ -490,6 +611,191 @@ impl FileAnalyses {
             .unwrap_or_else(|e| e.into_inner())
             .running
             .contains(owner)
+    }
+}
+
+impl FileAnalyses {
+    pub(super) fn configured(
+        clock: Arc<dyn CatalogClock>,
+        store: Arc<dyn FileStore>,
+        cipher: Arc<dyn SourceUrlCipher>,
+    ) -> Self {
+        Self {
+            storage: Some((store, cipher)),
+            ..Self::new(clock)
+        }
+    }
+
+    /// The worker also uses this signal for comparison-only follow-ups.
+    pub fn bind_sync_wake(&self, wake: Arc<tokio::sync::Notify>) {
+        let _ = self.sync_wake.set(wake);
+    }
+
+    pub(super) fn signal_sync(&self) {
+        if let Some(wake) = self.sync_wake.get() {
+            self.sync_requested.store(true, Ordering::Release);
+            wake.notify_one();
+        }
+    }
+
+    /// Coalesce activations into one pass that includes due sources.
+    pub fn take_sync_request(&self) -> bool {
+        self.sync_requested.swap(false, Ordering::AcqRel)
+    }
+
+    pub(super) fn signal_cleanup(&self) {
+        self.cleanup.notify_one();
+    }
+
+    pub(super) fn start_cleanup(self: &Arc<Self>) {
+        if self.storage.is_none() {
+            return;
+        }
+        self.started.call_once(|| {
+            let weak = Arc::downgrade(self);
+            let signal = self.cleanup.clone();
+            tokio::spawn(async move {
+                let mut audit = 0u8;
+                while let Some(files) = weak.upgrade() {
+                    if files.cleanup_step(audit == 0).await.is_err() {
+                        tracing::warn!(
+                            reason = refusal::FILE_DISCARD_FAILED,
+                            "catalog file cleanup deferred"
+                        );
+                    }
+                    audit = (audit + 1) % 60;
+                    drop(files);
+                    tokio::select! {
+                        _ = signal.notified() => {}
+                        _ = tokio::time::sleep(std::time::Duration::from_secs(60)) => {}
+                    }
+                }
+            });
+        });
+    }
+
+    pub async fn cleanup_step(&self, audit: bool) -> crate::AppResult<usize> {
+        let Some((store, cipher)) = &self.storage else {
+            return Ok(0);
+        };
+        let vault = cipher
+            .file_vault()
+            .map_err(CatalogRefusal::into_app_error)?;
+        if audit {
+            vault.audit(store.clone()).await.report(&self.inventory);
+        }
+        vault.clean(store.as_ref(), self.clock.now()).await
+    }
+
+    /// The browser repeats only a mixed upload. A replacement is explicitly
+    /// selected on its account. No client-supplied string becomes a path.
+    pub async fn stage(
+        self: &Arc<Self>,
+        owner: &str,
+        account: Option<String>,
+        body: Box<dyn CatalogListBody>,
+    ) -> crate::AppResult<FileSummary> {
+        let permit = self.begin(owner).map_err(CatalogRefusal::into_app_error)?;
+        let (store, cipher) = self
+            .storage
+            .as_ref()
+            .ok_or_else(|| failed().into_app_error())?;
+        let vault = cipher
+            .file_vault()
+            .map_err(CatalogRefusal::into_app_error)?;
+        let (activation, previous) = match account.as_deref() {
+            Some(id) => {
+                let (revision, previous) = store.target(id).await?;
+                (Activation::Replace { revision }, previous)
+            }
+            None => (Activation::Create, None),
+        };
+        let identity = FileIdentity::new(account);
+        let length = body.content_length();
+        let pool = self.reserved_bytes.clone();
+        let (vault, reservation, in_flight) = tokio::task::spawn_blocking(move || {
+            vault.prepare()?;
+            let guard = SpaceReservation::acquire(pool.clone(), length, || vault.available())?;
+            let in_flight = *pool.lock().unwrap_or_else(|e| e.into_inner());
+            Ok::<_, CatalogRefusal>((vault, guard, in_flight))
+        })
+        .await
+        .map_err(|_| failed().into_app_error())?
+        .map_err(CatalogRefusal::into_app_error)?;
+        store
+            .register(identity.clone(), self.clock.now(), in_flight)
+            .await?;
+        let stop = CancellationToken::new();
+        let reader = BodyReader::new(body, tokio::runtime::Handle::current(), Some(stop.clone()));
+        let _cancel = stop.drop_guard();
+        let creating = activation == Activation::Create;
+        let (identity, result, added, removed, _permit) = tokio::task::spawn_blocking(move || {
+            // A missing or unreadable baseline only prevents the comparison.
+            let old = previous.and_then(|file| {
+                vault
+                    .read(&file, |input| parse(input, MAX_LIST_BYTES, true))
+                    .ok()
+                    .and_then(|inspection| inspection.titles)
+            });
+            let mut result = vault.save(&identity, reservation, |out| {
+                let result = inspect_upload(reader, MAX_LIST_BYTES, Some(out))?;
+                if result.movies + result.episodes == 0 {
+                    return Err(CatalogRefusal::new(refusal::FILE_NO_MOVIES_OR_SERIES));
+                }
+                if result.credentials.is_some() && creating {
+                    return Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID));
+                }
+                Ok(result)
+            })?;
+            let current = result.titles.take().unwrap_or_default();
+            let added = old.as_ref().map(|old| current.difference(old).count());
+            let removed = old.as_ref().map(|old| old.difference(&current).count());
+            Ok::<_, CatalogRefusal>((identity, result, added, removed, permit))
+        })
+        .await
+        .map_err(|_| failed().into_app_error())?
+        .map_err(CatalogRefusal::into_app_error)?;
+        let now = self.clock.now();
+        store
+            .uploaded(identity.id.clone(), result.size, now)
+            .await?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(index) = state
+            .replacement(owner, now)
+            .map_err(CatalogRefusal::into_app_error)?
+        {
+            state.pending.remove(index);
+        }
+        state.pending.push_back(Pending {
+            id: id.clone(),
+            owner: owner.to_owned(),
+            reserved: false,
+            expires: now + chrono::Duration::hours(1),
+            address: AccountAddress::File(StoredFile {
+                identity,
+                size: result.size,
+                uploaded_at: now,
+                activation: Some(activation),
+            }),
+        });
+        if !state.expiring {
+            state.expiring = true;
+            Self::expire(Arc::downgrade(self));
+        }
+        Ok(FileSummary {
+            movies: result.movies,
+            episodes: result.episodes,
+            rejected: result.rejected,
+            live: result.live,
+            servers: result.servers.len(),
+            servers_capped: result.servers_capped,
+            analysis_id: Some(id),
+            convertible: false,
+            reason: None,
+            added,
+            removed,
+        })
     }
 }
 

@@ -345,18 +345,22 @@ fn decode_transfer_ticket(
     if row.i64("offer_key_version")? != KEY_VERSION {
         return Err(CatalogRefusal::new(refusal::OFFER_KEY_INVALID).into_app_error());
     }
-    let stored_playlist = row
-        .opt_text("url_encrypted")?
+    let account_id = row
+        .opt_text("account_id")?
         .ok_or_else(|| CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT).into_app_error())?;
-    let encrypted_playlist = EncryptedSourceUrl::parse(stored_playlist)
-        .map_err(|_| CatalogRefusal::new(refusal::URL_UNREADABLE).into_app_error())?;
+    let encrypted_playlist = match row.opt_text("url_encrypted")? {
+        Some(value) => EncryptedSourceUrl::parse(value)
+            .map_err(|_| CatalogRefusal::new(refusal::URL_UNREADABLE).into_app_error())?,
+        None => super::files::playlist(row, &account_id)?
+            .ok_or_else(|| CatalogRefusal::new(refusal::NO_ELIGIBLE_ACCOUNT).into_app_error())?,
+    };
     let account_expires_at = row.opt_timestamp("account_expires_at")?;
     if account_expires_at.is_some_and(|at| at <= now) {
         return Err(CatalogRefusal::new(refusal::ACCOUNT_EXPIRED).into_app_error());
     }
     Ok(OfferTransferTicket {
         source_id: row.text("source_id")?,
-        account_id: row.text("account_id")?,
+        account_id,
         account_expires_at,
         revision: row.i64("url_revision")?,
         encrypted_playlist,
@@ -534,7 +538,8 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
                          THEN a.provider_connections ELSE a.connections END AS connections, a.position
              FROM ps_catalog_sources s
              LEFT JOIN ps_catalog_source_accounts a ON a.source_id = s.id
-               AND a.enabled = 1 AND a.url_encrypted IS NOT NULL
+               AND a.enabled = 1 AND (a.url_encrypted IS NOT NULL OR EXISTS
+                    (SELECT 1 FROM ps_catalog_source_files af WHERE af.active_account_id = a.id))
                AND (a.provider_status IS NULL OR a.provider_status NOT IN ('expired', 'blocked'))
              WHERE s.id = {}
              ORDER BY a.position, a.id LIMIT 50",
@@ -574,14 +579,15 @@ impl CatalogOfferDownloadRepository for CatalogSourceStore {
         let row = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
             "SELECT d.source_id, d.offer_key, d.offer_key_version, s.origin, s.archived_at,
-                    s.acquisition_enabled, a.url_encrypted,
+                    s.acquisition_enabled, a.url_encrypted, f.id AS file_id, f.size_bytes, f.uploaded_at,
                     a.id AS account_id, COALESCE(a.expires_at, a.provider_expires_at) AS account_expires_at,
                     a.url_revision
              FROM ps_catalog_offer_downloads d
              JOIN ps_catalog_sources s ON s.id = d.source_id
              LEFT JOIN ps_catalog_source_accounts a ON a.id = {} AND a.source_id = s.id
-                 AND a.enabled = 1 AND a.url_encrypted IS NOT NULL
+                 AND a.enabled = 1
                AND (a.provider_status IS NULL OR a.provider_status NOT IN ('expired', 'blocked'))
+             LEFT JOIN ps_catalog_source_files f ON f.active_account_id = a.id
              WHERE d.download_id = {} AND d.closed_at IS NULL",
             &[
                 SqlArg::Text(account_id.to_owned()),

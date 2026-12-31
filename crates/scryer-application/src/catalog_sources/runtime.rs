@@ -153,6 +153,17 @@ impl CatalogSourcesRuntime {
         }
     }
 
+    /// Installs local playlist staging and recovery.
+    pub fn with_file_store(mut self, store: Arc<dyn super::stored_files::FileStore>) -> Self {
+        self.files = Arc::new(super::file_analysis::FileAnalyses::configured(
+            self.sources.clock.clone(),
+            store,
+            self.sources.cipher.clone(),
+        ));
+        self.sources.files = Some(Arc::downgrade(&self.files));
+        self
+    }
+
     /// Installs the database port for explicit offer acquisition.
     pub fn with_offer_downloads(
         mut self,
@@ -278,7 +289,10 @@ impl crate::AppUseCase {
     /// to recover.
     pub async fn recover_catalog_sources(&self) -> AppResult<RecoveryReport> {
         match self.catalog_sources() {
-            Some(runtime) => runtime.sync.recover().await,
+            Some(runtime) => {
+                runtime.files.start_cleanup();
+                runtime.sync.recover().await
+            }
             None => Ok(RecoveryReport::default()),
         }
     }

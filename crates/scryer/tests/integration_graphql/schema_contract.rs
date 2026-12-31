@@ -8600,3 +8600,27 @@ fn acquisition_source_connection_contract_describes_the_mutation_and_outcomes() 
         );
     }
 }
+
+#[tokio::test]
+async fn catalog_file_account_exposes_only_playlist_metadata() {
+    let ctx = TestContext::new().await;
+    let body = gql(
+        &ctx,
+        r#"{
+        kinds: __type(name: "CatalogSourceAccountKind") { enumValues { name } }
+        account: __type(name: "CatalogSourceAccountPayload") { fields { name } }
+    }"#,
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&body);
+    let kinds = body["data"]["kinds"]["enumValues"].as_array().unwrap();
+    assert!(kinds.iter().any(|item| item["name"] == "FILE"));
+    let fields = body["data"]["account"]["fields"].as_array().unwrap();
+    for key in ["fileSize", "fileUploadedAt", "checkReason"] {
+        assert!(fields.iter().any(|field| field["name"] == key));
+    }
+    for key in ["filePath", "fileId", "url", "password"] {
+        assert!(!fields.iter().any(|field| field["name"] == key));
+    }
+}

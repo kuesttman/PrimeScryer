@@ -17189,8 +17189,15 @@ const ru: LocaleDictionary = {
     "В этом плейлисте только каналы прямого эфира. Фильмов и сериалов нет.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Загрузка прервана или превышено время ожидания. Повторите попытку.",
-  "catalogSources.refusal.fileNotConvertible":
-    "Плейлист объединяет несколько учётных записей или не соответствует формату Xtream. В следующей версии можно будет хранить файлы.",
+  "catalogSources.accounts.fileStored": "Список хранится в зашифрованном виде. Неподтверждённый файл удаляется через час, старая версия — после замены, а текущий файл — при удалении учётной записи или источника.",
+  "catalogSources.accounts.fileReplace": "Загрузить новую версию",
+  "catalogSources.accounts.fileDelta": "Добавлено названий: {{added}} · Удалено: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Загрузите файл заново.",
+  "catalogSources.refusal.filePendingLimit": "Достигнут лимит плейлистов, ожидающих подтверждения. Подтвердите загрузку или дождитесь истечения срока подтверждения.",
+  "catalogSources.refusal.fileSpaceLow": "Недостаточно свободного места.",
+  "catalogSources.refusal.fileUnknown": "Неизвестный файл сохранён.",
+  "catalogSources.refusal.fileDiscardFailed": "Не удалось удалить. Попробуем ещё раз.",
+  "catalogSources.refusal.fileNotConvertible": "Плейлист объединяет несколько учётных записей или не соответствует формату Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Результат анализа недействителен или устарел. Загрузите файл заново.",
   "catalogSources.refusal.fileAnalysisBusy":

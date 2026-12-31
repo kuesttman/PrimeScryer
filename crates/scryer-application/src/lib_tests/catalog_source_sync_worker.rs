@@ -465,6 +465,14 @@ impl CatalogSnapshotSyncRepository for FakeCatalogStore {
         unimplemented!("unused by comparison worker tests")
     }
 
+    async fn reset_building_offers(
+        &self,
+        _source_id: &str,
+        _snapshot_id: &str,
+    ) -> AppResult<OfferBatchOutcome> {
+        unimplemented!("unused by comparison worker tests")
+    }
+
     async fn activate_snapshot(
         &self,
         _activation: SnapshotActivation,

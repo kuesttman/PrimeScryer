@@ -3,7 +3,7 @@ export const MAX_ACCOUNT_CONNECTIONS = 50;
 
 const DAY_MS = 86_400_000;
 
-export type CatalogAccountKind = "M3U_URL" | "XTREAM";
+export type CatalogAccountKind = "M3U_URL" | "XTREAM" | "FILE";
 
 export type CatalogAccountTransferStatus = {
   activeTransfers: number;
@@ -22,6 +22,8 @@ export type CatalogAccountSummaryItem = {
 };
 
 export type CatalogAccount = CatalogAccountSummaryItem & {
+  fileSize?: number | null;
+  fileUploadedAt?: string | null;
   expiresOrigin?: "MANUAL" | "PROVIDER" | null;
   providerExpiresAt?: string | null;
   providerActiveConnections?: number | null;
@@ -41,6 +43,8 @@ export type CatalogFileAnalysis = {
   servers: number;
   serversCapped: boolean;
   convertible: boolean;
+  added?: number;
+  removed?: number;
   analysisId: string | null;
   reason: string | null;
 };
@@ -50,7 +54,7 @@ export type CatalogAccountDraft = {
   saved: CatalogAccount | null;
   defaultLabel: string;
   label: string;
-  kind: CatalogAccountKind | "M3U_FILE";
+  kind: Exclude<CatalogAccountKind, "FILE"> | "M3U_FILE";
   fileAnalysis?: CatalogFileAnalysis;
   url: string;
   server: string;
@@ -95,7 +99,8 @@ export function accountFilePending(row: CatalogAccountDraft) {
     !row.removing &&
     !row.uncertain &&
     row.kind === "M3U_FILE" &&
-    (!row.fileAnalysis?.convertible || !row.fileAnalysis.analysisId)
+    (row.saved?.kind !== "FILE" || row.replacing || !row.saved.hasUrl) &&
+    !row.fileAnalysis?.analysisId
   );
 }
 
@@ -161,7 +166,7 @@ export function draftFromAccount(
     ...newAccountDraft(account.id, defaultLabel),
     saved: account,
     label: account.label,
-    kind: account.kind,
+    kind: account.kind === "FILE" ? "M3U_FILE" : account.kind,
     expiresLocal: utcToLocalExpiration(manualExpiration(account)),
     connections: String(account.connections),
     enabled: account.enabled,
@@ -322,7 +327,12 @@ export function accountChange(row: CatalogAccountDraft): AccountChange {
   }
   const input: CatalogAccountInput = {
     label: row.label.trim() || row.defaultLabel,
-    kind: row.kind === "M3U_FILE" ? "XTREAM" : row.kind,
+    kind:
+      row.kind === "M3U_FILE"
+        ? row.fileAnalysis?.convertible
+          ? "XTREAM"
+          : "FILE"
+        : row.kind,
     connections,
     enabled: row.enabled,
   };
@@ -332,13 +342,14 @@ export function accountChange(row: CatalogAccountDraft): AccountChange {
       ? row.url !== ""
       : row.server !== "" || row.username !== "" || row.password !== "";
   if (row.kind === "M3U_FILE") {
-    if (!row.fileAnalysis?.convertible || !row.fileAnalysis.analysisId) {
+    if (accountFilePending(row)) {
       return {
         kind: "invalid",
         errorKey: "catalogSources.accounts.fileRequired",
       };
     }
-    input.analysisId = row.fileAnalysis.analysisId;
+    if (row.fileAnalysis?.analysisId)
+      input.analysisId = row.fileAnalysis.analysisId;
   } else if (
     !saved ||
     row.replacing ||

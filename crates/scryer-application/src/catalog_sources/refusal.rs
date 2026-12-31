@@ -74,7 +74,19 @@ pub const BODY_TOO_LARGE: &str = "CATALOG_SOURCE_BODY_TOO_LARGE";
 
 // Content.
 
-/// File analysis needs an authenticated, full session.
+/// The playlist file could not be stored.
+pub const FILE_STORAGE_FAILED: &str = "CATALOG_SOURCE_FILE_STORAGE_FAILED";
+/// There is not enough free space to store this playlist.
+pub const FILE_SPACE_LOW: &str = "CATALOG_SOURCE_FILE_SPACE_LOW";
+/// Unconfirmed uploads have reached their shared limit.
+pub const FILE_PENDING_LIMIT: &str = "CATALOG_SOURCE_FILE_PENDING_LIMIT";
+/// Upload the playlist again to use this account.
+pub const FILE_UPLOAD_REQUIRED: &str = "CATALOG_SOURCE_FILE_UPLOAD_REQUIRED";
+/// An unrecognized playlist file was preserved.
+pub const FILE_UNKNOWN: &str = "CATALOG_SOURCE_FILE_UNKNOWN";
+/// Playlist cleanup is pending and will be retried.
+pub const FILE_DISCARD_FAILED: &str = "CATALOG_SOURCE_FILE_DISCARD_FAILED";
+/// The upload requires a full session.
 pub const FILE_AUTHENTICATION_REQUIRED: &str = "CATALOG_SOURCE_FILE_AUTHENTICATION_REQUIRED";
 /// The playlist contains only live channels.
 pub const FILE_NO_MOVIES_OR_SERIES: &str = "CATALOG_SOURCE_FILE_NO_MOVIES_OR_SERIES";
@@ -278,6 +290,12 @@ pub const ACCOUNT_RESPONSE_INVALID: &str = "CATALOG_SOURCE_ACCOUNT_RESPONSE_INVA
 /// Every reason the area can name. Clients key translations on these, so
 /// adding, renaming, or removing one must be deliberate.
 pub const ALL: &[&str] = &[
+    FILE_STORAGE_FAILED,
+    FILE_SPACE_LOW,
+    FILE_PENDING_LIMIT,
+    FILE_UPLOAD_REQUIRED,
+    FILE_UNKNOWN,
+    FILE_DISCARD_FAILED,
     FILE_AUTHENTICATION_REQUIRED,
     FILE_NO_MOVIES_OR_SERIES,
     FILE_UPLOAD_INTERRUPTED,
@@ -553,6 +571,14 @@ pub fn refused(reason: &'static str, message: impl Into<String>) -> AppError {
 /// repeats input.
 pub fn describe(reason: &str) -> &'static str {
     match reason {
+        FILE_STORAGE_FAILED => "The playlist file could not be stored.",
+        FILE_PENDING_LIMIT => {
+            "Confirm a pending playlist or wait for it to expire before uploading another."
+        }
+        FILE_SPACE_LOW => "There is not enough free space to store this playlist.",
+        FILE_UPLOAD_REQUIRED => "Upload the playlist again to use this account.",
+        FILE_UNKNOWN => "An unrecognized playlist file was preserved.",
+        FILE_DISCARD_FAILED => "Playlist cleanup is pending and will be retried.",
         FILE_AUTHENTICATION_REQUIRED => "A full session is required to analyze a file.",
         FILE_NO_MOVIES_OR_SERIES => {
             "This playlist contains only live channels, with no movies or series."

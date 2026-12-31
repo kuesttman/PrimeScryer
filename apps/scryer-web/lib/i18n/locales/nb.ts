@@ -17054,8 +17054,15 @@ const nb: LocaleDictionary = {
     "Denne spillelisten inneholder bare direktesendte kanaler. Den har ingen filmer eller serier.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Opplastingen ble avbrutt eller tok for lang tid. Prøv igjen.",
-  "catalogSources.refusal.fileNotConvertible":
-    "Listen blander flere kontoer eller følger ikke Xtream-formatet. I neste versjon kan du lagre filer.",
+  "catalogSources.accounts.fileStored": "Listen lagres kryptert. Ubekreftede opplastinger slettes etter én time, gamle versjoner etter erstatning og gjeldende fil når kontoen eller kilden fjernes.",
+  "catalogSources.accounts.fileReplace": "Last opp ny versjon",
+  "catalogSources.accounts.fileDelta": "Titler lagt til: {{added}} · Fjernet: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Last opp filen på nytt.",
+  "catalogSources.refusal.filePendingLimit": "Grensen for ventende spillelister er nådd. Bekreft en opplasting eller vent til den utløper.",
+  "catalogSources.refusal.fileSpaceLow": "Ikke nok ledig plass.",
+  "catalogSources.refusal.fileUnknown": "Ukjent fil beholdt.",
+  "catalogSources.refusal.fileDiscardFailed": "Sletting mislyktes. Vi prøver igjen.",
+  "catalogSources.refusal.fileNotConvertible": "Listen blander flere kontoer eller følger ikke Xtream-formatet.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Analysen er utløpt eller ugyldig. Last opp filen på nytt.",
   "catalogSources.refusal.fileAnalysisBusy":

@@ -101,3 +101,58 @@ pub fn decrypt_value(key: &EncryptionKey, stored: &str) -> Result<String, String
 pub fn is_encrypted(value: &str) -> bool {
     value.starts_with(ENCRYPTED_PREFIX)
 }
+
+#[cfg(test)]
+mod catalog_block_tests {
+    use super::*;
+
+    #[test]
+    fn catalog_blocks_are_confidential_and_bound_to_file_account_and_position() {
+        let key = EncryptionKey::generate();
+        let plain = b"fixture-user/fixture-password";
+        let sealed = key.seal_catalog_block(b"account/file/1", plain).unwrap();
+        for needle in ["fixture-user", "fixture-password"] {
+            assert!(!sealed.windows(needle.len()).any(|w| w == needle.as_bytes()));
+        }
+        assert_eq!(
+            key.open_catalog_block(b"account/file/1", &sealed).unwrap(),
+            plain
+        );
+        for wrong in ["account/file/2", "other/file/1", "account/other/1"] {
+            assert!(key.open_catalog_block(wrong.as_bytes(), &sealed).is_none());
+        }
+        assert!(
+            key.open_catalog_block(b"account/file/1", &sealed[1..])
+                .is_none()
+        );
+    }
+}
+
+impl EncryptionKey {
+    /// Binary frames use the vault key, a fresh nonce per frame and nonempty
+    /// associated data, disjoint from configuration envelopes.
+    pub fn seal_catalog_block(&self, aad: &[u8], bytes: &[u8]) -> Option<Vec<u8>> {
+        let mut nonce = [0; NONCE_LEN];
+        SystemRandom::new().fill(&mut nonce).ok()?;
+        let mut sealed = bytes.to_vec();
+        self.make_key()
+            .seal_in_place_append_tag(
+                Nonce::assume_unique_for_key(nonce),
+                Aad::from(aad),
+                &mut sealed,
+            )
+            .ok()?;
+        Some([nonce.as_slice(), &sealed].concat())
+    }
+
+    pub fn open_catalog_block(&self, aad: &[u8], bytes: &[u8]) -> Option<Vec<u8>> {
+        let (nonce, sealed) = bytes.split_at_checked(NONCE_LEN)?;
+        let nonce = Nonce::try_assume_unique_for_key(nonce).ok()?;
+        let mut data = sealed.to_vec();
+        let plain = self
+            .make_key()
+            .open_in_place(nonce, Aad::from(aad), &mut data)
+            .ok()?;
+        Some(plain.to_vec())
+    }
+}

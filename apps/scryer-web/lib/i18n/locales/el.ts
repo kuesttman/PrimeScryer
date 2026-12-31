@@ -17410,8 +17410,15 @@ const el: LocaleDictionary = {
     "Η λίστα περιέχει μόνο ζωντανά κανάλια. Δεν περιέχει ταινίες ή σειρές.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Η μεταφόρτωση διακόπηκε ή έληξε το χρονικό όριο. Δοκιμάστε ξανά.",
-  "catalogSources.refusal.fileNotConvertible":
-    "Αυτή η λίστα συνδυάζει πολλούς λογαριασμούς ή δεν ακολουθεί τη μορφή Xtream. Η επόμενη έκδοση θα επιτρέπει την αποθήκευση αρχείων.",
+  "catalogSources.accounts.fileStored": "Η λίστα αποθηκεύεται κρυπτογραφημένη. Η μη επιβεβαιωμένη μεταφόρτωση διαγράφεται μετά από μία ώρα, η παλιά έκδοση μετά την αντικατάσταση και το τρέχον αρχείο όταν αφαιρεθεί ο λογαριασμός ή η πηγή.",
+  "catalogSources.accounts.fileReplace": "Μεταφόρτωση νέας έκδοσης",
+  "catalogSources.accounts.fileDelta": "Τίτλοι που προστέθηκαν: {{added}} · Αφαιρέθηκαν: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Μεταφορτώστε ξανά το αρχείο.",
+  "catalogSources.refusal.filePendingLimit": "Συμπληρώθηκε το όριο για λίστες σε αναμονή. Επιβεβαιώστε μια μεταφόρτωση ή περιμένετε να λήξει.",
+  "catalogSources.refusal.fileSpaceLow": "Δεν υπάρχει αρκετός ελεύθερος χώρος.",
+  "catalogSources.refusal.fileUnknown": "Το άγνωστο αρχείο διατηρήθηκε.",
+  "catalogSources.refusal.fileDiscardFailed": "Η διαγραφή απέτυχε. Θα γίνει νέα προσπάθεια.",
+  "catalogSources.refusal.fileNotConvertible": "Αυτή η λίστα συνδυάζει πολλούς λογαριασμούς ή δεν ακολουθεί τη μορφή Xtream.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Η ανάλυση έχει λήξει ή δεν είναι έγκυρη. Μεταφορτώστε ξανά το αρχείο.",
   "catalogSources.refusal.fileAnalysisBusy":

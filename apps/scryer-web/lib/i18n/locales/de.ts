@@ -17265,8 +17265,15 @@ const de: LocaleDictionary = {
     "Diese Wiedergabeliste enthält nur Live-Sender. Sie enthält keine Filme oder Serien.",
   "catalogSources.refusal.fileUploadInterrupted":
     "Der Upload wurde unterbrochen oder hat zu lange gedauert. Versuche es erneut.",
-  "catalogSources.refusal.fileNotConvertible":
-    "Diese Liste enthält mehrere Konten oder entspricht nicht dem Xtream-Format. Ab der nächsten Version kannst du Dateien speichern.",
+  "catalogSources.accounts.fileStored": "Die Liste wird verschlüsselt gespeichert. Unbestätigte Uploads werden nach einer Stunde gelöscht, alte Versionen nach dem Ersetzen und die aktuelle Datei beim Entfernen des Kontos oder der Quelle.",
+  "catalogSources.accounts.fileReplace": "Neue Version hochladen",
+  "catalogSources.accounts.fileDelta": "Hinzugefügte Titel: {{added}} · Entfernt: {{removed}}",
+  "catalogSources.refusal.fileUploadRequired": "Datei erneut hochladen.",
+  "catalogSources.refusal.filePendingLimit": "Das Limit für ausstehende Wiedergabelisten ist erreicht. Bestätige einen Upload oder warte, bis er abläuft.",
+  "catalogSources.refusal.fileSpaceLow": "Nicht genug freier Speicherplatz.",
+  "catalogSources.refusal.fileUnknown": "Unbekannte Datei beibehalten.",
+  "catalogSources.refusal.fileDiscardFailed": "Löschen fehlgeschlagen. Ein neuer Versuch folgt.",
+  "catalogSources.refusal.fileNotConvertible": "Diese Liste enthält mehrere Konten oder entspricht nicht dem Xtream-Format.",
   "catalogSources.refusal.fileAnalysisInvalid":
     "Die Analyse ist abgelaufen oder ungültig. Lade die Datei erneut hoch.",
   "catalogSources.refusal.fileAnalysisBusy":

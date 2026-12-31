@@ -169,6 +169,9 @@ pub(super) async fn check_batch(
     let due = accounts
         .iter()
         .filter_map(|account| {
+            if account.kind == super::accounts::AccountKind::File {
+                return None;
+            }
             if automatic && (!account.enabled || account.url.is_none() || !account.check_due(now)) {
                 return None;
             }

@@ -12,6 +12,7 @@ pub const MAX_ACCOUNT_CONNECTIONS: i32 = 50;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AccountKind {
+    File,
     M3uUrl,
     Xtream,
 }
@@ -19,6 +20,7 @@ pub enum AccountKind {
 impl AccountKind {
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::File => "file",
             Self::M3uUrl => "m3u_url",
             Self::Xtream => "xtream",
         }
@@ -26,6 +28,7 @@ impl AccountKind {
 
     pub fn parse(value: &str) -> Option<Self> {
         match value {
+            "file" => Some(Self::File),
             "m3u_url" => Some(Self::M3uUrl),
             "xtream" => Some(Self::Xtream),
             _ => None,
@@ -182,6 +185,7 @@ impl fmt::Debug for CatalogSourceAccount {
 
 #[derive(Clone, PartialEq, Eq)]
 pub enum AccountAddress {
+    File(super::stored_files::StoredFile),
     M3uUrl(String),
     Xtream {
         server: Zeroizing<String>,
@@ -199,6 +203,7 @@ impl fmt::Debug for AccountAddress {
 impl AccountAddress {
     pub fn into_url(self) -> Result<(AccountKind, SourceUrl), CatalogRefusal> {
         match self {
+            Self::File(_) => Err(CatalogRefusal::new(refusal::ACCOUNT_INPUT_INVALID)),
             Self::M3uUrl(raw) => Ok((AccountKind::M3uUrl, SourceUrl::parse(&raw)?)),
             Self::Xtream {
                 server,

@@ -91,6 +91,11 @@ pub trait CatalogListFetcher: Send + Sync {
 /// The body of a list, read chunk by chunk.
 #[async_trait]
 pub trait CatalogListBody: Send {
+    /// Wire size when the transport enforces a declared length.
+    fn content_length(&self) -> Option<u64> {
+        None
+    }
+
     /// The next chunk, or `None` at the end of the body.
     async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, CatalogRefusal>;
 }
@@ -222,6 +227,26 @@ impl fmt::Debug for HttpCatalogListFetcher {
             .field("limits", &self.limits)
             .finish_non_exhaustive()
     }
+}
+
+/// Validate every stored entry without a DNS request per item. Resolution,
+/// IP pinning and redirects are checked again at each actual download hop.
+pub(super) fn validate_file_address(raw: &str) -> Result<(), CatalogRefusal> {
+    let url = scryer_outbound_http::validate_untrusted_public_http_url(raw, LABEL)
+        .map_err(|error| destination_refusal(&error, Hop::First))?;
+    let blocked = match url.host() {
+        Some(url::Host::Ipv4(ip)) => !is_public_http_ip(ip.into()),
+        Some(url::Host::Ipv6(ip)) => !is_public_http_ip(ip.into()),
+        Some(url::Host::Domain(host)) => {
+            let host = host.trim_end_matches('.');
+            host == "localhost" || host.ends_with(".localhost")
+        }
+        None => true,
+    };
+    if blocked {
+        return Err(guard_refusal(GuardFailure::Forbidden, Hop::First));
+    }
+    Ok(())
 }
 
 impl Default for HttpCatalogListFetcher {

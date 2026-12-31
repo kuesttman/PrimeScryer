@@ -40,6 +40,14 @@ export const CATALOG_SOURCE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   CATALOG_SOURCE_FILE_ANALYSIS_INVALID:
     "catalogSources.refusal.fileAnalysisInvalid",
   CATALOG_SOURCE_FILE_ANALYSIS_BUSY: "catalogSources.refusal.fileAnalysisBusy",
+  CATALOG_SOURCE_FILE_STORAGE_FAILED: "catalogSources.uploadError",
+  CATALOG_SOURCE_FILE_UPLOAD_REQUIRED:
+    "catalogSources.refusal.fileUploadRequired",
+  CATALOG_SOURCE_FILE_PENDING_LIMIT: "catalogSources.refusal.filePendingLimit",
+  CATALOG_SOURCE_FILE_SPACE_LOW: "catalogSources.refusal.fileSpaceLow",
+  CATALOG_SOURCE_FILE_UNKNOWN: "catalogSources.refusal.fileUnknown",
+  CATALOG_SOURCE_FILE_DISCARD_FAILED:
+    "catalogSources.refusal.fileDiscardFailed",
   CATALOG_SOURCE_FILE_INVALID: "catalogSources.refusal.fileInvalid",
   CATALOG_SOURCE_FILE_TOO_LARGE: "catalogSources.refusal.fileTooLarge",
   CATALOG_SOURCE_ACCOUNT_CHECK_UNSUPPORTED:

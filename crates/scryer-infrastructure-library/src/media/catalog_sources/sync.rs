@@ -438,6 +438,37 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
         .await
     }
 
+    async fn reset_building_offers(
+        &self,
+        source_id: &str,
+        snapshot_id: &str,
+    ) -> AppResult<OfferBatchOutcome> {
+        check_ids(source_id, snapshot_id)?;
+        let source_id = source_id.to_owned();
+        let snapshot_id = snapshot_id.to_owned();
+        SqlRuntime::run_in_transaction(&self.datastore, "reset_building_offers", move |tx| {
+            let source_id = source_id.clone();
+            let snapshot_id = snapshot_id.clone();
+            Box::pin(async move {
+                if lock_source(tx, &source_id, "id").await?.is_none()
+                    || snapshot_head(tx, &source_id, &snapshot_id)
+                        .await?
+                        .is_none_or(|head| head.status != "building")
+                {
+                    return Ok(OfferBatchOutcome::NotBuilding);
+                }
+                let rows = SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM ps_catalog_offers WHERE snapshot_id = {} AND source_id = {}",
+                    &[SqlArg::Text(snapshot_id), SqlArg::Text(source_id)],
+                )
+                .await?;
+                Ok(OfferBatchOutcome::Written { rows })
+            })
+        })
+        .await
+    }
+
     async fn activate_snapshot(
         &self,
         activation: SnapshotActivation,
@@ -600,7 +631,26 @@ impl CatalogSnapshotSyncRepository for CatalogSourceStore {
                 let schedule = !source.archived
                     && source.enabled
                     && source.url_revision == snapshot.url_revision;
-                let wait_for_account_change = schedule && reason == refusal::NO_ELIGIBLE_ACCOUNT;
+                // A broken first file can mask a later, retryable refusal.
+                // Keep the normal backoff if another account can still run.
+                let wait_for_account_change = schedule && match reason {
+                    refusal::NO_ELIGIBLE_ACCOUNT => true,
+                    refusal::FILE_UPLOAD_REQUIRED => {
+                        let other = SqlRuntime::fetch_optional(
+                            SqlExec::Tx(tx),
+                            "SELECT a.id FROM ps_catalog_source_accounts a
+                             WHERE a.source_id = {} AND a.enabled = 1
+                               AND a.url_encrypted IS NOT NULL
+                               AND (a.provider_status IS NULL OR a.provider_status NOT IN ('blocked', 'expired'))
+                               AND (COALESCE(a.expires_at, a.provider_expires_at) IS NULL
+                                    OR COALESCE(a.expires_at, a.provider_expires_at) > {})
+                             LIMIT 1",
+                            &[source_id.clone(), time_arg(postgres, now)],
+                        ).await?;
+                        other.is_none()
+                    }
+                    _ => false,
+                };
                 let next_sync_at = if wait_for_account_change {
                     // A provider suspension or expiry can be lifted without an
                     // operator edit. Reuse the existing schedule for the next check.

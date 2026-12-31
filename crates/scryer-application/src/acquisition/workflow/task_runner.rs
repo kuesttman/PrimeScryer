@@ -8898,7 +8898,10 @@ pub(crate) async fn run_catalog_source_sync_worker(
             }
         }
 
-        let is_follow_up = matches!(trigger, Trigger::FollowUp);
+        let is_follow_up = matches!(trigger, Trigger::FollowUp)
+            && app
+                .catalog_sources()
+                .is_none_or(|runtime| !runtime.files.take_sync_request());
         let shutdown = app.runtime.jobs.catalog_source_sync_shutdown.clone();
         let stop_watch = token.clone();
         let cancel_on_shutdown = tokio::spawn(async move {

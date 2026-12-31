@@ -113,9 +113,10 @@ pub struct EditSourceInput {
 pub struct CatalogSourceService {
     sources: Arc<dyn CatalogSourceRepository>,
     reads: Arc<dyn CatalogSourceReadRepository>,
-    cipher: Arc<dyn SourceUrlCipher>,
+    pub(super) cipher: Arc<dyn SourceUrlCipher>,
     events: Arc<dyn CatalogSourceEvents>,
-    clock: Arc<dyn CatalogClock>,
+    pub(super) clock: Arc<dyn CatalogClock>,
+    pub(super) files: Option<std::sync::Weak<super::file_analysis::FileAnalyses>>,
 }
 
 impl fmt::Debug for CatalogSourceService {
@@ -151,6 +152,7 @@ impl CatalogSourceService {
         clock: Arc<dyn CatalogClock>,
     ) -> Self {
         Self {
+            files: None,
             sources,
             reads,
             cipher,
@@ -186,6 +188,7 @@ impl CatalogSourceService {
             NewSourceOrigin::Url(raw) => (
                 SourceOrigin::Url,
                 vec![PreparedAccount {
+                    file: None,
                     url: Some(SourceUrl::parse(&raw).map_err(CatalogRefusal::into_app_error)?),
                     input: AccountInput {
                         label: input.name.trim().to_owned(),
@@ -215,6 +218,9 @@ impl CatalogSourceService {
         let name =
             validate_source_name(&input.name, None).map_err(CatalogRefusal::into_app_error)?;
         for account in &accounts {
+            if account.file.is_some() {
+                continue;
+            }
             let url = account
                 .url
                 .as_ref()
@@ -238,6 +244,9 @@ impl CatalogSourceService {
             .enumerate()
             .map(|(position, account)| self.new_account(&id, account, position, now))
             .collect::<AppResult<Vec<_>>>()?;
+        let activates_file = accounts
+            .iter()
+            .any(|account| account.kind == AccountKind::File);
         let source = self
             .sources
             .create_source(
@@ -258,6 +267,12 @@ impl CatalogSourceService {
             .await?;
         if let Some(analyses) = analyses {
             analyses.commit();
+        }
+        if activates_file
+            && source.enabled
+            && let Some(files) = self.files.as_ref().and_then(std::sync::Weak::upgrade)
+        {
+            files.signal_sync();
         }
         self.changed(&source.id, SourceChange::Created).await;
         Ok(source)
@@ -296,6 +311,9 @@ impl CatalogSourceService {
             let accounts = self.accounts(std::slice::from_ref(&current.id)).await?;
             for (position, account) in accounts.iter().enumerate() {
                 if position == 0 && replacement.is_some() {
+                    if account.kind == AccountKind::File {
+                        return Err(refused(refusal::ACCOUNT_INPUT_INVALID));
+                    }
                     validate_label(&account.label, replacement.as_ref())?;
                 } else if let Some(url) = self.open_account(account)? {
                     validate_source_name(name.as_str(), Some(url.expose_raw()))

@@ -148,3 +148,30 @@ test("an interrupted upload is distinct from malformed playlist content", async 
     });
   }
 });
+
+test("staged replacements preserve the ticket and numeric delta only", async () => {
+  const { request, result } = upload();
+  const staged = {
+    ...analysis,
+    analysisId: "opaque",
+    reason: null,
+    added: 3,
+    removed: 0,
+  };
+  request.response = { ...staged, path: "untrusted", url: "untrusted" };
+  request.onload();
+  assert.deepEqual(await result, { analysis: staged });
+});
+
+test("a full pending playlist queue reports the specific refusal without exposing input", async () => {
+  const { request, result } = upload();
+  request.status = 429;
+  request.response = {
+    reason: "CATALOG_SOURCE_FILE_PENDING_LIMIT",
+    message: "untrusted",
+  };
+  request.onload();
+  assert.deepEqual(await result, {
+    errorKey: "catalogSources.refusal.filePendingLimit",
+  });
+});

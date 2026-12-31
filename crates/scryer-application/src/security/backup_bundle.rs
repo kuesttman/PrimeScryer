@@ -429,6 +429,12 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        // Encrypted playlists live only on this installation. Restored FILE
+        // accounts have no active file and require a new upload.
+        table: "ps_catalog_source_files",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "ps_catalog_source_accounts",
         classification: BackupTableClassification::Export,
     },
@@ -2309,6 +2315,12 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
             "updated_at",
             "provider_expires_at",
         ],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_catalog_source_files",
+        references: &["ps_catalog_source_accounts"],
+        // Reset tables do not decode timestamps on restore.
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_catalog_source_snapshots",

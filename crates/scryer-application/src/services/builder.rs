@@ -942,6 +942,9 @@ impl AppServicesBuilder {
             catalog_sources
                 .sync
                 .bind_download_client(self.services.integrations.download_client.clone());
+            catalog_sources
+                .files
+                .bind_sync_wake(self.runtime.jobs.catalog_source_sync_wake.clone());
             catalog_sources.bind_domain_events(
                 self.services.events.domain_events.clone(),
                 self.runtime.events.domain_event_broadcast.clone(),
