@@ -709,7 +709,34 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
 
 pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let custom_job_id = run.custom_job_id().map(|id| id.to_string().into());
+    let external_work = run.external_work().map(|details| {
+        use scryer_application::external_work::ItemResult;
+        ExternalWorkPayload {
+            no_signal: !run.status.is_terminal() && details.no_signal(Utc::now()),
+            kind: details.kind,
+            failed: Long(details.failed),
+            message: details.message,
+            timeout_minutes: details.timeout_minutes,
+            last_report_at: details.last_report_at,
+            items: details
+                .items
+                .into_iter()
+                .map(|item| ExternalWorkItemPayload {
+                    name: item.name,
+                    before: item.before,
+                    after: item.after,
+                    error_code: item.error_code,
+                    result: match item.result {
+                        ItemResult::Ok => ExternalWorkItemResult::Ok,
+                        ItemResult::Failed => ExternalWorkItemResult::Failed,
+                        ItemResult::Skipped => ExternalWorkItemResult::Skipped,
+                    },
+                })
+                .collect(),
+        }
+    });
     JobRunPayload {
+        external_work,
         service_pass: run.job_key.is_service_pass(),
         long_running: run.job_key.is_long_running(),
         title_id: run.activity.subject.title_id,

@@ -108,6 +108,8 @@ pub enum JobKeyValue {
     /// A user-defined scheduled script; each script is told apart by its
     /// `customJobId`.
     CustomJob,
+    /// Work reported by an external program.
+    ExternalWork,
 }
 
 /// Broad category assigned to a job.
@@ -541,6 +543,8 @@ pub struct JobDefinitionPayload {
 #[derive(SimpleObject, Clone)]
 #[graphql(complex)]
 pub struct JobRunPayload {
+    /// Details supplied by the external program, if any.
+    pub external_work: Option<ExternalWorkPayload>,
     /// ID of the job run.
     pub id: ID,
     /// Stable key of the job being run.
@@ -669,4 +673,35 @@ impl JobSubjectPayload {
             episode_number: episode.and_then(|episode| episode.episode_number),
         }))
     }
+}
+
+/// Result of one item in an external run.
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+pub enum ExternalWorkItemResult {
+    Ok,
+    Failed,
+    Skipped,
+}
+
+/// An external program's labels are plain text.
+#[derive(SimpleObject, Clone)]
+pub struct ExternalWorkItemPayload {
+    pub name: String,
+    pub result: ExternalWorkItemResult,
+    pub before: Option<String>,
+    pub after: Option<String>,
+    pub error_code: Option<String>,
+}
+
+/// External details alongside the run's display name, worker and typed progress.
+#[derive(SimpleObject, Clone)]
+pub struct ExternalWorkPayload {
+    pub kind: String,
+    pub failed: Long,
+    pub message: Option<String>,
+    pub items: Vec<ExternalWorkItemPayload>,
+    pub timeout_minutes: i32,
+    pub last_report_at: DateTime<Utc>,
+    /// True only while active and past the reporting deadline.
+    pub no_signal: bool,
 }

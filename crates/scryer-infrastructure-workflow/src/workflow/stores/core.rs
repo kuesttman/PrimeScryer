@@ -1390,7 +1390,7 @@ pub async fn recover_stale_processing_imports(
 
 /// Boot-time reconciliation for persisted job runs whose worker died mid-flight.
 ///
-/// Invariant: a `workflow_operations` row in a non-terminal state (`queued`,
+/// Except for external work, a `workflow_operations` row in a non-terminal state (`queued`,
 /// `running`, `discovering`, `paused`, `cancelling`) is only advanced by the in-process worker that owns
 /// it. That worker lives in memory, so once the process restarts it is gone and
 /// the run can never reach a terminal state on its own — it is unfinishable.
@@ -1437,7 +1437,7 @@ pub async fn reconcile_interrupted_job_runs_in_chunks(
              error_text = 'interrupted by restart',
              completed_at = {{}},
              updated_at = {{}}
-         WHERE job_key IS NOT NULL
+         WHERE job_key IS NOT NULL AND job_key <> 'external_work'
            AND status IN ({active})",
         JobRunStatus::Failed.as_str(),
     );
@@ -1460,7 +1460,7 @@ pub async fn reconcile_interrupted_job_runs_in_chunks(
         let spared: HashSet<String> = excluded_run_ids.iter().cloned().collect();
         let read = format!(
             "SELECT id FROM workflow_operations
-             WHERE job_key IS NOT NULL
+             WHERE job_key IS NOT NULL AND job_key <> 'external_work'
                AND status IN ({active})"
         );
         SqlRuntime::run_in_transaction(datastore, "reconcile_interrupted_job_runs", move |tx| {

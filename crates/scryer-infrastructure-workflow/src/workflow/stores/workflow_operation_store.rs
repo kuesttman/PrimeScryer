@@ -551,8 +551,15 @@ impl JobRunRepository for WorkflowOperationStore {
         }
         let mut sql = "SELECT * FROM workflow_operations WHERE job_key IS NOT NULL".to_owned();
         let mut args = Vec::new();
+        let active_only = filter.statuses == JobRunStatus::ACTIVE;
         if let Some(job_key) = filter.job_key {
-            sql.push_str(" AND job_key = {}");
+            // At recovery a key may have years of history and no active run.
+            // Filter the active set instead of walking that key's history.
+            sql.push_str(if active_only {
+                " AND (job_key || '') = {}"
+            } else {
+                " AND job_key = {}"
+            });
             args.push(SqlArg::Text(job_key.as_str().to_owned()));
         }
         let statuses: Vec<&str> = filter
@@ -560,7 +567,15 @@ impl JobRunRepository for WorkflowOperationStore {
             .iter()
             .map(|status| status.as_str())
             .collect();
-        push_one_of(&mut sql, &mut args, "status", &statuses);
+        if active_only {
+            // Match the active partial index literally, including on SQLite.
+            sql.push_str(&format!(
+                " AND status IN ({})",
+                active_job_run_status_list()
+            ));
+        } else {
+            push_one_of(&mut sql, &mut args, "status", &statuses);
+        }
         let sources: Vec<&str> = filter
             .trigger_sources
             .iter()
@@ -713,6 +728,33 @@ impl JobRunRepository for WorkflowOperationStore {
             .into_iter()
             .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
             .collect()
+    }
+
+    async fn set_external_work_command(
+        &self,
+        id: &str,
+        status: JobRunStatus,
+        pending: Option<String>,
+    ) -> AppResult<()> {
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "set_external_work_command",
+            &format!(
+                "UPDATE workflow_operations SET status = {{}}, summary_json = {{}}, updated_at = {{}}
+                 WHERE id = {{}} AND job_key = 'external_work' AND status IN ({})",
+                active_job_run_status_list()
+            ),
+            vec![
+                SqlArg::Text(status.as_str().to_owned()),
+                json_arg_for_datastore(&self.datastore, pending.as_deref())?,
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(id.to_owned()),
+            ],
+        ).await?;
+        if rows == 0 {
+            return Err(AppError::Repository("inactive external run".into()));
+        }
+        Ok(())
     }
 
     async fn update_job_run_control_status(
@@ -911,4 +953,81 @@ fn lifecycle_search_receipt_from_row(row: &SqlRow) -> AppResult<LifecycleActionJ
         .validate_schema()
         .map_err(|error| AppError::Repository(error.to_string()))?;
     Ok(receipt)
+}
+
+#[cfg(test)]
+mod external_work_tests {
+    use super::*;
+
+    async fn assert_external_work_survives_restart(db: StoreDatastore) {
+        for sql in [
+            "CREATE TEMP TABLE workflow_operations (
+                id TEXT PRIMARY KEY NOT NULL, job_key TEXT, status TEXT, progress_json JSONB,
+                summary_json JSONB, error_text TEXT, completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ)",
+            "CREATE TEMP TABLE workflow_private_inputs (run_id TEXT PRIMARY KEY NOT NULL, input_encrypted TEXT)",
+            r#"INSERT INTO workflow_operations (id, job_key, status, progress_json)
+                VALUES ('remote', 'external_work', 'running', '{"failed":1}'),
+                       ('local', 'housekeeping', 'running', NULL)"#,
+        ] {
+            SqlRuntime::execute_write(&db, "external_work_fixture",sql,Vec::new()).await.unwrap();
+        }
+        let store = WorkflowOperationStore::new(db.clone());
+        let pending = r#"{"command":"PAUSE"}"#;
+        store
+            .set_external_work_command("remote", JobRunStatus::Paused, Some(pending.into()))
+            .await
+            .unwrap();
+        assert_eq!(store.reconcile_interrupted_job_runs(&[]).await.unwrap(), 1);
+        assert_eq!(
+            store
+                .reconcile_interrupted_job_runs_in_chunks(&["a".into(), "b".into()], 1)
+                .await
+                .unwrap(),
+            0
+        );
+        for expected in [Some(pending), None] {
+            let row = SqlRuntime::fetch_optional(db.read_exec(),
+                "SELECT status, progress_json, summary_json FROM workflow_operations WHERE id = 'remote'", &[])
+                .await.unwrap().unwrap();
+            assert_eq!(row.text("status").unwrap(), "paused");
+            assert_eq!(
+                json_text_from_row(&row, "progress_json")
+                    .unwrap()
+                    .as_deref(),
+                Some(r#"{"failed":1}"#)
+            );
+            assert_eq!(
+                json_text_from_row(&row, "summary_json").unwrap().as_deref(),
+                expected
+            );
+            if expected.is_some() {
+                store
+                    .set_external_work_command("remote", JobRunStatus::Paused, None)
+                    .await
+                    .unwrap();
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn sqlite_external_work_restart() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        assert_external_work_survives_restart(StoreDatastore::sqlite(pool, Default::default()))
+            .await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated fixture database"]
+    async fn postgres_external_work_restart() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&std::env::var("SCRYER_TEST_POSTGRES_URL").unwrap())
+            .await
+            .unwrap();
+        assert_external_work_survives_restart(StoreDatastore::Postgres { pool }).await;
+    }
 }

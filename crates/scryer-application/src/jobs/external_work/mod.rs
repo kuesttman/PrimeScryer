@@ -1,0 +1,417 @@
+//! External producers own the lifetime of the work. The usual JobRun tracker
+//! owns the live view; its last checkpoint also serializes writes for that id.
+use super::*;
+use crate::domain_events::DomainEventActor;
+use chrono::{DateTime, TimeDelta, Utc};
+use serde::{Deserialize, Serialize};
+use std::{collections::HashMap, sync::Arc};
+use tokio::sync::{Mutex, OnceCell};
+
+pub mod refusal;
+mod validation;
+
+pub(super) const ID_PREFIX: &str = "external-work-";
+const MAX_ACTIVE: usize = 256;
+const WRITE_INTERVAL: TimeDelta = TimeDelta::seconds(15);
+
+type Records = Mutex<HashMap<String, Arc<Mutex<JobRunRecord>>>>;
+pub(super) type Checkpoints = OnceCell<Records>;
+
+#[derive(Clone, Copy, Debug)]
+pub enum Unit {
+    Items,
+    Bytes,
+}
+
+#[derive(Clone, Debug)]
+pub struct Start {
+    pub key: Option<String>,
+    pub name: String,
+    pub kind: String,
+    pub server: Option<String>,
+    pub total: Option<i64>,
+    pub unit: Unit,
+    pub timeout_minutes: Option<i32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ItemResult {
+    Ok,
+    Failed,
+    Skipped,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Item {
+    pub name: String,
+    pub result: ItemResult,
+    pub before: Option<String>,
+    pub after: Option<String>,
+    pub error_code: Option<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Report {
+    pub done: i64,
+    pub total: Option<i64>,
+    pub failed: i64,
+    pub rate: Option<f64>,
+    pub estimated_finish_at: Option<DateTime<Utc>>,
+    pub message: Option<String>,
+    pub items: Vec<Item>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum Command {
+    Pause,
+    Resume,
+    Stop,
+}
+
+// A JSON object round-trips through both stores. PostgreSQL decodes a
+// top-level JSON string as bare text.
+#[derive(Serialize, Deserialize)]
+struct Pending {
+    command: Command,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum Outcome {
+    Completed,
+    Warning,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Details {
+    pub name: String,
+    pub kind: String,
+    pub timeout_minutes: i32,
+    pub last_report_at: DateTime<Utc>,
+    pub failed: i64,
+    pub message: Option<String>,
+    pub items: Vec<Item>,
+}
+
+impl Details {
+    pub fn no_signal(&self, now: DateTime<Utc>) -> bool {
+        now - self.last_report_at >= TimeDelta::minutes(i64::from(self.timeout_minutes))
+    }
+}
+
+fn decode(json: Option<&str>) -> Option<Details> {
+    serde_json::from_str(json?).ok()
+}
+
+pub(super) fn display_name(record: &JobRunRecord) -> String {
+    if record.job_key == JobKey::ExternalWork
+        && let Some(details) = decode(record.progress_json.as_deref())
+    {
+        return details.name;
+    }
+    record.job_key.display_name().to_owned()
+}
+
+impl JobRun {
+    pub fn external_work(&self) -> Option<Details> {
+        if self.job_key != JobKey::ExternalWork {
+            return None;
+        }
+        decode(self.progress_json.as_deref())
+    }
+}
+
+fn not_active() -> AppError {
+    AppError::validation_refused(refusal::NOT_ACTIVE, "External work is not active")
+}
+
+fn invalid_record() -> AppError {
+    AppError::Repository("Invalid stored external work".into())
+}
+
+fn run_id(actor: &User, key: Option<&str>) -> String {
+    // Scope replay to the initiating account. No caller-supplied id or raw
+    // key can collide with another kind of run or appear in its events.
+    match key {
+        Some(key) => {
+            let mut digest = blake3::Hasher::new();
+            digest
+                .update(actor.id.as_bytes())
+                .update(&[0])
+                .update(key.as_bytes());
+            format!("{ID_PREFIX}{}", digest.finalize().to_hex())
+        }
+        None => format!("{ID_PREFIX}{}", uuid::Uuid::new_v4()),
+    }
+}
+
+impl AppUseCase {
+    pub(super) async fn external_checkpoints(&self) -> AppResult<&Records> {
+        let tracker = &self.runtime.jobs.job_run_tracker;
+        tracker
+            .external
+            .get_or_try_init(|| async {
+                let records = self
+                    .services
+                    .events
+                    .job_runs
+                    .list_job_run_history(
+                        &JobRunHistoryFilter {
+                            job_key: Some(JobKey::ExternalWork),
+                            statuses: JobRunStatus::ACTIVE.to_vec(),
+                            ..Default::default()
+                        },
+                        None,
+                        MAX_ACTIVE,
+                    )
+                    .await?;
+                let mut active = HashMap::new();
+                for record in records {
+                    tracker
+                        .upsert_active_run(JobRun::from_record(&record, None))
+                        .await;
+                    active.insert(record.id.clone(), Arc::new(Mutex::new(record)));
+                }
+                Ok(Mutex::new(active))
+            })
+            .await
+    }
+
+    pub async fn start_external_work(&self, actor: &User, start: Start) -> AppResult<JobRun> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        start.validate()?;
+        let id = run_id(actor, start.key.as_deref());
+        // One admission at a time on this single node. The primary key is
+        // also the durable replay receipt for as long as history is retained.
+        let mut active = self.external_checkpoints().await?.lock().await;
+        let tracker = &self.runtime.jobs.job_run_tracker;
+        // A cancelled start may already have published the run but not
+        // installed its checkpoint. Recover it from the durable receipt.
+        if active.contains_key(&id)
+            && let Some(run) = tracker.active_run(&id).await
+        {
+            return Ok(run);
+        }
+        if start.key.is_some()
+            && let Some(record) = self.services.events.job_runs.get_job_run(&id).await?
+        {
+            if record.job_key != JobKey::ExternalWork
+                || record.actor_user_id.as_deref() != Some(actor.id.as_str())
+            {
+                return Err(invalid_record());
+            }
+            let run = JobRun::from_record(&record, None);
+            if !record.status.is_terminal() {
+                tracker.upsert_active_run(run.clone()).await;
+                active.insert(id, Arc::new(Mutex::new(record)));
+            }
+            return Ok(run);
+        }
+        if active.len() >= MAX_ACTIVE {
+            return Err(AppError::validation_refused(
+                refusal::CAPACITY,
+                "Too many active external runs",
+            ));
+        }
+        let details = Details {
+            name: start.name,
+            kind: start.kind,
+            timeout_minutes: start.timeout_minutes.unwrap_or(5),
+            last_report_at: self.runtime.environment.now(),
+            failed: 0,
+            message: None,
+            items: Vec::new(),
+        };
+        let activity = JobRunActivity {
+            runs_on: JobRunsOn::from_worker(start.server),
+            progress: JobRunProgress {
+                done: Some(0),
+                total: start.total,
+                unit: Some(match start.unit {
+                    Unit::Items => JobProgressUnit::Items,
+                    Unit::Bytes => JobProgressUnit::Bytes,
+                }),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let registration = JobRunRegistration::new(
+            JobKey::ExternalWork,
+            JobTriggerSource::Manual,
+            DomainEventActor::user(actor),
+        )
+        .run_id(id.clone())
+        .owner(Some(actor.id.clone()))
+        .activity(activity)
+        .progress_json(Some(serde_json::json!(details).to_string()));
+        let handle = self.register_job_run(registration).await?;
+        let record = handle.record().clone();
+        handle.release();
+        let run = JobRun::from_record(&record, None);
+        active.insert(id, Arc::new(Mutex::new(record)));
+        Ok(run)
+    }
+
+    async fn external_record(
+        &self,
+        actor: &User,
+        id: &str,
+    ) -> AppResult<tokio::sync::OwnedMutexGuard<JobRunRecord>> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        validation::text(id, 128)?;
+        let slot = self
+            .external_checkpoints()
+            .await?
+            .lock()
+            .await
+            .get(id)
+            .cloned()
+            .ok_or_else(not_active)?;
+        let record = slot.lock_owned().await;
+        if record.status.is_terminal() {
+            return Err(not_active());
+        }
+        Ok(record)
+    }
+
+    pub async fn report_external_work(
+        &self,
+        actor: &User,
+        id: &str,
+        report: Report,
+    ) -> AppResult<Option<Command>> {
+        let mut saved = self.external_record(actor, id).await?;
+        let tracker = &self.runtime.jobs.job_run_tracker;
+        let mut run = tracker.active_run(id).await.ok_or_else(not_active)?;
+        let mut details = run.external_work().ok_or_else(invalid_record)?;
+        let total = report.total.or(run.activity.progress.total);
+        report.validate(total)?;
+        let now = self.runtime.environment.now();
+        let progress = JobRunProgress {
+            done: Some(report.done),
+            total,
+            unit: run.activity.progress.unit,
+            rate: report.rate,
+            estimated_finish_at: report.estimated_finish_at,
+            phase: None,
+        };
+        details.failed = report.failed;
+        details.message = report.message;
+        details.items = report.items;
+        let mut previous = decode(saved.progress_json.as_deref()).ok_or_else(invalid_record)?;
+        let due = now - previous.last_report_at >= WRITE_INTERVAL;
+        // A heartbeat updates liveness in memory, never dirties a checkpoint.
+        previous.last_report_at = details.last_report_at;
+        let dirty = previous != details || saved.activity.progress != progress;
+        details.last_report_at = now;
+        run.activity.progress = progress;
+        run.progress_json = Some(serde_json::json!(details).to_string());
+        let command = saved
+            .summary_json
+            .as_deref()
+            .map(serde_json::from_str::<Pending>)
+            .transpose()
+            .map_err(|_| invalid_record())?
+            .map(|pending| pending.command);
+        let store = &self.services.events.job_runs;
+        if due && dirty {
+            let mut next = saved.clone();
+            next.progress_json = run.progress_json.clone();
+            next.activity.progress = run.activity.progress.clone();
+            next.summary_json = None;
+            *saved = store.update_job_run(&next).await?;
+        } else if command.is_some() {
+            store
+                .set_external_work_command(id, saved.status, None)
+                .await?;
+            saved.summary_json = None;
+        }
+        tracker.upsert_active_run(run).await;
+        Ok(command)
+    }
+
+    pub async fn control_external_work(
+        &self,
+        actor: &User,
+        id: &str,
+        command: Command,
+    ) -> AppResult<JobRun> {
+        let mut saved = self.external_record(actor, id).await?;
+        let tracker = &self.runtime.jobs.job_run_tracker;
+        let mut run = tracker.active_run(id).await.ok_or_else(not_active)?;
+        let status = match command {
+            Command::Pause => JobRunStatus::Paused,
+            Command::Resume => JobRunStatus::Running,
+            Command::Stop => JobRunStatus::Cancelling,
+        };
+        if saved.status == status {
+            return Ok(run);
+        }
+        if saved.status == JobRunStatus::Cancelling {
+            return Err(AppError::validation_refused(
+                refusal::STOPPING,
+                "External work is stopping",
+            ));
+        }
+        let pending = Some(serde_json::json!(Pending { command }).to_string());
+        self.services
+            .events
+            .job_runs
+            .set_external_work_command(id, status, pending.clone())
+            .await?;
+        saved.status = status;
+        saved.summary_json = pending;
+        run.status = status;
+        tracker.upsert_active_run(run.clone()).await;
+        Ok(run)
+    }
+
+    pub async fn finish_external_work(
+        &self,
+        actor: &User,
+        id: &str,
+        outcome: Outcome,
+    ) -> AppResult<JobRun> {
+        let mut saved = self.external_record(actor, id).await?;
+        let run = self
+            .runtime
+            .jobs
+            .job_run_tracker
+            .active_run(id)
+            .await
+            .ok_or_else(not_active)?;
+        let status = match outcome {
+            Outcome::Completed => JobRunStatus::Completed,
+            Outcome::Warning => JobRunStatus::Warning,
+            Outcome::Failed => JobRunStatus::Failed,
+            Outcome::Cancelled => JobRunStatus::Cancelled,
+        };
+        let mut final_record = saved.clone();
+        final_record.progress_json = run.progress_json;
+        final_record.activity.progress = run.activity.progress;
+        if status == JobRunStatus::Cancelled {
+            final_record.activity.outcome_reason =
+                Some(crate::error_reasons::jobs::RUN_CANCELLED.into());
+        }
+        let ended = self
+            .finish_job_run_record(
+                final_record,
+                DomainEventActor::user(actor),
+                None,
+                None,
+                None,
+                Some(status),
+            )
+            .await?;
+        saved.status = status;
+        self.external_checkpoints().await?.lock().await.remove(id);
+        Ok(JobRun::from_record(&ended, None))
+    }
+}

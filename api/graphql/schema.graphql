@@ -11677,6 +11677,75 @@ type ExternalSubtitlePayload {
 	downloadedAt: DateTime!
 }
 
+enum ExternalWorkCommand {
+	NONE
+	PAUSE
+	RESUME
+	STOP
+}
+
+enum ExternalWorkControl {
+	PAUSE
+	RESUME
+	STOP
+}
+
+input ExternalWorkItemInput {
+	name: String!
+	result: ExternalWorkItemResult!
+	before: String
+	after: String
+	errorCode: String
+}
+
+"""
+An external program's labels are plain text.
+"""
+type ExternalWorkItemPayload {
+	name: String!
+	result: ExternalWorkItemResult!
+	before: String
+	after: String
+	errorCode: String
+}
+
+"""
+Result of one item in an external run.
+"""
+enum ExternalWorkItemResult {
+	OK
+	FAILED
+	SKIPPED
+}
+
+enum ExternalWorkOutcome {
+	COMPLETED
+	WARNING
+	FAILED
+	CANCELLED
+}
+
+"""
+External details alongside the run's display name, worker and typed progress.
+"""
+type ExternalWorkPayload {
+	kind: String!
+	failed: Long!
+	message: String
+	items: [ExternalWorkItemPayload!]!
+	timeoutMinutes: Int!
+	lastReportAt: DateTime!
+	"""
+	True only while active and past the reporting deadline.
+	"""
+	noSignal: Boolean!
+}
+
+enum ExternalWorkUnit {
+	ITEMS
+	BYTES
+}
+
 """
 Scoring-persona selection for a content scope.
 """
@@ -16219,6 +16288,10 @@ enum JobKeyValue {
 	`customJobId`.
 	"""
 	CUSTOM_JOB
+	"""
+	Work reported by an external program.
+	"""
+	EXTERNAL_WORK
 }
 
 """
@@ -16308,6 +16381,10 @@ input JobRunHistoryFilterInput {
 Current status and progress of one job run.
 """
 type JobRunPayload {
+	"""
+	Details supplied by the external program, if any.
+	"""
+	externalWork: ExternalWorkPayload
 	"""
 	ID of the job run.
 	"""
@@ -28071,6 +28148,22 @@ type MutationRoot {
 		"""
 		input: DeleteDownloadInput!
 	): DownloadQueueActionPayload!
+	"""
+	Register external work or recover its run by replay key. Requires system settings management.
+	"""
+	startExternalWork(input: StartExternalWorkInput!): JobRunPayload!
+	"""
+	Report a snapshot and consume the pending command. Requires system settings management.
+	"""
+	reportExternalWork(id: ID!, input: ReportExternalWorkInput!): ExternalWorkCommand!
+	"""
+	Store the last report and end external work. Requires system settings management.
+	"""
+	finishExternalWork(id: ID!, outcome: ExternalWorkOutcome!): JobRunPayload!
+	"""
+	Set the command for the next report. Requires system settings management.
+	"""
+	controlExternalWork(id: ID!, command: ExternalWorkControl!): JobRunPayload!
 	"""
 	Start the configured background job, or a scheduled script when the key is
 	`CUSTOM_JOB`, and return its accepted run snapshot.
@@ -40805,6 +40898,25 @@ type ReorderDownloadClientConfigsPayload {
 	ids: [ID!]!
 }
 
+input ReportExternalWorkInput {
+	done: Long!
+	"""
+	Omission keeps the previous total.
+	"""
+	total: Long
+	failed: Long!
+	"""
+	Units per second.
+	"""
+	rate: Float
+	estimatedFinishAt: DateTime
+	message: String
+	"""
+	Snapshot of at most 20 recent items. Omission clears the list.
+	"""
+	items: [ExternalWorkItemInput!]
+}
+
 """
 A head a request rule's source can define. Votes decide the outcome; the
 other heads shape what an approval does or say something to the people who
@@ -44692,6 +44804,28 @@ input StartExternalImportProwlarrWarmupInput {
 	Connection URL and API key.
 	"""
 	connection: ExternalImportConnectionInput!
+}
+
+input StartExternalWorkInput {
+	"""
+	Optional replay key scoped to this user, up to 128 characters.
+	"""
+	key: String
+	"""
+	Display name, up to 80 characters.
+	"""
+	name: String!
+	"""
+	SCREAMING_SNAKE identifier, up to 40 characters.
+	"""
+	kind: String!
+	server: String
+	unit: ExternalWorkUnit!
+	total: Long
+	"""
+	Minutes without a report before losing signal, 1 to 60, default 5.
+	"""
+	timeoutMinutes: Int
 }
 
 """
