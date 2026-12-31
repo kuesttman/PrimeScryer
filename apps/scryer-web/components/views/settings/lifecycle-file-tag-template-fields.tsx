@@ -7,7 +7,7 @@ import {
   FILE_TAG_AUDIO_CHOICES,
   FILE_TAG_CONTAINER_CHOICES,
   FILE_TAG_RESOLUTION_CHOICES,
-  FILE_TAG_VIDEO_CHOICES,
+  fileTagVideoChoices,
   LOW_QUALITY_RESOLUTION_CHOICES,
   type FileTagTemplateParameters,
 } from "@/lib/utils/lifecycle-file-tag-templates";
@@ -25,7 +25,7 @@ export function LifecycleFileTagTemplateFields({
     const choices = codec
       ? parameters.kind === "UNSUPPORTED_AUDIO_CODEC"
         ? FILE_TAG_AUDIO_CHOICES
-        : FILE_TAG_VIDEO_CHOICES
+        : fileTagVideoChoices(parameters.codecs)
       : FILE_TAG_CONTAINER_CHOICES.map((value) => ({ value, label: value }));
     const selected = codec ? parameters.codecs : parameters.containers;
     return (

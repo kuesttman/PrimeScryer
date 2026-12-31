@@ -3,6 +3,11 @@ import test from "node:test";
 
 import lifecycleInputContract from "../contracts/lifecycle-input-contract.json" with { type: "json" };
 import en from "../i18n/locales/en.ts";
+import {
+  fileTagTemplateFromSource,
+  fileTagTemplateSource,
+  fileTagVideoChoices,
+} from "./lifecycle-file-tag-templates.ts";
 import { LIFECYCLE_RULE_TEMPLATES } from "../constants/lifecycle-rule-templates.ts";
 import type {
   LifecycleActionStepProgress,
@@ -272,15 +277,6 @@ test("incomplete or reversed file tag parameters cannot generate a rule", () => 
     }).regoSource,
     "",
   );
-  for (const codec of ["XVID", "DIVX"]) {
-    assert.equal(
-      applyLifecycleFileTagTemplate(draft, {
-        kind: "UNSUPPORTED_VIDEO_CODEC",
-        codecs: [codec],
-      }).regoSource,
-      "",
-    );
-  }
   for (const codecs of [[], ["DDP"], ["AV1"], ["unknown"]]) {
     assert.equal(
       applyLifecycleFileTagTemplate(draft, {
@@ -1269,4 +1265,17 @@ test("a rule's load refusal is said by its code, and an unknown code gets the ge
     lifecycleLoadRefusalKey("LIFECYCLE_RULE_SOMETHING_NEW"),
     "settings.lifecycleRuleLoadRefused",
   );
+});
+
+test("a saved rule with a retired video codec reopens and can drop it", () => {
+  const offered = (selected: string[]) =>
+    fileTagVideoChoices(selected).map(({ value }): string => value);
+  for (const kind of ["NONSTANDARD_CODEC", "UNSUPPORTED_VIDEO_CODEC"] as const)
+    for (const codec of ["XVID", "DIVX"]) {
+      const saved = { kind, codecs: ["H.264", codec] };
+      const source = fileTagTemplateSource(saved);
+      assert.deepEqual(fileTagTemplateFromSource(source), saved);
+      assert.ok(offered(saved.codecs).includes(codec));
+      assert.ok(!offered(["H.264"]).includes(codec));
+    }
 });
