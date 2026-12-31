@@ -79,8 +79,11 @@ pub(super) fn source(sql: &mut String, search: Option<&str>) -> Vec<SqlArg> {
         if !args.is_empty() {
             sql.push_str(" INTERSECT ");
         }
+        // The expression keeps SQLite from walking the whole primary key to get
+        // the ids in INTERSECT order instead of seeking the term range.
         sql.push_str(
-            "SELECT DISTINCT item_id FROM ps_telegram_item_terms WHERE term >= {} AND term < {}",
+            "SELECT DISTINCT item_id || '' AS item_id FROM ps_telegram_item_terms
+             WHERE term >= {} AND term < {}",
         );
         // Normalized words never contain U+10FFFF. Binary/C collation
         // puts that sentinel after every possible suffix in both engines.
