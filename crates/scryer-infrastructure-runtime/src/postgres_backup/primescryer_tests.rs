@@ -744,7 +744,8 @@ async fn postgres_restore_from_before_episode_segments_tag_seeds_definition() {
     for custom in [false, true] {
         sqlx::query(
             "DELETE FROM ps_file_tag_definitions
-             WHERE id IN ('system:episode_segments', 'system:legacy_container')",
+             WHERE id IN ('system:episode_segments', 'system:legacy_container',
+                           'system:unsupported_video_codec', 'system:unsupported_audio_codec')",
         )
         .execute(pool)
         .await
@@ -781,6 +782,11 @@ async fn postgres_restore_from_before_episode_segments_tag_seeds_definition() {
         .await
         .unwrap();
         assert_eq!(legacy, "system:legacy_container");
+        let codec_tags = sqlx::query_as(sqlite_side::CODEC_TAGS)
+            .fetch_all(pool)
+            .await
+            .unwrap();
+        sqlite_side::assert_codec_tags(codec_tags, custom);
         if custom {
             let (id, name): (String, String) = sqlx::query_as(
                 "SELECT id, name FROM ps_file_tag_definitions WHERE code = 'EPISODE_SEGMENTS_TAG_A'",

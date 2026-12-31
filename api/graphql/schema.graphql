@@ -27173,6 +27173,8 @@ type MissingLibraryImprovementPage {
 
 """
 Why an existing title or episode has a version to improve.
+For container and codec reasons, a replacement must have none of the three
+file tags for unsupported containers, video codecs or audio codecs.
 """
 enum MissingLibraryImprovementReason {
 	"""
@@ -27183,6 +27185,14 @@ enum MissingLibraryImprovementReason {
 	An ordinary tagged copy lacks an allowed container alternative of equal or greater height.
 	"""
 	LEGACY_CONTAINER
+	"""
+	No analyzed alternative of equal or greater height has an allowed video codec and container.
+	"""
+	UNSUPPORTED_VIDEO_CODEC
+	"""
+	No analyzed alternative of equal or greater height has an allowed audio codec and container.
+	"""
+	UNSUPPORTED_AUDIO_CODEC
 	"""
 	The chosen medium profile lacks a valid copy, or the file tag applies.
 	"""

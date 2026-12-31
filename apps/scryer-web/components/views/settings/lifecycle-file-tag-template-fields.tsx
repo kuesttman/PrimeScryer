@@ -2,11 +2,12 @@ import { CheckboxField } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SingleSelectField } from "@/components/ui/select";
-import { VIDEO_CODEC_CHOICES } from "@/lib/constants/quality-profiles";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  FILE_TAG_AUDIO_CHOICES,
   FILE_TAG_CONTAINER_CHOICES,
   FILE_TAG_RESOLUTION_CHOICES,
+  fileTagVideoChoices,
   LOW_QUALITY_RESOLUTION_CHOICES,
   type FileTagTemplateParameters,
 } from "@/lib/utils/lifecycle-file-tag-templates";
@@ -19,13 +20,12 @@ export function LifecycleFileTagTemplateFields({
   onChange: (parameters: FileTagTemplateParameters) => void;
 }) {
   const t = useTranslate();
-  if (
-    parameters.kind === "NONSTANDARD_CODEC" ||
-    parameters.kind === "LEGACY_CONTAINER"
-  ) {
-    const codec = parameters.kind === "NONSTANDARD_CODEC";
+  if ("codecs" in parameters || parameters.kind === "LEGACY_CONTAINER") {
+    const codec = "codecs" in parameters;
     const choices = codec
-      ? VIDEO_CODEC_CHOICES
+      ? parameters.kind === "UNSUPPORTED_AUDIO_CODEC"
+        ? FILE_TAG_AUDIO_CHOICES
+        : fileTagVideoChoices(parameters.codecs)
       : FILE_TAG_CONTAINER_CHOICES.map((value) => ({ value, label: value }));
     const selected = codec ? parameters.codecs : parameters.containers;
     return (
@@ -57,6 +57,22 @@ export function LifecycleFileTagTemplateFields({
             />
           ))}
         </div>
+        {parameters.kind === "UNSUPPORTED_AUDIO_CODEC" ? (
+          <SingleSelectField
+            id="lifecycle-file-tag-audio-tracks"
+            label={t("fileTags.audioTracks")}
+            options={[
+              { value: "PRIMARY", label: t("fileTags.primaryTrack") },
+              { value: "ANY", label: t("fileTags.anyTrack") },
+            ]}
+            value={parameters.tracks}
+            required
+            onValueChange={(tracks) => {
+              if (tracks === "PRIMARY" || tracks === "ANY")
+                onChange({ ...parameters, tracks });
+            }}
+          />
+        ) : null}
       </fieldset>
     );
   }

@@ -246,22 +246,44 @@ impl VideoCodec {
         }
     }
 
+    /// Shared with the catalog comparison of stored analyzer labels.
+    pub const ALIASES: &'static [(Self, &'static [&'static str])] = &[
+        (Self::H264, &["AVC", "AVC1", "H264", "H.264", "X264"]),
+        (
+            Self::H265,
+            &["HEVC", "HEV1", "H265", "H.265", "HVC1", "X265"],
+        ),
+        (Self::Av1, &["AV1", "AV01"]),
+        (Self::Vp9, &["VP9"]),
+        (Self::Vc1, &["VC1", "VC-1"]),
+        (Self::Mpeg2, &["MPEG2", "MPEG-2"]),
+        (Self::Mpeg4, &["MPEG4", "MPEG-4", "MP4V"]),
+        (Self::Xvid, &["XVID"]),
+        (Self::Divx, &["DIVX"]),
+        (Self::Vvc, &["VVC", "H266", "H.266"]),
+    ];
+
+    /// The probe's MPEG-2 label is not a release-name token.
+    pub fn file_aliases() -> impl Iterator<Item = (Self, &'static [&'static str])> {
+        Self::ALIASES
+            .iter()
+            .copied()
+            .chain([(Self::Mpeg2, &["MPEG2VIDEO"][..])])
+    }
+
+    #[must_use]
+    pub fn parse_file(raw: &str) -> Option<Self> {
+        let value = raw.trim().to_ascii_uppercase();
+        Self::file_aliases()
+            .find_map(|(codec, names)| names.contains(&value.as_str()).then_some(codec))
+    }
+
     #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
-        let value = raw.trim();
-        match value.to_ascii_uppercase().as_str() {
-            "AVC" | "AVC1" | "H264" | "H.264" | "X264" => Some(Self::H264),
-            "HEVC" | "HEV1" | "H265" | "H.265" | "HVC1" | "X265" => Some(Self::H265),
-            "AV1" | "AV01" => Some(Self::Av1),
-            "VP9" => Some(Self::Vp9),
-            "VC1" | "VC-1" => Some(Self::Vc1),
-            "MPEG2" | "MPEG-2" => Some(Self::Mpeg2),
-            "MPEG4" | "MPEG-4" | "MP4V" => Some(Self::Mpeg4),
-            "XVID" => Some(Self::Xvid),
-            "DIVX" => Some(Self::Divx),
-            "VVC" | "H266" | "H.266" => Some(Self::Vvc),
-            _ => None,
-        }
+        let value = raw.trim().to_ascii_uppercase();
+        Self::ALIASES
+            .iter()
+            .find_map(|(codec, names)| names.contains(&value.as_str()).then_some(*codec))
     }
 }
 
@@ -310,6 +332,123 @@ pub enum AudioCodec {
 }
 
 impl AudioCodec {
+    /// File analysis uses the base codec even when a profile carries Atmos.
+    /// Keep release parsing separate: e.g. DDP remains a distinct release label.
+    pub const FILE_ALIASES: &'static [(Self, &'static [&'static str])] = &[
+        (
+            Self::Aac,
+            &[
+                "AAC",
+                "AAC-LC",
+                "AACLC",
+                "HE-AAC",
+                "HEAAC",
+                "AAC_LATM",
+                "MP4A",
+                "MP4A.40.2",
+            ],
+        ),
+        (
+            Self::Ac3,
+            &["AC3", "AC-3", "DD", "DOLBY DIGITAL", "DOLBYDIGITAL"],
+        ),
+        (
+            Self::Eac3,
+            &[
+                "EAC3",
+                "E-AC-3",
+                "EAC-3",
+                "E-AC3",
+                "EAC",
+                "EC3",
+                "EC-3",
+                "DDP",
+                "DD+",
+                "DD PLUS",
+                "DDPLUS",
+                "DOLBY DIGITAL PLUS",
+                "DOLBY DIGITAL+",
+                "DOLBYDIGITALPLUS",
+                "DOLBYDIGITAL+",
+                "EAC3 ATMOS",
+                "EAC3+ATMOS",
+                "EAC3/ATMOS",
+                "EAC3 (ATMOS)",
+                "E-AC-3+ATMOS",
+                "E-AC-3 ATMOS",
+                "EAC3 JOC",
+                "E-AC-3 JOC",
+                "DDP ATMOS",
+                "DD+ ATMOS",
+                "DOLBY DIGITAL PLUS ATMOS",
+            ],
+        ),
+        (
+            Self::TrueHd,
+            &[
+                "TRUEHD",
+                "TRUEHD ATMOS",
+                "DOLBY TRUEHD",
+                "DOLBY TRUEHD ATMOS",
+            ],
+        ),
+        (
+            Self::DtsMa,
+            &["DTSMA", "DTSHDMA", "DTS-HD MA", "DTS-HD MASTER AUDIO"],
+        ),
+        (Self::DtsX, &["DTSX", "DTS:X"]),
+        (Self::DtsHd, &["DTSHD", "DTS-HD", "DTS-HD HRA"]),
+        (Self::Dts, &["DTS"]),
+        (Self::Flac, &["FLAC"]),
+        (Self::Opus, &["OPUS"]),
+        (Self::Vorbis, &["VORBIS"]),
+        (Self::Mp3, &["MP3", "MPEG3", "MPEG AUDIO LAYER 3"]),
+        (Self::Pcm, &["PCM", "LPCM"]),
+    ];
+
+    /// Exact profile names emitted alongside the base DTS codec. The catalog
+    /// uses the same mapping when comparing a replacement's primary track.
+    pub const DTS_PROFILES: &'static [(Self, &'static [&'static str])] = &[
+        (Self::DtsMa, &["DTS-HD MA"]),
+        (Self::DtsHd, &["DTS-HD HRA"]),
+        (
+            Self::DtsX,
+            &[
+                "DTS:X",
+                "DTS:X IMAX",
+                "DTS-HD MA + DTS:X",
+                "DTS-HD MA + DTS:X IMAX",
+            ],
+        ),
+    ];
+
+    #[must_use]
+    pub fn from_analysis(raw: &str, profile: Option<&str>) -> Option<Self> {
+        let codec = Self::parse_file(raw)?;
+        if codec == Self::Dts
+            && let Some(profile) = profile
+        {
+            let value = profile.trim().to_ascii_uppercase();
+            for &(variant, names) in Self::DTS_PROFILES {
+                if names.contains(&value.as_str()) {
+                    return Some(variant);
+                }
+            }
+        }
+        Some(codec)
+    }
+
+    #[must_use]
+    pub fn parse_file(raw: &str) -> Option<Self> {
+        let value = raw.trim().to_ascii_uppercase();
+        if value.starts_with("PCM_") && value.len() > 4 {
+            return Some(Self::Pcm);
+        }
+        Self::FILE_ALIASES
+            .iter()
+            .find_map(|(codec, names)| names.contains(&value.as_str()).then_some(*codec))
+    }
+
     #[must_use]
     pub fn as_str(&self) -> &str {
         match self {
@@ -708,6 +847,63 @@ impl<'de> Deserialize<'de> for ExternalIdSource {
 #[cfg(test)]
 mod tests {
     use super::{AudioCodec, ExternalIdSource, ReleaseSource, StreamingService, VideoCodec};
+
+    #[test]
+    fn probe_video_names_keep_release_parsing_separate() {
+        assert_eq!(
+            VideoCodec::parse_file("mpeg2video"),
+            Some(VideoCodec::Mpeg2)
+        );
+        assert_eq!(VideoCodec::parse_file("mpeg4"), Some(VideoCodec::Mpeg4));
+        assert_eq!(VideoCodec::parse("mpeg2video"), None);
+        assert_eq!(VideoCodec::parse("XviD"), Some(VideoCodec::Xvid));
+        assert_eq!(VideoCodec::parse("DivX"), Some(VideoCodec::Divx));
+    }
+
+    #[test]
+    fn dts_analysis_uses_the_stream_profile() {
+        for (profile, expected) in [
+            ("DTS-HD MA", AudioCodec::DtsMa),
+            ("DTS-HD HRA", AudioCodec::DtsHd),
+            ("DTS:X", AudioCodec::DtsX),
+            ("DTS-HD MA + DTS:X", AudioCodec::DtsX),
+            ("DTS-HD MA + DTS:X IMAX", AudioCodec::DtsX),
+            ("DTS-ES", AudioCodec::Dts),
+        ] {
+            assert_eq!(
+                AudioCodec::from_analysis("dts", Some(profile)),
+                Some(expected),
+                "{profile}"
+            );
+        }
+        assert_eq!(
+            AudioCodec::from_analysis("dts", None),
+            Some(AudioCodec::Dts)
+        );
+        assert_eq!(
+            AudioCodec::from_analysis("aac", Some("DTS:X")),
+            Some(AudioCodec::Aac)
+        );
+    }
+
+    #[test]
+    fn probe_pcm_formats_are_not_release_labels() {
+        for raw in [
+            "pcm_bluray",
+            "pcm_dvd",
+            "pcm_u8",
+            "pcm_s16",
+            "pcm_f32le",
+            "pcm_alaw",
+            "pcm_f64be",
+            " PCM_S24LE ",
+        ] {
+            assert_eq!(AudioCodec::parse_file(raw), Some(AudioCodec::Pcm), "{raw}");
+            assert_eq!(AudioCodec::parse(raw), None, "{raw}");
+        }
+        assert_eq!(AudioCodec::parse_file("adpcm_swf"), None);
+        assert_eq!(AudioCodec::parse_file("pcm_"), None);
+    }
 
     #[test]
     fn video_codec_serializes_to_canonical_label() {

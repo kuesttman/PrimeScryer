@@ -350,10 +350,12 @@ async fn restore_bundle_parts_into_sqlite_pool(
         if row_counts.contains_key("ps_file_tag_definitions") {
             use scryer_infrastructure_datastore::ps_migrations::{
                 EPISODE_SEGMENTS_TAG_MIGRATION, LEGACY_CONTAINER_TAG_MIGRATION,
+                UNSUPPORTED_CODEC_TAGS_MIGRATION,
             };
             for migration in [
                 EPISODE_SEGMENTS_TAG_MIGRATION,
                 LEGACY_CONTAINER_TAG_MIGRATION,
+                UNSUPPORTED_CODEC_TAGS_MIGRATION,
             ] {
                 sqlx::raw_sql(migration.sqlite)
                     .execute(&mut *conn)

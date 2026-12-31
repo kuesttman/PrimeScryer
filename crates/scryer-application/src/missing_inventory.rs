@@ -256,6 +256,8 @@ pub struct TitleQuery<'a> {
 pub enum ImprovementReason {
     LowQuality,
     LegacyContainer,
+    UnsupportedVideoCodec,
+    UnsupportedAudioCodec,
     MissingMedium,
     CutConfirmed,
 }

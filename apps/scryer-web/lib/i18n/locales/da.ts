@@ -9681,9 +9681,21 @@ const da: LocaleDictionary = {
     "Der er ingen version i det forventede mellemområde for opløsning.",
   "fileTags.lowQuality": "Lav kvalitet",
   "fileTags.lowQualityDetail": "Denne fil har lavere kvalitet end forventet.",
+  "fileTags.unsupportedVideoCodec": "Videocodec",
+  "fileTags.unsupportedAudioCodec": "Lydcodec",
+  "fileTags.audioTracks": "Lydspor",
+  "fileTags.primaryTrack": "Primært spor",
+  "fileTags.anyTrack": "Vilkårligt spor",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Videocodec er ikke på listen over tilladte codecs",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Lydcodec er ikke på listen over tilladte codecs",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Mærk filer med et videocodec, der ikke er tilladt.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Mærk filer, når et valgt lydspor bruger et codec, der ikke er tilladt.",
   "fileTags.legacyContainer": "Ældre format",
-  "fileTags.legacyContainerDetail":
-    "Find en bedre version i MKV, MP4, M4V eller WebM",
+  "fileTags.legacyContainerDetail": "Find en bedre version i MKV eller MP4",
   "fileTags.allowedContainers": "Tilladte containere",
   "fileTags.legacyContainerRuleDescription":
     "Mærk filer, hvor analysen viser en container, der ikke er på listen over tilladte containere.",

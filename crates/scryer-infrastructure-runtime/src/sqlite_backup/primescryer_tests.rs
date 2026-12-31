@@ -570,11 +570,46 @@ pub(crate) const MERGE_HISTORY_TABLES: [&str; 2] =
 
 pub(crate) const FILE_TAG_TABLES: [&str; 2] =
     ["ps_file_tag_definitions", "ps_file_tag_assignments"];
+pub(crate) const CODEC_TAGS: &str = "SELECT id, code, name FROM ps_file_tag_definitions
+    WHERE id IN ('system:unsupported_video_codec', 'system:unsupported_audio_codec',
+                 'custom-video', 'custom-audio') ORDER BY id";
+
+pub(crate) fn assert_codec_tags(codec_tags: Vec<(String, String, Option<String>)>, custom: bool) {
+    let mut expected = vec![];
+    if custom {
+        expected.push((
+            "custom-audio".to_owned(),
+            "UNSUPPORTED_AUDIO_CODEC_CUSTOM_AUDIO".to_owned(),
+            Some("My audio".to_owned()),
+        ));
+        expected.push((
+            "custom-video".to_owned(),
+            "UNSUPPORTED_VIDEO_CODEC_CUSTOM_VIDEO".to_owned(),
+            Some("My video".to_owned()),
+        ));
+    }
+    expected.push((
+        "system:unsupported_audio_codec".to_owned(),
+        "UNSUPPORTED_AUDIO_CODEC".to_owned(),
+        None,
+    ));
+    expected.push((
+        "system:unsupported_video_codec".to_owned(),
+        "UNSUPPORTED_VIDEO_CODEC".to_owned(),
+        None,
+    ));
+    assert_eq!(codec_tags, expected);
+}
+
 pub(crate) const CUSTOM_SEGMENTS_TAG_ROWS: &str = "
 INSERT INTO ps_file_tag_definitions (id, code, name, color, symbol, created_by)
-VALUES ('tag-a', 'EPISODE_SEGMENTS', 'My segments', 'blue', 'tag', 'user-a');
+VALUES ('tag-a', 'EPISODE_SEGMENTS', 'My segments', 'blue', 'tag', 'user-a'),
+       ('custom-video','UNSUPPORTED_VIDEO_CODEC','My video','blue','tag','user-a'),
+       ('custom-audio','UNSUPPORTED_AUDIO_CODEC','My audio','blue','tag','user-a');
 INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
-VALUES ('file-a', 'tag-a', '', '2026-01-01T00:00:00.000Z');";
+VALUES ('file-a', 'tag-a', '', '2026-01-01T00:00:00.000Z'),
+       ('file-a', 'custom-video', '', '2026-01-01T00:00:00.000Z'),
+       ('file-a', 'custom-audio', '', '2026-01-01T00:00:00.000Z');";
 
 pub(crate) const ACTIVE_SEGMENT_ROWS: &str = "
 INSERT INTO ps_episode_file_segment_batches
@@ -844,7 +879,8 @@ async fn sqlite_restore_from_before_episode_segments_tag_seeds_definition() {
     for custom in [false, true] {
         sqlx::query(
             "DELETE FROM ps_file_tag_definitions
-             WHERE id IN ('system:episode_segments', 'system:legacy_container')",
+             WHERE id IN ('system:episode_segments', 'system:legacy_container',
+                           'system:unsupported_video_codec', 'system:unsupported_audio_codec')",
         )
         .execute(&pool)
         .await
@@ -881,6 +917,8 @@ async fn sqlite_restore_from_before_episode_segments_tag_seeds_definition() {
         .await
         .unwrap();
         assert_eq!(legacy, "system:legacy_container");
+        let codec_tags = sqlx::query_as(CODEC_TAGS).fetch_all(&pool).await.unwrap();
+        assert_codec_tags(codec_tags, custom);
         if custom {
             let (id, name): (String, String) = sqlx::query_as(
                 "SELECT id, name FROM ps_file_tag_definitions WHERE code = 'EPISODE_SEGMENTS_TAG_A'",

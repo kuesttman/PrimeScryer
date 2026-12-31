@@ -1091,6 +1091,70 @@ async fn lifecycle_file_tag_and_unmonitor_execute_in_the_same_fire() {
 }
 
 #[tokio::test]
+async fn lifecycle_codec_tags_list_both_reasons_until_analyzed_replacement() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "codec-film", "Synthetic Movie", true).await;
+    seed_low_file(&ctx, "codec-film", "codec-file").await;
+    sqlx::query(
+        "UPDATE media_files SET video_codec = 'VP9', audio_codec = 'dts', container_format = 'mp4'
+         WHERE id = 'codec-file'",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let source = r#"mark_file_tags contains {
+        "file_id": file.id, "tag_code": "UNSUPPORTED_VIDEO_CODEC",
+        "measure": "video_codec_allowlist", "threshold": "H.264,H.265",
+    } if { input.subject.facet == "movie"; some file in input.facts.files }
+    mark_file_tags contains {
+        "file_id": file.id, "tag_code": "UNSUPPORTED_AUDIO_CODEC",
+        "measure": "audio_codec_allowlist", "threshold": "PRIMARY:AAC,AC3,EAC3,FLAC,MP3,OPUS",
+    } if { input.subject.facet == "movie"; some file in input.facts.files }"#;
+    let created = create_rule(&ctx, "Codec checks", source).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap();
+    observe_rule_with_gates(&ctx, id).await;
+    set_rule_state(&ctx, id, "ENABLED", Value::Null).await;
+    assert_eq!(fire_file_tag_rule(&ctx, id).await, "succeeded");
+    let marks = rule_file_tags(&ctx, id).await;
+    assert_eq!(
+        marks,
+        [
+            (
+                "codec-file".to_owned(),
+                "system:unsupported_audio_codec".to_owned()
+            ),
+            (
+                "codec-file".to_owned(),
+                "system:unsupported_video_codec".to_owned()
+            ),
+        ]
+    );
+    let query = "{ missingLibraryImprovements { items { id reasons { reason } } } }";
+    let before = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&before);
+    assert_eq!(
+        before["data"]["missingLibraryImprovements"]["items"],
+        json!([{"id":"codec-film","reasons":[{"reason":"UNSUPPORTED_VIDEO_CODEC"},{"reason":"UNSUPPORTED_AUDIO_CODEC"}]}])
+    );
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at, role, scan_status,
+                                  video_height, video_codec, audio_codec, container_format)
+         VALUES ('alternative', 'codec-film', '/synthetic/copy.mkv', 2, '2026-01-01T00:00:00Z',
+                 'additional', 'scanned', 719, 'HEVC', 'ddp', 'matroska')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let after = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&after);
+    assert_eq!(
+        after["data"]["missingLibraryImprovements"]["items"],
+        json!([])
+    );
+    assert_eq!(rule_file_tags(&ctx, id).await, marks);
+}
+
+#[tokio::test]
 async fn lifecycle_legacy_container_lists_the_analyzed_file_until_an_upgrade_is_present() {
     let ctx = TestContext::new().await;
     seed_title(&ctx, "legacy-film", "Synthetic Movie", true).await;

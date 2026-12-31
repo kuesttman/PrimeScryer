@@ -45,6 +45,16 @@ test("file tag chips group assignments, preserve custom names and announce read-
         readOnly: false,
       },
     };
+    for (const [code, label] of [
+      ["UNSUPPORTED_AUDIO_CODEC", "Audio codec"],
+      ["UNSUPPORTED_VIDEO_CODEC", "Video codec"],
+    ]) {
+      const chip = render([
+        { definition: { ...quality.definition, code, symbol: "codec" } },
+      ]);
+      assert.ok(chip.includes(`>${label}<`), chip);
+      assert.match(chip, /data-slot="tooltip-trigger"/);
+    }
     const legacy = render([
       {
         definition: {

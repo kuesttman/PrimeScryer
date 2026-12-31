@@ -1,6 +1,6 @@
 //! The original catalog-first query, retained as a regression oracle.
-//! Its fixture predates legacy tags. The two-engine legacy cases use explicit
-//! expected movie and episode IDs, including partially covered packs.
+//! The catalog walk shares the per-file upgrade predicate. Independent
+//! movie and episode expectations in LEGACY_CASES and CODEC_CASES test it.
 
 use super::*;
 
@@ -25,7 +25,7 @@ fn file_exists(inventory: &InventorySql, condition: &str) -> String {
     // files for every episode would repeatedly scan a whole series.
     format!(
         "EXISTS (
-            SELECT 1 FROM media_files mf
+            SELECT 1 FROM media_files mf {COVERAGE}
              WHERE t.facet = 'movie' AND {movie_file} AND ({condition})
             UNION ALL
             SELECT 1 FROM file_episode_map link
@@ -76,6 +76,10 @@ pub(super) fn statement(
             tagged(LOW_TAG, per_row)
         ),
     );
+    let upgrade = |tag| file_exists(&inventory, &upgrade_match(datastore, &inventory, tag));
+    let legacy = upgrade(LEGACY_TAG);
+    let video = upgrade(VIDEO_TAG);
+    let audio = upgrade(AUDIO_TAG);
     let cut_confirmed = file_exists(&inventory, &format!("t.facet = 'movie' AND {cut}"));
     let medium_present = file_exists(
         &inventory,
@@ -87,7 +91,7 @@ pub(super) fn statement(
     (format!(
         "WITH {medium}
          SELECT t.id AS title_id, e.id AS episode_id, {low} AS low_quality,
-                FALSE AS legacy_container,
+                {legacy} AS legacy_container, {video} AS unsupported_video_codec, {audio} AS unsupported_audio_codec,
                 {cut_confirmed} AS cut_confirmed,
                 CASE WHEN {configured} THEN NOT {medium_present} AND {holds_file}
                      WHEN m.profile_slot IS NULL THEN {missing_tag} ELSE FALSE END AS missing_medium,

@@ -9679,9 +9679,19 @@ const uk: LocaleDictionary = {
     "Немає версії в очікуваному середньому діапазоні роздільності.",
   "fileTags.lowQuality": "Низька якість",
   "fileTags.lowQualityDetail": "Якість цього файлу нижча за очікувану.",
+  "fileTags.unsupportedVideoCodec": "Відеокодек",
+  "fileTags.unsupportedAudioCodec": "Аудіокодек",
+  "fileTags.audioTracks": "Аудіодоріжки",
+  "fileTags.primaryTrack": "Основна доріжка",
+  "fileTags.anyTrack": "Будь-яка доріжка",
+  "fileTags.unsupportedVideoCodecDetail": "Відеокодек поза списком дозволених",
+  "fileTags.unsupportedAudioCodecDetail": "Аудіокодек поза списком дозволених",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Позначити файли з відеокодеком поза списком дозволених.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Позначити файли, якщо вибрана аудіодоріжка використовує недозволений кодек.",
   "fileTags.legacyContainer": "Застарілий формат",
-  "fileTags.legacyContainerDetail":
-    "Знайти кращу версію у форматі MKV, MP4, M4V або WebM",
+  "fileTags.legacyContainerDetail": "Знайти кращу версію у форматі MKV або MP4",
   "fileTags.allowedContainers": "Дозволені контейнери",
   "fileTags.legacyContainerRuleDescription":
     "Позначити файли, якщо виявленого під час аналізу контейнера немає в списку дозволених.",

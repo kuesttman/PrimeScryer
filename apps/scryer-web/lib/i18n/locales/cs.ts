@@ -6504,9 +6504,21 @@ const cs: LocaleDictionary = {
     "V očekávaném středním rozsahu rozlišení není žádná verze.",
   "fileTags.lowQuality": "Nízká kvalita",
   "fileTags.lowQualityDetail": "Tento soubor nedosahuje očekávané kvality.",
+  "fileTags.unsupportedVideoCodec": "Video kodek",
+  "fileTags.unsupportedAudioCodec": "Zvukový kodek",
+  "fileTags.audioTracks": "Zvukové stopy",
+  "fileTags.primaryTrack": "Hlavní stopa",
+  "fileTags.anyTrack": "Libovolná stopa",
+  "fileTags.unsupportedVideoCodecDetail": "Video kodek mimo seznam povolených",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Zvukový kodek mimo seznam povolených",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Označit soubory s video kodekem mimo seznam povolených.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Označit soubory, pokud vybraná zvuková stopa používá nepovolený kodek.",
   "fileTags.legacyContainer": "Zastaralý formát",
   "fileTags.legacyContainerDetail":
-    "Vyhledat lepší verzi ve formátu MKV, MP4, M4V nebo WebM",
+    "Vyhledat lepší verzi ve formátu MKV nebo MP4",
   "fileTags.allowedContainers": "Povolené kontejnery",
   "fileTags.legacyContainerRuleDescription":
     "Označit soubory, u kterých analýza zjistila kontejner mimo seznam povolených.",

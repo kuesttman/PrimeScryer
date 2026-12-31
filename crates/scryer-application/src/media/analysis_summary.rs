@@ -28,7 +28,7 @@ fn summarize_facts(details: &AnalysisDetails) -> MediaFileAnalysis {
         details: AnalysisDetails::default(),
         video_codec: video
             .and_then(|video| video.codec.as_ref())
-            .and_then(|codec| crate::release_parser::VideoCodec::parse(codec.as_str())),
+            .and_then(|codec| crate::release_parser::VideoCodec::parse_file(codec.as_str())),
         video_width,
         video_height,
         video_bitrate_kbps: video.and_then(|video| kbps(video.metadata.bitrate_bps)),

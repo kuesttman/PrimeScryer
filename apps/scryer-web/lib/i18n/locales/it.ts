@@ -9743,9 +9743,21 @@ const it: LocaleDictionary = {
   "fileTags.lowQuality": "Bassa qualità",
   "fileTags.lowQualityDetail":
     "La qualità di questo file è inferiore a quella prevista.",
+  "fileTags.unsupportedVideoCodec": "Codec video",
+  "fileTags.unsupportedAudioCodec": "Codec audio",
+  "fileTags.audioTracks": "Tracce audio",
+  "fileTags.primaryTrack": "Traccia principale",
+  "fileTags.anyTrack": "Qualsiasi traccia",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Codec video non presente nell’elenco dei consentiti",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Codec audio non presente nell’elenco dei consentiti",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Etichetta i file con un codec video non consentito.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Etichetta i file se una traccia audio selezionata usa un codec non consentito.",
   "fileTags.legacyContainer": "Formato obsoleto",
-  "fileTags.legacyContainerDetail":
-    "Cerca una versione migliore in MKV, MP4, M4V o WebM",
+  "fileTags.legacyContainerDetail": "Cerca una versione migliore in MKV o MP4",
   "fileTags.allowedContainers": "Contenitori consentiti",
   "fileTags.legacyContainerRuleDescription":
     "Etichetta i file il cui contenitore rilevato durante l’analisi non figura tra quelli consentiti.",

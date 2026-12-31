@@ -9667,9 +9667,22 @@ const sr: LocaleDictionary = {
     "Nema dostupne verzije u očekivanom srednjem opsegu rezolucije.",
   "fileTags.lowQuality": "Nizak kvalitet",
   "fileTags.lowQualityDetail": "Kvalitet ove datoteke je ispod očekivanog.",
+  "fileTags.unsupportedVideoCodec": "Видео кодек",
+  "fileTags.unsupportedAudioCodec": "Аудио кодек",
+  "fileTags.audioTracks": "Аудио траке",
+  "fileTags.primaryTrack": "Главна трака",
+  "fileTags.anyTrack": "Било која трака",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Видео кодек није на листи дозвољених",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Аудио кодек није на листи дозвољених",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Означи датотеке чији видео кодек није на листи дозвољених.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Означи датотеке ако изабрана аудио трака користи недозвољен кодек.",
   "fileTags.legacyContainer": "Zastareli format",
   "fileTags.legacyContainerDetail":
-    "Potraži bolju verziju u formatu MKV, MP4, M4V ili WebM",
+    "Potraži bolju verziju u formatu MKV ili MP4",
   "fileTags.allowedContainers": "Dozvoljeni kontejneri",
   "fileTags.legacyContainerRuleDescription":
     "Označi datoteke čiji kontejner otkriven analizom nije na listi dozvoljenih.",

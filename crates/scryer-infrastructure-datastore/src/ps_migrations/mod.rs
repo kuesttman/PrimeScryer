@@ -105,6 +105,18 @@ pub const LEGACY_CONTAINER_TAG_MIGRATION: PsMigration = PsMigration {
     ),
 };
 
+/// Seed both codec definitions, also after restoring an older tag vocabulary.
+pub const UNSUPPORTED_CODEC_TAGS_MIGRATION: PsMigration = PsMigration {
+    version: 32,
+    description: "unsupported_codec_tags",
+    sqlite: include_str!(
+        "../../../scryer/src/db/primescryer/sqlite/0032_unsupported_codec_tags.sql"
+    ),
+    postgres: include_str!(
+        "../../../scryer/src/db/primescryer/postgres/0032_unsupported_codec_tags.sql"
+    ),
+};
+
 /// The migrations of this track, in version order. Append only.
 pub const PS_MIGRATIONS: &[PsMigration] = &[
     PsMigration {
@@ -381,6 +393,7 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         ),
     },
     LEGACY_CONTAINER_TAG_MIGRATION,
+    UNSUPPORTED_CODEC_TAGS_MIGRATION,
 ];
 
 /// One row of `ps_schema_migrations`.

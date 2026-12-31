@@ -1197,6 +1197,8 @@ async fn file_tags_have_independent_sources(datastore: StoreDatastore) {
             "NONSTANDARD_CODEC",
             "SUBTITLED_ONLY",
             "UNKNOWN_LANGUAGE",
+            "UNSUPPORTED_AUDIO_CODEC",
+            "UNSUPPORTED_VIDEO_CODEC",
         ]
     );
     assert!(

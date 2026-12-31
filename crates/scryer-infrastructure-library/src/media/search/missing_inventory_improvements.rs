@@ -13,6 +13,8 @@ mod tests;
 
 const LOW_TAG: &str = "system:low_quality";
 const LEGACY_TAG: &str = "system:legacy_container";
+const VIDEO_TAG: &str = "system:unsupported_video_codec";
+const AUDIO_TAG: &str = "system:unsupported_audio_codec";
 const MEDIUM_TAG: &str = "system:missing_medium";
 
 // Older catalog rows can carry the uncensored marker only in a release name
@@ -36,9 +38,17 @@ fn ordinary_edition() -> String {
 
 const TOTAL_LIMIT: i64 = 1_000;
 const TAG_PROBE_LIMIT: i64 = 1_024;
-const REASONS: [(ImprovementReason, &str); 4] = [
+const REASONS: [(ImprovementReason, &str); 6] = [
     (ImprovementReason::LowQuality, "low_quality"),
     (ImprovementReason::LegacyContainer, "legacy_container"),
+    (
+        ImprovementReason::UnsupportedVideoCodec,
+        "unsupported_video_codec",
+    ),
+    (
+        ImprovementReason::UnsupportedAudioCodec,
+        "unsupported_audio_codec",
+    ),
     (ImprovementReason::MissingMedium, "missing_medium"),
     (ImprovementReason::CutConfirmed, "cut_confirmed"),
 ];
@@ -49,8 +59,12 @@ fn enabled(filter: Option<ImprovementReason>, reason: ImprovementReason) -> bool
 
 fn reason_matches(reason: Option<ImprovementReason>) -> &'static str {
     match reason {
-        None => "low_quality OR legacy_container OR missing_medium OR cut_confirmed",
+        None => {
+            "low_quality OR legacy_container OR unsupported_video_codec OR unsupported_audio_codec OR missing_medium OR cut_confirmed"
+        }
         Some(ImprovementReason::LegacyContainer) => "legacy_container",
+        Some(ImprovementReason::UnsupportedVideoCodec) => "unsupported_video_codec",
+        Some(ImprovementReason::UnsupportedAudioCodec) => "unsupported_audio_codec",
         Some(ImprovementReason::LowQuality) => "low_quality",
         Some(ImprovementReason::MissingMedium) => "missing_medium",
         Some(ImprovementReason::CutConfirmed) => "cut_confirmed",
@@ -60,9 +74,15 @@ fn reason_matches(reason: Option<ImprovementReason>) -> &'static str {
 fn tags(reason: Option<ImprovementReason>) -> &'static str {
     match reason {
         None => {
-            "tag_id IN ('system:low_quality', 'system:legacy_container', 'system:missing_medium')"
+            "tag_id IN ('system:low_quality', 'system:legacy_container', 'system:unsupported_video_codec', 'system:unsupported_audio_codec', 'system:missing_medium')"
         }
         Some(ImprovementReason::LegacyContainer) => "tag_id = 'system:legacy_container'",
+        Some(ImprovementReason::UnsupportedVideoCodec) => {
+            "tag_id = 'system:unsupported_video_codec'"
+        }
+        Some(ImprovementReason::UnsupportedAudioCodec) => {
+            "tag_id = 'system:unsupported_audio_codec'"
+        }
         Some(ImprovementReason::LowQuality) => "tag_id = 'system:low_quality'",
         Some(ImprovementReason::MissingMedium) => "tag_id = 'system:missing_medium'",
         Some(ImprovementReason::CutConfirmed) => "FALSE",
@@ -77,10 +97,116 @@ fn has_tag(tag: &str, inventory: &InventorySql) -> String {
     )
 }
 
+struct UpgradeMatches {
+    legacy: String,
+    video: String,
+    audio: String,
+}
+
+impl UpgradeMatches {
+    fn new(
+        db: &StoreDatastore,
+        inventory: &InventorySql,
+        reason: Option<ImprovementReason>,
+    ) -> Self {
+        let predicate = |kind, tag| {
+            if enabled(reason, kind) {
+                upgrade_match(db, inventory, tag)
+            } else {
+                "FALSE".to_owned()
+            }
+        };
+        Self {
+            legacy: predicate(ImprovementReason::LegacyContainer, LEGACY_TAG),
+            video: predicate(ImprovementReason::UnsupportedVideoCodec, VIDEO_TAG),
+            audio: predicate(ImprovementReason::UnsupportedAudioCodec, AUDIO_TAG),
+        }
+    }
+
+    fn filters(
+        &self,
+        reason: Option<ImprovementReason>,
+    ) -> impl Iterator<Item = (&'static str, &str)> {
+        [
+            (
+                ImprovementReason::LegacyContainer,
+                LEGACY_TAG,
+                self.legacy.as_str(),
+            ),
+            (
+                ImprovementReason::UnsupportedVideoCodec,
+                VIDEO_TAG,
+                self.video.as_str(),
+            ),
+            (
+                ImprovementReason::UnsupportedAudioCodec,
+                AUDIO_TAG,
+                self.audio.as_str(),
+            ),
+        ]
+        .into_iter()
+        .filter_map(move |(kind, tag, sql)| enabled(reason, kind).then_some((tag, sql)))
+    }
+}
+
+fn needs_alternative(reason: Option<ImprovementReason>) -> bool {
+    matches!(
+        reason,
+        None | Some(
+            ImprovementReason::LegacyContainer
+                | ImprovementReason::UnsupportedVideoCodec
+                | ImprovementReason::UnsupportedAudioCodec
+        )
+    )
+}
+
+// Generate the SQL mapping from the same closed vocabulary as rule evidence.
+// An unrecognized value yields NULL and can never prove an acceptable upgrade.
+fn canonical_codec<T: std::fmt::Display + Copy>(
+    column: &str,
+    aliases: impl Iterator<Item = (T, &'static [&'static str])>,
+) -> String {
+    let cases = aliases
+        .flat_map(|(codec, names)| {
+            names
+                .iter()
+                .map(move |name| format!("WHEN '{name}' THEN '{codec}'"))
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    format!("CASE UPPER(TRIM({column})) {cases} END")
+}
+
+fn audio_allowed(position: &str) -> String {
+    use scryer_application::AudioCodec;
+    use scryer_domain::file_tags::DEFAULT_AUDIO_CODEC_ALLOWLIST;
+    let base = canonical_codec(
+        "better.audio_codec",
+        AudioCodec::FILE_ALIASES.iter().copied(),
+    );
+    let dts = canonical_codec(
+        "better.audio_profile",
+        AudioCodec::DTS_PROFILES.iter().copied(),
+    );
+    let codec = format!(
+        "CASE WHEN UPPER(TRIM(better.audio_codec)) = 'DTS' THEN COALESCE({dts}, 'DTS')
+              WHEN SUBSTR(UPPER(TRIM(better.audio_codec)), 1, 4) = 'PCM_'
+                   AND LENGTH(TRIM(better.audio_codec)) > 4 THEN 'PCM'
+              ELSE {base} END"
+    );
+    format!(
+        "{position}(',' || CASE WHEN tag.measure = 'audio_codec_allowlist' THEN
+             CASE WHEN tag.threshold LIKE 'ANY:%' THEN substr(tag.threshold, 5)
+                  WHEN tag.threshold LIKE 'PRIMARY:%' THEN substr(tag.threshold, 9)
+                  ELSE tag.threshold END ELSE '{DEFAULT_AUDIO_CODEC_ALLOWLIST}' END || ',',
+             ',' || {codec} || ',') > 0"
+    )
+}
+
 /// Each rule owns its allowlist. Manual tags use the template defaults.
 /// The movie probe starts at title_id, the episode probe at episode_id,
 /// so another episode of the same series cannot satisfy the comparison.
-fn legacy_match(datastore: &StoreDatastore, inventory: &InventorySql) -> String {
+fn upgrade_match(datastore: &StoreDatastore, inventory: &InventorySql, tag: &str) -> String {
     use scryer_domain::file_tags::{
         CONTAINER_ALIASES, DEFAULT_CONTAINER_ALLOWLIST, INDETERMINATE_CONTAINERS,
     };
@@ -107,18 +233,46 @@ fn legacy_match(datastore: &StoreDatastore, inventory: &InventorySql) -> String 
                    THEN tag.threshold ELSE '{DEFAULT_CONTAINER_ALLOWLIST}' END || ',',
                    ',' || CASE {name} {aliases} ELSE {name} END || ',') > 0"
     );
+    let (source, codec) = match tag {
+        LEGACY_TAG => (String::new(), String::new()),
+        VIDEO_TAG | AUDIO_TAG => {
+            let legacy = has_tag(LEGACY_TAG, inventory);
+            let source = format!(
+                "AND (mf.scan_status = 'scanned' OR mf.analysis_revision > 0) AND NOT {legacy}"
+            );
+            let codec = if tag == VIDEO_TAG {
+                use scryer_domain::file_tags::DEFAULT_VIDEO_CODEC_ALLOWLIST;
+                let canonical = canonical_codec(
+                    "better.video_codec",
+                    scryer_application::VideoCodec::file_aliases(),
+                );
+                format!("{position}(',' || CASE WHEN tag.measure = 'video_codec_allowlist'
+                    THEN tag.threshold ELSE '{DEFAULT_VIDEO_CODEC_ALLOWLIST}' END || ',', ',' || {canonical} || ',') > 0")
+            } else {
+                audio_allowed(position)
+            };
+            (source, format!(" AND ({codec})"))
+        }
+        _ => unreachable!("only upgrade tags have alternatives"),
+    };
     // Without the old copy's height we cannot establish an upgrade. Keep the reason.
     // An unreadable import has a container and height taken from its name, but no codec.
+    // A single replacement must clear all three tags, including ANY audio
+    // failures on secondary streams that are not in the flat catalog.
     let alternative = format!(
         "better.id <> mf.id AND better.title_id = t.id AND {live}
          AND (better.scan_status = 'scanned' OR better.analysis_revision > 0)
          AND better.video_codec IS NOT NULL AND {name} NOT IN ({ignored})
-         AND mf.video_height > 0 AND better.video_height >= mf.video_height AND {allowed}"
+         AND mf.video_height > 0 AND better.video_height >= mf.video_height AND {allowed}{codec}
+         AND NOT EXISTS (
+             SELECT 1 FROM ps_file_tag_assignments other_tag
+             WHERE other_tag.file_id = better.id
+               AND other_tag.tag_id IN ('{LEGACY_TAG}', '{VIDEO_TAG}', '{AUDIO_TAG}') {per_row})"
     );
     format!(
         "EXISTS (
              SELECT 1 FROM ps_file_tag_assignments tag
-             WHERE tag.file_id = mf.id AND tag.tag_id = '{LEGACY_TAG}'
+             WHERE tag.file_id = mf.id AND tag.tag_id = '{tag}' {source}
                AND COALESCE(UPPER(TRIM(mf.container_format)), '') NOT IN ({ignored})
                AND ({ordinary}) AND NOT EXISTS (
                    SELECT 1 FROM media_files better
@@ -209,7 +363,7 @@ fn tagged_titles(
     inventory: &InventorySql,
     query: &ImprovementQuery<'_>,
     medium: bool,
-    legacy: &str,
+    upgrades: &UpgradeMatches,
 ) -> String {
     let mut tagged = Vec::new();
     if enabled(query.reason, ImprovementReason::LowQuality) {
@@ -222,23 +376,25 @@ fn tagged_titles(
         let fallback = medium_fallback(medium);
         tagged.push(format!("({fallback}mf.tag_id = '{MEDIUM_TAG}')"));
     }
-    if enabled(query.reason, ImprovementReason::LegacyContainer) {
-        tagged.push(format!("(mf.tag_id = '{LEGACY_TAG}' AND {legacy})"));
+    for (tag, sql) in upgrades.filters(query.reason) {
+        tagged.push(format!("(mf.tag_id = '{tag}' AND {sql})"));
     }
     let tagged = tagged.join(" OR ");
     let filter = tags(query.reason);
     let live = &inventory.live_media_file;
     let per_row = inventory.per_row;
     let (coverage, covers) = tag_coverage(inventory, query.reason);
-    let legacy_columns = if enabled(query.reason, ImprovementReason::LegacyContainer) {
-        ", mf.video_height, mf.container_format"
-    } else {
-        ""
+    let upgrade_columns = match query.reason {
+        Some(ImprovementReason::LegacyContainer) => ", mf.video_height, mf.container_format",
+        reason if needs_alternative(reason) => {
+            ", mf.video_height, mf.container_format, mf.scan_status, mf.analysis_revision"
+        }
+        _ => "",
     };
     format!(
         "SELECT t.id AS title_id FROM (
              SELECT tag.tag_id, mf.id, mf.title_id, mf.size_bytes, mf.edition,
-                    mf.grabbed_release_title, mf.scene_name, mf.original_file_path, mf.file_path{legacy_columns}
+                    mf.grabbed_release_title, mf.scene_name, mf.original_file_path, mf.file_path{upgrade_columns}
              FROM ps_file_tag_assignments tag CROSS JOIN media_files mf
              WHERE tag.{filter} AND mf.id = tag.file_id {per_row}
          ) mf CROSS JOIN scoped t {coverage} {REVIEW}
@@ -260,7 +416,7 @@ fn tag_coverage(
     inventory: &InventorySql,
     reason: Option<ImprovementReason>,
 ) -> (&'static str, String) {
-    if enabled(reason, ImprovementReason::LegacyContainer) {
+    if needs_alternative(reason) {
         return (COVERAGE, covered_item(inventory));
     }
     let per_row = inventory.per_row;
@@ -279,7 +435,7 @@ fn title_matches(
     inventory: &InventorySql,
     query: &ImprovementQuery<'_>,
     medium: bool,
-    legacy: &str,
+    upgrades: &UpgradeMatches,
 ) -> String {
     let mut conditions = Vec::new();
     let mut tagged = Vec::new();
@@ -294,9 +450,11 @@ fn title_matches(
         let fallback = medium_fallback(medium);
         tagged.push(format!("({fallback}{})", has_tag(MEDIUM_TAG, inventory)));
     }
-    if enabled(query.reason, ImprovementReason::LegacyContainer) {
-        tagged.push(legacy.to_owned());
-    }
+    tagged.extend(
+        upgrades
+            .filters(query.reason)
+            .map(|(_, sql)| sql.to_owned()),
+    );
     if !tagged.is_empty() {
         let tagged = tagged.join(" OR ");
         let live = &inventory.live_media_file;
@@ -326,7 +484,7 @@ fn cut_enabled(query: &ImprovementQuery<'_>) -> bool {
 fn item_details(
     inventory: &InventorySql,
     scope: &str,
-    legacy: &str,
+    upgrades: &UpgradeMatches,
     reason: Option<ImprovementReason>,
     medium: bool,
 ) -> String {
@@ -343,7 +501,11 @@ fn item_details(
         ImprovementReason::LowQuality,
         format!("{} AND {}", has_tag(LOW_TAG, inventory), ordinary_edition()),
     );
-    let legacy = details(ImprovementReason::LegacyContainer, legacy.to_owned());
+    let UpgradeMatches {
+        legacy,
+        video,
+        audio,
+    } = upgrades;
     let cut = details(
         ImprovementReason::CutConfirmed,
         "r.reason = 'CUT_CONFIRMED'".into(),
@@ -375,6 +537,8 @@ fn item_details(
              SELECT t.id AS title_id, link.episode_id AS episode_id,
                     MAX(CASE WHEN {low} THEN 1 ELSE 0 END) > 0 AS low_quality,
                     MAX(CASE WHEN {legacy} THEN 1 ELSE 0 END) > 0 AS legacy_container,
+                    MAX(CASE WHEN {video} THEN 1 ELSE 0 END) > 0 AS unsupported_video_codec,
+                    MAX(CASE WHEN {audio} THEN 1 ELSE 0 END) > 0 AS unsupported_audio_codec,
                     {missing} AS missing_medium,
                     MAX(CASE WHEN {cut} THEN 1 ELSE 0 END) > 0 AS cut_confirmed,
                     {present} AS medium_present
@@ -428,11 +592,11 @@ pub(super) fn statement(
     let mut args = Vec::new();
     let mut ctes = Vec::new();
     let medium = !query.medium_profiles.is_empty();
-    let legacy = if reasons || enabled(query.reason, ImprovementReason::LegacyContainer) {
-        legacy_match(datastore, &inventory)
-    } else {
-        String::new()
-    };
+    let upgrades = UpgradeMatches::new(
+        datastore,
+        &inventory,
+        if reasons { None } else { query.reason },
+    );
     let match_medium = medium && enabled(query.reason, ImprovementReason::MissingMedium);
     if medium && (match_medium || reasons) {
         ctes.push(medium_cte(datastore, query, &mut args));
@@ -463,7 +627,7 @@ pub(super) fn statement(
         ));
     }
     let from = if dense {
-        let mut matches = title_matches(&inventory, query, match_medium, &legacy);
+        let mut matches = title_matches(&inventory, query, match_medium, &upgrades);
         if match_medium {
             matches.push_str(&format!(" OR {}", medium_match(&inventory)));
         }
@@ -471,7 +635,7 @@ pub(super) fn statement(
     } else {
         let mut seeds = Vec::new();
         if tags(query.reason) != "FALSE" {
-            seeds.push(tagged_titles(&inventory, query, match_medium, &legacy));
+            seeds.push(tagged_titles(&inventory, query, match_medium, &upgrades));
         }
         if cut_enabled(query) {
             seeds.push(
@@ -518,13 +682,15 @@ pub(super) fn statement(
     let select = if page.is_none() {
         "SELECT COUNT(*) AS total FROM page".into()
     } else if reasons {
-        ctes.push(item_details(&inventory, "page", &legacy, None, medium));
+        ctes.push(item_details(&inventory, "page", &upgrades, None, medium));
         // PostgreSQL expects a single title per page and would otherwise recount the
         // whole page once for each of its titles.
         ctes.push(
             "counts AS MATERIALIZED (
                  SELECT title_id, COUNT(CASE WHEN low_quality THEN 1 END) AS low_quality,
                         COUNT(CASE WHEN legacy_container THEN 1 END) AS legacy_container,
+                        COUNT(CASE WHEN unsupported_video_codec THEN 1 END) AS unsupported_video_codec,
+                        COUNT(CASE WHEN unsupported_audio_codec THEN 1 END) AS unsupported_audio_codec,
                         COUNT(CASE WHEN missing_medium THEN 1 END) AS missing_medium,
                         COUNT(CASE WHEN cut_confirmed THEN 1 END) AS cut_confirmed
                  FROM details GROUP BY title_id
@@ -534,6 +700,8 @@ pub(super) fn statement(
         format!(
             "SELECT t.*, COALESCE(c.low_quality, 0) AS low_quality,
                     COALESCE(c.legacy_container, 0) AS legacy_container,
+                    COALESCE(c.unsupported_video_codec, 0) AS unsupported_video_codec,
+                    COALESCE(c.unsupported_audio_codec, 0) AS unsupported_audio_codec,
                     COALESCE(c.missing_medium, 0) AS missing_medium,
                     COALESCE(c.cut_confirmed, 0) AS cut_confirmed
              FROM page t LEFT JOIN counts c ON c.title_id = t.id ORDER BY {order}"
@@ -567,12 +735,10 @@ fn episode_statement(
          )"
     ));
     let reason = if reasons { None } else { query.reason };
-    let legacy = if enabled(reason, ImprovementReason::LegacyContainer) {
-        legacy_match(datastore, &inventory)
-    } else {
-        String::new()
-    };
-    ctes.push(item_details(&inventory, "scoped", &legacy, reason, medium));
+    let upgrades = UpgradeMatches::new(datastore, &inventory, reason);
+    ctes.push(item_details(
+        &inventory, "scoped", &upgrades, reason, medium,
+    ));
     let matches = reason_matches(query.reason);
     let season = numeric_order(datastore, "e.season_number");
     let number = numeric_order(datastore, "e.episode_number");

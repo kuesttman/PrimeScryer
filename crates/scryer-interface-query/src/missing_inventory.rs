@@ -306,12 +306,18 @@ fn payload<T, U: From<T>>(page: Page<T>) -> (Vec<U>, MissingLibraryPageInfo) {
 }
 
 /// Why an existing title or episode has a version to improve.
+/// For container and codec reasons, a replacement must have none of the three
+/// file tags for unsupported containers, video codecs or audio codecs.
 #[derive(Clone, Copy, Eq, PartialEq, Enum)]
 enum MissingLibraryImprovementReason {
     /// An ordinary live copy has the low-quality tag.
     LowQuality,
     /// An ordinary tagged copy lacks an allowed container alternative of equal or greater height.
     LegacyContainer,
+    /// No analyzed alternative of equal or greater height has an allowed video codec and container.
+    UnsupportedVideoCodec,
+    /// No analyzed alternative of equal or greater height has an allowed audio codec and container.
+    UnsupportedAudioCodec,
     /// The chosen medium profile lacks a valid copy, or the file tag applies.
     MissingMedium,
     /// The operator confirmed a live movie copy is cut.
@@ -323,6 +329,8 @@ impl From<MissingLibraryImprovementReason> for ImprovementReason {
         match reason {
             MissingLibraryImprovementReason::LowQuality => Self::LowQuality,
             MissingLibraryImprovementReason::LegacyContainer => Self::LegacyContainer,
+            MissingLibraryImprovementReason::UnsupportedVideoCodec => Self::UnsupportedVideoCodec,
+            MissingLibraryImprovementReason::UnsupportedAudioCodec => Self::UnsupportedAudioCodec,
             MissingLibraryImprovementReason::MissingMedium => Self::MissingMedium,
             MissingLibraryImprovementReason::CutConfirmed => Self::CutConfirmed,
         }
@@ -334,6 +342,8 @@ impl From<ImprovementReason> for MissingLibraryImprovementReason {
         match reason {
             ImprovementReason::LowQuality => Self::LowQuality,
             ImprovementReason::LegacyContainer => Self::LegacyContainer,
+            ImprovementReason::UnsupportedVideoCodec => Self::UnsupportedVideoCodec,
+            ImprovementReason::UnsupportedAudioCodec => Self::UnsupportedAudioCodec,
             ImprovementReason::MissingMedium => Self::MissingMedium,
             ImprovementReason::CutConfirmed => Self::CutConfirmed,
         }

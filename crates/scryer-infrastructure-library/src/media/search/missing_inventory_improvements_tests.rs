@@ -123,6 +123,8 @@ async fn assert_equivalent(db: &StoreDatastore) {
             None,
             Some(ImprovementReason::LowQuality),
             Some(ImprovementReason::LegacyContainer),
+            Some(ImprovementReason::UnsupportedVideoCodec),
+            Some(ImprovementReason::UnsupportedAudioCodec),
             Some(ImprovementReason::MissingMedium),
             Some(ImprovementReason::CutConfirmed),
         ] {
@@ -220,12 +222,27 @@ const MP4_ONLY: &str = "
 const LEGACY_CASES: &[(&str, bool, &[&str])] = &[
     (LEGACY_FIXTURE, true, &["e2"]),
     (BETTER_COPIES, false, &[]),
+    // Even an allowed container cannot replace a legacy copy if its
+    // video or audio has been rejected.
+    (
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at) VALUES
+            ('medium', 'system:unsupported_video_codec', '', '2020-01-01T00:00:00.000Z'),
+            ('stale-cam', 'system:unsupported_audio_codec', '', '2020-01-01T00:00:00.000Z');",
+        true,
+        &["e1", "e2"],
+    ),
+    (
+        "DELETE FROM ps_file_tag_assignments WHERE tag_id IN
+            ('system:unsupported_video_codec', 'system:unsupported_audio_codec');",
+        false,
+        &[],
+    ),
     (MP4_ONLY, false, &["e1", "e2"]),
     (
         "UPDATE media_files SET container_format = 'webm' WHERE id = 'stale-cam';
          UPDATE media_files SET container_format = 'strm' WHERE id = 'medium';
          UPDATE ps_file_tag_assignments SET threshold = 'STRM,ISO,IMG,MP4' WHERE rule_id = 'rule';",
-        false,
+        true,
         &["e1", "e2"],
     ),
     (
@@ -236,6 +253,7 @@ const LEGACY_CASES: &[(&str, bool, &[&str])] = &[
     ),
     (
         "UPDATE media_files SET video_height = 720 WHERE id = 'cut';
+         UPDATE media_files SET container_format = 'mp4' WHERE id = 'stale-cam';
          UPDATE ps_missing_movie_file_reviews SET size_bytes = 14, reason = 'CUT_CONFIRMED'
          WHERE file_id = 'stale-cam';
          UPDATE media_files SET container_format = 'img' WHERE id = 'medium';",
@@ -262,7 +280,124 @@ const LEGACY_CASES: &[(&str, bool, &[&str])] = &[
     ),
 ];
 
-async fn assert_legacy(db: &StoreDatastore, movie: bool, expected_episodes: &[&str]) {
+// Run after LEGACY_CASES. A lower movie, rejected copies, a WebM and
+// another episode of this series cannot satisfy either codec policy.
+type CodecCase<'a> = (&'a str, bool, &'a [&'a str], bool, &'a [&'a str]);
+const CODEC_CASES: &[CodecCase<'_>] = &[
+    (
+        "DELETE FROM ps_file_tag_assignments WHERE tag_id = 'system:legacy_container';
+         UPDATE media_files SET container_format = 'mkv', video_codec = 'vp9', audio_codec = 'dts', video_height = 720;
+         UPDATE media_files SET video_codec = 'avc', audio_codec = 'E-AC-3 Atmos' WHERE id IN ('cam', 'cut', 'medium');
+         INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         SELECT id, 'system:unsupported_video_codec', '', '2020-01-01T00:00:00.000Z' FROM media_files WHERE id IN ('pack', 'stale-cam', 'special', 'retired');
+         INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, threshold, assigned_at)
+         SELECT id, 'system:unsupported_audio_codec', 'a', 'audio_codec_allowlist', 'PRIMARY:AAC,EAC3', '2020-01-01T00:00:00.000Z' FROM media_files WHERE id IN ('pack', 'stale-cam');
+         UPDATE media_files SET video_height = 480 WHERE id = 'cut';
+         UPDATE ps_missing_movie_file_reviews SET size_bytes = 10 WHERE file_id = 'cut';
+         DELETE FROM file_episode_map WHERE episode_id = 'e2' AND file_id = 'medium';",
+        true, &["e2"], true, &["e2"],
+    ),
+    (
+        "UPDATE media_files SET video_height = 1080, container_format = 'webm' WHERE id = 'cut';
+         UPDATE media_files SET scan_status = 'imported' WHERE id = 'medium';",
+        true, &["e1", "e2"], true, &["e1", "e2"],
+    ),
+    (
+        "UPDATE media_files SET container_format = 'mp4', video_codec = 'x265', audio_codec = 'mp4a' WHERE id = 'cut';
+         UPDATE media_files SET scan_status = 'scanned', audio_codec = 'flac' WHERE id = 'medium';",
+        false, &["e2"], false, &["e1", "e2"],
+    ),
+    (
+        "UPDATE ps_missing_movie_file_reviews SET size_bytes = 11 WHERE file_id = 'cut';
+         INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ('pack', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z');",
+        true, &[], true, &[],
+    ),
+    (
+        "DELETE FROM ps_file_tag_assignments WHERE tag_id = 'system:legacy_container';
+         UPDATE media_files SET audio_codec = 'ddp' WHERE id = 'medium';
+         UPDATE media_files SET scan_status = 'imported' WHERE id = 'stale-cam';",
+        false, &["e2"], false, &["e2"],
+    ),
+    // ANY found DTS on secondary tracks. Neither copy can clear any
+    // upgrade reason, even if the other assignment came from another rule.
+    (
+        "UPDATE media_files SET audio_codec = 'aac' WHERE id = 'pack';
+         UPDATE ps_file_tag_assignments SET threshold = 'ANY:AAC,EAC3', measured_value = 'DTS' WHERE rule_id = 'a';
+         INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, measure, measured_value, threshold, assigned_at)
+         VALUES ('medium', 'system:unsupported_audio_codec', 'a', 'audio_codec_allowlist', 'DTS', 'ANY:AAC,EAC3', '2020-01-01T00:00:00.000Z');",
+        false, &["e1", "e2"], false, &["e1", "e2"],
+    ),
+    (
+        "UPDATE ps_file_tag_assignments SET rule_id = 'b', threshold = 'ANY:FLAC' WHERE file_id = 'medium' AND rule_id = 'a';
+         UPDATE media_files SET audio_codec = 'flac' WHERE id = 'pack';",
+        false, &["e1", "e2"], false, &["e1", "e2"],
+    ),
+    // Raising the rule's bar keeps the same H.264 copy from clearing e1.
+    (
+        "DELETE FROM ps_file_tag_assignments WHERE rule_id = 'b';
+         UPDATE ps_file_tag_assignments
+         SET rule_id = 'v', measure = 'video_codec_allowlist', threshold = 'H.265'
+         WHERE file_id = 'pack' AND tag_id = 'system:unsupported_video_codec';",
+        false, &["e1", "e2"], false, &["e2"],
+    ),
+    (
+        "UPDATE media_files SET video_codec = 'HEVC' WHERE id = 'medium';",
+        false, &["e2"], false, &["e2"],
+    ),
+    // A container rejection also disqualifies a copy with accepted codecs.
+    (
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ('medium', 'system:legacy_container', '', '2020-01-01T00:00:00.000Z');",
+        false, &["e1", "e2"], false, &["e1", "e2"],
+    ),
+    // The analyzer stores MPEG-2 and PCM under probe-specific names.
+    (
+        "DELETE FROM ps_file_tag_assignments WHERE file_id = 'medium' AND tag_id = 'system:legacy_container';
+         UPDATE ps_file_tag_assignments SET threshold = 'MPEG2' WHERE rule_id = 'v';
+         UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:PCM' WHERE rule_id = 'a' AND file_id = 'pack';
+         UPDATE media_files SET video_codec = 'mpeg2video', audio_codec = 'pcm_bluray' WHERE id = 'medium';",
+        false, &["e2"], false, &["e2"],
+    ),
+    (
+        "UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:DTSMA' WHERE rule_id = 'a' AND file_id = 'pack';
+         UPDATE media_files SET audio_codec = 'dts', audio_profile = 'DTS-HD MA' WHERE id = 'medium';",
+        false, &["e2"], false, &["e2"],
+    ),
+    (
+        "UPDATE media_files SET audio_profile = 'DTS-HD MA + DTS:X IMAX' WHERE id = 'medium';",
+        false, &["e2"], false, &["e1", "e2"],
+    ),
+    (
+        "UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:DTSX' WHERE rule_id = 'a' AND file_id = 'pack';",
+        false, &["e2"], false, &["e2"],
+    ),
+    (
+        "UPDATE ps_file_tag_assignments SET threshold = 'PRIMARY:DTSHD' WHERE rule_id = 'a' AND file_id = 'pack';
+         UPDATE media_files SET audio_profile = 'DTS-HD HRA' WHERE id = 'medium';",
+        false, &["e2"], false, &["e2"],
+    ),
+    // Same movie, same height. A passes audio, B passes video, but neither
+    // is an acceptable replacement. Both old review sizes are stale.
+    (
+        "UPDATE ps_missing_movie_file_reviews SET size_bytes = 10 WHERE file_id = 'cut';
+         UPDATE media_files SET scan_status = 'scanned', container_format = 'mkv', video_height = 1080,
+            video_codec = 'av1', audio_codec = 'aac' WHERE id = 'stale-cam';
+         UPDATE media_files SET container_format = 'mkv', video_height = 1080,
+            video_codec = 'h264', audio_codec = 'dts' WHERE id = 'cut';
+         UPDATE ps_file_tag_assignments SET file_id = 'cut', threshold = 'PRIMARY:AAC,EAC3'
+            WHERE file_id = 'stale-cam' AND tag_id = 'system:unsupported_audio_codec';",
+        true, &["e2"], true, &["e2"],
+    ),
+];
+
+async fn assert_upgrade(
+    db: &StoreDatastore,
+    reason: ImprovementReason,
+    movie: bool,
+    expected_episodes: &[&str],
+) {
+    let column = reason_matches(Some(reason));
     let filter = Filter {
         facets: vec![MediaFacet::Movie, MediaFacet::Series],
         ..Default::default()
@@ -271,7 +406,7 @@ async fn assert_legacy(db: &StoreDatastore, movie: bool, expected_episodes: &[&s
         library_ids: &[MOVIES.into(), SERIES.into()],
         filter: &filter,
         medium_profiles: &[],
-        reason: Some(ImprovementReason::LegacyContainer),
+        reason: Some(reason),
     };
     let page = Window::new((), Paging::default()).unwrap();
     for dense in [false, true] {
@@ -296,7 +431,7 @@ async fn assert_legacy(db: &StoreDatastore, movie: bool, expected_episodes: &[&s
             } else {
                 expected_episodes.len() as i64
             };
-            assert_eq!(row.i64("legacy_container").unwrap(), count);
+            assert_eq!(row.i64(column).unwrap(), count);
         }
         let (sql, args) = statement(db, &query, None, false, dense);
         assert_eq!(
@@ -310,7 +445,7 @@ async fn assert_legacy(db: &StoreDatastore, movie: bool, expected_episodes: &[&s
         assert_eq!(episodes.len(), expected_episodes.len());
         for (episode, &expected) in episodes.iter().zip(expected_episodes) {
             assert_eq!(episode.text("episode_id").unwrap(), expected);
-            assert!(episode.bool("legacy_container").unwrap());
+            assert!(episode.bool(column).unwrap());
         }
     }
 }
@@ -340,8 +475,32 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
     }
     for &(sql, movie, episodes) in LEGACY_CASES {
         sqlx::raw_sql(sql).execute(services.pool()).await.unwrap();
-        assert_legacy(&services.datastore(), movie, episodes).await;
+        assert_upgrade(
+            &services.datastore(),
+            ImprovementReason::LegacyContainer,
+            movie,
+            episodes,
+        )
+        .await;
     }
+    for &(sql, video, video_episodes, audio, audio_episodes) in CODEC_CASES {
+        sqlx::raw_sql(sql).execute(services.pool()).await.unwrap();
+        assert_upgrade(
+            &services.datastore(),
+            ImprovementReason::UnsupportedVideoCodec,
+            video,
+            video_episodes,
+        )
+        .await;
+        assert_upgrade(
+            &services.datastore(),
+            ImprovementReason::UnsupportedAudioCodec,
+            audio,
+            audio_episodes,
+        )
+        .await;
+    }
+    assert_equivalent(&services.datastore()).await;
 }
 
 #[tokio::test]
@@ -378,8 +537,26 @@ async fn missing_inventory_improvements_postgres_equivalence() {
     assert_equivalent(&db).await;
     for &(sql, movie, episodes) in LEGACY_CASES {
         sqlx::raw_sql(sql).execute(&pool).await.unwrap();
-        assert_legacy(&db, movie, episodes).await;
+        assert_upgrade(&db, ImprovementReason::LegacyContainer, movie, episodes).await;
     }
+    for &(sql, video, video_episodes, audio, audio_episodes) in CODEC_CASES {
+        sqlx::raw_sql(sql).execute(&pool).await.unwrap();
+        assert_upgrade(
+            &db,
+            ImprovementReason::UnsupportedVideoCodec,
+            video,
+            video_episodes,
+        )
+        .await;
+        assert_upgrade(
+            &db,
+            ImprovementReason::UnsupportedAudioCodec,
+            audio,
+            audio_episodes,
+        )
+        .await;
+    }
+    assert_equivalent(&db).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"

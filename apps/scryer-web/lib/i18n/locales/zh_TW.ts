@@ -6045,8 +6045,19 @@ const zh_TW: LocaleDictionary = {
   "fileTags.missingMediumDetail": "預期的中等解析度範圍內沒有可用版本。",
   "fileTags.lowQuality": "低畫質",
   "fileTags.lowQualityDetail": "此檔案的畫質低於預期。",
+  "fileTags.unsupportedVideoCodec": "影片編碼",
+  "fileTags.unsupportedAudioCodec": "音訊編碼",
+  "fileTags.audioTracks": "音軌",
+  "fileTags.primaryTrack": "主要音軌",
+  "fileTags.anyTrack": "任一音軌",
+  "fileTags.unsupportedVideoCodecDetail": "影片編碼不在允許清單中",
+  "fileTags.unsupportedAudioCodecDetail": "音訊編碼不在允許清單中",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "為影片編碼不在允許清單中的檔案加上標籤。",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "如果選取的任一音軌使用允許清單以外的編碼，則為檔案加上標籤。",
   "fileTags.legacyContainer": "舊版格式",
-  "fileTags.legacyContainerDetail": "尋找品質更好的 MKV、MP4、M4V 或 WebM 版本",
+  "fileTags.legacyContainerDetail": "尋找品質更好的 MKV 或 MP4 版本",
   "fileTags.allowedContainers": "允許的容器格式",
   "fileTags.legacyContainerRuleDescription":
     "若分析偵測到的容器格式不在允許清單中，便為檔案加上標籤。",

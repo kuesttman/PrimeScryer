@@ -9773,9 +9773,20 @@ const pl: LocaleDictionary = {
     "Nie ma wersji w oczekiwanym średnim zakresie rozdzielczości.",
   "fileTags.lowQuality": "Niska jakość",
   "fileTags.lowQualityDetail": "Jakość tego pliku jest niższa od oczekiwanej.",
+  "fileTags.unsupportedVideoCodec": "Kodek wideo",
+  "fileTags.unsupportedAudioCodec": "Kodek audio",
+  "fileTags.audioTracks": "Ścieżki audio",
+  "fileTags.primaryTrack": "Główna ścieżka",
+  "fileTags.anyTrack": "Dowolna ścieżka",
+  "fileTags.unsupportedVideoCodecDetail": "Kodek wideo spoza listy dozwolonych",
+  "fileTags.unsupportedAudioCodecDetail": "Kodek audio spoza listy dozwolonych",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Oznacz pliki z kodekiem wideo spoza listy dozwolonych.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Oznacz pliki, jeśli wybrana ścieżka audio używa niedozwolonego kodeka.",
   "fileTags.legacyContainer": "Przestarzały format",
   "fileTags.legacyContainerDetail":
-    "Wyszukaj lepszą wersję w formacie MKV, MP4, M4V lub WebM",
+    "Wyszukaj lepszą wersję w formacie MKV lub MP4",
   "fileTags.allowedContainers": "Dozwolone kontenery",
   "fileTags.legacyContainerRuleDescription":
     "Oznacz pliki, których kontenera wykrytego podczas analizy nie ma na liście dozwolonych.",

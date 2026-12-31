@@ -9647,9 +9647,21 @@ const nl: LocaleDictionary = {
   "fileTags.lowQuality": "Lage kwaliteit",
   "fileTags.lowQualityDetail":
     "Dit bestand heeft een lagere kwaliteit dan verwacht.",
+  "fileTags.unsupportedVideoCodec": "Videocodec",
+  "fileTags.unsupportedAudioCodec": "Audiocodec",
+  "fileTags.audioTracks": "Audiosporen",
+  "fileTags.primaryTrack": "Hoofdspoor",
+  "fileTags.anyTrack": "Willekeurig spoor",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Videocodec staat niet op de lijst met toegestane codecs",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Audiocodec staat niet op de lijst met toegestane codecs",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Label bestanden met een niet-toegestane videocodec.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Label bestanden als een geselecteerd audiospoor een niet-toegestane codec gebruikt.",
   "fileTags.legacyContainer": "Verouderd formaat",
-  "fileTags.legacyContainerDetail":
-    "Zoek een betere versie in MKV, MP4, M4V of WebM",
+  "fileTags.legacyContainerDetail": "Zoek een betere versie in MKV of MP4",
   "fileTags.allowedContainers": "Toegestane containers",
   "fileTags.legacyContainerRuleDescription":
     "Label bestanden als de bij de analyse gevonden container niet op de lijst met toegestane containers staat.",

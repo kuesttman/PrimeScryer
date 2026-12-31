@@ -9515,9 +9515,22 @@ const tr: LocaleDictionary = {
     "Beklenen orta çözünürlük aralığında bir sürüm yok.",
   "fileTags.lowQuality": "Düşük kalite",
   "fileTags.lowQualityDetail": "Bu dosyanın kalitesi beklenen düzeyin altında.",
+  "fileTags.unsupportedVideoCodec": "Video kodeki",
+  "fileTags.unsupportedAudioCodec": "Ses kodeki",
+  "fileTags.audioTracks": "Ses parçaları",
+  "fileTags.primaryTrack": "Birincil parça",
+  "fileTags.anyTrack": "Herhangi bir parça",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Video kodeki izin verilenler listesinde değil",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Ses kodeki izin verilenler listesinde değil",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "İzin verilmeyen bir video kodeki kullanan dosyaları etiketle.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Seçili ses parçalarından biri izin verilmeyen bir kodek kullanıyorsa dosyayı etiketle.",
   "fileTags.legacyContainer": "Eski biçim",
   "fileTags.legacyContainerDetail":
-    "MKV, MP4, M4V veya WebM biçiminde daha iyi bir sürüm ara",
+    "MKV veya MP4 biçiminde daha iyi bir sürüm ara",
   "fileTags.allowedContainers": "İzin verilen kapsayıcılar",
   "fileTags.legacyContainerRuleDescription":
     "Analizde saptanan kapsayıcısı izin verilenler listesinde olmayan dosyaları etiketle.",

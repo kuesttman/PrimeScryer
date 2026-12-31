@@ -8,7 +8,9 @@ pub const CONTAINER_ALIASES: &[(&str, &str)] = &[
     ("MOV,MP4,M4A,3GP,3G2,MJ2", "MP4"),
 ];
 
-pub const DEFAULT_CONTAINER_ALLOWLIST: &str = "MKV,MP4,M4V,WEBM";
+pub const DEFAULT_CONTAINER_ALLOWLIST: &str = "MKV,MP4";
+pub const DEFAULT_VIDEO_CODEC_ALLOWLIST: &str = "H.264,H.265";
+pub const DEFAULT_AUDIO_CODEC_ALLOWLIST: &str = "AAC,AC3,EAC3,FLAC,MP3,OPUS";
 
 /// Stream links, playlists and disc images do not identify the video container.
 pub const INDETERMINATE_CONTAINERS: &[&str] = &[

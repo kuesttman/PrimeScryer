@@ -9695,9 +9695,21 @@ const nb: LocaleDictionary = {
     "Ingen versjon er tilgjengelig i det forventede mellomområdet for oppløsning.",
   "fileTags.lowQuality": "Lav kvalitet",
   "fileTags.lowQualityDetail": "Denne filen har lavere kvalitet enn forventet.",
+  "fileTags.unsupportedVideoCodec": "Videokodek",
+  "fileTags.unsupportedAudioCodec": "Lydkodek",
+  "fileTags.audioTracks": "Lydspor",
+  "fileTags.primaryTrack": "Hovedspor",
+  "fileTags.anyTrack": "Et hvilket som helst spor",
+  "fileTags.unsupportedVideoCodecDetail":
+    "Videokodeken er ikke på listen over tillatte kodeker",
+  "fileTags.unsupportedAudioCodecDetail":
+    "Lydkodeken er ikke på listen over tillatte kodeker",
+  "fileTags.unsupportedVideoCodecRuleDescription":
+    "Merk filer som bruker en videokodek som ikke er tillatt.",
+  "fileTags.unsupportedAudioCodecRuleDescription":
+    "Merk filer når et valgt lydspor bruker en kodek som ikke er tillatt.",
   "fileTags.legacyContainer": "Eldre format",
-  "fileTags.legacyContainerDetail":
-    "Finn en bedre versjon i MKV, MP4, M4V eller WebM",
+  "fileTags.legacyContainerDetail": "Finn en bedre versjon i MKV eller MP4",
   "fileTags.allowedContainers": "Tillatte beholdere",
   "fileTags.legacyContainerRuleDescription":
     "Merk filer der analysen viser en beholder som ikke står på listen over tillatte beholdere.",
