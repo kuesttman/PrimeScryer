@@ -11748,6 +11748,24 @@ const fr: LocaleDictionary = {
     "Choisissez la règle à appliquer. Les règles n'agissent que pour elles-mêmes ; agir maintenant nécessite donc une seule règle.",
   "settings.lifecycleRunStarted": "Exécution démarrée.",
   "settings.lifecycleRunNotStarted": "Rien n'a démarré : {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Dernière évaluation manuelle",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Elle s'exécute en arrière-plan : vous pouvez quitter cette page et revenir.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} évalués · {{matched}} correspondants · {{opened}} ouverts · {{closed}} fermés · {{held}} en attente · {{errors}} erreurs",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Règles en échec : {{failed}}. Leurs candidats ont été mis en attente.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Les règles de cycle de vie sont désactivées pour cette instance.",
+  "settings.lifecycleRunReason.ruleDisabled": "Cette règle est désactivée.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Les actions de cycle de vie sont suspendues pour cette instance.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Cette règle est déjà en cours d'exécution. Réessayez quand elle sera terminée.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Cette évaluation est déjà en cours.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer s'est arrêté avant la fin de l'évaluation. Relancez-la.",
   "settings.lifecycleEvaluationRunsTitle": "Exécutions d'évaluation",
   "settings.lifecycleEvaluationRunsEmpty":
     "Aucune exécution d'évaluation enregistrée pour l'instant.",

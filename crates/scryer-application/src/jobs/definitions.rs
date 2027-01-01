@@ -311,7 +311,7 @@ pub struct JobRunSubject {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct JobRunActivity {
     /// The rule or quality profile behind a `Rule` or `QualityProfile`
-    /// trigger.
+    /// trigger, or the lifecycle rule a manual evaluation run evaluates.
     pub trigger_ref_id: Option<String>,
     pub runs_on: JobRunsOn,
     pub subject: JobRunSubject,
@@ -1450,6 +1450,16 @@ impl JobRunTracker {
             .active_runs
             .values()
             .any(|run| run.job_key == job_key && run.operation_type == operation_type)
+    }
+
+    /// The active run of `job_key` with exactly `operation_type`.
+    pub async fn active_operation(&self, job_key: JobKey, operation_type: &str) -> Option<JobRun> {
+        let state = self.state.lock().await;
+        state
+            .active_runs
+            .values()
+            .find(|run| run.job_key == job_key && run.operation_type == operation_type)
+            .cloned()
     }
 
     /// Whether the run `run_id` is active.

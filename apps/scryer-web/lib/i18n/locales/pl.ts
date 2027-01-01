@@ -11828,6 +11828,23 @@ const pl: LocaleDictionary = {
     "Wybierz regułę, której akcje mają zostać wykonane. Reguły działają tylko we własnym imieniu, więc działanie teraz wymaga jednej reguły.",
   "settings.lifecycleRunStarted": "Rozpoczęto przebieg.",
   "settings.lifecycleRunNotStarted": "Nic nie rozpoczęto: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Ostatnia ręczna ocena",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Działa w tle: możesz opuścić tę stronę i wrócić później.",
+  "settings.lifecycleEvaluationResult":
+    "ocenione: {{evaluated}} · pasujące: {{matched}} · otwarte: {{opened}} · zamknięte: {{closed}} · zatrzymane: {{held}} · błędy: {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Reguły zakończone błędem: {{failed}}. Ich kandydaci zostali zatrzymani.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Reguły cyklu życia są wyłączone w tej instancji.",
+  "settings.lifecycleRunReason.ruleDisabled": "Ta reguła jest wyłączona.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Akcje cyklu życia są wstrzymane w tej instancji.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Ta reguła już działa. Spróbuj ponownie, gdy się zakończy.",
+  "settings.lifecycleRunReason.evaluationRunning": "Ta ocena już trwa.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer zatrzymał się przed zakończeniem oceny. Uruchom ją ponownie.",
   "settings.lifecycleEvaluationRunsTitle": "Przebiegi oceny",
   "settings.lifecycleEvaluationRunsEmpty":
     "Nie zapisano jeszcze przebiegów oceny.",

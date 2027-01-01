@@ -1,7 +1,7 @@
 use async_graphql::{Enum, ID, InputObject, Json, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
 
-use super::{FileTagDefinitionPayload, ScriptScheduleInput, ScriptSchedulePayload};
+use super::{FileTagDefinitionPayload, JobRunPayload, ScriptScheduleInput, ScriptSchedulePayload};
 
 // ── Enums ──────────────────────────────────────────────────────────────────
 
@@ -668,8 +668,8 @@ pub struct LifecycleEvaluationRun {
     pub rule_set_id: ID,
     /// Rule revision that was evaluated.
     pub revision_number: i32,
-    /// One of running, succeeded, or failed. A run left running is the trace of
-    /// an interrupted pass.
+    /// One of running, succeeded, or failed. A pass that was cancelled or
+    /// interrupted before it evaluated every title is failed.
     pub status: String,
     /// When the pass started.
     pub started_at: DateTime<Utc>,
@@ -785,14 +785,22 @@ pub struct LifecycleActionRun {
     pub finished_at: Option<DateTime<Utc>>,
 }
 
-/// Outcome of asking for an immediate evaluation pass.
+/// Outcome of asking for an immediate evaluation or action pass.
 #[derive(SimpleObject, Clone)]
 pub struct LifecycleEvaluationTriggerPayload {
-    /// Whether a pass was started. False when a gate, a disabled rule, or a
-    /// run already in progress stopped it.
+    /// Whether this request started a pass. False when a gate, a disabled
+    /// rule, or a run already in progress stopped it. A started evaluation is still
+    /// working when this answer arrives.
     pub started: bool,
     /// What happened, suitable for showing to an operator.
     pub message: Option<String>,
+    /// The background job run that evaluates: the one this request started, or
+    /// the one already making the same evaluation. Follow it through
+    /// `jobRunEvents` or `recentJobRuns`, and stop it with `cancelJobRun`.
+    /// Null when nothing evaluates for this request, and for an action pass.
+    pub job_run: Option<JobRunPayload>,
+    /// Reason code of why nothing was started, or null when a pass was.
+    pub reason: Option<String>,
 }
 
 // ── Inputs ─────────────────────────────────────────────────────────────────

@@ -16588,7 +16588,8 @@ type JobRunPayload {
 	"""
 	libraryScanProgress: LibraryScanProgressPayload
 	"""
-	ID of the rule or quality profile that started the run, or null.
+	ID of the rule or quality profile that started the run, or of the
+	lifecycle rule a manual evaluation run evaluates; null otherwise.
 	"""
 	triggerRefId: ID
 	"""
@@ -18614,8 +18615,8 @@ type LifecycleEvaluationRun {
 	"""
 	revisionNumber: Int!
 	"""
-	One of running, succeeded, or failed. A run left running is the trace of
-	an interrupted pass.
+	One of running, succeeded, or failed. A pass that was cancelled or
+	interrupted before it evaluated every title is failed.
 	"""
 	status: String!
 	"""
@@ -18657,18 +18658,30 @@ type LifecycleEvaluationRun {
 }
 
 """
-Outcome of asking for an immediate evaluation pass.
+Outcome of asking for an immediate evaluation or action pass.
 """
 type LifecycleEvaluationTriggerPayload {
 	"""
-	Whether a pass was started. False when a gate, a disabled rule, or a
-	run already in progress stopped it.
+	Whether this request started a pass. False when a gate, a disabled
+	rule, or a run already in progress stopped it. A started evaluation is still
+	working when this answer arrives.
 	"""
 	started: Boolean!
 	"""
 	What happened, suitable for showing to an operator.
 	"""
 	message: String
+	"""
+	The background job run that evaluates: the one this request started, or
+	the one already making the same evaluation. Follow it through
+	`jobRunEvents` or `recentJobRuns`, and stop it with `cancelJobRun`.
+	Null when nothing evaluates for this request, and for an action pass.
+	"""
+	jobRun: JobRunPayload
+	"""
+	Reason code of why nothing was started, or null when a pass was.
+	"""
+	reason: String
 }
 
 """
@@ -30480,10 +30493,12 @@ type MutationRoot {
 	"""
 	Run lifecycle evaluation now.
 	
-	Without a rule, this starts the ordinary scheduled job so the run shows
-	up in the system-jobs surface, and returns as soon as it is accepted.
-	Scoped to one rule it runs inline instead, because the job seam carries
-	no parameters; that path is bounded by the rule's own library scope.
+	Starts a background job run over one rule, or over every enabled rule,
+	and returns it at once. The run reports the titles evaluated, can be
+	cancelled, and stores its counts when it ends; for one rule its
+	`triggerRefId` names the rule. It records candidates and never acts on
+	them. Asking again while the same evaluation runs starts nothing and
+	returns that run.
 	"""
 	runLifecycleEvaluationNow(
 		"""

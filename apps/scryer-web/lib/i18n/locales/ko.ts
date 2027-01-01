@@ -11256,6 +11256,25 @@ const ko: LocaleDictionary = {
   "settings.lifecycleRunStarted": "실행을 시작했습니다.",
   "settings.lifecycleRunNotStarted":
     "아무것도 시작되지 않았습니다: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "최근 수동 평가",
+  "settings.lifecycleEvaluationLeaveHint":
+    "백그라운드에서 실행됩니다. 이 페이지를 떠났다가 다시 돌아와도 됩니다.",
+  "settings.lifecycleEvaluationResult":
+    "평가 {{evaluated}} · 일치 {{matched}} · 새로 열림 {{opened}} · 닫힘 {{closed}} · 보류 {{held}} · 오류 {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "실패한 규칙: {{failed}}. 해당 후보는 보류되었습니다.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "이 인스턴스에서 수명 주기 규칙이 꺼져 있습니다.",
+  "settings.lifecycleRunReason.ruleDisabled":
+    "이 규칙은 비활성화되어 있습니다.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "이 인스턴스에서 수명 주기 작업이 일시 중지되었습니다.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "이 규칙은 이미 실행 중입니다. 끝난 후 다시 시도하세요.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "이 평가는 이미 실행 중입니다.",
+  "settings.lifecycleRunReason.interrupted":
+    "평가가 끝나기 전에 PrimeScryer가 중지되었습니다. 다시 실행하세요.",
   "settings.lifecycleEvaluationRunsTitle": "평가 실행",
   "settings.lifecycleEvaluationRunsEmpty": "아직 기록된 평가 실행이 없습니다.",
   "settings.lifecycleActionRunsTitle": "작업 실행",

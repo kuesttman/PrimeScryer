@@ -11660,6 +11660,24 @@ const de: LocaleDictionary = {
     "Wähle die Regel, die ausgeführt werden soll. Regeln handeln nur für sich selbst, daher braucht das sofortige Ausführen genau eine Regel.",
   "settings.lifecycleRunStarted": "Lauf gestartet.",
   "settings.lifecycleRunNotStarted": "Nichts gestartet: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Letzte manuelle Auswertung",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Sie läuft im Hintergrund: Du kannst diese Seite verlassen und zurückkommen.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} ausgewertet · {{matched}} getroffen · {{opened}} eröffnet · {{closed}} geschlossen · {{held}} zurückgehalten · {{errors}} Fehler",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Fehlgeschlagene Regeln: {{failed}}. Ihre Kandidaten wurden zurückgehalten.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Lebenszyklusregeln sind für diese Instanz ausgeschaltet.",
+  "settings.lifecycleRunReason.ruleDisabled": "Diese Regel ist deaktiviert.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Lebenszyklusaktionen sind für diese Instanz pausiert.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Diese Regel läuft bereits. Versuche es erneut, wenn sie fertig ist.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Diese Auswertung läuft bereits.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer wurde beendet, bevor die Auswertung fertig war. Starte sie erneut.",
   "settings.lifecycleEvaluationRunsTitle": "Auswertungsläufe",
   "settings.lifecycleEvaluationRunsEmpty":
     "Noch keine Auswertungsläufe aufgezeichnet.",

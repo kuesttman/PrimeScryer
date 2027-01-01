@@ -11720,6 +11720,24 @@ const es: LocaleDictionary = {
     "Elige la regla con la que actuar. Las reglas solo actúan por sí mismas, así que actuar ahora necesita una regla.",
   "settings.lifecycleRunStarted": "Ejecución iniciada.",
   "settings.lifecycleRunNotStarted": "No se inició nada: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Última evaluación manual",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Se ejecuta en segundo plano: puedes salir de esta página y volver.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} evaluados · {{matched}} coincidentes · {{opened}} abiertos · {{closed}} cerrados · {{held}} retenidos · {{errors}} errores",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Reglas que fallaron: {{failed}}. Sus candidatos quedaron retenidos.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Las reglas de ciclo de vida están desactivadas en esta instancia.",
+  "settings.lifecycleRunReason.ruleDisabled": "Esta regla está desactivada.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Las acciones de ciclo de vida están en pausa en esta instancia.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Esta regla ya se está ejecutando. Inténtalo de nuevo cuando termine.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Esta evaluación ya se está ejecutando.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer se detuvo antes de que terminara la evaluación. Ejecútala de nuevo.",
   "settings.lifecycleEvaluationRunsTitle": "Ejecuciones de evaluación",
   "settings.lifecycleEvaluationRunsEmpty":
     "Todavía no se ha registrado ninguna ejecución de evaluación.",

@@ -3083,17 +3083,11 @@ export const removeLifecycleExclusionMutation = `mutation RemoveLifecycleExclusi
   }
 }`;
 
-export const runLifecycleEvaluationNowMutation = `mutation RunLifecycleEvaluationNow($ruleSetId: ID) {
-  runLifecycleEvaluationNow(ruleSetId: $ruleSetId) {
-    started
-    message
-  }
-}`;
-
 export const runLifecycleActionHandlerNowMutation = `mutation RunLifecycleActionHandlerNow($ruleSetId: ID!) {
   runLifecycleActionHandlerNow(ruleSetId: $ruleSetId) {
     started
     message
+    reason
   }
 }`;
 

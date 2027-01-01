@@ -11756,6 +11756,24 @@ const sv: LocaleDictionary = {
     "Välj vilken regel som ska agera. Regler agerar bara för sig själva, så att agera nu kräver en regel.",
   "settings.lifecycleRunStarted": "Körningen har startat.",
   "settings.lifecycleRunNotStarted": "Inget startades: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Senaste manuella utvärderingen",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Den körs i bakgrunden: du kan lämna sidan och komma tillbaka.",
+  "settings.lifecycleEvaluationResult":
+    "Utvärderade: {{evaluated}} · matchade: {{matched}} · öppnade: {{opened}} · stängda: {{closed}} · kvarhållna: {{held}} · fel: {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regler som misslyckades: {{failed}}. Deras kandidater hölls kvar.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Livscykelregler är avstängda för den här instansen.",
+  "settings.lifecycleRunReason.ruleDisabled": "Den här regeln är inaktiverad.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Livscykelåtgärder är pausade för den här instansen.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Den här regeln körs redan. Försök igen när den är klar.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Den här utvärderingen körs redan.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stoppades innan utvärderingen var klar. Kör den igen.",
   "settings.lifecycleEvaluationRunsTitle": "Utvärderingskörningar",
   "settings.lifecycleEvaluationRunsEmpty":
     "Inga utvärderingskörningar registrerade än.",

@@ -5293,6 +5293,24 @@ const ru: LocaleDictionary = {
     "Выберите правило для выполнения действий. Правила действуют только за себя, поэтому для запуска сейчас нужно одно правило.",
   "settings.lifecycleRunStarted": "Запуск начат.",
   "settings.lifecycleRunNotStarted": "Ничего не запущено: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Последняя ручная оценка",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Она выполняется в фоне: можно покинуть эту страницу и вернуться позже.",
+  "settings.lifecycleEvaluationResult":
+    "оценено {{evaluated}} · совпало {{matched}} · открыто {{opened}} · закрыто {{closed}} · удержано {{held}} · ошибок {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Правила с ошибкой: {{failed}}. Их кандидаты удержаны.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Правила жизненного цикла выключены для этого экземпляра.",
+  "settings.lifecycleRunReason.ruleDisabled": "Это правило отключено.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Действия жизненного цикла приостановлены для этого экземпляра.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Это правило уже выполняется. Повторите попытку, когда оно завершится.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Эта оценка уже выполняется.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer остановился до завершения оценки. Запустите её снова.",
   "settings.lifecycleEvaluationRunsTitle": "Запуски оценки",
   "settings.lifecycleEvaluationRunsEmpty": "Запусков оценки пока не записано.",
   "settings.lifecycleActionRunsTitle": "Запуски действий",

@@ -10305,6 +10305,21 @@ const zh_CN: LocaleDictionary = {
     "请选择要执行动作的规则。规则只会为自己执行动作，因此立即执行需要指定一条规则。",
   "settings.lifecycleRunStarted": "运行已启动。",
   "settings.lifecycleRunNotStarted": "未启动任何内容：{{message}}",
+  "settings.lifecycleEvaluationLastTitle": "最近一次手动评估",
+  "settings.lifecycleEvaluationLeaveHint":
+    "它在后台运行：您可以离开此页面，稍后再回来。",
+  "settings.lifecycleEvaluationResult":
+    "已评估 {{evaluated}} · 匹配 {{matched}} · 新开 {{opened}} · 已关闭 {{closed}} · 已挂起 {{held}} · 错误 {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "失败的规则：{{failed}}。其候选项目已挂起。",
+  "settings.lifecycleRunReason.gateDisabled": "此实例的生命周期规则已关闭。",
+  "settings.lifecycleRunReason.ruleDisabled": "此规则已禁用。",
+  "settings.lifecycleRunReason.actionsPaused": "此实例的生命周期动作已暂停。",
+  "settings.lifecycleRunReason.ruleRunning":
+    "此规则已在运行。请在其完成后重试。",
+  "settings.lifecycleRunReason.evaluationRunning": "此评估已在运行。",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer 在评估完成前停止了。请重新运行。",
   "settings.lifecycleEvaluationRunsTitle": "评估运行",
   "settings.lifecycleEvaluationRunsEmpty": "尚未记录任何评估运行。",
   "settings.lifecycleActionRunsTitle": "动作运行",

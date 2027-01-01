@@ -1889,6 +1889,11 @@ async fn a_manual_rule_run_refuses_while_that_rule_is_running() {
         .await
         .expect("trigger");
     assert!(!refused.started, "{refused:?}");
+    assert_eq!(
+        refused.reason,
+        Some(crate::error_reasons::lifecycle::RULE_ALREADY_RUNNING)
+    );
+    assert!(refused.job_run.is_none(), "a fire is not an evaluation run");
     assert_eq!(fixture.evaluation.all_runs().await.len(), runs_before);
 
     drop(fire);
@@ -1898,6 +1903,18 @@ async fn a_manual_rule_run_refuses_while_that_rule_is_running() {
         .await
         .expect("trigger");
     assert!(started.started, "{started:?}");
+    let run_id = started.job_run.expect("the started run").id;
+    crate::test_wait::wait_until("the evaluation run to end", || async {
+        fixture
+            .app
+            .runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run_id)
+            .await
+            .is_none()
+    })
+    .await;
     assert_eq!(fixture.evaluation.all_runs().await.len(), runs_before + 1);
 }
 

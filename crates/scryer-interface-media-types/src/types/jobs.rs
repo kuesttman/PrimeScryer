@@ -576,7 +576,8 @@ pub struct JobRunPayload {
     pub progress_json: Option<Json<serde_json::Value>>,
     /// Library-scan progress, or null for jobs without scan progress.
     pub library_scan_progress: Option<LibraryScanProgressPayload>,
-    /// ID of the rule or quality profile that started the run, or null.
+    /// ID of the rule or quality profile that started the run, or of the
+    /// lifecycle rule a manual evaluation run evaluates; null otherwise.
     pub trigger_ref_id: Option<ID>,
     /// Where the run executes.
     pub runs_on: JobRunsOnPayload,

@@ -1148,6 +1148,26 @@ impl TitleRepository for TitleStore {
         Ok(counts)
     }
 
+    async fn title_counts_by_library_and_facet(&self) -> AppResult<Vec<(String, MediaFacet, u64)>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT COALESCE(library_id, '') AS library_id, facet, COUNT(*) AS title_count
+               FROM titles
+              GROUP BY library_id, facet",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok((
+                row.text("library_id")?,
+                parse_facet(&row.text("facet")?),
+                row.i64("title_count")?.max(0) as u64,
+            ))
+        })
+        .collect()
+    }
+
     async fn list(
         &self,
         facet: Option<MediaFacet>,

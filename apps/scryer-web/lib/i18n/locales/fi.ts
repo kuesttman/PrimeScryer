@@ -11671,6 +11671,24 @@ const fi: LocaleDictionary = {
     "Valitse sääntö, jonka mukaan toimitaan. Säännöt toimivat vain omasta puolestaan, joten nyt toimiminen vaatii yhden säännön.",
   "settings.lifecycleRunStarted": "Ajo aloitettu.",
   "settings.lifecycleRunNotStarted": "Mitään ei aloitettu: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Viimeisin manuaalinen arviointi",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Se toimii taustalla: voit poistua sivulta ja palata myöhemmin.",
+  "settings.lifecycleEvaluationResult":
+    "arvioitu {{evaluated}} · vastaa {{matched}} · avattu {{opened}} · suljettu {{closed}} · pidätetty {{held}} · virheitä {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Epäonnistuneet säännöt: {{failed}}. Niiden ehdokkaat pidätettiin.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Elinkaarisäännöt ovat pois käytöstä tässä instanssissa.",
+  "settings.lifecycleRunReason.ruleDisabled": "Tämä sääntö on pois käytöstä.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Elinkaaritoiminnot on keskeytetty tässä instanssissa.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Tämä sääntö on jo käynnissä. Yritä uudelleen, kun se on valmis.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Tämä arviointi on jo käynnissä.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer pysähtyi ennen kuin arviointi valmistui. Suorita se uudelleen.",
   "settings.lifecycleEvaluationRunsTitle": "Arviointiajot",
   "settings.lifecycleEvaluationRunsEmpty":
     "Arviointiajoja ei ole vielä kirjattu.",
