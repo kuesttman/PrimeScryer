@@ -894,6 +894,8 @@ const en: LocaleDictionary = {
     "A pending rename refers to a title tag that no longer exists.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Primary movie file can only be set for movie titles, series movie files, or episode files.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "This file belongs to several series movies. Choose the movie to update.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Provide exactly one of title id or query.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9484,6 +9486,8 @@ const en: LocaleDictionary = {
   "scoring.refreshFailed":
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
+  "mediaFile.manualPrimary": "Primary (manual)",
+  "mediaFile.clearManualPrimary": "Back to automatic",
   "mediaFile.additional": "Additional",
   "fileTags.title": "File tags",
   "fileTags.allTags": "All tags",
@@ -9885,7 +9889,7 @@ const en: LocaleDictionary = {
     "Added {{name}} to catalog. Automatic search queued.",
   "status.requestSubmitted": "Request submitted for {{name}}.",
   "status.queueSuccess": "Queued {{name}}",
-  "status.primaryMovieFileUpdated": "Primary movie file updated",
+  "status.primaryFileUpdated": "Primary file preference updated",
   "status.blocklistEntryCleared": "Blocked release removed",
   "status.episodeFilesDeleteQueued":
     "Queued deletion of {{count}} episode files",
@@ -10904,6 +10908,7 @@ const en: LocaleDictionary = {
   "history.fileDeleted": "Deleted",
   "history.fileRestored": "Restored",
   "history.markedBad": "Marked bad",
+  "history.primaryFileChanged": "Primary file changed",
   "history.fileRenamed": "Renamed",
   "history.titleMoved": "Moved",
   "history.rematched": "Rematched",

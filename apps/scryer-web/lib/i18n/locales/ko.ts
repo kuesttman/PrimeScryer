@@ -365,6 +365,8 @@ const ko: LocaleDictionary = {
     "보류 중인 이름 변경이 더 이상 없는 타이틀 태그를 참조합니다.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "기본 영화 파일은 영화 타이틀, 시리즈 영화 파일 또는 에피소드 파일에만 설정할 수 있습니다.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "이 파일은 시리즈의 여러 영화에 연결되어 있습니다. 업데이트할 영화를 선택하세요.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "타이틀 ID와 검색어 중 정확히 하나만 입력하세요.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9392,6 +9394,8 @@ const ko: LocaleDictionary = {
   "scoring.refreshFailed":
     "점수를 새로 고칠 수 없습니다. 선택 항목과 권한을 확인하세요.",
   "mediaFile.primary": "기본",
+  "mediaFile.manualPrimary": "기본 (수동)",
+  "mediaFile.clearManualPrimary": "자동 선택으로 돌아가기",
   "mediaFile.additional": "추가",
   "fileTags.title": "파일 태그",
   "fileTags.allTags": "모든 태그",
@@ -9787,7 +9791,7 @@ const ko: LocaleDictionary = {
     "{{name}}을(를) 카탈로그에 추가했습니다. 자동 검색이 대기열에 추가되었습니다.",
   "status.requestSubmitted": "{{name}}에 대한 요청을 제출했습니다.",
   "status.queueSuccess": "{{name}} 대기열에 추가됨",
-  "status.primaryMovieFileUpdated": "기본 영화 파일이 업데이트됨",
+  "status.primaryFileUpdated": "기본 파일 설정을 업데이트했습니다",
   "status.blocklistEntryCleared": "차단된 릴리스를 제거했습니다",
   "status.episodeFilesDeleteQueued":
     "에피소드 파일 {{count}}개의 삭제를 대기열에 넣었습니다",
@@ -10672,6 +10676,7 @@ const ko: LocaleDictionary = {
   "history.fileDeleted": "삭제됨",
   "history.fileRestored": "복원됨",
   "history.markedBad": "불량으로 표시됨",
+  "history.primaryFileChanged": "기본 파일 변경",
   "history.fileRenamed": "이름 변경됨",
   "history.titleMoved": "이동됨",
   "history.rematched": "재매칭",

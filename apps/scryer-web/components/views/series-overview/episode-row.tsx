@@ -1,3 +1,4 @@
+import type { PrimaryFileHandler } from "@/lib/types/titles";
 import * as React from "react";
 import {
   CalendarDays,
@@ -139,7 +140,7 @@ export type EpisodeRowProps = {
   onAutoSearchEpisode?: (episode: CollectionEpisode) => void;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onChangePrimaryFile?: PrimaryFileHandler;
   onAssignFileToEpisode?: (fileId: string) => void;
   onOpenHistory?: (episode: CollectionEpisode) => void;
   onQueueFromEpisodeSearch?: (
@@ -188,7 +189,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
   onAutoSearchEpisode,
   onClearReleaseBlocklistEntry,
   onDeleteFile,
-  onMakePrimaryFile,
+  onChangePrimaryFile,
   onAssignFileToEpisode,
   onOpenHistory,
   onQueueFromEpisodeSearch,
@@ -326,7 +327,7 @@ export const EpisodeRow = React.memo(function EpisodeRow({
       facet={facet}
       onClearReleaseBlocklistEntry={onClearReleaseBlocklistEntry}
       onDeleteFile={onDeleteFile}
-      onMakePrimaryFile={onMakePrimaryFile}
+      onChangePrimaryFile={onChangePrimaryFile}
       onAssignFileToEpisode={onAssignFileToEpisode}
       onRefreshSubtitles={onRefreshSubtitles}
       onTabChange={handleEpisodeTabChange}

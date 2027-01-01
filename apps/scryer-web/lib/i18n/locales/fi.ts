@@ -898,6 +898,8 @@ const fi: LocaleDictionary = {
     "Odottava uudelleennimeäminen viittaa nimikkeen tunnisteeseen, jota ei ole enää olemassa.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Ensisijaisen elokuvatiedoston voi asettaa vain elokuvanimikkeille, sarjan elokuvatiedostoille tai jaksotiedostoille.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Tämä tiedosto liittyy useaan sarjan elokuvaan. Valitse päivitettävä elokuva.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Anna joko nimikkeen tunniste tai hakulauseke, ei molempia.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9630,6 +9632,8 @@ const fi: LocaleDictionary = {
   "scoring.refreshFailed":
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
+  "mediaFile.manualPrimary": "Ensisijainen (käsin valittu)",
+  "mediaFile.clearManualPrimary": "Palaa automaattiseen valintaan",
   "mediaFile.additional": "Lisätiedosto",
   "fileTags.title": "Tiedostotunnisteet",
   "fileTags.allTags": "Kaikki tunnisteet",
@@ -10039,7 +10043,7 @@ const fi: LocaleDictionary = {
     "Lisätty luetteloon: {{name}}. Automaattinen haku lisätty jonoon.",
   "status.requestSubmitted": "Pyyntö lähetetty: {{name}}.",
   "status.queueSuccess": "Lisätty jonoon: {{name}}",
-  "status.primaryMovieFileUpdated": "Elokuvan ensisijainen tiedosto päivitetty",
+  "status.primaryFileUpdated": "Ensisijaisen tiedoston valinta päivitettiin",
   "status.blocklistEntryCleared": "Estetty julkaisu poistettu",
   "status.episodeFilesDeleteQueued":
     "Jaksotiedostojen poisto lisätty jonoon ({{count}} kpl)",
@@ -11065,6 +11069,7 @@ const fi: LocaleDictionary = {
   "history.fileDeleted": "Poistettu",
   "history.fileRestored": "Palautettu",
   "history.markedBad": "Merkitty huonoksi",
+  "history.primaryFileChanged": "Ensisijainen tiedosto vaihdettu",
   "history.fileRenamed": "Nimetty uudelleen",
   "history.titleMoved": "Siirretty",
   "history.rematched": "Yhdistetty uudelleen",

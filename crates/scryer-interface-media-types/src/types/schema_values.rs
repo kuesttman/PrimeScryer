@@ -810,6 +810,8 @@ pub enum DomainEventTypeValue {
     TitleRematched,
     /// An operator changed or cleared a decision on a movie copy.
     MovieFileReviewChanged,
+    /// The primary media file changed.
+    PrimaryFileChanged,
     /// A title completed a root move or library transfer.
     TitleMoved,
     /// A title was deleted.
@@ -969,6 +971,7 @@ impl DomainEventTypeValue {
             DomainEventType::TitleUpdated => Self::TitleUpdated,
             DomainEventType::TitleRematched => Self::TitleRematched,
             DomainEventType::MovieFileReviewChanged => Self::MovieFileReviewChanged,
+            DomainEventType::PrimaryFileChanged => Self::PrimaryFileChanged,
             DomainEventType::TitleMoved => Self::TitleMoved,
             DomainEventType::TitleDeleted => Self::TitleDeleted,
             DomainEventType::ConfigurationChanged => Self::ConfigurationChanged,
@@ -1056,6 +1059,7 @@ impl DomainEventTypeValue {
             Self::TitleUpdated => DomainEventType::TitleUpdated,
             Self::TitleRematched => DomainEventType::TitleRematched,
             Self::MovieFileReviewChanged => DomainEventType::MovieFileReviewChanged,
+            Self::PrimaryFileChanged => DomainEventType::PrimaryFileChanged,
             Self::TitleMoved => DomainEventType::TitleMoved,
             Self::TitleDeleted => DomainEventType::TitleDeleted,
             Self::ConfigurationChanged => DomainEventType::ConfigurationChanged,

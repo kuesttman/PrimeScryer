@@ -328,6 +328,8 @@ const zh_CN: LocaleDictionary = {
     "待处理的重新命名参照了已不存在的作品标签。",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "主要电影文件只能为电影作品、剧集电影文件或单集文件设置。",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "此文件关联了该剧集的多部电影。请选择要更新的电影。",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "请只提供作品 ID 或查询其中之一。",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -8568,6 +8570,8 @@ const zh_CN: LocaleDictionary = {
   "scoring.refreshSelected": "刷新分数",
   "scoring.refreshFailed": "无法刷新分数。请检查您的选择项目与权限。",
   "mediaFile.primary": "主要",
+  "mediaFile.manualPrimary": "主要（手动）",
+  "mediaFile.clearManualPrimary": "恢复自动选择",
   "mediaFile.additional": "附加",
   "fileTags.title": "文件标签",
   "fileTags.allTags": "所有标签",
@@ -8934,7 +8938,7 @@ const zh_CN: LocaleDictionary = {
     "已将 {{name}} 添加到目录。自动搜索已加入队列。",
   "status.requestSubmitted": "已提交 {{name}} 的请求。",
   "status.queueSuccess": "已将 {{name}} 加入队列",
-  "status.primaryMovieFileUpdated": "主要电影文件已更新",
+  "status.primaryFileUpdated": "已更新主文件偏好设置",
   "status.blocklistEntryCleared": "已移除被封锁的发布版本",
   "status.episodeFilesDeleteQueued": "已将 {{count}} 个单集文件的删除加入队列",
   "status.episodeFilesDeleted": "已删除 {{count}} 个单集文件",
@@ -9756,6 +9760,7 @@ const zh_CN: LocaleDictionary = {
   "history.fileDeleted": "已删除",
   "history.fileRestored": "已恢复",
   "history.markedBad": "已标记为损坏",
+  "history.primaryFileChanged": "已更改主文件",
   "history.fileRenamed": "已重命名",
   "history.titleMoved": "已移动",
   "history.rematched": "重新匹配",

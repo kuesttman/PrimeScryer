@@ -372,6 +372,8 @@ const ja: LocaleDictionary = {
     "保留中の名前変更が、もう存在しないタイトルタグを参照しています。",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "プライマリ映画ファイルは、映画タイトル、シリーズ映画ファイル、エピソードファイルにのみ設定できます。",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "このファイルはシリーズの複数の映画に関連付けられています。更新する映画を選択してください。",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "タイトル ID かクエリのどちらか一方だけを指定してください。",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9621,6 +9623,8 @@ const ja: LocaleDictionary = {
   "scoring.refreshFailed":
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
+  "mediaFile.manualPrimary": "プライマリ（手動）",
+  "mediaFile.clearManualPrimary": "自動選択に戻す",
   "mediaFile.additional": "追加",
   "fileTags.title": "ファイルタグ",
   "fileTags.allTags": "すべてのタグ",
@@ -10028,7 +10032,7 @@ const ja: LocaleDictionary = {
     "{{name}}をカタログに追加しました。自動検索がキューに追加されました。",
   "status.requestSubmitted": "{{name}} のリクエストを送信しました。",
   "status.queueSuccess": "{{name}}をキューに追加しました",
-  "status.primaryMovieFileUpdated": "プライマリ映画ファイルを更新しました",
+  "status.primaryFileUpdated": "プライマリファイルの設定を更新しました",
   "status.blocklistEntryCleared": "ブロックされたリリースを削除しました",
   "status.episodeFilesDeleteQueued":
     "{{count}} 個のエピソードファイルの削除をキューに追加しました",
@@ -10940,6 +10944,7 @@ const ja: LocaleDictionary = {
   "history.fileDeleted": "削除済み",
   "history.fileRestored": "復元済み",
   "history.markedBad": "不良としてマーク",
+  "history.primaryFileChanged": "プライマリファイルを変更",
   "history.fileRenamed": "名前変更済み",
   "history.titleMoved": "移動済み",
   "history.rematched": "再マッチ",

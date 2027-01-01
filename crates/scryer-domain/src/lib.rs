@@ -4866,6 +4866,7 @@ pub enum TitleHistoryEventType {
     /// A recycled media file was put back into the library from the recycle bin.
     FileRestored,
     FileRenamed,
+    PrimaryFileChanged,
     TitleMoved,
     DownloadIgnored,
     DownloadMissing,
@@ -4907,6 +4908,7 @@ impl TitleHistoryEventType {
             Self::FileDeleted => "file_deleted",
             Self::FileRestored => "file_restored",
             Self::FileRenamed => "file_renamed",
+            Self::PrimaryFileChanged => "primary_file_changed",
             Self::TitleMoved => "title_moved",
             Self::DownloadIgnored => "download_ignored",
             Self::DownloadMissing => "download_missing",
@@ -4938,6 +4940,7 @@ impl TitleHistoryEventType {
             "file_deleted" => Some(Self::FileDeleted),
             "file_restored" => Some(Self::FileRestored),
             "file_renamed" => Some(Self::FileRenamed),
+            "primary_file_changed" => Some(Self::PrimaryFileChanged),
             "title_moved" => Some(Self::TitleMoved),
             "download_ignored" => Some(Self::DownloadIgnored),
             "download_missing" => Some(Self::DownloadMissing),
@@ -4969,6 +4972,7 @@ impl TitleHistoryEventType {
         Self::FileDeleted,
         Self::FileRestored,
         Self::FileRenamed,
+        Self::PrimaryFileChanged,
         Self::TitleMoved,
         Self::DownloadIgnored,
         Self::DownloadMissing,
@@ -5424,6 +5428,7 @@ pub enum DomainEventType {
     TitleUpdated,
     TitleRematched,
     MovieFileReviewChanged,
+    PrimaryFileChanged,
     TitleMoved,
     TitleDeleted,
     ConfigurationChanged,
@@ -5509,6 +5514,7 @@ impl DomainEventType {
             Self::TitleUpdated => "title_updated",
             Self::TitleRematched => "title_rematched",
             Self::MovieFileReviewChanged => "movie_file_review_changed",
+            Self::PrimaryFileChanged => "primary_file_changed",
             Self::TitleMoved => "title_moved",
             Self::TitleDeleted => "title_deleted",
             Self::ConfigurationChanged => "configuration_changed",
@@ -5594,6 +5600,7 @@ impl DomainEventType {
             "title_updated" => Some(Self::TitleUpdated),
             "title_rematched" => Some(Self::TitleRematched),
             "movie_file_review_changed" => Some(Self::MovieFileReviewChanged),
+            "primary_file_changed" => Some(Self::PrimaryFileChanged),
             "title_moved" => Some(Self::TitleMoved),
             "title_deleted" => Some(Self::TitleDeleted),
             "configuration_changed" => Some(Self::ConfigurationChanged),
@@ -5807,6 +5814,16 @@ pub struct TitleAddedEventData {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TitleUpdatedEventData {
     pub title: TitleContextSnapshot,
+}
+
+/// A role change only. No media path or contents changed.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PrimaryFileChangedEventData {
+    pub title: TitleContextSnapshot,
+    pub previous_file_ids: Vec<String>,
+    pub file_id: String,
+    pub episode_ids: Vec<String>,
+    pub manual: bool,
 }
 
 /// The operator changed or cleared the editorial decision on a movie copy.
@@ -6767,6 +6784,7 @@ pub enum DomainEventPayload {
     TitleUpdated(TitleUpdatedEventData),
     TitleRematched(TitleRematchedEventData),
     MovieFileReviewChanged(MovieFileReviewChangedEventData),
+    PrimaryFileChanged(PrimaryFileChangedEventData),
     TitleMoved(TitleMovedEventData),
     TitleDeleted(TitleDeletedEventData),
     ConfigurationChanged(ConfigurationChangedEventData),
@@ -6854,6 +6872,7 @@ impl DomainEventPayload {
             Self::TitleUpdated(_) => DomainEventType::TitleUpdated,
             Self::TitleRematched(_) => DomainEventType::TitleRematched,
             Self::MovieFileReviewChanged(_) => DomainEventType::MovieFileReviewChanged,
+            Self::PrimaryFileChanged(_) => DomainEventType::PrimaryFileChanged,
             Self::TitleMoved(_) => DomainEventType::TitleMoved,
             Self::TitleDeleted(_) => DomainEventType::TitleDeleted,
             Self::ConfigurationChanged(_) => DomainEventType::ConfigurationChanged,

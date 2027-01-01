@@ -892,6 +892,8 @@ const tr: LocaleDictionary = {
     "Bekleyen bir yeniden adlandırma artık var olmayan bir yapım etiketine başvuruyor.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Ana film dosyası yalnızca film yapımları, dizi filmi dosyaları veya bölüm dosyaları için ayarlanabilir.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Bu dosya dizinin birden fazla filmiyle bağlantılı. Güncellemek istediğiniz filmi seçin.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Yapım kimliği veya sorgudan tam olarak birini verin.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9496,6 +9498,8 @@ const tr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
+  "mediaFile.manualPrimary": "Birincil (elle seçildi)",
+  "mediaFile.clearManualPrimary": "Otomatik seçime dön",
   "mediaFile.additional": "Ek",
   "fileTags.title": "Dosya etiketleri",
   "fileTags.allTags": "Tüm etiketler",
@@ -9899,7 +9903,7 @@ const tr: LocaleDictionary = {
     "Kataloğa eklendi: {{name}}. Otomatik arama kuyruğa alındı.",
   "status.requestSubmitted": "İstek gönderildi: {{name}}.",
   "status.queueSuccess": "Kuyruğa alındı: {{name}}",
-  "status.primaryMovieFileUpdated": "Birincil film dosyası güncellendi",
+  "status.primaryFileUpdated": "Birincil dosya tercihi güncellendi",
   "status.blocklistEntryCleared": "Engellenen sürüm kaldırıldı",
   "status.episodeFilesDeleteQueued":
     "{{count}} bölüm dosyasının silinmesi kuyruğa alındı",
@@ -10926,6 +10930,7 @@ const tr: LocaleDictionary = {
   "history.fileDeleted": "Silindi",
   "history.fileRestored": "Geri yüklendi",
   "history.markedBad": "Kötü olarak işaretlendi",
+  "history.primaryFileChanged": "Birincil dosya değiştirildi",
   "history.fileRenamed": "Yeniden adlandırıldı",
   "history.titleMoved": "Taşındı",
   "history.rematched": "Yeniden eşleştirildi",

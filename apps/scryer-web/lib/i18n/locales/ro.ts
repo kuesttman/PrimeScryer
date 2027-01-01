@@ -923,6 +923,8 @@ const ro: LocaleDictionary = {
     "O redenumire în așteptare se referă la o etichetă de titlu care nu mai există.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Fișierul principal de film poate fi setat doar pentru titluri de film, fișiere de film din seriale sau fișiere de episod.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Acest fișier este asociat cu mai multe filme din serie. Alege filmul pe care vrei să îl actualizezi.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Furnizați exact unul dintre id-ul titlului sau interogare.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9840,6 +9842,8 @@ const ro: LocaleDictionary = {
   "scoring.refreshFailed":
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
+  "mediaFile.manualPrimary": "Principal (manual)",
+  "mediaFile.clearManualPrimary": "Revino la selecția automată",
   "mediaFile.additional": "Suplimentar",
   "fileTags.title": "Etichete de fișier",
   "fileTags.allTags": "Toate etichetele",
@@ -10257,8 +10261,8 @@ const ro: LocaleDictionary = {
     "{{name}} a fost adăugat în catalog. Căutarea automată a fost pusă în coadă.",
   "status.requestSubmitted": "Cererea pentru {{name}} a fost trimisă.",
   "status.queueSuccess": "{{name}} a fost pus în coadă",
-  "status.primaryMovieFileUpdated":
-    "Fișierul principal al filmului a fost actualizat",
+  "status.primaryFileUpdated":
+    "Preferința pentru fișierul principal a fost actualizată",
   "status.blocklistEntryCleared": "Lansarea blocată a fost eliminată",
   "status.episodeFilesDeleteQueued":
     "Ștergere pusă în coadă pentru fișiere de episoade: {{count}}",
@@ -11316,6 +11320,7 @@ const ro: LocaleDictionary = {
   "history.fileDeleted": "Șters",
   "history.fileRestored": "Restaurat",
   "history.markedBad": "Marcat ca defect",
+  "history.primaryFileChanged": "Fișier principal schimbat",
   "history.fileRenamed": "Redenumit",
   "history.titleMoved": "Mutat",
   "history.rematched": "Repotrivit",

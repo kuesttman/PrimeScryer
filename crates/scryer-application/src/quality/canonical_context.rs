@@ -1544,7 +1544,7 @@ impl AppUseCase {
 
 /// The body of [`AppUseCase::incumbent_bar_for_episodes`], which reads nothing
 /// but its arguments.
-fn incumbent_facts(
+pub(crate) fn incumbent_facts(
     file: &crate::TitleMediaFile,
     context: &ResolvedScoringContext,
     size_basis: CoverageSizeBasis,
@@ -2055,6 +2055,104 @@ score_entry["seen_subtotal"] := 1 if {
             release_group: parsed.release_group.clone(),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn primary_preview_uses_the_profile_and_keeps_ties_and_manual_choices() {
+        use crate::primary_files::preview;
+        use crate::{EpisodeScopedMediaFile, MediaFileRole};
+        let title = title();
+        let context = context(&title, scryer_rules::UserRulesEngine::empty());
+        let version = |index: usize, height: i32| {
+            let mut row = file(
+                index,
+                RELEASES[usize::from(height == 2160)].0,
+                2_000_000_000,
+            );
+            row.scan_status = "scanned".into();
+            row.video_height = Some(height);
+            row.video_width = Some(if height == 2160 { 3840 } else { 1920 });
+            row.video_bitrate_kbps = Some(if height == 2160 { 18_000 } else { 2300 });
+            row.video_codec =
+                crate::VideoCodec::parse(if height == 2160 { "h265" } else { "h264" });
+            row.audio_languages = if height == 2160 {
+                vec!["eng".into(), "por".into()]
+            } else {
+                vec!["eng".into()]
+            };
+            row.role = if index == 0 {
+                MediaFileRole::Primary
+            } else {
+                MediaFileRole::Additional
+            };
+            EpisodeScopedMediaFile {
+                title_role: row.role,
+                media_file: row,
+                episode_ids: vec![],
+                primary_episode_ids: vec![],
+            }
+        };
+        let old = version(0, 1080);
+        let better = version(1, 2160);
+        let run = |other,
+                   manual: &crate::primary_files::ManualPrimaries,
+                   protected: &std::collections::HashSet<String>| {
+            preview(
+                &title,
+                &context,
+                vec![old.clone(), other],
+                &[],
+                &Default::default(),
+                manual,
+                protected,
+            )
+        };
+        let result = run(better.clone(), &Default::default(), &Default::default());
+        assert_eq!(result.len(), 1);
+        assert_eq!(result[0].current_file_id.as_deref(), Some("file-0"));
+        assert_eq!(result[0].proposed_file_id, "file-1");
+        assert!(run(version(1, 1080), &Default::default(), &Default::default()).is_empty());
+        let manual = [("file-0".into(), (title.id.clone(), [String::new()].into()))].into();
+        assert!(run(better.clone(), &manual, &Default::default()).is_empty());
+        assert!(
+            run(
+                better.clone(),
+                &Default::default(),
+                &["file-1".into()].into()
+            )
+            .is_empty()
+        );
+        let mut invalid = better.clone();
+        invalid.media_file.scan_status = "imported".into();
+        assert!(run(invalid, &Default::default(), &Default::default()).is_empty());
+        let mut corrupt = better.clone();
+        corrupt.media_file.analysis_details.report.status =
+            scryer_media_types::ProbeStatus::Malformed;
+        assert!(run(corrupt, &Default::default(), &Default::default()).is_empty());
+        let mut series = title;
+        series.facet = scryer_domain::MediaFacet::Series;
+        let mut incumbent = old;
+        incumbent.episode_ids = vec!["one".into(), "two".into()];
+        incumbent.primary_episode_ids = incumbent.episode_ids.clone();
+        let mut upgrade = better;
+        upgrade.episode_ids = incumbent.episode_ids.clone();
+        let page = upgrade.episode_ids.clone();
+        let manual = [(
+            "file-0".into(),
+            (series.id.clone(), ["episode:one".into()].into()),
+        )]
+        .into();
+        let proposals = preview(
+            &series,
+            &context,
+            vec![incumbent, upgrade],
+            &page,
+            &Default::default(),
+            &manual,
+            &Default::default(),
+        );
+        assert_eq!(proposals.len(), 1);
+        assert_eq!(proposals[0].episode_id.as_deref(), Some("two"));
     }
 
     #[test]

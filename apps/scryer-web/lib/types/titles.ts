@@ -110,12 +110,24 @@ export type TitleCollectionRecord = {
   createdAt?: string | null;
 };
 
+export type PrimaryFileChange = {
+  fileId: string;
+  action: "set" | "clear";
+  episodeId?: string;
+  seriesMovieLinkId?: string;
+};
+
+export type PrimaryFileHandler = (
+  change: PrimaryFileChange,
+) => Promise<void> | void;
+
 export type TitleMediaFileRecord = {
   id: string;
   titleId: string;
   episodeId?: string | null;
   seriesMovieLinkIds?: string[] | null;
   role?: string | null;
+  manualPrimary?: boolean;
   tags?: readonly FileTagAssignment[] | null;
   filePath?: string | null;
   sizeBytes?: number | null;

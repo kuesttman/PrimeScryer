@@ -621,13 +621,24 @@ pub(crate) fn episode_span_size_basis(
     episode_ids: &[String],
     default_runtime_minutes: Option<i32>,
 ) -> CoverageSizeBasis {
+    episode_span_basis_by(episode_ids, default_runtime_minutes, |id| {
+        episode_runtime_minutes(episodes, id)
+    })
+}
+
+/// Use the same span policy over a batch's indexed episode runtimes.
+pub(crate) fn episode_span_basis_by(
+    episode_ids: &[String],
+    default_runtime_minutes: Option<i32>,
+    runtime: impl Fn(&str) -> Option<i32>,
+) -> CoverageSizeBasis {
     let count = i32::try_from(episode_ids.len()).unwrap_or(i32::MAX);
     if count == 0 {
         // No span to speak of, exactly as `episode_span_runtime_minutes` says.
         // The caller decides what to fall back to.
         return CoverageSizeBasis::single(None);
     }
-    let total = episode_span_runtime_minutes(episodes, episode_ids, default_runtime_minutes);
+    let total = span_runtime_by(episode_ids, default_runtime_minutes, runtime);
     CoverageSizeBasis::aggregate(
         total,
         mean_member_runtime_minutes(total.unwrap_or(0), count, default_runtime_minutes),
@@ -694,14 +705,24 @@ pub(crate) fn episode_span_runtime_minutes(
     episode_ids: &[String],
     default_runtime_minutes: Option<i32>,
 ) -> Option<i32> {
+    span_runtime_by(episode_ids, default_runtime_minutes, |id| {
+        episode_runtime_minutes(episodes, id)
+    })
+}
+
+fn span_runtime_by(
+    episode_ids: &[String],
+    default_runtime_minutes: Option<i32>,
+    runtime: impl Fn(&str) -> Option<i32>,
+) -> Option<i32> {
     match episode_ids {
         [] => None,
-        [only] => episode_runtime_minutes(episodes, only).or(default_runtime_minutes),
+        [only] => runtime(only).or(default_runtime_minutes),
         many => {
             let mut total = 0i32;
             let mut missing = 0i32;
             for episode_id in many {
-                match episode_runtime_minutes(episodes, episode_id) {
+                match runtime(episode_id) {
                     Some(runtime) => total = total.saturating_add(runtime),
                     None => missing += 1,
                 }

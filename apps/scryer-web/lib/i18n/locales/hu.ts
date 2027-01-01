@@ -916,6 +916,8 @@ const hu: LocaleDictionary = {
     "Egy függő átnevezés olyan címcímkére hivatkozik, amely már nem létezik.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Elsődleges filmfájl csak filmcímeknél, sorozathoz tartozó filmfájloknál vagy epizódfájloknál állítható be.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Ez a fájl a sorozat több filmjéhez is tartozik. Válaszd ki a frissítendő filmet.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Pontosan egyet adjon meg: címazonosítót vagy lekérdezést.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9697,6 +9699,8 @@ const hu: LocaleDictionary = {
   "scoring.refreshFailed":
     "Nem sikerült frissíteni a pontszámokat. Ellenőrizze a kijelölést és a jogosultságait.",
   "mediaFile.primary": "Elsődleges",
+  "mediaFile.manualPrimary": "Elsődleges (kézi)",
+  "mediaFile.clearManualPrimary": "Vissza az automatikus kiválasztáshoz",
   "mediaFile.additional": "További",
   "fileTags.title": "Fájlcímkék",
   "fileTags.allTags": "Minden címke",
@@ -10107,7 +10111,7 @@ const hu: LocaleDictionary = {
     "{{name}} hozzáadva a katalógushoz. Automatikus keresés sorba állítva.",
   "status.requestSubmitted": "Kérés elküldve: {{name}}.",
   "status.queueSuccess": "Sorba állítva: {{name}}",
-  "status.primaryMovieFileUpdated": "Az elsődleges filmfájl frissítve",
+  "status.primaryFileUpdated": "Az elsődleges fájl beállítása frissült",
   "status.blocklistEntryCleared": "Tiltott kiadás eltávolítva",
   "status.episodeFilesDeleteQueued":
     "{{count}} epizódfájl törlése sorba állítva",
@@ -11142,6 +11146,7 @@ const hu: LocaleDictionary = {
   "history.fileDeleted": "Törölve",
   "history.fileRestored": "Visszaállítva",
   "history.markedBad": "Hibásnak jelölve",
+  "history.primaryFileChanged": "Elsődleges fájl módosítva",
   "history.fileRenamed": "Átnevezve",
   "history.titleMoved": "Áthelyezve",
   "history.rematched": "Újraegyeztetve",

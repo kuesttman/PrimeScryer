@@ -636,6 +636,18 @@ loader!(
 
 // PrimeScryer
 loader!(
+    ManualPrimaryLoader,
+    String,
+    std::collections::HashSet<String>,
+    |ctx, keys| {
+        ctx.app
+            .manual_primary_files_for_actor(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
+loader!(
     MediaFileReleaseLoader,
     String,
     MediaFileRelease,
@@ -764,6 +776,7 @@ pub struct RequestLoaders {
     pub collection_episode_progress: DataLoader<CollectionEpisodeProgressLoader>,
     pub ratings: DataLoader<RatingsLoader>,
     pub content_ratings: DataLoader<ContentRatingsLoader>,
+    pub manual_primary: DataLoader<ManualPrimaryLoader>,
     pub media_file_release: DataLoader<MediaFileReleaseLoader>,
     pub movie_media_summary: DataLoader<MovieMediaSummaryLoader>,
     pub list_memberships_for_title: DataLoader<ListMembershipsForTitleLoader>,
@@ -828,6 +841,7 @@ impl RequestLoaders {
             collection_episode_progress: dl!(CollectionEpisodeProgressLoader),
             ratings: dl!(RatingsLoader),
             content_ratings: dl!(ContentRatingsLoader),
+            manual_primary: dl!(ManualPrimaryLoader).max_batch_size(usize::MAX),
             media_file_release: dl!(MediaFileReleaseLoader),
             movie_media_summary: dl!(MovieMediaSummaryLoader),
             list_memberships_for_title: dl!(ListMembershipsForTitleLoader),

@@ -913,6 +913,8 @@ const sv: LocaleDictionary = {
     "Ett väntande namnbyte hänvisar till en titeltagg som inte längre finns.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "En primär filmfil kan bara anges för filmtitlar, seriefilmsfiler eller avsnittsfiler.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Den här filen är kopplad till flera filmer i serien. Välj vilken film du vill uppdatera.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Ange exakt ett av titel-ID eller sökfråga.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9675,6 +9677,8 @@ const sv: LocaleDictionary = {
   "scoring.refreshFailed":
     "Det gick inte att uppdatera poängen. Kontrollera ditt urval och dina behörigheter.",
   "mediaFile.primary": "Primär",
+  "mediaFile.manualPrimary": "Primär (manuellt vald)",
+  "mediaFile.clearManualPrimary": "Återgå till automatiskt val",
   "mediaFile.additional": "Ytterligare",
   "fileTags.title": "Filtaggar",
   "fileTags.allTags": "Alla taggar",
@@ -10080,7 +10084,7 @@ const sv: LocaleDictionary = {
     "{{name}} har lagts till i katalogen. Automatisk sökning har köats.",
   "status.requestSubmitted": "Begäran har skickats för {{name}}.",
   "status.queueSuccess": "{{name}} har köats",
-  "status.primaryMovieFileUpdated": "Den primära filmfilen har uppdaterats",
+  "status.primaryFileUpdated": "Valet av primär fil har uppdaterats",
   "status.blocklistEntryCleared": "Den spärrade utgåvan har tagits bort",
   "status.episodeFilesDeleteQueued":
     "Radering av {{count}} avsnittsfiler har köats",
@@ -11145,6 +11149,7 @@ const sv: LocaleDictionary = {
   "history.fileDeleted": "Raderad",
   "history.fileRestored": "Återställd",
   "history.markedBad": "Markerad som dålig",
+  "history.primaryFileChanged": "Primär fil ändrad",
   "history.fileRenamed": "Omdöpt",
   "history.titleMoved": "Flyttad",
   "history.rematched": "Matchad på nytt",

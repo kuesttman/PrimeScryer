@@ -1,3 +1,4 @@
+import type { PrimaryFileHandler } from "@/lib/types/titles";
 import * as React from "react";
 import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { useAuth } from "@/lib/hooks/use-auth";
@@ -231,7 +232,7 @@ type Props = {
   onRequestDeleteTitle?: () => void;
   deleteLoading?: boolean;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onChangePrimaryFile?: PrimaryFileHandler;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
@@ -312,7 +313,7 @@ function SeriesOverviewViewImpl({
   onRequestDeleteTitle,
   deleteLoading = false,
   onDeleteFile,
-  onMakePrimaryFile,
+  onChangePrimaryFile,
   onAssignFileToEpisode,
   primaryMovieFileUpdatingId = null,
   onRequestDeleteEpisodeFiles,
@@ -1804,8 +1805,8 @@ function SeriesOverviewViewImpl({
                           onDeleteFile={
                             canManageTitle ? onDeleteFile : undefined
                           }
-                          onMakePrimaryFile={
-                            canManageTitle ? onMakePrimaryFile : undefined
+                          onChangePrimaryFile={
+                            canManageTitle ? onChangePrimaryFile : undefined
                           }
                           primaryMovieFileUpdatingId={
                             primaryMovieFileUpdatingId
@@ -1849,8 +1850,8 @@ function SeriesOverviewViewImpl({
                         subtitleDownloads={subtitleDownloads}
                         libraryId={title?.libraryId ?? null}
                         onRefreshSubtitles={onRefreshSubtitles}
-                        onMakePrimaryFile={
-                          canManageTitle ? onMakePrimaryFile : undefined
+                        onChangePrimaryFile={
+                          canManageTitle ? onChangePrimaryFile : undefined
                         }
                         onAssignFileToEpisode={
                           canManageTitle ? onAssignFileToEpisode : undefined

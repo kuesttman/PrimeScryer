@@ -906,6 +906,8 @@ const da: LocaleDictionary = {
     "En ventende omdøbning henviser til et titelmærke, der ikke længere findes.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Primær filmfil kan kun angives for filmtitler, seriefilmfiler eller afsnitsfiler.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Denne fil er knyttet til flere film i serien. Vælg den film, du vil opdatere.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Angiv præcis én af titel-id eller forespørgsel.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9662,6 +9664,8 @@ const da: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kunne ikke opdatere point. Kontrollér dit valg og dine tilladelser.",
   "mediaFile.primary": "Primær",
+  "mediaFile.manualPrimary": "Primær (manuelt valgt)",
+  "mediaFile.clearManualPrimary": "Tilbage til automatisk valg",
   "mediaFile.additional": "Ekstra",
   "fileTags.title": "Filmærker",
   "fileTags.allTags": "Alle mærker",
@@ -10070,7 +10074,7 @@ const da: LocaleDictionary = {
     "{{name}} føjet til kataloget. Automatisk søgning sat i kø.",
   "status.requestSubmitted": "Anmodning indsendt for {{name}}.",
   "status.queueSuccess": "{{name}} sat i kø",
-  "status.primaryMovieFileUpdated": "Primær filmfil opdateret",
+  "status.primaryFileUpdated": "Valget af primær fil er opdateret",
   "status.blocklistEntryCleared": "Blokeret udgivelse fjernet",
   "status.episodeFilesDeleteQueued":
     "Sletning af {{count}} afsnitsfiler sat i kø",
@@ -11127,6 +11131,7 @@ const da: LocaleDictionary = {
   "history.fileDeleted": "Slettet",
   "history.fileRestored": "Gendannet",
   "history.markedBad": "Markeret som dårlig",
+  "history.primaryFileChanged": "Primær fil ændret",
   "history.fileRenamed": "Omdøbt",
   "history.titleMoved": "Flyttet",
   "history.rematched": "Matchet igen",

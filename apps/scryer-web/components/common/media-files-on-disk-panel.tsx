@@ -1,3 +1,4 @@
+import type { PrimaryFileHandler } from "@/lib/types/titles";
 import * as React from "react";
 import { FileScoreSummary } from "@/components/common/score-breakdown";
 import { FileTagBadges } from "@/components/common/file-tag-badge";
@@ -10,6 +11,7 @@ import {
   HardDrive,
   Layers,
   ListOrdered,
+  RotateCcw,
   Star,
   Trash2,
 } from "lucide-react";
@@ -72,6 +74,8 @@ export type MediaFileOnDisk = MediaInfoFile & {
   filePath: string;
   sizeBytes: number | null | undefined;
   role?: string | null;
+  manualPrimary?: boolean;
+  episodeId?: string | null;
   createdAt?: string | null;
   tags?: readonly FileTagAssignment[] | null;
   /** The title's quality profile the file is kept under. */
@@ -119,7 +123,7 @@ type MediaFilesOnDiskPanelProps<TFile extends MediaFileOnDisk> = {
   onRefreshSubtitles?: () => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
   deletingFileIds?: ReadonlySet<string>;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onChangePrimaryFile?: PrimaryFileHandler;
   primaryFileUpdatingId?: string | null;
   /** Opens the episode picker that moves a file to other episodes. */
   onAssignFileToEpisode?: (fileId: string) => void;
@@ -158,7 +162,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   onRefreshSubtitles,
   onDeleteFile,
   deletingFileIds,
-  onMakePrimaryFile,
+  onChangePrimaryFile,
   primaryFileUpdatingId,
   onAssignFileToEpisode,
   qualityProfiles,
@@ -275,7 +279,8 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
     const role = file.role?.toLowerCase() ?? "";
     const isAdditionalFile = role === "additional";
     const isPrimaryFile = role === "primary";
-    const isPromotingFile = primaryFileUpdatingId === file.id;
+    const isManualPrimary = isPrimaryFile && file.manualPrimary === true;
+    const changingPrimary = primaryFileUpdatingId === file.id;
     const isDeletingFile = deletingFileIds?.has(file.id) ?? false;
     const canMoveQualityProfile =
       Boolean(onMoveFileToQualityProfile) && qualityProfileGroups !== null;
@@ -404,7 +409,9 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                       : "rounded-full border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] px-1.5 py-0.5 text-[var(--scry-success-text)]",
                   )}
                 >
-                  {t("mediaFile.primary")}
+                  {isManualPrimary
+                    ? t("mediaFile.manualPrimary")
+                    : t("mediaFile.primary")}
                 </span>
               ) : null}
               {isAdditionalFile ? (
@@ -551,7 +558,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
             </div>
             {canSearchSubtitles ||
             canRefreshScores ||
-            onMakePrimaryFile ||
+            onChangePrimaryFile ||
             onAssignFileToEpisode ||
             canMoveQualityProfile ||
             canTranscode ||
@@ -582,17 +589,36 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                     selection={{ fileIds: [file.id] }}
                   />
                 ) : null}
-                {isAdditionalFile && onMakePrimaryFile ? (
+                {(isAdditionalFile || isManualPrimary) &&
+                onChangePrimaryFile ? (
                   <IconButton
-                    id={selectorId(makePrimaryFileIdPrefix, file.id)}
-                    label={t("mediaFile.makePrimary")}
-                    disabled={isPromotingFile}
+                    id={
+                      isManualPrimary
+                        ? selectorId(
+                            fileRowIdPrefix,
+                            "clear-manual-primary",
+                            file.id,
+                          )
+                        : selectorId(makePrimaryFileIdPrefix, file.id)
+                    }
+                    label={
+                      isManualPrimary
+                        ? t("mediaFile.clearManualPrimary")
+                        : t("mediaFile.makePrimary")
+                    }
+                    disabled={primaryFileUpdatingId != null}
                     onClick={() => {
-                      void onMakePrimaryFile(file.id);
+                      void onChangePrimaryFile({
+                        fileId: file.id,
+                        action: isManualPrimary ? "clear" : "set",
+                        episodeId: file.episodeId ?? undefined,
+                      });
                     }}
                   >
-                    {isPromotingFile ? (
+                    {changingPrimary ? (
                       <LoadingMark className="h-4 w-4" />
+                    ) : isManualPrimary ? (
+                      <RotateCcw className="h-4 w-4" />
                     ) : (
                       <Star className="h-4 w-4" />
                     )}

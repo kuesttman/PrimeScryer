@@ -674,7 +674,7 @@ pub const MEDIA_FILE_PROFILE_MOVE_ENTRY: GuardedEntry = GuardedEntry {
 pub const MEDIA_FILE_PRIMARY_ENTRY: GuardedEntry = GuardedEntry {
     action: GuardedAction::MediaFileMutation,
     module: "catalog/workflow/metadata.rs",
-    function: "set_primary_movie_file",
+    function: "change_primary_file",
     constant: "MEDIA_FILE_PRIMARY_ENTRY",
 };
 

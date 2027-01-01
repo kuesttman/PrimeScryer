@@ -380,6 +380,8 @@ const de: LocaleDictionary = {
     "Eine ausstehende Umbenennung verweist auf ein Titel-Tag, das nicht mehr existiert.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Eine Haupt-Filmdatei kann nur für Filme, Serienfilm-Dateien oder Folgendateien festgelegt werden.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Diese Datei gehört zu mehreren Filmen der Serie. Wähle den Film aus, den du aktualisieren möchtest.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Gib genau eines an: Titel-ID oder Suchanfrage.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9712,6 +9714,8 @@ const de: LocaleDictionary = {
   "scoring.refreshFailed":
     "Punktzahlen konnten nicht aktualisiert werden. Prüfe deine Auswahl und Berechtigungen.",
   "mediaFile.primary": "Primär",
+  "mediaFile.manualPrimary": "Primär (manuell)",
+  "mediaFile.clearManualPrimary": "Zurück zur automatischen Auswahl",
   "mediaFile.additional": "Zusätzlich",
   "fileTags.title": "Datei-Tags",
   "fileTags.allTags": "Alle Tags",
@@ -10125,7 +10129,7 @@ const de: LocaleDictionary = {
     "{{name}} zum Katalog hinzugefügt. Automatische Suche eingereiht.",
   "status.requestSubmitted": "Anfrage für {{name}} gesendet.",
   "status.queueSuccess": "{{name}} in Warteschlange gestellt",
-  "status.primaryMovieFileUpdated": "Primäre Filmdatei aktualisiert",
+  "status.primaryFileUpdated": "Auswahl der primären Datei aktualisiert",
   "status.blocklistEntryCleared": "Gesperrtes Release entfernt",
   "status.episodeFilesDeleteQueued":
     "Löschen von {{count}} Folgendateien eingereiht",
@@ -11047,6 +11051,7 @@ const de: LocaleDictionary = {
   "history.fileDeleted": "Gelöscht",
   "history.fileRestored": "Wiederhergestellt",
   "history.markedBad": "Als fehlerhaft markiert",
+  "history.primaryFileChanged": "Primäre Datei geändert",
   "history.fileRenamed": "Umbenannt",
   "history.titleMoved": "Verschoben",
   "history.rematched": "Neu zugeordnet",

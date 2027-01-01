@@ -911,6 +911,8 @@ const uk: LocaleDictionary = {
     "Очікуване перейменування посилається на мітку тайтлу, якої більше не існує.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Основний файл фільму можна задати лише для фільмів, файлів фільмів серіалу або файлів епізодів.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Цей файл пов’язано з кількома фільмами серіалу. Виберіть фільм, який потрібно оновити.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Вкажіть рівно одне: ID тайтлу або запит.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9661,6 +9663,8 @@ const uk: LocaleDictionary = {
   "scoring.refreshFailed":
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
+  "mediaFile.manualPrimary": "Основний (вручну)",
+  "mediaFile.clearManualPrimary": "Повернути автоматичний вибір",
   "mediaFile.additional": "Додатковий",
   "fileTags.title": "Мітки файлів",
   "fileTags.allTags": "Усі мітки",
@@ -10070,7 +10074,7 @@ const uk: LocaleDictionary = {
     "{{name}} додано до каталогу. Автоматичний пошук поставлено в чергу.",
   "status.requestSubmitted": "Запит на {{name}} надіслано.",
   "status.queueSuccess": "{{name}} поставлено в чергу",
-  "status.primaryMovieFileUpdated": "Основний файл фільму оновлено",
+  "status.primaryFileUpdated": "Налаштування основного файлу оновлено",
   "status.blocklistEntryCleared": "Заблокований реліз вилучено",
   "status.episodeFilesDeleteQueued":
     "Видалення файлів епізодів поставлено в чергу: {{count}}",
@@ -11106,6 +11110,7 @@ const uk: LocaleDictionary = {
   "history.fileDeleted": "Видалено",
   "history.fileRestored": "Відновлено",
   "history.markedBad": "Позначено як поганий",
+  "history.primaryFileChanged": "Основний файл змінено",
   "history.fileRenamed": "Перейменовано",
   "history.titleMoved": "Переміщено",
   "history.rematched": "Повторно зіставлено",

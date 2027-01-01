@@ -362,6 +362,8 @@ const cs: LocaleDictionary = {
     "Čekající přejmenování odkazuje na štítek titulu, který už neexistuje.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Hlavní soubor filmu lze nastavit jen pro filmové tituly, soubory filmů ze seriálu nebo soubory epizod.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Tento soubor patří k několika filmům seriálu. Vyberte film, který chcete upravit.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Zadejte buď ID titulu, nebo dotaz, ne obojí.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -6485,6 +6487,8 @@ const cs: LocaleDictionary = {
   "scoring.refreshFailed":
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
+  "mediaFile.manualPrimary": "Primární (ručně)",
+  "mediaFile.clearManualPrimary": "Zpět na automatický výběr",
   "mediaFile.additional": "Doplňkové",
   "fileTags.title": "Štítky souborů",
   "fileTags.allTags": "Všechny štítky",
@@ -6887,7 +6891,8 @@ const cs: LocaleDictionary = {
     "{{name}} přidáno do katalogu. Automatické vyhledávání zařazeno do fronty.",
   "status.requestSubmitted": "Žádost o {{name}} byla odeslána.",
   "status.queueSuccess": "{{name}} zařazeno do fronty",
-  "status.primaryMovieFileUpdated": "Primární soubor filmu aktualizován",
+  "status.primaryFileUpdated":
+    "Nastavení primárního souboru bylo aktualizováno",
   "status.blocklistEntryCleared": "Blokované vydání odebráno",
   "status.episodeFilesDeleteQueued":
     "Zařazeno do fronty smazání souborů epizod: {{count}}",
@@ -8054,6 +8059,7 @@ const cs: LocaleDictionary = {
   "history.fileDeleted": "Smazáno",
   "history.fileRestored": "Obnoveno",
   "history.markedBad": "Označeno jako vadné",
+  "history.primaryFileChanged": "Změna primárního souboru",
   "history.fileRenamed": "Přejmenováno",
   "history.titleMoved": "Přesunuto",
   "history.rematched": "Přiřazeno znovu",

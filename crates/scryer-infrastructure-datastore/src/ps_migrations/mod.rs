@@ -420,6 +420,14 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0035_telegram_archive.sql"
         ),
     },
+    PsMigration {
+        version: 36,
+        description: "manual_primaries",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0036_manual_primaries.sql"),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0036_manual_primaries.sql"
+        ),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

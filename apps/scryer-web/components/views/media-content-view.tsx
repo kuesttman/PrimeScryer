@@ -1,3 +1,4 @@
+import type { PrimaryFileChange } from "@/lib/types/titles";
 import * as React from "react";
 import { PANEL_ICON_TILE_CLASS } from "@/lib/utils/panel-styles";
 import {
@@ -1138,7 +1139,7 @@ function TitleContextPanel({
   onCriticalMutation,
   onToggleMonitored,
   onRefreshSubtitles,
-  onMakePrimaryMediaFile,
+  onChangePrimaryMediaFile,
   primaryMediaFileUpdatingId,
   onInteractiveSearch,
   onQueueFromInteractive,
@@ -1198,9 +1199,9 @@ function TitleContextPanel({
     monitored: boolean,
   ) => Promise<void> | void;
   onRefreshSubtitles: () => Promise<void> | void;
-  onMakePrimaryMediaFile: (
+  onChangePrimaryMediaFile: (
     title: TitleRecord,
-    fileId: string,
+    change: PrimaryFileChange,
   ) => Promise<void> | void;
   primaryMediaFileUpdatingId: string | null;
   onInteractiveSearch: (
@@ -1895,9 +1896,9 @@ function TitleContextPanel({
                   : undefined
               }
               deletingFileIds={mediaFileDeletion.deletingFileIds}
-              onMakePrimaryFile={
+              onChangePrimaryFile={
                 canManageThisTitle && title.facet === "MOVIE"
-                  ? (fileId) => onMakePrimaryMediaFile(title, fileId)
+                  ? (change) => onChangePrimaryMediaFile(title, change)
                   : undefined
               }
               primaryFileUpdatingId={primaryMediaFileUpdatingId}
@@ -2336,9 +2337,9 @@ export function MediaContentView({
     reloadSelectedOverviewBlocklist: (titleId: string) => Promise<void> | void;
     selectedOverviewExternalSubtitles: ExternalSubtitleRecord[];
     refreshSelectedOverviewExternalSubtitles: () => Promise<void> | void;
-    makeSelectedOverviewMovieFilePrimary: (
+    changeSelectedOverviewMoviePrimary: (
       title: TitleRecord,
-      fileId: string,
+      change: PrimaryFileChange,
     ) => Promise<void> | void;
     selectedOverviewPrimaryMovieFileUpdatingId: string | null;
     recordCriticalCatalogMutation: () => void;
@@ -2567,7 +2568,7 @@ export function MediaContentView({
     reloadSelectedOverviewBlocklist,
     selectedOverviewExternalSubtitles,
     refreshSelectedOverviewExternalSubtitles,
-    makeSelectedOverviewMovieFilePrimary,
+    changeSelectedOverviewMoviePrimary,
     selectedOverviewPrimaryMovieFileUpdatingId,
     recordCriticalCatalogMutation,
     setSelectedOverviewTitleId,
@@ -4720,8 +4721,8 @@ export function MediaContentView({
                     onRefreshSubtitles={
                       refreshSelectedOverviewExternalSubtitles
                     }
-                    onMakePrimaryMediaFile={
-                      makeSelectedOverviewMovieFilePrimary
+                    onChangePrimaryMediaFile={
+                      changeSelectedOverviewMoviePrimary
                     }
                     primaryMediaFileUpdatingId={
                       selectedOverviewPrimaryMovieFileUpdatingId

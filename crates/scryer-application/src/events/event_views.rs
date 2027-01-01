@@ -35,6 +35,11 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
             ActivitySeverity::Info,
             format!("Updated '{}'.", data.title.title_name),
         ),
+        DomainEventPayload::PrimaryFileChanged(data) => (
+            ActivityKind::TitleUpdated,
+            ActivitySeverity::Info,
+            format!("Changed the primary file of '{}'.", data.title.title_name),
+        ),
         DomainEventPayload::MovieFileReviewChanged(data) => (
             ActivityKind::TitleUpdated,
             ActivitySeverity::Info,
@@ -1132,6 +1137,27 @@ pub(crate) fn title_history_record_from_domain_event(
             None,
             None,
         ),
+        DomainEventPayload::PrimaryFileChanged(data) => (
+            Some(data.title.title_name.clone()),
+            Some(data.title.facet.clone()),
+            TitleHistoryEventType::PrimaryFileChanged,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            false,
+            None,
+            None,
+            None,
+            None,
+        ),
         DomainEventPayload::TitleUpdated(_) => return None,
         _ => return None,
     };
@@ -1241,6 +1267,7 @@ pub(crate) fn history_event_from_domain_event(event: &DomainEvent) -> Option<His
     let activity = activity_event_from_domain_event(event)?;
     let event_type = match &event.payload {
         DomainEventPayload::TitleAdded(_) => EventType::TitleAdded,
+        DomainEventPayload::PrimaryFileChanged(_) => EventType::TitleUpdated,
         DomainEventPayload::TitleUpdated(_) => EventType::TitleUpdated,
         DomainEventPayload::TitleRematched(_) | DomainEventPayload::MovieFileReviewChanged(_) => {
             EventType::TitleUpdated
@@ -1333,6 +1360,7 @@ fn event_episode_ids(event: &DomainEvent) -> Vec<String> {
         DomainEventPayload::ImportRejected(data) => data.episode_ids.iter(),
         DomainEventPayload::MediaFileAnalyzed(data) => data.episode_ids.iter(),
         DomainEventPayload::MediaFileRenamed(data) => data.episode_ids.iter(),
+        DomainEventPayload::PrimaryFileChanged(data) => data.episode_ids.iter(),
         DomainEventPayload::MediaFileReassigned(data) => {
             for episode_id in data
                 .previous_episode_ids

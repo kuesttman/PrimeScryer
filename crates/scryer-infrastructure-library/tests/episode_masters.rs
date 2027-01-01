@@ -832,7 +832,11 @@ async fn master_reads_use_indexes() {
             );
         } else if sql.contains("file_episode_map") {
             assert!(
-                plan.iter().any(|step| step.contains("idx_episodes_title")),
+                plan.iter().any(|step| matches!(
+                    step.as_str(),
+                    "SEARCH e USING INDEX idx_episodes_title (title_id=?)"
+                        | "SEARCH e USING INDEX ps_idx_primary_preview_episodes (title_id=?)"
+                )),
                 "{plan:?}"
             );
         }
