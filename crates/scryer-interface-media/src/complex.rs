@@ -1855,16 +1855,16 @@ impl TitleMediaFilePayload {
         };
         Ok(choices.is_some_and(|scopes| {
             if let Some(link) = series_movie_link_id {
-                return scopes.contains(&format!("film:{link}"));
+                return scopes.contains(&format!("film:{}", link.as_str()));
             }
             if let Some(episode) = &self.episode_id {
-                scopes.contains(&format!("episode:{episode}"))
+                scopes.contains(&format!("episode:{}", episode.as_str()))
             } else {
                 scopes.contains("")
                     || self
                         .series_movie_link_ids
                         .iter()
-                        .any(|link| scopes.contains(&format!("film:{link}")))
+                        .any(|link| scopes.contains(&format!("film:{}", link.as_str())))
             }
         }))
     }

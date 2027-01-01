@@ -299,10 +299,12 @@ impl FileImporter for ProgressReportingFileImporter {
 pub(crate) type CatalogHook =
     Arc<std::sync::Mutex<Option<Box<dyn FnOnce(&mut Vec<TitleMediaFile>) + Send>>>>;
 
+/// Title, scope and profile of a file the operator chose as primary.
+type PrimaryScope = (String, String, scryer_domain::ProfileSlot);
+
 #[derive(Default, Clone)]
 pub(crate) struct MockMediaFileRepo {
-    pub(super) manual_primaries:
-        Arc<Mutex<HashMap<(String, String, scryer_domain::ProfileSlot), String>>>,
+    pub(super) manual_primaries: Arc<Mutex<HashMap<PrimaryScope, String>>>,
     pub(super) segment_protection: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     pub(super) segment_lookup_fails: Arc<AtomicBool>,
     /// PrimeScryer: reads of kept release data for titles.
