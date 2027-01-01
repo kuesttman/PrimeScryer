@@ -923,6 +923,8 @@ const ro: LocaleDictionary = {
     "O redenumire în așteptare se referă la o etichetă de titlu care nu mai există.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Fișierul principal de film poate fi setat doar pentru titluri de film, fișiere de film din seriale sau fișiere de episod.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Acest fișier este asociat cu mai multe filme din serie. Alege filmul pe care vrei să îl actualizezi.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Furnizați exact unul dintre id-ul titlului sau interogare.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

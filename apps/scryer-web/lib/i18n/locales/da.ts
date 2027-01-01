@@ -906,6 +906,8 @@ const da: LocaleDictionary = {
     "En ventende omdøbning henviser til et titelmærke, der ikke længere findes.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Primær filmfil kan kun angives for filmtitler, seriefilmfiler eller afsnitsfiler.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Denne fil er knyttet til flere film i serien. Vælg den film, du vil opdatere.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Angiv præcis én af titel-id eller forespørgsel.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

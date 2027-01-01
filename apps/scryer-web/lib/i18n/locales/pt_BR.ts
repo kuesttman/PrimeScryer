@@ -375,6 +375,8 @@ const pt_BR: LocaleDictionary = {
     "Uma renomeação pendente se refere a uma tag de título que não existe mais.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "O arquivo de filme principal só pode ser definido para títulos de filme, arquivos de filmes de série ou arquivos de episódio.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Este arquivo está vinculado a vários filmes da série. Escolha o filme que deseja atualizar.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Informe exatamente um entre o ID do título e a consulta.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

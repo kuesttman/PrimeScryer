@@ -365,6 +365,8 @@ const ko: LocaleDictionary = {
     "보류 중인 이름 변경이 더 이상 없는 타이틀 태그를 참조합니다.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "기본 영화 파일은 영화 타이틀, 시리즈 영화 파일 또는 에피소드 파일에만 설정할 수 있습니다.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "이 파일은 시리즈의 여러 영화에 연결되어 있습니다. 업데이트할 영화를 선택하세요.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "타이틀 ID와 검색어 중 정확히 하나만 입력하세요.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

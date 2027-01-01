@@ -376,6 +376,8 @@ const fr: LocaleDictionary = {
     "Un renommage en attente fait référence à une étiquette de titre qui n'existe plus.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Le fichier de film principal ne peut être défini que pour les films, les fichiers de films de série ou les fichiers d'épisodes.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Ce fichier est lié à plusieurs films de la série. Choisissez le film à mettre à jour.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Fournissez exactement un identifiant de titre ou une requête, pas les deux.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

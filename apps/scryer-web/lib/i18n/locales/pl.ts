@@ -921,6 +921,8 @@ const pl: LocaleDictionary = {
     "Oczekująca zmiana nazwy odwołuje się do tagu tytułu, który już nie istnieje.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Główny plik filmu można ustawić tylko dla filmów, plików filmów serialu lub plików odcinków.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Ten plik jest powiązany z kilkoma filmami z serii. Wybierz film, który chcesz zaktualizować.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Podaj dokładnie jedno: identyfikator tytułu albo zapytanie.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

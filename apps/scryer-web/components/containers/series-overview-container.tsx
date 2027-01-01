@@ -408,18 +408,6 @@ function groupMediaFilesByEpisode(
   return grouped;
 }
 
-function groupMediaFilesBySeriesMovieLink(
-  files: EpisodeMediaFile[],
-): Record<string, EpisodeMediaFile[]> {
-  const grouped: Record<string, EpisodeMediaFile[]> = {};
-  for (const file of files) {
-    for (const linkId of file.seriesMovieLinkIds ?? []) {
-      (grouped[linkId] ??= []).push(file);
-    }
-  }
-  return grouped;
-}
-
 function retainEquivalentSnapshot<T>(current: T, next: T): T {
   if (
     Object.is(current, next) ||
@@ -1156,10 +1144,6 @@ export const SeriesOverviewContainer = React.memo(
             ...current,
             [episodeId]: mediaFilesForEpisode,
           }));
-          setMediaFilesBySeriesMovieLink((current) => ({
-            ...current,
-            ...groupMediaFilesBySeriesMovieLink(mediaFiles),
-          }));
           setEpisodeDetailsLoaded((current) => {
             const loaded = new Set(current);
             loaded.add(episodeId);
@@ -1223,7 +1207,11 @@ export const SeriesOverviewContainer = React.memo(
           const { data, error } = await client
             .query(
               movieEntityDetailQuery,
-              { titleId: requestedTitleId, movieId: link.movie.id },
+              {
+                titleId: requestedTitleId,
+                movieId: link.movie.id,
+                seriesMovieLinkId: link.id,
+              },
               { requestPolicy: "network-only" },
             )
             .toPromise();
@@ -1245,11 +1233,7 @@ export const SeriesOverviewContainer = React.memo(
           const linkFiles = mediaFiles.filter((file) =>
             (file.seriesMovieLinkIds ?? []).includes(link.id),
           );
-          const knownEpisodeIds = episodeIdsForEpisodeRecord(
-            episodesByCollectionRef.current,
-          );
-          const mediaFilesByEpisode = groupMediaFilesByEpisode(mediaFiles);
-
+          // manualPrimary belongs to this link. Episode details have their own choices.
           setMediaFilesBySeriesMovieLink((current) => ({
             ...current,
             [link.id]: linkFiles,
@@ -1269,20 +1253,6 @@ export const SeriesOverviewContainer = React.memo(
               ),
             );
           }
-          setMediaFilesByEpisode((current) => {
-            const next = { ...current };
-            for (const [episodeId, files] of Object.entries(
-              mediaFilesByEpisode,
-            )) {
-              if (
-                episodeId !== "__unlinked__" &&
-                knownEpisodeIds.has(episodeId)
-              ) {
-                next[episodeId] = files;
-              }
-            }
-            return next;
-          });
         } catch (error: unknown) {
           if (isCurrent()) {
             setGlobalStatus(
@@ -1306,8 +1276,7 @@ export const SeriesOverviewContainer = React.memo(
         }
         await refreshTitleDetail();
         const openedMovieLinks = seriesMovieLinks.filter(
-          (link) =>
-            !link.linkedEpisodeId && link.id in mediaFilesBySeriesMovieLink,
+          (link) => link.id in mediaFilesBySeriesMovieLink,
         );
         await Promise.all([
           ...[...episodeDetailsLoaded].map((episodeId) =>
@@ -1959,13 +1928,13 @@ export const SeriesOverviewContainer = React.memo(
           if (currentTitleIdRef.current !== title.id) return;
           // The overview retains the loaded file lists. Reload just the
           // affected detail, including its other files and their new roles.
-          if (change.episodeId) {
-            await fetchEpisodeDetail(change.episodeId);
-          } else if (change.seriesMovieLinkId) {
+          if (change.seriesMovieLinkId !== undefined) {
             const link = seriesMovieLinks.find(
               (item) => item.id === change.seriesMovieLinkId,
             );
             if (link) await loadSeriesMovieDetail(link);
+          } else if (change.episodeId) {
+            await fetchEpisodeDetail(change.episodeId);
           }
         } catch (error: unknown) {
           setGlobalStatus(

@@ -913,6 +913,8 @@ const sv: LocaleDictionary = {
     "Ett väntande namnbyte hänvisar till en titeltagg som inte längre finns.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "En primär filmfil kan bara anges för filmtitlar, seriefilmsfiler eller avsnittsfiler.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Den här filen är kopplad till flera filmer i serien. Välj vilken film du vill uppdatera.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Ange exakt ett av titel-ID eller sökfråga.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

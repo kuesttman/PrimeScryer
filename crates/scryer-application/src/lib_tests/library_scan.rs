@@ -5811,7 +5811,7 @@ async fn movie_title_scan_preserves_user_selected_primary() {
         })
         .await
         .expect("seed selected file");
-    app.set_primary_movie_file(&user, &title.id, &selected_id)
+    app.set_primary_movie_file(&user, &title.id, &selected_id, None)
         .await
         .expect("select primary file");
 
@@ -5851,7 +5851,7 @@ async fn movie_title_scan_preserves_user_selected_primary() {
         .unwrap()
         .id
         .clone();
-    app.set_primary_movie_file(&user, &title.id, &old_id)
+    app.set_primary_movie_file(&user, &title.id, &old_id, None)
         .await
         .unwrap();
     repo.set_media_file_roles_for_title(&title.id, &selected_id, &[])

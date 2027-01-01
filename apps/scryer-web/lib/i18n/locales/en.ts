@@ -894,6 +894,8 @@ const en: LocaleDictionary = {
     "A pending rename refers to a title tag that no longer exists.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Primary movie file can only be set for movie titles, series movie files, or episode files.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "This file belongs to several series movies. Choose the movie to update.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Provide exactly one of title id or query.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

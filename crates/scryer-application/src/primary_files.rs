@@ -22,6 +22,7 @@ pub struct ManualPrimary {
     pub actor: DomainEventActor,
     pub file_id: String,
     pub episode_id: Option<String>,
+    pub series_movie_link_id: Option<String>,
     pub clear: bool,
 }
 
@@ -57,8 +58,32 @@ impl ManualPrimary {
     }
 
     /// Keep the legacy movie mutation's series-film and episode support.
-    /// An explicit episode must always match the chosen file's actual link.
-    pub fn coverage(&self, episode: Option<String>, film: Option<String>) -> AppResult<Coverage> {
+    /// An explicit link must match the chosen file and its owning title.
+    pub fn coverage(
+        &self,
+        episode: Option<String>,
+        film: Option<String>,
+        multiple_films: bool,
+    ) -> AppResult<Coverage> {
+        use crate::error_reasons::catalog;
+        if let Some(id) = &self.series_movie_link_id {
+            if self.episode_id.is_some()
+                || self.title.facet == MediaFacet::Movie
+                || film.as_ref() != Some(id)
+            {
+                return Err(AppError::not_found_reason(
+                    catalog::SERIES_MOVIE_LINK_NOT_FOUND,
+                    "series movie link not found for this file",
+                ));
+            }
+            return Ok(Coverage::SeriesMovie(id.clone()));
+        }
+        if self.episode_id.is_none() && multiple_films {
+            return Err(AppError::validation_refused(
+                catalog::PRIMARY_SERIES_MOVIE_LINK_REQUIRED,
+                "This file belongs to several series movies. Choose the movie to update.",
+            ));
+        }
         if self.episode_id.is_some()
             && (self.episode_id != episode || self.title.facet == MediaFacet::Movie)
         {

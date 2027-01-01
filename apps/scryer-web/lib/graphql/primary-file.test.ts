@@ -31,22 +31,30 @@ test("only file panels request manual selection", () => {
     assert.deepEqual(validate(schema, parse(query)), []);
     assert.match(query, /\bmanualPrimary\b/);
   }
+  assert.match(
+    movieEntityDetailQuery,
+    /manualPrimary\(seriesMovieLinkId: \$seriesMovieLinkId\)/,
+  );
   for (const query of [titleMediaFilesQuery, seriesSidePanelOverviewQuery]) {
     assert.doesNotMatch(query, /\bmanualPrimary\b/);
   }
 });
 
-test("a shared file changes only the displayed episode and movies omit the episode id", async () => {
-  for (const episodeId of ["second", undefined]) {
+test("set and clear target only the displayed episode, series movie or standalone movie", async () => {
+  for (const scope of [
+    { episodeId: "second" },
+    { seriesMovieLinkId: "L2" },
+    {},
+  ]) {
     for (const action of ["set", "clear"] as const) {
       const { mutation, variables } = mutations.buildPrimaryFileMutation(
         "title",
-        { fileId: "shared", episodeId, action },
+        { fileId: "shared", ...scope, action },
       );
       const expected =
         action === "clear"
           ? "clearManualPrimary"
-          : episodeId
+          : "episodeId" in scope
             ? "setPrimaryEpisodeFile"
             : "setPrimaryMovieFile";
       let received;
@@ -65,15 +73,42 @@ test("a shared file changes only the displayed episode and movies omit the episo
       assert.deepEqual(received, {
         titleId: "title",
         fileId: "shared",
-        ...(episodeId ? { episodeId } : {}),
+        ...scope,
       });
     }
+  }
+});
+
+test("a series movie row targets its film even when the file also covers an episode", () => {
+  for (const action of ["set", "clear"] as const) {
+    const { mutation, variables } = mutations.buildPrimaryFileMutation(
+      "title",
+      {
+        action,
+        fileId: "shared",
+        episodeId: "episode",
+        seriesMovieLinkId: "L2",
+      },
+    );
+    assert.equal(
+      mutation,
+      action === "set"
+        ? mutations.setPrimaryMovieFileMutation
+        : mutations.clearManualPrimaryMutation,
+    );
+    assert.deepEqual(variables.input, {
+      titleId: "title",
+      fileId: "shared",
+      seriesMovieLinkId: "L2",
+    });
   }
 });
 
 test("primary refusals are translated by reason even if the sentence changes", () => {
   for (const [code, reason] of [
     ["NOT_FOUND", "CATALOG_MEDIA_FILE_NOT_FOUND"],
+    ["NOT_FOUND", "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND"],
+    ["VALIDATION_ERROR", "CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED"],
     [
       "VALIDATION_ERROR",
       "CATALOG_SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER",

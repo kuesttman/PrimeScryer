@@ -1833,7 +1833,12 @@ impl EpisodePayload {
 #[ComplexObject]
 impl TitleMediaFilePayload {
     /// Whether the operator chose this primary file for the displayed movie or episode.
-    async fn manual_primary(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+    async fn manual_primary(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Limit the manual choice to this series movie.")]
+        series_movie_link_id: Option<ID>,
+    ) -> GqlResult<bool> {
         if self.role != "primary" {
             return Ok(false);
         }
@@ -1849,6 +1854,9 @@ impl TitleMediaFilePayload {
                 .remove(&id)
         };
         Ok(choices.is_some_and(|scopes| {
+            if let Some(link) = series_movie_link_id {
+                return scopes.contains(&format!("film:{link}"));
+            }
             if let Some(episode) = &self.episode_id {
                 scopes.contains(&format!("episode:{episode}"))
             } else {

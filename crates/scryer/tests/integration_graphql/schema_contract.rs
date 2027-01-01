@@ -456,7 +456,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(sdl.contains("scalar Long"));
     assert!(sdl.contains("type TitleAliasPayload"));
     assert!(sdl.contains("taggedAliases: [TitleAliasPayload!]!"));
-    assert!(sdl.contains("manualPrimary: Boolean!"));
+    assert!(sdl.contains("manualPrimary("));
+    assert!(sdl.contains("seriesMovieLinkId: ID\n\t): Boolean!"));
     assert!(sdl.contains("setPrimaryEpisodeFile("));
     assert!(sdl.contains("clearManualPrimary("));
 
@@ -6857,6 +6858,8 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
 
     for (input_alias, field_name) in [
         ("clearManualPrimary", "episodeId"),
+        ("clearManualPrimary", "seriesMovieLinkId"),
+        ("setPrimaryMovieFile", "seriesMovieLinkId"),
         // Nullable: a search names either a title or a query.
         ("searchReleases", "titleId"),
         ("searchReleases", "seriesMovieLinkId"),

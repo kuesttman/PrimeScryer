@@ -17,33 +17,43 @@ pub(super) async fn change(
     };
     let live = live_media_file_predicate(dialect, "mf");
     let lock = if postgres { " FOR UPDATE OF mf" } else { "" };
+    // Two rows distinguish a unique legacy match from an ambiguous one.
+    // An explicit link uses the complete (file_id, series_movie_link_id) key.
+    let mut args = vec![SqlArg::OptText(request.episode_id.clone())];
+    let film_filter = if let Some(id) = &request.series_movie_link_id {
+        args.push(Text(id.clone()));
+        " AND f.series_movie_link_id = {}"
+    } else {
+        ""
+    };
+    args.extend([
+        Text(request.file_id.clone()),
+        Text(title.clone()),
+        Text(request.title.library_id.clone()),
+    ]);
     let sql = format!(
         "SELECT mf.file_path, mf.profile_slot, t.folder_path,
            (SELECT e.episode_id FROM file_episode_map e
              JOIN episodes ep ON ep.id = e.episode_id AND ep.title_id = mf.title_id
              WHERE e.file_id = mf.id AND e.profile_slot = mf.profile_slot
                AND e.episode_id = COALESCE({{}}, e.episode_id) ORDER BY e.episode_id LIMIT 1) AS episode_id,
-           (SELECT f.series_movie_link_id FROM file_series_movie_link_map f
-             WHERE f.file_id = mf.id ORDER BY f.series_movie_link_id LIMIT 1) AS film
+           link.id AS film
          FROM media_files mf JOIN titles t ON t.id = mf.title_id
+         LEFT JOIN file_series_movie_link_map f ON f.file_id = mf.id{film_filter}
+         LEFT JOIN series_movie_links link ON link.id = f.series_movie_link_id
+             AND link.series_title_id = mf.title_id
          WHERE mf.id = {{}} AND mf.title_id = {{}} AND {live}
-           AND COALESCE(t.library_id, t.facet || '_default_library') = {{}}{lock}");
-    let target = SqlRuntime::fetch_optional(
-        SqlExec::Tx(tx),
-        &sql,
-        &[
-            SqlArg::OptText(request.episode_id.clone()),
-            Text(request.file_id.clone()),
-            Text(title.clone()),
-            Text(request.title.library_id.clone()),
-        ],
-    )
-    .await?
-    .ok_or_else(|| request.missing())?;
+           AND COALESCE(t.library_id, t.facet || '_default_library') = {{}} LIMIT 2{lock}");
+    let matches = SqlRuntime::fetch_all(SqlExec::Tx(tx), &sql, &args).await?;
+    let target = matches.first().ok_or_else(|| request.missing())?;
     if target.opt_text("folder_path")? != request.title.folder_path {
         return Err(request.missing());
     }
-    let scope = request.coverage(target.opt_text("episode_id")?, target.opt_text("film")?)?;
+    let scope = request.coverage(
+        target.opt_text("episode_id")?,
+        target.opt_text("film")?,
+        matches.len() > 1,
+    )?;
     let profile = target.text("profile_slot")?;
     let key = [
         Text(title.clone()),

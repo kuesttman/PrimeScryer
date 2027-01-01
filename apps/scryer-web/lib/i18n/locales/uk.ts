@@ -911,6 +911,8 @@ const uk: LocaleDictionary = {
     "Очікуване перейменування посилається на мітку тайтлу, якої більше не існує.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Основний файл фільму можна задати лише для фільмів, файлів фільмів серіалу або файлів епізодів.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Цей файл пов’язано з кількома фільмами серіалу. Виберіть фільм, який потрібно оновити.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Вкажіть рівно одне: ID тайтлу або запит.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

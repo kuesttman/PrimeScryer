@@ -1012,8 +1012,9 @@ impl AppUseCase {
         actor: &User,
         title_id: &str,
         file_id: &str,
+        series_movie_link_id: Option<&str>,
     ) -> AppResult<Title> {
-        self.change_primary_file(actor, title_id, file_id, None, false)
+        self.change_primary_file(actor, title_id, file_id, None, series_movie_link_id, false)
             .await
     }
 
@@ -1024,7 +1025,7 @@ impl AppUseCase {
         episode_id: &str,
         file_id: &str,
     ) -> AppResult<Title> {
-        self.change_primary_file(actor, title_id, file_id, Some(episode_id), false)
+        self.change_primary_file(actor, title_id, file_id, Some(episode_id), None, false)
             .await
     }
 
@@ -1034,9 +1035,17 @@ impl AppUseCase {
         title_id: &str,
         file_id: &str,
         episode_id: Option<&str>,
+        series_movie_link_id: Option<&str>,
     ) -> AppResult<Title> {
-        self.change_primary_file(actor, title_id, file_id, episode_id, true)
-            .await
+        self.change_primary_file(
+            actor,
+            title_id,
+            file_id,
+            episode_id,
+            series_movie_link_id,
+            true,
+        )
+        .await
     }
 
     async fn change_primary_file(
@@ -1045,6 +1054,7 @@ impl AppUseCase {
         title_id: &str,
         file_id: &str,
         episode_id: Option<&str>,
+        series_movie_link_id: Option<&str>,
         clear: bool,
     ) -> AppResult<Title> {
         let title = self
@@ -1065,6 +1075,7 @@ impl AppUseCase {
             actor: actor.into(),
             file_id: file_id.to_owned(),
             episode_id: episode_id.map(str::to_owned),
+            series_movie_link_id: series_movie_link_id.map(str::to_owned),
             clear,
         };
         if let Some(event) = self

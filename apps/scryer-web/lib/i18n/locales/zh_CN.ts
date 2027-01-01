@@ -328,6 +328,8 @@ const zh_CN: LocaleDictionary = {
     "待处理的重新命名参照了已不存在的作品标签。",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "主要电影文件只能为电影作品、剧集电影文件或单集文件设置。",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "此文件关联了该剧集的多部电影。请选择要更新的电影。",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "请只提供作品 ID 或查询其中之一。",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

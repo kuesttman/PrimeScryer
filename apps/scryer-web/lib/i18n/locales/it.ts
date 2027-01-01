@@ -374,6 +374,8 @@ const it: LocaleDictionary = {
     "Una rinomina in sospeso fa riferimento a un tag del titolo che non esiste più.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Il file principale del film può essere impostato solo per titoli di film, file di film di serie o file di episodi.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Questo file è associato a più film della serie. Scegli il film da aggiornare.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Fornisci esattamente uno tra ID del titolo e query.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

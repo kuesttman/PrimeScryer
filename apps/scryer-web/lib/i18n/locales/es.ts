@@ -378,6 +378,8 @@ const es: LocaleDictionary = {
     "Un cambio de nombre pendiente hace referencia a una etiqueta de título que ya no existe.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "El archivo de película principal solo se puede establecer para títulos de película, archivos de películas de series o archivos de episodios.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Este archivo está vinculado a varias películas de la serie. Elige la película que quieres actualizar.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Proporciona exactamente uno: el id del título o la consulta.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

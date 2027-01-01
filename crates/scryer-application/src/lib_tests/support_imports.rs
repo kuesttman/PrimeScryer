@@ -1703,7 +1703,15 @@ impl MediaFileRepository for MockMediaFileRepo {
             .ok_or_else(|| req.missing())?;
         let scope = req.coverage(
             file.episode_id.clone(),
-            file.series_movie_link_ids.first().cloned(),
+            file.series_movie_link_ids
+                .iter()
+                .find(|id| {
+                    req.series_movie_link_id
+                        .as_ref()
+                        .is_none_or(|wanted| *id == wanted)
+                })
+                .cloned(),
+            file.series_movie_link_ids.len() > 1,
         )?;
         let key = (req.title.id.clone(), scope.key(), file.profile_slot.clone());
         let mut pins = self.manual_primaries.lock().await;

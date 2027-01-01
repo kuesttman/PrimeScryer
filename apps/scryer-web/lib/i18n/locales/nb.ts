@@ -904,6 +904,8 @@ const nb: LocaleDictionary = {
     "En ventende navneendring viser til en titteletikett som ikke finnes lenger.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Hovedfilmfil kan bare angis for filmtitler, seriefilmfiler eller episodefiler.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Denne filen er knyttet til flere filmer i serien. Velg filmen du vil oppdatere.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Oppgi nøyaktig én av tittel-ID eller spørring.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

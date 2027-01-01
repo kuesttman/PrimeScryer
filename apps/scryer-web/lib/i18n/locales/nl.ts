@@ -375,6 +375,8 @@ const nl: LocaleDictionary = {
     "Een openstaande hernoeming verwijst naar een titeltag die niet meer bestaat.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Een primair filmbestand kan alleen worden ingesteld voor filmtitels, seriefilmbestanden of afleveringsbestanden.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Dit bestand is gekoppeld aan meerdere films van de serie. Kies de film die je wilt bijwerken.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Geef precies één van titel-id of zoekopdracht op.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

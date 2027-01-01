@@ -362,6 +362,8 @@ const cs: LocaleDictionary = {
     "Čekající přejmenování odkazuje na štítek titulu, který už neexistuje.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Hlavní soubor filmu lze nastavit jen pro filmové tituly, soubory filmů ze seriálu nebo soubory epizod.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Tento soubor patří k několika filmům seriálu. Vyberte film, který chcete upravit.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Zadejte buď ID titulu, nebo dotaz, ne obojí.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

@@ -380,6 +380,8 @@ const de: LocaleDictionary = {
     "Eine ausstehende Umbenennung verweist auf ein Titel-Tag, das nicht mehr existiert.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Eine Haupt-Filmdatei kann nur für Filme, Serienfilm-Dateien oder Folgendateien festgelegt werden.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Diese Datei gehört zu mehreren Filmen der Serie. Wähle den Film aus, den du aktualisieren möchtest.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Gib genau eines an: Titel-ID oder Suchanfrage.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

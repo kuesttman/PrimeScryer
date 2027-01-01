@@ -898,6 +898,8 @@ const fi: LocaleDictionary = {
     "Odottava uudelleennimeäminen viittaa nimikkeen tunnisteeseen, jota ei ole enää olemassa.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Ensisijaisen elokuvatiedoston voi asettaa vain elokuvanimikkeille, sarjan elokuvatiedostoille tai jaksotiedostoille.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Tämä tiedosto liittyy useaan sarjan elokuvaan. Valitse päivitettävä elokuva.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Anna joko nimikkeen tunniste tai hakulauseke, ei molempia.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

@@ -8343,6 +8343,8 @@ const ru: LocaleDictionary = {
     "Ожидающее переименование ссылается на тег тайтла, которого больше нет.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Основной файл фильма можно задать только для тайтлов фильмов, файлов фильмов сериала или файлов эпизодов.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Этот файл связан с несколькими фильмами сериала. Выберите фильм, который хотите обновить.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Укажите ровно один параметр: идентификатор тайтла или поисковый запрос.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

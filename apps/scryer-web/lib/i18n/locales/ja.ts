@@ -372,6 +372,8 @@ const ja: LocaleDictionary = {
     "保留中の名前変更が、もう存在しないタイトルタグを参照しています。",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "プライマリ映画ファイルは、映画タイトル、シリーズ映画ファイル、エピソードファイルにのみ設定できます。",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "このファイルはシリーズの複数の映画に関連付けられています。更新する映画を選択してください。",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "タイトル ID かクエリのどちらか一方だけを指定してください。",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

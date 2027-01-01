@@ -3515,6 +3515,10 @@ input ClearManualPrimaryInput {
 	Required for an episode link, omitted for movies.
 	"""
 	episodeId: ID
+	"""
+	Series movie to update. Required when the file is linked to multiple series movies.
+	"""
+	seriesMovieLinkId: ID
 }
 
 """
@@ -27760,11 +27764,11 @@ type MutationRoot {
 		input: UpdateTitleTagsInput!
 	): [TitlePayload!]!
 	"""
-	Set the primary media file for a movie title.
+	Set the primary media file for a movie title or series movie.
 	"""
 	setPrimaryMovieFile(
 		"""
-		Movie title identity and media-file identity to make primary.
+		Title, file and optional series movie link.
 		"""
 		input: SetPrimaryMovieFileInput!
 	): TitlePayload!
@@ -27782,7 +27786,7 @@ type MutationRoot {
 	"""
 	clearManualPrimary(
 		"""
-		Title, chosen file and optional episode.
+		Title, chosen file and optional episode or series movie link.
 		"""
 		input: ClearManualPrimaryInput!
 	): TitlePayload!
@@ -44370,17 +44374,21 @@ input SetPrimaryEpisodeFileInput {
 }
 
 """
-Primary-file assignment for a movie title.
+Primary-file assignment for a movie title or series movie.
 """
 input SetPrimaryMovieFileInput {
 	"""
-	Movie title identity.
+	Title owning the file.
 	"""
 	titleId: ID!
 	"""
 	Media-file identity to make primary.
 	"""
 	fileId: ID!
+	"""
+	Series movie to update. Required when the file is linked to multiple series movies.
+	"""
+	seriesMovieLinkId: ID
 }
 
 """
@@ -48235,7 +48243,12 @@ type TitleMediaFilePayload {
 	"""
 	Whether the operator chose this primary file for the displayed movie or episode.
 	"""
-	manualPrimary: Boolean!
+	manualPrimary(
+		"""
+		Limit the manual choice to this series movie.
+		"""
+		seriesMovieLinkId: ID
+	): Boolean!
 	"""
 	Whether the file is an encode produced from another file. An encode is
 	ranked on the upgrade ladder by its source.

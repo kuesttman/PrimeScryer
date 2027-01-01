@@ -916,6 +916,8 @@ const hu: LocaleDictionary = {
     "Egy függő átnevezés olyan címcímkére hivatkozik, amely már nem létezik.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Elsődleges filmfájl csak filmcímeknél, sorozathoz tartozó filmfájloknál vagy epizódfájloknál állítható be.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Ez a fájl a sorozat több filmjéhez is tartozik. Válaszd ki a frissítendő filmet.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Pontosan egyet adjon meg: címazonosítót vagy lekérdezést.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

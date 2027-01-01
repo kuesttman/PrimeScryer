@@ -930,6 +930,8 @@ const el: LocaleDictionary = {
     "Μια εκκρεμής μετονομασία αναφέρεται σε ετικέτα τίτλου που δεν υπάρχει πλέον.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Το κύριο αρχείο ταινίας μπορεί να οριστεί μόνο για τίτλους ταινιών, αρχεία ταινιών σειράς ή αρχεία επεισοδίων.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Αυτό το αρχείο συνδέεται με πολλές ταινίες της σειράς. Επιλέξτε την ταινία που θέλετε να ενημερώσετε.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Δώστε ακριβώς ένα από τα δύο: αναγνωριστικό τίτλου ή ερώτημα.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

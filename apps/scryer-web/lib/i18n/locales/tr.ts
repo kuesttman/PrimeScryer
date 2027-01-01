@@ -892,6 +892,8 @@ const tr: LocaleDictionary = {
     "Bekleyen bir yeniden adlandırma artık var olmayan bir yapım etiketine başvuruyor.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Ana film dosyası yalnızca film yapımları, dizi filmi dosyaları veya bölüm dosyaları için ayarlanabilir.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Bu dosya dizinin birden fazla filmiyle bağlantılı. Güncellemek istediğiniz filmi seçin.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Yapım kimliği veya sorgudan tam olarak birini verin.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

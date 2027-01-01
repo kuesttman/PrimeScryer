@@ -901,6 +901,8 @@ const sr: LocaleDictionary = {
     "Преименовање на чекању упућује на ознаку наслова која више не постоји.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Главна датотека филма може се поставити само за филмове, датотеке филмова серије или датотеке епизода.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Ова датотека је повезана са више филмова серије. Изаберите филм који желите да ажурирате.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Наведите тачно једно: ID наслова или упит.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

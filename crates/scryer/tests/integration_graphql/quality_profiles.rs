@@ -612,6 +612,109 @@ async fn manual_primary_is_durable_scoped_and_idempotent() {
 }
 
 #[tokio::test]
+async fn series_movie_primary_selects_and_clears_only_the_displayed_link() {
+    let operation = async {
+        let ctx = TestContext::new().await;
+        let fixture = ProfilesFixture::new(&ctx).await;
+        let title = create_catalog_title(
+            &ctx,
+            "Violet Comets",
+            MediaFacet::Anime,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        let other = create_catalog_title(
+            &ctx,
+            "Silver Tides",
+            MediaFacet::Anime,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        let a =
+            create_test_series_movie_link(&ctx, &title, "First Orbit", "8011111", None, None).await;
+        let b =
+            create_test_series_movie_link(&ctx, &title, "Next Orbit", "8011112", None, None).await;
+        let foreign =
+            create_test_series_movie_link(&ctx, &other, "New Tide", "8011113", None, None).await;
+        let (first, second) = if a.id < b.id {
+            (a.id, b.id)
+        } else {
+            (b.id, a.id)
+        };
+        let file = seed_file(&ctx, &title, "both.mkv", "").await;
+        let set = "mutation($input: SetPrimaryMovieFileInput!) { setPrimaryMovieFile(input:$input) { id } }";
+        let clear = "mutation($input: ClearManualPrimaryInput!) { clearManualPrimary(input:$input) { id } }";
+        let implicit = json!({"input":{"titleId":title.id,"fileId":file}});
+        let explicit =
+            |id: &str| json!({"input":{"titleId":title.id,"fileId":file,"seriesMovieLinkId":id}});
+        let read = r#"query($title: ID!, $first: ID!, $second: ID!) {
+            title(id:$title) { mediaFiles {
+                first: manualPrimary(seriesMovieLinkId:$first)
+                second: manualPrimary(seriesMovieLinkId:$second)
+            } }
+        }"#;
+        let variables = json!({"title":title.id,"first":first,"second":second});
+        ctx.media_files
+            .link_file_to_series_movie(&file, &first)
+            .await
+            .unwrap();
+        for mutation in [set, clear] {
+            let invalid = fixture.run(mutation, explicit(&second)).await;
+            assert_refusal(&invalid, "NOT_FOUND", "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND");
+            assert_no_errors(&fixture.run(mutation, implicit.clone()).await);
+        }
+        ctx.media_files
+            .link_file_to_series_movie(&file, &second)
+            .await
+            .unwrap();
+        assert_no_errors(&fixture.run(set, explicit(&second)).await);
+        let body = fixture.run(read, variables.clone()).await;
+        assert_no_errors(&body);
+        assert_eq!(
+            body["data"]["title"]["mediaFiles"][0],
+            json!({"first":false,"second":true})
+        );
+        assert_no_errors(&fixture.run(set, explicit(&first)).await);
+        for mutation in [set, clear] {
+            let ambiguous = fixture.run(mutation, implicit.clone()).await;
+            assert_refusal(
+                &ambiguous,
+                VALIDATION,
+                "CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED",
+            );
+        }
+        assert_no_errors(&fixture.run(clear, explicit(&second)).await);
+        let body = fixture.run(read, variables).await;
+        assert_no_errors(&body);
+        assert_eq!(
+            body["data"]["title"]["mediaFiles"][0],
+            json!({"first":true,"second":false})
+        );
+
+        // Even an existing mapping cannot authorize a link owned by another series.
+        sqlx::query(
+            "INSERT INTO file_series_movie_link_map (file_id,series_movie_link_id) VALUES (?,?)",
+        )
+        .bind(&file)
+        .bind(&foreign.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+        for mutation in [set, clear] {
+            let invalid = fixture.run(mutation, explicit(&foreign.id)).await;
+            assert_refusal(&invalid, "NOT_FOUND", "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND");
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(120), operation)
+        .await
+        .expect("series movie selection completes");
+}
+
+#[tokio::test]
 async fn episode_primary_changes_only_the_requested_link_and_expires_on_removal() {
     let operation = async {
         let ctx = TestContext::new().await;

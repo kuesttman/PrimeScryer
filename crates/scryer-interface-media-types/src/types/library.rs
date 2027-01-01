@@ -1636,15 +1636,19 @@ pub struct ClearManualPrimaryInput {
     pub file_id: ID,
     /// Required for an episode link, omitted for movies.
     pub episode_id: Option<ID>,
+    /// Series movie to update. Required when the file is linked to multiple series movies.
+    pub series_movie_link_id: Option<ID>,
 }
 
 #[derive(InputObject)]
-/// Primary-file assignment for a movie title.
+/// Primary-file assignment for a movie title or series movie.
 pub struct SetPrimaryMovieFileInput {
-    /// Movie title identity.
+    /// Title owning the file.
     pub title_id: ID,
     /// Media-file identity to make primary.
     pub file_id: ID,
+    /// Series movie to update. Required when the file is linked to multiple series movies.
+    pub series_movie_link_id: Option<ID>,
 }
 
 #[derive(InputObject)]
