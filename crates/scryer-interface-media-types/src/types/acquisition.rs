@@ -331,8 +331,9 @@ pub struct QualityProfileDecisionPayload {
 /// Every field is neutral when no preferences are configured.
 pub struct AudioLanguageRankPayload {
     /// Position of the first preferred language present; 0 is best, and the
-    /// length of the preferred list means none is present. A probable language
-    /// counts; the scoring log then has an `audio_language_probable` entry.
+    /// length of the preferred list means none is present. A language that is
+    /// only probable is not counted here; the scoring log then has an
+    /// `audio_language_probable` entry.
     pub preferred_rank: i32,
     /// Length of the preferred list; 0 when no preferred language is configured.
     pub preferred_count: i32,

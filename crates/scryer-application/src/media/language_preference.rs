@@ -94,6 +94,10 @@ impl AudioLanguageMatch {
     /// A probable language never beats a held file by itself. The file it
     /// brings may turn out not to carry the language, and then the next release
     /// with the same unnamed marker would beat that file again, without end.
+    ///
+    /// The reverse does not tie: a file held on a probable language still
+    /// beats a release without it until the file is measured. A tie both ways
+    /// would let three releases replace one another in a circle.
     pub(crate) fn preferred_over(self, held: Self) -> Ordering {
         let named = Self {
             preferred_probable: None,
@@ -384,6 +388,10 @@ mod tests {
         assert_eq!(unnamed.optional_over(held(&["por"])), Ordering::Less);
         assert_eq!(unnamed.preferred_over(unnamed), Ordering::Equal);
         assert_eq!(held(&["por"]).preferred_over(unnamed), Ordering::Greater);
+        // A file held on a probable language keeps its place until measured.
+        assert_eq!(held(&["jpn"]).preferred_over(unnamed), Ordering::Less);
+        assert_eq!(held(&["eng"]).preferred_over(unnamed), Ordering::Less);
+        assert_eq!(held(&["jpn"]).optional_over(unnamed), Ordering::Less);
     }
 
     #[test]

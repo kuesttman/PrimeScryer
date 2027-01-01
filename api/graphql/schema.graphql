@@ -1553,8 +1553,9 @@ Every field is neutral when no preferences are configured.
 type AudioLanguageRankPayload {
 	"""
 	Position of the first preferred language present; 0 is best, and the
-	length of the preferred list means none is present. A probable language
-	counts; the scoring log then has an `audio_language_probable` entry.
+	length of the preferred list means none is present. A language that is
+	only probable is not counted here; the scoring log then has an
+	`audio_language_probable` entry.
 	"""
 	preferredRank: Int!
 	"""
