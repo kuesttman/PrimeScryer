@@ -8633,6 +8633,25 @@ const zh_CN: LocaleDictionary = {
   "scoring.refreshSelected": "刷新分数",
   "scoring.refreshFailed": "无法刷新分数。请检查您的选择项目与权限。",
   "mediaFile.primary": "主要",
+  "settings.automaticPrimary": "自动选择主要文件",
+  "settings.automaticPrimaryHelp":
+    "在所有媒体库中，文件发生变化或分析完成后，选择评分最高的文件。保留手动选择。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "重新评估主要文件",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "为整个媒体库选择最佳文件。保留手动选择和磁盘上的文件。",
+  "settings.primaryChanges": "本页建议更改数 · {{count}}",
+  "settings.primaryMore": "下一页还有待检查的项目。",
+  "jobs.primaryChanged": "已应用的更改数 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新期间主要文件已更改。请重试。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE": "暂时无法选择主要文件。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE": "主要文件已更改，无法撤销。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "之前的文件已不可用，无法撤销。",
+  "history.automaticPrimary": "已自动更改主要文件",
+  "history.undoAutomaticPrimary":
+    "要手动选择之前的这个文件吗？它将替代当前选择。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED": "已关闭主要文件自动选择。",
   "mediaFile.manualPrimary": "主要（手动）",
   "mediaFile.clearManualPrimary": "恢复自动选择",
   "mediaFile.additional": "附加",

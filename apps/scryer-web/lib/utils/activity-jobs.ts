@@ -20,6 +20,7 @@ import {
   normalizeJobReasonFacts,
   normalizeJobRunStatus,
   normalizeTriggerSource,
+  primaryChangedCount,
 } from "./job-runs.ts";
 
 /** The run controls the section offers. */
@@ -614,6 +615,10 @@ function graphQlErrorFacts(
 
 /** How a run ended, by the reason code it recorded. */
 export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
+  JOB_AUTOMATIC_PRIMARY_DISABLED: "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED",
+  JOB_PRIMARY_SELECTION_CHANGED: "error.reason.JOB_PRIMARY_SELECTION_CHANGED",
+  JOB_PRIMARY_SELECTION_UNAVAILABLE:
+    "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE",
   JOB_RUN_CANCELLED: "activity.jobs.outcome.cancelled",
   JOB_RUN_ABANDONED: "activity.jobs.outcome.abandoned",
   LIBRARY_SCAN_ROOT_SKIPPED: "error.reason.LIBRARY_SCAN_ROOT_SKIPPED",
@@ -824,10 +829,13 @@ export function jobRunOutcomeKey(reason: string | null): string | null {
  * with its reason, or null when this client does not know the reason.
  */
 export function jobRunOutcomeText(
-  run: Pick<JobRun, "outcomeReason" | "outcomeFacts">,
+  run: Pick<JobRun, "outcomeReason" | "outcomeFacts"> &
+    Partial<Pick<JobRun, "jobKey" | "summaryJson">>,
   t: Translate,
   formatTime: (value: string) => string = (value) => value,
 ): string | null {
+  const count = primaryChangedCount(run);
+  if (count !== null) return t("jobs.primaryChanged", { count });
   const reason = run.outcomeReason ?? null;
   const key = jobRunOutcomeKey(reason);
   if (key === null || reason === null) return null;

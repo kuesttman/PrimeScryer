@@ -6553,6 +6553,28 @@ const cs: LocaleDictionary = {
   "scoring.refreshFailed":
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
+  "settings.automaticPrimary": "Automaticky vybrat primární soubor",
+  "settings.automaticPrimaryHelp":
+    "Po změně souborů nebo dokončení analýzy vybrat ve všech knihovnách soubor s nejvyšším skóre. Ruční výběr zůstane zachován.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Přehodnotit primární soubory",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Vybrat nejlepší soubory v celé této knihovně. Ruční výběr i soubory na disku zůstanou zachovány.",
+  "settings.primaryChanges": "Navrhované změny na této stránce · {{count}}",
+  "settings.primaryMore": "Na další stránce zbývají položky ke kontrole.",
+  "jobs.primaryChanged": "Provedené změny · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primární soubor se během aktualizace změnil. Zkuste to znovu.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Výběr primárního souboru není dostupný.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Změnu nelze vrátit, protože se primární soubor změnil.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Změnu nelze vrátit, protože předchozí soubor už není dostupný.",
+  "history.automaticPrimary": "Primární soubor byl změněn automaticky",
+  "history.undoAutomaticPrimary":
+    "Nastavit tento předchozí soubor jako ruční volbu? Nahradí aktuální výběr.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatický výběr primárního souboru je vypnutý.",
   "mediaFile.manualPrimary": "Primární (ručně)",
   "mediaFile.clearManualPrimary": "Zpět na automatický výběr",
   "mediaFile.additional": "Doplňkové",

@@ -9689,6 +9689,28 @@ const ja: LocaleDictionary = {
   "scoring.refreshFailed":
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
+  "settings.automaticPrimary": "プライマリファイルを自動選択",
+  "settings.automaticPrimaryHelp":
+    "すべてのライブラリで、ファイルの変更時または分析の完了時に最高スコアのファイルを選びます。手動での選択は維持されます。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "プライマリファイルを再評価",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "このライブラリ全体で最適なファイルを選びます。手動での選択とディスク上のファイルは維持されます。",
+  "settings.primaryChanges": "このページの変更候補数 · {{count}}",
+  "settings.primaryMore": "次のページにも確認する項目があります。",
+  "jobs.primaryChanged": "適用した変更数 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新中にプライマリファイルが変わりました。もう一度お試しください。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "プライマリファイルの選択は利用できません。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "プライマリファイルが変わったため、元に戻せません。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "以前のファイルが利用できなくなったため、元に戻せません。",
+  "history.automaticPrimary": "プライマリファイルを自動変更",
+  "history.undoAutomaticPrimary":
+    "この以前のファイルを手動で選択しますか？現在の選択が置き換わります。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "プライマリファイルの自動選択はオフです。",
   "mediaFile.manualPrimary": "プライマリ（手動）",
   "mediaFile.clearManualPrimary": "自動選択に戻す",
   "mediaFile.additional": "追加",

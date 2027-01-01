@@ -1737,6 +1737,7 @@ export const updateIndexerRoutingMutation = `mutation UpdateIndexerRouting($inpu
 
 export const updateMediaSettingsMutation = `mutation UpdateMediaSettings($input: UpdateMediaSettingsInput!) {
   updateMediaSettings(input: $input) {${mediaSettingsFieldSelection}
+    automaticPrimary
   }
 }`;
 
@@ -2152,6 +2153,13 @@ export const applyTitleFolderChangeMutation = `mutation ApplyTitleFolderChange($
   }
 }`;
 
+export const selectLibraryPrimaryFilesMutation = `mutation SelectLibraryPrimaryFiles($libraryId: ID!) {
+  selectLibraryPrimaryFiles(libraryId: $libraryId) {
+    id jobKey displayName category section status triggerSource
+    startedAt completedAt summaryJson summaryText errorText progressJson
+  }
+}`;
+
 export const setPrimaryMovieFileMutation = `mutation SetPrimaryMovieFile($input: SetPrimaryMovieFileInput!) {
   setPrimaryMovieFile(input: $input) {
     id
@@ -2168,7 +2176,13 @@ export const clearManualPrimaryMutation = `mutation ClearManualPrimary($input: C
 
 export function buildPrimaryFileMutation(
   titleId: string,
-  { action, fileId, episodeId, seriesMovieLinkId }: PrimaryFileChange,
+  {
+    action,
+    fileId,
+    episodeId,
+    seriesMovieLinkId,
+    expectedPrimaryFileId,
+  }: PrimaryFileChange,
 ) {
   // A movie row may also display files linked to an episode.
   const forEpisode = seriesMovieLinkId === undefined && episodeId !== undefined;
@@ -2184,6 +2198,12 @@ export function buildPrimaryFileMutation(
       : episodeId !== undefined
         ? { titleId, fileId, episodeId }
         : { titleId, fileId };
+  if (action === "set" && expectedPrimaryFileId !== undefined) {
+    return {
+      mutation,
+      variables: { input: { ...input, expectedPrimaryFileId } },
+    };
+  }
   return { mutation, variables: { input } };
 }
 

@@ -9697,6 +9697,31 @@ const nl: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kan scores niet vernieuwen. Controleer je selectie en rechten.",
   "mediaFile.primary": "Primair",
+  "settings.automaticPrimary": "Automatisch het primaire bestand kiezen",
+  "settings.automaticPrimaryHelp":
+    "Kies in alle bibliotheken het bestand met de hoogste score als bestanden veranderen of de analyse is voltooid. Handmatige keuzes blijven behouden.",
+  "jobs.builtin.LibraryPrimaryFiles.name":
+    "Primaire bestanden opnieuw beoordelen",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Kies de beste bestanden in deze hele bibliotheek. Handmatige keuzes en bestanden op schijf blijven behouden.",
+  "settings.primaryChanges":
+    "Voorgestelde wijzigingen op deze pagina · {{count}}",
+  "settings.primaryMore":
+    "Op de volgende pagina zijn er meer items om te controleren.",
+  "jobs.primaryChanged": "Toegepaste wijzigingen · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Het primaire bestand is tijdens het bijwerken gewijzigd. Probeer het opnieuw.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "De selectie van het primaire bestand is niet beschikbaar.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Ongedaan maken kan niet omdat het primaire bestand is gewijzigd.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Ongedaan maken kan niet omdat het vorige bestand niet meer beschikbaar is.",
+  "history.automaticPrimary": "Primair bestand automatisch gewijzigd",
+  "history.undoAutomaticPrimary":
+    "Dit eerdere bestand handmatig kiezen? Het vervangt de huidige selectie.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatische selectie van het primaire bestand staat uit.",
   "mediaFile.manualPrimary": "Primair (handmatig)",
   "mediaFile.clearManualPrimary": "Terug naar automatische selectie",
   "mediaFile.additional": "Extra",

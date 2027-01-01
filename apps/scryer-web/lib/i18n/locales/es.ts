@@ -9824,6 +9824,29 @@ const es: LocaleDictionary = {
   "scoring.refreshFailed":
     "No se pudieron actualizar las puntuaciones. Revisa tu selección y tus permisos.",
   "mediaFile.primary": "Principal",
+  "settings.automaticPrimary": "Elegir el archivo principal automáticamente",
+  "settings.automaticPrimaryHelp":
+    "En todas las bibliotecas, elige el archivo con mayor puntuación cuando cambien los archivos o termine el análisis. Se conservan las elecciones manuales.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Revisar archivos principales",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Elige los mejores archivos de toda esta biblioteca. Se conservan las elecciones manuales y los archivos en disco.",
+  "settings.primaryChanges": "Cambios propuestos en esta página · {{count}}",
+  "settings.primaryMore":
+    "Quedan elementos por revisar en la página siguiente.",
+  "jobs.primaryChanged": "Cambios aplicados · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "El archivo principal cambió durante la actualización. Inténtalo de nuevo.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "La selección del archivo principal no está disponible.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "No se puede deshacer porque el archivo principal ha cambiado.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "No se puede deshacer porque el archivo anterior ya no está disponible.",
+  "history.automaticPrimary": "Archivo principal cambiado automáticamente",
+  "history.undoAutomaticPrimary":
+    "¿Elegir manualmente este archivo anterior? Sustituirá a la selección actual.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "La selección automática del archivo principal está desactivada.",
   "mediaFile.manualPrimary": "Principal (manual)",
   "mediaFile.clearManualPrimary": "Volver a la selección automática",
   "mediaFile.additional": "Adicional",

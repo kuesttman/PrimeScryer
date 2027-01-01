@@ -9793,6 +9793,29 @@ const it: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
+  "settings.automaticPrimary": "Scegli automaticamente il file principale",
+  "settings.automaticPrimaryHelp":
+    "In tutte le librerie, scegli il file con il punteggio più alto quando cambiano i file o termina l’analisi. Le scelte manuali vengono mantenute.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Riesamina i file principali",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Scegli i file migliori in tutta la libreria. Le scelte manuali e i file sul disco vengono mantenuti.",
+  "settings.primaryChanges": "Modifiche proposte in questa pagina · {{count}}",
+  "settings.primaryMore":
+    "Ci sono altri elementi da controllare nella pagina successiva.",
+  "jobs.primaryChanged": "Modifiche applicate · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Il file principale è cambiato durante l'aggiornamento. Riprova.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "La selezione del file principale non è disponibile.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Impossibile annullare perché il file principale è cambiato.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Impossibile annullare perché il file precedente non è più disponibile.",
+  "history.automaticPrimary": "File principale cambiato automaticamente",
+  "history.undoAutomaticPrimary":
+    "Scegliere manualmente questo file precedente? Sostituirà la selezione attuale.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "La selezione automatica del file principale è disattivata.",
   "mediaFile.manualPrimary": "Principale (manuale)",
   "mediaFile.clearManualPrimary": "Torna alla selezione automatica",
   "mediaFile.additional": "Aggiuntivo",

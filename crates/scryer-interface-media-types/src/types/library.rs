@@ -1625,6 +1625,8 @@ pub struct SetPrimaryEpisodeFileInput {
     pub episode_id: ID,
     /// Linked media file to make primary.
     pub file_id: ID,
+    /// For undo, require this file to still be primary in the same scope.
+    pub expected_primary_file_id: Option<ID>,
 }
 
 #[derive(InputObject)]
@@ -1649,6 +1651,8 @@ pub struct SetPrimaryMovieFileInput {
     pub file_id: ID,
     /// Series movie to update. Required when the file is linked to multiple series movies.
     pub series_movie_link_id: Option<ID>,
+    /// For undo, require this file to still be primary in the same scope.
+    pub expected_primary_file_id: Option<ID>,
 }
 
 #[derive(InputObject)]

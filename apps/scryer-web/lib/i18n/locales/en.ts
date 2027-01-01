@@ -9551,6 +9551,28 @@ const en: LocaleDictionary = {
   "scoring.refreshFailed":
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
+  "settings.automaticPrimary": "Choose the primary file automatically",
+  "settings.automaticPrimaryHelp":
+    "In all libraries, select the highest-scoring file when files change or analysis finishes. Manual choices stay in place.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Review primary files",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Select the best files across this library. Manual choices stay in place and files stay on disk.",
+  "settings.primaryChanges": "Proposed changes on this page · {{count}}",
+  "settings.primaryMore": "There is more to check on the next page.",
+  "jobs.primaryChanged": "Changes applied · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "The primary file changed during the update. Try again.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Primary file selection is unavailable.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Cannot undo because the primary file has changed.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Cannot undo because the previous file is no longer available.",
+  "history.automaticPrimary": "Primary file changed automatically",
+  "history.undoAutomaticPrimary":
+    "Set this previous file as the manual choice? It will replace the current selection.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatic primary file selection is off.",
   "mediaFile.manualPrimary": "Primary (manual)",
   "mediaFile.clearManualPrimary": "Back to automatic",
   "mediaFile.additional": "Additional",

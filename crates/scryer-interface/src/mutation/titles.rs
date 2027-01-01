@@ -755,11 +755,18 @@ impl TitleMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let title = app
-            .set_primary_movie_file(
+            .change_primary_file(
                 &actor,
                 input.title_id.as_str(),
                 input.file_id.as_str(),
+                None,
                 input.series_movie_link_id.as_ref().map(|id| id.as_str()),
+                scryer_application::primary_files::PrimaryAction::Set {
+                    expected: input
+                        .expected_primary_file_id
+                        .as_ref()
+                        .map(|id| id.as_str()),
+                },
             )
             .await
             .map_err(to_gql_error)?;
@@ -776,11 +783,18 @@ impl TitleMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let title = app
-            .set_primary_episode_file(
+            .change_primary_file(
                 &actor,
                 input.title_id.as_str(),
-                input.episode_id.as_str(),
                 input.file_id.as_str(),
+                Some(input.episode_id.as_str()),
+                None,
+                scryer_application::primary_files::PrimaryAction::Set {
+                    expected: input
+                        .expected_primary_file_id
+                        .as_ref()
+                        .map(|id| id.as_str()),
+                },
             )
             .await
             .map_err(to_gql_error)?;

@@ -9564,6 +9564,29 @@ const tr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
+  "settings.automaticPrimary": "Birincil dosyayı otomatik seç",
+  "settings.automaticPrimaryHelp":
+    "Tüm kitaplıklarda dosyalar değiştiğinde veya analiz tamamlandığında en yüksek puanlı dosyayı seç. Elle yapılan seçimler korunur.",
+  "jobs.builtin.LibraryPrimaryFiles.name":
+    "Birincil dosyaları yeniden değerlendir",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Bu kitaplığın tamamında en iyi dosyaları seç. Elle yapılan seçimler ve diskteki dosyalar korunur.",
+  "settings.primaryChanges": "Bu sayfada önerilen değişiklikler · {{count}}",
+  "settings.primaryMore": "Sonraki sayfada kontrol edilecek başka öğeler var.",
+  "jobs.primaryChanged": "Uygulanan değişiklikler · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Güncelleme sırasında birincil dosya değişti. Tekrar deneyin.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Birincil dosya seçimi kullanılamıyor.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Birincil dosya değiştiği için işlem geri alınamıyor.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Önceki dosya artık kullanılamadığı için işlem geri alınamıyor.",
+  "history.automaticPrimary": "Birincil dosya otomatik değiştirildi",
+  "history.undoAutomaticPrimary":
+    "Bu önceki dosya elle seçilsin mi? Geçerli seçimin yerini alacak.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Otomatik birincil dosya seçimi kapalı.",
   "mediaFile.manualPrimary": "Birincil (elle seçildi)",
   "mediaFile.clearManualPrimary": "Otomatik seçime dön",
   "mediaFile.additional": "Ek",

@@ -3772,6 +3772,30 @@ const ru: LocaleDictionary = {
   "mediaFile.pendingScan": "Ожидает сканирования",
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
+  "settings.automaticPrimary": "Автоматически выбирать основной файл",
+  "settings.automaticPrimaryHelp":
+    "Во всех библиотеках при изменении файлов или завершении анализа выбирать файл с наивысшей оценкой. Ручной выбор сохраняется.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Пересмотреть основные файлы",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Выбрать лучшие файлы во всей библиотеке. Ручной выбор и файлы на диске сохраняются.",
+  "settings.primaryChanges":
+    "Предлагаемые изменения на этой странице · {{count}}",
+  "settings.primaryMore":
+    "На следующей странице есть ещё элементы для проверки.",
+  "jobs.primaryChanged": "Применённые изменения · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Основной файл сменился во время обновления. Повторите попытку.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Выбор основного файла недоступен.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Нельзя отменить изменение, поскольку основной файл сменился.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Нельзя отменить изменение, поскольку предыдущий файл больше недоступен.",
+  "history.automaticPrimary": "Основной файл изменён автоматически",
+  "history.undoAutomaticPrimary":
+    "Выбрать этот прежний файл вручную? Он заменит текущий выбор.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Автоматический выбор основного файла отключён.",
   "mediaFile.manualPrimary": "Основной (вручную)",
   "mediaFile.clearManualPrimary": "Вернуть автоматический выбор",
   "mediaFile.additional": "Дополнительный",

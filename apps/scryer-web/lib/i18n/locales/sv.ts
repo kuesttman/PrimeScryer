@@ -9742,6 +9742,29 @@ const sv: LocaleDictionary = {
   "scoring.refreshFailed":
     "Det gick inte att uppdatera poängen. Kontrollera ditt urval och dina behörigheter.",
   "mediaFile.primary": "Primär",
+  "settings.automaticPrimary": "Välj primärfil automatiskt",
+  "settings.automaticPrimaryHelp":
+    "Välj filen med högst poäng i alla bibliotek när filer ändras eller analysen är klar. Manuella val behålls.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Granska primärfiler",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Välj de bästa filerna i hela det här biblioteket. Manuella val och filer på disken behålls.",
+  "settings.primaryChanges":
+    "Föreslagna ändringar på den här sidan · {{count}}",
+  "settings.primaryMore": "Det finns mer att granska på nästa sida.",
+  "jobs.primaryChanged": "Genomförda ändringar · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primärfilen ändrades under uppdateringen. Försök igen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Det går inte att välja primärfil just nu.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Det går inte att ångra eftersom primärfilen har ändrats.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Det går inte att ångra eftersom den tidigare filen inte längre är tillgänglig.",
+  "history.automaticPrimary": "Primärfilen ändrades automatiskt",
+  "history.undoAutomaticPrimary":
+    "Välj den tidigare filen manuellt? Den ersätter det nuvarande valet.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatiskt val av primärfil är avstängt.",
   "mediaFile.manualPrimary": "Primär (manuellt vald)",
   "mediaFile.clearManualPrimary": "Återgå till automatiskt val",
   "mediaFile.additional": "Ytterligare",
