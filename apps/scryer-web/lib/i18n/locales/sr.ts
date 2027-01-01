@@ -11749,6 +11749,23 @@ const sr: LocaleDictionary = {
     "Изаберите правило на коме се делује. Правила делују само за себе, па деловање сада захтева једно правило.",
   "settings.lifecycleRunStarted": "Покретање је започето.",
   "settings.lifecycleRunNotStarted": "Ништа није покренуто: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Последња ручна процена",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Ради у позадини: можете напустити ову страницу и вратити се.",
+  "settings.lifecycleEvaluationResult":
+    "процењено {{evaluated}} · подудара се {{matched}} · отворено {{opened}} · затворено {{closed}} · задржано {{held}} · грешке {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Неуспела правила: {{failed}}. Њихови кандидати су задржани.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Правила животног циклуса су искључена за ову инстанцу.",
+  "settings.lifecycleRunReason.ruleDisabled": "Ово правило је искључено.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Радње животног циклуса су паузиране за ову инстанцу.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Ово правило се већ извршава. Покушајте поново када се заврши.",
+  "settings.lifecycleRunReason.evaluationRunning": "Ова процена је већ у току.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer се зауставио пре него што је процена завршена. Покрените је поново.",
   "settings.lifecycleEvaluationRunsTitle": "Покретања процене",
   "settings.lifecycleEvaluationRunsEmpty":
     "Још нема забележених покретања процене.",

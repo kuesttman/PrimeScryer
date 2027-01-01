@@ -11782,6 +11782,24 @@ const da: LocaleDictionary = {
     "Vælg den regel, der skal handles på. Regler handler kun for sig selv, så at handle nu kræver én regel.",
   "settings.lifecycleRunStarted": "Kørsel startet.",
   "settings.lifecycleRunNotStarted": "Intet blev startet: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Seneste manuelle evaluering",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Den kører i baggrunden: du kan forlade siden og komme tilbage.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} evalueret · {{matched}} matchet · {{opened}} åbnet · {{closed}} lukket · {{held}} tilbageholdt · {{errors}} fejl",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regler, der mislykkedes: {{failed}}. Deres kandidater blev tilbageholdt.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Livscyklusregler er slået fra for denne instans.",
+  "settings.lifecycleRunReason.ruleDisabled": "Denne regel er deaktiveret.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Livscyklushandlinger er sat på pause for denne instans.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Denne regel kører allerede. Prøv igen, når den er færdig.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Denne evaluering kører allerede.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stoppede, før evalueringen var færdig. Kør den igen.",
   "settings.lifecycleEvaluationRunsTitle": "Evalueringskørsler",
   "settings.lifecycleEvaluationRunsEmpty":
     "Der er endnu ikke registreret nogen evalueringskørsler.",

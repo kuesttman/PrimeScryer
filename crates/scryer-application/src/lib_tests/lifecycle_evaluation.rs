@@ -18,7 +18,9 @@ use crate::lifecycle_rules::{
     ACTION_SEQUENCE_KIND, LifecycleCandidateFilter, LifecycleGates, LifecycleGatesUpdate,
     LifecycleRuleDraft, LifecycleSourceDraft, candidate_reason,
 };
-use crate::ports::{LifecycleActionStepCandidateKey, LifecycleCandidateQuery};
+use crate::ports::{
+    LifecycleActionStepCandidateKey, LifecycleCandidateQuery, LifecycleCandidateWrite,
+};
 use scryer_domain::{
     Id, LifecycleActionJobReceipt, LifecycleActionJobReceiptState, LifecycleActionRun,
     LifecycleActionStepAttempt, LifecycleActionStepKey, LifecycleActionStepRun,
@@ -28,7 +30,7 @@ use scryer_domain::{
 };
 
 /// Matches every monitored title.
-const MONITORED_SOURCE: &str = "package whatever\n\
+pub(super) const MONITORED_SOURCE: &str = "package whatever\n\
      import rego.v1\n\n\
      match if {\n\
      \tinput.facts.monitored\n\
@@ -47,7 +49,7 @@ const NEVER_SOURCE: &str = "package whatever\n\
 /// `input.facts`: this is the manual, opted-out path, so the hold here is the
 /// rule's own `unknown` rather than the engine's, and the reason code is one
 /// the author chose. The candidate must be held either way.
-const UNKNOWN_SOURCE: &str = "package whatever\n\
+pub(super) const UNKNOWN_SOURCE: &str = "package whatever\n\
      import rego.v1\n\n\
      match := true\n\n\
      unknown if {\n\
@@ -63,6 +65,12 @@ const UNKNOWN_SOURCE: &str = "package whatever\n\
 /// (rule, title) invariant, so a service bug cannot hide behind a permissive
 /// double.
 pub(super) type LifecycleActionJobReceipts = Arc<Mutex<Vec<LifecycleActionJobReceipt>>>;
+
+/// Where a test holds a pass in the middle of a page.
+struct CandidateBatchGate {
+    reached: tokio::sync::oneshot::Sender<()>,
+    release: tokio::sync::oneshot::Receiver<()>,
+}
 
 #[derive(Default)]
 pub(super) struct InMemoryLifecycleEvaluationRepo {
@@ -86,6 +94,14 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     /// When set to a subject id, creating a candidate for that subject
     /// fails, as a lost database write would.
     pub(super) fail_create_for_subject: std::sync::Mutex<Option<String>>,
+    /// When set, every batch of candidate writes fails and writes nothing.
+    pub(super) fail_candidate_write_batches: AtomicBool,
+    /// Holds the next batch of candidate writes, before it writes anything.
+    next_batch_gate: Mutex<Option<CandidateBatchGate>>,
+    /// How many batches of candidate writes landed.
+    pub(super) candidate_write_batches: std::sync::atomic::AtomicUsize,
+    /// How many candidate writes were made on their own, outside a batch.
+    pub(super) single_candidate_writes: std::sync::atomic::AtomicUsize,
     /// When set, the next evaluation run fails to start, failing that
     /// rule's evaluation.
     pub(super) fail_next_run_start: AtomicBool,
@@ -120,6 +136,20 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
 }
 
 impl InMemoryLifecycleEvaluationRepo {
+    /// Hold the next batch of candidate writes: the receiver resolves when a
+    /// pass reaches it, and the sender lets it go on.
+    pub(super) async fn hold_next_candidate_batch(
+        &self,
+    ) -> (
+        tokio::sync::oneshot::Receiver<()>,
+        tokio::sync::oneshot::Sender<()>,
+    ) {
+        let (reached, entered) = tokio::sync::oneshot::channel();
+        let (resume, release) = tokio::sync::oneshot::channel();
+        *self.next_batch_gate.lock().await = Some(CandidateBatchGate { reached, release });
+        (entered, resume)
+    }
+
     pub(super) async fn all_candidates(&self) -> Vec<LifecycleCandidate> {
         self.candidates.lock().await.clone()
     }
@@ -429,7 +459,28 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
             .unwrap_or(0))
     }
 
+    async fn max_subject_match_generations(
+        &self,
+        rule_set_id: &str,
+        subject_kind: &str,
+        subject_ids: &[String],
+    ) -> AppResult<HashMap<String, i64>> {
+        let wanted: HashSet<&str> = subject_ids.iter().map(String::as_str).collect();
+        let mut generations = HashMap::new();
+        for candidate in self.candidates.lock().await.iter().filter(|candidate| {
+            candidate.rule_set_id == rule_set_id
+                && candidate.subject_kind == subject_kind
+                && wanted.contains(candidate.subject_id.as_str())
+        }) {
+            let known = generations.entry(candidate.subject_id.clone()).or_insert(0);
+            *known = candidate.match_generation.max(*known);
+        }
+        Ok(generations)
+    }
+
     async fn create_candidate(&self, candidate: &LifecycleCandidate) -> AppResult<()> {
+        self.single_candidate_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         if self.fail_create_for_subject.lock().unwrap().as_deref()
             == Some(candidate.subject_id.as_str())
         {
@@ -480,6 +531,8 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         reason_codes: &[String],
         updated_at: DateTime<Utc>,
     ) -> AppResult<()> {
+        self.single_candidate_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let mut rows = self.candidates.lock().await;
         let candidate = rows
             .iter_mut()
@@ -504,12 +557,89 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         Ok(())
     }
 
+    /// All or nothing, as the store's transaction: each write runs through
+    /// its single-row method, and a failure puts every row back.
+    async fn apply_candidate_writes(
+        &self,
+        writes: &[LifecycleCandidateWrite],
+        expected_states: &[LifecycleCandidateState],
+    ) -> AppResult<Vec<bool>> {
+        use std::sync::atomic::Ordering::SeqCst;
+        let gate = self.next_batch_gate.lock().await.take();
+        if let Some(gate) = gate {
+            gate.reached.send(()).expect("batch observer");
+            within_deadline("release a candidate batch", gate.release)
+                .await
+                .expect("batch release");
+        }
+        if self.fail_candidate_write_batches.load(SeqCst) {
+            return Err(AppError::Repository(
+                "injected candidate batch failure".into(),
+            ));
+        }
+        let before = self.candidates.lock().await.clone();
+        let single_writes = self.single_candidate_writes.load(SeqCst);
+        let mut landed = Vec::with_capacity(writes.len());
+        for write in writes {
+            let result = match write {
+                LifecycleCandidateWrite::Create(candidate) => {
+                    self.create_candidate(candidate).await.map(|()| true)
+                }
+                LifecycleCandidateWrite::Match(candidate_match) => self
+                    .record_candidate_match(
+                        &candidate_match.id,
+                        candidate_match.last_matched_at,
+                        &candidate_match.reason_codes,
+                        candidate_match.updated_at,
+                    )
+                    .await
+                    .map(|()| true),
+                LifecycleCandidateWrite::Hold {
+                    id,
+                    held_since,
+                    updated_at,
+                } => self
+                    .hold_candidate(id, *held_since, *updated_at)
+                    .await
+                    .map(|()| true),
+                LifecycleCandidateWrite::Transition {
+                    id,
+                    state,
+                    state_reason,
+                    updated_at,
+                } => {
+                    self.transition_candidate_state(
+                        id,
+                        *state,
+                        state_reason,
+                        expected_states,
+                        *updated_at,
+                    )
+                    .await
+                }
+            };
+            match result {
+                Ok(wrote) => landed.push(wrote),
+                Err(error) => {
+                    *self.candidates.lock().await = before;
+                    self.single_candidate_writes.store(single_writes, SeqCst);
+                    return Err(error);
+                }
+            }
+        }
+        self.single_candidate_writes.store(single_writes, SeqCst);
+        self.candidate_write_batches.fetch_add(1, SeqCst);
+        Ok(landed)
+    }
+
     async fn hold_candidate(
         &self,
         id: &str,
         held_since: DateTime<Utc>,
         updated_at: DateTime<Utc>,
     ) -> AppResult<()> {
+        self.single_candidate_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let mut rows = self.candidates.lock().await;
         let candidate = rows
             .iter_mut()
@@ -534,6 +664,8 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                 "a candidate transition must name the states it expects".to_string(),
             ));
         }
+        self.single_candidate_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let mut rows = self.candidates.lock().await;
         let candidate = rows
             .iter_mut()
@@ -1319,6 +1451,8 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         subject_id: &str,
         profile_slot: &str,
     ) -> AppResult<Option<LifecycleSequenceTerminalMembership>> {
+        self.single_subject_completion_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self
             .sequence_terminal_memberships
             .lock()
@@ -1685,6 +1819,32 @@ impl LifecycleEvaluationRunRepository for InMemoryLifecycleEvaluationRepo {
         Ok(())
     }
 
+    async fn close_interrupted_evaluation_runs(
+        &self,
+        finished_at: DateTime<Utc>,
+        error: &str,
+    ) -> AppResult<u64> {
+        let mut rows = self.runs.lock().await;
+        let mut newest: HashMap<String, usize> = HashMap::new();
+        for (index, run) in rows.iter().enumerate() {
+            let held = newest.entry(run.rule_set_id.clone()).or_insert(index);
+            if rows[*held].started_at < run.started_at {
+                *held = index;
+            }
+        }
+        let mut closed = 0;
+        for index in newest.into_values() {
+            let run = &mut rows[index];
+            if run.status == LifecycleEvaluationRunStatus::Running {
+                run.status = LifecycleEvaluationRunStatus::Failed;
+                run.finished_at = Some(finished_at);
+                run.error = Some(error.to_string());
+                closed += 1;
+            }
+        }
+        Ok(closed)
+    }
+
     async fn list_evaluation_runs(
         &self,
         rule_set_id: Option<&str>,
@@ -1736,14 +1896,14 @@ impl LifecycleEvaluationRunRepository for InMemoryLifecycleEvaluationRepo {
 
 // ── Fixture ─────────────────────────────────────────────────────────────────
 
-struct EvaluationFixture {
-    app: AppUseCase,
-    user: User,
-    rules: Arc<InMemoryLifecycleRuleRepo>,
-    evaluation: Arc<InMemoryLifecycleEvaluationRepo>,
+pub(super) struct EvaluationFixture {
+    pub(super) app: AppUseCase,
+    pub(super) user: User,
+    pub(super) rules: Arc<InMemoryLifecycleRuleRepo>,
+    pub(super) evaluation: Arc<InMemoryLifecycleEvaluationRepo>,
 }
 
-fn evaluation_app() -> EvaluationFixture {
+pub(super) fn evaluation_app() -> EvaluationFixture {
     let (app, user) = bootstrap();
     let rules = Arc::new(InMemoryLifecycleRuleRepo::default());
     let evaluation = Arc::new(InMemoryLifecycleEvaluationRepo::default());
@@ -1776,7 +1936,12 @@ fn draft(rego_source: &str, grace_days: i64) -> LifecycleRuleDraft {
     }
 }
 
-async fn seed_title(app: &AppUseCase, user: &User, name: &str, monitored: bool) -> Title {
+pub(super) async fn seed_title(
+    app: &AppUseCase,
+    user: &User,
+    name: &str,
+    monitored: bool,
+) -> Title {
     app.add_title(
         user,
         NewTitle {
@@ -1795,7 +1960,7 @@ async fn seed_title(app: &AppUseCase, user: &User, name: &str, monitored: bool) 
 impl EvaluationFixture {
     /// Create a rule and move it to dry run, which is always two deliberate
     /// steps.
-    async fn armed_rule(&self, rego_source: &str, grace_days: i64) -> String {
+    pub(super) async fn armed_rule(&self, rego_source: &str, grace_days: i64) -> String {
         let created = self
             .app
             .create_lifecycle_rule_set(&self.user, draft(rego_source, grace_days))
@@ -1813,7 +1978,7 @@ impl EvaluationFixture {
     }
 
     /// Evaluation alone, with candidate display left off.
-    async fn open_evaluation_gate(&self) {
+    pub(super) async fn open_evaluation_gate(&self) {
         super::lifecycle_rules::store_lifecycle_gates(
             &self.app,
             LifecycleGates {
@@ -1824,7 +1989,7 @@ impl EvaluationFixture {
         .await;
     }
 
-    async fn evaluate(&self) -> crate::lifecycle_rules::LifecycleEvaluationReport {
+    pub(super) async fn evaluate(&self) -> crate::lifecycle_rules::LifecycleEvaluationReport {
         self.app
             .run_lifecycle_rule_evaluation_job()
             .await
@@ -2843,7 +3008,7 @@ async fn a_rule_can_match_on_who_requested_a_title() {
 /// Replace the revision currently in force without bumping the revision number,
 /// so a test can change what a rule decides without also triggering the
 /// supersede path.
-async fn swap_source_in_place(
+pub(super) async fn swap_source_in_place(
     fixture: &EvaluationFixture,
     rule_set_id: &str,
     rego_source: &str,

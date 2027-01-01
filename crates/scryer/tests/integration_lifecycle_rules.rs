@@ -2784,8 +2784,58 @@ async fn set_rule_state(
 }
 
 const RUN_NOW_MUTATION: &str = r#"mutation($ruleSetId: ID) {
-    runLifecycleEvaluationNow(ruleSetId: $ruleSetId) { started message }
+    runLifecycleEvaluationNow(ruleSetId: $ruleSetId) {
+        started
+        message
+        reason
+        jobRun { id jobKey triggerRefId }
+    }
 }"#;
+
+const ACTIVE_JOB_RUNS_QUERY: &str = "{ activeJobRuns { id } }";
+
+const EVALUATION_JOB_RUNS_QUERY: &str = r#"{
+    recentJobRuns(filter: { jobKey: LIFECYCLE_RULE_EVALUATION, triggerSources: [MANUAL] }) {
+        id
+        status
+        outcomeReason
+        triggerRefId
+        summaryJson
+        progress { done total unit }
+    }
+}"#;
+
+/// Ask for an evaluation of one rule, wait until the background run it
+/// started has ended, and return that run.
+async fn evaluate_rule(ctx: &TestContext, rule_set_id: &str) -> Value {
+    let body = gql(ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
+    assert_no_errors(&body);
+    let answer = &body["data"]["runLifecycleEvaluationNow"];
+    assert_eq!(answer["started"], true, "{body}");
+    assert_eq!(answer["reason"], Value::Null);
+    assert_eq!(answer["jobRun"]["jobKey"], "LIFECYCLE_RULE_EVALUATION");
+    assert_eq!(answer["jobRun"]["triggerRefId"], rule_set_id);
+    let run_id = answer["jobRun"]["id"].as_str().expect("run id");
+    common::wait_until("the evaluation run to end", || async {
+        let active = gql(ctx, ACTIVE_JOB_RUNS_QUERY, json!({})).await;
+        assert_no_errors(&active);
+        !active["data"]["activeJobRuns"]
+            .as_array()
+            .expect("active runs")
+            .iter()
+            .any(|run| run["id"] == run_id)
+    })
+    .await;
+    let runs = gql(ctx, EVALUATION_JOB_RUNS_QUERY, json!({})).await;
+    assert_no_errors(&runs);
+    runs["data"]["recentJobRuns"]
+        .as_array()
+        .expect("evaluation runs")
+        .iter()
+        .find(|run| run["id"] == run_id)
+        .unwrap_or_else(|| panic!("the ended run is not in the history: {runs}"))
+        .clone()
+}
 
 const EXCLUSION_FIELDS: &str = r#"
     id
@@ -2909,6 +2959,14 @@ async fn lifecycle_evaluation_is_dark_until_both_the_rule_and_the_gate_are_armed
             .expect("message")
             .contains("gate is off")
     );
+    assert_eq!(
+        gated["data"]["runLifecycleEvaluationNow"]["reason"],
+        "LIFECYCLE_EVALUATION_GATE_DISABLED"
+    );
+    assert_eq!(
+        gated["data"]["runLifecycleEvaluationNow"]["jobRun"],
+        Value::Null
+    );
 
     // Lifecycle on, rule still disabled: still nothing.
     let gates = gql(
@@ -2923,6 +2981,10 @@ async fn lifecycle_evaluation_is_dark_until_both_the_rule_and_the_gate_are_armed
     assert_eq!(
         disabled["data"]["runLifecycleEvaluationNow"]["started"],
         false
+    );
+    assert_eq!(
+        disabled["data"]["runLifecycleEvaluationNow"]["reason"],
+        "LIFECYCLE_RULE_DISABLED"
     );
 
     let candidates = gql(&ctx, &candidates_query(), json!({})).await;
@@ -2948,12 +3010,16 @@ async fn a_dry_run_rule_records_a_candidate_shown_only_while_lifecycle_is_on() {
         .to_string();
     arm_rule_and_gate(&ctx, &rule_set_id).await;
 
-    let started = gql(&ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
-    assert_no_errors(&started);
+    let run = evaluate_rule(&ctx, &rule_set_id).await;
+    assert_eq!(run["status"], "COMPLETED", "{run}");
+    assert_eq!(run["outcomeReason"], Value::Null);
+    assert_eq!(run["triggerRefId"], rule_set_id.as_str());
     assert_eq!(
-        started["data"]["runLifecycleEvaluationNow"]["started"],
-        true
+        run["progress"],
+        json!({ "done": 2, "total": 2, "unit": "TITLES" })
     );
+    assert_eq!(run["summaryJson"]["titlesEvaluated"], 2, "{run}");
+    assert_eq!(run["summaryJson"]["candidatesCreated"], 1, "{run}");
 
     let shown = gql(
         &ctx,
@@ -2985,8 +3051,7 @@ async fn a_dry_run_rule_records_a_candidate_shown_only_while_lifecycle_is_on() {
     assert_eq!(candidate["libraryId"], movie_library_id());
 
     // Re-running is idempotent: the same candidate is reused, not duplicated.
-    let again = gql(&ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
-    assert_no_errors(&again);
+    evaluate_rule(&ctx, &rule_set_id).await;
     let after = gql(
         &ctx,
         &candidates_query(),
@@ -3071,7 +3136,7 @@ async fn an_exclusion_round_trips_and_closes_the_candidate_it_covers() {
         .expect("rule id")
         .to_string();
     arm_rule_and_gate(&ctx, &rule_set_id).await;
-    gql(&ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
+    evaluate_rule(&ctx, &rule_set_id).await;
 
     let excluded = gql(
         &ctx,
@@ -3112,7 +3177,7 @@ async fn an_exclusion_round_trips_and_closes_the_candidate_it_covers() {
         1
     );
 
-    gql(&ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
+    evaluate_rule(&ctx, &rule_set_id).await;
     let candidates = gql(
         &ctx,
         &candidates_query(),
@@ -3395,8 +3460,7 @@ async fn the_full_destructive_journey_removes_a_matching_title() {
         .to_string();
     observe_rule_with_gates(&ctx, &rule_set_id).await;
 
-    let started = gql(&ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
-    assert_no_errors(&started);
+    evaluate_rule(&ctx, &rule_set_id).await;
 
     // Enabling a delete rule demands the acknowledged candidate count, and a
     // mismatch names the real count so the client can re-present it.
@@ -3476,8 +3540,7 @@ async fn a_reversible_unmonitor_journey_needs_no_confirmation() {
     let armed = set_rule_state(&ctx, &rule_set_id, "ENABLED", Value::Null).await;
     assert_eq!(armed["state"], "ENABLED");
 
-    let started = gql(&ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
-    assert_no_errors(&started);
+    evaluate_rule(&ctx, &rule_set_id).await;
     let handled = gql(
         &ctx,
         RUN_HANDLER_MUTATION,
@@ -3508,8 +3571,7 @@ async fn a_subject_that_stopped_matching_is_canceled_before_it_is_acted_on() {
         .expect("rule id")
         .to_string();
     observe_rule_with_gates(&ctx, &rule_set_id).await;
-    let started = gql(&ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
-    assert_no_errors(&started);
+    evaluate_rule(&ctx, &rule_set_id).await;
     set_rule_state(
         &ctx,
         &rule_set_id,
@@ -3594,8 +3656,7 @@ async fn seed_tagged_title(ctx: &TestContext, id: &str, name: &str, tags: &[&str
 /// Arm one tag rule and run a full evaluate-then-handle pass over it.
 async fn run_tag_rule(ctx: &TestContext, rule_set_id: &str) {
     observe_rule_with_gates(ctx, rule_set_id).await;
-    let started = gql(ctx, RUN_NOW_MUTATION, json!({ "ruleSetId": rule_set_id })).await;
-    assert_no_errors(&started);
+    evaluate_rule(ctx, rule_set_id).await;
     set_rule_state(ctx, rule_set_id, "ENABLED", Value::Null).await;
 }
 

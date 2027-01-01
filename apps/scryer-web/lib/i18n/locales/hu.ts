@@ -11792,6 +11792,23 @@ const hu: LocaleDictionary = {
     "Válassza ki, melyik szabály hajtson végre műveletet. A szabályok csak a saját nevükben járnak el, így az azonnali végrehajtáshoz egy szabály kell.",
   "settings.lifecycleRunStarted": "Futás elindítva.",
   "settings.lifecycleRunNotStarted": "Semmi sem indult el: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Legutóbbi kézi kiértékelés",
+  "settings.lifecycleEvaluationLeaveHint":
+    "A háttérben fut: elhagyhatja az oldalt, és később visszatérhet.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} kiértékelve · {{matched}} egyezik · {{opened}} megnyitva · {{closed}} lezárva · {{held}} visszatartva · {{errors}} hiba",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Sikertelen szabályok: {{failed}}. A jelöltjeik visszatartva maradtak.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Az életciklus-szabályok ki vannak kapcsolva ezen a példányon.",
+  "settings.lifecycleRunReason.ruleDisabled": "Ez a szabály le van tiltva.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Az életciklus-műveletek szünetelnek ezen a példányon.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Ez a szabály már fut. Próbálja újra, ha befejeződött.",
+  "settings.lifecycleRunReason.evaluationRunning": "Ez a kiértékelés már fut.",
+  "settings.lifecycleRunReason.interrupted":
+    "A PrimeScryer leállt, mielőtt a kiértékelés befejeződött. Futtassa újra.",
   "settings.lifecycleEvaluationRunsTitle": "Kiértékelési futások",
   "settings.lifecycleEvaluationRunsEmpty":
     "Még nincs rögzített kiértékelési futás.",

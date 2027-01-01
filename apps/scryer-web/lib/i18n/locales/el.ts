@@ -12025,6 +12025,25 @@ const el: LocaleDictionary = {
     "Επιλέξτε τον κανόνα που θα ενεργήσει. Οι κανόνες ενεργούν μόνο για τον εαυτό τους, οπότε η άμεση ενέργεια χρειάζεται έναν κανόνα.",
   "settings.lifecycleRunStarted": "Η εκτέλεση ξεκίνησε.",
   "settings.lifecycleRunNotStarted": "Δεν ξεκίνησε τίποτα: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Τελευταία χειροκίνητη αξιολόγηση",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Εκτελείται στο παρασκήνιο: μπορείτε να φύγετε από τη σελίδα και να επιστρέψετε.",
+  "settings.lifecycleEvaluationResult":
+    "Αξιολογήθηκαν: {{evaluated}} · ταίριαξαν: {{matched}} · άνοιξαν: {{opened}} · έκλεισαν: {{closed}} · σε αναμονή: {{held}} · σφάλματα: {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Κανόνες που απέτυχαν: {{failed}}. Τα υποψήφιά τους τέθηκαν σε αναμονή.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Οι κανόνες κύκλου ζωής είναι απενεργοποιημένοι για αυτή την εγκατάσταση.",
+  "settings.lifecycleRunReason.ruleDisabled":
+    "Αυτός ο κανόνας είναι απενεργοποιημένος.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Οι ενέργειες κύκλου ζωής είναι σε παύση για αυτή την εγκατάσταση.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Αυτός ο κανόνας εκτελείται ήδη. Δοκιμάστε ξανά όταν ολοκληρωθεί.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Αυτή η αξιολόγηση εκτελείται ήδη.",
+  "settings.lifecycleRunReason.interrupted":
+    "Το PrimeScryer σταμάτησε πριν ολοκληρωθεί η αξιολόγηση. Εκτελέστε την ξανά.",
   "settings.lifecycleEvaluationRunsTitle": "Εκτελέσεις αξιολόγησης",
   "settings.lifecycleEvaluationRunsEmpty":
     "Δεν έχουν καταγραφεί ακόμα εκτελέσεις αξιολόγησης.",

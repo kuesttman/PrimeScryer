@@ -11678,6 +11678,24 @@ const nl: LocaleDictionary = {
     "Kies de regel waarnaar gehandeld moet worden. Regels handelen alleen voor zichzelf, dus nu handelen vereist één regel.",
   "settings.lifecycleRunStarted": "Run gestart.",
   "settings.lifecycleRunNotStarted": "Niets gestart: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Laatste handmatige evaluatie",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Deze draait op de achtergrond: je kunt deze pagina verlaten en later terugkomen.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} geëvalueerd · {{matched}} gematcht · {{opened}} geopend · {{closed}} gesloten · {{held}} aangehouden · {{errors}} fouten",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Mislukte regels: {{failed}}. Hun kandidaten zijn aangehouden.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Levenscyclusregels zijn uitgeschakeld voor deze instantie.",
+  "settings.lifecycleRunReason.ruleDisabled": "Deze regel is uitgeschakeld.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Levenscyclusacties zijn gepauzeerd voor deze instantie.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Deze regel wordt al uitgevoerd. Probeer het opnieuw zodra die klaar is.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Deze evaluatie wordt al uitgevoerd.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stopte voordat de evaluatie klaar was. Voer deze opnieuw uit.",
   "settings.lifecycleEvaluationRunsTitle": "Evaluatieruns",
   "settings.lifecycleEvaluationRunsEmpty": "Nog geen evaluatieruns vastgelegd.",
   "settings.lifecycleActionRunsTitle": "Actieruns",

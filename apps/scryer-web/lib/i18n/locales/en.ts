@@ -11534,6 +11534,24 @@ const en: LocaleDictionary = {
     "Choose the rule to act on. Rules act only for themselves, so acting now needs one rule.",
   "settings.lifecycleRunStarted": "Run started.",
   "settings.lifecycleRunNotStarted": "Nothing started: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Latest manual evaluation",
+  "settings.lifecycleEvaluationLeaveHint":
+    "It runs in the background: you can leave this page and come back.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} evaluated · {{matched}} matched · {{opened}} opened · {{closed}} closed · {{held}} held · {{errors}} errors",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Rules that failed: {{failed}}. Their candidates were held.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Lifecycle rules are switched off for this instance.",
+  "settings.lifecycleRunReason.ruleDisabled": "This rule is disabled.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Lifecycle actions are paused for this instance.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "This rule is already running. Try again when it finishes.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "This evaluation is already running.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stopped before the evaluation finished. Run it again.",
   "settings.lifecycleEvaluationRunsTitle": "Evaluation runs",
   "settings.lifecycleEvaluationRunsEmpty": "No evaluation runs recorded yet.",
   "settings.lifecycleActionRunsTitle": "Action runs",

@@ -8150,6 +8150,23 @@ const zh_TW: LocaleDictionary = {
     "請選擇要執行動作的規則。規則只會為自己執行動作，因此立即執行需要指定一條規則。",
   "settings.lifecycleRunStarted": "執行已啟動。",
   "settings.lifecycleRunNotStarted": "未啟動任何內容：{{message}}",
+  "settings.lifecycleEvaluationLastTitle": "最近一次手動評估",
+  "settings.lifecycleEvaluationLeaveHint":
+    "它在背景執行：您可以離開此頁面，稍後再回來。",
+  "settings.lifecycleEvaluationResult":
+    "已評估 {{evaluated}} · 匹配 {{matched}} · 新開 {{opened}} · 已關閉 {{closed}} · 已掛起 {{held}} · 錯誤 {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "失敗的規則：{{failed}}。其候選項目已掛起。",
+  "settings.lifecycleRunReason.gateDisabled":
+    "此執行個體的生命週期規則已關閉。",
+  "settings.lifecycleRunReason.ruleDisabled": "此規則已停用。",
+  "settings.lifecycleRunReason.actionsPaused":
+    "此執行個體的生命週期動作已暫停。",
+  "settings.lifecycleRunReason.ruleRunning":
+    "此規則已在執行。請在其完成後重試。",
+  "settings.lifecycleRunReason.evaluationRunning": "此評估已在執行。",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer 在評估完成前停止了。請重新執行。",
   "settings.lifecycleEvaluationRunsTitle": "評估執行",
   "settings.lifecycleEvaluationRunsEmpty": "尚未記錄任何評估執行。",
   "settings.lifecycleActionRunsTitle": "動作執行",

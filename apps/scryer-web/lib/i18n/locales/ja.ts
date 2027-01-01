@@ -11589,6 +11589,24 @@ const ja: LocaleDictionary = {
     "処理するルールを選択してください。ルールは自身についてのみ処理するため、今すぐ処理するには 1 つのルールが必要です。",
   "settings.lifecycleRunStarted": "実行を開始しました。",
   "settings.lifecycleRunNotStarted": "何も開始されませんでした: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "最新の手動評価",
+  "settings.lifecycleEvaluationLeaveHint":
+    "バックグラウンドで実行されます。このページを離れて、後で戻ることができます。",
+  "settings.lifecycleEvaluationResult":
+    "評価 {{evaluated}} · 一致 {{matched}} · 新規 {{opened}} · 終了 {{closed}} · 保留 {{held}} · エラー {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "失敗したルール: {{failed}}。その候補は保留されました。",
+  "settings.lifecycleRunReason.gateDisabled":
+    "このインスタンスではライフサイクルルールがオフになっています。",
+  "settings.lifecycleRunReason.ruleDisabled": "このルールは無効です。",
+  "settings.lifecycleRunReason.actionsPaused":
+    "このインスタンスではライフサイクルアクションが一時停止されています。",
+  "settings.lifecycleRunReason.ruleRunning":
+    "このルールはすでに実行中です。終了後にもう一度お試しください。",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "この評価はすでに実行中です。",
+  "settings.lifecycleRunReason.interrupted":
+    "評価が完了する前に PrimeScryer が停止しました。もう一度実行してください。",
   "settings.lifecycleEvaluationRunsTitle": "評価の実行",
   "settings.lifecycleEvaluationRunsEmpty": "評価の実行記録はまだありません。",
   "settings.lifecycleActionRunsTitle": "アクションの実行",
