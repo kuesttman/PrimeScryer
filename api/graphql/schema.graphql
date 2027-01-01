@@ -9151,6 +9151,20 @@ type DriveOAuthStartPayload {
 }
 
 """
+Action for Drive uploads once the daily quota is reached.
+"""
+enum DriveQuotaAction {
+	"""
+	Pause uploads until local midnight or a settings change.
+	"""
+	PAUSE
+	"""
+	Keep uploading and signal that the quota was reached.
+	"""
+	WARN
+}
+
+"""
 Provider capabilities of the configured folder for the selected account.
 """
 type DriveRootCapabilitiesPayload {
@@ -10579,6 +10593,38 @@ type ExternalAuthRuntimeSettingsPayload {
 }
 
 """
+Drive uploads for one work kind on one local day.
+"""
+type ExternalDriveKindUsage {
+	"""
+	External work kind.
+	"""
+	kind: String!
+	"""
+	Bytes sent to Drive by runs of this kind.
+	"""
+	bytes: Long!
+}
+
+"""
+Drive uploads for the current local day of the instance.
+"""
+type ExternalDriveUsage {
+	"""
+	Local calendar date in YYYY-MM-DD format.
+	"""
+	day: String!
+	"""
+	Bytes sent across all kinds.
+	"""
+	totalBytes: Long!
+	"""
+	Breakdown by work kind, up to 256 distinct kinds.
+	"""
+	byKind: [ExternalDriveKindUsage!]!
+}
+
+"""
 An external identifier supplied with a title or media request.
 """
 input ExternalIdInput {
@@ -11592,6 +11638,52 @@ type ExternalRuleImportStatusPayload {
 }
 
 """
+Last reported health and live work of an external server.
+"""
+type ExternalServer {
+	"""
+	Stable identifier matching the server of an external run.
+	"""
+	id: String!
+	"""
+	Display name supplied by the producer.
+	"""
+	name: String!
+	"""
+	Available disk space in bytes.
+	"""
+	diskFreeBytes: Long!
+	"""
+	Total disk space in bytes.
+	"""
+	diskTotalBytes: Long!
+	"""
+	CPU utilization from 0 to 100.
+	"""
+	cpuPercent: Float!
+	"""
+	Memory utilization from 0 to 100.
+	"""
+	memoryPercent: Float!
+	"""
+	Current traffic in megabits per second.
+	"""
+	bandwidthMbps: Float!
+	"""
+	UTC instant at which the last report arrived.
+	"""
+	lastReportAt: DateTime!
+	"""
+	True after five minutes without a report.
+	"""
+	noSignal: Boolean!
+	"""
+	Active external runs on this server, oldest first.
+	"""
+	activeRuns: [JobRunPayload!]!
+}
+
+"""
 Subtitle provider record blocked for a media file.
 """
 type ExternalSubtitleBlocklistEntryPayload {
@@ -11714,15 +11806,11 @@ enum ExternalWorkCommand {
 	"""
 	Keep running or resume if paused.
 	"""
-	NONE
+	CONTINUE
 	"""
 	Pause work and keep reporting.
 	"""
 	PAUSE
-	"""
-	Resume paused work. Reports currently return NONE for this state.
-	"""
-	RESUME
 	"""
 	Stop work and report the final outcome.
 	"""
@@ -11745,6 +11833,28 @@ enum ExternalWorkControl {
 	Ask the producer to stop work.
 	"""
 	STOP
+}
+
+"""
+Instructions to apply idempotently after each progress report.
+"""
+type ExternalWorkDecision {
+	"""
+	Desired state of the producer.
+	"""
+	command: ExternalWorkCommand!
+	"""
+	Stable pause reason, null for CONTINUE and STOP.
+	"""
+	reason: ExternalWorkPauseReason
+	"""
+	Maximum megabits per second for this server, or null for unlimited.
+	"""
+	bandwidthMbps: Int
+	"""
+	Whether this upload is at or beyond the quota, including in WARN mode.
+	"""
+	quotaReached: Boolean!
 }
 
 """
@@ -11837,6 +11947,24 @@ enum ExternalWorkOutcome {
 	The run was cancelled.
 	"""
 	CANCELLED
+}
+
+"""
+Reason the producer must stay paused.
+"""
+enum ExternalWorkPauseReason {
+	"""
+	A manual pause is still in effect.
+	"""
+	OPERATOR
+	"""
+	A weekly pause window applies to this run.
+	"""
+	SCHEDULE
+	"""
+	The daily Drive quota has been reached.
+	"""
+	DRIVE_QUOTA
 }
 
 """
@@ -28321,6 +28449,24 @@ type MutationRoot {
 		input: DeleteDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
+	Record health for one of up to 64 external servers. Returns true on acceptance. Requires system settings management.
+	"""
+	reportExternalServer(
+		"""
+		Server identity and current resource readings.
+		"""
+		input: ReportExternalServerInput!
+	): Boolean!
+	"""
+	Replace all limits on external work. Requires system settings management.
+	"""
+	setOperationsLimits(
+		"""
+		Complete replacement settings.
+		"""
+		input: OperationsLimitsInput!
+	): OperationsLimits!
+	"""
 	Register external work or recover its run by replay key. Requires system settings management.
 	If the run for `key` has ended, this returns that finished run. Use a new `key` to run it again.
 	"""
@@ -28332,7 +28478,7 @@ type MutationRoot {
 	): JobRunPayload!
 	"""
 	Report a snapshot. Every response repeats the desired state. Apply it idempotently:
-	PAUSE means stay paused, STOP means stop, and NONE means run or resume.
+	PAUSE means stay paused, STOP means stop, and CONTINUE means run or resume.
 	Keep reporting while paused. Requires system settings management.
 	"""
 	reportExternalWork(
@@ -28344,7 +28490,7 @@ type MutationRoot {
 		Current progress and recent item results.
 		"""
 		input: ReportExternalWorkInput!
-	): ExternalWorkCommand!
+	): ExternalWorkDecision!
 	"""
 	End external work with the producer's outcome, even after a STOP request.
 	Requires system settings management.
@@ -33256,6 +33402,138 @@ type OauthConnectedAppPayload {
 }
 
 """
+Bandwidth cap for one external server.
+"""
+type OperationsBandwidth {
+	"""
+	Stable server identifier, up to 128 characters.
+	"""
+	serverId: String!
+	"""
+	Positive maximum in megabits per second.
+	"""
+	mbps: Int!
+}
+
+"""
+Bandwidth cap for one external server.
+"""
+input OperationsBandwidthInput {
+	"""
+	Stable server identifier, up to 128 characters.
+	"""
+	serverId: String!
+	"""
+	Positive maximum in megabits per second.
+	"""
+	mbps: Int!
+}
+
+"""
+Complete set of limits for external work.
+"""
+type OperationsLimits {
+	"""
+	Positive daily quota in decimal gigabytes, or null for unlimited uploads.
+	"""
+	driveQuotaGb: Int
+	"""
+	What to do when the quota is reached.
+	"""
+	quotaAction: DriveQuotaAction!
+	"""
+	Up to 64 distinct servers. Omitted servers have no cap.
+	"""
+	bandwidth: [OperationsBandwidth!]!
+	"""
+	Up to 64 weekly pause windows.
+	"""
+	pauses: [OperationsPause!]!
+}
+
+"""
+Complete set of limits for external work.
+"""
+input OperationsLimitsInput {
+	"""
+	Positive daily quota in decimal gigabytes, or null for unlimited uploads.
+	"""
+	driveQuotaGb: Int
+	"""
+	What to do when the quota is reached.
+	"""
+	quotaAction: DriveQuotaAction!
+	"""
+	Up to 64 distinct servers. Omitted servers have no cap.
+	"""
+	bandwidth: [OperationsBandwidthInput!]!
+	"""
+	Up to 64 weekly pause windows.
+	"""
+	pauses: [OperationsPauseInput!]!
+}
+
+"""
+Weekly pause window in the local time of the instance.
+"""
+type OperationsPause {
+	"""
+	Display name, up to 80 characters.
+	"""
+	name: String!
+	"""
+	Distinct weekdays on which the window starts, at least one.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	Inclusive start in 24-hour HH:MM format.
+	"""
+	from: String!
+	"""
+	Exclusive end in HH:MM format. An earlier end is on the following day.
+	"""
+	until: String!
+	"""
+	External work kind to pause, or null for all kinds.
+	"""
+	kind: String
+	"""
+	Whether the window is in effect.
+	"""
+	enabled: Boolean!
+}
+
+"""
+Weekly pause window in the local time of the instance.
+"""
+input OperationsPauseInput {
+	"""
+	Display name, up to 80 characters.
+	"""
+	name: String!
+	"""
+	Distinct weekdays on which the window starts, at least one.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	Inclusive start in 24-hour HH:MM format.
+	"""
+	from: String!
+	"""
+	Exclusive end in HH:MM format. An earlier end is on the following day.
+	"""
+	until: String!
+	"""
+	External work kind to pause, or null for all kinds.
+	"""
+	kind: String
+	"""
+	Whether the window is in effect.
+	"""
+	enabled: Boolean!
+}
+
+"""
 Union member indicating that no known acquisition scope is attached.
 """
 type OrphanScopePayload {
@@ -37498,6 +37776,18 @@ type QueryRoot {
 		pendingImportId: ID!
 	): PendingImportBindingPreviewPayload!
 	"""
+	List up to 64 external servers by identifier. Requires system settings management.
+	"""
+	externalServers: [ExternalServer!]!
+	"""
+	Read the current limits on external work. Requires system settings management.
+	"""
+	operationsLimits: OperationsLimits!
+	"""
+	Read today's Drive upload totals. Requires system settings management.
+	"""
+	externalDriveUsage: ExternalDriveUsage!
+	"""
 	List job definitions visible to the caller.
 	"""
 	jobs: [JobDefinitionPayload!]!
@@ -41133,9 +41423,47 @@ type ReorderDownloadClientConfigsPayload {
 }
 
 """
+A complete sample from an external server.
+"""
+input ReportExternalServerInput {
+	"""
+	Stable identifier, up to 128 characters, used as the server of each run.
+	"""
+	id: String!
+	"""
+	Display name, up to 80 characters.
+	"""
+	name: String!
+	"""
+	Free disk bytes, between zero and the total.
+	"""
+	diskFreeBytes: Long!
+	"""
+	Positive disk capacity in bytes.
+	"""
+	diskTotalBytes: Long!
+	"""
+	CPU utilization from 0 to 100.
+	"""
+	cpuPercent: Float!
+	"""
+	Memory utilization from 0 to 100.
+	"""
+	memoryPercent: Float!
+	"""
+	Current nonnegative traffic in megabits per second.
+	"""
+	bandwidthMbps: Float!
+}
+
+"""
 Current progress snapshot for an external run.
 """
 input ReportExternalWorkInput {
+	"""
+	Cumulative Drive bytes for this run. Send zero before uploading. Omission keeps the previous count.
+	"""
+	driveBytes: Long
 	"""
 	Units processed so far.
 	"""
@@ -45098,7 +45426,7 @@ input StartExternalWorkInput {
 	"""
 	kind: String!
 	"""
-	Name of the server running the work, up to 128 characters.
+	Stable identifier of the server running the work, up to 128 characters.
 	"""
 	server: String
 	"""
