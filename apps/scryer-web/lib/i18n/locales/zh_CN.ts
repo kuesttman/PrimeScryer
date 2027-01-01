@@ -15738,6 +15738,9 @@ const zh_CN: LocaleDictionary = {
   "telegram.refusal.channelAbsent": "此账号已退出该聊天。",
   "telegram.refusal.channelDisabled": "此聊天的监控已停用。",
   "telegram.refusal.channelInaccessible": "Telegram 拒绝了对此聊天的访问。",
+  "telegram.refusal.historyWithheld":
+    "Telegram 显示此聊天中有文件，但未返回任何文件。Scryer 将继续尝试。",
+  "telegram.refusal.historyInProgress": "此聊天已包含在正在进行的读取中。",
   "telegram.refusal.channelLimit": "频道和群组总数已达到 10,000 个的上限。",
   "telegram.refusal.invalidRequest": "请检查频道、媒体库和筛选条件。",
   "telegram.refusal.notConfigured": "请先保存 API 凭据。",

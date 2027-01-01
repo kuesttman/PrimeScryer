@@ -17536,6 +17536,10 @@ const sv: LocaleDictionary = {
     "Bevakning av den här chatten är avstängd.",
   "telegram.refusal.channelInaccessible":
     "Telegram nekade åtkomst till den här chatten.",
+  "telegram.refusal.historyWithheld":
+    "Telegram räknar filer i den här chatten men returnerade inga. Scryer fortsätter att försöka.",
+  "telegram.refusal.historyInProgress":
+    "Den här chatten ingår redan i den pågående läsningen.",
   "telegram.refusal.channelLimit":
     "Gränsen på 10 000 kanaler och grupper har nåtts.",
   "telegram.refusal.invalidRequest":

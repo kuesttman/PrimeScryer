@@ -17478,6 +17478,10 @@ const da: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Overvågning af denne chat er slået fra.",
   "telegram.refusal.channelInaccessible":
     "Telegram nægtede adgang til denne chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram tæller filer i denne chat, men returnerede ingen. Scryer prøver igen.",
+  "telegram.refusal.historyInProgress":
+    "Denne chat er allerede med i den igangværende læsning.",
   "telegram.refusal.channelLimit":
     "Grænsen på 10.000 kanaler og grupper er nået.",
   "telegram.refusal.invalidRequest": "Tjek kanalen, biblioteket og filtrene.",

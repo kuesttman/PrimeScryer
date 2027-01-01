@@ -17501,6 +17501,10 @@ const sr: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Праћење овог ћаскања је искључено.",
   "telegram.refusal.channelInaccessible":
     "Telegram је одбио приступ овом ћаскању.",
+  "telegram.refusal.historyWithheld":
+    "Telegram приказује да у овом ћаскању има датотека, али није вратио ниједну. Scryer ће наставити да покушава.",
+  "telegram.refusal.historyInProgress":
+    "Ово ћаскање је већ обухваћено читањем које је у току.",
   "telegram.refusal.channelLimit":
     "Достигнуто је ограничење од 10.000 канала и група.",
   "telegram.refusal.invalidRequest": "Провери канал, библиотеку и филтере.",

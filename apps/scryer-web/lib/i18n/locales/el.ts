@@ -17890,6 +17890,10 @@ const el: LocaleDictionary = {
     "Η παρακολούθηση αυτής της συνομιλίας είναι απενεργοποιημένη.",
   "telegram.refusal.channelInaccessible":
     "Το Telegram αρνήθηκε την πρόσβαση σε αυτή τη συνομιλία.",
+  "telegram.refusal.historyWithheld":
+    "Το Telegram μετρά αρχεία σε αυτή τη συνομιλία, αλλά δεν επέστρεψε κανένα. Το Scryer θα συνεχίσει να προσπαθεί.",
+  "telegram.refusal.historyInProgress":
+    "Αυτή η συνομιλία περιλαμβάνεται ήδη στην ανάγνωση που βρίσκεται σε εξέλιξη.",
   "telegram.refusal.channelLimit":
     "Συμπληρώθηκε το όριο των 10.000 καναλιών και ομάδων.",
   "telegram.refusal.invalidRequest":

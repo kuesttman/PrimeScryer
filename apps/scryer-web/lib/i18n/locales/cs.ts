@@ -17277,6 +17277,10 @@ const cs: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Sledování tohoto chatu je vypnuté.",
   "telegram.refusal.channelInaccessible":
     "Telegram odepřel přístup k tomuto chatu.",
+  "telegram.refusal.historyWithheld":
+    "Telegram v tomto chatu eviduje soubory, ale žádné nevrátil. Scryer to bude zkoušet dál.",
+  "telegram.refusal.historyInProgress":
+    "Tento chat už je součástí probíhajícího čtení.",
   "telegram.refusal.channelLimit": "Byl dosažen limit 10 000 kanálů a skupin.",
   "telegram.refusal.invalidRequest": "Zkontrolujte kanál, knihovnu a filtry.",
   "telegram.refusal.notConfigured": "Nejprve uložte přístupové údaje k API.",

@@ -17665,6 +17665,10 @@ const pt_BR: LocaleDictionary = {
     "O monitoramento deste canal ou grupo está desativado.",
   "telegram.refusal.channelInaccessible":
     "O Telegram negou acesso a este canal ou grupo.",
+  "telegram.refusal.historyWithheld":
+    "O Telegram conta arquivos neste canal ou grupo, mas não entregou nenhum. O Scryer continuará tentando.",
+  "telegram.refusal.historyInProgress":
+    "Este canal ou grupo já faz parte da leitura em andamento.",
   "telegram.refusal.channelLimit": "Limite de 10.000 canais e grupos atingido.",
   "telegram.refusal.invalidRequest":
     "Confira o canal, a biblioteca e os filtros.",

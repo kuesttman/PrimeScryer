@@ -46949,11 +46949,11 @@ type TelegramHistory {
 	"""
 	pendingHigh: Int!
 	"""
-	Exclusive cursor for pending new messages, or zero.
+	Exclusive position inside the gap being filled, or zero.
 	"""
 	newBefore: Int!
 	"""
-	Exclusive cursor for older messages, or zero.
+	Exclusive cursor for older messages, or zero. When highId is zero, the newest video covered by search.
 	"""
 	oldBefore: Int!
 	"""

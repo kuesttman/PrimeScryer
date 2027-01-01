@@ -17213,6 +17213,10 @@ const tr: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Bu sohbetin takibi devre dışı.",
   "telegram.refusal.channelInaccessible":
     "Telegram bu sohbete erişimi reddetti.",
+  "telegram.refusal.historyWithheld":
+    "Telegram bu sohbette dosya olduğunu bildiriyor ancak hiçbirini döndürmedi. Scryer denemeye devam edecek.",
+  "telegram.refusal.historyInProgress":
+    "Bu sohbet zaten devam eden okumaya dahil.",
   "telegram.refusal.channelLimit": "10.000 kanal ve grup sınırına ulaşıldı.",
   "telegram.refusal.invalidRequest":
     "Kanalı, kitaplığı ve filtreleri kontrol edin.",

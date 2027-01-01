@@ -17582,6 +17582,10 @@ const nl: LocaleDictionary = {
     "Monitoring is uitgeschakeld voor deze chat.",
   "telegram.refusal.channelInaccessible":
     "Telegram heeft de toegang tot deze chat geweigerd.",
+  "telegram.refusal.historyWithheld":
+    "Telegram telt bestanden in deze chat, maar heeft er geen teruggegeven. Scryer blijft het proberen.",
+  "telegram.refusal.historyInProgress":
+    "Deze chat maakt al deel uit van de huidige leesbewerking.",
   "telegram.refusal.channelLimit":
     "De limiet van 10.000 kanalen en groepen is bereikt.",
   "telegram.refusal.invalidRequest":

@@ -17490,6 +17490,10 @@ const ja: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "このチャットの監視は無効です。",
   "telegram.refusal.channelInaccessible":
     "Telegram がこのチャットへのアクセスを拒否しました。",
+  "telegram.refusal.historyWithheld":
+    "Telegram ではこのチャットにファイルがあるとされていますが、1 件も返されませんでした。Scryer は引き続き再試行します。",
+  "telegram.refusal.historyInProgress":
+    "このチャットは、実行中の読み取りにすでに含まれています。",
   "telegram.refusal.channelLimit":
     "チャンネルとグループの合計が上限の 10,000 件に達しました。",
   "telegram.refusal.invalidRequest":

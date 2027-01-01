@@ -17745,6 +17745,10 @@ const de: LocaleDictionary = {
     "Die Überwachung dieses Chats ist deaktiviert.",
   "telegram.refusal.channelInaccessible":
     "Telegram hat den Zugriff auf diesen Chat verweigert.",
+  "telegram.refusal.historyWithheld":
+    "Telegram zählt Dateien in diesem Chat, hat aber keine geliefert. Scryer versucht es weiter.",
+  "telegram.refusal.historyInProgress":
+    "Dieser Chat ist bereits Teil des laufenden Lesevorgangs.",
   "telegram.refusal.channelLimit":
     "Das Limit von 10.000 Kanälen und Gruppen ist erreicht.",
   "telegram.refusal.invalidRequest":

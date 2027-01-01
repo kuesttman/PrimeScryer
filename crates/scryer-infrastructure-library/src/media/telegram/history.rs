@@ -36,7 +36,7 @@ fn cursor(row: &SqlRow) -> AppResult<HistoryCursor> {
 // ordered scan, even when the account table has no statistics yet.
 pub(super) fn target_query(channel: Option<i64>, after: Option<i64>) -> (String, Vec<SqlArg>) {
     let mut sql = format!(
-        "SELECT c.account_id, c.id, {CURSOR}{TRACKED}
+        "SELECT c.account_id, c.id, c.videos, c.documents, {CURSOR}{TRACKED}
          WHERE c.account_id = (SELECT account_id FROM ps_telegram_account
                                WHERE id = 1 AND state = 'CONNECTED')
          AND c.enabled = 1 AND c.present = 1"
@@ -77,6 +77,8 @@ impl HistoryRepository for Store {
                     channel: row.i64("id")?,
                     cursor: cursor(row)?,
                     stop_reason: row.opt_text("stop_reason")?,
+                    counted: row.opt_i64("videos")?.unwrap_or_default()
+                        + row.opt_i64("documents")?.unwrap_or_default(),
                 })
             })
             .collect()
@@ -232,6 +234,12 @@ impl HistoryRepository for Store {
         target: &HistoryTarget,
         before: Option<i32>,
     ) -> AppResult<Vec<MessageFile>> {
+        let cursor = &target.cursor;
+        let (oldest, newest) = if cursor.high == 0 {
+            (0, cursor.old_before.max(cursor.document_before))
+        } else {
+            (cursor.old_before.min(cursor.document_before), cursor.high)
+        };
         SqlRuntime::fetch_all(
             self.0.read_exec(),
             "SELECT media FROM ps_telegram_files WHERE account_id = {} AND channel_id = {}
@@ -239,8 +247,8 @@ impl HistoryRepository for Store {
             &[
                 I64(target.owner),
                 I64(target.channel),
-                I64(target.cursor.old_before.min(target.cursor.document_before).into()),
-                I64(before.map_or(i64::MAX, i64::from).min(i64::from(target.cursor.high) + 1)),
+                I64(oldest.into()),
+                I64(before.map_or(i64::MAX, i64::from).min(i64::from(newest) + 1)),
             ],
         )
         .await?
