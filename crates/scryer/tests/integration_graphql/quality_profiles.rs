@@ -780,6 +780,24 @@ async fn primary_preview_batches_files_and_never_writes_roles() {
         .unwrap();
     let operation = async {
         let ctx = TestContext::new().await;
+        // The preview scores with the title's profile, so one must be chosen.
+        seed_typed_settings_definitions(&ctx).await;
+        let actor = ctx.app.find_or_create_default_user().await.unwrap();
+        let profile = scryer_application::builtin_1080p_profile();
+        ctx.app
+            .save_quality_profile_settings(
+                &actor,
+                scryer_application::SaveQualityProfileSettings {
+                    global_profile_id: Some(profile.id.clone()),
+                    profiles: vec![profile],
+                    replace_existing: false,
+                    category_selections: vec![],
+                    global_scoring_persona: None,
+                    category_persona_selections: vec![],
+                },
+            )
+            .await
+            .unwrap();
         let title = movie_title(&ctx, "Preview page").await;
         let old = seed_file(&ctx, &title, "old.mkv", "").await;
         let db = ctx.db.pool();
