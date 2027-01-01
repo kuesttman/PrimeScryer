@@ -17828,6 +17828,10 @@ const ro: LocaleDictionary = {
     "Monitorizarea acestei conversații este dezactivată.",
   "telegram.refusal.channelInaccessible":
     "Telegram a refuzat accesul la această conversație.",
+  "telegram.refusal.historyWithheld":
+    "Telegram indică fișiere în această conversație, dar nu a returnat niciunul. Scryer va continua să încerce.",
+  "telegram.refusal.historyInProgress":
+    "Această conversație este deja inclusă în citirea în curs.",
   "telegram.refusal.channelLimit":
     "Ai atins limita de 10.000 de canale și grupuri.",
   "telegram.refusal.invalidRequest":

@@ -222,7 +222,7 @@ struct TelegramHistory {
     pending_high: i32,
     /// Exclusive cursor for pending new messages, or zero.
     new_before: i32,
-    /// Exclusive cursor for older messages, or zero.
+    /// Exclusive cursor for older messages, or zero. When highId is zero, the newest video covered by search.
     old_before: i32,
     /// Whether the beginning of the history has been reached.
     exhausted: bool,

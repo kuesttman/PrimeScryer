@@ -17524,6 +17524,10 @@ const uk: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Відстеження цього чату вимкнено.",
   "telegram.refusal.channelInaccessible":
     "Telegram відмовив у доступі до цього чату.",
+  "telegram.refusal.historyWithheld":
+    "Telegram показує файли в цьому чаті, але не повернув жодного. Scryer продовжить спроби.",
+  "telegram.refusal.historyInProgress":
+    "Цей чат уже входить до поточного читання.",
   "telegram.refusal.channelLimit": "Досягнуто ліміту в 10 000 каналів і груп.",
   "telegram.refusal.invalidRequest": "Перевірте канал, бібліотеку й фільтри.",
   "telegram.refusal.notConfigured": "Спочатку збережіть облікові дані API.",

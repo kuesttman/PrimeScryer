@@ -15781,6 +15781,9 @@ const zh_TW: LocaleDictionary = {
   "telegram.refusal.channelAbsent": "此帳號已退出該聊天室。",
   "telegram.refusal.channelDisabled": "此聊天室的監控已停用。",
   "telegram.refusal.channelInaccessible": "Telegram 拒絕存取此聊天室。",
+  "telegram.refusal.historyWithheld":
+    "Telegram 顯示此聊天室中有檔案，但未傳回任何檔案。Scryer 會繼續嘗試。",
+  "telegram.refusal.historyInProgress": "此聊天室已包含在進行中的讀取作業中。",
   "telegram.refusal.channelLimit": "頻道與群組總數已達 10,000 個的上限。",
   "telegram.refusal.invalidRequest": "請檢查頻道、媒體庫和篩選條件。",
   "telegram.refusal.notConfigured": "請先儲存 API 憑證。",

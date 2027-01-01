@@ -17065,6 +17065,10 @@ const ko: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "이 대화의 모니터링이 꺼져 있습니다.",
   "telegram.refusal.channelInaccessible":
     "Telegram에서 이 대화에 대한 접근을 거부했습니다.",
+  "telegram.refusal.historyWithheld":
+    "Telegram에는 이 대화에 파일이 있다고 표시되지만 하나도 반환되지 않았습니다. Scryer가 계속 다시 시도합니다.",
+  "telegram.refusal.historyInProgress":
+    "이 대화는 진행 중인 읽기에 이미 포함되어 있습니다.",
   "telegram.refusal.channelLimit":
     "채널 및 그룹 한도인 10,000개에 도달했습니다.",
   "telegram.refusal.invalidRequest": "채널, 라이브러리 및 필터를 확인하세요.",

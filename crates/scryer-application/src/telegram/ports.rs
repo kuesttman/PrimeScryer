@@ -299,6 +299,12 @@ pub struct HistoryPage {
     pub photos: Vec<(i32, i64, String)>,
 }
 
+/// `high == 0` with any other field set is a dialog read only by media search,
+/// because its history window comes back empty. There each index advances on
+/// its own: `old_before` (videos) and `document_before` hold the newest message
+/// whose index is covered down to the beginning. A descent from the top keeps
+/// its head in `pending_high` and its position in `new_before`, and the head
+/// replaces the covered mark only after the descent reaches that mark.
 #[derive(Clone, Default, PartialEq)]
 pub struct HistoryCursor {
     pub high: i32,
@@ -316,6 +322,8 @@ pub struct HistoryTarget {
     pub channel: i64,
     pub cursor: HistoryCursor,
     pub stop_reason: Option<String>,
+    /// Videos and documents counted by the latest discovery.
+    pub counted: i64,
 }
 
 #[derive(Default)]

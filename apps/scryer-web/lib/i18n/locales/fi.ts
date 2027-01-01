@@ -17443,6 +17443,10 @@ const fi: LocaleDictionary = {
     "Tämän keskustelun valvonta on poistettu käytöstä.",
   "telegram.refusal.channelInaccessible":
     "Telegram esti pääsyn tähän keskusteluun.",
+  "telegram.refusal.historyWithheld":
+    "Telegramin mukaan tässä keskustelussa on tiedostoja, mutta se ei palauttanut yhtään. Scryer yrittää uudelleen.",
+  "telegram.refusal.historyInProgress":
+    "Tämä keskustelu sisältyy jo käynnissä olevaan lukuun.",
   "telegram.refusal.channelLimit":
     "Kanavien ja ryhmien enimmäismäärä 10 000 on saavutettu.",
   "telegram.refusal.invalidRequest":

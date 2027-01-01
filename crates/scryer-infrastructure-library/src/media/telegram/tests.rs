@@ -42,6 +42,8 @@ struct Script {
     offsets: std::sync::Mutex<Vec<i64>>,
     three_dialogs: AtomicBool,
     history_reads: std::sync::Mutex<Vec<i64>>,
+    // Takes precedence over the single dialog script above.
+    dialogs: std::sync::Mutex<std::collections::BTreeMap<i64, Dialog>>,
     history_entered: Notify,
     history_cancelled: Notify,
     scan: Notify,
@@ -78,6 +80,8 @@ enum HistoryStep {
     AccessDenied,
     AwaitCancel,
 }
+
+type Dialog = std::collections::VecDeque<(HistoryRequest, HistoryStep)>;
 
 #[derive(Default)]
 struct Snapshot {
@@ -200,8 +204,8 @@ impl Client for Fake {
             }
             self.2 = true;
             self.0.history_reads.lock().unwrap().push(id);
-            // The first two channels are idle. On the last one the second
-            // request (backfill) hits the same limit as on previous passes.
+            // The first two windows are empty and only the last one has a
+            // message. In all of them the second request hits the limit.
             let bound = if id == 4 { 7 } else { 0 };
             return Ok(HistoryPage {
                 newest: bound,
@@ -209,21 +213,28 @@ impl Client for Fake {
                 ..Default::default()
             });
         }
-        let expected_id = if self.0.peer_after_failure.load(Ordering::SeqCst)
-            && matches!(&request, HistoryRequest::Window { above: 0, .. })
-        {
-            2
-        } else {
-            1
+        let scripted = {
+            let mut dialogs = self.0.dialogs.lock().unwrap();
+            (!dialogs.is_empty()).then(|| {
+                self.0.history_reads.lock().unwrap().push(id);
+                dialogs.get_mut(&id).and_then(|steps| steps.pop_front())
+            })
         };
-        assert_eq!(id, expected_id);
-        let (expected, step) = self
-            .0
-            .history
-            .lock()
-            .unwrap()
-            .pop_front()
-            .expect("unexpected read");
+        let next = if let Some(step) = scripted {
+            step
+        } else {
+            let expected_id = if self.0.peer_after_failure.load(Ordering::SeqCst)
+                && matches!(&request, HistoryRequest::Window { above: 0, .. })
+            {
+                2
+            } else {
+                1
+            };
+            assert_eq!(id, expected_id);
+            self.0.history.lock().unwrap().pop_front()
+        };
+        let (expected, step) =
+            next.unwrap_or_else(|| panic!("unexpected read of {id}: {request:?}"));
         assert_eq!(request, expected);
         match step {
             HistoryStep::Page(page) => Ok(page),
@@ -1552,10 +1563,27 @@ async fn history_scenario(h: &Harness) {
     script.history_cancelled.notified().await;
     script.history_entered.notified().await;
 
-    // A manual read also has priority. A second user request remains busy.
-    let manual = app.request_history(1).await.unwrap();
+    // The running pass already covers this dialog, so it is left alone.
+    assert_eq!(
+        app.request_history(1)
+            .await
+            .err()
+            .unwrap()
+            .validation_reason(),
+        Some(refusal::HISTORY_IN_PROGRESS)
+    );
+    assert!(app.history_progress(1).await.unwrap().reading);
+    shutdown.cancel();
     script.history_cancelled.notified().await;
+    running.await.unwrap();
+
+    // A second user request during a manual read remains busy, and the
+    // worker drains the manual read before it exits.
+    let app = build();
+    let manual = app.request_history(1).await.unwrap();
     script.history_entered.notified().await;
+    let shutdown = CancellationToken::new();
+    let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
     assert_eq!(
         app.request_history(1)
             .await
@@ -2291,6 +2319,403 @@ async fn telegram_history_automatic_yields_and_manual_drains_both_indexes() {
         app.request_history(1).await.unwrap().await.unwrap();
         assert!(app.history_progress(1).await.unwrap().cursor.exhausted);
         assert!(script.history.lock().unwrap().is_empty());
+    })
+    .await
+    .unwrap();
+}
+
+fn video(id: i32) -> MessageFile {
+    let mut file = message(id, &format!("North.S01E{id}.mkv"));
+    file.grouped_id = None;
+    file
+}
+
+fn hits(newest: i32, oldest: i32, ids: &[i32]) -> HistoryStep {
+    history_page(newest, oldest, ids.iter().copied().map(video).collect())
+}
+
+async fn search_only_scenario(h: &Harness) {
+    use HistoryRequest::{Documents, Revisit, Videos, Window};
+    let script = Arc::new(Script::default());
+    script.shorter.store(true, Ordering::SeqCst);
+    let clock = Arc::new(Clock(
+        watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+        watch::channel(None).0,
+    ));
+    let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+        EncryptionKey::generate(),
+    )))));
+    let build = || {
+        Arc::new(TelegramService::new(
+            Arc::new(super::Store::new(h.datastore.clone())),
+            cipher.clone(),
+            Arc::new(Factory(script.clone(), Default::default())),
+            clock.clone(),
+        ))
+    };
+    let app = build();
+    app.configure(123, SecretText::new("a".repeat(32)))
+        .await
+        .unwrap();
+    login_and_wait(&app, &script).await;
+    // Discovery counts 20 videos in dialogs 1 and 2, and none in 3.
+    *script.archive.lock().unwrap() = Some(Archive::Complete);
+    let mut progress = app.observe();
+    app.refresh().await.unwrap();
+    progress.wait_for(|p| !p.running).await.unwrap();
+    for id in 1..=3 {
+        app.enable(id, true).await.unwrap();
+    }
+    let window = |above| Window { before: 0, above };
+    let empty = || hits(0, 0, &[]);
+    let plan = |id, steps: Vec<(HistoryRequest, HistoryStep)>| {
+        script
+            .dialogs
+            .lock()
+            .unwrap()
+            .entry(id)
+            .or_default()
+            .extend(steps);
+    };
+    let drained = || {
+        script
+            .dialogs
+            .lock()
+            .unwrap()
+            .values()
+            .all(|d| d.is_empty())
+    };
+    // Each read uses a new process, past any wait left by the previous one.
+    let read = async |id| {
+        clock
+            .0
+            .send_modify(|at| *at += chrono::Duration::seconds(121));
+        let app = build();
+        app.request_history(id).await.unwrap().await.unwrap();
+        assert!(drained());
+        app.history_progress(id).await.unwrap()
+    };
+
+    // The window is empty but both searches have files. Resume halfway.
+    plan(
+        1,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 0 }, hits(40, 31, &[40, 31])),
+            (Videos { before: 31 }, HistoryStep::Flood(121)),
+        ],
+    );
+    let state = read(1).await;
+    assert_eq!(state.stop_reason.as_deref(), Some(refusal::FLOOD_WAIT));
+    assert_eq!(state.files_read, 2);
+    assert!(
+        state.cursor
+            == HistoryCursor {
+                pending_high: 40,
+                new_before: 31,
+                ..Default::default()
+            }
+    );
+    plan(
+        1,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 31 }, hits(30, 25, &[25])),
+            (Videos { before: 25 }, empty()),
+            (Documents { before: 0 }, hits(42, 20, &[42, 31, 20])),
+            (Documents { before: 20 }, empty()),
+        ],
+    );
+    let state = read(1).await;
+    let complete = |old_before, document_before| HistoryCursor {
+        old_before,
+        document_before,
+        videos_done: true,
+        exhausted: true,
+        ..Default::default()
+    };
+    assert!(state.cursor == complete(40, 42));
+    assert!(state.stop_reason.is_none());
+    assert_eq!(state.files_read, 5);
+
+    // An idle pass asks once per index, revisits old files and writes nothing.
+    plan(
+        1,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 0 }, hits(40, 25, &[40, 31, 25])),
+            (Documents { before: 0 }, hits(42, 20, &[42, 31, 20])),
+            (Revisit(vec![42, 40, 31, 25, 20]), empty()),
+        ],
+    );
+    let before = changes(h).await;
+    let idle = read(1).await;
+    assert_eq!(changes(h).await, before);
+    assert_eq!(idle.last_read_at, state.last_read_at);
+
+    // Files saved before the interruption are not the covered mark. The next
+    // process continues below them instead of stopping at the top.
+    plan(
+        1,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 0 }, hits(90, 71, &[90, 71])),
+            (Videos { before: 71 }, HistoryStep::Flood(121)),
+        ],
+    );
+    let state = read(1).await;
+    assert_eq!(
+        (
+            state.cursor.pending_high,
+            state.cursor.new_before,
+            state.cursor.old_before
+        ),
+        (90, 71, 40)
+    );
+    plan(
+        1,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 71 }, hits(60, 31, &[60, 31])),
+            (Documents { before: 0 }, hits(80, 42, &[80, 42])),
+            (Revisit(vec![42, 40, 31, 25, 20]), empty()),
+        ],
+    );
+    let state = read(1).await;
+    assert!(state.cursor == complete(90, 80));
+    assert_eq!(state.files_read, 9);
+
+    // The same holds for documents, without repeating the finished videos.
+    plan(
+        1,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 0 }, hits(90, 90, &[90])),
+            (Documents { before: 0 }, hits(140, 121, &[140, 121])),
+            (Documents { before: 121 }, HistoryStep::Flood(121)),
+        ],
+    );
+    assert_eq!(read(1).await.cursor.document_before, 80);
+    plan(
+        1,
+        vec![
+            (window(0), empty()),
+            (Documents { before: 121 }, hits(120, 80, &[120, 80])),
+            (Revisit(vec![90, 80, 71, 60, 42, 40, 31, 25, 20]), empty()),
+        ],
+    );
+    let state = read(1).await;
+    assert!(state.cursor == complete(90, 140));
+    assert_eq!(state.files_read, 12);
+
+    // The window is back. Search covers up to 145 and the window the rest.
+    let mut saved = vec![140, 121, 120, 90, 80, 71, 60, 42, 40, 31, 25, 20];
+    plan(
+        1,
+        vec![
+            (window(0), hits(150, 141, &[150, 145])),
+            (Videos { before: 0 }, hits(145, 90, &[145, 90])),
+            (Documents { before: 0 }, hits(140, 140, &[140])),
+            (Revisit(saved.clone()), empty()),
+        ],
+    );
+    let state = read(1).await;
+    assert_eq!((state.cursor.high, state.files_read), (145, 13));
+    saved.insert(0, 145);
+    plan(
+        1,
+        vec![
+            (window(145), hits(150, 146, &[150])),
+            (Revisit(saved.clone()), empty()),
+        ],
+    );
+    let state = read(1).await;
+    saved.insert(0, 150);
+    assert!(
+        state.cursor
+            == HistoryCursor {
+                high: 150,
+                ..complete(0, 0)
+            }
+    );
+    assert_eq!(state.files_read, 14);
+    let rows = app.files(1, FileFilter::default()).await.unwrap();
+    assert_eq!(rows.iter().map(|f| f.media.id).collect::<Vec<_>>(), saved);
+
+    // Nothing was delivered. Warn only where discovery counted files, write
+    // the warning once, and let a later answer clear it.
+    for (id, warning) in [(2, Some(refusal::HISTORY_WITHHELD)), (3, None)] {
+        let mut before = None;
+        for attempt in 0..2 {
+            plan(
+                id,
+                vec![
+                    (window(0), empty()),
+                    (Videos { before: 0 }, empty()),
+                    (Documents { before: 0 }, empty()),
+                ],
+            );
+            let state = read(id).await;
+            assert_eq!(state.stop_reason.as_deref(), warning);
+            assert_eq!(state.files_read, 0);
+            assert!(state.cursor == complete(0, 0));
+            let after = changes(h).await;
+            if attempt == 1 {
+                assert_eq!(after, before);
+            }
+            before = after;
+        }
+    }
+    plan(
+        2,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 0 }, hits(5, 5, &[5])),
+            (Videos { before: 5 }, empty()),
+            (Documents { before: 0 }, empty()),
+        ],
+    );
+    let state = read(2).await;
+    assert!(state.stop_reason.is_none());
+    assert_eq!(state.files_read, 1);
+
+    fair_turns(&build, &script, &clock, &saved).await;
+}
+
+// Dialog 1 uses the window, 2 finished its search and 3 is in the middle of it.
+async fn fair_turns(
+    build: &impl Fn() -> Arc<TelegramService>,
+    script: &Script,
+    clock: &Clock,
+    saved: &[i32],
+) {
+    use HistoryRequest::{Documents, Revisit, Videos, Window};
+    let window = |above| Window { before: 0, above };
+    let empty = || hits(0, 0, &[]);
+    let plan = |id, steps: Vec<(HistoryRequest, HistoryStep)>| {
+        script
+            .dialogs
+            .lock()
+            .unwrap()
+            .entry(id)
+            .or_default()
+            .extend(steps);
+    };
+    let others = || {
+        plan(
+            1,
+            vec![(window(150), empty()), (Revisit(saved.to_vec()), empty())],
+        );
+        plan(
+            2,
+            vec![
+                (window(0), empty()),
+                (Videos { before: 0 }, hits(5, 5, &[5])),
+                (Documents { before: 0 }, empty()),
+                (Revisit(vec![5]), empty()),
+            ],
+        );
+    };
+    let turns = || {
+        let mut ids = std::mem::take(&mut *script.history_reads.lock().unwrap());
+        ids.dedup();
+        ids
+    };
+    turns();
+    others();
+    plan(
+        3,
+        vec![
+            (window(0), empty()),
+            (Videos { before: 0 }, hits(900, 900, &[900])),
+            (Videos { before: 900 }, HistoryStep::Flood(121)),
+            // Only the interrupted dialog is left in this round.
+            (window(0), empty()),
+            (Videos { before: 900 }, HistoryStep::Flood(121)),
+        ],
+    );
+    let app = build();
+    let shutdown = CancellationToken::new();
+    let mut timers = clock.1.subscribe();
+    let worker = tokio::spawn(app.clone().run_history(shutdown.clone()));
+    for expected in [&[1, 2, 3][..], &[3]] {
+        let deadline = clock.now() + chrono::Duration::seconds(121);
+        timers.wait_for(|at| *at == Some(deadline)).await.unwrap();
+        assert_eq!(turns(), expected);
+        if expected.len() == 1 {
+            // A new round starts with the others, and a long search stops
+            // at the page limit: the window plus 19 pages.
+            others();
+            plan(3, vec![(window(0), empty())]);
+            plan(
+                3,
+                (882..=900)
+                    .rev()
+                    .map(|before| (Videos { before }, hits(before - 1, before - 1, &[])))
+                    .collect(),
+            );
+        }
+        clock.0.send_replace(deadline);
+    }
+    let deadline = clock.now() + chrono::Duration::minutes(5);
+    timers.wait_for(|at| *at == Some(deadline)).await.unwrap();
+    assert_eq!(turns(), [1, 2, 3]);
+    let cursor = app.history_progress(3).await.unwrap().cursor;
+    assert_eq!((cursor.pending_high, cursor.new_before), (900, 881));
+    assert!(!cursor.videos_done);
+    shutdown.cancel();
+    worker.await.unwrap();
+
+    // The pass covers the dialog being read and those still waiting, but a
+    // request for one it already finished takes over the slot.
+    let finished = || vec![(window(150), empty()), (Revisit(saved.to_vec()), empty())];
+    let blocked = || vec![(window(0), HistoryStep::AwaitCancel)];
+    plan(1, finished());
+    plan(2, blocked());
+    let app = build();
+    let shutdown = CancellationToken::new();
+    let worker = tokio::spawn(app.clone().run_history(shutdown.clone()));
+    script.history_entered.notified().await;
+    for id in [2, 3] {
+        assert_eq!(
+            app.request_history(id)
+                .await
+                .err()
+                .unwrap()
+                .validation_reason(),
+            Some(refusal::HISTORY_IN_PROGRESS)
+        );
+    }
+    assert!(app.history_progress(2).await.unwrap().reading);
+    plan(1, finished());
+    plan(3, blocked());
+    app.request_history(1).await.unwrap().await.unwrap();
+    script.history_cancelled.notified().await;
+    script.history_entered.notified().await;
+    assert!(app.history_progress(3).await.unwrap().reading);
+    shutdown.cancel();
+    script.history_cancelled.notified().await;
+    worker.await.unwrap();
+}
+
+#[tokio::test]
+async fn telegram_search_only_history_sqlite() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        search_only_scenario(&Harness::sqlite_with_catalog().await).await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn telegram_search_only_history_postgres() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::postgres_with_catalog("telegram_search_only")
+            .await
+            .expect("isolated database");
+        search_only_scenario(&h).await;
+        h.finish().await;
     })
     .await
     .unwrap();

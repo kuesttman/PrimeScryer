@@ -91,7 +91,7 @@ impl TelegramService {
     }
 
     pub async fn refresh(self: &Arc<Self>) -> AppResult<()> {
-        let mut work = self.acquire_work(false).await?;
+        let mut work = self.acquire_work(false, None).await?;
         let data = self.credentials().await?;
         if data.session.is_none() || data.revocation_pending {
             return Err(refused(INVALID_STATE));

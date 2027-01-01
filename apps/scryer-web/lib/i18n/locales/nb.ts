@@ -17517,6 +17517,10 @@ const nb: LocaleDictionary = {
     "Overvåking av denne chatten er slått av.",
   "telegram.refusal.channelInaccessible":
     "Telegram nektet tilgang til denne chatten.",
+  "telegram.refusal.historyWithheld":
+    "Telegram teller filer i denne chatten, men returnerte ingen. Scryer fortsetter å prøve.",
+  "telegram.refusal.historyInProgress":
+    "Denne chatten er allerede med i lesingen som pågår.",
   "telegram.refusal.channelLimit":
     "Grensen på 10 000 kanaler og grupper er nådd.",
   "telegram.refusal.invalidRequest": "Sjekk kanalen, biblioteket og filtrene.",

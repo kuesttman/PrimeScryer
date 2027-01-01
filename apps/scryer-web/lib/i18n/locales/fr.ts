@@ -17861,6 +17861,10 @@ const fr: LocaleDictionary = {
     "La surveillance de cette discussion est désactivée.",
   "telegram.refusal.channelInaccessible":
     "Telegram a refusé l’accès à cette discussion.",
+  "telegram.refusal.historyWithheld":
+    "Telegram compte des fichiers dans cette discussion, mais n’en a renvoyé aucun. Scryer continuera d’essayer.",
+  "telegram.refusal.historyInProgress":
+    "Cette discussion fait déjà partie de la lecture en cours.",
   "telegram.refusal.channelLimit":
     "Limite de 10 000 chaînes et groupes atteinte.",
   "telegram.refusal.invalidRequest":

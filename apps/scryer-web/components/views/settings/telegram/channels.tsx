@@ -229,6 +229,7 @@ type Props = {
   waiting: boolean;
   connected: boolean;
   format: (value: number) => string;
+  refreshStatus: () => void;
 };
 
 export function TelegramChannels({
@@ -241,6 +242,7 @@ export function TelegramChannels({
   waiting,
   connected,
   format,
+  refreshStatus,
 }: Props) {
   const t = useTranslate();
   const [search, setSearch] = useState("");
@@ -274,6 +276,7 @@ export function TelegramChannels({
     filters,
     cursor,
     history.length + 1,
+    refreshStatus,
   );
   useLayoutEffect(() => {
     if (!navigating.current || !page || refreshing) return;

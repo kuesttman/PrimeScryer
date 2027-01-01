@@ -17638,6 +17638,10 @@ const pl: LocaleDictionary = {
     "Monitorowanie tego czatu jest wyłączone.",
   "telegram.refusal.channelInaccessible":
     "Telegram odmówił dostępu do tego czatu.",
+  "telegram.refusal.historyWithheld":
+    "Telegram wykazuje pliki w tym czacie, ale żadnego nie zwrócił. Scryer będzie ponawiać próby.",
+  "telegram.refusal.historyInProgress":
+    "Ten czat jest już objęty trwającym odczytem.",
   "telegram.refusal.channelLimit": "Osiągnięto limit 10 000 kanałów i grup.",
   "telegram.refusal.invalidRequest": "Sprawdź kanał, bibliotekę i filtry.",
   "telegram.refusal.notConfigured":

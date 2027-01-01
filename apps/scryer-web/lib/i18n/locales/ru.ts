@@ -17657,6 +17657,9 @@ const ru: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Отслеживание этого чата отключено.",
   "telegram.refusal.channelInaccessible":
     "Telegram отказал в доступе к этому чату.",
+  "telegram.refusal.historyWithheld":
+    "Telegram показывает файлы в этом чате, но не вернул ни одного. Scryer продолжит попытки.",
+  "telegram.refusal.historyInProgress": "Этот чат уже входит в текущее чтение.",
   "telegram.refusal.channelLimit": "Достигнут лимит в 10 000 каналов и групп.",
   "telegram.refusal.invalidRequest": "Проверьте канал, библиотеку и фильтры.",
   "telegram.refusal.notConfigured": "Сначала сохраните учётные данные API.",

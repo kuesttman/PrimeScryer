@@ -187,7 +187,7 @@ impl TelegramService {
         after: Option<i64>,
         cancel: CancellationToken,
     ) -> AppResult<Option<Pass>> {
-        let mut work = self.acquire_work(channel.is_none()).await?;
+        let mut work = self.acquire_work(channel.is_none(), channel).await?;
         if cancel.is_cancelled() {
             return Err(refused(CANCELLED));
         }
@@ -290,7 +290,12 @@ impl TelegramService {
 
     async fn read_dialogs(&self, pass: &mut Pass) -> AppResult<()> {
         let mut order: Vec<_> = pass.targets.keys().copied().collect();
-        order.sort_unstable_by_key(|id| (pass.targets[id].cursor.high != 0, *id));
+        // Only untouched dialogs go first. One read by search keeps high == 0
+        // forever and must wait for its turn like any other.
+        order.sort_unstable_by_key(|id| (pass.targets[id].cursor != HistoryCursor::default(), *id));
+        if let Work::History { channels, .. } = &mut *self.work.lock().await {
+            *channels = order.iter().copied().collect();
+        }
         let mut stopped = HashMap::<_, Vec<_>>::new();
         let mut outcome = Ok(());
         for (index, id) in order.into_iter().enumerate() {
@@ -303,8 +308,12 @@ impl TelegramService {
                 *reading = Some(id);
             }
             let result = self.read_channel(pass, &mut target).await;
-            if let Work::History { reading, .. } = &mut *self.work.lock().await {
+            if let Work::History {
+                reading, channels, ..
+            } = &mut *self.work.lock().await
+            {
                 *reading = None;
+                channels.remove(&id);
             }
             if let Err(error) = result {
                 let code = error.validation_reason().unwrap_or(STORE);
@@ -316,7 +325,12 @@ impl TelegramService {
                 stopped.entry(code).or_default().push(target);
                 if !matches!(
                     code,
-                    REJECTED | CHANNEL_INACCESSIBLE | CHANNEL_ABSENT | TIMEOUT | INVALID_RESPONSE
+                    REJECTED
+                        | CHANNEL_INACCESSIBLE
+                        | CHANNEL_ABSENT
+                        | HISTORY_WITHHELD
+                        | TIMEOUT
+                        | INVALID_RESPONSE
                 ) {
                     outcome = Err(error);
                     break;
@@ -402,18 +416,32 @@ impl TelegramService {
         while budget > 0 {
             budget -= 1;
             let request = HistoryRequest::Window {
-                before: target.cursor.new_before,
+                before: if target.cursor.high == 0 {
+                    0
+                } else {
+                    target.cursor.new_before
+                },
                 above: target.cursor.high,
             };
             let page = self.page_history(pass, target.channel, request).await?;
             let mut cursor = target.cursor.clone();
             if cursor.high == 0 {
-                if page.newest == 0 {
-                    return self.commit_page(pass, target, cursor, page).await;
+                let searched = cursor
+                    .new_before
+                    .max(cursor.old_before)
+                    .max(cursor.document_before)
+                    != 0;
+                if page.newest == 0 || searched {
+                    return self
+                        .search_channel(pass, target, &previous, page.newest, budget)
+                        .await;
                 }
-                cursor.high = page.newest;
-                cursor.old_before = page.oldest;
-                cursor.document_before = page.oldest;
+                cursor = HistoryCursor {
+                    high: page.newest,
+                    old_before: page.oldest,
+                    document_before: page.oldest,
+                    ..Default::default()
+                };
             } else {
                 // Do not promote the tentative high watermark until the entire
                 // gap has been crossed, even across a restart or a flood wait.
@@ -467,6 +495,89 @@ impl TelegramService {
         }
         if previous.cursor.high != 0 {
             self.recheck(pass, target, &previous).await?;
+        }
+        Ok(())
+    }
+
+    // Each index descends from its newest message to the mark it already
+    // covered. Files and position are saved together and the mark only moves
+    // at the end, so an interruption resumes the same descent and never takes
+    // the files saved on the way for the covered range.
+    async fn search_channel(
+        &self,
+        pass: &mut Pass,
+        target: &mut HistoryTarget,
+        previous: &HistoryTarget,
+        window: i32,
+        mut budget: usize,
+    ) -> AppResult<()> {
+        // Keep a standing warning out of the page commits. An idle retry must
+        // not clear it just to write it again.
+        let warned = target
+            .stop_reason
+            .take_if(|reason| *reason == HISTORY_WITHHELD);
+        let from_top = previous.cursor.exhausted && previous.cursor.new_before == 0;
+        let mut documents = previous.cursor.videos_done && !from_top;
+        let mut complete = false;
+        while budget > 0 && !complete {
+            budget -= 1;
+            let mut cursor = target.cursor.clone();
+            let before = cursor.new_before;
+            let (request, covered) = if documents {
+                (HistoryRequest::Documents { before }, cursor.document_before)
+            } else {
+                (HistoryRequest::Videos { before }, cursor.old_before)
+            };
+            let mut page = self.page_history(pass, target.channel, request).await?;
+            page.files.retain(|f| f.id > covered);
+            let ids: Vec<_> = page.files.iter().map(|f| f.id).collect();
+            let known = self.store.known_messages(target, &ids).await?;
+            page.files.retain(|f| !known.contains(&f.id));
+            let head = cursor.pending_high.max(page.newest).max(covered);
+            if page.oldest > covered {
+                cursor.pending_high = head;
+                cursor.new_before = page.oldest;
+                cursor.videos_done = documents;
+            } else {
+                cursor.pending_high = 0;
+                cursor.new_before = 0;
+                cursor.videos_done = true;
+                if documents {
+                    cursor.document_before = head;
+                    cursor.exhausted = true;
+                    complete = true;
+                } else {
+                    cursor.old_before = head;
+                    documents = true;
+                }
+            }
+            self.album_photos(pass, target.channel, &mut page.files)
+                .await?;
+            self.commit_page(pass, target, cursor, page).await?;
+        }
+        let mut cursor = target.cursor.clone();
+        let newest = cursor.old_before.max(cursor.document_before);
+        if complete && newest == 0 {
+            if target.counted > 0 {
+                target.stop_reason = warned;
+                return Err(refused(HISTORY_WITHHELD));
+            }
+            if warned.is_some() {
+                target.stop_reason = warned;
+                self.commit_page(pass, target, cursor, HistoryPage::default())
+                    .await?;
+            }
+        } else if complete && from_top && window != 0 {
+            // The window answered before both searches started, so they cover
+            // everything up to its head. The next pass continues from there.
+            cursor.high = window.min(newest);
+            cursor.old_before = 0;
+            cursor.document_before = 0;
+            self.commit_page(pass, target, cursor, HistoryPage::default())
+                .await?;
+        }
+        if previous.cursor.exhausted {
+            self.recheck(pass, target, previous).await?;
         }
         Ok(())
     }

@@ -17525,6 +17525,10 @@ const hu: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "A csevegés figyelése ki van kapcsolva.",
   "telegram.refusal.channelInaccessible":
     "A Telegram megtagadta a hozzáférést ehhez a csevegéshez.",
+  "telegram.refusal.historyWithheld":
+    "A Telegram szerint vannak fájlok ebben a csevegésben, de egyet sem adott vissza. A Scryer tovább próbálkozik.",
+  "telegram.refusal.historyInProgress":
+    "Ez a csevegés már szerepel a folyamatban lévő olvasásban.",
   "telegram.refusal.channelLimit":
     "A csatornák és csoportok száma elérte a 10 000-es korlátot.",
   "telegram.refusal.invalidRequest":

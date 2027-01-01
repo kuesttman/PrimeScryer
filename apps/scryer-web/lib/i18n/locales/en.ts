@@ -17165,6 +17165,10 @@ const en: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Monitoring is disabled for this chat.",
   "telegram.refusal.channelInaccessible":
     "Telegram denied access to this chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram counts files in this chat but returned none. Scryer will keep trying.",
+  "telegram.refusal.historyInProgress":
+    "This chat is already part of the read in progress.",
   "telegram.refusal.channelLimit":
     "Limit of 10,000 channels and groups reached.",
   "telegram.refusal.invalidRequest": "Check the channel, library and filters.",

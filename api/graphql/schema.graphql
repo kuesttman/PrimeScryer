@@ -46625,7 +46625,7 @@ type TelegramHistory {
 	"""
 	newBefore: Int!
 	"""
-	Exclusive cursor for older messages, or zero.
+	Exclusive cursor for older messages, or zero. When highId is zero, the newest video covered by search.
 	"""
 	oldBefore: Int!
 	"""
