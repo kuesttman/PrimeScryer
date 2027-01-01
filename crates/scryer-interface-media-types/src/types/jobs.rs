@@ -686,6 +686,17 @@ pub enum ExternalWorkItemResult {
     Skipped,
 }
 
+/// Reason the producer must stay paused.
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+pub enum ExternalWorkPauseReason {
+    /// A manual pause is still in effect.
+    Operator,
+    /// A weekly pause window applies to this run.
+    Schedule,
+    /// The daily Drive quota has been reached.
+    DriveQuota,
+}
+
 /// An external program's labels are plain text.
 #[derive(SimpleObject, Clone)]
 pub struct ExternalWorkItemPayload {
@@ -717,6 +728,8 @@ pub struct ExternalWorkPayload {
     pub timeout_minutes: i32,
     /// Time of the latest report in UTC, or registration time before the first report.
     pub last_report_at: DateTime<Utc>,
+    /// Automatic pause in the latest reply to the producer, null while it may run or is paused by hand.
+    pub pause_reason: Option<ExternalWorkPauseReason>,
     #[graphql(skip)]
     pub active: bool,
 }

@@ -11996,6 +11996,10 @@ type ExternalWorkPayload {
 	"""
 	lastReportAt: DateTime!
 	"""
+	Automatic pause in the latest reply to the producer, null while it may run or is paused by hand.
+	"""
+	pauseReason: ExternalWorkPauseReason
+	"""
 	True only while active and past the reporting deadline.
 	"""
 	noSignal: Boolean!

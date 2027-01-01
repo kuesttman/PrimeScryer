@@ -905,6 +905,12 @@ async fn external_work_schedule_releases_only_automatic_pauses() {
             .unwrap();
         assert_eq!(automatic.command, Directive::Pause);
         assert_eq!(automatic.reason, Some(PauseReason::Schedule));
+        let live = async || {
+            let tracker = &app.runtime.jobs.job_run_tracker;
+            let run = tracker.active_run(&id).await.unwrap();
+            run.external_work().unwrap().pause_reason
+        };
+        assert_eq!(live().await, Some(PauseReason::Schedule));
         assert_eq!(store.recorded_runs().await[0].status, JobRunStatus::Running);
         set_time(21);
         assert_eq!(
@@ -914,6 +920,8 @@ async fn external_work_schedule_releases_only_automatic_pauses() {
                 .command,
             Directive::Continue
         );
+        // The reply is live state. Entering or leaving a window writes nothing.
+        assert_eq!(live().await, None);
         assert_eq!(store.update_job_run_calls.load(Ordering::SeqCst), 0);
     })
     .await;

@@ -106,6 +106,9 @@ pub struct Details {
     pub failed: i64,
     pub message: Option<String>,
     pub items: Vec<Item>,
+    /// Reason in the latest reply to the producer. Live only, never checkpointed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pause_reason: Option<PauseReason>,
 }
 
 fn orphaned(progress: Option<&str>, now: DateTime<Utc>) -> bool {
@@ -354,6 +357,7 @@ impl AppUseCase {
             failed: 0,
             message: None,
             items: Vec::new(),
+            pause_reason: None,
         };
         let activity = JobRunActivity {
             runs_on: JobRunsOn::from_worker(start.server),
@@ -441,6 +445,8 @@ impl AppUseCase {
         details.failed = report.failed;
         details.message = report.message;
         details.items = report.items;
+        // The checkpoint below must not change because of a past reply.
+        details.pause_reason = None;
         let mut previous = decode(saved.progress_json.as_deref()).ok_or_else(invalid_record)?;
         let due = now - previous.last_report_at >= WRITE_INTERVAL;
         // A heartbeat updates liveness in memory, never dirties a checkpoint.
@@ -461,6 +467,10 @@ impl AppUseCase {
         }
         run.status = saved.status;
         let decision = limits.lock().await.decide(&run, &details.kind, now, used);
+        if decision.reason.is_some() {
+            details.pause_reason = decision.reason;
+            run.progress_json = Some(serde_json::json!(details).to_string());
+        }
         tracker.upsert_active_run(run).await;
         Ok(decision)
     }
