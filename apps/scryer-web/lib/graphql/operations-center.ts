@@ -87,7 +87,7 @@ const activeFields = `
   ${operationFields}
   controls { cancellable pausable }
   progress { done total unit rate estimatedFinishAt phase }
-  externalWork { ${workDetails} noSignal lastReportAt timeoutMinutes }
+  externalWork { ${workDetails} noSignal lastReportAt timeoutMinutes pauseReason }
 `;
 
 export const activeOperationsQuery = `query ActiveOperations {
@@ -122,3 +122,30 @@ export const operationControlMutations = {
     run: cancelJobRun(id:$id) { status controls { cancellable pausable } }
   }`,
 };
+
+export const operationSummaryQuery = `query OperationSummary {
+  externalServers { bandwidthMbps noSignal }
+  operationsLimits { driveQuotaGb bandwidth { mbps } pauses { enabled } }
+  externalDriveUsage { totalBytes }
+}`;
+
+export const operationServersQuery = `query OperationServers {
+  externalServers {
+    id name diskFreeBytes diskTotalBytes cpuPercent memoryPercent
+    bandwidthMbps lastReportAt noSignal
+    activeRuns { id displayName externalWork { kind } }
+  }
+  externalDriveUsage { totalBytes byKind { kind bytes } }
+}`;
+
+const limitFields = `
+  driveQuotaGb quotaAction
+  bandwidth { serverId mbps }
+  pauses { name days from until kind enabled }
+`;
+export const operationLimitsQuery = `query OperationLimits {
+  operationsLimits { ${limitFields} }
+}`;
+export const setOperationLimitsMutation = `mutation SetOperationLimits($input:OperationsLimitsInput!) {
+  setOperationsLimits(input:$input) { ${limitFields} }
+}`;
