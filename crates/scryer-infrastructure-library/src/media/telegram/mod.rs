@@ -27,17 +27,40 @@ pub fn service(
     Arc::new(TelegramService::new(
         Arc::new(Store::new(db)),
         Arc::new(KeyedDriveSecretCipher::new(key)),
-        Arc::new(TelegramGateway),
+        Arc::new(TelegramGateway::default()),
         Arc::new(SystemClock),
     ))
 }
 
-struct TelegramGateway;
+// Never serialize, log or clone the directory. The service admits just one
+// client at a time. No directory lock is held over a Telegram request.
+#[derive(Default)]
+struct TelegramGateway(Arc<RwLock<Directory>>);
+
+#[derive(Default)]
+struct Directory {
+    owner: Option<i64>,
+    revision: i64,
+    peers: HashMap<i64, Arc<tg::Channel>>,
+    next: Option<Arc<tg::Cursor>>,
+}
 
 struct ConnectionClient {
     inner: tg::Telegram,
-    cursor: Option<tg::Cursor>,
-    peers: HashMap<i64, tg::Channel>,
+    cursor: Option<Arc<tg::Cursor>>,
+    directory: Arc<RwLock<Directory>>,
+}
+
+impl ConnectionClient {
+    fn peer(&self, id: i64) -> Remote<Arc<tg::Channel>> {
+        self.directory
+            .read()
+            .map_err(|_| Failure::new(refusal::INVALID_STATE))?
+            .peers
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| Failure::new(refusal::CHANNEL_ABSENT))
+    }
 }
 
 fn failure(error: tg::Error) -> Failure {
@@ -48,8 +71,14 @@ fn failure(error: tg::Error) -> Failure {
 }
 
 impl Gateway for TelegramGateway {
+    fn forget_dialogs(&self) {
+        *self.0.write().unwrap_or_else(|e| e.into_inner()) = Directory::default();
+    }
+
     fn open(
         &self,
+        revision: i64,
+        owner: Option<i64>,
         id: i32,
         hash: SecretText,
         session: Option<SecretText>,
@@ -65,10 +94,25 @@ impl Gateway for TelegramGateway {
                 tg::Telegram::restore(credentials, Secret::new(bytes)).map_err(failure)?
             }
         };
+        let mut directory = self
+            .0
+            .write()
+            .map_err(|_| Failure::new(refusal::INVALID_STATE))?;
+        if directory.revision != revision
+            || directory.owner != owner
+            || owner.is_none()
+            || !matches!(inner.state(), LoginState::Authorized)
+        {
+            *directory = Directory {
+                owner,
+                revision,
+                ..Default::default()
+            };
+        }
         Ok(Box::new(ConnectionClient {
             inner,
             cursor: None,
-            peers: HashMap::new(),
+            directory: self.0.clone(),
         }))
     }
 }
@@ -94,11 +138,17 @@ impl Client for ConnectionClient {
             )),
             LoginState::Code { .. } => Ok(Challenge::Code),
             LoginState::Password => Ok(Challenge::Password),
-            LoginState::Authorized => self
-                .inner
-                .login_account_id()
-                .map(Challenge::Authorized)
-                .ok_or_else(|| Failure::new(refusal::INVALID_RESPONSE)),
+            LoginState::Authorized => {
+                let owner = self
+                    .inner
+                    .login_account_id()
+                    .ok_or_else(|| Failure::new(refusal::INVALID_RESPONSE))?;
+                self.directory
+                    .write()
+                    .map_err(|_| Failure::new(refusal::INVALID_STATE))?
+                    .owner = Some(owner);
+                Ok(Challenge::Authorized(owner))
+            }
             _ => Err(Failure::new(refusal::INVALID_STATE)),
         }
     }
@@ -126,14 +176,39 @@ impl Client for ConnectionClient {
         self.inner.public_name(cancel).await.map_err(failure)
     }
 
+    fn resume_history(&mut self) {
+        self.cursor = self
+            .directory
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .next
+            .clone();
+    }
+
+    fn has_peer(&self, id: i64) -> bool {
+        self.peer(id).is_ok()
+    }
+
+    fn invalidate_peer(&mut self, id: i64) {
+        let mut directory = self.directory.write().unwrap_or_else(|e| e.into_inner());
+        directory.peers.remove(&id);
+        // The invalid handle may have been on an earlier page.
+        directory.next = None;
+        self.cursor = None;
+    }
+
     async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page> {
         let page = self
             .inner
-            .channels(self.cursor.as_ref(), cancel)
+            .channels(self.cursor.as_deref(), cancel)
             .await
             .map_err(failure)?;
-        self.cursor = page.next;
-        self.peers.clear();
+        self.cursor = page.next.map(Arc::new);
+        let mut directory = self
+            .directory
+            .write()
+            .map_err(|_| Failure::new(refusal::INVALID_STATE))?;
+        directory.next = self.cursor.clone();
         let mut channels = Vec::with_capacity(page.channels.len());
         for mut peer in page.channels {
             let id = peer.id();
@@ -154,7 +229,10 @@ impl Client for ConnectionClient {
                     .last_message_at
                     .and_then(|v| DateTime::from_timestamp(i64::from(v), 0)),
             });
-            self.peers.insert(id, peer);
+            if directory.peers.len() >= MAX_CHANNELS && !directory.peers.contains_key(&id) {
+                return Err(Failure::new(refusal::CHANNEL_LIMIT));
+            }
+            directory.peers.insert(id, Arc::new(peer));
         }
         Ok(Page {
             channels,
@@ -164,13 +242,10 @@ impl Client for ConnectionClient {
     }
 
     async fn counts(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Counts> {
-        let peer = self
-            .peers
-            .get(&id)
-            .ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
+        let peer = self.peer(id)?;
         let result = self
             .inner
-            .media_counts(peer, cancel)
+            .media_counts(&peer, cancel)
             .await
             .map_err(failure)?;
         Ok(Counts {
@@ -185,11 +260,8 @@ impl Client for ConnectionClient {
         id: i64,
         cancel: &CancellationToken,
     ) -> Remote<Vec<suggest::Sample>> {
-        let peer = self
-            .peers
-            .get(&id)
-            .ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
-        let files = self.inner.sample(peer, cancel).await.map_err(failure)?;
+        let peer = self.peer(id)?;
+        let files = self.inner.sample(&peer, cancel).await.map_err(failure)?;
         Ok(files
             .into_iter()
             .map(|f| suggest::Sample {
@@ -206,21 +278,39 @@ impl Client for ConnectionClient {
         request: HistoryRequest,
         cancel: &CancellationToken,
     ) -> Remote<HistoryPage> {
-        let peer = self
-            .peers
-            .get(&id)
-            .ok_or_else(|| Failure::new(refusal::CHANNEL_ABSENT))?;
+        let peer = self.peer(id)?;
         let page = match request {
             HistoryRequest::Window { before, above } => {
-                self.inner.history(peer, before, above, cancel).await
+                self.inner.history(&peer, before, above, cancel).await
             }
-            HistoryRequest::Revisit(ids) => self.inner.revisit(peer, &ids, cancel).await,
+            HistoryRequest::Videos { before } => {
+                self.inner
+                    .search_history(&peer, tg::MediaFilter::Video, before, cancel)
+                    .await
+            }
+            HistoryRequest::Documents { before } => {
+                self.inner
+                    .search_history(&peer, tg::MediaFilter::Document, before, cancel)
+                    .await
+            }
+            HistoryRequest::Album(ids) => {
+                return Ok(HistoryPage {
+                    photos: self
+                        .inner
+                        .album_captions(&peer, &ids, cancel)
+                        .await
+                        .map_err(failure)?,
+                    ..Default::default()
+                });
+            }
+            HistoryRequest::Revisit(ids) => self.inner.revisit(&peer, &ids, cancel).await,
         }
         .map_err(failure)?;
         Ok(HistoryPage {
             newest: page.newest,
             oldest: page.oldest,
             deleted: page.deleted,
+            photos: vec![],
             files: page
                 .files
                 .into_iter()

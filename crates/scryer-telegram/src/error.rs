@@ -169,9 +169,11 @@ impl From<InvocationError> for Error {
             | "SESSION_EXPIRED"
             | "AUTH_KEY_UNREGISTERED"
             | "AUTH_KEY_DUPLICATED" => Self::InvalidSession,
-            "CHANNEL_PRIVATE" | "CHANNEL_INVALID" | "CHAT_FORBIDDEN" | "USER_BANNED_IN_CHANNEL" => {
-                Self::ChannelInaccessible
-            }
+            "CHANNEL_PRIVATE"
+            | "CHANNEL_INVALID"
+            | "PEER_ID_INVALID"
+            | "CHAT_FORBIDDEN"
+            | "USER_BANNED_IN_CHANNEL" => Self::ChannelInaccessible,
             _ => Self::Rejected,
         }
     }

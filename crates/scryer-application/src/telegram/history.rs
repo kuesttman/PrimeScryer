@@ -1,5 +1,5 @@
 //! Read a bounded batch of enabled dialogs using a single restored session.
-//! Access hashes never leave the adapter or survive this pass.
+//! Access hashes never leave the account-scoped adapter.
 use super::{
     refusal::*,
     service::{Completion, Work, WorkGuard},
@@ -13,8 +13,8 @@ use std::{
 };
 use tokio_util::sync::CancellationToken;
 
-const NEW_PAGES: usize = 4;
-const OLD_PAGES: usize = 2;
+const AUTOMATIC_PAGES: usize = 20;
+const SHORT_WAIT: u32 = 120;
 
 // SQL selects a bounded page by id, but Telegram presents its peers in
 // dialog order. Keep only the unfinished IDs across a rate limit, never
@@ -35,6 +35,9 @@ impl Rotation {
 
 struct Pass {
     revision: i64,
+    manual: bool,
+    listed: bool,
+    refreshed: HashSet<i64>,
     targets: HashMap<i64, HistoryTarget>,
     client: Box<dyn Client>,
     cancel: CancellationToken,
@@ -207,7 +210,8 @@ impl TelegramService {
         if data.session.is_none() || data.revocation_pending {
             return Err(refused(INVALID_STATE));
         }
-        let client = self.open(&data)?;
+        let mut client = self.open(&data)?;
+        client.resume_history();
         let done = Completion::default();
         *work = Work::History {
             automatic: channel.is_none(),
@@ -218,6 +222,9 @@ impl TelegramService {
         };
         Ok(Some(Pass {
             revision: data.revision,
+            manual: channel.is_some(),
+            listed: false,
+            refreshed: HashSet::new(),
             cancel,
             client,
             guard: WorkGuard::new(self, done),
@@ -269,87 +276,131 @@ impl TelegramService {
         pass.guard.finish(None);
     }
 
-    async fn remote<T>(&self, revision: i64, reply: Remote<T>) -> AppResult<T> {
-        match reply {
-            Ok(value) => Ok(value),
-            Err(Failure {
-                seconds: Some(seconds),
-                ..
-            }) => {
-                self.flood(revision, seconds).await?;
-                Err(refused(FLOOD_WAIT))
-            }
-            Err(e) => Err(refused(e.code)),
+    async fn wait_history(&self, pass: &Pass, seconds: u32) -> AppResult<()> {
+        self.flood(pass.revision, seconds).await?;
+        if seconds > SHORT_WAIT {
+            return Err(refused(FLOOD_WAIT));
+        }
+        tokio::select! {
+            biased;
+            _ = pass.cancel.cancelled() => Err(refused(CANCELLED)),
+            _ = self.await_limit() => Ok(()),
         }
     }
 
     async fn read_dialogs(&self, pass: &mut Pass) -> AppResult<()> {
-        // Walk dialogs once, never once per channel. Peers expire on the next page.
-        let initial = pass.targets.len();
-        while !pass.targets.is_empty() {
+        let mut order: Vec<_> = pass.targets.keys().copied().collect();
+        order.sort_unstable_by_key(|id| (pass.targets[id].cursor.high != 0, *id));
+        let mut stopped = HashMap::<_, Vec<_>>::new();
+        let mut outcome = Ok(());
+        for (index, id) in order.into_iter().enumerate() {
+            if pass.cancel.is_cancelled() {
+                outcome = Err(refused(CANCELLED));
+                break;
+            }
+            let mut target = pass.targets.remove(&id).expect("scheduled channel");
+            if let Work::History { reading, .. } = &mut *self.work.lock().await {
+                *reading = Some(id);
+            }
+            let result = self.read_channel(pass, &mut target).await;
+            if let Work::History { reading, .. } = &mut *self.work.lock().await {
+                *reading = None;
+            }
+            if let Err(error) = result {
+                let code = error.validation_reason().unwrap_or(STORE);
+                if code == FLOOD_WAIT && index > 0 {
+                    pass.targets.insert(id, target);
+                    outcome = Err(error);
+                    break;
+                }
+                stopped.entry(code).or_default().push(target);
+                if !matches!(
+                    code,
+                    REJECTED | CHANNEL_INACCESSIBLE | CHANNEL_ABSENT | TIMEOUT | INVALID_RESPONSE
+                ) {
+                    outcome = Err(error);
+                    break;
+                }
+            }
+        }
+        // In particular, an entire batch can disappear from the inventory.
+        if !pass.cancel.is_cancelled() {
+            for (code, targets) in stopped {
+                self.store
+                    .stop_history(pass.revision, &targets, code)
+                    .await?;
+            }
+        }
+        outcome
+    }
+
+    // One traversal shared by every missing target. The adapter advances
+    // its continuation only after a successful page, including empty pages.
+    async fn fetch_history(
+        &self,
+        pass: &mut Pass,
+        channel: i64,
+        request: &HistoryRequest,
+    ) -> AppResult<HistoryPage> {
+        loop {
             if pass.cancel.is_cancelled() {
                 return Err(refused(CANCELLED));
             }
-            let reply = pass.client.page(&pass.cancel).await;
-            let page = self.remote(pass.revision, reply).await?;
-            for peer in page.channels {
-                let Some(mut target) = pass.targets.remove(&peer.id) else {
-                    continue;
-                };
-                if let Work::History { reading, .. } = &mut *self.work.lock().await {
-                    *reading = Some(peer.id);
+            if !pass.client.has_peer(channel) {
+                if pass.listed {
+                    return Err(refused(CHANNEL_ABSENT));
                 }
-                let result = self.read_channel(pass, &mut target).await;
-                if let Work::History { reading, .. } = &mut *self.work.lock().await {
-                    *reading = None;
+                match pass.client.page(&pass.cancel).await {
+                    Ok(page) => {
+                        if page.truncated {
+                            return Err(refused(TRUNCATED));
+                        }
+                        pass.listed = !page.more;
+                    }
+                    Err(Failure {
+                        seconds: Some(seconds),
+                        ..
+                    }) => self.wait_history(pass, seconds).await?,
+                    Err(e) => return Err(refused(e.code)),
                 }
-                if let Err(error) = result {
-                    let code = error.validation_reason().unwrap_or(STORE);
-                    // Retry the interrupted channel first next time. If it
-                    // already had the first turn, let the other peers run.
-                    if code == FLOOD_WAIT && pass.targets.len() + 1 < initial {
-                        pass.targets.insert(peer.id, target);
-                        return Err(error);
-                    }
-                    if !pass.cancel.is_cancelled() {
-                        self.store
-                            .stop_history(pass.revision, std::slice::from_ref(&target), code)
-                            .await?;
-                    }
-                    if !matches!(
-                        code,
-                        REJECTED
-                            | CHANNEL_INACCESSIBLE
-                            | CHANNEL_ABSENT
-                            | TIMEOUT
-                            | INVALID_RESPONSE
-                    ) {
-                        return Err(error);
-                    }
-                }
+                continue;
             }
-            if page.truncated {
-                return Err(refused(TRUNCATED));
-            }
-            if !page.more {
-                if pass.cancel.is_cancelled() {
-                    return Err(refused(CANCELLED));
+            match pass
+                .client
+                .history(channel, request.clone(), &pass.cancel)
+                .await
+            {
+                Ok(page) => return Ok(page),
+                Err(Failure {
+                    seconds: Some(seconds),
+                    ..
+                }) => self.wait_history(pass, seconds).await?,
+                Err(Failure {
+                    code: CHANNEL_INACCESSIBLE,
+                    ..
+                }) => {
+                    pass.client.invalidate_peer(channel);
+                    if !pass.refreshed.insert(channel) {
+                        return Err(refused(CHANNEL_INACCESSIBLE));
+                    }
+                    pass.listed = false;
                 }
-                let missing: Vec<_> = pass.targets.drain().map(|(_, t)| t).collect();
-                self.store
-                    .stop_history(pass.revision, &missing, CHANNEL_ABSENT)
-                    .await?;
-                break;
+                Err(e) => return Err(refused(e.code)),
             }
         }
-        Ok(())
     }
 
     async fn read_channel(&self, pass: &mut Pass, target: &mut HistoryTarget) -> AppResult<()> {
         // Revisit only the range committed before this pass. Never request
         // fresh messages again while checking older edits and deletions.
         let previous = target.clone();
-        for _ in 0..NEW_PAGES {
+        let mut budget = if pass.manual {
+            usize::MAX
+        } else {
+            AUTOMATIC_PAGES
+        };
+        while budget > 0 {
+            budget -= 1;
             let request = HistoryRequest::Window {
                 before: target.cursor.new_before,
                 above: target.cursor.high,
@@ -362,6 +413,7 @@ impl TelegramService {
                 }
                 cursor.high = page.newest;
                 cursor.old_before = page.oldest;
+                cursor.document_before = page.oldest;
             } else {
                 // Do not promote the tentative high watermark until the entire
                 // gap has been crossed, even across a restart or a flood wait.
@@ -382,21 +434,35 @@ impl TelegramService {
         if target.cursor.new_before != 0 {
             return Ok(());
         }
-        for _ in 0..OLD_PAGES {
-            if target.cursor.exhausted {
-                break;
-            }
-            let request = HistoryRequest::Window {
-                before: target.cursor.old_before,
-                above: 0,
-            };
-            let page = self.page_history(pass, target.channel, request).await?;
+        while budget > 0 && !target.cursor.exhausted {
+            budget -= 1;
             let mut cursor = target.cursor.clone();
-            if page.oldest == 0 {
-                cursor.exhausted = true;
+            let request = if cursor.videos_done {
+                HistoryRequest::Documents {
+                    before: cursor.document_before,
+                }
+            } else {
+                HistoryRequest::Videos {
+                    before: cursor.old_before,
+                }
+            };
+            let mut page = self.page_history(pass, target.channel, request).await?;
+            if cursor.videos_done {
+                if page.oldest == 0 {
+                    cursor.exhausted = true;
+                } else {
+                    cursor.document_before = page.oldest;
+                    let ids: Vec<_> = page.files.iter().map(|f| f.id).collect();
+                    let known = self.store.known_messages(target, &ids).await?;
+                    page.files.retain(|f| !known.contains(&f.id));
+                }
+            } else if page.oldest == 0 {
+                cursor.videos_done = true;
             } else {
                 cursor.old_before = page.oldest;
             }
+            self.album_photos(pass, target.channel, &mut page.files)
+                .await?;
             self.commit_page(pass, target, cursor, page).await?;
         }
         if previous.cursor.high != 0 {
@@ -411,21 +477,21 @@ impl TelegramService {
         channel: i64,
         request: HistoryRequest,
     ) -> AppResult<HistoryPage> {
-        if pass.cancel.is_cancelled() {
-            return Err(refused(CANCELLED));
-        }
-        let reply = pass
-            .client
-            .history(channel, request.clone(), &pass.cancel)
-            .await;
-        let mut page = self.remote(pass.revision, reply).await?;
+        let mut page = self.fetch_history(pass, channel, &request).await?;
         if pass.cancel.is_cancelled() {
             return Err(refused(CANCELLED));
         }
         if page.files.len() + page.deleted.len() > 100 {
             return Err(refused(INVALID_RESPONSE));
         }
-        if let HistoryRequest::Window { before, above } = request {
+        let bounds = match request {
+            HistoryRequest::Window { before, above } => Some((before, above)),
+            HistoryRequest::Videos { before } | HistoryRequest::Documents { before } => {
+                Some((before, 0))
+            }
+            _ => None,
+        };
+        if let Some((before, above)) = bounds {
             if page.newest < page.oldest
                 || (page.oldest == 0) != (page.newest == 0)
                 || (page.oldest != 0 && page.oldest <= above)
@@ -441,6 +507,45 @@ impl TelegramService {
         page.files.retain(|f| seen.insert(f.id));
         page.deleted.retain(|&id| seen.insert(id));
         Ok(page)
+    }
+
+    async fn album_photos(
+        &self,
+        pass: &mut Pass,
+        channel: i64,
+        files: &mut [MessageFile],
+    ) -> AppResult<()> {
+        let mut neighbours = std::collections::BTreeSet::new();
+        for file in files.iter() {
+            if file.grouped_id.is_some()
+                && file.caption.trim().is_empty()
+                && file.photo_caption.is_none()
+            {
+                neighbours.extend((file.id - 9).max(1)..=file.id.saturating_add(9));
+            }
+        }
+        for file in files.iter() {
+            neighbours.remove(&file.id);
+        }
+        let ids: Vec<_> = neighbours.into_iter().collect();
+        let mut photos = HashMap::new();
+        for chunk in ids.chunks(100) {
+            let request = HistoryRequest::Album(chunk.to_vec());
+            let page = self.fetch_history(pass, channel, &request).await?;
+            for (id, group, caption) in page.photos {
+                photos.insert((id, group), caption);
+            }
+        }
+        for file in files {
+            if let Some(group) = file.grouped_id
+                && file.caption.trim().is_empty()
+                && file.photo_caption.is_none()
+            {
+                file.photo_caption = ((file.id - 9).max(1)..=file.id.saturating_add(9))
+                    .find_map(|id| photos.get(&(id, group)).cloned());
+            }
+        }
+        Ok(())
     }
 
     // Rotate the audit in memory. Restarting it is safe and an idle pass

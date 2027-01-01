@@ -93,6 +93,31 @@ pub struct FileSample {
     pub name: String,
 }
 
+pub(crate) fn media_search(
+    channel: &Channel,
+    filter: grammers_tl_types::enums::MessagesFilter,
+    before: i32,
+    limit: i32,
+) -> Search {
+    Search {
+        peer: channel.peer.into(),
+        q: String::new(),
+        from_id: None,
+        saved_peer_id: None,
+        saved_reaction: None,
+        top_msg_id: None,
+        filter,
+        min_date: 0,
+        max_date: 0,
+        offset_id: before,
+        add_offset: 0,
+        limit,
+        max_id: before,
+        min_id: 0,
+        hash: 0,
+    }
+}
+
 impl Telegram {
     /// Fetch one server page. Follow each continuation once, up to 100 pages per folder.
     pub async fn channels(
@@ -150,23 +175,7 @@ impl Telegram {
         let rpc = self.authorized()?;
         let mut rows = Vec::with_capacity(2 * SAMPLE_SIZE);
         for filter in [InputMessagesFilterVideo, InputMessagesFilterDocument] {
-            let request = Search {
-                peer: channel.peer.into(),
-                q: String::new(),
-                from_id: None,
-                saved_peer_id: None,
-                saved_reaction: None,
-                top_msg_id: None,
-                filter,
-                min_date: 0,
-                max_date: 0,
-                offset_id: 0,
-                add_offset: 0,
-                limit: SAMPLE_SIZE as i32,
-                max_id: 0,
-                min_id: 0,
-                hash: 0,
-            };
+            let request = media_search(channel, filter, 0, SAMPLE_SIZE as i32);
             let messages = match bounded(cancel, rpc.search(request)).await? {
                 Messages::Messages(m) => m.messages,
                 Messages::Slice(m) => m.messages,

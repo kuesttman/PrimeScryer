@@ -68,7 +68,9 @@ impl TelegramService {
     pub(super) async fn await_limit(&self) {
         let end = self.progress.borrow().wait_until;
         if let Some(end) = end {
-            self.clock.until(end).await;
+            while self.clock.now() < end {
+                self.clock.until(end).await;
+            }
             self.progress.send_modify(|p| p.wait_until = None);
         }
     }

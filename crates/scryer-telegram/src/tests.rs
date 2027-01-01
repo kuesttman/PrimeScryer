@@ -16,6 +16,7 @@ struct Script {
     logout_attempted: CancellationToken,
     folders: VecDeque<i32>,
     pages: VecDeque<(i64, i32, i32, tl::enums::messages::Dialogs)>,
+    search_offsets: VecDeque<i32>,
     searches: VecDeque<(tl::enums::MessagesFilter, Vec<tl::enums::Message>)>,
     steps: VecDeque<(&'static str, Result<Outcome>)>,
     store: Store,
@@ -149,6 +150,8 @@ impl Rpc for Script {
                 assert_eq!(req.id.len(), 3);
                 let mut edited = file_message(7, 10, "old.mkv");
                 if let tl::enums::Message::Message(m) = &mut edited {
+                    m.grouped_id = Some(91);
+                    m.message = "Moon Meadow".into();
                     m.media = Some(
                         tl::types::MessageMediaPhoto {
                             spoiler: false,
@@ -187,7 +190,19 @@ impl Rpc for Script {
         let (filter, messages) = self.searches.pop_front().expect("unexpected search");
         assert!(request.peer == tl::types::InputPeerChat { chat_id: 7 }.into());
         assert!(request.filter == filter);
-        assert_eq!(request.limit, 30);
+        if let Some(before) = self.search_offsets.pop_front() {
+            assert_eq!(
+                (
+                    request.limit,
+                    request.offset_id,
+                    request.max_id,
+                    request.min_id
+                ),
+                (100, before, before, 0)
+            );
+        } else {
+            assert_eq!(request.limit, 30);
+        }
         assert!(request.q.is_empty());
         Ok(tl::types::messages::Messages {
             messages,
@@ -429,6 +444,10 @@ fn secrets_and_unknown_rpc_details_are_redacted() {
 
 #[test]
 fn channel_access_denial_has_a_stable_reason() {
+    assert_eq!(
+        rpc_error(400, "PEER_ID_INVALID"),
+        Error::ChannelInaccessible
+    );
     assert_eq!(
         rpc_error(400, "CHANNEL_PRIVATE"),
         Error::ChannelInaccessible
@@ -1279,4 +1298,56 @@ async fn history_bounds_peer_caption_and_explicit_deletion() {
         .unwrap();
     assert_eq!(check.deleted, [10, 14]);
     assert!(check.files.is_empty());
+}
+
+#[tokio::test]
+async fn media_search_uses_separate_offsets_and_photo_lookup_is_scoped() {
+    use tl::enums::MessagesFilter::{InputMessagesFilterDocument, InputMessagesFilterVideo};
+    let rpc = Script {
+        pages: [(0, 0, 0, counted_slice(&[7], 1))].into(),
+        searches: [
+            (
+                InputMessagesFilterVideo,
+                vec![
+                    file_message(7, 31, "out.mp4"),
+                    file_message(7, 18, "E01.mp4"),
+                    file_message(8, 2, "other.mp4"),
+                ],
+            ),
+            (
+                InputMessagesFilterDocument,
+                vec![file_message(7, 12, "E02.mkv")],
+            ),
+        ]
+        .into(),
+        search_offsets: [31, 15].into(),
+        ..Default::default()
+    };
+    let (mut client, _) = scripted(rpc, LoginState::Authorized);
+    let cancel = CancellationToken::new();
+    let peers = client.channels(None, &cancel).await.unwrap();
+    let peer = &peers.channels[0];
+    for (filter, offset, id) in [
+        (MediaFilter::Video, 31, 18),
+        (MediaFilter::Document, 15, 12),
+    ] {
+        let page = client
+            .search_history(peer, filter, offset, &cancel)
+            .await
+            .unwrap();
+        assert_eq!((page.newest, page.oldest, page.files.len()), (id, id, 1));
+        assert!(page.deleted.is_empty());
+    }
+    let captions = client
+        .album_captions(peer, &[9, 10, 11], &cancel)
+        .await
+        .unwrap();
+    assert_eq!(captions, [(10, 91, "Moon Meadow".to_owned())]);
+    assert!(
+        client
+            .album_captions(peer, &[7, 8, 9], &cancel)
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }

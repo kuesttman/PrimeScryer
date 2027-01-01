@@ -223,6 +223,7 @@ impl TelegramService {
         self.store
             .configure(rev, api, wait_until, self.clock.now())
             .await?;
+        self.gateway.forget_dialogs();
         self.progress.send_modify(|p| p.wait_until = wait_until);
         Ok(())
     }
@@ -249,7 +250,7 @@ impl TelegramService {
             .transpose()
             .map_err(|_| refused(SECRET_UNREADABLE))?;
         self.gateway
-            .open(id, hash, session)
+            .open(data.revision, data.owner, id, hash, session)
             .map_err(|e| refused(e.code))
     }
 
@@ -570,6 +571,8 @@ impl TelegramService {
                 .pending_revocation(data.revision, session.clone(), self.clock.now())
                 .await?;
         }
+        self.gateway.forget_dialogs();
+        self.revisits.lock().await.clear();
         let confirmed = match self.open(&data) {
             Ok(mut client) => client.close().await.is_ok(),
             Err(_) => false,

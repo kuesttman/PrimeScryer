@@ -215,6 +215,14 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
         35,
         "be98a21b222e0d171f855306c81312484ed2ec870318867153c5e1f8e8541a28",
     ),
+    (
+        36,
+        "3c03b00101eca6ee33c7b101e083313e1a14da7e43b3e68de2f0719f93165c84",
+    ),
+    (
+        37,
+        "0fbe8491716277d7da04cbd4f197189de292e250eaf3d7c65a5482957199a7c7",
+    ),
 ];
 
 // ---------------------------------------------------------------------------
@@ -2161,6 +2169,74 @@ async fn postgres_intake_journal_upgrades_the_execution_review_track() {
         .unwrap();
     assert!(pg_table_exists(&pool, "ps_intake_exec_runs").await);
     assert_eq!(pg_ledger(&pool).await, registry_rows(PS_MIGRATIONS));
+    pool.close().await;
+    scratch.finish().await;
+}
+
+// The old reader used a single unfiltered window. A partial row must
+// resume both media indexes at the same exclusive boundary.
+const TELEGRAM_BEFORE_FILTERS: &str = "
+    INSERT INTO ps_telegram_channels
+        (account_id, id, kind, name, sort_name, level, content, score, reasons, generation, seen_at)
+    VALUES (7, 1, 'CHANNEL', 'One', 'one', 'NONE', 'MIXED', 0, '[]', 'fixture', '2026-01-01'),
+           (7, 2, 'CHANNEL', 'Two', 'two', 'NONE', 'MIXED', 0, '[]', 'fixture', '2026-01-01');
+    INSERT INTO ps_telegram_history
+        (account_id, channel_id, high_id, new_before, pending_high, old_before, exhausted, files_read)
+    VALUES (7, 1, 500, 520, 530, 44, 0, 35), (7, 2, 100, 0, 0, 2, 1, 9);";
+
+const TELEGRAM_AFTER_FILTERS: &str = "
+    SELECT COUNT(*) FROM ps_telegram_history WHERE account_id = 7
+      AND old_before = document_before AND exhausted = videos_done
+      AND ((channel_id = 1 AND high_id = 500 AND new_before = 520 AND pending_high = 530
+            AND old_before = 44 AND exhausted = 0 AND files_read = 35)
+        OR (channel_id = 2 AND old_before = 2 AND exhausted = 1 AND files_read = 9))";
+
+#[tokio::test]
+async fn sqlite_telegram_media_cursors_upgrade() {
+    let pool = memory_pool().await;
+    super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..36])
+        .await
+        .unwrap();
+    sqlx::raw_sql(TELEGRAM_BEFORE_FILTERS)
+        .execute(&pool)
+        .await
+        .unwrap();
+    super::sqlite::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(TELEGRAM_AFTER_FILTERS)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        2
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn postgres_telegram_media_cursors_upgrade() {
+    let scratch = PgScratch::create("telegram_media_cursors")
+        .await
+        .expect("isolated database");
+    let pool = scratch.pool().await;
+    super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..36])
+        .await
+        .unwrap();
+    sqlx::raw_sql(TELEGRAM_BEFORE_FILTERS)
+        .execute(&pool)
+        .await
+        .unwrap();
+    super::postgres::run_ps_migrations(&pool, MigrationMode::Apply)
+        .await
+        .unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(TELEGRAM_AFTER_FILTERS)
+            .fetch_one(&pool)
+            .await
+            .unwrap(),
+        2
+    );
     pool.close().await;
     scratch.finish().await;
 }

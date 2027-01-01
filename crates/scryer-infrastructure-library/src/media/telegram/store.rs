@@ -126,13 +126,14 @@ impl Repository for Store {
     async fn credentials(&self) -> AppResult<Option<Credentials>> {
         SqlRuntime::fetch_optional(
             self.0.read_exec(),
-            "SELECT revision, api_encrypted, session_encrypted, state, wait_until
+            "SELECT revision, account_id, api_encrypted, session_encrypted, state, wait_until
              FROM ps_telegram_account WHERE id = 1",
             &[],
         )
         .await?
         .map(|row| {
             Ok(Credentials {
+                owner: row.opt_i64("account_id")?,
                 revision: row.i64("revision")?,
                 revocation_pending: row.text("state")? == "REVOCATION_PENDING",
                 wait_until: row.opt_timestamp("wait_until")?,
