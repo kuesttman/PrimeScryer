@@ -270,6 +270,7 @@ fn merge_album(album: &mut Caption, incoming: Caption) -> bool {
     {
         album.original = incoming.original;
     }
+    album.labeled |= incoming.labeled;
     album.series |= incoming.series;
     merge(&mut album.season, incoming.season)
         && merge(&mut album.year, incoming.year)
@@ -313,6 +314,7 @@ pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
                     && caption.title.is_empty()
                 {
                     caption.title.clone_from(&album.title);
+                    caption.labeled = album.labeled;
                     caption.alternatives.clone_from(&album.alternatives);
                     caption.original.clone_from(&album.original);
                     caption.year = caption.year.or(album.year);
@@ -394,7 +396,13 @@ fn analyze(media: MessageFile, caption: Caption, mut source: IdentificationSourc
             parsed.normalized_title
         },
         year: parsed.year.filter(|_| !weak),
-        season: number(1).or_else(|| episode.and_then(|e| e.season)),
+        // The general parser defaults E05 to S01E05. Only a season written
+        // in the counter can contradict a season supplied by the album.
+        season: if numbers.is_some() && caption.season.is_some() {
+            number(1)
+        } else {
+            number(1).or_else(|| episode.and_then(|e| e.season))
+        },
         episode: number(2)
             .or_else(|| episode.and_then(|e| e.first_episode().or(e.absolute_episode))),
         resolution: parsed.quality,
@@ -442,7 +450,7 @@ fn analyze(media: MessageFile, caption: Caption, mut source: IdentificationSourc
                 });
         }
         if use_title {
-            if caption.alternatives.is_empty() {
+            if caption.alternatives.is_empty() && (caption.labeled || caption.season.is_none()) {
                 result.title = caption.title;
             } else {
                 result.title_candidates.push(caption.title);
@@ -731,10 +739,51 @@ mod tests {
     #[test]
     fn episode_filename_gets_title_and_season_from_the_caption() {
         let mut file = message("E05.mp4");
-        file.caption = "🎬 Órbita Azul, Temporada 2".into();
-        let r = analyze_file(file).parsed;
+        file.caption = "🎬 Série: Órbita Azul, Temporada 2".into();
+        let r = analyze_file(file.clone()).parsed;
         assert_eq!((r.season, r.episode), (Some(2), Some(5)));
         assert_eq!(r.title, "Órbita Azul");
+
+        file.name = "S01E05.mp4".into();
+        let r = analyze_file(file).parsed;
+        assert_eq!(
+            r.identification_source,
+            Some(IdentificationSource::Conflict)
+        );
+    }
+
+    #[test]
+    fn single_unlabeled_season_heading_needs_an_identity() {
+        use crate::catalog_sources::LocalFacts;
+        use crate::telegram::{ComparisonInput, comparison_reason};
+
+        let mut file = message("E05.mp4");
+        file.caption = "🎬 Órbita Azul, Temporada 2".into();
+        let r = analyze_file(file.clone()).parsed;
+        assert_eq!((r.season, r.episode), (Some(2), Some(5)));
+        assert!(r.title.is_empty());
+        assert_eq!(r.title_candidates, ["Órbita Azul"]);
+        let input = ComparisonInput::new(r, COMPLETE.into());
+        let review = input
+            .decide(&[LocalFacts::new(vec![], 0, 0).unwrap()])
+            .unwrap();
+        assert_eq!(
+            (review.situation, review.reason),
+            ("AMBIGUOUS", comparison_reason::CONFLICT)
+        );
+        assert!(review.title_id.is_none());
+
+        file.name = "Órbita.Azul.S02E05.mp4".into();
+        let r = analyze_file(file).parsed;
+        assert!(r.title_candidates.is_empty());
+        assert_eq!(
+            title_lookup_form(&r.title),
+            title_lookup_form("Órbita Azul")
+        );
+        assert_ne!(
+            r.identification_source,
+            Some(IdentificationSource::Conflict)
+        );
     }
 
     #[test]

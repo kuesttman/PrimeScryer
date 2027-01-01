@@ -144,6 +144,7 @@ impl Caption {
         }
         if out.title.is_empty() {
             out.title.clone_from(&out.original);
+            out.labeled = !out.original.is_empty();
         }
         out.series |= out.episode.is_some() || out.season.is_some();
         out
