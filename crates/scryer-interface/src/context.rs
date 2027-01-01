@@ -71,6 +71,24 @@ pub fn build_schema_with_log_buffer_and_restore_and_application_upgrade(
     restore: Option<RestoreContext>,
     application_upgrade_assessment: InstallationAssessment,
 ) -> ApiSchema {
+    build_schema_with_agent(
+        app,
+        auth_runtime,
+        log_buffer,
+        restore,
+        application_upgrade_assessment,
+        None,
+    )
+}
+
+pub fn build_schema_with_agent(
+    app: AppUseCase,
+    auth_runtime: AuthRuntimeStateHandle,
+    log_buffer: Option<LogBuffer>,
+    restore: Option<RestoreContext>,
+    application_upgrade_assessment: InstallationAssessment,
+    agent: Option<std::sync::Arc<dyn crate::agent::AgentService>>,
+) -> ApiSchema {
     let mut builder = Schema::build(
         QueryRoot::default(),
         MutationRoot::default(),
@@ -88,6 +106,9 @@ pub fn build_schema_with_log_buffer_and_restore_and_application_upgrade(
     .data(scryer_interface_core::toast_history::ToastHistoryStore::new());
     if let Some(buf) = log_buffer {
         builder = builder.data(buf);
+    }
+    if let Some(agent) = agent {
+        builder = builder.data(agent);
     }
     builder.finish()
 }

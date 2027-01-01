@@ -575,6 +575,34 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
+        table: "ps_agent_engines",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_agent_limits",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_agent_user_cost",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_agent_usage",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_agent_conversations",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_agent_messages",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_agent_actions",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_telegram_account",
         classification: BackupTableClassification::ResetOnRestore,
     },
@@ -2519,6 +2547,41 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_identify_artifact_refs",
         references: &["ps_identify_working_blobs", "ps_identify_dossiers"],
         instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_agent_engines",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_agent_limits",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_agent_user_cost",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_agent_usage",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_agent_conversations",
+        references: &[],
+        instants: &["updated_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_agent_messages",
+        references: &["ps_agent_conversations"],
+        instants: &["created_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_agent_actions",
+        references: &["ps_agent_conversations"],
+        instants: &["created_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_telegram_account",

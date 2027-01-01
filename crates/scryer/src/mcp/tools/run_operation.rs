@@ -112,14 +112,23 @@ fn run(context: ToolContext, mut arguments: Arguments, expected: OperationKind) 
         {
             return Ok(refused);
         }
-        let mut request =
-            async_graphql::Request::new(operation.text).operation_name(operation.name.as_str());
-        if let Some(variables) = variables {
-            request = request.variables(async_graphql::Variables::from_json(variables));
-        }
-        let (value, failed) = graphql_value(execute(&context, request).await);
-        Ok(capped(value, failed, context.result_max_bytes, expected))
+        Ok(execute_operation(&context, operation, variables).await)
     })
+}
+
+/// Both transports reach this point only after their own confirmation gate.
+pub(in crate::mcp) async fn execute_operation(
+    context: &ToolContext,
+    operation: &Operation,
+    variables: Option<Value>,
+) -> CallToolResult {
+    let mut request =
+        async_graphql::Request::new(operation.text).operation_name(operation.name.as_str());
+    if let Some(variables) = variables {
+        request = request.variables(async_graphql::Variables::from_json(variables));
+    }
+    let (value, failed) = graphql_value(execute(context, request).await);
+    capped(value, failed, context.result_max_bytes, operation.kind)
 }
 
 /// `None` when `token` confirms exactly this call by this key; otherwise the

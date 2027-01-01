@@ -462,6 +462,8 @@ app_permissions! {
     /// Following public lists, managing list exclusions for everyone, and
     /// setting members' list policies.
     ManageLists,
+    /// Allows using the panel agent under the current account.
+    UseAgent,
 }
 
 impl AppPermission {
@@ -472,6 +474,7 @@ impl AppPermission {
             Self::ManageSystemSettings => "manage_system_settings",
             Self::ManageCatalogSettings => "manage_catalog_settings",
             Self::ManageLists => "manage_lists",
+            Self::UseAgent => "use_agent",
         }
     }
 
@@ -482,6 +485,7 @@ impl AppPermission {
             "manage_system_settings" => Some(Self::ManageSystemSettings),
             "manage_catalog_settings" => Some(Self::ManageCatalogSettings),
             "manage_lists" => Some(Self::ManageLists),
+            "use_agent" => Some(Self::UseAgent),
             _ => None,
         }
     }
@@ -559,6 +563,7 @@ impl AppPermissionMask {
     pub const MANAGE_SYSTEM_SETTINGS: Self = Self(1 << 2);
     pub const MANAGE_CATALOG_SETTINGS: Self = Self(1 << 3);
     pub const MANAGE_LISTS: Self = Self(1 << 4);
+    pub const USE_AGENT: Self = Self(1 << 5);
     /// Every declared application permission, including future variants.
     pub const ALL: Self = {
         let mut bits = 0;
@@ -585,6 +590,7 @@ impl AppPermissionMask {
             AppPermission::ManageSystemSettings => Self::MANAGE_SYSTEM_SETTINGS,
             AppPermission::ManageCatalogSettings => Self::MANAGE_CATALOG_SETTINGS,
             AppPermission::ManageLists => Self::MANAGE_LISTS,
+            AppPermission::UseAgent => Self::USE_AGENT,
         }
     }
 
@@ -610,6 +616,7 @@ impl AppPermissionMask {
                 AppPermission::ManageCatalogSettings,
             ),
             (Self::MANAGE_LISTS, AppPermission::ManageLists),
+            (Self::USE_AGENT, AppPermission::UseAgent),
         ]
         .into_iter()
         .filter_map(|(mask, permission)| self.contains(mask).then_some(permission))
@@ -856,6 +863,7 @@ impl UserAuthorization {
                 AppPermission::ManageSystemSettings,
                 AppPermission::ManageCatalogSettings,
                 AppPermission::ManageLists,
+                AppPermission::UseAgent,
             ]),
             libraries: std::collections::HashMap::new(),
             default_library: LibraryPermissionMask::from_permissions([
