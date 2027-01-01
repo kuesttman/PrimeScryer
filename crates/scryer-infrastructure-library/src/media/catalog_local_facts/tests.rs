@@ -550,6 +550,7 @@ async fn telegram_compares_editions_and_episode_spans(db: StoreDatastore) {
             ComparisonInput::new(
                 FileRelease {
                     title: if episodic { "Signal Fire" } else { "Orbit" }.into(),
+                    title_candidates: vec![],
                     year: (!episodic).then_some(2024),
                     season: episodic.then_some(1),
                     episode: episodes.first().copied(),
@@ -634,6 +635,7 @@ async fn telegram_compares_absolute_anime_ranges(db: StoreDatastore) {
         let input = ComparisonInput::new(
             FileRelease {
                 title: "Quiet Meridian".into(),
+                title_candidates: vec![],
                 year: None,
                 season: None,
                 episode: Some(1),

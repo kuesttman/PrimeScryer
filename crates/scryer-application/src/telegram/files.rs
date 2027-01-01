@@ -49,6 +49,9 @@ impl IdentificationSource {
 #[derive(Clone, Serialize, Deserialize)]
 pub struct FileRelease {
     pub title: String,
+    /// Unlabeled headings awaiting a single exact catalog identity.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub title_candidates: Vec<String>,
     pub year: Option<i32>,
     pub season: Option<u32>,
     pub episode: Option<u32>,
@@ -68,6 +71,25 @@ pub struct FileRelease {
     pub episodic: bool,
     #[serde(default)]
     pub accepted: bool,
+}
+
+impl FileRelease {
+    /// Project the last comparison without overwriting the stored heading evidence.
+    pub fn apply_heading_match(&mut self, reason: &str, form: Option<&str>) {
+        if self.title_candidates.is_empty() {
+            return;
+        }
+        if reason == super::comparison_reason::CONFLICT {
+            self.identification_source = Some(IdentificationSource::Conflict);
+        } else if let Some(form) = form
+            && let Some(title) = self
+                .title_candidates
+                .iter()
+                .find(|t| title_lookup_form(t) == form)
+        {
+            self.title.clone_from(title);
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -233,11 +255,15 @@ fn merge_album(album: &mut Caption, incoming: Caption) -> bool {
             (_, None) => true,
         }
     }
-    if different(&album.title, &incoming.title) || different(&album.original, &incoming.original) {
+    if different(&album.title, &incoming.title)
+        || different(&album.original, &incoming.original)
+        || (!album.title.is_empty() && album.alternatives != incoming.alternatives)
+    {
         return false;
     }
     if album.title.is_empty() || incoming.title < album.title {
         album.title = incoming.title;
+        album.alternatives = incoming.alternatives;
     }
     if album.original.is_empty()
         || (!incoming.original.is_empty() && incoming.original < album.original)
@@ -287,6 +313,7 @@ pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
                     && caption.title.is_empty()
                 {
                     caption.title.clone_from(&album.title);
+                    caption.alternatives.clone_from(&album.alternatives);
                     caption.original.clone_from(&album.original);
                     caption.year = caption.year.or(album.year);
                     caption.season = caption.season.or(album.season);
@@ -299,7 +326,9 @@ pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
             } else if file.caption.trim().is_empty()
                 && let Some(photo) = &file.photo_caption
             {
-                caption.title = Caption::parse(photo).title;
+                let poster = Caption::parse(photo);
+                caption.title = poster.title;
+                caption.alternatives = poster.alternatives;
                 source = IdentificationSource::Poster;
             }
             analyze(file, caption, source)
@@ -345,6 +374,7 @@ fn analyze(media: MessageFile, caption: Caption, mut source: IdentificationSourc
         e.season.is_none() && e.episode_numbers.is_empty() && e.absolute_episode_numbers.len() > 1
     });
     let mut result = FileRelease {
+        title_candidates: Vec::new(),
         accepted,
         edition: super::Edition::of(None, release),
         episodic: episode.is_some() || numbers.is_some(),
@@ -376,6 +406,10 @@ fn analyze(media: MessageFile, caption: Caption, mut source: IdentificationSourc
         source = Filename;
     } else if different(&result.title, &caption.title)
         && (caption.original.is_empty() || different(&result.title, &caption.original))
+        && caption
+            .alternatives
+            .iter()
+            .all(|title| different(&result.title, title))
         || result.year.zip(caption.year).is_some_and(|(a, b)| a != b)
         || result
             .season
@@ -408,7 +442,12 @@ fn analyze(media: MessageFile, caption: Caption, mut source: IdentificationSourc
                 });
         }
         if use_title {
-            result.title = caption.title;
+            if caption.alternatives.is_empty() {
+                result.title = caption.title;
+            } else {
+                result.title_candidates.push(caption.title);
+                result.title_candidates.extend(caption.alternatives);
+            }
         }
         result.year = result.year.or(caption.year);
         result.season = result.season.or(caption.season);
@@ -696,6 +735,110 @@ mod tests {
         let r = analyze_file(file).parsed;
         assert_eq!((r.season, r.episode), (Some(2), Some(5)));
         assert_eq!(r.title, "Órbita Azul");
+    }
+
+    #[test]
+    fn unlabeled_headings_need_one_catalog_identity() {
+        use crate::catalog_sources::{
+            LocalEpisode, LocalFacts, LocalTitle, LocalTitleKind, Possession,
+        };
+        use crate::telegram::{ComparisonInput, comparison_reason};
+        use scryer_domain::MediaFacet;
+
+        let facts = |id: Option<&str>| {
+            let Some(id) = id else {
+                return LocalFacts::new(vec![], 0, 0).unwrap();
+            };
+            let title = LocalTitle {
+                title_id: id.into(),
+                facet: MediaFacet::Series,
+                kind: LocalTitleKind::Series,
+                under_form: true,
+                imdb: Default::default(),
+                year: None,
+                possession: Default::default(),
+                episodes: vec![LocalEpisode {
+                    episode_id: "fifth".into(),
+                    season_number: 1,
+                    episode_number: 5,
+                    release_numbers: None,
+                    possession: Possession::NoLinkedFile,
+                }],
+            };
+            LocalFacts::new(vec![title], 1, 0).unwrap()
+        };
+        for (first, ids, expected) in [
+            ("Melhor série do ano", [None, None], None),
+            (
+                "Melhor série do ano",
+                [None, Some("orbit")],
+                Some("Órbita Azul"),
+            ),
+            (
+                "Blue Circuit",
+                [Some("orbit"), Some("orbit")],
+                Some("Blue Circuit"),
+            ),
+            ("Bruma Rubra", [Some("mist"), Some("orbit")], None),
+        ] {
+            let mut file = message("video.mp4");
+            file.caption = format!("{first}\nÓrbita Azul\nT01E05\nOutra frase\nSinopse: Bruma");
+            let mut parsed = analyze_file(file).parsed;
+            assert!(parsed.title.is_empty());
+            assert_eq!(parsed.title_candidates, [first, "Órbita Azul"]);
+            let input = ComparisonInput::new(parsed.clone(), COMPLETE.into());
+            let offers = input.offers();
+            assert_eq!(offers.len(), 2);
+            for (offer, title) in offers.iter().zip(&parsed.title_candidates) {
+                assert_eq!(offer.title_normalized, title_lookup_form(title));
+                assert_eq!(
+                    (offer.season_number, offer.episode_number),
+                    (Some(1), Some(5))
+                );
+            }
+            let result = input.decide(&ids.map(facts)).unwrap();
+            parsed.apply_heading_match(result.reason, result.lookup_form.as_deref());
+            if let Some(title) = expected {
+                assert_eq!(parsed.title, title);
+                assert_eq!(result.title_id.as_deref(), Some("orbit"));
+                assert_eq!(result.episode_ids, ["fifth"]);
+            } else {
+                assert!(result.title_id.is_none());
+                assert_eq!(
+                    parsed.identification_source,
+                    Some(IdentificationSource::Conflict)
+                );
+                assert_eq!(
+                    (result.situation, result.reason),
+                    ("AMBIGUOUS", comparison_reason::CONFLICT)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn filename_or_explicit_label_disambiguates_the_heading() {
+        let mut file = message("Orbita.Azul.S01E05.mp4");
+        file.caption = "Melhor série do ano\nOrbita Azul\nT01E05".into();
+        let parsed = analyze_file(file.clone()).parsed;
+        assert_ne!(
+            parsed.identification_source,
+            Some(IdentificationSource::Conflict)
+        );
+        let input = crate::telegram::ComparisonInput::new(parsed, COMPLETE.into());
+        assert_eq!(input.offers().len(), 1);
+        assert_eq!(input.form, title_lookup_form("Orbita Azul"));
+
+        file.name = "video.mp4".into();
+        file.caption.push_str("\nNome: Bruma Rubra");
+        let parsed = analyze_file(file).parsed;
+        assert_eq!(parsed.title, "Bruma Rubra");
+        assert_eq!(
+            crate::telegram::ComparisonInput::new(parsed, COMPLETE.into())
+                .offers()
+                .len(),
+            1
+        );
     }
 
     #[test]

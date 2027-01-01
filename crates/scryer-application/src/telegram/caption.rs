@@ -1,5 +1,7 @@
 //! Extract release fields only from the heading and metadata, never the synopsis.
 use regex::Regex;
+use scryer_domain::title_spelling::title_lookup_form;
+use std::collections::HashSet;
 use std::sync::LazyLock;
 
 static TITLE: LazyLock<Regex> = LazyLock::new(|| {
@@ -35,6 +37,7 @@ static FIELD: LazyLock<Regex> = LazyLock::new(|| {
 #[derive(Default, Clone)]
 pub(super) struct Caption {
     pub title: String,
+    pub alternatives: Vec<String>,
     pub original: String,
     pub season: Option<u32>,
     pub episode: Option<u32>,
@@ -50,6 +53,8 @@ impl Caption {
     pub fn parse(text: &str) -> Self {
         let mut out = Self::default();
         let mut prose = false;
+        let mut heading = true;
+        let mut seen = HashSet::new();
         let text = text.chars().take(4096).collect::<String>();
         for raw in text.lines() {
             let line =
@@ -60,6 +65,7 @@ impl Caption {
             }
             if IGNORE.is_match(line) {
                 prose = true;
+                heading = false;
                 continue;
             }
             let label = TITLE.captures(line);
@@ -108,6 +114,8 @@ impl Caption {
                     );
                 }
             }
+            let unlabeled = heading && label.is_none();
+            heading &= end == line.len() && label.is_none();
             let title = line[..end]
                 .trim_start_matches(|c: char| !c.is_alphanumeric())
                 .trim_end_matches(|c: char| !c.is_alphanumeric())
@@ -118,12 +126,20 @@ impl Caption {
             let label = label.map(|l| l["label"].to_lowercase());
             if label.as_deref().is_some_and(|s| s.ends_with("original")) {
                 out.original = title.to_owned();
-            } else if label.is_some()
-                || (!out.labeled && out.title.is_empty() && !title.contains(':'))
-            {
+            } else if label.is_some() {
                 out.series = matches!(label.as_deref(), Some("série" | "serie"));
-                out.labeled = label.is_some();
+                out.labeled = true;
+                out.alternatives.clear();
                 out.title = title.replace(['.', '_'], " ");
+            } else if unlabeled && !title.contains(':') {
+                let title = title.replace(['.', '_'], " ");
+                if seen.insert(title_lookup_form(&title)) {
+                    if out.title.is_empty() {
+                        out.title = title;
+                    } else {
+                        out.alternatives.push(title);
+                    }
+                }
             }
         }
         if out.title.is_empty() {

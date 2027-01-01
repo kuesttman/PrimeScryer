@@ -264,9 +264,7 @@ async fn apply(
             Text(result.kind.into()),
             OptText(result.title_id),
             Text(serde_json::to_string(&result.episode_ids).map_err(|_| refused(STORE))?),
-            OptText(
-                (!item_facts.is_empty() && input.form.len() <= 2048).then(|| input.form.clone()),
-            ),
+            OptText(result.lookup_form.filter(|form| form.len() <= 2048)),
         ]);
     }
     let values = vec!["SELECT CAST({} AS BIGINT) AS cid, CAST({} AS BIGINT) AS mid, CAST({} AS BIGINT) AS rev,

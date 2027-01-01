@@ -140,11 +140,17 @@ impl HistoryRepository for Store {
                     serde_json::from_str(&row.text("media")?).map_err(|_| refused(STORE))?;
                 let parts = row.i64("parts")?;
                 let status = row.text("status")?;
-                let parsed = if filter.include_parsed {
+                let mut parsed = if filter.include_parsed {
                     release(row, &status, parts)?
                 } else {
                     None
                 };
+                let reason = row.text("match_reason")?;
+                if let Some(parsed) = &mut parsed
+                    && !parsed.title_candidates.is_empty()
+                {
+                    parsed.apply_heading_match(&reason, row.opt_text("selected_form")?.as_deref());
+                }
                 Ok(FileItem {
                     total_size: row.opt_i64("total_size")?.unwrap_or(media.size),
                     media,
@@ -159,7 +165,7 @@ impl HistoryRepository for Store {
                     },
                     kind: row.text("file_kind")?,
                     situation: row.text("situation")?,
-                    reason: row.text("match_reason")?,
+                    reason,
                     matched_title_id: row.opt_text("matched_title_id")?,
                     matched_title: if filter.include_matched_title {
                         row.opt_text("matched_title")?
@@ -520,7 +526,10 @@ pub(super) fn files_query(channel: Option<i64>, filter: &FileFilter) -> (String,
         f.total_size, f.match_reason, f.matched_title_id",
     );
     if filter.include_parsed {
-        sql.push_str(", f.parsed, f.part_number, f.part_total");
+        sql.push_str(
+            ", f.parsed, f.part_number, f.part_total,
+            CASE WHEN f.checked_sequence IS NOT NULL THEN f.lookup_form END AS selected_form",
+        );
     }
     if filter.include_channel_name {
         sql.push_str(", c.name AS channel_name");
