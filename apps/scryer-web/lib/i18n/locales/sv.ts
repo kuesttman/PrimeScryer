@@ -1734,6 +1734,18 @@ const sv: LocaleDictionary = {
     "Det här nya importförsöket körs redan eller väntar på avstämning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten för det nya försöket hittades inte.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ingen preferens håller tillbaka den här importen, så det finns inget att importera ändå. Uppdatera kön.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Filen saknar ljud på ett obligatoriskt språk.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Filens kvalitet är inte den som releasen angav.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Titelns kvalitetsprofil avvisar den här filen.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Dina nedladdningsregler avvisar den här filen.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "En nedladdningsregel kunde inte utvärderas för den här filen.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiska nya importförsök har stoppats: upprepade försök gav inga framsteg. Försök importera igen när orsaken är åtgärdad.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8110,6 +8122,10 @@ const sv: LocaleDictionary = {
   "activity.selectedImportCount.one": "{{count}} vald",
   "activity.importEmpty": "Inga importobjekt.",
   "activity.activityEmpty": "Inga aktiva nedladdningar.",
+  "activity.clientUnresponsive":
+    "{{client}} svarar inte. Klientens nedladdningar nedan kan vara inaktuella.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} svarar inte. Klientens nedladdningar visas som de var {{time}}.",
   "activity.queueStale":
     "Ködata är inaktuella; visar den senaste lyckade uppdateringen.",
   "queue.title": "Titel",
@@ -8159,6 +8175,14 @@ const sv: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Det gick inte att skriva till målet i biblioteket.",
   "queue.offer.sourceRetained": "Importerat. Nedladdningen behölls.",
+  "queue.importAnyway": "Importera ändå",
+  "queue.importAnywayConfirmTitle": "Importera den här nedladdningen ändå?",
+  "queue.importAnywayConfirmDescription":
+    "Dina preferenser åsidosätts bara för den här importen; alla andra kontroller gäller fortfarande. Om biblioteket redan har objektet ersätts inte dess fil; använd manuell import för det.",
+  "queue.importAnywayRan": "Importen kördes. Kön visar resultatet.",
+  "queue.importAnywayFailed":
+    "Det gick inte att importera den här nedladdningen ändå.",
+  "queue.clientOutdated": "Inaktuell: klienten svarar inte",
   "queue.retryImportNow": "Försök importera igen nu",
   "queue.retryImportNowSuccess": "Importen körs inom kort.",
   "queue.retryImportNowFailed": "Det gick inte att försöka importera igen.",

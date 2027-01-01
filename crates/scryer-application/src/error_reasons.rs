@@ -5966,6 +5966,18 @@ pub mod archive_workspace_health {
 }
 
 pub mod import {
+    /// A download rule, or the score the file finished with, refused the file. The operator may import it anyway.
+    pub const PREFERENCE_RULE_BLOCKED: &str = "IMPORT_PREFERENCE_RULE_BLOCKED";
+    /// A download rule could not be evaluated for the file. The operator may import it anyway.
+    pub const PREFERENCE_RULE_ERROR: &str = "IMPORT_PREFERENCE_RULE_ERROR";
+    /// The file has no audio in a required language. The operator may import it anyway.
+    pub const PREFERENCE_AUDIO_LANGUAGE: &str = "IMPORT_PREFERENCE_AUDIO_LANGUAGE";
+    /// The title's quality profile refuses the file. The operator may import it anyway.
+    pub const PREFERENCE_PROFILE_REFUSED: &str = "IMPORT_PREFERENCE_PROFILE_REFUSED";
+    /// The file is not what its release announced. The operator may import it anyway.
+    pub const PREFERENCE_NOT_AS_ANNOUNCED: &str = "IMPORT_PREFERENCE_NOT_AS_ANNOUNCED";
+    /// The download holds no import a preference refused, so there is nothing to import anyway.
+    pub const ANYWAY_NOT_OFFERED: &str = "IMPORT_ANYWAY_NOT_OFFERED";
     /// The completed M3U download has no saved acquisition target.
     pub const OFFER_LINK_MISSING: &str = "IMPORT_OFFER_LINK_MISSING";
     /// The title saved for the M3U download was removed.
@@ -6507,6 +6519,12 @@ pub mod import {
     pub const DISC_TRANSCODING_DISABLED: &str = "IMPORT_DISC_TRANSCODING_DISABLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        PREFERENCE_RULE_BLOCKED,
+        PREFERENCE_RULE_ERROR,
+        PREFERENCE_AUDIO_LANGUAGE,
+        PREFERENCE_PROFILE_REFUSED,
+        PREFERENCE_NOT_AS_ANNOUNCED,
+        ANYWAY_NOT_OFFERED,
         DISC_TITLE_UNCLEAR,
         DISC_STREAMS_UNCLEAR,
         DISC_SCRAMBLED,

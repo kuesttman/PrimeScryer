@@ -129,6 +129,9 @@ async fn import_series_download(
     // Set when a member was held because it is shorter than its container
     // declares, with that container's declared extent.
     let mut truncation_hold: Option<Option<scryer_media_types::DeclaredExtent>> = None;
+    // The last preference that refused a member, which the operator may
+    // overrule for the download.
+    let mut preference_refusal: Option<crate::import_decide::PreferenceRefusal> = None;
     let mut offer_destination = None;
     let mut imported_updates: Vec<scryer_domain::MediaPathUpdate> = Vec::new();
     let mut imported_placements: Vec<scryer_domain::ImportFilePlacement> = Vec::new();
@@ -279,6 +282,10 @@ async fn import_series_download(
                 {
                     truncation_hold = Some(declared_extent);
                 }
+                preference_refusal = reason_code
+                    .as_deref()
+                    .and_then(crate::import_decide::PreferenceRefusal::from_gate_code)
+                    .or(preference_refusal);
                 refused_count += usize::from(refused);
                 if let Some((dest_path, _)) = already_present_destination {
                     if retain { offer_destination = Some(dest_path.clone()); }
@@ -320,6 +327,10 @@ async fn import_series_download(
                 if retain {
                     last_failure_code = Some(rejection.recycle_reason.to_string());
                 }
+                preference_refusal = crate::import_decide::PreferenceRefusal::from_gate_code(
+                    rejection.recycle_reason,
+                )
+                .or(preference_refusal);
                 append_unique_episode_ids(&mut attributed_episode_ids, &episode_ids);
                 *rejection_reasons
                     .entry(rejection.message.clone())
@@ -412,10 +423,16 @@ async fn import_series_download(
         None => (None, None),
     };
     // A refusal only an operator can settle names the result, as it does a
-    // single file's; then a truncation hold, then the last failure's code.
+    // single file's; then a truncation hold, then the last failure's code,
+    // then the preference that refused a member.
     let reason_code = reconciliation_code
         .or(truncation_code)
         .or(last_failure_code)
+        .or_else(|| {
+            preference_refusal
+                .filter(|_| decision != ImportDecision::Imported)
+                .map(|refusal| refusal.reason_code().to_string())
+        })
         .or_else(|| {
             (retain && decision == ImportDecision::Imported)
                 .then(|| crate::error_reasons::import::OFFER_SOURCE_RETAINED.to_string())

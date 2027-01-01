@@ -2085,6 +2085,7 @@ fn build_tracked_download(title_id: &str, facet: &str, release_title: &str) -> T
             import_status: None,
             import_type: None,
             import_error_code: None,
+            import_refusal_code: None,
             import_error_message: None,
             imported_at: None,
             delete_status: None,

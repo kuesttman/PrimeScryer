@@ -2768,6 +2768,10 @@ const ru: LocaleDictionary = {
   "activity.selectedImportCount": "Выбрано: {{count}}",
   "activity.importEmpty": "Нет элементов для импорта.",
   "activity.activityEmpty": "Нет активных загрузок.",
+  "activity.clientUnresponsive":
+    "{{client}} не отвечает. Сведения о его загрузках ниже могли устареть.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} не отвечает. Его загрузки показаны по состоянию на {{time}}.",
   "activity.queueStale":
     "Данные очереди устарели. Отображаются результаты последнего успешного обновления.",
   "queue.title": "Название",
@@ -2802,6 +2806,13 @@ const ru: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Не удалось записать файл в папку библиотеки.",
   "queue.offer.sourceRetained": "Импорт завершён. Загруженный файл сохранён.",
+  "queue.importAnyway": "Импортировать всё равно",
+  "queue.importAnywayConfirmTitle": "Импортировать эту загрузку всё равно?",
+  "queue.importAnywayConfirmDescription":
+    "Ваши предпочтения не учитываются только при этом импорте; все остальные проверки продолжают действовать. Если в библиотеке уже есть этот элемент, его файл не заменяется; для этого используйте ручной импорт.",
+  "queue.importAnywayRan": "Импорт выполнен. Результат показан в очереди.",
+  "queue.importAnywayFailed": "Не удалось импортировать эту загрузку.",
+  "queue.clientOutdated": "Устарело: клиент не отвечает",
   "queue.retryImportNow": "Повторить импорт сейчас",
   "queue.retryImportNowSuccess": "Импорт скоро начнётся.",
   "queue.retryImportNowFailed": "Не удалось повторить импорт.",
@@ -9213,6 +9224,18 @@ const ru: LocaleDictionary = {
     "Эта повторная попытка импорта уже выполняется или ожидает сверки состояния.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запись повторного импорта не найдена.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Этот импорт не задержан предпочтениями, поэтому обходить нечего. Обновите очередь.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "В файле нет звука на обязательном языке.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Качество файла не соответствует заявленному в релизе.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Профиль качества тайтла отклоняет этот файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Ваши правила загрузки отклоняют этот файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Не удалось применить правило загрузки к этому файлу.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматические повторы импорта остановлены: повторные попытки не дали результата. Повторите импорт после устранения причины.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

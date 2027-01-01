@@ -530,6 +530,16 @@ fn from_download_queue_page(
         updated_at: page.updated_at,
         ready: page.ready,
         stale: page.stale,
+        unresponsive_clients: page
+            .unresponsive_clients
+            .into_iter()
+            .map(|client| UnresponsiveDownloadClientPayload {
+                client_id: client.client_id.into(),
+                client_name: client.client_name,
+                client_type: client.client_type,
+                last_answered_at: client.last_answered_at,
+            })
+            .collect(),
     }
 }
 

@@ -7775,6 +7775,10 @@ type DownloadImportActionsPayload {
 	Whether the automatic import can run now instead of waiting out its retry backoff.
 	"""
 	retryImportNow: Boolean!
+	"""
+	Whether the download can be imported although a preference refused it: a download rule, a required language, the quality profile, or a file that is not what its release announced. Any other refusal never offers it.
+	"""
+	importAnyway: Boolean!
 }
 
 """
@@ -8120,6 +8124,10 @@ type DownloadQueueItemPayload {
 	"""
 	importErrorMessage: String
 	"""
+	Reason code of the preference that refused the import, or null when something else or nothing stopped it. The operator can import such a download anyway.
+	"""
+	importRefusalCode: String
+	"""
 	Time the item was imported, in UTC, or null before successful import.
 	"""
 	importedAt: DateTime
@@ -8229,6 +8237,10 @@ type DownloadQueuePagePayload {
 	Whether the queue data may be behind its source.
 	"""
 	stale: Boolean!
+	"""
+	Enabled download clients that did not answer the last poll in full. Their items on this page are the last ones they reported.
+	"""
+	unresponsiveClients: [UnresponsiveDownloadClientPayload!]!
 }
 
 """
@@ -28254,11 +28266,11 @@ type MutationRoot {
 		input: IgnoreTrackedDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
-	Run a tracked download's automatic import now instead of waiting out its retry backoff.
+	Run a tracked download's automatic import now instead of waiting out its retry backoff, or import it although a preference refused it.
 	"""
 	retryTrackedDownloadImport(
 		"""
-		Download client identity of a download whose automatic import waits out its retry backoff. Refused unless the queue item offers importActions.retryImportNow, or while another import of the download runs.
+		Download client identity of a download whose automatic import waits out its retry backoff, or whose import a preference refused when importAnyway is true. Refused unless the queue item offers importActions.retryImportNow, or importActions.importAnyway for the latter. Also refused while another import of the download runs.
 		"""
 		input: RetryTrackedDownloadImportInput!
 	): DownloadQueueActionPayload!
@@ -42246,7 +42258,7 @@ input RetryImportInput {
 }
 
 """
-Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff, or be imported although a preference refused it.
 """
 input RetryTrackedDownloadImportInput {
 	"""
@@ -42261,6 +42273,10 @@ input RetryTrackedDownloadImportInput {
 	Provider-issued download item ID.
 	"""
 	downloadClientItemId: String!
+	"""
+	Import the download although a preference refused it. Needs importActions.importAnyway instead of importActions.retryImportNow, and covers this attempt only; every other check still applies. A file the library already holds is never replaced this way; that takes a manual import.
+	"""
+	importAnyway: Boolean! = false
 }
 
 """
@@ -53674,6 +53690,28 @@ input UnlinkSameFilmFilesInput {
 	Series movie whose pair is stopped.
 	"""
 	seriesMovieLinkId: ID!
+}
+
+"""
+An enabled download client that did not answer the last poll in full.
+"""
+type UnresponsiveDownloadClientPayload {
+	"""
+	Identifier of the download client.
+	"""
+	clientId: ID!
+	"""
+	Display name of the download client.
+	"""
+	clientName: String!
+	"""
+	Provider type of the download client.
+	"""
+	clientType: String!
+	"""
+	Time it last answered a poll in full, in UTC, which is how old its items are. Null when no poll has reached it since Scryer started, or since a realtime connection to it ended.
+	"""
+	lastAnsweredAt: DateTime
 }
 
 """

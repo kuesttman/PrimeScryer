@@ -1291,6 +1291,8 @@ pub struct DownloadQueueItemPayload {
     pub import_error_code: Option<ImportErrorCodeValue>,
     /// Import failure detail, or null when there is no import failure.
     pub import_error_message: Option<String>,
+    /// Reason code of the preference that refused the import, or null when something else or nothing stopped it. The operator can import such a download anyway.
+    pub import_refusal_code: Option<String>,
     /// Time the item was imported, in UTC, or null before successful import.
     pub imported_at: Option<DateTime<Utc>>,
     /// Deletion command status, or null when no deletion was requested.
@@ -1340,6 +1342,8 @@ pub struct DownloadImportActionsPayload {
     pub resume_import_tracking: bool,
     /// Whether the automatic import can run now instead of waiting out its retry backoff.
     pub retry_import_now: bool,
+    /// Whether the download can be imported although a preference refused it: a download rule, a required language, the quality profile, or a file that is not what its release announced. Any other refusal never offers it.
+    pub import_anyway: bool,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1374,6 +1378,21 @@ pub struct DownloadQueuePagePayload {
     pub ready: bool,
     /// Whether the queue data may be behind its source.
     pub stale: bool,
+    /// Enabled download clients that did not answer the last poll in full. Their items on this page are the last ones they reported.
+    pub unresponsive_clients: Vec<UnresponsiveDownloadClientPayload>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// An enabled download client that did not answer the last poll in full.
+pub struct UnresponsiveDownloadClientPayload {
+    /// Identifier of the download client.
+    pub client_id: ID,
+    /// Display name of the download client.
+    pub client_name: String,
+    /// Provider type of the download client.
+    pub client_type: String,
+    /// Time it last answered a poll in full, in UTC, which is how old its items are. Null when no poll has reached it since Scryer started, or since a realtime connection to it ended.
+    pub last_answered_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

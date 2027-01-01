@@ -1207,6 +1207,18 @@ const ja: LocaleDictionary = {
     "このインポートの再試行はすでに実行中か、照合待ちです。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "再試行するインポートの記録が見つかりませんでした。",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "このインポートを止めている優先条件はないため、例外としてインポートするものはありません。キューを更新してください。",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "ファイルに必須言語の音声がありません。",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "ファイルの品質がリリースの表記と異なります。",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "タイトルの品質プロファイルがこのファイルを拒否しています。",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "ダウンロードルールがこのファイルを拒否しています。",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "このファイルに対してダウンロードルールを評価できませんでした。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "繰り返し試行しても進展がなかったため、インポートの自動再試行を停止しました。原因を解決してからインポートを再試行してください。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8402,6 +8414,10 @@ const ja: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} 件選択中",
   "activity.importEmpty": "インポート項目はありません。",
   "activity.activityEmpty": "実行中のダウンロードはありません。",
+  "activity.clientUnresponsive":
+    "{{client}} が応答していません。以下のダウンロードの情報は古い可能性があります。",
+  "activity.clientUnresponsiveSince":
+    "{{client}} が応答していません。ダウンロードは {{time}} 時点の状態を表示しています。",
   "activity.queueStale":
     "キューのデータが古くなっています。最後に成功した更新の内容を表示しています。",
   "queue.title": "タイトル",
@@ -8448,6 +8464,15 @@ const ja: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "ライブラリの保存先に書き込めませんでした。",
   "queue.offer.sourceRetained": "インポート済み・ダウンロードを保持",
+  "queue.importAnyway": "それでもインポート",
+  "queue.importAnywayConfirmTitle":
+    "このダウンロードをそれでもインポートしますか？",
+  "queue.importAnywayConfirmDescription":
+    "今回のインポートに限り、設定した優先条件を適用しません。その他のチェックはすべて引き続き適用されます。ライブラリにこの項目がすでにある場合、そのファイルは置き換えられません。置き換えるには手動インポートを使用してください。",
+  "queue.importAnywayRan":
+    "インポートを実行しました。結果はキューに表示されます。",
+  "queue.importAnywayFailed": "このダウンロードをインポートできませんでした。",
+  "queue.clientOutdated": "古い情報：クライアントが応答していません",
   "queue.retryImportNow": "今すぐインポートを再試行",
   "queue.retryImportNowSuccess": "まもなくインポートが実行されます。",
   "queue.retryImportNowFailed": "インポートを再試行できませんでした。",

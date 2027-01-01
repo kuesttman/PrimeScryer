@@ -3744,6 +3744,11 @@ pub struct DownloadQueueItem {
     pub import_type: Option<ImportType>,
     pub import_error_code: Option<ImportErrorCode>,
     pub import_error_message: Option<String>,
+    /// Why a preference refused the stored import, when that is what stopped
+    /// it. The operator may import such a download anyway; `None` for every
+    /// other outcome.
+    #[serde(default)]
+    pub import_refusal_code: Option<String>,
     pub imported_at: Option<String>,
     #[serde(default)]
     pub delete_status: Option<DownloadQueueDeleteStatus>,

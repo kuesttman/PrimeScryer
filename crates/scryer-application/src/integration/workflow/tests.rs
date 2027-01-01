@@ -190,6 +190,7 @@ mod tests {
             import_status: None,
             import_type: None,
             import_error_code: None,
+            import_refusal_code: None,
             import_error_message: None,
             imported_at: None,
             delete_status: None,
@@ -3416,5 +3417,318 @@ mod tests {
         apply_import_record_to_queue_item(&mut queue_item, &placed("job-plain", false));
         assert_eq!(queue_item.attention_reason_code, None);
         assert_eq!(queue_item.attention_reason, None);
+    }
+
+    fn refused_import_record(id: &str, decision: &str, reason_code: &str) -> ImportRecord {
+        let mut record = manual_import_record(
+            id,
+            ImportStatus::Skipped,
+            &format!(
+                r#"{{"import_id":"import-auto","decision":"{decision}","skip_reason":"policy_mismatch","source_path":"/scratch/job/movie.mkv","episode_ids":[],"error_message":"refused","reason_code":"{reason_code}","started_at":"2026-09-17T00:00:00Z","completed_at":"2026-09-17T00:00:00Z"}}"#
+            ),
+        );
+        record.import_type = ImportType::MovieDownload;
+        record
+    }
+
+    /// Only an import a preference refused offers to be imported anyway, and
+    /// only while nothing else owns the row.
+    #[test]
+    fn import_anyway_is_offered_only_over_a_preference() {
+        use crate::error_reasons::import as reasons;
+        let refused = |reason_code: &str| {
+            let mut queue_item = item("job-refused", DownloadQueueState::Completed);
+            queue_item.tracked_state = Some(TrackedDownloadState::ImportBlocked);
+            apply_import_record_to_queue_item(
+                &mut queue_item,
+                &refused_import_record("job-refused", "skipped", reason_code),
+            );
+            queue_item
+        };
+        let offered =
+            |item: &DownloadQueueItem| derive_download_queue_import_actions(item).import_anyway;
+
+        for (stored, public) in [
+            (
+                reasons::PREFERENCE_RULE_BLOCKED,
+                reasons::PREFERENCE_RULE_BLOCKED,
+            ),
+            (
+                reasons::PREFERENCE_AUDIO_LANGUAGE,
+                reasons::PREFERENCE_AUDIO_LANGUAGE,
+            ),
+            (
+                reasons::PREFERENCE_PROFILE_REFUSED,
+                reasons::PREFERENCE_PROFILE_REFUSED,
+            ),
+            (
+                reasons::PREFERENCE_NOT_AS_ANNOUNCED,
+                reasons::PREFERENCE_NOT_AS_ANNOUNCED,
+            ),
+            // A catalog offer's result keeps the import gate's own code.
+            (
+                crate::post_download_gate::POST_DOWNLOAD_RULE_BLOCKED_CODE,
+                reasons::PREFERENCE_RULE_BLOCKED,
+            ),
+        ] {
+            let item = refused(stored);
+            assert_eq!(
+                item.import_refusal_code.as_deref(),
+                Some(public),
+                "{stored}"
+            );
+            assert!(offered(&item), "{stored}");
+        }
+        for hard in [
+            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED,
+            crate::error_reasons::media::PROBE_MALFORMED,
+            reasons::INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
+        ] {
+            let item = refused(hard);
+            assert_eq!(item.import_refusal_code, None, "{hard}");
+            assert!(!offered(&item), "{hard}");
+        }
+
+        let refused = refused(reasons::PREFERENCE_RULE_BLOCKED);
+        let mut running = refused.clone();
+        running.import_status = Some(ImportStatus::Running);
+        assert!(!offered(&running), "an import is already running");
+        let mut removing = refused.clone();
+        removing.delete_status = Some(scryer_domain::DownloadQueueDeleteStatus::Queued);
+        assert!(!offered(&removing), "the download is being removed");
+        let mut ignored = refused.clone();
+        ignored.tracked_state = Some(TrackedDownloadState::Ignored);
+        assert!(!offered(&ignored), "the download left the import queue");
+        // An automatic grab the gate refused stays in the queue for review.
+        let mut retained = refused;
+        retained.tracked_state = Some(TrackedDownloadState::Failed);
+        retained.attention_reason_code =
+            Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON.to_string());
+        assert!(offered(&retained));
+    }
+
+    fn polled_item(client_id: &str, id: &str) -> DownloadQueueItem {
+        let mut item = item(id, DownloadQueueState::Downloading);
+        item.client_id = client_id.to_string();
+        item
+    }
+
+    fn client_ids(ids: &[&str]) -> std::collections::HashSet<String> {
+        ids.iter().map(|id| (*id).to_string()).collect()
+    }
+
+    async fn publish_poll(
+        app: &crate::AppUseCase,
+        runtime: &mut super::TrackedDownloadRuntimeState,
+        items: &[DownloadQueueItem],
+    ) -> (Vec<String>, crate::services::DownloadQueueSnapshot) {
+        let cache = &app.runtime.acquisition.download_queue_snapshot;
+        super::publish_download_queue_source_projection(
+            app,
+            runtime,
+            super::DownloadQueueProjectionSource::Poller,
+            items,
+        )
+        .await;
+        cache
+            .set_unresponsive_clients(runtime.client_reachability.unresponsive_clients())
+            .await;
+        cache.commit_pending_for_test().await;
+        let snapshot = cache.snapshot().await;
+        let mut ids = snapshot
+            .items
+            .iter()
+            .map(|item| item.download_client_item_id.clone())
+            .collect::<Vec<_>>();
+        ids.sort();
+        (ids, snapshot)
+    }
+
+    /// A client that stops answering keeps its last rows on the queue, named
+    /// with the time they date from; the other client's rows stay current.
+    #[tokio::test]
+    async fn a_silent_client_keeps_its_last_rows_until_it_answers_or_is_removed() {
+        let (app, _) = crate::lib_tests::bootstrap();
+        let mut runtime = super::TrackedDownloadRuntimeState::new();
+        let configs = [
+            client_config("client-a", "Alpha", "weaver", 0),
+            client_config("client-b", "Beta", "weaver", 1),
+        ];
+        let answered_at = Utc::now();
+        let none = client_ids(&[]);
+
+        runtime.client_reachability.note_poll(
+            Some(&configs),
+            &client_ids(&["client-a", "client-b"]),
+            &none,
+            false,
+            answered_at,
+        );
+        let (ids, snapshot) = publish_poll(
+            &app,
+            &mut runtime,
+            &[
+                polled_item("client-a", "a-1"),
+                polled_item("client-b", "b-1"),
+            ],
+        )
+        .await;
+        assert_eq!(ids, ["a-1", "b-1"]);
+        assert!(snapshot.unresponsive_clients.is_empty());
+
+        // Beta goes silent while Alpha's download ends.
+        runtime.client_reachability.note_poll(
+            Some(&configs),
+            &client_ids(&["client-a"]),
+            &client_ids(&["client-b"]),
+            false,
+            answered_at + Duration::seconds(10),
+        );
+        let (ids, snapshot) = publish_poll(&app, &mut runtime, &[]).await;
+        assert_eq!(ids, ["b-1"]);
+        assert_eq!(snapshot.unresponsive_clients.len(), 1);
+        assert_eq!(snapshot.unresponsive_clients[0].client_name, "Beta");
+        assert_eq!(
+            snapshot.unresponsive_clients[0].last_answered_at,
+            Some(answered_at)
+        );
+
+        // It waits out a backoff and is not asked: nothing changes, and
+        // nothing is announced.
+        let revision = snapshot.revision;
+        runtime.client_reachability.note_poll(
+            Some(&configs),
+            &client_ids(&["client-a"]),
+            &none,
+            false,
+            answered_at + Duration::seconds(20),
+        );
+        let (ids, snapshot) = publish_poll(&app, &mut runtime, &[]).await;
+        assert_eq!(ids, ["b-1"]);
+        assert_eq!(snapshot.unresponsive_clients.len(), 1);
+        assert_eq!(snapshot.revision, revision);
+
+        // It answers again, with what it holds now.
+        runtime.client_reachability.note_poll(
+            Some(&configs),
+            &client_ids(&["client-a", "client-b"]),
+            &none,
+            false,
+            answered_at + Duration::seconds(30),
+        );
+        let (ids, snapshot) =
+            publish_poll(&app, &mut runtime, &[polled_item("client-b", "b-2")]).await;
+        assert_eq!(ids, ["b-2"]);
+        assert!(snapshot.unresponsive_clients.is_empty());
+
+        // Silent again, then removed from the settings: its rows go too.
+        runtime.client_reachability.note_poll(
+            Some(&configs),
+            &client_ids(&["client-a"]),
+            &client_ids(&["client-b"]),
+            false,
+            answered_at + Duration::seconds(40),
+        );
+        let (ids, _) = publish_poll(&app, &mut runtime, &[]).await;
+        assert_eq!(ids, ["b-2"]);
+        runtime.client_reachability.note_poll(
+            Some(&configs[..1]),
+            &client_ids(&["client-a"]),
+            &none,
+            false,
+            answered_at + Duration::seconds(50),
+        );
+        let (ids, snapshot) = publish_poll(&app, &mut runtime, &[]).await;
+        assert!(ids.is_empty(), "{ids:?}");
+        assert!(snapshot.unresponsive_clients.is_empty());
+    }
+
+    /// When no client answers, the whole queue stays and keeps the error.
+    #[tokio::test]
+    async fn a_poll_nobody_answered_keeps_the_queue_and_its_error() {
+        let (app, _) = crate::lib_tests::bootstrap();
+        let mut runtime = super::TrackedDownloadRuntimeState::new();
+        let configs = [client_config("client-a", "Alpha", "weaver", 0)];
+        let none = client_ids(&[]);
+        let only = client_ids(&["client-a"]);
+        runtime
+            .client_reachability
+            .note_poll(Some(&configs), &only, &none, false, Utc::now());
+        publish_poll(&app, &mut runtime, &[polled_item("client-a", "a-1")]).await;
+
+        app.runtime
+            .acquisition
+            .download_queue_snapshot
+            .mark_refresh_failed("no client answered")
+            .await;
+        runtime
+            .client_reachability
+            .note_poll(Some(&configs), &none, &only, true, Utc::now());
+        let (ids, snapshot) = publish_poll(&app, &mut runtime, &[]).await;
+        assert_eq!(ids, ["a-1"]);
+        assert!(snapshot.refresh_error.is_some());
+        assert_eq!(snapshot.unresponsive_clients.len(), 1);
+
+        runtime
+            .client_reachability
+            .note_poll(Some(&configs), &only, &none, false, Utc::now());
+        let (ids, snapshot) =
+            publish_poll(&app, &mut runtime, &[polled_item("client-a", "a-1")]).await;
+        assert_eq!(ids, ["a-1"]);
+        assert!(snapshot.refresh_error.is_none());
+        assert!(snapshot.unresponsive_clients.is_empty());
+    }
+
+    /// The queue page names the silent client and reads as stale.
+    #[tokio::test]
+    async fn the_queue_page_names_the_client_that_does_not_answer() {
+        let (app, actor) = crate::lib_tests::bootstrap();
+        let cache = &app.runtime.acquisition.download_queue_snapshot;
+        cache
+            .stage_success(vec![polled_item("client-a", "a-1")])
+            .await;
+        cache.commit_pending_for_test().await;
+        let page = async |title_id: Option<&str>| {
+            app.list_download_queue_page(
+                &actor,
+                50,
+                0,
+                None,
+                None,
+                false,
+                title_id,
+                crate::DownloadHistorySort {
+                    key: crate::DownloadHistorySortKey::Status,
+                    direction: crate::SortDirection::Asc,
+                },
+            )
+            .await
+            .expect("the queue page loads")
+        };
+        let current = page(None).await;
+        assert!(!current.stale);
+        assert!(current.unresponsive_clients.is_empty());
+
+        cache
+            .set_unresponsive_clients(vec![crate::types::UnresponsiveDownloadClient {
+                client_id: "client-a".to_string(),
+                client_name: "Alpha".to_string(),
+                client_type: "weaver".to_string(),
+                last_answered_at: None,
+            }])
+            .await;
+        let silent = page(None).await;
+        assert!(silent.stale);
+        assert_eq!(silent.items.len(), 1);
+        assert_eq!(silent.unresponsive_clients.len(), 1);
+        assert_eq!(silent.unresponsive_clients[0].client_name, "Alpha");
+        assert!(silent.revision > current.revision);
+        // A title with nothing from that client is not told about it.
+        assert!(
+            page(Some("another-title"))
+                .await
+                .unresponsive_clients
+                .is_empty()
+        );
     }
 }

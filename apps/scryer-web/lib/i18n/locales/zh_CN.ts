@@ -1087,6 +1087,15 @@ const zh_CN: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此导入重试已在执行中或正在等待核对。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重试导入纪录。",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "没有偏好设置阻止此导入，因此没有可破例导入的内容。请刷新队列。",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE": "文件中没有必需语言的音频。",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "文件的质量与其发布资源所标示的不符。",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "此作品的质量配置文件拒绝该文件。",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED": "您的下载规则拒绝该文件。",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR": "无法对该文件评估某条下载规则。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自动导入重试：多次尝试都没有进展。修正原因后请重试导入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -7843,6 +7852,10 @@ const zh_CN: LocaleDictionary = {
   "activity.selectedImportCount": "已选择 {{count}} 个",
   "activity.importEmpty": "没有导入项目。",
   "activity.activityEmpty": "没有进行中的下载。",
+  "activity.clientUnresponsive":
+    "{{client}} 没有响应。下方该客户端的下载信息可能已过期。",
+  "activity.clientUnresponsiveSince":
+    "{{client}} 没有响应。该客户端的下载显示的是 {{time}} 的状态。",
   "activity.queueStale": "队列数据已过期；显示上次成功刷新的结果。",
   "queue.title": "标题",
   "queue.client": "客户端",
@@ -7885,6 +7898,13 @@ const zh_CN: LocaleDictionary = {
     "媒体库已有此目标的文件，两个文件均已保留。",
   "queue.offer.destinationUnwritable": "无法写入媒体库目标位置。",
   "queue.offer.sourceRetained": "已导入，下载文件已保留。",
+  "queue.importAnyway": "仍然导入",
+  "queue.importAnywayConfirmTitle": "仍然导入此下载？",
+  "queue.importAnywayConfirmDescription":
+    "仅在本次导入中忽略您的偏好设置；其他所有检查仍然有效。如果媒体库中已有此项目，其文件不会被替换；如需替换，请使用手动导入。",
+  "queue.importAnywayRan": "导入已执行。队列中会显示结果。",
+  "queue.importAnywayFailed": "无法导入此下载。",
+  "queue.clientOutdated": "已过期：客户端无响应",
   "queue.retryImportNow": "立即重试导入",
   "queue.retryImportNowSuccess": "导入即将开始。",
   "queue.retryImportNowFailed": "无法重试导入。",

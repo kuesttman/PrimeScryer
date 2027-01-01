@@ -5,6 +5,7 @@ import {
   EyeOff,
   Eye,
   CircleOff,
+  FileCheck2,
   Link2,
   ListX,
   PackageOpen,
@@ -63,6 +64,8 @@ export type QueueTableRowProps = {
   isExpanded: boolean;
   isImportSelected: boolean;
   rowActionVisualClass: string;
+  /** The download's client does not answer, so the row is its last report. */
+  isClientUnresponsive: boolean;
   virtualIndex?: number;
   measureElement?: (element: HTMLTableRowElement | null) => void;
   /**
@@ -77,6 +80,7 @@ export type QueueTableRowProps = {
   onResume: () => void;
   onManualImport: () => void;
   onRetryImportNow: () => void;
+  onImportAnyway: () => void;
   onAssignTitle: () => void;
   onIgnore: () => void;
   onSetImportDismissed: () => void;
@@ -146,6 +150,7 @@ function queueTableRowPropsEqual(
     previous.isExpanded === next.isExpanded &&
     previous.isImportSelected === next.isImportSelected &&
     previous.rowActionVisualClass === next.rowActionVisualClass &&
+    previous.isClientUnresponsive === next.isClientUnresponsive &&
     previous.virtualIndex === next.virtualIndex &&
     previous.measureElement === next.measureElement &&
     previous.isVirtualPrefix === next.isVirtualPrefix &&
@@ -167,6 +172,7 @@ export const QueueTableRow = memo(function QueueTableRow({
   isExpanded,
   isImportSelected,
   rowActionVisualClass,
+  isClientUnresponsive,
   virtualIndex,
   measureElement,
   isVirtualPrefix,
@@ -177,6 +183,7 @@ export const QueueTableRow = memo(function QueueTableRow({
   onResume,
   onManualImport,
   onRetryImportNow,
+  onImportAnyway,
   onAssignTitle,
   onIgnore,
   onSetImportDismissed,
@@ -237,6 +244,11 @@ export const QueueTableRow = memo(function QueueTableRow({
           <p className="text-xs text-muted-foreground">
             {queueItem.clientType}
           </p>
+          {isClientUnresponsive ? (
+            <p className="text-xs text-[var(--scry-warning-text)]">
+              {t("queue.clientOutdated")}
+            </p>
+          ) : null}
         </TableCell>
         <TableCell className="w-[15%] align-middle">
           <ActivityQueueStatusBadge
@@ -369,6 +381,27 @@ export const QueueTableRow = memo(function QueueTableRow({
                 }}
               >
                 <RotateCcw className="h-5 w-5" aria-hidden="true" />
+              </QueueIconAction>
+            )}
+            {row.canImportAnyway && (
+              <QueueIconAction
+                id={selectorId(
+                  "activity",
+                  activeTab,
+                  "import-anyway",
+                  rowSelectorKey,
+                )}
+                className={`h-10 w-10 border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)] hover:bg-accent/90 ${rowActionVisualClass}`}
+                disabled={isRowFullyBusy}
+                label={t("queue.importAnyway")}
+                onClick={() => {
+                  if (isActionLoading || isRowBlocked) {
+                    return;
+                  }
+                  onImportAnyway();
+                }}
+              >
+                <FileCheck2 className="h-5 w-5" aria-hidden="true" />
               </QueueIconAction>
             )}
             {row.canAssignTitle && (

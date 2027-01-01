@@ -1725,6 +1725,18 @@ const sr: LocaleDictionary = {
     "Овај поновни покушај увоза је већ у току или чека усклађивање.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис увоза за поновни покушај није пронађен.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ниједна поставка не задржава овај увоз, па нема шта да се ипак увезе. Освежите ред чекања.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Датотека нема звук на обавезном језику.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Квалитет датотеке није онај који је издање навело.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Профил квалитета наслова одбија ову датотеку.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Ваша правила преузимања одбијају ову датотеку.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Правило преузимања није могло да се процени за ову датотеку.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Аутоматски поновни покушаји увоза су заустављени: поновљени покушаји нису напредовали. Поново покрените увоз када се узрок отклони.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8113,6 +8125,10 @@ const sr: LocaleDictionary = {
   "activity.selectedImportCount": "Изабрано: {{count}}",
   "activity.importEmpty": "Нема ставки увоза.",
   "activity.activityEmpty": "Нема активних преузимања.",
+  "activity.clientUnresponsive":
+    "{{client}} не одговара. Његова преузимања испод могу бити застарела.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} не одговара. Његова преузимања су приказана према стању од {{time}}.",
   "activity.queueStale":
     "Подаци реда чекања су застарели; приказано је последње успешно освежавање.",
   "queue.title": "Наслов",
@@ -8159,6 +8175,14 @@ const sr: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Упис на одредиште у библиотеци није успео.",
   "queue.offer.sourceRetained": "Увезено. Преузета датотека је сачувана.",
+  "queue.importAnyway": "Ипак увези",
+  "queue.importAnywayConfirmTitle": "Ипак увести ово преузимање?",
+  "queue.importAnywayConfirmDescription":
+    "Ваше поставке се занемарују само за овај увоз; све остале провере и даље важе. Ако библиотека већ има ову ставку, њена датотека се не замењује; за то користите ручни увоз.",
+  "queue.importAnywayRan":
+    "Увоз је извршен. Резултат је приказан у реду чекања.",
+  "queue.importAnywayFailed": "Ово преузимање није могло да се увезе.",
+  "queue.clientOutdated": "Застарело: клијент не одговара",
   "queue.retryImportNow": "Поново покушај увоз сада",
   "queue.retryImportNowSuccess": "Увоз ће се ускоро покренути.",
   "queue.retryImportNowFailed": "Поновни покушај увоза није успео.",

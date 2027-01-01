@@ -1777,6 +1777,7 @@ mod series_plan_tests {
                 episode_ids: catalog.iter().map(|ep| ep.id.clone()).collect(),
             },
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         // An unnumbered release is not a verified pack. Its durable episode
         // set bounds membership but cannot identify any individual file.
@@ -1833,6 +1834,7 @@ mod series_plan_tests {
                 episode_id: "ep-1".into(),
             },
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         }
     }
 
@@ -3273,6 +3275,7 @@ mod series_plan_tests {
             purpose: crate::DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Collection { collection_id: "season-1".into() },
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         let EpisodePackVerification::Verified(pack) =
             verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)
@@ -3368,6 +3371,7 @@ mod series_plan_tests {
                 episode_ids: (1..=24).map(|number| format!("s2e{number}")).collect(),
             },
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         let EpisodePackVerification::Verified(pack) =
             verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)
@@ -3426,6 +3430,7 @@ mod series_plan_tests {
                 episode_ids: (28..=35).map(|number| format!("ep-{number}")).collect(),
             },
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         let EpisodePackVerification::Verified(pack) =
             verified_episode_pack(&evidence, &title, &catalog, Some(&bridge), None, None)

@@ -5,6 +5,28 @@ pub async fn retry_failed_import(
     import_id: &str,
     password: Option<&str>,
 ) -> AppResult<ImportResult> {
+    rerun_failed_import(app, actor, import_id, password, false).await
+}
+
+/// Import a download although a preference refused it. Every other check runs
+/// as it does for a retry, and the exemption ends with this attempt.
+pub(crate) async fn import_refused_download(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+) -> AppResult<ImportResult> {
+    rerun_failed_import(app, actor, import_id, None, true).await
+}
+
+/// `waive_preferences` is an operator's confirmation for this attempt. It is
+/// accepted only for an import whose stored result names a preference refusal.
+async fn rerun_failed_import(
+    app: &AppUseCase,
+    actor: &User,
+    import_id: &str,
+    password: Option<&str>,
+    waive_preferences: bool,
+) -> AppResult<ImportResult> {
     let record = app
         .services
         .workflow
@@ -19,6 +41,16 @@ pub async fn retry_failed_import(
             import_id,
             record.status.as_str()
         )));
+    }
+    if waive_preferences
+        && crate::integration::workflow::import_record_result_overlay(&record)
+            .preference_refusal_code()
+            .is_none()
+    {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::import::ANYWAY_NOT_OFFERED,
+            "no preference refused this import, so there is nothing to import anyway",
+        ));
     }
 
     let payload: StoredCompletedImportRequestPayload = serde_json::from_str(&record.payload_json)
@@ -60,6 +92,7 @@ pub async fn retry_failed_import(
         },
     )
     .await?;
+    let release_evidence = release_evidence.with_preferences_waived(waive_preferences);
 
     let authorization_title_id = release_evidence
         .title_id()
@@ -373,6 +406,7 @@ async fn retry_tracked_snapshot(
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,

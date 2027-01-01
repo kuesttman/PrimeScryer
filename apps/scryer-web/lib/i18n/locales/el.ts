@@ -1765,6 +1765,18 @@ const el: LocaleDictionary = {
     "Αυτή η επανάληψη εισαγωγής εκτελείται ήδη ή αναμένει συμφωνία.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Δεν βρέθηκε η εγγραφή εισαγωγής για επανάληψη.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Καμία προτίμηση δεν εμποδίζει αυτή την εισαγωγή, οπότε δεν υπάρχει κάτι να παρακαμφθεί. Ανανεώστε την ουρά.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Το αρχείο δεν έχει ήχο σε απαιτούμενη γλώσσα.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Η ποιότητα του αρχείου δεν είναι αυτή που ανέφερε η κυκλοφορία του.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Το προφίλ ποιότητας του τίτλου απορρίπτει αυτό το αρχείο.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Οι κανόνες λήψης σας απορρίπτουν αυτό το αρχείο.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Δεν ήταν δυνατή η αξιολόγηση ενός κανόνα λήψης για αυτό το αρχείο.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Οι αυτόματες επαναλήψεις εισαγωγής σταμάτησαν: οι επαναλαμβανόμενες προσπάθειες δεν σημείωσαν πρόοδο. Επαναλάβετε την εισαγωγή μόλις διορθωθεί η αιτία.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8290,6 +8302,10 @@ const el: LocaleDictionary = {
   "activity.selectedImportCount": "Επιλεγμένα: {{count}}",
   "activity.importEmpty": "Δεν υπάρχουν στοιχεία εισαγωγής.",
   "activity.activityEmpty": "Δεν υπάρχουν ενεργές λήψεις.",
+  "activity.clientUnresponsive":
+    "Το {{client}} δεν απαντά. Οι λήψεις του παρακάτω μπορεί να είναι παρωχημένες.",
+  "activity.clientUnresponsiveSince":
+    "Το {{client}} δεν απαντά. Οι λήψεις του εμφανίζονται όπως ήταν στις {{time}}.",
   "activity.queueStale":
     "Τα δεδομένα ουράς είναι παρωχημένα· εμφανίζεται η τελευταία επιτυχής ανανέωση.",
   "queue.title": "Τίτλος",
@@ -8341,6 +8357,14 @@ const el: LocaleDictionary = {
     "Δεν ήταν δυνατή η εγγραφή στον προορισμό της βιβλιοθήκης.",
   "queue.offer.sourceRetained":
     "Η εισαγωγή ολοκληρώθηκε. Το ληφθέν αρχείο διατηρήθηκε.",
+  "queue.importAnyway": "Εισαγωγή ούτως ή άλλως",
+  "queue.importAnywayConfirmTitle": "Εισαγωγή αυτής της λήψης ούτως ή άλλως;",
+  "queue.importAnywayConfirmDescription":
+    "Οι προτιμήσεις σας παρακάμπτονται μόνο για αυτή την εισαγωγή· όλοι οι άλλοι έλεγχοι εξακολουθούν να ισχύουν. Αν η βιβλιοθήκη έχει ήδη αυτό το στοιχείο, εκείνο το αρχείο δεν αντικαθίσταται· για αυτό χρησιμοποιήστε τη χειροκίνητη εισαγωγή.",
+  "queue.importAnywayRan":
+    "Η εισαγωγή εκτελέστηκε. Η ουρά δείχνει το αποτέλεσμα.",
+  "queue.importAnywayFailed": "Δεν ήταν δυνατή η εισαγωγή αυτής της λήψης.",
+  "queue.clientOutdated": "Παρωχημένο: το πρόγραμμα-πελάτης δεν απαντά",
   "queue.retryImportNow": "Επανάληψη εισαγωγής τώρα",
   "queue.retryImportNowSuccess": "Η εισαγωγή θα εκτελεστεί σύντομα.",
   "queue.retryImportNowFailed": "Η επανάληψη της εισαγωγής απέτυχε.",

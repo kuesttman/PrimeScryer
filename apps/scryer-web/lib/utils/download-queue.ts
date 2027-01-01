@@ -29,6 +29,7 @@ export type DownloadQueueDisplayStateInput = Pick<
   | "attentionDeclaredExtent"
   | "importStatus"
   | "importErrorMessage"
+  | "importRefusalCode"
   | "deleteStatus"
   | "deleteErrorMessage"
   | "trackedState"
@@ -76,6 +77,7 @@ const QUEUE_ITEM_VALUE_KEYS: readonly QueueItemValueKey[] = [
   "importStatus",
   "importErrorCode",
   "importErrorMessage",
+  "importRefusalCode",
   "importedAt",
   "deleteStatus",
   "deleteErrorMessage",
@@ -374,6 +376,7 @@ function fillMissingQueueItemFields(
     importErrorCode: primary.importErrorCode ?? secondary.importErrorCode,
     importErrorMessage:
       primary.importErrorMessage ?? secondary.importErrorMessage,
+    importRefusalCode: primary.importRefusalCode ?? secondary.importRefusalCode,
     importedAt: primary.importedAt ?? secondary.importedAt,
     deleteStatus: primary.deleteStatus ?? secondary.deleteStatus,
     deleteErrorMessage:
@@ -508,6 +511,14 @@ const IMPORT_ATTENTION_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   IMPORT_DESTINATION_ALIAS_UNKNOWN:
     "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN",
   IMPORT_RETRY_LIMIT_REACHED: "error.reason.IMPORT_RETRY_LIMIT_REACHED",
+  IMPORT_PREFERENCE_RULE_BLOCKED: "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED",
+  IMPORT_PREFERENCE_RULE_ERROR: "error.reason.IMPORT_PREFERENCE_RULE_ERROR",
+  IMPORT_PREFERENCE_AUDIO_LANGUAGE:
+    "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE",
+  IMPORT_PREFERENCE_PROFILE_REFUSED:
+    "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED",
+  IMPORT_PREFERENCE_NOT_AS_ANNOUNCED:
+    "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED",
   IMPORT_UPGRADE_PREPARATION_FAILED:
     "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED",
   IMPORT_DESTINATION_OTHER_QUALITY_PROFILE:
@@ -561,6 +572,15 @@ export function importHoldReasonKey(code: string): string | null {
     : null;
 }
 
+/** The i18n key for the preference that refused an import, or null. */
+export function importRefusalKey(
+  queueItem: Pick<DownloadQueueItem, "importRefusalCode">,
+): string | null {
+  return queueItem.importRefusalCode
+    ? importHoldReasonKey(queueItem.importRefusalCode)
+    : null;
+}
+
 const QUEUE_ATTENTION_REASON_KEYS: Readonly<Record<string, string>> = {
   ...HTTP_RELEASE_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,
@@ -574,7 +594,11 @@ export function buildQueueStatusDetail(
   t?: Translate,
 ): string {
   const reason = queueItem.attentionReason;
-  const code = queueItem.attentionReasonCode;
+  // A download kept for review carries its own attention code; the preference
+  // that refused the import is the reason worth reading.
+  const code = importRefusalKey(queueItem)
+    ? queueItem.importRefusalCode
+    : queueItem.attentionReasonCode;
   const key =
     code && Object.hasOwn(QUEUE_ATTENTION_REASON_KEYS, code)
       ? QUEUE_ATTENTION_REASON_KEYS[code]

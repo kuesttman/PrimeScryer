@@ -32,6 +32,7 @@ import type {
   DownloadClientFilterOption,
   DownloadQueueItem,
   SortConfig,
+  UnresponsiveDownloadClient,
 } from "@/lib/types";
 import {
   DOWNLOAD_QUEUE_PAGE_SIZE,
@@ -58,6 +59,7 @@ type DownloadQueuePagePayload = {
   updatedAt: string | null;
   ready: boolean;
   stale: boolean;
+  unresponsiveClients: UnresponsiveDownloadClient[];
 };
 
 type QueryPageOptions = {
@@ -87,6 +89,7 @@ export type UseDownloadQueuePageResult = {
   queueAvailableClients: DownloadClientFilterOption[];
   queueReady: boolean;
   queueStale: boolean;
+  queueUnresponsiveClients: UnresponsiveDownloadClient[];
   lastRefreshedAt: Date | null;
   refreshQueue: () => Promise<void>;
   loadMoreQueue: () => Promise<void>;
@@ -119,6 +122,9 @@ export function useDownloadQueuePage({
   >([]);
   const [queueReady, setQueueReady] = useState(false);
   const [queueSnapshotStale, setQueueSnapshotStale] = useState(false);
+  const [queueUnresponsiveClients, setQueueUnresponsiveClients] = useState<
+    UnresponsiveDownloadClient[]
+  >([]);
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
   const nextOffsetRef = useRef(0);
   // Refreshes in a row that came back older than the page needs.
@@ -182,6 +188,7 @@ export function useDownloadQueuePage({
       // Retained-page staleness drives revalidation; only the server snapshot
       // health belongs in the user-facing stale warning.
       setQueueSnapshotStale(payload.stale);
+      setQueueUnresponsiveClients(payload.unresponsiveClients);
       revisionRef.current = Math.max(revisionRef.current, payload.revision);
       setLastRefreshedAt(
         payload.updatedAt ? new Date(payload.updatedAt) : new Date(),
@@ -255,7 +262,8 @@ export function useDownloadQueuePage({
           !Number.isSafeInteger(payload.revision) ||
           typeof payload.hasMore !== "boolean" ||
           typeof payload.ready !== "boolean" ||
-          typeof payload.stale !== "boolean"
+          typeof payload.stale !== "boolean" ||
+          !Array.isArray(payload.unresponsiveClients)
         ) {
           throw new Error("Failed to load queue page.");
         }
@@ -504,6 +512,7 @@ export function useDownloadQueuePage({
     setQueueError(null);
     setQueueReady(false);
     setQueueAvailableClients([]);
+    setQueueUnresponsiveClients([]);
     setLoadedScope({ key: scopeKey, auth: authScope });
     setLastRefreshedAt(null);
     setQueueLoading(false);
@@ -574,6 +583,7 @@ export function useDownloadQueuePage({
     queueAvailableClients: sameScope ? queueAvailableClients : [],
     queueReady: sameScope && queueReady,
     queueStale: sameScope && queueSnapshotStale,
+    queueUnresponsiveClients: sameScope ? queueUnresponsiveClients : [],
     lastRefreshedAt: sameScope ? lastRefreshedAt : null,
     refreshQueue,
     loadMoreQueue,

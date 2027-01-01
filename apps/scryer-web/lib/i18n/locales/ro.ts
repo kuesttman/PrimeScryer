@@ -1756,6 +1756,18 @@ const ro: LocaleDictionary = {
     "Această reîncercare de import rulează deja sau așteaptă reconcilierea.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Înregistrarea importului de reîncercat nu a fost găsită.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Nicio preferință nu reține acest import, deci nu este nimic de importat oricum. Reîmprospătați coada.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Fișierul nu are sunet într-o limbă obligatorie.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Calitatea fișierului nu este cea anunțată de lansare.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Profilul de calitate al titlului refuză acest fișier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Regulile dvs. de descărcare refuză acest fișier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "O regulă de descărcare nu a putut fi evaluată pentru acest fișier.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Reîncercările automate de import s-au oprit: încercările repetate nu au avansat. Reîncercați importul după ce cauza este remediată.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8263,6 +8275,10 @@ const ro: LocaleDictionary = {
   "activity.selectedImportCount": "Selectate: {{count}}",
   "activity.importEmpty": "Niciun element de import.",
   "activity.activityEmpty": "Nicio descărcare activă.",
+  "activity.clientUnresponsive":
+    "{{client}} nu răspunde. Descărcările sale de mai jos pot fi învechite.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} nu răspunde. Descărcările sale sunt afișate așa cum erau la {{time}}.",
   "activity.queueStale":
     "Datele cozii sunt învechite; se afișează ultima reîmprospătare reușită.",
   "queue.title": "Titlu",
@@ -8312,6 +8328,13 @@ const ro: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Nu s-a putut scrie la destinația din bibliotecă.",
   "queue.offer.sourceRetained": "Importat. Descărcarea a fost păstrată.",
+  "queue.importAnyway": "Importă oricum",
+  "queue.importAnywayConfirmTitle": "Importați oricum această descărcare?",
+  "queue.importAnywayConfirmDescription":
+    "Preferințele sunt ignorate doar pentru acest import; toate celelalte verificări rămân valabile. Dacă biblioteca are deja acest element, fișierul lui nu este înlocuit; pentru asta folosește importul manual.",
+  "queue.importAnywayRan": "Importul a rulat. Coada arată rezultatul.",
+  "queue.importAnywayFailed": "Această descărcare nu a putut fi importată.",
+  "queue.clientOutdated": "Învechit: clientul nu răspunde",
   "queue.retryImportNow": "Reîncearcă importul acum",
   "queue.retryImportNowSuccess": "Importul va rula în curând.",
   "queue.retryImportNowFailed": "Reîncercarea importului a eșuat.",

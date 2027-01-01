@@ -436,7 +436,7 @@ pub struct IgnoreTrackedDownloadInput {
 }
 
 #[derive(InputObject)]
-/// Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+/// Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff, or be imported although a preference refused it.
 pub struct RetryTrackedDownloadImportInput {
     /// Download-client ID, or null when the provider identity is sufficient.
     pub client_id: Option<ID>,
@@ -444,6 +444,9 @@ pub struct RetryTrackedDownloadImportInput {
     pub client_type: String,
     /// Provider-issued download item ID.
     pub download_client_item_id: String,
+    /// Import the download although a preference refused it. Needs importActions.importAnyway instead of importActions.retryImportNow, and covers this attempt only; every other check still applies. A file the library already holds is never replaced this way; that takes a manual import.
+    #[graphql(default = false)]
+    pub import_anyway: bool,
 }
 
 #[derive(InputObject)]

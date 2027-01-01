@@ -1751,6 +1751,18 @@ const pl: LocaleDictionary = {
     "To ponowienie importu już trwa lub czeka na uzgodnienie.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Nie znaleziono rekordu ponowienia importu.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Żadna preferencja nie wstrzymuje tego importu, więc nie ma czego importować mimo to. Odśwież kolejkę.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Plik nie ma dźwięku w wymaganym języku.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Jakość pliku nie jest taka, jaką podawało wydanie.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Profil jakości tytułu odrzuca ten plik.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Twoje reguły pobierania odrzucają ten plik.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Nie udało się ocenić reguły pobierania dla tego pliku.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatyczne ponawianie importu zatrzymano: kolejne próby nie przyniosły postępu. Ponów import po usunięciu przyczyny.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8196,6 +8208,10 @@ const pl: LocaleDictionary = {
   "activity.selectedImportCount": "Zaznaczone: {{count}}",
   "activity.importEmpty": "Brak elementów importu.",
   "activity.activityEmpty": "Brak aktywnych pobrań.",
+  "activity.clientUnresponsive":
+    "{{client}} nie odpowiada. Jego pobrania poniżej mogą być nieaktualne.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} nie odpowiada. Jego pobrania pokazano według stanu z {{time}}.",
   "activity.queueStale":
     "Dane kolejki są nieaktualne; pokazano ostatnie udane odświeżenie.",
   "queue.title": "Tytuł",
@@ -8244,6 +8260,13 @@ const pl: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Nie udało się zapisać pliku w lokalizacji docelowej biblioteki.",
   "queue.offer.sourceRetained": "Zaimportowano. Zachowano pobrany plik.",
+  "queue.importAnyway": "Importuj mimo to",
+  "queue.importAnywayConfirmTitle": "Zaimportować to pobranie mimo to?",
+  "queue.importAnywayConfirmDescription":
+    "Twoje preferencje zostaną pominięte tylko przy tym imporcie; wszystkie inne kontrole nadal obowiązują. Jeśli biblioteka ma już ten element, jego plik nie zostanie zastąpiony; użyj do tego importu ręcznego.",
+  "queue.importAnywayRan": "Import został wykonany. Wynik widać w kolejce.",
+  "queue.importAnywayFailed": "Nie udało się zaimportować tego pobrania.",
+  "queue.clientOutdated": "Nieaktualne: klient nie odpowiada",
   "queue.retryImportNow": "Ponów import teraz",
   "queue.retryImportNowSuccess": "Import zostanie wkrótce uruchomiony.",
   "queue.retryImportNowFailed": "Nie udało się ponowić importu.",

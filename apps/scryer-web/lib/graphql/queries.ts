@@ -579,6 +579,7 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
     importStatus
     importErrorCode
     importErrorMessage
+    importRefusalCode
     importedAt
     deleteStatus
     deleteErrorMessage
@@ -590,6 +591,7 @@ const DOWNLOAD_QUEUE_ITEM_FIELDS = `
       dismissImportWarning
       resumeImportTracking
       retryImportNow
+      importAnyway
       manualImportInteractive
       manualImportDirect
       assignTitle
@@ -3096,6 +3098,12 @@ export const downloadQueuePageQuery = `query DownloadQueuePage($limit: Int = 50,
     updatedAt
     ready
     stale
+    unresponsiveClients {
+      clientId
+      clientName
+      clientType
+      lastAnsweredAt
+    }
   }
 }`;
 

@@ -1211,6 +1211,18 @@ const fr: LocaleDictionary = {
     "Cette nouvelle tentative d'importation est déjà en cours ou attend un rapprochement.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "L'enregistrement d'importation à réessayer est introuvable.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Aucune préférence ne bloque cette importation, il n'y a donc rien à importer quand même. Actualisez la file d'attente.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Le fichier n'a pas d'audio dans une langue requise.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "La qualité du fichier n'est pas celle annoncée par sa release.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Le profil de qualité du titre refuse ce fichier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Vos règles de téléchargement refusent ce fichier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Une règle de téléchargement n'a pas pu être évaluée pour ce fichier.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Les nouvelles tentatives automatiques d'importation se sont arrêtées : les tentatives répétées n'ont pas progressé. Relancez l'importation une fois la cause corrigée.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8528,6 +8540,10 @@ const fr: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} sélectionné(s)",
   "activity.importEmpty": "Aucun élément d'importation.",
   "activity.activityEmpty": "Aucun téléchargement actif.",
+  "activity.clientUnresponsive":
+    "{{client}} ne répond pas. Ses téléchargements ci-dessous peuvent être obsolètes.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} ne répond pas. Ses téléchargements sont affichés dans leur état du {{time}}.",
   "activity.queueStale":
     "Les données de la file d'attente sont obsolètes ; affichage de la dernière actualisation réussie.",
   "queue.title": "Titre",
@@ -8577,6 +8593,15 @@ const fr: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Impossible d’écrire dans la destination de la bibliothèque.",
   "queue.offer.sourceRetained": "Importé. Téléchargement conservé.",
+  "queue.importAnyway": "Importer quand même",
+  "queue.importAnywayConfirmTitle": "Importer ce téléchargement quand même ?",
+  "queue.importAnywayConfirmDescription":
+    "Vos préférences sont mises de côté uniquement pour cette importation ; toutes les autres vérifications restent en vigueur. Si la bibliothèque contient déjà cet élément, son fichier n'est pas remplacé ; utilisez pour cela l'importation manuelle.",
+  "queue.importAnywayRan":
+    "L'importation a été exécutée. La file d'attente affiche le résultat.",
+  "queue.importAnywayFailed":
+    "Impossible d'importer ce téléchargement malgré le refus.",
+  "queue.clientOutdated": "Obsolète : le client ne répond pas",
   "queue.retryImportNow": "Réessayer l’importation maintenant",
   "queue.retryImportNowSuccess": "L’importation va démarrer sous peu.",
   "queue.retryImportNowFailed": "Échec de la nouvelle tentative d’importation.",
