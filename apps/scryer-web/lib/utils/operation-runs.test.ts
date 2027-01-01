@@ -118,6 +118,11 @@ test("signal loss takes precedence, item errors do not stop an active job", () =
     operationRate(lost, () => ""),
     null,
   );
+  for (const status of ["QUEUED", "PAUSED", "CANCELLING"] as const)
+    assert.equal(
+      operationRate({ ...active, rate: 1, status }, () => "text"),
+      null,
+    );
 });
 
 test("control choices follow state, ownership, capabilities and transcode availability", () => {

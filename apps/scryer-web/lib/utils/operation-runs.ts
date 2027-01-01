@@ -81,13 +81,20 @@ export const externalCommands = {
   cancel: "STOP",
 } as const satisfies Record<JobRunControl, string>;
 
+// Speed and finish time only mean something while the worker advances.
+export function operationMoving(run: OperationRun): boolean {
+  return (
+    !run.externalWork?.noSignal &&
+    !["QUEUED", "PAUSED", "CANCELLING"].includes(run.status)
+  );
+}
+
 export function operationRate(run: OperationRun, t: Translate): string | null {
   if (
     run.rate === null ||
     !Number.isFinite(run.rate) ||
     run.rate < 0 ||
-    run.status === "PAUSED" ||
-    run.externalWork?.noSignal
+    !operationMoving(run)
   )
     return null;
   return progressRateText(run.rate, run.progress.unit, t);

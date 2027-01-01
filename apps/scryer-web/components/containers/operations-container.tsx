@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useClient, useQuery } from "urql";
 import {
@@ -62,10 +62,12 @@ function LoadState({
   error,
   retry,
   empty,
+  filtered,
 }: {
   error?: unknown;
   retry: () => void;
   empty?: boolean;
+  filtered?: boolean;
 }) {
   const t = useTranslate();
   return (
@@ -81,7 +83,7 @@ function LoadState({
           </Button>
         </>
       ) : empty ? (
-        t("settings.pp.noRuns")
+        t(filtered ? "status.nothingFound" : "settings.pp.noRuns")
       ) : (
         t("label.loading")
       )}
@@ -201,7 +203,7 @@ function ActiveOperations({ manager }: { manager: boolean }) {
         </div>
       )}
       {!shown.length ? (
-        <LoadState empty retry={retry} />
+        <LoadState empty filtered={filter !== null} retry={retry} />
       ) : (
         <div
           className={cn(
@@ -434,6 +436,12 @@ function OperationHistory() {
   const t = useTranslate();
   const [filter, setFilter] = useState<ResultFilter>("ALL");
   const [cursors, setCursors] = useState<OperationCursor[]>([]);
+  // The page remounts on every turn, so focus moves to the list that stays.
+  const list = useRef<HTMLDivElement>(null);
+  const turn = (to: OperationCursor[]) => {
+    setCursors(to);
+    list.current?.focus();
+  };
   return (
     <>
       <div className="flex flex-wrap gap-1">
@@ -455,15 +463,26 @@ function OperationHistory() {
           </Button>
         ))}
       </div>
-      <ResultsPage
-        key={`${filter}-${cursors.length}`}
-        filter={filter}
-        before={cursors.at(-1)}
-        next={(cursor) => setCursors([...cursors, cursor])}
-        previous={
-          cursors.length ? () => setCursors(cursors.slice(0, -1)) : undefined
-        }
-      />
+      <div
+        ref={list}
+        role="region"
+        tabIndex={-1}
+        aria-labelledby="operation-results"
+        className="space-y-4 outline-none"
+      >
+        <h2 id="operation-results" className="sr-only">
+          {t("operations.results")}
+        </h2>
+        <ResultsPage
+          key={`${filter}-${cursors.length}`}
+          filter={filter}
+          before={cursors.at(-1)}
+          next={(cursor) => turn([...cursors, cursor])}
+          previous={
+            cursors.length ? () => turn(cursors.slice(0, -1)) : undefined
+          }
+        />
+      </div>
     </>
   );
 }
