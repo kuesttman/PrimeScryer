@@ -4787,6 +4787,9 @@ const cs: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} volitelných",
   "nzb.audioLanguageHint":
     "Jak se toto vydání řadí podle preferencí jazyka zvuku",
+  "nzb.audioLanguageProbable": "Pravděpodobně portugalština",
+  "nzb.audioLanguageProbableHint":
+    "Název slibuje více zvukových stop, ale neuvádí jazyky. Stopy v souboru se ověří po stažení.",
   "nzb.noResultsYet": "Zatím žádné shody vydání.",
   "nzb.currentFile": "Aktuální soubor",
   "nzb.searchFailed": "Vyhledání vydání se nezdařilo.",
@@ -7008,6 +7011,8 @@ const cs: LocaleDictionary = {
   "status.indexerUpdated": "Indexer aktualizován.",
   "status.indexerSynced":
     "Synchronizovány indexery spravované uživatelem {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Synchronizovány indexery spravované uživatelem {{name}}. Nové veřejné indexery ponechané vypnuté: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Zařazeno do fronty položek obnovy neshody: {{count}}.",
   "status.titleScanSuccess":

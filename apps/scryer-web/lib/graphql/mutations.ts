@@ -554,6 +554,7 @@ export const syncIndexerConfigMutation = `mutation SyncIndexerConfig($id: ID!) {
   syncIndexerConfig(id: $id) {
     parentConfigId
     createdIds
+    disabledPublicIds
     updatedIds
     deletedIds
   }

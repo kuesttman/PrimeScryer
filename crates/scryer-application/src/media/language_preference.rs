@@ -47,6 +47,7 @@ impl AudioLanguageRank {
             matched: AudioLanguageMatch {
                 preferred_rank,
                 optional_hits,
+                ..Default::default()
             },
             wanted: preferred_rank > 0,
             preferred_wanted: preferred_rank > 0,
@@ -57,12 +58,30 @@ impl AudioLanguageRank {
 
 /// Where one release or file stands against [`AudioLanguagePreferences`].
 ///
-/// Both fields are oriented for comparison: a lower `preferred_rank` is better,
-/// a higher `optional_hits` is better.
+/// Compare through [`Self::preferred_ordinal`] and [`Self::optional_ordinal`]:
+/// a lower `preferred_rank` is better, a higher `optional_hits` is better, and a
+/// standing that rests on a probable language sits just below the same standing
+/// with the language named.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct AudioLanguageMatch {
     pub preferred_rank: u16,
+    /// `preferred_rank` is reached only through a probable language.
+    pub preferred_probable: bool,
     pub optional_hits: u16,
+    /// One of `optional_hits` is only probable.
+    pub optional_probable: bool,
+}
+
+impl AudioLanguageMatch {
+    /// Sort key of the preferred languages; lower is better.
+    pub(crate) fn preferred_ordinal(self) -> i64 {
+        2 * i64::from(self.preferred_rank) + i64::from(self.preferred_probable)
+    }
+
+    /// Sort key of the optional languages; lower is better.
+    pub(crate) fn optional_ordinal(self) -> i64 {
+        i64::from(self.optional_probable) - 2 * i64::from(self.optional_hits)
+    }
 }
 
 /// A [`AudioLanguageMatch`] together with what the preferences still want.
@@ -82,6 +101,9 @@ pub struct AudioLanguageRank {
     /// Part of `wanted`: the preferences keep searching for optional languages
     /// and this release or file lacks some of them.
     pub optional_wanted: bool,
+    /// The release passes the required languages only through a probable one.
+    /// It breaks ties between search results of equal worth and nothing else.
+    pub required_probable: bool,
 }
 
 impl AudioLanguageRank {
@@ -92,6 +114,7 @@ impl AudioLanguageRank {
             wanted: !preferences.is_satisfied(matched),
             preferred_wanted: preferences.preferred_wanted(matched),
             optional_wanted: preferences.optional_wanted(matched),
+            required_probable: false,
         }
     }
 }
@@ -143,6 +166,28 @@ impl AudioLanguagePreferences {
         AudioLanguageMatch {
             preferred_rank: saturating_u16(preferred_rank),
             optional_hits: saturating_u16(optional_hits),
+            ..Default::default()
+        }
+    }
+
+    /// [`Self::evaluate`] for a release that also probably carries `probable`,
+    /// marking each standing that rests on it.
+    pub(crate) fn evaluate_with_probable(
+        &self,
+        languages: &[String],
+        probable: Option<&str>,
+    ) -> AudioLanguageMatch {
+        let named = self.evaluate(languages);
+        let Some(probable) = probable else {
+            return named;
+        };
+        let mut languages = languages.to_vec();
+        languages.push(probable.to_string());
+        let likely = self.evaluate(&languages);
+        AudioLanguageMatch {
+            preferred_probable: likely.preferred_rank < named.preferred_rank,
+            optional_probable: likely.optional_hits > named.optional_hits,
+            ..likely
         }
     }
 
@@ -168,11 +213,13 @@ impl AudioLanguagePreferences {
     }
 
     fn preferred_wanted(&self, matched: AudioLanguageMatch) -> bool {
-        !self.preferred.is_empty() && matched.preferred_rank > 0
+        !self.preferred.is_empty() && matched.preferred_ordinal() > 0
     }
 
     fn optional_wanted(&self, matched: AudioLanguageMatch) -> bool {
-        self.optional_keep_searching && usize::from(matched.optional_hits) < self.optional.len()
+        self.optional_keep_searching
+            && (matched.optional_probable
+                || usize::from(matched.optional_hits) < self.optional.len())
     }
 }
 
@@ -256,6 +303,37 @@ mod tests {
         assert_eq!(prefs.evaluate(&langs(&["deu"])).optional_hits, 0);
         assert_eq!(prefs.evaluate(&langs(&["deu", "eng"])).optional_hits, 1);
         assert_eq!(prefs.evaluate(&langs(&["jpn", "eng"])).optional_hits, 2);
+    }
+
+    #[test]
+    fn a_probable_language_ranks_between_naming_it_and_lacking_it() {
+        let mut wanted = prefs(&["por", "eng"], &["por", "jpn"]);
+        wanted.optional_keep_searching = true;
+        let named = wanted.evaluate_with_probable(&langs(&["eng", "por"]), None);
+        let probable = wanted.evaluate_with_probable(&langs(&["eng"]), Some("por"));
+        let lacking = wanted.evaluate_with_probable(&langs(&["eng"]), None);
+
+        assert!(named.preferred_ordinal() < probable.preferred_ordinal());
+        assert!(probable.preferred_ordinal() < lacking.preferred_ordinal());
+        assert!(named.optional_ordinal() < probable.optional_ordinal());
+        assert!(probable.optional_ordinal() < lacking.optional_ordinal());
+        // Something still ranks above it, so it is not at the top yet.
+        assert!(wanted.preferred_wanted(probable));
+        assert!(!wanted.preferred_wanted(named));
+    }
+
+    #[test]
+    fn a_probable_language_nobody_asked_for_changes_no_rank() {
+        let wanted = prefs(&["eng"], &["jpn"]);
+        assert_eq!(
+            wanted.evaluate_with_probable(&langs(&["eng"]), Some("por")),
+            wanted.evaluate(&langs(&["eng"]))
+        );
+        assert_eq!(
+            AudioLanguagePreferences::default()
+                .evaluate_with_probable(&langs(&["eng"]), Some("por")),
+            AudioLanguageMatch::default()
+        );
     }
 
     #[test]

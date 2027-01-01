@@ -115,8 +115,8 @@ impl RankHead {
     }
 
     /// Blocked, then each gate of the pipeline in its order, then score, then
-    /// size fit. Positions past the end of the pipeline are zero, so a removed
-    /// gate orders nothing.
+    /// whether a required language is only probable, then size fit. Positions
+    /// past the end of the pipeline are zero, so a removed gate orders nothing.
     pub(crate) fn key(&self) -> RankHeadKey {
         (
             self.blocked,
@@ -128,6 +128,7 @@ impl RankHead {
                 },
             ),
             self.negated_score,
+            self.side.language.required_probable,
             self.size_fit_penalty,
         )
     }
@@ -174,7 +175,7 @@ pub(crate) struct SearchRank {
     pub usenet_age_hours: i64,
 }
 
-pub(crate) type RankHeadKey = (bool, crate::decision_pipeline::GateKey, i32, i32);
+pub(crate) type RankHeadKey = (bool, crate::decision_pipeline::GateKey, i32, bool, i32);
 
 type SearchRankKey = (RankHeadKey, bool, usize, u32, i64, i64, i64);
 
@@ -482,6 +483,32 @@ mod tests {
             };
             assert!(better_tier_single.key() < worse_tier_dual.key());
         }
+    }
+
+    /// A required language that is only probable loses to one that is named
+    /// between releases of equal worth, and never to a lower score.
+    #[test]
+    fn a_probable_required_language_breaks_ties_after_the_score() {
+        let named = RankHead {
+            size_fit_penalty: 1,
+            ..Default::default()
+        };
+        let probable = RankHead {
+            side: spoken(
+                0,
+                AudioLanguageRank {
+                    required_probable: true,
+                    ..Default::default()
+                },
+            ),
+            ..Default::default()
+        };
+        assert!(named.key() < probable.key());
+        let probable_high_score = RankHead {
+            negated_score: -1,
+            ..probable
+        };
+        assert!(probable_high_score.key() < named.key());
     }
 
     #[test]

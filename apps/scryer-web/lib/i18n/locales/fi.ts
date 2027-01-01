@@ -7647,6 +7647,9 @@ const fi: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} valinnainen",
   "nzb.audioLanguageHint":
     "Miten tämä julkaisu sijoittuu äänen kielivalintoihin nähden",
+  "nzb.audioLanguageProbable": "Todennäköisesti portugali",
+  "nzb.audioLanguageProbableHint":
+    "Nimi lupaa useamman ääniraidan mutta ei kerro kieliä. Tiedoston raidat tarkistetaan latauksen jälkeen.",
   "nzb.noResultsYet": "Ei vielä julkaisuosumia.",
   "nzb.currentFile": "Nykyinen tiedosto",
   "nzb.searchFailed": "Julkaisuhaku epäonnistui.",
@@ -10159,6 +10162,8 @@ const fi: LocaleDictionary = {
   "status.indexerUpdated": "Hakupalvelu päivitetty.",
   "status.indexerSynced":
     "Hakupalvelun {{name}} hallitsemat hakupalvelut synkronoitu.",
+  "status.indexerSyncedPublicDisabled":
+    "Hakupalvelun {{name}} hallitsemat hakupalvelut synkronoitu. Uusia julkisia hakupalveluja jätettiin pois päältä: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Ristiriitojen palautuskohteita lisätty jonoon: {{count}}.",
   "status.titleScanSuccess":

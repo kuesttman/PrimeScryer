@@ -7681,6 +7681,9 @@ const sr: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} опционо",
   "nzb.audioLanguageHint":
     "Како се ово издање рангира према жељеним језицима звука",
+  "nzb.audioLanguageProbable": "Вероватно португалски",
+  "nzb.audioLanguageProbableHint":
+    "Назив обећава више звучних записа, али не наводи језике. Звучни записи датотеке проверавају се након преузимања.",
   "nzb.noResultsYet": "Још нема подударних издања.",
   "nzb.currentFile": "Тренутна датотека",
   "nzb.searchFailed": "Претрага издања није успела.",
@@ -10174,6 +10177,8 @@ const sr: LocaleDictionary = {
   "status.indexerUpdated": "Индексер је ажуриран.",
   "status.indexerSynced":
     "Синхронизовани су индексери којима управља {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Синхронизовани су индексери којима управља {{name}}. Нови јавни индексери који су остали искључени: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Ставке за опоравак неподударања стављене у ред: {{count}}.",
   "status.titleScanSuccess":

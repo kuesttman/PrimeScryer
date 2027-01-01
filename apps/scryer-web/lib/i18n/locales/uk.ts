@@ -7685,6 +7685,9 @@ const uk: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} необов'язк.",
   "nzb.audioLanguageHint":
     "Як цей реліз ранжується відповідно до вподобань щодо мови аудіо",
+  "nzb.audioLanguageProbable": "Імовірно, португальська",
+  "nzb.audioLanguageProbableHint":
+    "Назва обіцяє кілька аудіодоріжок, але не вказує мов. Доріжки файлу перевіряються після завантаження.",
   "nzb.noResultsYet": "Збігів релізів ще немає.",
   "nzb.currentFile": "Поточний файл",
   "nzb.searchFailed": "Не вдалося виконати пошук релізів.",
@@ -10191,6 +10194,8 @@ const uk: LocaleDictionary = {
   "status.indexerCreated": "Індексатор збережено.",
   "status.indexerUpdated": "Індексатор оновлено.",
   "status.indexerSynced": "Індексатори, керовані {{name}}, синхронізовано.",
+  "status.indexerSyncedPublicDisabled":
+    "Індексатори, керовані {{name}}, синхронізовано. Нових публічних індексаторів залишено вимкненими: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Поставлено в чергу елементів відновлення невідповідностей: {{count}}.",
   "status.titleScanSuccess":

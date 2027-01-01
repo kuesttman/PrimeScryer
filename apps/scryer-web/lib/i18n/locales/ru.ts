@@ -2333,6 +2333,9 @@ const ru: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} доп.",
   "nzb.audioLanguageHint":
     "Положение этого релиза относительно предпочтений языка аудио",
+  "nzb.audioLanguageProbable": "Вероятно, португальский",
+  "nzb.audioLanguageProbableHint":
+    "Название обещает несколько аудиодорожек, но не указывает языки. Дорожки файла проверяются после загрузки.",
   "nzb.noResultsYet": "Совпадений среди релизов пока нет.",
   "nzb.searchFailed": "Ошибка поиска релизов.",
   "nzb.queue": "Добавить в очередь",
@@ -4079,6 +4082,8 @@ const ru: LocaleDictionary = {
   "status.indexerCreated": "Индексатор сохранён.",
   "status.indexerUpdated": "Индексатор обновлён.",
   "status.indexerSynced": "Синхронизированы индексаторы, управляемые {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Синхронизированы индексаторы, управляемые {{name}}. Новых публичных индексаторов оставлено выключенными: {{count}}.",
   "status.mismatchRecoveryQueued":
     "В очередь добавлено элементов восстановления несоответствий: {{count}}.",
   "status.titleScanSuccess":

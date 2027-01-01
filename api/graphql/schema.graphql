@@ -1553,7 +1553,8 @@ Every field is neutral when no preferences are configured.
 type AudioLanguageRankPayload {
 	"""
 	Position of the first preferred language present; 0 is best, and the
-	length of the preferred list means none is present.
+	length of the preferred list means none is present. A probable language
+	counts; the scoring log then has an `audio_language_probable` entry.
 	"""
 	preferredRank: Int!
 	"""
@@ -13835,6 +13836,10 @@ type IndexerConfigSyncPayload {
 	IDs created by synchronization.
 	"""
 	createdIds: [ID!]!
+	"""
+	IDs from `createdIds` that belong to public trackers, created turned off until an operator turns them on.
+	"""
+	disabledPublicIds: [ID!]!
 	"""
 	IDs updated by synchronization.
 	"""

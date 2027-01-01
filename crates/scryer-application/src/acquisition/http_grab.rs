@@ -292,8 +292,14 @@ fn apply_http_audio_requirements(
         return Ok(());
     }
     let parsed = crate::parse_release_metadata(release_title);
-    let inferred =
+    let mut inferred =
         crate::release_audio_language_hints_for_title(&parsed, None, Some(context), true);
+    // The decision let this release through on a probable language; refusing its
+    // unlabelled resources here would undo that. The import reads the tracks.
+    inferred.extend(
+        crate::audio_requirements::probable_audio_language(&parsed, None, Some(context))
+            .map(str::to_string),
+    );
     let mut offered_media = false;
     let mut accepted_media = false;
     selected.resources.retain(|index| {
@@ -737,6 +743,28 @@ mod tests {
         .unwrap_err();
         assert_eq!(
             error.validation_reason(),
+            Some(crate::http_release_refusal::NO_AUDIO_RESOURCE)
+        );
+
+        // An unnamed `DUAL` leaves Portuguese probable, so the unlabelled
+        // resource stays; the one labelled German is still refused.
+        let select_portuguese = |title: &str| {
+            let mut selected = build_http_selection(
+                &release,
+                &profile(&[], vec![], &["por"]),
+                &Default::default(),
+            );
+            apply_http_audio_requirements(&release, &mut selected, &context, title)
+                .map(|()| selected.resources)
+        };
+        assert_eq!(
+            select_portuguese("Synthetic.Show.S01E01.1080p.WEB-DL.DUAL.H.264").unwrap(),
+            vec![1]
+        );
+        assert_eq!(
+            select_portuguese("Synthetic.Show.S01E01.1080p.WEB-DL.H.264")
+                .unwrap_err()
+                .validation_reason(),
             Some(crate::http_release_refusal::NO_AUDIO_RESOURCE)
         );
 

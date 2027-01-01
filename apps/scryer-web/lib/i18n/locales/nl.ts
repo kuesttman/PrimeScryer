@@ -7905,6 +7905,9 @@ const nl: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} optioneel",
   "nzb.audioLanguageHint":
     "Hoe deze release scoort tegenover de voorkeuren voor audiotaal",
+  "nzb.audioLanguageProbable": "Waarschijnlijk Portugees",
+  "nzb.audioLanguageProbableHint":
+    "De naam belooft meerdere audiosporen zonder de talen te noemen. De sporen van het bestand worden na de download gecontroleerd.",
   "nzb.noResultsYet": "Nog geen release-treffers.",
   "nzb.currentFile": "Huidig bestand",
   "nzb.searchFailed": "Release-zoekopdracht mislukt.",
@@ -10161,6 +10164,8 @@ const nl: LocaleDictionary = {
   "status.indexerCreated": "Indexer opgeslagen.",
   "status.indexerUpdated": "Indexer bijgewerkt.",
   "status.indexerSynced": "Indexers beheerd door {{name}} gesynchroniseerd.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexers beheerd door {{name}} gesynchroniseerd. Nieuwe openbare indexers die uitgeschakeld bleven: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} mismatch recovery item(s) in wachtrij gezet.",
   "status.titleScanSuccess":

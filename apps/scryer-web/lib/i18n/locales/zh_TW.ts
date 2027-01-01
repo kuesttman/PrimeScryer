@@ -4486,6 +4486,9 @@ const zh_TW: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "沒有偏好語言",
   "nzb.audioLanguageOptionalHits": "選用 +{{count}}",
   "nzb.audioLanguageHint": "此釋出在音訊語言偏好中的排名",
+  "nzb.audioLanguageProbable": "可能含葡萄牙語",
+  "nzb.audioLanguageProbableHint":
+    "名稱表示有多條音軌，但沒有說明語言。下載後會檢查檔案的音軌。",
   "nzb.noResultsYet": "暫無版本匹配。",
   "nzb.currentFile": "目前檔案",
   "nzb.searchFailed": "釋出資源搜尋失敗。",
@@ -6501,6 +6504,8 @@ const zh_TW: LocaleDictionary = {
   "status.indexerCreated": "索引器已儲存。",
   "status.indexerUpdated": "索引器已更新。",
   "status.indexerSynced": "已同步由 {{name}} 管理的索引器。",
+  "status.indexerSyncedPublicDisabled":
+    "已同步由 {{name}} 管理的索引器。維持關閉的新公開索引器：{{count}} 個。",
   "status.mismatchRecoveryQueued": "已將 {{count}} 個不匹配恢復專案加入佇列。",
   "status.titleScanSuccess":
     "掃描完成。已匯入 {{imported}} 個，跳過 {{skipped}} 個，未匹配 {{unmatched}} 個。",

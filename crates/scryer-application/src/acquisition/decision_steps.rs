@@ -310,12 +310,12 @@ impl PreferenceStep for PreferredLanguageStep {
         held.side
             .language
             .matched
-            .preferred_rank
-            .cmp(&candidate.side.language.matched.preferred_rank)
+            .preferred_ordinal()
+            .cmp(&candidate.side.language.matched.preferred_ordinal())
     }
 
     fn ordinal(&self, facts: &RankFacts) -> i64 {
-        i64::from(facts.side.language.matched.preferred_rank)
+        facts.side.language.matched.preferred_ordinal()
     }
 
     fn cutoff_escape(&self) -> CutoffEscape {
@@ -393,16 +393,15 @@ impl PreferenceStep for OptionalLanguagesStep {
     }
 
     fn compare(&self, candidate: &Facts<'_>, held: &Facts<'_>) -> Ordering {
-        candidate
-            .side
+        held.side
             .language
             .matched
-            .optional_hits
-            .cmp(&held.side.language.matched.optional_hits)
+            .optional_ordinal()
+            .cmp(&candidate.side.language.matched.optional_ordinal())
     }
 
     fn ordinal(&self, facts: &RankFacts) -> i64 {
-        -i64::from(facts.side.language.matched.optional_hits)
+        facts.side.language.matched.optional_ordinal()
     }
 
     fn cutoff_escape(&self) -> CutoffEscape {

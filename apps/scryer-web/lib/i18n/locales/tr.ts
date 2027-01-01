@@ -7541,6 +7541,9 @@ const tr: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "Tercih edilen dil yok",
   "nzb.audioLanguageOptionalHits": "+{{count}} isteğe bağlı",
   "nzb.audioLanguageHint": "Bu sürümün ses dili tercihlerine göre sırası",
+  "nzb.audioLanguageProbable": "Muhtemelen Portekizce",
+  "nzb.audioLanguageProbableHint":
+    "Ad, dilleri belirtmeden birden fazla ses parçası vadediyor. Dosyanın parçaları indirme sonrasında denetlenir.",
   "nzb.noResultsYet": "Henüz eşleşen sürüm yok.",
   "nzb.currentFile": "Geçerli dosya",
   "nzb.searchFailed": "Sürüm araması başarısız oldu.",
@@ -10018,6 +10021,8 @@ const tr: LocaleDictionary = {
   "status.indexerUpdated": "İndeksleyici güncellendi.",
   "status.indexerSynced":
     "Şunun yönettiği indeksleyiciler eşitlendi: {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Şunun yönettiği indeksleyiciler eşitlendi: {{name}}. Kapalı bırakılan yeni herkese açık indeksleyiciler: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} uyuşmazlık kurtarma öğesi kuyruğa alındı.",
   "status.titleScanSuccess":

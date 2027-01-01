@@ -7698,6 +7698,9 @@ const hu: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} nem kötelező",
   "nzb.audioLanguageHint":
     "Hogyan áll ez a kiadás a hangsávnyelv-preferenciák szerint",
+  "nzb.audioLanguageProbable": "Valószínűleg portugál",
+  "nzb.audioLanguageProbableHint":
+    "A név több hangsávot ígér, de nem nevezi meg a nyelveket. A fájl hangsávjait a letöltés után ellenőrzi a rendszer.",
   "nzb.noResultsYet": "Még nincs egyező kiadás.",
   "nzb.currentFile": "Jelenlegi fájl",
   "nzb.searchFailed": "A kiadáskeresés sikertelen.",
@@ -10226,6 +10229,8 @@ const hu: LocaleDictionary = {
   "status.indexerUpdated": "Indexelő frissítve.",
   "status.indexerSynced":
     "A(z) {{name}} által kezelt indexelők szinkronizálva.",
+  "status.indexerSyncedPublicDisabled":
+    "A(z) {{name}} által kezelt indexelők szinkronizálva. Kikapcsolva hagyott új nyilvános indexelők: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} eltérés-helyreállítási elem sorba állítva.",
   "status.titleScanSuccess":

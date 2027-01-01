@@ -7846,6 +7846,9 @@ const el: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits.one": "+{{count}} προαιρετική",
   "nzb.audioLanguageHint":
     "Πώς κατατάσσεται αυτή η κυκλοφορία σε σχέση με τις προτιμήσεις γλώσσας ήχου",
+  "nzb.audioLanguageProbable": "Πιθανώς πορτογαλικά",
+  "nzb.audioLanguageProbableHint":
+    "Το όνομα υπόσχεται περισσότερα από ένα κομμάτια ήχου χωρίς να αναφέρει τις γλώσσες. Τα κομμάτια του αρχείου ελέγχονται μετά τη λήψη.",
   "nzb.noResultsYet": "Δεν υπάρχουν ακόμα αντίστοιχες κυκλοφορίες.",
   "nzb.currentFile": "Τρέχον αρχείο",
   "nzb.searchFailed": "Η αναζήτηση κυκλοφοριών απέτυχε.",
@@ -10413,6 +10416,8 @@ const el: LocaleDictionary = {
   "status.indexerUpdated": "Ο indexer ενημερώθηκε.",
   "status.indexerSynced":
     "Συγχρονίστηκαν οι indexer που διαχειρίζεται το {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Συγχρονίστηκαν οι indexer που διαχειρίζεται το {{name}}. Νέοι δημόσιοι indexer που έμειναν απενεργοποιημένοι: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Στοιχεία ανάκτησης αναντιστοιχιών στην ουρά: {{count}}.",
   "status.titleScanSuccess":

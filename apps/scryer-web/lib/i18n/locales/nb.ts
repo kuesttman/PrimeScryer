@@ -7680,6 +7680,9 @@ const nb: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits.one": "+{{count}} valgfritt",
   "nzb.audioLanguageHint":
     "Hvordan denne utgivelsen rangeres mot preferansene for lydspråk",
+  "nzb.audioLanguageProbable": "Sannsynligvis portugisisk",
+  "nzb.audioLanguageProbableHint":
+    "Navnet lover mer enn ett lydspor uten å nevne språkene. Sporene i filen kontrolleres etter nedlasting.",
   "nzb.noResultsYet": "Ingen utgivelsestreff ennå.",
   "nzb.currentFile": "Nåværende fil",
   "nzb.searchFailed": "Utgivelsessøket mislyktes.",
@@ -10203,6 +10206,8 @@ const nb: LocaleDictionary = {
   "status.indexerUpdated": "Indekseren er oppdatert.",
   "status.indexerSynced":
     "Indekserne som administreres av {{name}}, er synkronisert.",
+  "status.indexerSyncedPublicDisabled":
+    "Indekserne som administreres av {{name}}, er synkronisert. Nye offentlige indeksere som forble slått av: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Elementer for gjenoppretting av avvik lagt i kø: {{count}}.",
   "status.titleScanSuccess":
