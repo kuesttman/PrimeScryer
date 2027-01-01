@@ -7,7 +7,7 @@ import {
   type ActivityJobRun,
   type JobRunControl,
 } from "./activity-jobs.ts";
-import { formatByteCount } from "./byte-size.ts";
+import { progressRateText } from "./job-progress.ts";
 
 export type WorkItem = {
   name: string;
@@ -90,12 +90,7 @@ export function operationRate(run: OperationRun, t: Translate): string | null {
     run.externalWork?.noSignal
   )
     return null;
-  return t("operations.perSecond", {
-    value:
-      run.progress.unit === "BYTES"
-        ? formatByteCount(run.rate)
-        : run.rate.toLocaleString(),
-  });
+  return progressRateText(run.rate, run.progress.unit, t);
 }
 
 // A silent worker cannot send its own timeout event. Recheck with the

@@ -6,6 +6,7 @@ import {
   jobRunCancelOffered,
   jobRunControls,
   jobRunRefusalKey,
+  type ActivityJobRun,
 } from "./activity-jobs.ts";
 import {
   applyOperationEvent,
@@ -104,10 +105,15 @@ test("signal loss takes precedence, item errors do not stop an active job", () =
     Date.parse("2026-12-30T12:05:00Z"),
   );
   assert.equal(nextSignalCheck([lost]), null);
-  assert.equal(
-    operationRate(active, (_, v) => String(v?.value)),
-    "1.0 KiB",
-  );
+  const rate = (unit: ActivityJobRun["progress"]["unit"]) =>
+    operationRate(
+      { ...active, rate: 1024, progress: { ...active.progress, unit } },
+      (key, v) => `${key.split(".").pop()}(${v?.done ?? v?.value})`,
+    );
+  assert.equal(rate("BYTES"), "perSecond(bytes(1.0 KiB))");
+  assert.equal(rate("ITEMS"), `perSecond(items(${(1024).toLocaleString()}))`);
+  assert.equal(rate("SECONDS"), `${(1024).toLocaleString()}×`);
+  assert.equal(rate(null), `perSecond(${(1024).toLocaleString()})`);
   assert.equal(
     operationRate(lost, () => ""),
     null,
