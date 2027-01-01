@@ -1,6 +1,9 @@
 //! Telegram supplies release facts. Candidate selection, confidence, numbering
 //! and possession decisions belong to the catalog comparison policy.
-use super::{COMPLETE, FileRelease, TelegramService, comparison_reason as reason, refusal::*};
+use super::{
+    COMPLETE, FileRelease, IdentificationSource, TelegramService, comparison_reason as reason,
+    refusal::*,
+};
 use crate::{
     AppResult, AppUseCase,
     catalog_sources::{
@@ -20,7 +23,7 @@ pub struct ComparisonCursor {
 
 /// Bound the number of files independently of the catalog offer budget.
 pub const COMPARISON_PAGE: usize = 40;
-const MAX_EPISODES: usize = crate::catalog_sources::LOCAL_FACTS_BATCH_MAX;
+const MAX_OFFERS: usize = crate::catalog_sources::LOCAL_FACTS_BATCH_MAX;
 
 #[derive(
     Clone,
@@ -151,11 +154,13 @@ impl Edition {
 
 pub struct ComparisonInput {
     pub form: String,
+    candidate_forms: Vec<String>,
     release: Option<FileRelease>,
     status: String,
 }
 
 pub struct Comparison {
+    pub lookup_form: Option<String>,
     pub situation: &'static str,
     pub reason: &'static str,
     pub title_id: Option<String>,
@@ -167,6 +172,11 @@ impl ComparisonInput {
     pub fn new(release: impl Into<Option<FileRelease>>, status: String) -> Self {
         let release = release.into();
         Self {
+            candidate_forms: release
+                .iter()
+                .flat_map(|r| &r.title_candidates)
+                .map(|title| title_lookup_form(title))
+                .collect(),
             form: release
                 .as_ref()
                 .map(|r| title_lookup_form(&r.title))
@@ -180,43 +190,76 @@ impl ComparisonInput {
         self.release.as_ref().map(|r| r.edition).unwrap_or_default()
     }
 
+    fn review_reason(&self) -> Option<&'static str> {
+        match self.release.as_ref()?.identification_source? {
+            IdentificationSource::Conflict => Some(reason::CONFLICT),
+            IdentificationSource::Poster => Some(reason::POSTER),
+            _ => None,
+        }
+    }
+
+    fn forms(&self) -> &[String] {
+        if self.candidate_forms.is_empty() {
+            std::slice::from_ref(&self.form)
+        } else {
+            &self.candidate_forms
+        }
+    }
+
     pub fn offers(&self) -> Vec<CompareOffer<'_>> {
         let Some(r) = &self.release else {
             return Vec::new();
         };
         if self.status != COMPLETE
+            || self.review_reason().is_some()
             || !r.accepted
-            || self.form.is_empty()
-            || r.episodes.len() > MAX_EPISODES
+            || self.forms().iter().any(String::is_empty)
+            || self.forms().len() > MAX_OFFERS / r.episodes.len().max(1)
         {
             return Vec::new();
         }
-        let offer = |number: Option<u32>| CompareOffer {
-            kind: if r.episodic {
-                OfferKind::Episode
+        let mut offers = Vec::new();
+        for form in self.forms() {
+            let offer = |number: Option<u32>| CompareOffer {
+                kind: if r.episodic {
+                    OfferKind::Episode
+                } else {
+                    OfferKind::Movie
+                },
+                title_normalized: form,
+                year: r.year.map(i64::from),
+                season_number: r.season.map(i64::from),
+                // A seasonless counter (for example an OVA) is not evidence
+                // of an absolute anime range.
+                episode_number: number
+                    .filter(|_| r.season.is_some() || r.absolute_range)
+                    .map(i64::from),
+                tvg_id: None,
+                resolution: r.resolution.as_deref().and_then(Resolution::parse),
+            };
+            if r.episodes.is_empty() {
+                offers.push(offer(r.episode));
             } else {
-                OfferKind::Movie
-            },
-            title_normalized: &self.form,
-            year: r.year.map(i64::from),
-            season_number: r.season.map(i64::from),
-            // A seasonless counter (for example an OVA) is not evidence
-            // of an absolute anime range.
-            episode_number: number
-                .filter(|_| r.season.is_some() || r.absolute_range)
-                .map(i64::from),
-            tvg_id: None,
-            resolution: r.resolution.as_deref().and_then(Resolution::parse),
-        };
-        if r.episodes.is_empty() {
-            vec![offer(r.episode)]
-        } else {
-            r.episodes.iter().map(|&n| offer(Some(n))).collect()
+                offers.extend(r.episodes.iter().map(|&n| offer(Some(n))));
+            }
         }
+        offers
     }
 
     pub fn decide(&self, facts: &[LocalFacts]) -> AppResult<Comparison> {
-        let kind = if self.form.is_empty() {
+        let offers = self.offers();
+        if offers.len() != facts.len() {
+            return Err(refused(STORE));
+        }
+        let width = offers.len() / self.forms().len();
+        let selected = if width == 0 {
+            None
+        } else if self.candidate_forms.is_empty() {
+            Some(0)
+        } else {
+            unique_heading(facts, width)
+        };
+        let kind = if self.form.is_empty() && self.candidate_forms.is_empty() {
             "UNKNOWN"
         } else if self.release.as_ref().is_some_and(|r| r.episodic) {
             "SERIES"
@@ -224,17 +267,19 @@ impl ComparisonInput {
             "MOVIE"
         };
         let unresolved = |situation, reason| Comparison {
+            lookup_form: selected.map(|i| self.forms()[i].clone()),
             situation,
             reason,
             title_id: None,
             episode_ids: vec![],
             kind,
         };
-        let offers = self.offers();
-        if offers.len() != facts.len() {
-            return Err(refused(STORE));
-        }
         if offers.is_empty() {
+            if self.status == COMPLETE
+                && let Some(reason) = self.review_reason()
+            {
+                return Ok(unresolved("AMBIGUOUS", reason));
+            }
             let reason = match self.status.as_str() {
                 super::INCOMPLETE => return Ok(unresolved(super::INCOMPLETE, reason::INCOMPLETE)),
                 super::DELETED => return Ok(unresolved(super::DELETED, reason::DELETED)),
@@ -242,15 +287,22 @@ impl ComparisonInput {
                 _ if !self.release.as_ref().is_some_and(|r| r.accepted) => {
                     reason::UNSUPPORTED_FORMAT
                 }
-                _ if self.form.is_empty() => reason::NO_TITLE,
+                _ if !self.candidate_forms.is_empty() => {
+                    return Ok(unresolved("AMBIGUOUS", reason::CONFLICT));
+                }
+                _ if kind == "UNKNOWN" => reason::NO_TITLE,
                 _ => reason::EPISODE_LIMIT,
             };
             return Ok(unresolved("UNKNOWN", reason));
         }
+        let Some(index) = selected else {
+            return Ok(unresolved("AMBIGUOUS", reason::CONFLICT));
+        };
+        let span = index * width..(index + 1) * width;
         let mut result = unresolved("OWNED", reason::LINKED_FILE);
         // Every episode must resolve to the same title. A missing episode
         // takes precedence over a resolution upgrade in a mixed span.
-        for (mut offer, facts) in offers.into_iter().zip(facts) {
+        for (mut offer, facts) in offers[span.clone()].iter().copied().zip(&facts[span]) {
             // For absolute numbering the collector returns only the episode
             // at this position. Give V3 its real catalog pair, never guess S01.
             if offer.kind == OfferKind::Episode
@@ -308,6 +360,28 @@ impl ComparisonInput {
         }
         Ok(result)
     }
+}
+
+// Offers are grouped by heading, then episode. Two spellings of the same
+// catalog title must not cause the episode span to be compared twice.
+fn unique_heading(facts: &[LocalFacts], width: usize) -> Option<usize> {
+    let mut matched = None;
+    for (index, span) in facts.chunks_exact(width).enumerate() {
+        let first = &span[0];
+        if first.titles_under_form() == 0 {
+            continue;
+        }
+        if first.titles_under_form() != 1 {
+            return None;
+        }
+        let id = &first.titles().iter().find(|t| t.under_form)?.title_id;
+        match matched {
+            Some((_, previous)) if previous != id => return None,
+            None => matched = Some((index, id)),
+            _ => {}
+        }
+    }
+    matched.map(|(index, _)| index)
 }
 
 fn entered_failure(unavailable: &mut bool, failed: bool) -> bool {

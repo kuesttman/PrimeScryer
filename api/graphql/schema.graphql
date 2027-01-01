@@ -46481,7 +46481,7 @@ type TelegramFile {
 	"""
 	height: Int
 	"""
-	Message caption limited to 1024 characters.
+	Message caption limited to 4096 characters.
 	"""
 	caption: String!
 	"""
@@ -46501,25 +46501,33 @@ type TelegramFile {
 	"""
 	title: String
 	"""
-	Release year inferred from the name.
+	Release year inferred from the name or caption.
 	"""
 	year: Int
 	"""
-	Season inferred from the name.
+	Season inferred from the name or caption.
 	"""
 	season: Long
 	"""
-	First episode inferred from the name.
+	First episode inferred from the name or caption.
 	"""
 	episode: Long
 	"""
-	Resolution inferred from the name.
+	Resolution inferred from the name or caption.
 	"""
 	resolution: String
 	"""
-	First audio language inferred from the name.
+	First audio language inferred from the name or caption.
 	"""
 	language: String
+	"""
+	Audio presentation, when marked DUAL, DUBBED or SUBTITLED.
+	"""
+	audio: String
+	"""
+	Evidence code. FILENAME, CAPTION, BOTH, ALBUM, POSTER or CONFLICT.
+	"""
+	identificationSource: String
 	"""
 	Dialog identifier.
 	"""

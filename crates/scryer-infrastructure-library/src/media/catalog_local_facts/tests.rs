@@ -375,7 +375,7 @@ async fn set_legacy_imdb(datastore: &StoreDatastore, title_id: &str, value: &str
     .await;
 }
 
-async fn add_episode(
+pub(in crate::media) async fn add_episode(
     datastore: &StoreDatastore,
     id: &str,
     title_id: &str,
@@ -550,11 +550,14 @@ async fn telegram_compares_editions_and_episode_spans(db: StoreDatastore) {
             ComparisonInput::new(
                 FileRelease {
                     title: if episodic { "Signal Fire" } else { "Orbit" }.into(),
+                    title_candidates: vec![],
                     year: (!episodic).then_some(2024),
                     season: episodic.then_some(1),
                     episode: episodes.first().copied(),
                     resolution: Some("1080p".into()),
                     language: None,
+                    audio: None,
+                    identification_source: None,
                     episodes,
                     absolute_range: false,
                     episodic,
@@ -632,11 +635,14 @@ async fn telegram_compares_absolute_anime_ranges(db: StoreDatastore) {
         let input = ComparisonInput::new(
             FileRelease {
                 title: "Quiet Meridian".into(),
+                title_candidates: vec![],
                 year: None,
                 season: None,
                 episode: Some(1),
                 resolution: None,
                 language: None,
+                audio: None,
+                identification_source: None,
                 episodes: vec![1, 2, 3],
                 absolute_range: true,
                 edition: Edition::Standard,

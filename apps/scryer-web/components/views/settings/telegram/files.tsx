@@ -35,6 +35,7 @@ import {
 } from "@/lib/hooks/use-telegram";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import {
+  identificationKeys,
   pagedSearchTerm,
   restoreTelegramFocus,
   type ChannelOption,
@@ -285,6 +286,8 @@ function FileRow({
     label,
     tone,
   } = situations[file.situation] ?? situations.UNKNOWN;
+  const source =
+    file.identificationSource && identificationKeys[file.identificationSource];
   const title =
     file.matchedTitle || file.title || file.name || t("label.unknown");
   return (
@@ -313,6 +316,7 @@ function FileRow({
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <bdi>{file.channelName}</bdi>
+          {source && <span>{t(source)}</span>}
           <span>{formatByteCount(file.totalSize)}</span>
           <span>
             {t("telegram.parts")} · {format(file.parts)}

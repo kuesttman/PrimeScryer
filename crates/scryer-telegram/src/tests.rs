@@ -111,11 +111,35 @@ impl Rpc for Script {
                 assert!(req.peer == tl::types::InputPeerChat { chat_id: 7 }.into());
                 let mut file = file_message(7, 14, &"é".repeat(280));
                 if let tl::enums::Message::Message(m) = &mut file {
-                    m.message = "ç".repeat(2000);
+                    m.message = format!(
+                        "{}\nTítulo: Bruma Rubra\n{}",
+                        "ç".repeat(1600),
+                        "à".repeat(3000)
+                    );
                     m.grouped_id = Some(99);
                 }
+                let mut poster = file_message(7, 11, "");
+                if let tl::enums::Message::Message(m) = &mut poster {
+                    m.message = "Filme: Bruma Rubra".into();
+                    m.media = Some(
+                        tl::types::MessageMediaPhoto {
+                            spoiler: false,
+                            live_photo: false,
+                            photo: Some(tl::types::PhotoEmpty { id: 41 }.into()),
+                            ttl_seconds: None,
+                            video: None,
+                        }
+                        .into(),
+                    );
+                }
+                let mut video = file_message(7, 12, "");
+                if let tl::enums::Message::Message(m) = &mut video {
+                    m.message.clear();
+                }
                 vec![
+                    video,
                     file_message(7, 10, "old.mkv"),
+                    poster,
                     file_message(8, 13, "foreign.mkv"),
                     file,
                     file_message(7, 9, "previous.mkv"),
@@ -495,6 +519,8 @@ fn sample_is_recent_unique_and_bounded_by_count() {
                 id,
                 FileSample {
                     name: format!("{id}.mkv"),
+                    caption: String::new(),
+                    video: true,
                 },
             )
         })
@@ -853,7 +879,7 @@ fn dialog(id: i64, top_message: i32) -> tl::enums::Dialog {
     .into()
 }
 
-fn file_message(peer: i64, id: i32, name: &str) -> tl::enums::Message {
+pub(super) fn file_message(peer: i64, id: i32, name: &str) -> tl::enums::Message {
     let document = tl::types::Document {
         id: i64::from(id),
         access_hash: 0,
@@ -1166,6 +1192,7 @@ async fn final_dialogs_page_supplies_the_peer_for_counts_and_both_searches() {
                 vec![
                     file_message(7, 10, "video.mp4"),
                     file_message(8, 12, "other.mp4"),
+                    file_message(7, 13, ""),
                 ],
             ),
             (
@@ -1195,9 +1222,10 @@ async fn final_dialogs_page_supplies_the_peer_for_counts_and_both_searches() {
         }
     );
     let files = client.sample(channel, &cancel).await.unwrap();
+    assert_eq!(files[0].caption, "unused caption");
     assert_eq!(
         files.iter().map(|f| f.name.as_str()).collect::<Vec<_>>(),
-        ["new.mkv", "video.mp4"]
+        ["", "new.mkv", "video.mp4"]
     );
 }
 
@@ -1232,10 +1260,17 @@ async fn history_bounds_peer_caption_and_explicit_deletion() {
     let page = client.channels(None, &cancel).await.unwrap();
     let channel = &page.channels[0];
     let page = client.history(channel, 15, 9, &cancel).await.unwrap();
-    assert_eq!((page.newest, page.oldest, page.files.len()), (14, 10, 2));
+    assert_eq!((page.newest, page.oldest, page.files.len()), (14, 10, 3));
+    assert_eq!(
+        page.files[1].photo_caption.as_deref(),
+        Some("Filme: Bruma Rubra")
+    );
+    assert!(page.files[1].caption.is_empty());
+    assert!(page.files[2].photo_caption.is_none());
     let first = &page.files[0];
     assert_eq!((first.id, first.grouped_id), (14, Some(99)));
-    assert_eq!(first.caption.chars().count(), 1024);
+    assert_eq!(first.caption.chars().count(), 4096);
+    assert!(first.caption.contains("Título: Bruma Rubra"));
     assert_eq!(first.name.chars().count(), 255);
     // 10 became a photo, 14 was deleted, and the omitted 12 proves nothing.
     let check = client

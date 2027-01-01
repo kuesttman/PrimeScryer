@@ -329,7 +329,17 @@ export type FileFilters = {
   situation?: Situation;
   search?: string;
 };
+export const identificationKeys: Readonly<Record<string, string>> = {
+  FILENAME: "telegram.source.filename",
+  CAPTION: "telegram.source.caption",
+  BOTH: "telegram.source.both",
+  ALBUM: "telegram.source.album",
+  POSTER: "telegram.source.poster",
+  CONFLICT: "telegram.source.conflict",
+};
+
 export type TelegramFile = {
+  identificationSource: string | null;
   channelId: string;
   channelName: string;
   messageId: number;

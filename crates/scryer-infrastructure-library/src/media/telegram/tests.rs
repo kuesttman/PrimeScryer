@@ -289,12 +289,16 @@ impl Client for Fake {
         })
     }
 
-    async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<String>> {
+    async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<suggest::Sample>> {
         if let Some(code) = self.0.sample_error.lock().unwrap().take() {
             return Err(Failure::new(code));
         }
         assert_ne!(id, 3, "a known empty dialog must not be sampled");
-        Ok(vec!["Example.2024.1080p.mkv".into()])
+        Ok(vec![suggest::Sample {
+            name: "Example.2024.1080p.mkv".into(),
+            caption: String::new(),
+            video: true,
+        }])
     }
 }
 
@@ -993,6 +997,7 @@ fn message(id: i32, name: &str) -> MessageFile {
         height: Some(600),
         caption: String::new(),
         grouped_id: Some(42),
+        photo_caption: None,
     }
 }
 
@@ -1597,6 +1602,92 @@ async fn history_scenario(h: &Harness) {
     }
     shutdown.cancel();
     running.await.unwrap();
+    // A row already checked by 0034 must be reidentified without
+    // advancing history. Its previous terms reference the old item key.
+    use crate::media::catalog_local_facts::tests::{add_episode, add_title};
+    add_title(
+        &h.datastore,
+        "orbit",
+        "Órbita Azul",
+        scryer_domain::MediaFacet::Series,
+        None,
+    )
+    .await;
+    add_episode(&h.datastore, "orbit-5", "orbit", "2", "5").await;
+    add_episode(&h.datastore, "orbit-6", "orbit", "2", "6").await;
+    let mut legacy = message(900, "E05.mp4");
+    legacy.grouped_id = Some(900);
+    legacy.caption = "🎬 Órbita Azul, Temporada 2".into();
+    h.exec("INSERT INTO ps_telegram_files (account_id, channel_id, message_id, item_id, media, parsed, parts, status, checked_sequence)
+        VALUES (17, 1, 900, '17:1:900', {}, 'null', 1, 'COMPLETE', 0)",
+        vec![crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&legacy).unwrap())]).await;
+    h.exec(
+        "INSERT INTO ps_telegram_item_terms (item_id, term) VALUES ('17:1:900','old')",
+        vec![],
+    )
+    .await;
+    let before = app.history_progress(1).await.unwrap();
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let mut next = message(901, "E06.mp4");
+    next.grouped_id = Some(900);
+    let mut unknown = message(899, "E05.mp4");
+    unknown.grouped_id = None;
+    unknown.caption = "Bruma Rubra, Temporada 2".into();
+    h.exec("INSERT INTO ps_telegram_files (account_id, channel_id, message_id, media, parsed, parts, status)
+        VALUES (17, 1, 901, {}, 'null', 1, 'COMPLETE'), (17, 1, 899, {}, 'null', 1, 'COMPLETE')",
+        vec![crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&next).unwrap()),
+             crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&unknown).unwrap())]).await;
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let rows = h.rows("SELECT item_id, parsed FROM ps_telegram_files WHERE account_id = 17 AND channel_id = 1 AND message_id IN (900,901) ORDER BY message_id", &[]).await;
+    assert_eq!(rows.len(), 2);
+    for (row, (message_id, episode)) in rows.iter().zip([(900, 5), (901, 6)]) {
+        assert_eq!(
+            row.text("item_id").unwrap(),
+            format!("v2:17:1:900:{message_id}")
+        );
+        let parsed: FileRelease = serde_json::from_str(&row.text("parsed").unwrap()).unwrap();
+        assert!(parsed.title.is_empty());
+        assert_eq!(parsed.title_candidates, ["Órbita Azul"]);
+        assert_eq!((parsed.season, parsed.episode), (Some(2), Some(episode)));
+    }
+    // Only the comparison can identify an unlabeled heading. The stored
+    // evidence must survive for subsequent catalog changes.
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    assert!(!app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let files = app
+        .files(
+            1,
+            FileFilter {
+                include_parsed: true,
+                include_episodes: true,
+                limit: Some(3),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 3);
+    let review = &files[2];
+    assert_eq!(review.media.id, 899);
+    assert_eq!(review.situation, "AMBIGUOUS");
+    assert_eq!(review.reason, comparison_reason::CONFLICT);
+    assert!(review.matched_title_id.is_none());
+    assert!(review.episode_ids.is_empty());
+    let parsed = review.parsed.as_ref().unwrap();
+    assert!(parsed.title.is_empty());
+    assert_eq!(
+        parsed.identification_source,
+        Some(IdentificationSource::Conflict)
+    );
+    for (file, (message_id, episode)) in files.iter().zip([(901, 6), (900, 5)]) {
+        assert_eq!(file.media.id, message_id);
+        assert_eq!(file.matched_title_id.as_deref(), Some("orbit"));
+        assert_eq!(file.episode_ids, [format!("orbit-{episode}")]);
+        let parsed = file.parsed.as_ref().unwrap();
+        assert_eq!(parsed.title, "Órbita Azul");
+        assert_eq!((parsed.season, parsed.episode), (Some(2), Some(episode)));
+    }
+    assert!(before.cursor == app.history_progress(1).await.unwrap().cursor);
     history_target_plans(h).await;
     h.exec("DELETE FROM ps_telegram_files WHERE channel_id = 1", vec![])
         .await;
@@ -1608,6 +1699,120 @@ async fn history_scenario(h: &Harness) {
         .await
         .is_empty()
     );
+}
+
+async fn album_reprojection(h: &Harness) {
+    use crate::queries::sql_runtime::SqlArg::Text;
+    let store = super::Store::new(h.datastore.clone());
+    h.exec(
+        "INSERT INTO ps_telegram_account
+        (id, revision, api_encrypted, session_encrypted, account_id, state, updated_at)
+        VALUES (1, 1, 'fixture', 'fixture', 17, 'CONNECTED', CURRENT_TIMESTAMP)",
+        vec![],
+    )
+    .await;
+    h.exec("INSERT INTO ps_telegram_channels
+        (account_id, id, kind, name, sort_name, level, content, reasons, generation, seen_at, enabled)
+        VALUES (17, 1, 'CHANNEL', 'Nimbo', 'nimbo', 'NONE', 'MIXED', '[]', 'fixture', CURRENT_TIMESTAMP, 1)", vec![]).await;
+    let target = store
+        .history_targets(Some(1), None)
+        .await
+        .unwrap()
+        .remove(0);
+    let mut left = message(10, "E05.mp4");
+    left.caption = "Série: Órbita Azul T01E05\n720p".into();
+    let mut right = message(11, "E06.mp4");
+    right.caption = "Série: Órbita Azul T01E06\n1080p".into();
+    let other = message(9, "E07.mp4");
+    let whole = analyze_files(vec![right.clone(), left.clone(), other.clone()]);
+    // The first legacy projection is unchanged, the second needs reparsing.
+    // There is no confirmation mutation. Seed links with non-automatic provenance.
+    let legacy = analyze_files(vec![left.clone(), other]);
+    for file in legacy {
+        let id = file.media.id;
+        let parsed = if id == 10 {
+            serde_json::to_string(&file.parsed).unwrap()
+        } else {
+            "null".into()
+        };
+        h.exec("INSERT INTO ps_telegram_files (account_id, channel_id, message_id, item_id, media, parsed,
+            parts, status, checked_sequence, facet_mask, matched_title_id, episode_ids, situation, match_reason, file_kind)
+            VALUES (17, 1, {}, {}, {}, {}, 1, 'COMPLETE', 0, 1, 'nimbo', '[\"n5\"]', 'OWNED', 'FIXTURE_CONFIRMED', 'SERIES')",
+            vec![crate::queries::sql_runtime::SqlArg::I64(id.into()), Text(format!("17:1:{id}")),
+                 Text(serde_json::to_string(&file.media).unwrap()), Text(parsed)]).await;
+    }
+    let mut cursor = ComparisonCursor::default();
+    assert!(store.compare_page(&mut cursor, &[]).await.unwrap());
+    let check_links = || {
+        h.rows("SELECT message_id, item_id, matched_title_id, episode_ids, situation, match_reason, file_kind
+        FROM ps_telegram_files WHERE account_id = 17 AND channel_id = 1 AND message_id IN (9,10) ORDER BY message_id", &[])
+    };
+    let assert_links = |rows: Vec<crate::queries::sql_runtime::SqlRow>| {
+        assert_eq!(rows.len(), 2);
+        for row in rows {
+            assert_eq!(
+                row.text("item_id").unwrap(),
+                format!("v2:17:1:42:{}", row.i64("message_id").unwrap())
+            );
+            assert_eq!(row.text("matched_title_id").unwrap(), "nimbo");
+            assert_eq!(row.text("episode_ids").unwrap(), r#"["n5"]"#);
+            assert_eq!(row.text("situation").unwrap(), "OWNED");
+            assert_eq!(row.text("match_reason").unwrap(), "FIXTURE_CONFIRMED");
+            assert_eq!(row.text("file_kind").unwrap(), "SERIES");
+        }
+    };
+    assert_links(check_links().await);
+    // A later page changes the parse of both previous rows. A repeated
+    // message must not remove the saved link through the upsert either.
+    for page in [vec![right], vec![left]] {
+        store
+            .save_history(1, target.clone(), analyze_files(page), vec![], Utc::now())
+            .await
+            .unwrap();
+        assert_links(check_links().await);
+    }
+    assert!(store.compare_page(&mut cursor, &[]).await.unwrap());
+    assert!(!store.compare_page(&mut cursor, &[]).await.unwrap());
+    assert_links(check_links().await);
+    let rows = h
+        .rows(
+            "SELECT parsed, situation, message_id FROM ps_telegram_files
+        WHERE account_id = 17 AND channel_id = 1 ORDER BY message_id DESC",
+            &[],
+        )
+        .await;
+    assert_eq!(rows.len(), whole.len());
+    assert_eq!(rows[0].text("situation").unwrap(), "AMBIGUOUS");
+    for (row, expected) in rows.iter().zip(whole) {
+        assert_eq!(row.i64("message_id").unwrap(), i64::from(expected.media.id));
+        assert_eq!(
+            row.text("parsed").unwrap(),
+            serde_json::to_string(&expected.parsed).unwrap()
+        );
+    }
+}
+
+#[tokio::test]
+async fn telegram_album_reprojection_sqlite() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        album_reprojection(&Harness::sqlite_with_catalog().await).await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn telegram_album_reprojection_postgres() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::postgres_with_catalog("telegram_album")
+            .await
+            .expect("isolated database");
+        album_reprojection(&h).await;
+        h.finish().await;
+    })
+    .await
+    .unwrap();
 }
 
 async fn history_target_plans(h: &Harness) {

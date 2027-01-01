@@ -464,8 +464,16 @@ impl TelegramService {
         let mut page = self
             .page_history(pass, target.channel, HistoryRequest::Revisit(ids))
             .await?;
-        page.files
-            .retain(|f| known.get(&f.id).is_some_and(|old| old != f));
+        // A revisit requests document IDs only. It provides no new evidence
+        // about an adjacent photo that was seen on the history page.
+        page.files.retain_mut(|f| {
+            known.get(&f.id).is_some_and(|old| {
+                if f.grouped_id == old.grouped_id && f.photo_caption.is_none() {
+                    f.photo_caption.clone_from(&old.photo_caption);
+                }
+                old != f
+            })
+        });
         page.deleted.retain(|id| known.contains_key(id));
         let cursor = target.cursor.clone();
         self.commit_page(pass, target, cursor, page).await?;
@@ -495,7 +503,7 @@ impl TelegramService {
         let files = if page.files.is_empty() {
             Vec::new()
         } else {
-            tokio::task::spawn_blocking(move || page.files.into_iter().map(analyze_file).collect())
+            tokio::task::spawn_blocking(move || analyze_files(page.files))
                 .await
                 .map_err(|_| refused(INVALID_RESPONSE))?
         };

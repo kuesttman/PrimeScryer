@@ -146,7 +146,7 @@ struct TelegramFile {
     width: Option<i32>,
     /// Reported height in pixels.
     height: Option<i32>,
-    /// Message caption limited to 1024 characters.
+    /// Message caption limited to 4096 characters.
     caption: String,
     /// Telegram media group identifier.
     grouped_id: Option<ID>,
@@ -156,16 +156,20 @@ struct TelegramFile {
     status: String,
     /// Title inferred from the release name or caption.
     title: Option<String>,
-    /// Release year inferred from the name.
+    /// Release year inferred from the name or caption.
     year: Option<i32>,
-    /// Season inferred from the name.
+    /// Season inferred from the name or caption.
     season: Option<Long>,
-    /// First episode inferred from the name.
+    /// First episode inferred from the name or caption.
     episode: Option<Long>,
-    /// Resolution inferred from the name.
+    /// Resolution inferred from the name or caption.
     resolution: Option<String>,
-    /// First audio language inferred from the name.
+    /// First audio language inferred from the name or caption.
     language: Option<String>,
+    /// Audio presentation, when marked DUAL, DUBBED or SUBTITLED.
+    audio: Option<String>,
+    /// Evidence code. FILENAME, CAPTION, BOTH, ALBUM, POSTER or CONFLICT.
+    identification_source: Option<String>,
     /// Dialog identifier.
     channel_id: ID,
     /// Current dialog name.
@@ -439,6 +443,8 @@ impl TelegramQueries {
             "episode",
             "resolution",
             "language",
+            "audio",
+            "identificationSource",
         ]
         .iter()
         .any(|name| ctx.look_ahead().field(name).exists());
@@ -498,6 +504,11 @@ impl TelegramQueries {
                         .map(|v| Long::from(i64::from(v))),
                     resolution: parsed.as_ref().and_then(|p| p.resolution.clone()),
                     language: parsed.as_ref().and_then(|p| p.language.clone()),
+                    audio: parsed.as_ref().and_then(|p| p.audio.clone()),
+                    identification_source: parsed
+                        .as_ref()
+                        .and_then(|p| p.identification_source)
+                        .map(|s| s.code().to_owned()),
                     title: parsed.map(|p| p.title),
                 })
             })

@@ -180,13 +180,24 @@ impl Client for ConnectionClient {
         })
     }
 
-    async fn sample(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Vec<String>> {
+    async fn sample(
+        &mut self,
+        id: i64,
+        cancel: &CancellationToken,
+    ) -> Remote<Vec<suggest::Sample>> {
         let peer = self
             .peers
             .get(&id)
             .ok_or_else(|| Failure::new(refusal::INVALID_STATE))?;
         let files = self.inner.sample(peer, cancel).await.map_err(failure)?;
-        Ok(files.into_iter().map(|f| f.name).collect())
+        Ok(files
+            .into_iter()
+            .map(|f| suggest::Sample {
+                name: f.name,
+                caption: f.caption,
+                video: f.video,
+            })
+            .collect())
     }
 
     async fn history(
@@ -224,6 +235,7 @@ impl Client for ConnectionClient {
                     height: f.height,
                     caption: f.caption,
                     grouped_id: f.grouped_id,
+                    photo_caption: f.photo_caption,
                 })
                 .collect(),
         })
