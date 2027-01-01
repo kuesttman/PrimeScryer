@@ -19898,6 +19898,40 @@ async fn an_import_no_preference_refused_cannot_be_imported_anyway() {
     assert_eq!(primaries[0].id, incumbent_id);
 }
 
+/// A confirmation answers one refusal. A download moved to another title since
+/// then was never refused there, so nothing is set aside for it.
+#[tokio::test]
+async fn a_confirmation_does_not_follow_the_download_to_another_title() {
+    let (fixture, held, incumbent_id) =
+        chosen_release_held_over_a_library_file("Chosen Veto Movie.2026.1080p.WEB-DL-GRP").await;
+    empty_the_place_of(&fixture, &incumbent_id).await;
+    {
+        let mut elsewhere = held.clone();
+        elsewhere.title_id = Some("title-it-was-refused-for".to_string());
+        let mut records = fixture.import_repo.records.lock().await;
+        let record = records
+            .iter_mut()
+            .find(|record| record.id == held.import_id)
+            .expect("the held import is recorded");
+        record.result_json = Some(serde_json::to_string(&elsewhere).unwrap());
+    }
+
+    let _probe = probe_rules_can_judge();
+    let error = crate::import_workflow::import_refused_download(
+        &fixture.app,
+        &fixture.user,
+        &held.import_id,
+    )
+    .await
+    .expect_err("the refusal was about another title");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::import::ANYWAY_NOT_OFFERED),
+        "{error:?}"
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
+}
+
 /// **`Skip`.** The scope already holds a better tier. The release is perfectly
 /// good, it just lost the comparison — so it is not burned, and the scope is not
 /// reopened for a search that has nothing new to find. Its name is blocked on

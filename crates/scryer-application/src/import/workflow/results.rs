@@ -42,10 +42,11 @@ async fn rerun_failed_import(
             record.status.as_str()
         )));
     }
-    if waive_preferences
-        && crate::integration::workflow::import_record_result_overlay(&record)
-            .preference_refusal_code()
-            .is_none()
+    let refused = waive_preferences
+        .then(|| crate::integration::workflow::import_record_result_overlay(&record));
+    if refused
+        .as_ref()
+        .is_some_and(|refused| refused.preference_refusal_code().is_none())
     {
         return Err(AppError::validation_refused(
             crate::error_reasons::import::ANYWAY_NOT_OFFERED,
@@ -103,6 +104,18 @@ async fn rerun_failed_import(
                 .map(|value| value.trim().to_string())
                 .filter(|value| !value.is_empty())
         });
+    // The confirmation answers the refusal it was shown with. A download moved
+    // to another title since then has not been refused there.
+    if let Some(refused_title_id) = refused.and_then(|refused| refused.title_id)
+        && authorization_title_id
+            .as_ref()
+            .is_some_and(|title_id| *title_id != refused_title_id)
+    {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::import::ANYWAY_NOT_OFFERED,
+            "the download was moved to another title after the refusal; retry the import first",
+        ));
+    }
     if let Some(title_id) = authorization_title_id {
         let title = app
             .services
