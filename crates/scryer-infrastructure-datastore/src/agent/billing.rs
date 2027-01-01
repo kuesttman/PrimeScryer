@@ -169,8 +169,8 @@ impl AgentStore {
                 if exceeds(totals.i64("spent")?, limits.i64("monthly")?) || exceeds(totals.i64("personal")?, limits.i64("per_user")?) {
                     return Ok(Err(StoreError::Budget));
                 }
-                if let Some(id) = chat.as_ref() {
-                    if tx
+                if let Some(id) = chat.as_ref()
+                    && tx
                         .execute(
                             "UPDATE ps_agent_conversations SET cost=cost+{}
                         WHERE id={} AND user_id={} AND state='RUNNING' AND cost<={}",
@@ -178,9 +178,8 @@ impl AgentStore {
                         )
                         .await?
                         != 1
-                    {
-                        return Ok(Err(StoreError::Budget));
-                    }
+                {
+                    return Ok(Err(StoreError::Budget));
                 }
                 tx.execute(
                     "INSERT INTO ps_agent_user_cost (user_id,month,cost) VALUES ({},{},{})
