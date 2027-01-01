@@ -122,7 +122,8 @@ fn decode(json: Option<&str>) -> Option<Details> {
 /// The live details without the reason of a past reply, as they may be saved.
 fn without_pause_reason(json: Option<String>) -> Option<String> {
     match decode(json.as_deref()) {
-        Some(mut details) if details.pause_reason.take().is_some() => {
+        Some(mut details) if details.pause_reason.is_some() => {
+            details.pause_reason = None;
             Some(serde_json::json!(details).to_string())
         }
         _ => json,
