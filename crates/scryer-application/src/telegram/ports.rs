@@ -72,6 +72,7 @@ pub struct Peer {
     pub username: Option<String>,
     pub description: Option<String>,
     pub restricted: bool,
+    pub archived: bool,
     pub last_message_at: Option<DateTime<Utc>>,
 }
 
@@ -170,6 +171,7 @@ pub struct Channel {
     pub name: String,
     pub username: Option<String>,
     pub restricted: bool,
+    pub archived: bool,
     pub videos: Option<i64>,
     pub documents: Option<i64>,
     pub inexact: bool,
@@ -192,6 +194,7 @@ pub struct ChannelCounts {
     pub none: i32,
     pub enabled: i32,
     pub absent: i32,
+    pub archived: i32,
 }
 
 #[derive(Default)]
@@ -200,6 +203,7 @@ pub struct Filter {
     pub level: Option<String>,
     pub kind: Option<String>,
     pub enabled: Option<bool>,
+    pub archived: Option<bool>,
     pub search: Option<String>,
     pub limit: Option<i32>,
     pub offset: Option<i32>,

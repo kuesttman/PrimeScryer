@@ -13,15 +13,15 @@ export const statusQuery = `
 export const countsQuery = `
   query TelegramCounts($kind: String, $search: String) {
     telegramChannelCounts(kind: $kind, search: $search) {
-      total suggested maybe none enabled absent
+      total suggested maybe none enabled absent archived
     }
   }
 `;
 
 export const channelsQuery = `
-  query TelegramChannels($level: String!, $kind: String, $enabled: Boolean, $search: String, $limit: Int!, $offset: Int!) {
-    telegramChannels(level: $level, kind: $kind, enabled: $enabled, search: $search, limit: $limit, offset: $offset) {
-      id name username kind restricted inexact level present enabled libraryId
+  query TelegramChannels($level: String!, $kind: String, $enabled: Boolean, $archived: Boolean, $search: String, $limit: Int!, $offset: Int!) {
+    telegramChannels(level: $level, kind: $kind, enabled: $enabled, archived: $archived, search: $search, limit: $limit, offset: $offset) {
+      id name username kind archived restricted inexact level present enabled libraryId
       reasons { code count total }
       missing history { filesRead reading exhausted pendingHigh lastReadAt stopReason }
     }

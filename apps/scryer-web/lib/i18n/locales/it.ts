@@ -6080,7 +6080,7 @@ const it: LocaleDictionary = {
     "Lascia vuoto per usare il limite del client",
   "settings.seedingProfileRatioLabel": "Ratio",
   "settings.seedingProfileRatioHelp":
-    "Interrompi il seeding al raggiungimento di questo ratio di condivisione. Inserisci 0.00 per nessun obbligo di seeding; i minimi del tracker rispettati possono aumentarlo. Vuoto rimanda al limite del client di download.",
+    "Rapporto di condivisione desiderato. Con zero questo obiettivo è subito raggiunto.",
   "settings.seedingProfileNameRequired":
     "Inserisci un nome per questo profilo.",
   "settings.seedingProfileRatioInvalid":
@@ -6111,13 +6111,11 @@ const it: LocaleDictionary = {
     "Si applica quando nessun profilo di seeding copre l'indexer da cui proviene una release. Inserisci 0 per consentire ovunque release senza seeder.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Seeder minimi predefiniti salvati.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Interrompi il seeding quando il torrent ha fatto seeding per questo tempo. Vuoto rimanda al limite del client di download.",
+  "settings.seedingProfileSeedTimeHelp": "Tempo di seeding desiderato.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission non ha un limite di tempo di seeding totale, quindi lì corrisponde al suo limite di inattività.",
   "settings.seedingProfileBehaviorColumn": "Comportamento",
   "settings.seedingProfileSeasonPackSummary": "Pacchetti stagione: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignora i minimi del tracker",
   "settings.seedingProfileNoneAvailable":
     "Nessun profilo: creane uno in Impostazioni → Profili di seeding",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6132,11 +6130,11 @@ const it: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Tempo di seeding dei pacchetti stagione",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Usato solo in modalità sostituzione. Un ratio di 0.00 non comporta obblighi di seeding; i minimi del tracker rispettati possono aumentarlo. Un campo vuoto rimanda quell'obiettivo al client di download.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Rispetta i minimi del tracker",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Alza gli obiettivi risultanti al ratio e al tempo di seeding minimi dichiarati da una release, così i tracker privati non registrano un hit and run.",
+    "Questi obiettivi valgono solo per i pacchetti di stagioni in modalità di sostituzione.",
+  "settings.seedingProfileRequireBothLabel":
+    "Richiedi sia il rapporto sia il tempo di seeding",
+  "settings.seedingProfileRequireBothHelp":
+    "Altrimenti basta un obiettivo. I minimi del tracker si applicano sempre.",
   "settings.seedingProfilePostImportTrackingLabel": "Dopo l'importazione",
   "settings.seedingProfilePostImportTrackingHelp":
     "Se PrimeScryer continua a gestire il torrent dopo l'importazione dei file.",
@@ -17636,6 +17634,8 @@ const it: LocaleDictionary = {
   "telegram.channel": "Canale",
   "telegram.activate": "Abilita {{count}} chat suggerite",
   "telegram.activate.one": "Abilita {{count}} chat suggerita",
+  "telegram.archived": "Archiviato",
+  "telegram.archivedChannels": "Archiviati",
   "telegram.absent": "Non fa più parte di questo account",
   "telegram.restricted": "Inoltro limitato",
   "telegram.reason.content": "Parole chiave multimediali",

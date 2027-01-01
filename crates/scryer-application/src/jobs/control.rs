@@ -10,6 +10,11 @@ impl AppUseCase {
     /// Ask a run to stop. The run moves to `cancelling` and ends when its
     /// work reaches a safe point.
     pub async fn cancel_job_run(&self, actor: &User, run_id: &str) -> AppResult<JobRun> {
+        if run_id.starts_with(external_work::ID_PREFIX) {
+            return self
+                .control_external_work(actor, run_id, external_work::Command::Stop)
+                .await;
+        }
         let entry = self.controllable_job_run(actor, run_id).await?;
         if !entry.controls.cancellable {
             return Err(AppError::validation_refused(
@@ -40,6 +45,11 @@ impl AppUseCase {
 
     /// Pause a run that declared pause and resume.
     pub async fn pause_job_run(&self, actor: &User, run_id: &str) -> AppResult<JobRun> {
+        if run_id.starts_with(external_work::ID_PREFIX) {
+            return self
+                .control_external_work(actor, run_id, external_work::Command::Pause)
+                .await;
+        }
         let entry = self.controllable_job_run(actor, run_id).await?;
         let hooks = pause_hooks(&entry)?;
         let run = self.current_job_run(run_id).await?;
@@ -64,6 +74,11 @@ impl AppUseCase {
 
     /// Resume a paused run.
     pub async fn resume_job_run(&self, actor: &User, run_id: &str) -> AppResult<JobRun> {
+        if run_id.starts_with(external_work::ID_PREFIX) {
+            return self
+                .control_external_work(actor, run_id, external_work::Command::Resume)
+                .await;
+        }
         let entry = self.controllable_job_run(actor, run_id).await?;
         let hooks = pause_hooks(&entry)?;
         let run = self.current_job_run(run_id).await?;

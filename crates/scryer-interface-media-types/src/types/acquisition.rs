@@ -776,6 +776,8 @@ pub struct SeedingProfilePayload {
     pub season_pack_seed_time_minutes: Option<i64>,
     /// Whether resolved goals are raised to tracker-declared minimums.
     pub honor_tracker_minimums: bool,
+    /// Require both configured goals. Tracker minimums always apply.
+    pub require_both_goals: bool,
     /// Action taken once the seeding goal is met.
     pub goal_met_action: SeedGoalMetActionValue,
     /// Whether torrents grabbed under this profile are never auto-removed.
@@ -1321,6 +1323,8 @@ pub struct CreateSeedingProfileInput {
     pub season_pack_seed_time_minutes: Option<i64>,
     /// Whether resolved goals are raised to tracker-declared minimums; defaults to true.
     pub honor_tracker_minimums: Option<bool>,
+    /// Require both configured goals. Tracker minimums always apply.
+    pub require_both_goals: Option<bool>,
     /// Action taken once the goal is met; defaults to removing the entry.
     pub goal_met_action: Option<SeedGoalMetActionValue>,
     /// Whether torrents grabbed under this profile are never auto-removed; defaults to false.
@@ -1350,6 +1354,8 @@ pub struct UpdateSeedingProfileInput {
     pub season_pack_seed_time_minutes: MaybeUndefined<i64>,
     /// Replacement tracker-minimum handling; omission preserves it.
     pub honor_tracker_minimums: Option<bool>,
+    /// Require both configured goals. Tracker minimums always apply.
+    pub require_both_goals: Option<bool>,
     /// Replacement goal-met action; omission preserves it.
     pub goal_met_action: Option<SeedGoalMetActionValue>,
     /// Replacement never-remove flag; omission preserves it.

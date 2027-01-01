@@ -6100,7 +6100,7 @@ const de: LocaleDictionary = {
     "Leer lassen, um das eigene Limit des Clients zu verwenden",
   "settings.seedingProfileRatioLabel": "Ratio",
   "settings.seedingProfileRatioHelp":
-    "Seeding beenden, sobald diese Share-Ratio erreicht ist. Gib 0.00 für keine Seeding-Pflicht ein; berücksichtigte Tracker-Minima können den Wert erhöhen. Leer überlässt es dem eigenen Limit des Download-Clients.",
+    "Angestrebte Ratio. Bei null ist dieses Ziel sofort erfüllt.",
   "settings.seedingProfileNameRequired":
     "Gib einen Namen für dieses Profil ein.",
   "settings.seedingProfileRatioInvalid":
@@ -6130,13 +6130,11 @@ const de: LocaleDictionary = {
     "Gilt, wenn kein Seeding-Profil den Indexer abdeckt, von dem ein Release stammt. Gib 0 ein, um überall Releases ohne Seeder zu erlauben.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Standard-Mindestzahl an Seedern gespeichert.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Seeding beenden, sobald der Torrent so lange geseedet hat. Leer überlässt es dem eigenen Limit des Download-Clients.",
+  "settings.seedingProfileSeedTimeHelp": "Angestrebte Seed-Zeit.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission hat kein Limit für die gesamte Seed-Zeit, daher wird dies dort auf das Leerlauflimit abgebildet.",
   "settings.seedingProfileBehaviorColumn": "Verhalten",
   "settings.seedingProfileSeasonPackSummary": "Staffelpakete: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignoriert Tracker-Minima",
   "settings.seedingProfileNoneAvailable":
     "Noch keine Profile — erstelle eines unter Einstellungen → Seeding-Profile",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6150,11 +6148,10 @@ const de: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Seed-Zeit für Staffelpakete",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Wird nur im Überschreiben-Modus verwendet. Eine Ratio von 0.00 bedeutet keine Seeding-Pflicht; berücksichtigte Tracker-Minima können sie erhöhen. Ein leeres Feld überlässt dieses Ziel dem Download-Client.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Tracker-Minima berücksichtigen",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Hebt die ermittelten Ziele auf die Mindest-Ratio und Seed-Zeit an, die ein Release angibt, damit private Tracker keinen Hit-and-Run verzeichnen.",
+    "Diese Ziele gelten nur für Staffelpakete im Modus „Überschreiben“.",
+  "settings.seedingProfileRequireBothLabel": "Ratio und Seed-Zeit verlangen",
+  "settings.seedingProfileRequireBothHelp":
+    "Sonst genügt eines der Ziele. Die Mindestanforderungen des Trackers gelten immer.",
   "settings.seedingProfilePostImportTrackingLabel": "Nach dem Import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Ob PrimeScryer den Torrent weiter verwaltet, nachdem die Dateien importiert wurden.",
@@ -17648,6 +17645,8 @@ const de: LocaleDictionary = {
   "telegram.channel": "Kanal",
   "telegram.activate": "{{count}} vorgeschlagene Chats aktivieren",
   "telegram.activate.one": "{{count}} vorgeschlagenen Chat aktivieren",
+  "telegram.archived": "Archiviert",
+  "telegram.archivedChannels": "Archiviert",
   "telegram.absent": "Nicht mehr in diesem Konto",
   "telegram.restricted": "Weiterleitung eingeschränkt",
   "telegram.reason.content": "Medienbegriffe",

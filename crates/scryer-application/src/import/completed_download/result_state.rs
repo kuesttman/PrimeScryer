@@ -876,8 +876,8 @@ pub(super) async fn apply_import_pass_result(
     if import_refusal_settles_torrent(app, td, &result) {
         // A torrent of Scryer's own grab that import took nothing from goes
         // to failure handling, like a burned release: the release is
-        // blocklisted, its scope is searched again, and terminal cleanup
-        // seeds the torrent to its goal before the client removes it.
+        // blocklisted and its scope is searched again. The client entry
+        // and its files stay available for operator review.
         let message = import_result_message(&result, ImportStatus::Failed);
         tracing::info!(
             id = %td.id,

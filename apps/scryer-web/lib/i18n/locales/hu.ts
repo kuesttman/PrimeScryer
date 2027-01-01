@@ -6263,7 +6263,7 @@ const hu: LocaleDictionary = {
     "Hagyja üresen a kliens saját korlátjának használatához",
   "settings.seedingProfileRatioLabel": "Arány",
   "settings.seedingProfileRatioHelp":
-    "A seedelés leáll, amint a megosztási arány eléri ezt az értéket. Seedelési kötelezettség nélkül adjon meg 0.00 értéket; a figyelembe vett trackerminimumok megemelhetik. Üresen hagyva a letöltőkliens saját korlátja érvényes.",
+    "Célként kitűzött megosztási arány. Nullánál ez a cél azonnal teljesül.",
   "settings.seedingProfileNameRequired": "Adjon nevet a profilnak.",
   "settings.seedingProfileRatioInvalid":
     "Adjon meg nullát vagy nagyobb számot, vagy hagyja üresen.",
@@ -6294,14 +6294,11 @@ const hu: LocaleDictionary = {
     "Akkor érvényes, ha egyetlen seedelési profil sem vonatkozik arra az indexelőre, ahonnan a kiadás származik. Adjon meg 0-t, ha seeder nélküli kiadásokat is engedélyez mindenhol.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Alapértelmezett minimális seederszám mentve.",
-  "settings.seedingProfileSeedTimeHelp":
-    "A seedelés leáll, amint a torrent ennyi ideig seedelt. Üresen hagyva a letöltőkliens saját korlátja érvényes.",
+  "settings.seedingProfileSeedTimeHelp": "Megcélzott megosztási idő.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "A Transmissionnek nincs teljes seedelési időkorlátja, ezért ott ez a tétlenségi korlátra képeződik le.",
   "settings.seedingProfileBehaviorColumn": "Viselkedés",
   "settings.seedingProfileSeasonPackSummary": "Évadcsomagok: {{value}}",
-  "settings.seedingProfileIgnoresMinimums":
-    "Figyelmen kívül hagyja a trackerminimumokat",
   "settings.seedingProfileNoneAvailable":
     "Még nincsenek profilok — hozzon létre egyet a Beállítások → Seedelési profilok alatt",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6315,11 +6312,11 @@ const hu: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Évadcsomag seedelési ideje",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Csak felülírási módban használatos. 0.00 arány esetén nincs seedelési kötelezettség; a figyelembe vett trackerminimumok megemelhetik. Üres mező esetén az adott célt a letöltőkliens határozza meg.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Trackerminimumok figyelembevétele",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "A célokat a kiadás által megadott minimális arányra és seedelési időre emeli, hogy a privát trackerek ne rögzítsenek hit and run esetet.",
+    "Ezek a célok csak az évadcsomagokra vonatkoznak felülírási módban.",
+  "settings.seedingProfileRequireBothLabel":
+    "Az arány és a megosztási idő is kötelező",
+  "settings.seedingProfileRequireBothHelp":
+    "Egyébként elég az egyik cél. A tracker minimumai mindig érvényesek.",
   "settings.seedingProfilePostImportTrackingLabel": "Importálás után",
   "settings.seedingProfilePostImportTrackingHelp":
     "A PrimeScryer tovább kezelje-e a torrentet a fájlok importálása után.",
@@ -17433,6 +17430,8 @@ const hu: LocaleDictionary = {
   "telegram.channel": "Csatorna",
   "telegram.activate": "{{count}} javasolt csevegés engedélyezése",
   "telegram.activate.one": "{{count}} javasolt csevegés engedélyezése",
+  "telegram.archived": "Archiválva",
+  "telegram.archivedChannels": "Archiváltak",
   "telegram.absent": "Már nem tartozik ehhez a fiókhoz",
   "telegram.restricted": "A továbbítás korlátozott",
   "telegram.reason.content": "Médiával kapcsolatos kulcsszavak",

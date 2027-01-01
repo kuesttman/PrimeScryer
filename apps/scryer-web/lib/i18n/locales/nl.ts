@@ -5961,7 +5961,7 @@ const nl: LocaleDictionary = {
     "Laat leeg om de eigen limiet van de client te gebruiken",
   "settings.seedingProfileRatioLabel": "Ratio",
   "settings.seedingProfileRatioHelp":
-    "Stop met seeden zodra deze deelratio is bereikt. Leeg geeft de limiet van de downloadclient door.",
+    "Gewenste deelratio. Bij nul is dit doel direct bereikt.",
   "settings.seedingProfileNameRequired": "Voer een naam in voor dit profiel.",
   "settings.seedingProfileRatioInvalid":
     "Voer een getal van nul of meer in, of laat leeg.",
@@ -5990,13 +5990,11 @@ const nl: LocaleDictionary = {
     "Toegepast wanneer geen seedingprofiel de indexer dekt waar een release van komt. Voer 0 in om releases zonder seeders overal toe te staan.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Standaard minimum seeders opgeslagen.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Stop met seeden zodra de torrent deze tijd heeft geseed. Leeg geeft de limiet van de downloadclient door.",
+  "settings.seedingProfileSeedTimeHelp": "Gewenste seedtijd.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission heeft geen totale seedtijdslimiet, dus dit wordt daar gemapt naar de idle-limiet.",
   "settings.seedingProfileBehaviorColumn": "Gedrag",
   "settings.seedingProfileSeasonPackSummary": "Seizoenspakketten: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Negeert tracker-minima",
   "settings.seedingProfileNoneAvailable":
     "Nog geen profielen — maak er een aan onder Instellingen → Seedingprofielen",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6009,11 +6007,11 @@ const nl: LocaleDictionary = {
   "settings.seedingProfileSeasonPackRatioLabel": "Seizoenspakketratio",
   "settings.seedingProfileSeasonPackSeedTimeLabel": "Seizoenspakket-seedtijd",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Alleen gebruikt in override-modus. Een leeg veld geeft dat doel door aan de downloadclient.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Tracker-minima respecteren",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Verhoog de opgeloste doelen naar de minimale ratio en seedtijd die een release aangeeft, zodat privé trackers geen hit-and-run registreren.",
+    "Deze doelen gelden alleen voor seizoenspakketten in de overschrijfmodus.",
+  "settings.seedingProfileRequireBothLabel":
+    "Zowel ratio als seedtijd vereisen",
+  "settings.seedingProfileRequireBothHelp":
+    "Anders volstaat één doel. De minimumeisen van de tracker gelden altijd.",
   "settings.seedingProfilePostImportTrackingLabel": "Na import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Of PrimeScryer de torrent blijft beheren zodra de bestanden zijn geïmporteerd.",
@@ -17485,6 +17483,8 @@ const nl: LocaleDictionary = {
   "telegram.channel": "Kanaal",
   "telegram.activate": "{{count}} voorgestelde chats inschakelen",
   "telegram.activate.one": "{{count}} voorgestelde chat inschakelen",
+  "telegram.archived": "Gearchiveerd",
+  "telegram.archivedChannels": "Gearchiveerd",
   "telegram.absent": "Niet meer in dit account",
   "telegram.restricted": "Doorsturen beperkt",
   "telegram.reason.content": "Trefwoorden voor media",

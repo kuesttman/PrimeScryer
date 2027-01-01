@@ -47,9 +47,20 @@ fn waits_for_disc_copy(item: &DownloadQueueItem) -> bool {
     ) && item.attention_reason_code.as_deref()
         == Some(crate::error_reasons::import::DISC_REMUX_QUEUED)
 }
+fn retained_import_refusal(item: &DownloadQueueItem) -> bool {
+    item.tracked_state == Some(TrackedDownloadState::Failed)
+        && item.attention_reason_code.as_deref()
+            == Some(crate::tracked_downloads::IMPORT_GATE_REJECTED_TRACKED_STATE_REASON)
+}
 fn base_download_queue_display_state(item: &DownloadQueueItem) -> DownloadDisplayState {
     if matches!(item.tracked_state, Some(TrackedDownloadState::Ignored | TrackedDownloadState::ImportDismissed)) {
         return DownloadDisplayState::Ignored;
+    }
+
+    // Failure handling has already recorded the refusal. Keep it in the
+    // import queue for review without scheduling another import.
+    if retained_import_refusal(item) {
+        return DownloadDisplayState::ImportPending;
     }
 
     if item.state == DownloadQueueState::Failed {
@@ -391,6 +402,7 @@ pub fn derive_download_seeding_state(item: &DownloadQueueItem) -> Option<Downloa
             goals: Some(crate::PersistedSeedGoals {
                 seed_goal_ratio: snapshot.seed_goal_ratio,
                 seed_goal_seconds: snapshot.seed_goal_seconds,
+                seed_requirements: snapshot.seed_requirements,
                 never_remove: snapshot.never_remove,
                 ..crate::PersistedSeedGoals::default()
             }),

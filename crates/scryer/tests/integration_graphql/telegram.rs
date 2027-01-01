@@ -44,7 +44,7 @@ async fn telegram_checks_each_permission_and_never_echoes_credentials() {
         }
         // Exercise both sides without configuring a live login. Only the
         // permission under test is granted and the credential input is invalid.
-        let counts = "{ telegramChannelCounts { total suggested maybe none enabled absent } }";
+        let counts = "{ telegramChannelCounts { total suggested maybe none enabled absent archived } }";
         for (query, required) in [
             (save, ManageSystemSettings),
             ("mutation { startTelegramLogin }", ManageSystemSettings),
@@ -54,7 +54,7 @@ async fn telegram_checks_each_permission_and_never_echoes_credentials() {
             ("mutation { logoutTelegram }", ManageSystemSettings),
             ("{ telegramLogin { phase } }", ManageSystemSettings),
             (state, ManageCatalogSettings),
-            ("{ telegramChannels { id missing history { reading filesRead stopReason } } }", ManageCatalogSettings),
+            ("{ telegramChannels(archived: true) { id archived missing history { reading filesRead stopReason } } }", ManageCatalogSettings),
             (r#"{ telegramFiles(situation: "MISSING", kind: "MOVIE", search: "Orbit") { channelId channelName totalSize kind situation matchedTitle matchedTitleId episodeIds reason } }"#, ManageCatalogSettings),
             ("{ telegramFileCounts { missing owned better ambiguous unknown } }", ManageCatalogSettings),
             (counts, ManageCatalogSettings),
@@ -81,7 +81,7 @@ async fn telegram_checks_each_permission_and_never_echoes_credentials() {
                         || reason.as_str().is_some_and(|s| s.starts_with("TELEGRAM_")), "{query}");
                     if query == counts {
                         assert_eq!(body["data"]["telegramChannelCounts"], json!({
-                            "total": 0, "suggested": 0, "maybe": 0, "none": 0, "enabled": 0, "absent": 0
+                            "total": 0, "suggested": 0, "maybe": 0, "none": 0, "enabled": 0, "absent": 0, "archived": 0
                         }));
                     }
                 }

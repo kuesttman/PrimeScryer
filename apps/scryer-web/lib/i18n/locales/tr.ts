@@ -6128,7 +6128,7 @@ const tr: LocaleDictionary = {
     "İstemcinin kendi sınırını kullanmak için boş bırakın",
   "settings.seedingProfileRatioLabel": "Oran",
   "settings.seedingProfileRatioHelp":
-    "Bu paylaşım oranına ulaşıldığında gönderimi durdurun. Gönderim yükümlülüğü olmaması için 0.00 girin; uyulan izleyici en düşük değerleri bunu yükseltebilir. Boş bırakılırsa indirme istemcisinin kendi sınırı geçerli olur.",
+    "Hedef paylaşım oranı. Sıfır değeri bu hedefi hemen karşılar.",
   "settings.seedingProfileNameRequired": "Bu profil için bir ad girin.",
   "settings.seedingProfileRatioInvalid":
     "Sıfır veya daha büyük bir sayı girin ya da boş bırakın.",
@@ -6157,14 +6157,11 @@ const tr: LocaleDictionary = {
     "Sürümün geldiği indeksleyiciyi hiçbir gönderim profili kapsamadığında uygulanır. Hiç gönderen olmayan sürümlere her yerde izin vermek için 0 girin.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Varsayılan en az gönderen kaydedildi.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Torrent bu kadar süre gönderildiğinde gönderimi durdurun. Boş bırakılırsa indirme istemcisinin kendi sınırı geçerli olur.",
+  "settings.seedingProfileSeedTimeHelp": "Hedef paylaşım süresi.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission'da toplam gönderim süresi sınırı yoktur, bu yüzden orada boşta kalma sınırına eşlenir.",
   "settings.seedingProfileBehaviorColumn": "Davranış",
   "settings.seedingProfileSeasonPackSummary": "Sezon paketleri: {{value}}",
-  "settings.seedingProfileIgnoresMinimums":
-    "İzleyici en düşük değerlerini yok sayar",
   "settings.seedingProfileNoneAvailable":
     "Henüz profil yok; Ayarlar → Gönderim profilleri altında bir tane oluşturun",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6178,11 +6175,11 @@ const tr: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Sezon paketi gönderim süresi",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Yalnızca geçersiz kılma modunda kullanılır. 0.00 oranının gönderim yükümlülüğü yoktur; uyulan izleyici en düşük değerleri bunu yükseltebilir. Boş bir alan o hedefi indirme istemcisine bırakır.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "İzleyici en düşük değerlerine uy",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Özel izleyicilerin bir hit and run kaydetmemesi için, çözümlenen hedefleri sürümün bildirdiği en düşük orana ve gönderim süresine yükseltin.",
+    "Bu hedefler yalnızca geçersiz kılma modundaki sezon paketleri için geçerlidir.",
+  "settings.seedingProfileRequireBothLabel":
+    "Hem oranı hem de paylaşım süresini zorunlu tut",
+  "settings.seedingProfileRequireBothHelp":
+    "Aksi halde tek bir hedef yeterlidir. İzleyicinin asgari koşulları her zaman geçerlidir.",
   "settings.seedingProfilePostImportTrackingLabel": "İçe aktarmadan sonra",
   "settings.seedingProfilePostImportTrackingHelp":
     "Dosyalar içe aktarıldıktan sonra PrimeScryer'ın torrenti yönetmeye devam edip etmeyeceği.",
@@ -17123,6 +17120,8 @@ const tr: LocaleDictionary = {
   "telegram.channel": "Kanal",
   "telegram.activate": "Önerilen {{count}} sohbeti etkinleştir",
   "telegram.activate.one": "Önerilen {{count}} sohbeti etkinleştir",
+  "telegram.archived": "Arşivlendi",
+  "telegram.archivedChannels": "Arşivlenenler",
   "telegram.absent": "Artık bu hesapta yok",
   "telegram.restricted": "İletme kısıtlı",
   "telegram.reason.content": "Medya anahtar sözcükleri",

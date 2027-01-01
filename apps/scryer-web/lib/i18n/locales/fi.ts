@@ -6227,7 +6227,7 @@ const fi: LocaleDictionary = {
     "Jätä tyhjäksi käyttääksesi palvelun omaa rajaa",
   "settings.seedingProfileRatioLabel": "Jakosuhde",
   "settings.seedingProfileRatioHelp":
-    "Lopeta jakaminen, kun tämä jakosuhde saavutetaan. Anna 0.00, jos jakovelvoitetta ei ole; noudatetut seurantapalvelinten vähimmäisarvot voivat nostaa sitä. Tyhjä jättää päätöksen latauspalvelun omalle rajalle.",
+    "Tavoiteltu jakosuhde. Nolla täyttää tavoitteen heti.",
   "settings.seedingProfileNameRequired": "Anna profiilille nimi.",
   "settings.seedingProfileRatioInvalid":
     "Anna nolla tai suurempi luku tai jätä tyhjäksi.",
@@ -6256,14 +6256,11 @@ const fi: LocaleDictionary = {
     "Käytetään, kun mikään jakoprofiili ei kata hakupalvelua, josta julkaisu tuli. Anna 0 salliaksesi julkaisut, joilla ei ole jakajia missään.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Jakajien oletusvähimmäismäärä tallennettu.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Lopeta jakaminen, kun torrentia on jaettu näin kauan. Tyhjä jättää päätöksen latauspalvelun omalle rajalle.",
+  "settings.seedingProfileSeedTimeHelp": "Tavoiteltu jakoaika.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmissionissa ei ole kokonaisjakoajan rajaa, joten tämä vastaa siellä sen joutoajan rajaa.",
   "settings.seedingProfileBehaviorColumn": "Toiminta",
   "settings.seedingProfileSeasonPackSummary": "Kausipaketit: {{value}}",
-  "settings.seedingProfileIgnoresMinimums":
-    "Ohittaa seurantapalvelinten vähimmäisarvot",
   "settings.seedingProfileNoneAvailable":
     "Ei vielä profiileja – luo profiili kohdassa Asetukset → Jakoprofiilit",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6276,11 +6273,11 @@ const fi: LocaleDictionary = {
   "settings.seedingProfileSeasonPackRatioLabel": "Kausipaketin jakosuhde",
   "settings.seedingProfileSeasonPackSeedTimeLabel": "Kausipaketin jakoaika",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Käytetään vain ohitustilassa. Jakosuhde 0.00 tarkoittaa, ettei jakovelvoitetta ole; noudatetut seurantapalvelinten vähimmäisarvot voivat nostaa sitä. Tyhjä kenttä jättää tavoitteen latauspalvelulle.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Noudata seurantapalvelinten vähimmäisarvoja",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Nosta tavoitteet julkaisun ilmoittamaan vähimmäisjakosuhteeseen ja -jakoaikaan, jotta yksityiset seurantapalvelimet eivät kirjaa hit and run -tapausta.",
+    "Nämä tavoitteet koskevat vain kausipaketteja ohitustilassa.",
+  "settings.seedingProfileRequireBothLabel":
+    "Vaadi sekä jakosuhde että jakoaika",
+  "settings.seedingProfileRequireBothHelp":
+    "Muuten yksi tavoite riittää. Seurantapalvelimen vähimmäisvaatimukset ovat aina voimassa.",
   "settings.seedingProfilePostImportTrackingLabel": "Tuonnin jälkeen",
   "settings.seedingProfilePostImportTrackingHelp":
     "Jatkaako PrimeScryer torrentin hallintaa, kun tiedostot on tuotu.",
@@ -17349,6 +17346,8 @@ const fi: LocaleDictionary = {
   "telegram.channel": "Kanava",
   "telegram.activate": "Ota käyttöön {{count}} suositeltua keskustelua",
   "telegram.activate.one": "Ota käyttöön {{count}} suositeltu keskustelu",
+  "telegram.archived": "Arkistoitu",
+  "telegram.archivedChannels": "Arkistoidut",
   "telegram.absent": "Ei enää tällä tilillä",
   "telegram.restricted": "Edelleenlähetystä rajoitettu",
   "telegram.reason.content": "Mediaan liittyvät avainsanat",

@@ -41,7 +41,7 @@ test("Telegram counts support the same kind and search as the inventory", () => 
     validate(
       schema,
       parse(`query Counts($kind: String, $search: String) {
-    telegramChannelCounts(kind: $kind, search: $search) { total suggested maybe none enabled absent }
+    telegramChannelCounts(kind: $kind, search: $search) { total suggested maybe none enabled absent archived }
   }`),
     ).map((e) => e.message),
     [],
@@ -203,6 +203,7 @@ const row: Channel = {
   level: "SUGGESTED",
   enabled: false,
   present: true,
+  archived: false,
   restricted: false,
   inexact: false,
   libraryId: null,
@@ -267,6 +268,34 @@ test("batch activation is limited to checked, eligible suggestions on this page"
   ]);
 });
 
+test("archive filters never offer an empty next page based on unfiltered totals", async () => {
+  for (const archived of [true, false]) {
+    const page = await channelPage(
+      { archived },
+      null,
+      async (request) => {
+        assert.equal(request.archived, archived);
+        return Array.from({ length: Math.min(50, request.limit) }, (_, id) => ({
+          ...row,
+          id: String(id),
+          archived,
+        }));
+      },
+      {
+        total: 100,
+        suggested: 100,
+        maybe: 0,
+        none: 0,
+        enabled: 0,
+        absent: 0,
+        archived: 50,
+      },
+    );
+    assert.equal(page.rows.length, 50);
+    assert.equal(page.next, null);
+  }
+});
+
 test("filtered pages put suggestions first even across a level boundary", async () => {
   const filters: Filters = { kind: "GROUP", search: "series", enabled: false };
   const counts = {
@@ -275,6 +304,7 @@ test("filtered pages put suggestions first even across a level boundary", async 
     maybe: 4,
     none: 49,
     enabled: 10,
+    archived: 0,
     absent: 0,
   };
   const calls: ChannelRequest[] = [];
@@ -340,6 +370,7 @@ test("a full page ending exactly between levels points to the next nonempty leve
     maybe: 0,
     none: 1,
     enabled: 0,
+    archived: 0,
     absent: 0,
   };
   const page = await channelPage(

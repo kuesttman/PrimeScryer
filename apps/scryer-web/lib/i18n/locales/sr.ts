@@ -6239,7 +6239,7 @@ const sr: LocaleDictionary = {
     "Оставите празно за сопствено ограничење клијента",
   "settings.seedingProfileRatioLabel": "Однос",
   "settings.seedingProfileRatioHelp":
-    "Донирање се зауставља када се достигне овај однос дељења. Унесите 0.00 ако нема обавезе донирања; поштовани минимуми трекера могу да га повећају. Празно препушта одлуку сопственом ограничењу клијента за преузимање.",
+    "Жељени однос дељења. Нула одмах испуњава овај циљ.",
   "settings.seedingProfileNameRequired": "Унесите име овог профила.",
   "settings.seedingProfileRatioInvalid":
     "Унесите број нула или већи или оставите празно.",
@@ -6268,13 +6268,11 @@ const sr: LocaleDictionary = {
     "Примењује се када ниједан профил донирања не покрива индексер са ког је издање дошло. Унесите 0 да бисте свуда дозволили издања без донора.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Подразумевани најмањи број донора је сачуван.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Донирање се зауставља када торент донира оволико дуго. Празно препушта одлуку сопственом ограничењу клијента за преузимање.",
+  "settings.seedingProfileSeedTimeHelp": "Жељено време дељења.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission нема ограничење укупног времена донирања, па се ово тамо пресликава на ограничење неактивности.",
   "settings.seedingProfileBehaviorColumn": "Понашање",
   "settings.seedingProfileSeasonPackSummary": "Пакети сезона: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Занемарује минимуме трекера",
   "settings.seedingProfileNoneAvailable":
     "Још нема профила — направите га у Подешавања → Профили донирања",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6288,10 +6286,10 @@ const sr: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Време донирања за пакете сезона",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Користи се само у режиму надјачавања. Однос 0.00 значи да нема обавезе донирања; поштовани минимуми трекера могу да га повећају. Празно поље препушта тај циљ клијенту за преузимање.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel": "Поштуј минимуме трекера",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Подиже израчунате циљеве на најмањи однос и време донирања које издање наводи, да приватни трекери не би забележили hit and run.",
+    "Ови циљеви важе само за пакете сезона у режиму замене.",
+  "settings.seedingProfileRequireBothLabel": "Захтевај и однос и време дељења",
+  "settings.seedingProfileRequireBothHelp":
+    "У супротном је довољан један циљ. Минимални захтеви трекера увек важе.",
   "settings.seedingProfilePostImportTrackingLabel": "После увоза",
   "settings.seedingProfilePostImportTrackingHelp":
     "Да ли PrimeScryer наставља да управља торентом када се датотеке увезу.",
@@ -17407,6 +17405,8 @@ const sr: LocaleDictionary = {
   "telegram.activate": "Омогући {{count}} предложених ћаскања",
   "telegram.activate.one": "Омогући {{count}} предложено ћаскање",
   "telegram.activate.few": "Омогући {{count}} предложена ћаскања",
+  "telegram.archived": "Архивирано",
+  "telegram.archivedChannels": "Архивирани",
   "telegram.absent": "Налог више није члан",
   "telegram.restricted": "Прослеђивање је ограничено",
   "telegram.reason.content": "Кључне речи за медије",

@@ -6339,7 +6339,7 @@ const ro: LocaleDictionary = {
     "Lăsați gol pentru a folosi limita proprie a clientului",
   "settings.seedingProfileRatioLabel": "Raport",
   "settings.seedingProfileRatioHelp":
-    "Partajarea se oprește când este atins acest raport. Introduceți 0.00 pentru nicio obligație de partajare; minimele respectate ale trackerelor îl pot ridica. Gol lasă decizia la limita proprie a clientului de descărcare.",
+    "Raportul de partajare dorit. Zero îndeplinește imediat acest obiectiv.",
   "settings.seedingProfileNameRequired":
     "Introduceți un nume pentru acest profil.",
   "settings.seedingProfileRatioInvalid":
@@ -6370,13 +6370,11 @@ const ro: LocaleDictionary = {
     "Se aplică atunci când niciun profil de partajare nu acoperă indexatorul de la care provine o lansare. Introduceți 0 pentru a permite oriunde lansări fără seederi.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Numărul minim implicit de seederi a fost salvat.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Partajarea se oprește după ce torrentul a fost partajat atât timp. Gol lasă decizia la limita proprie a clientului de descărcare.",
+  "settings.seedingProfileSeedTimeHelp": "Durata de partajare dorită.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission nu are o limită totală a timpului de partajare, așa că acolo aceasta corespunde limitei de inactivitate.",
   "settings.seedingProfileBehaviorColumn": "Comportament",
   "settings.seedingProfileSeasonPackSummary": "Pachete de sezon: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignoră minimele trackerelor",
   "settings.seedingProfileNoneAvailable":
     "Încă nu există profiluri — creați unul în Setări → Profiluri de partajare",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6392,11 +6390,11 @@ const ro: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Timp de partajare pentru pachete de sezon",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Folosit doar în modul de suprascriere. Un raport de 0.00 nu impune nicio obligație de partajare; minimele respectate ale trackerelor îl pot ridica. Un câmp gol lasă acel obiectiv pe seama clientului de descărcare.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respectă minimele trackerelor",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Ridică obiectivele stabilite la raportul și timpul de partajare minime declarate de o lansare, astfel încât trackerele private să nu înregistreze un hit and run.",
+    "Aceste obiective se aplică doar pachetelor de sezon în modul de suprascriere.",
+  "settings.seedingProfileRequireBothLabel":
+    "Solicită atât raportul, cât și durata de partajare",
+  "settings.seedingProfileRequireBothHelp":
+    "În caz contrar, un singur obiectiv este suficient. Cerințele minime ale trackerului se aplică mereu.",
   "settings.seedingProfilePostImportTrackingLabel": "După import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Dacă PrimeScryer continuă să administreze torrentul după ce fișierele au fost importate.",
@@ -17731,6 +17729,8 @@ const ro: LocaleDictionary = {
   "telegram.activate": "Activează {{count}} de conversații recomandate",
   "telegram.activate.one": "Activează {{count}} conversație recomandată",
   "telegram.activate.few": "Activează {{count}} conversații recomandate",
+  "telegram.archived": "Arhivat",
+  "telegram.archivedChannels": "Arhivate",
   "telegram.absent": "Nu mai face parte din acest cont",
   "telegram.restricted": "Redirecționare restricționată",
   "telegram.reason.content": "Cuvinte-cheie media",

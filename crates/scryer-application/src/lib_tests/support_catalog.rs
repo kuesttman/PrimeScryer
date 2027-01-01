@@ -1,6 +1,7 @@
 use super::lifecycle_evaluation::LifecycleActionJobReceipts;
 use super::*;
 use std::sync::atomic::AtomicBool;
+use tokio::sync::oneshot;
 
 pub(super) type DeleteOperationLog = Arc<Mutex<Vec<String>>>;
 pub(super) type OptionalDeleteOperationLog = Arc<Mutex<Option<DeleteOperationLog>>>;
@@ -92,11 +93,19 @@ pub(crate) struct MockTitleRepo {
     pub(super) recycle_purge_reads: AtomicUsize,
     pub(super) recycle_purge_writes: AtomicUsize,
 }
+
+struct JobRunWriteGate {
+    written: oneshot::Sender<String>,
+    release: oneshot::Receiver<()>,
+}
+
 #[derive(Default)]
 pub(crate) struct RecordingJobRunRepo {
     pub(super) runs: Arc<Mutex<Vec<JobRunRecord>>>,
+    after_write: Mutex<Option<JobRunWriteGate>>,
     lifecycle_action_job_receipts: Option<LifecycleActionJobReceipts>,
     pub(super) list_job_runs_calls: AtomicUsize,
+    pub(super) update_job_run_calls: AtomicUsize,
     pub(super) list_job_runs_for_actor_calls: AtomicUsize,
     /// Ids of the failed runs that were dismissed.
     pub(super) dismissed: Mutex<HashSet<String>>,
@@ -112,6 +121,24 @@ pub(crate) struct RecordingJobRunRepo {
 }
 
 impl RecordingJobRunRepo {
+    /// Pause once after committing the row but before returning it to the caller.
+    pub(super) async fn hold_next_write(&self) -> (oneshot::Receiver<String>, oneshot::Sender<()>) {
+        let (written, entered) = oneshot::channel();
+        let (resume, release) = oneshot::channel();
+        *self.after_write.lock().await = Some(JobRunWriteGate { written, release });
+        (entered, resume)
+    }
+
+    async fn after_write(&self, id: &str) {
+        let gate = self.after_write.lock().await.take();
+        if let Some(gate) = gate {
+            gate.written.send(id.to_owned()).expect("write observer");
+            within_deadline("release job run write", gate.release)
+                .await
+                .unwrap();
+        }
+    }
+
     /// A repository whose writes take the given modeled writer gate.
     pub(super) fn gated_on(writer_gate: Arc<Mutex<()>>) -> Self {
         Self {
@@ -142,8 +169,8 @@ impl RecordingJobRunRepo {
 #[async_trait]
 impl JobRunRepository for RecordingJobRunRepo {
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord> {
-        let mut runs = self.runs.lock().await;
-        runs.push(run.clone());
+        self.runs.lock().await.push(run.clone());
+        self.after_write(&run.id).await;
         Ok(run.clone())
     }
 
@@ -205,6 +232,7 @@ impl JobRunRepository for RecordingJobRunRepo {
     }
 
     async fn update_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord> {
+        self.update_job_run_calls.fetch_add(1, Ordering::SeqCst);
         if run.status.is_terminal() && self.reject_terminal_updates.load(Ordering::SeqCst) {
             return Err(AppError::Repository(
                 "job run store refused the terminal write".to_string(),
@@ -220,6 +248,8 @@ impl JobRunRepository for RecordingJobRunRepo {
         } else {
             runs.push(run.clone());
         }
+        drop(runs);
+        self.after_write(&run.id).await;
         Ok(run.clone())
     }
 
@@ -334,10 +364,11 @@ impl JobRunRepository for RecordingJobRunRepo {
         let now = chrono::Utc::now();
         let mut runs = self.runs.lock().await;
         let mut reconciled = 0u64;
-        for run in runs
-            .iter_mut()
-            .filter(|run| !run.status.is_terminal() && !excluded_run_ids.contains(&run.id))
-        {
+        for run in runs.iter_mut().filter(|run| {
+            !run.status.is_terminal()
+                && run.job_key != JobKey::ExternalWork
+                && !excluded_run_ids.contains(&run.id)
+        }) {
             run.status = JobRunStatus::Failed;
             run.progress_json = None;
             run.error_text = Some("interrupted by restart".to_string());

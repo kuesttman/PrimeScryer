@@ -2593,6 +2593,9 @@ pub struct PluginTorrentOptions {
     pub seed_goal_ratio: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seed_goal_seconds: Option<i64>,
+    /// Disable automatic seed limits for this torrent, including inherited limits.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed_unlimited: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_state: Option<PluginTorrentInitialState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -413,6 +413,14 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         ),
     },
     PsMigration {
+        version: 35,
+        description: "telegram_archive",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0035_telegram_archive.sql"),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0035_telegram_archive.sql"
+        ),
+    },
+    PsMigration {
         version: 36,
         description: "manual_primaries",
         sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0036_manual_primaries.sql"),

@@ -2672,8 +2672,7 @@ const zh_HK: LocaleDictionary = {
   "settings.seedingProfileNamePlaceholder": "例如：私有 Tracker — 1.0 分享率",
   "settings.seedingProfileGoalPlaceholder": "留空以使用客戶端本身的限制",
   "settings.seedingProfileRatioLabel": "分享率",
-  "settings.seedingProfileRatioHelp":
-    "達到此分享率時停止做種。留空則遵循下載客戶端本身的限制。",
+  "settings.seedingProfileRatioHelp": "目標分享率。設為零即可即時達到此目標。",
   "settings.seedingProfileNameRequired": "請為此設定檔輸入名稱。",
   "settings.seedingProfileRatioInvalid": "請輸入零或以上的數字，或留空。",
   "settings.seedingProfileDurationInvalid":
@@ -2699,13 +2698,11 @@ const zh_HK: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "當沒有做種設定檔涵蓋發行版本來源的索引器時套用。輸入 0 允許完全無做種者的發行版本。",
   "settings.seedingMinimumSeedersFloorSaved": "已儲存預設做種者數量下限。",
-  "settings.seedingProfileSeedTimeHelp":
-    "Torrent 做種達到此時長後停止做種。留空則遵循下載客戶端本身的限制。",
+  "settings.seedingProfileSeedTimeHelp": "目標做種時間。",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission 沒有總做種時間限制，因此在此處會對應至其閒置時間限制。",
   "settings.seedingProfileBehaviorColumn": "行為",
   "settings.seedingProfileSeasonPackSummary": "季度合集：{{value}}",
-  "settings.seedingProfileIgnoresMinimums": "忽略 Tracker 下限",
   "settings.seedingProfileNoneAvailable":
     "尚無設定檔 — 請在「設定 → 做種設定檔」中建立一個",
   "settings.seedingProfileSeasonPackAdvanced": "季度合集進階設定",
@@ -2717,10 +2714,10 @@ const zh_HK: LocaleDictionary = {
   "settings.seedingProfileSeasonPackRatioLabel": "季度合集分享率",
   "settings.seedingProfileSeasonPackSeedTimeLabel": "季度合集做種時間",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "季度合集抓取的獨立做種目標。留空則遵循下載客戶端本身的限制。",
-  "settings.seedingProfileHonorTrackerMinimumsLabel": "遵循 Tracker 下限",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "若 Tracker 指定了分享率或做種時間下限，至少做種至達到該下限，即使此設定檔的目標較低。",
+    "這些目標只適用於覆寫模式下的整季資源包。",
+  "settings.seedingProfileRequireBothLabel": "要求分享率及做種時間同時達標",
+  "settings.seedingProfileRequireBothHelp":
+    "否則達到其中一個目標即可。必須一直符合 Tracker 的最低要求。",
   "settings.seedingProfilePostImportTrackingLabel": "導入後追蹤",
   "settings.seedingProfilePostImportTrackingHelp":
     "當 PrimeScryer 完成文件導入後如何處理下載項目的追蹤。",
@@ -15675,6 +15672,8 @@ const zh_HK: LocaleDictionary = {
   "telegram.channel": "頻道",
   "telegram.activate": "啟用 {{count}} 個建議的聊天",
   "telegram.activate.one": "啟用 {{count}} 個建議的聊天",
+  "telegram.archived": "已封存",
+  "telegram.archivedChannels": "已封存",
   "telegram.absent": "此帳戶已退出",
   "telegram.restricted": "限制轉發",
   "telegram.reason.content": "媒體關鍵字",

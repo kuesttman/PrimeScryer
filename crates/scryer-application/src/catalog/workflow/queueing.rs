@@ -460,6 +460,7 @@ impl AppUseCase {
                 purpose,
                 Some(routing),
                 profile_slot,
+                verified.seed_minimums,
                 release_listing_json,
                 http_release,
             )
@@ -486,6 +487,7 @@ impl AppUseCase {
         conflict_policy: SubmissionConflictPolicy,
         purpose: DownloadSubmissionPurpose,
         profile_slot: scryer_domain::ProfileSlot,
+        seed_minimums: crate::ReleaseSeedMinimums,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
@@ -498,6 +500,7 @@ impl AppUseCase {
             purpose,
             None,
             profile_slot,
+            seed_minimums,
             release_listing_json,
             http_release,
         )
@@ -518,6 +521,7 @@ impl AppUseCase {
         purpose: DownloadSubmissionPurpose,
         routing: Option<crate::IndexerGrabSelection>,
         profile_slot: scryer_domain::ProfileSlot,
+        seed_minimums: crate::ReleaseSeedMinimums,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
@@ -604,13 +608,10 @@ impl AppUseCase {
                     seed_goal_ratio: None,
                     seed_goal_seconds: None,
                     seed_never_remove: false,
-                    // Manual/interactive queueing carries a resolved source URL,
-                    // not the indexer release object, so there is no `extra` map to
-                    // read tracker minimums from on this path.
-                    tracker_min_seed_ratio: None,
-                    tracker_min_seed_time_minutes: None,
-                    season_pack_seed_ratio: None,
-                    season_pack_seed_time_minutes: None,
+                    tracker_min_seed_ratio: seed_minimums.min_seed_ratio,
+                    tracker_min_seed_time_minutes: seed_minimums.min_seed_time_minutes,
+                    season_pack_seed_ratio: seed_minimums.season_pack_seed_ratio,
+                    season_pack_seed_time_minutes: seed_minimums.season_pack_seed_time_minutes,
                     is_recent,
                     season_pack: matches!(
                         scope,
@@ -946,6 +947,7 @@ impl AppUseCase {
                 SubmissionConflictPolicy::Abort,
                 DownloadSubmissionPurpose::OperatorQueued,
                 scryer_domain::ProfileSlot::main(),
+                Default::default(),
                 // The caller hands over a resolved source, not an indexer listing.
                 None,
                 None,
@@ -1014,6 +1016,7 @@ impl AppUseCase {
             conflict_policy,
             purpose,
             scryer_domain::ProfileSlot::main(),
+            Default::default(),
             // The caller hands over a resolved source, not an indexer listing.
             None,
             None,
@@ -1048,6 +1051,7 @@ impl AppUseCase {
         conflict_policy: SubmissionConflictPolicy,
         purpose: DownloadSubmissionPurpose,
         profile_slot: scryer_domain::ProfileSlot,
+        seed_minimums: crate::ReleaseSeedMinimums,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
@@ -1072,6 +1076,7 @@ impl AppUseCase {
             conflict_policy,
             purpose,
             profile_slot,
+            seed_minimums,
             release_listing_json,
             http_release,
         )
@@ -1099,6 +1104,7 @@ impl AppUseCase {
             scope,
             conflict_policy,
             scryer_domain::ProfileSlot::main(),
+            Default::default(),
             // The caller hands over a resolved source, not an indexer listing.
             None,
             None,
@@ -1115,6 +1121,7 @@ impl AppUseCase {
         scope: SubmissionScope,
         conflict_policy: SubmissionConflictPolicy,
         profile_slot: scryer_domain::ProfileSlot,
+        seed_minimums: crate::ReleaseSeedMinimums,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
@@ -1143,6 +1150,7 @@ impl AppUseCase {
             conflict_policy,
             DownloadSubmissionPurpose::ManualReplacement,
             profile_slot,
+            seed_minimums,
             release_listing_json,
             http_release,
         )
@@ -1179,6 +1187,7 @@ impl AppUseCase {
                 signed_scope,
                 conflict_policy,
                 profile_slot,
+                verified.seed_minimums,
                 release_listing_json,
                 http_release,
             )
@@ -1328,6 +1337,7 @@ impl AppUseCase {
                 conflict_policy,
                 purpose,
                 profile_slot,
+                verified.seed_minimums,
                 release_listing_json,
                 http_release,
             )
@@ -1593,6 +1603,7 @@ impl AppUseCase {
             conflict_policy,
             DownloadSubmissionPurpose::Standard,
             profile_slot.clone(),
+            crate::ReleaseSeedMinimums::from_release_extra(&best.extra),
             release_listing_json,
             best.http.clone(),
         )

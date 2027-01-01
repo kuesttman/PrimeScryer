@@ -9789,6 +9789,15 @@ pub trait JobRunRepository: Send + Sync {
 
     async fn update_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
+    /// Fail a bounded set of silent external runs with their last live snapshots.
+    /// SQL stores update the set in one statement. This default is for memory stores.
+    async fn fail_orphaned_external_work(&self, runs: &[JobRunRecord]) -> AppResult<()> {
+        for run in runs {
+            self.update_job_run(run).await?;
+        }
+        Ok(())
+    }
+
     /// Set the status of a run that has not ended, as a cancel, pause or
     /// resume does. Returns false, writing nothing, when the run has ended or
     /// does not exist. A cancelling run stays cancelling: only `Cancelling`

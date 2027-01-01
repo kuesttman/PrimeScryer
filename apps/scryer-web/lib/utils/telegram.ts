@@ -135,6 +135,7 @@ export type Counts = {
   none: number;
   enabled: number;
   absent: number;
+  archived: number;
 };
 export type Library = { id: string; name: string; facet: string };
 export const levels = ["SUGGESTED", "MAYBE", "NONE"] as const;
@@ -145,6 +146,7 @@ export type Channel = {
   name: string;
   username: string | null;
   kind: Kind;
+  archived: boolean;
   restricted: boolean;
   inexact: boolean;
   level: Level;
@@ -217,6 +219,7 @@ export type Filters = {
   level?: Level;
   kind?: Kind;
   enabled?: boolean;
+  archived?: boolean;
   search?: string;
 };
 export type Cursor = { level: Level; offset: number };
@@ -226,7 +229,7 @@ const PAGE_SIZE = 50;
 
 // The API sorts by name within each level. A cursor can cross two level
 // boundaries, but never needs to read the pages before it. Counts do not
-// intersect activation with level, so use one lookahead row for that filter.
+// intersect level with activation or archive status. Look ahead for those filters.
 export async function channelPage(
   filters: Filters,
   cursor: Cursor | null,
@@ -247,7 +250,8 @@ export async function channelPage(
     const left = sizes[level] - offset;
     if (left <= 0) continue;
     const space = PAGE_SIZE - rows.length;
-    const exact = filters.enabled === undefined;
+    const exact =
+      filters.enabled === undefined && filters.archived === undefined;
     if (exact && !space) return { rows, next: { level, offset } };
     const limit = Math.min(left, space + (exact ? 0 : 1));
     const batch = await read({ ...filters, level, offset, limit });

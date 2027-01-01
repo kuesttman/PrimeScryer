@@ -551,8 +551,15 @@ impl JobRunRepository for WorkflowOperationStore {
         }
         let mut sql = "SELECT * FROM workflow_operations WHERE job_key IS NOT NULL".to_owned();
         let mut args = Vec::new();
+        let active_only = filter.statuses == JobRunStatus::ACTIVE;
         if let Some(job_key) = filter.job_key {
-            sql.push_str(" AND job_key = {}");
+            // At recovery a key may have years of history and no active run.
+            // Filter the active set instead of walking that key's history.
+            sql.push_str(if active_only {
+                " AND (job_key || '') = {}"
+            } else {
+                " AND job_key = {}"
+            });
             args.push(SqlArg::Text(job_key.as_str().to_owned()));
         }
         let statuses: Vec<&str> = filter
@@ -560,7 +567,15 @@ impl JobRunRepository for WorkflowOperationStore {
             .iter()
             .map(|status| status.as_str())
             .collect();
-        push_one_of(&mut sql, &mut args, "status", &statuses);
+        if active_only {
+            // Match the active partial index literally, including on SQLite.
+            sql.push_str(&format!(
+                " AND status IN ({})",
+                active_job_run_status_list()
+            ));
+        } else {
+            push_one_of(&mut sql, &mut args, "status", &statuses);
+        }
         let sources: Vec<&str> = filter
             .trigger_sources
             .iter()
@@ -713,6 +728,43 @@ impl JobRunRepository for WorkflowOperationStore {
             .into_iter()
             .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
             .collect()
+    }
+
+    async fn fail_orphaned_external_work(&self, runs: &[JobRunRecord]) -> AppResult<()> {
+        // One snapshot per locked run. Include progress that had not yet reached
+        // its checkpoint interval, without rewriting any unrelated operation.
+        for chunk in runs.chunks(DISMISS_CHUNK) {
+            let sql = format!(
+                "WITH stale(run_id, snapshot, done, total, unit, rate, eta, phase) AS (VALUES {})
+                 UPDATE workflow_operations
+                 SET status = 'failed', completed_at = {{}}, updated_at = {{}},
+                     outcome_reason = {{}}, summary_json = NULL, progress_json = stale.snapshot,
+                     progress_done = stale.done, progress_total = stale.total, progress_unit = stale.unit,
+                     progress_rate = stale.rate, progress_estimated_finish_at = stale.eta, progress_phase = stale.phase
+                 FROM stale
+                 WHERE id = stale.run_id AND job_key = 'external_work' AND status IN ({})",
+                vec!["({}, {}, {}, {}, {}, {}, {}, {})"; chunk.len()].join(", "),
+                active_job_run_status_list()
+            );
+            let mut args = Vec::with_capacity(chunk.len() * 8 + 3);
+            for run in chunk {
+                args.push(SqlArg::Text(run.id.clone()));
+                args.push(json_arg_for_datastore(
+                    &self.datastore,
+                    run.progress_json.as_deref(),
+                )?);
+                args.extend(progress_args(run.activity.progress.clone()));
+            }
+            let first = &chunk[0];
+            args.extend([
+                SqlArg::Timestamp(first.updated_at),
+                SqlArg::Timestamp(first.updated_at),
+                SqlArg::OptText(first.activity.outcome_reason.clone()),
+            ]);
+            SqlRuntime::execute_write(&self.datastore, "fail_orphaned_external_work", &sql, args)
+                .await?;
+        }
+        Ok(())
     }
 
     async fn update_job_run_control_status(
@@ -911,4 +963,121 @@ fn lifecycle_search_receipt_from_row(row: &SqlRow) -> AppResult<LifecycleActionJ
         .validate_schema()
         .map_err(|error| AppError::Repository(error.to_string()))?;
     Ok(receipt)
+}
+
+#[cfg(test)]
+mod external_work_tests {
+    use super::*;
+
+    async fn assert_external_work_survives_restart(db: StoreDatastore) {
+        for sql in [
+            "CREATE TEMP TABLE workflow_operations (
+                id TEXT PRIMARY KEY NOT NULL, job_key TEXT, status TEXT, progress_json JSONB,
+                summary_json JSONB, error_text TEXT, completed_at TIMESTAMPTZ, updated_at TIMESTAMPTZ,
+                outcome_reason TEXT, progress_done BIGINT, progress_total BIGINT, progress_unit TEXT,
+                progress_rate DOUBLE PRECISION, progress_estimated_finish_at TIMESTAMPTZ, progress_phase TEXT)",
+            "CREATE TEMP TABLE workflow_private_inputs (run_id TEXT PRIMARY KEY NOT NULL, input_encrypted TEXT)",
+            r#"INSERT INTO workflow_operations (id, job_key, status, progress_json)
+                VALUES ('remote', 'external_work', 'running', '{"failed":1}'),
+                       ('local', 'housekeeping', 'running', NULL)"#,
+        ] {
+            SqlRuntime::execute_write(&db, "external_work_fixture",sql,Vec::new()).await.unwrap();
+        }
+        let store = WorkflowOperationStore::new(db.clone());
+        assert!(
+            store
+                .update_job_run_control_status("remote", JobRunStatus::Paused)
+                .await
+                .unwrap()
+        );
+        assert_eq!(store.reconcile_interrupted_job_runs(&[]).await.unwrap(), 1);
+        assert_eq!(
+            store
+                .reconcile_interrupted_job_runs_in_chunks(&["a".into(), "b".into()], 1)
+                .await
+                .unwrap(),
+            0
+        );
+        let row = SqlRuntime::fetch_optional(db.read_exec(),
+            "SELECT status, progress_json, summary_json FROM workflow_operations WHERE id = 'remote'", &[])
+            .await.unwrap().unwrap();
+        assert_eq!(row.text("status").unwrap(), "paused");
+        assert_eq!(
+            json_text_from_row(&row, "progress_json")
+                .unwrap()
+                .as_deref(),
+            Some(r#"{"failed":1}"#)
+        );
+        assert_eq!(json_text_from_row(&row, "summary_json").unwrap(), None);
+
+        let now = chrono::DateTime::UNIX_EPOCH;
+        let run = JobRunRecord {
+            id: "remote".into(),
+            job_key: JobKey::ExternalWork,
+            operation_type: "external_work".into(),
+            status: JobRunStatus::Failed,
+            trigger_source: scryer_application::JobTriggerSource::Manual,
+            actor_user_id: None,
+            progress_json: Some(r#"{"failed":2}"#.into()),
+            summary_json: None,
+            summary_text: None,
+            error_text: None,
+            started_at: now,
+            completed_at: Some(now),
+            created_at: now,
+            updated_at: now,
+            activity: scryer_application::JobRunActivity {
+                progress: JobRunProgress {
+                    done: Some(3),
+                    ..Default::default()
+                },
+                outcome_reason: Some("EXTERNAL_WORK_ORPHANED".into()),
+                ..Default::default()
+            },
+        };
+        store.fail_orphaned_external_work(&[run]).await.unwrap();
+        let row = SqlRuntime::fetch_optional(db.read_exec(),
+            "SELECT status, outcome_reason, progress_json, summary_json FROM workflow_operations WHERE id = 'remote' AND completed_at IS NOT NULL AND progress_done = 3", &[])
+            .await.unwrap().unwrap();
+        assert_eq!(row.text("status").unwrap(), "failed");
+        assert_eq!(
+            row.text("outcome_reason").unwrap(),
+            "EXTERNAL_WORK_ORPHANED"
+        );
+        assert_eq!(
+            json_text_from_row(&row, "progress_json")
+                .unwrap()
+                .as_deref(),
+            Some(r#"{"failed":2}"#)
+        );
+        assert_eq!(json_text_from_row(&row, "summary_json").unwrap(), None);
+        assert!(
+            !store
+                .update_job_run_control_status("remote", JobRunStatus::Running)
+                .await
+                .unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn sqlite_external_work_restart() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .unwrap();
+        assert_external_work_survives_restart(StoreDatastore::sqlite(pool, Default::default()))
+            .await;
+    }
+
+    #[tokio::test]
+    #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated fixture database"]
+    async fn postgres_external_work_restart() {
+        let pool = sqlx::postgres::PgPoolOptions::new()
+            .max_connections(1)
+            .connect(&std::env::var("SCRYER_TEST_POSTGRES_URL").unwrap())
+            .await
+            .unwrap();
+        assert_external_work_survives_restart(StoreDatastore::Postgres { pool }).await;
+    }
 }

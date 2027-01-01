@@ -6149,7 +6149,7 @@ const en: LocaleDictionary = {
     "Leave empty to use the client's own limit",
   "settings.seedingProfileRatioLabel": "Ratio",
   "settings.seedingProfileRatioHelp":
-    "Stop seeding once this share ratio is reached. Enter 0.00 for no seeding obligation; honored tracker minimums can raise it. Empty defers to the download client's own limit.",
+    "Target share ratio. Zero satisfies this goal immediately.",
   "settings.seedingProfileNameRequired": "Enter a name for this profile.",
   "settings.seedingProfileRatioInvalid":
     "Enter a number of zero or more, or leave empty.",
@@ -6177,13 +6177,11 @@ const en: LocaleDictionary = {
   "settings.seedingMinimumSeedersFloorHelp":
     "Applied when no seeding profile covers the indexer a release came from. Enter 0 to allow releases with no seeders anywhere.",
   "settings.seedingMinimumSeedersFloorSaved": "Default minimum seeders saved.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Stop seeding once the torrent has seeded this long. Empty defers to the download client's own limit.",
+  "settings.seedingProfileSeedTimeHelp": "Target time spent seeding.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission has no total seed-time limit, so this maps to its idle limit there.",
   "settings.seedingProfileBehaviorColumn": "Behavior",
   "settings.seedingProfileSeasonPackSummary": "Season packs: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignores tracker minimums",
   "settings.seedingProfileNoneAvailable":
     "No profiles yet — create one under Settings → Seeding Profiles",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6196,10 +6194,10 @@ const en: LocaleDictionary = {
   "settings.seedingProfileSeasonPackRatioLabel": "Season pack ratio",
   "settings.seedingProfileSeasonPackSeedTimeLabel": "Season pack seed time",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Only used in override mode. A ratio of 0.00 has no seeding obligation; honored tracker minimums can raise it. An empty field defers that goal to the download client.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel": "Honor tracker minimums",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Raise the resolved goals to the minimum ratio and seed time a release declares, so private trackers do not record a hit and run.",
+    "These goals apply only to season packs in override mode.",
+  "settings.seedingProfileRequireBothLabel": "Require both ratio and seed time",
+  "settings.seedingProfileRequireBothHelp":
+    "Otherwise either goal is enough. Tracker minimums always apply.",
   "settings.seedingProfilePostImportTrackingLabel": "After import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Whether PrimeScryer keeps managing the torrent once the files have been imported.",
@@ -17075,6 +17073,8 @@ const en: LocaleDictionary = {
   "telegram.channel": "Channel",
   "telegram.activate": "Enable {{count}} suggested chats",
   "telegram.activate.one": "Enable {{count}} suggested chat",
+  "telegram.archived": "Archived",
+  "telegram.archivedChannels": "Archived",
   "telegram.absent": "No longer in this account",
   "telegram.restricted": "Forwarding restricted",
   "telegram.reason.content": "Media keywords",

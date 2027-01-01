@@ -6233,7 +6233,7 @@ const nb: LocaleDictionary = {
     "La feltet stå tomt for å bruke klientens egen grense",
   "settings.seedingProfileRatioLabel": "Forhold",
   "settings.seedingProfileRatioHelp":
-    "Slutt å dele når dette delingsforholdet er nådd. Skriv inn 0.00 for ingen delingsplikt; respekterte minstekrav fra sporere kan heve det. Tomt overlater det til nedlastingsklientens egen grense.",
+    "Ønsket delingsforhold. Null oppfyller dette målet umiddelbart.",
   "settings.seedingProfileNameRequired": "Skriv inn et navn på denne profilen.",
   "settings.seedingProfileRatioInvalid":
     "Skriv inn et tall på null eller mer, eller la feltet stå tomt.",
@@ -6262,13 +6262,11 @@ const nb: LocaleDictionary = {
     "Brukes når ingen delingsprofil dekker indekseren en utgivelse kom fra. Skriv inn 0 for å tillate utgivelser uten noen delere.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Standard minste antall delere lagret.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Slutt å dele når torrenten har delt så lenge. Tomt overlater det til nedlastingsklientens egen grense.",
+  "settings.seedingProfileSeedTimeHelp": "Ønsket seedetid.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission har ingen grense for total delingstid, så dette tilordnes inaktivitetsgrensen der.",
   "settings.seedingProfileBehaviorColumn": "Oppførsel",
   "settings.seedingProfileSeasonPackSummary": "Sesongpakker: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ignorerer minstekrav fra sporere",
   "settings.seedingProfileNoneAvailable":
     "Ingen profiler ennå – opprett en under Innstillinger → Delingsprofiler",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6282,11 +6280,10 @@ const nb: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Delingstid for sesongpakker",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Brukes bare i overstyringsmodus. Et forhold på 0.00 har ingen delingsplikt; respekterte minstekrav fra sporere kan heve det. Et tomt felt overlater det målet til nedlastingsklienten.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Respekter minstekrav fra sporere",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Hev de beregnede målene til minste forhold og delingstid som en utgivelse oppgir, slik at private sporere ikke registrerer en hit-and-run.",
+    "Disse målene gjelder bare for sesongpakker i overstyringsmodus.",
+  "settings.seedingProfileRequireBothLabel": "Krev både ratio og seedetid",
+  "settings.seedingProfileRequireBothHelp":
+    "Ellers holder det å nå ett mål. Trackerens minstekrav gjelder alltid.",
   "settings.seedingProfilePostImportTrackingLabel": "Etter import",
   "settings.seedingProfilePostImportTrackingHelp":
     "Om PrimeScryer fortsetter å administrere torrenten etter at filene er importert.",
@@ -17423,6 +17420,8 @@ const nb: LocaleDictionary = {
   "telegram.channel": "Kanal",
   "telegram.activate": "Aktiver {{count}} foreslåtte chatter",
   "telegram.activate.one": "Aktiver {{count}} foreslått chat",
+  "telegram.archived": "Arkivert",
+  "telegram.archivedChannels": "Arkiverte",
   "telegram.absent": "Ikke lenger på denne kontoen",
   "telegram.restricted": "Videresending begrenset",
   "telegram.reason.content": "Nøkkelord om medier",

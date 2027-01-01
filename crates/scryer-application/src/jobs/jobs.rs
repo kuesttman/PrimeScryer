@@ -812,7 +812,7 @@ impl AppUseCase {
 
     /// Boot-time reconciliation of persisted job runs orphaned by a restart.
     ///
-    /// Invariant: a persisted running run is only advanced by its in-memory
+    /// Except for external work, a persisted running run is advanced by its in-memory
     /// worker; once the process restarts that worker is gone and the run is
     /// unfinishable. Fail those rows in the store so pollers (the jobs UI, the
     /// GraphQL `acquisitionSearchJob` view, the e2e suite) stop waiting on a
@@ -831,6 +831,7 @@ impl AppUseCase {
             .job_runs
             .reconcile_interrupted_job_runs(excluded_run_ids)
             .await?;
+        self.external_checkpoints().await?;
         if reconciled == 0 {
             return Ok(0);
         }
@@ -842,7 +843,10 @@ impl AppUseCase {
         let spared: std::collections::HashSet<&str> =
             excluded_run_ids.iter().map(String::as_str).collect();
         for mut run in self.runtime.jobs.job_run_tracker.list_active().await {
-            if !run.status.is_terminal() && !spared.contains(run.id.as_str()) {
+            if run.job_key != JobKey::ExternalWork
+                && !run.status.is_terminal()
+                && !spared.contains(run.id.as_str())
+            {
                 run.status = JobRunStatus::Failed;
                 run.completed_at = Some(Utc::now());
                 self.runtime
@@ -2850,6 +2854,7 @@ impl AppUseCase {
             JobKey::BackupRestore
             | JobKey::InteractiveReleaseSearch
             | JobKey::ExternalImportWarmup
+            | JobKey::ExternalWork
             | JobKey::Transcode => Err(AppError::validation_refused(
                 crate::error_reasons::jobs::OWN_FLOW_JOBS_INVALID,
                 "this job starts from its own screen",
@@ -4606,13 +4611,34 @@ impl AppUseCase {
 
     pub(crate) async fn finish_job_run(
         &self,
-        mut run: JobRunRecord,
+        run: JobRunRecord,
         event_actor: DomainEventActor,
         summary_text: Option<String>,
         summary_json: Option<String>,
         library_scan_progress: Option<LibraryScanSession>,
         status_override: Option<JobRunStatus>,
     ) -> AppResult<()> {
+        self.finish_job_run_record(
+            run,
+            event_actor,
+            summary_text,
+            summary_json,
+            library_scan_progress,
+            status_override,
+        )
+        .await
+        .map(|_| ())
+    }
+
+    pub(super) async fn finish_job_run_record(
+        &self,
+        mut run: JobRunRecord,
+        event_actor: DomainEventActor,
+        summary_text: Option<String>,
+        summary_json: Option<String>,
+        library_scan_progress: Option<LibraryScanSession>,
+        status_override: Option<JobRunStatus>,
+    ) -> AppResult<JobRunRecord> {
         let completed_at = Utc::now();
         run.status = status_override.unwrap_or_else(|| {
             match library_scan_progress
@@ -4625,7 +4651,9 @@ impl AppUseCase {
                 _ => JobRunStatus::Completed,
             }
         });
-        run.progress_json = Some(json!({ "status": run.status.as_str() }).to_string());
+        if run.job_key != JobKey::ExternalWork {
+            run.progress_json = Some(json!({ "status": run.status.as_str() }).to_string());
+        }
         run.summary_text = summary_text;
         run.summary_json = summary_json;
         run.completed_at = Some(completed_at);
@@ -4634,6 +4662,11 @@ impl AppUseCase {
         let (ended, rerun, write_error) = self
             .end_job_run_in_store_and_tracker(&run, library_scan_progress)
             .await;
+        if run.job_key == JobKey::ExternalWork
+            && let Some(error) = write_error
+        {
+            return Err(error);
+        }
         let payload = if matches!(run.status, JobRunStatus::Failed) {
             DomainEventPayload::JobRunFailed(JobRunFailedEventData {
                 run_id: run.id.clone(),
@@ -4657,13 +4690,13 @@ impl AppUseCase {
         if let Some(actor) = rerun {
             self.start_requested_rerun(actor, ended.job_key);
         }
-        write_error.map_or(Ok(()), Err)
+        write_error.map_or(Ok(ended), Err)
     }
 
     /// Store `run`, which has just reached a terminal status, and end it in
     /// the job run tracker.
     ///
-    /// The tracker is the duplicate-start guard, so it is moved to the
+    /// For local jobs the tracker is the duplicate-start guard, so it is moved to the
     /// terminal state whether or not the store accepts the write: a run left
     /// active there would reject every later start of its job, and hold back
     /// any rerun requested meanwhile, until the process restarts. When the
@@ -4679,6 +4712,10 @@ impl AppUseCase {
     ) -> (JobRunRecord, Option<User>, Option<AppError>) {
         let (ended, write_error) = match self.services.events.job_runs.update_job_run(run).await {
             Ok(updated) => (updated, None),
+            // The external producer can retry. Keep its last in-memory report.
+            Err(error) if run.job_key == JobKey::ExternalWork => {
+                return (run.clone(), None, Some(error));
+            }
             Err(error) => {
                 error!(
                     run_id = %run.id,

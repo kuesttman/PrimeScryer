@@ -43,6 +43,7 @@ impl AppUseCase {
             season_pack_ratio: input.season_pack_ratio,
             season_pack_seed_time_minutes: input.season_pack_seed_time_minutes,
             honor_tracker_minimums: input.honor_tracker_minimums,
+            require_both_goals: input.require_both_goals,
             goal_met_action: input.goal_met_action,
             never_remove: input.never_remove,
             minimum_seeders: input.minimum_seeders,
@@ -105,6 +106,9 @@ impl AppUseCase {
         }
         if let Some(season_pack_seed_time_minutes) = update.season_pack_seed_time_minutes {
             profile.season_pack_seed_time_minutes = season_pack_seed_time_minutes;
+        }
+        if let Some(require_both) = update.require_both_goals {
+            profile.require_both_goals = require_both;
         }
         if let Some(honor_tracker_minimums) = update.honor_tracker_minimums {
             profile.honor_tracker_minimums = honor_tracker_minimums;

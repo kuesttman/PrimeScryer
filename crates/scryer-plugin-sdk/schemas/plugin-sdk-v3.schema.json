@@ -4619,6 +4619,13 @@
           ],
           "format": "int64"
         },
+        "seed_unlimited": {
+          "description": "Disable automatic seed limits for this torrent, including inherited limits.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "initial_state": {
           "anyOf": [
             {

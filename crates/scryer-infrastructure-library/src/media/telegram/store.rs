@@ -23,7 +23,7 @@ impl Store {
 }
 
 const INSERT: &str = "INSERT INTO ps_telegram_channels
-    (id, kind, name, sort_name, username, restricted, videos, documents, inexact,
+    (id, kind, name, sort_name, username, restricted, archived, videos, documents, inexact,
      level, content, score, reasons, generation, last_message_at, seen_at, account_id)";
 
 // Discovery owns neither enabled nor library_id. A failed count or sample
@@ -31,6 +31,7 @@ const INSERT: &str = "INSERT INTO ps_telegram_channels
 const UPSERT: &str = "ON CONFLICT(account_id, id) DO UPDATE SET
     kind = excluded.kind, name = excluded.name, sort_name = excluded.sort_name,
     username = excluded.username, restricted = excluded.restricted,
+    archived = excluded.archived,
     videos = COALESCE(excluded.videos, ps_telegram_channels.videos),
     documents = COALESCE(excluded.documents, ps_telegram_channels.documents),
     inexact = CASE WHEN excluded.videos IS NULL THEN ps_telegram_channels.inexact
@@ -55,6 +56,7 @@ fn decode(row: &SqlRow, include_reasons: bool) -> AppResult<Channel> {
         name: row.text("name")?,
         username: row.opt_text("username")?,
         restricted: row.i64("restricted")? != 0,
+        archived: row.i64("archived")? != 0,
         videos: row.opt_i64("videos")?,
         documents: row.opt_i64("documents")?,
         inexact: row.i64("inexact")? != 0,
@@ -291,6 +293,7 @@ impl Repository for Store {
                 Text(sort_name),
                 OptText(c.username),
                 I64(i64::from(c.restricted)),
+                I64(i64::from(c.archived)),
                 OptI64(c.videos),
                 OptI64(c.documents),
                 I64(i64::from(c.inexact)),
@@ -323,7 +326,7 @@ impl Repository for Store {
                 for row in &mut rows {
                     row.push(I64(account_id));
                 }
-                SqlRuntime::execute_batch_insert(tx, INSERT, 17, rows, UPSERT).await?;
+                SqlRuntime::execute_batch_insert(tx, INSERT, 18, rows, UPSERT).await?;
                 let count = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
                     "SELECT COUNT(*) AS n FROM ps_telegram_channels WHERE account_id = {}",
@@ -408,7 +411,8 @@ impl Repository for Store {
              COUNT(*) FILTER (WHERE level = 'MAYBE') AS maybe,
              COUNT(*) FILTER (WHERE level = 'NONE') AS no_suggestion,
              COUNT(*) FILTER (WHERE enabled = 1) AS enabled,
-             COUNT(*) FILTER (WHERE present = 0) AS absent",
+             COUNT(*) FILTER (WHERE present = 0) AS absent,
+             COUNT(*) FILTER (WHERE archived = 1) AS archived",
         );
         let args = inventory(&mut sql, kind, search);
         let row = SqlRuntime::fetch_optional(self.0.read_exec(), &sql, &args)
@@ -421,12 +425,13 @@ impl Repository for Store {
             none: row.i64("no_suggestion")? as i32,
             enabled: row.i64("enabled")? as i32,
             absent: row.i64("absent")? as i32,
+            archived: row.i64("archived")? as i32,
         })
     }
 
     async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>> {
         let mut sql = String::from(
-            "SELECT id, kind, name, username, restricted, videos, documents,
+            "SELECT id, kind, name, username, restricted, archived, videos, documents,
             inexact, level, content, score, present, enabled, library_id, last_message_at, seen_at",
         );
         if filter.include_reasons {
@@ -440,6 +445,10 @@ impl Repository for Store {
         if let Some(enabled) = filter.enabled {
             sql.push_str(" AND enabled = {}");
             args.push(I64(i64::from(enabled)));
+        }
+        if let Some(archived) = filter.archived {
+            sql.push_str(" AND archived = {}");
+            args.push(I64(i64::from(archived)));
         }
         sql.push_str(" ORDER BY sort_name, id LIMIT {} OFFSET {}");
         args.push(I64(i64::from(filter.limit.unwrap_or(50).clamp(1, 200))));
