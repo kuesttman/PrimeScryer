@@ -89,21 +89,29 @@ pub struct Counts {
 }
 
 pub trait Gateway: Send + Sync {
+    /// Drop all dialog handles and continuations when a session ends.
+    fn forget_dialogs(&self);
     fn open(
         &self,
+        revision: i64,
+        owner: Option<i64>,
         id: i32,
         hash: SecretText,
         session: Option<SecretText>,
     ) -> Remote<Box<dyn Client>>;
 }
 
-/// One owner, one cursor. Only peers returned by the current page can be read.
+/// Only peers obtained from the connected account can be read.
 #[async_trait]
 pub trait Client: Send + Sync {
     async fn login(&mut self, step: Step, cancel: &CancellationToken) -> Remote<Challenge>;
     fn session(&mut self) -> Remote<SecretText>;
     async fn close(&mut self) -> Remote<()>;
     async fn public_name(&mut self, cancel: &CancellationToken) -> Remote<Option<String>>;
+    /// Discovery starts a fresh inventory. History resumes any unfinished walk.
+    fn resume_history(&mut self);
+    fn has_peer(&self, id: i64) -> bool;
+    fn invalidate_peer(&mut self, id: i64);
     async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page>;
     async fn counts(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Counts>;
     async fn sample(&mut self, id: i64, cancel: &CancellationToken)
@@ -126,6 +134,7 @@ pub struct Connection {
 }
 
 pub struct Credentials {
+    pub owner: Option<i64>,
     pub revision: i64,
     pub api: SealedSecret,
     pub revocation_pending: bool,
@@ -274,6 +283,9 @@ pub trait Repository: Send + Sync + HistoryRepository {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HistoryRequest {
     Window { before: i32, above: i32 },
+    Videos { before: i32 },
+    Documents { before: i32 },
+    Album(Vec<i32>),
     Revisit(Vec<i32>),
 }
 
@@ -283,6 +295,8 @@ pub struct HistoryPage {
     pub oldest: i32,
     pub files: Vec<super::MessageFile>,
     pub deleted: Vec<i32>,
+    /// Photo message id, album id and caption. Never part of the file window.
+    pub photos: Vec<(i32, i64, String)>,
 }
 
 #[derive(Clone, Default, PartialEq)]
@@ -291,6 +305,8 @@ pub struct HistoryCursor {
     pub pending_high: i32,
     pub new_before: i32,
     pub old_before: i32,
+    pub document_before: i32,
+    pub videos_done: bool,
     pub exhausted: bool,
 }
 
@@ -368,6 +384,12 @@ pub trait HistoryRepository: Send + Sync {
         channel: Option<i64>,
         filter: FileFilter,
     ) -> AppResult<Vec<super::FileItem>>;
+    /// Overlapping document search hits are not edits. Only revisits update known files.
+    async fn known_messages(
+        &self,
+        target: &HistoryTarget,
+        ids: &[i32],
+    ) -> AppResult<std::collections::HashSet<i32>>;
     async fn revisit_files(
         &self,
         target: &HistoryTarget,

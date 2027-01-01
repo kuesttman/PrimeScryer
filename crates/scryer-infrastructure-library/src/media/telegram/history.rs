@@ -15,8 +15,7 @@ use std::collections::{HashMap, HashSet};
 
 const TRACKED: &str = " FROM ps_telegram_channels c
     LEFT JOIN ps_telegram_history h ON h.account_id = c.account_id AND h.channel_id = c.id";
-const CURSOR: &str =
-    "h.high_id, h.pending_high, h.new_before, h.old_before, h.exhausted, h.stop_reason";
+const CURSOR: &str = "h.high_id, h.pending_high, h.new_before, h.old_before, h.document_before, h.videos_done, h.exhausted, h.stop_reason";
 
 fn cursor(row: &SqlRow) -> AppResult<HistoryCursor> {
     let id = |column| {
@@ -27,6 +26,8 @@ fn cursor(row: &SqlRow) -> AppResult<HistoryCursor> {
         pending_high: id("pending_high")?,
         new_before: id("new_before")?,
         old_before: id("old_before")?,
+        document_before: id("document_before")?,
+        videos_done: id("videos_done")? != 0,
         exhausted: id("exhausted")? != 0,
     })
 }
@@ -205,6 +206,27 @@ impl HistoryRepository for Store {
         Ok(counts)
     }
 
+    async fn known_messages(&self, target: &HistoryTarget, ids: &[i32]) -> AppResult<HashSet<i32>> {
+        if ids.is_empty() {
+            return Ok(HashSet::new());
+        }
+        if ids.len() > 100 {
+            return Err(refused(INVALID_REQUEST));
+        }
+        let sql = format!(
+            "SELECT message_id FROM ps_telegram_files
+            WHERE account_id = {{}} AND channel_id = {{}} AND message_id IN ({})",
+            slots(ids.len())
+        );
+        let mut args = vec![I64(target.owner), I64(target.channel)];
+        args.extend(ids.iter().map(|&id| I64(id.into())));
+        SqlRuntime::fetch_all(self.0.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| Ok(row.i64("message_id")? as i32))
+            .collect()
+    }
+
     async fn revisit_files(
         &self,
         target: &HistoryTarget,
@@ -217,7 +239,7 @@ impl HistoryRepository for Store {
             &[
                 I64(target.owner),
                 I64(target.channel),
-                I64(target.cursor.old_before.into()),
+                I64(target.cursor.old_before.min(target.cursor.document_before).into()),
                 I64(before.map_or(i64::MAX, i64::from).min(i64::from(target.cursor.high) + 1)),
             ],
         )
@@ -354,14 +376,16 @@ impl HistoryRepository for Store {
                 refresh_albums(tx, owner, channel, albums, &mut term_ids).await?;
                 regroup(tx, owner, channel, keys, term_ids).await?;
                 tx.execute("INSERT INTO ps_telegram_history
-                    (account_id, channel_id, high_id, pending_high, new_before, old_before, exhausted, files_read, last_read_at)
-                    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})
+                    (account_id, channel_id, high_id, pending_high, new_before, old_before, document_before, videos_done, exhausted, files_read, last_read_at)
+                    VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
                     ON CONFLICT(account_id, channel_id) DO UPDATE SET high_id = excluded.high_id,
                     pending_high = excluded.pending_high, new_before = excluded.new_before, old_before = excluded.old_before,
+                    document_before = excluded.document_before, videos_done = excluded.videos_done,
                     exhausted = excluded.exhausted, files_read = ps_telegram_history.files_read + excluded.files_read,
                     last_read_at = excluded.last_read_at, stop_reason = NULL",
                     &[I64(owner), I64(channel), I64(cursor.high.into()), I64(cursor.pending_high.into()),
-                    I64(cursor.new_before.into()), I64(cursor.old_before.into()), I64(cursor.exhausted.into()),
+                    I64(cursor.new_before.into()), I64(cursor.old_before.into()), I64(cursor.document_before.into()),
+                    I64(cursor.videos_done.into()), I64(cursor.exhausted.into()),
                     I64(added), Timestamp(at)]).await?;
                 Ok(())
             })

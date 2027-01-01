@@ -9,6 +9,12 @@ use tokio_util::sync::CancellationToken;
 
 const PAGE_SIZE: i32 = 100;
 
+#[derive(Clone, Copy)]
+pub enum MediaFilter {
+    Video,
+    Document,
+}
+
 pub struct MediaMessage {
     pub id: i32,
     pub date: i32,
@@ -55,6 +61,24 @@ impl Telegram {
         project(messages, channel.peer.id, before, above, None)
     }
 
+    /// Backfill a single media index using its own exclusive cursor.
+    pub async fn search_history(
+        &mut self,
+        channel: &Channel,
+        filter: MediaFilter,
+        before: i32,
+        cancel: &CancellationToken,
+    ) -> Result<HistoryPage> {
+        use tl::enums::MessagesFilter::{InputMessagesFilterDocument, InputMessagesFilterVideo};
+        let filter = match filter {
+            MediaFilter::Video => InputMessagesFilterVideo,
+            MediaFilter::Document => InputMessagesFilterDocument,
+        };
+        let request = crate::read::media_search(channel, filter, before, PAGE_SIZE);
+        let messages = bounded(cancel, self.authorized()?.search(request)).await?;
+        project(messages, channel.peer.id, before, 0, None)
+    }
+
     /// Revisit known IDs. A missing search hit is never evidence of deletion.
     pub async fn revisit(
         &mut self,
@@ -62,6 +86,52 @@ impl Telegram {
         ids: &[i32],
         cancel: &CancellationToken,
     ) -> Result<HistoryPage> {
+        let messages = self.by_id(channel, ids, cancel).await?;
+        project(messages, channel.peer.id, 0, 0, Some(ids))
+    }
+    // Neighbours can belong to other albums or, in basic chats, other
+    // dialogs. They must never produce files or deletion evidence.
+    pub async fn album_captions(
+        &mut self,
+        channel: &Channel,
+        ids: &[i32],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<(i32, i64, String)>> {
+        let response = self.by_id(channel, ids, cancel).await?;
+        let messages = match response {
+            Messages::Messages(m) => m.messages,
+            Messages::Slice(m) => m.messages,
+            Messages::ChannelMessages(m) => m.messages,
+            Messages::NotModified(_) => return Err(Error::InvalidResponse),
+        };
+        if messages.len() > ids.len() {
+            return Err(Error::InvalidResponse);
+        }
+        let requested: std::collections::HashSet<_> = ids.iter().copied().collect();
+        Ok(messages
+            .into_iter()
+            .filter_map(|message| {
+                let Message::Message(m) = message else {
+                    return None;
+                };
+                if !requested.contains(&m.id)
+                    || PeerId::from(&m.peer_id) != channel.peer.id
+                    || m.message.trim().is_empty()
+                    || !matches!(m.media, Some(MessageMedia::Photo(_)))
+                {
+                    return None;
+                }
+                Some((m.id, m.grouped_id?, caption(&m.message)))
+            })
+            .collect())
+    }
+
+    async fn by_id(
+        &mut self,
+        channel: &Channel,
+        ids: &[i32],
+        cancel: &CancellationToken,
+    ) -> Result<Messages> {
         if ids.is_empty() || ids.len() > 100 || ids.iter().any(|id| *id <= 0) {
             return Err(Error::InvalidState);
         }
@@ -77,8 +147,7 @@ impl Telegram {
             PeerKind::Chat => HistoryRpc::Group(tl::functions::messages::GetMessages { id }),
             PeerKind::User => return Err(Error::InvalidState),
         };
-        let messages = bounded(cancel, self.authorized()?.history(request)).await?;
-        project(messages, channel.peer.id, 0, 0, Some(ids))
+        bounded(cancel, self.authorized()?.history(request)).await
     }
 }
 

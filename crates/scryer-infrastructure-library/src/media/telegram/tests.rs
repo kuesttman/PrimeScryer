@@ -38,6 +38,8 @@ impl TelegramClock for Clock {
 #[derive(Default)]
 struct Script {
     history: std::sync::Mutex<std::collections::VecDeque<(HistoryRequest, HistoryStep)>>,
+    page_waits: std::sync::Mutex<std::collections::VecDeque<(i64, u32)>>,
+    offsets: std::sync::Mutex<Vec<i64>>,
     three_dialogs: AtomicBool,
     history_reads: std::sync::Mutex<Vec<i64>>,
     history_entered: Notify,
@@ -72,22 +74,40 @@ enum Archive {
 
 enum HistoryStep {
     Page(HistoryPage),
-    Flood,
+    Flood(u32),
     AccessDenied,
     AwaitCancel,
 }
 
-struct Fake(Arc<Script>, i64, bool);
+#[derive(Default)]
+struct Snapshot {
+    peers: std::collections::HashSet<i64>,
+    next: i64,
+}
 
-struct Factory(Arc<Script>);
+type Cache = Arc<std::sync::Mutex<Snapshot>>;
+struct Fake(Arc<Script>, i64, bool, Cache);
+
+struct Factory(Arc<Script>, Cache);
 
 impl Gateway for Factory {
-    fn open(&self, _: i32, _: SecretText, session: Option<SecretText>) -> Remote<Box<dyn Client>> {
+    fn forget_dialogs(&self) {
+        *self.1.lock().unwrap() = Snapshot::default();
+    }
+
+    fn open(
+        &self,
+        _: i64,
+        _: Option<i64>,
+        _: i32,
+        _: SecretText,
+        session: Option<SecretText>,
+    ) -> Remote<Box<dyn Client>> {
         if let Some(value) = session {
             assert_eq!(value.expose(), "fixture-session");
             self.0.restored.store(true, Ordering::SeqCst);
         }
-        Ok(Box::new(Fake(self.0.clone(), 0, false)))
+        Ok(Box::new(Fake(self.0.clone(), 0, false, self.1.clone())))
     }
 }
 
@@ -137,7 +157,125 @@ impl Client for Fake {
         Ok(Some("fixture".into()))
     }
 
+    fn resume_history(&mut self) {
+        self.1 = self.3.lock().unwrap().next;
+    }
+
+    fn has_peer(&self, id: i64) -> bool {
+        self.3.lock().unwrap().peers.contains(&id)
+    }
+
+    fn invalidate_peer(&mut self, id: i64) {
+        self.3.lock().unwrap().peers.remove(&id);
+        self.1 = 0;
+    }
+
     async fn page(&mut self, cancel: &CancellationToken) -> Remote<Page> {
+        self.0.offsets.lock().unwrap().push(self.1);
+        if let Some((_, seconds)) = self
+            .0
+            .page_waits
+            .lock()
+            .unwrap()
+            .pop_front_if(|(offset, _)| *offset == self.1)
+        {
+            return Err(Failure::flood(seconds));
+        }
+        let page = self.next_page(cancel).await?;
+        let mut cache = self.3.lock().unwrap();
+        cache.peers.extend(page.channels.iter().map(|p| p.id));
+        cache.next = if page.more { self.1 } else { 0 };
+        Ok(page)
+    }
+
+    async fn history(
+        &mut self,
+        id: i64,
+        request: HistoryRequest,
+        cancel: &CancellationToken,
+    ) -> Remote<HistoryPage> {
+        if self.0.three_dialogs.load(Ordering::SeqCst) {
+            if self.2 {
+                return Err(Failure::flood(121));
+            }
+            self.2 = true;
+            self.0.history_reads.lock().unwrap().push(id);
+            // The first two channels are idle. On the last one the second
+            // request (backfill) hits the same limit as on previous passes.
+            let bound = if id == 4 { 7 } else { 0 };
+            return Ok(HistoryPage {
+                newest: bound,
+                oldest: bound,
+                ..Default::default()
+            });
+        }
+        let expected_id = if self.0.peer_after_failure.load(Ordering::SeqCst)
+            && matches!(&request, HistoryRequest::Window { above: 0, .. })
+        {
+            2
+        } else {
+            1
+        };
+        assert_eq!(id, expected_id);
+        let (expected, step) = self
+            .0
+            .history
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("unexpected read");
+        assert_eq!(request, expected);
+        match step {
+            HistoryStep::Page(page) => Ok(page),
+            HistoryStep::Flood(seconds) => Err(Failure::flood(seconds)),
+            HistoryStep::AccessDenied => Err(Failure::new(refusal::CHANNEL_INACCESSIBLE)),
+            HistoryStep::AwaitCancel => {
+                self.0.history_entered.notify_one();
+                cancel.cancelled().await;
+                self.0.history_cancelled.notify_one();
+                Err(Failure::new(refusal::CANCELLED))
+            }
+        }
+    }
+
+    async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {
+        if self.0.timeouts.load(Ordering::SeqCst) {
+            self.0.attempted.lock().unwrap().push(id);
+            if id != 3 || !self.0.recover_third.load(Ordering::SeqCst) {
+                return Err(Failure::new(refusal::TIMEOUT));
+            }
+        }
+        if let Some(code) = self.0.count_error.lock().unwrap().take() {
+            return Err(Failure::new(code));
+        }
+        Ok(Counts {
+            videos: if id == 3 {
+                0
+            } else if self.0.sample_error.lock().unwrap().is_some() {
+                99
+            } else {
+                20
+            },
+            documents: 0,
+            inexact: false,
+        })
+    }
+
+    async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<suggest::Sample>> {
+        if let Some(code) = self.0.sample_error.lock().unwrap().take() {
+            return Err(Failure::new(code));
+        }
+        assert_ne!(id, 3, "a known empty dialog must not be sampled");
+        Ok(vec![suggest::Sample {
+            name: "Example.2024.1080p.mkv".into(),
+            caption: String::new(),
+            video: true,
+        }])
+    }
+}
+
+impl Fake {
+    async fn next_page(&mut self, cancel: &CancellationToken) -> Remote<Page> {
         if self.0.panic_page.load(Ordering::SeqCst) {
             self.0.entered_page.notify_one();
             cancel.cancelled().await;
@@ -214,91 +352,6 @@ impl Client for Fake {
             more: self.1 < 3 && !self.0.shorter.load(Ordering::SeqCst),
             channels,
         })
-    }
-
-    async fn history(
-        &mut self,
-        id: i64,
-        request: HistoryRequest,
-        cancel: &CancellationToken,
-    ) -> Remote<HistoryPage> {
-        if self.0.three_dialogs.load(Ordering::SeqCst) {
-            if self.2 {
-                return Err(Failure::flood(60));
-            }
-            self.2 = true;
-            self.0.history_reads.lock().unwrap().push(id);
-            // The first two channels are idle. On the last one the second
-            // request (backfill) hits the same limit as on previous passes.
-            let bound = if id == 3 { 7 } else { 0 };
-            return Ok(HistoryPage {
-                newest: bound,
-                oldest: bound,
-                ..Default::default()
-            });
-        }
-        let expected_id = if self.0.peer_after_failure.load(Ordering::SeqCst)
-            && matches!(&request, HistoryRequest::Window { above: 0, .. })
-        {
-            2
-        } else {
-            1
-        };
-        assert_eq!(id, expected_id);
-        let (expected, step) = self
-            .0
-            .history
-            .lock()
-            .unwrap()
-            .pop_front()
-            .expect("unexpected read");
-        assert_eq!(request, expected);
-        match step {
-            HistoryStep::Page(page) => Ok(page),
-            HistoryStep::Flood => Err(Failure::flood(60)),
-            HistoryStep::AccessDenied => Err(Failure::new(refusal::CHANNEL_INACCESSIBLE)),
-            HistoryStep::AwaitCancel => {
-                self.0.history_entered.notify_one();
-                cancel.cancelled().await;
-                self.0.history_cancelled.notify_one();
-                Err(Failure::new(refusal::CANCELLED))
-            }
-        }
-    }
-
-    async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {
-        if self.0.timeouts.load(Ordering::SeqCst) {
-            self.0.attempted.lock().unwrap().push(id);
-            if id != 3 || !self.0.recover_third.load(Ordering::SeqCst) {
-                return Err(Failure::new(refusal::TIMEOUT));
-            }
-        }
-        if let Some(code) = self.0.count_error.lock().unwrap().take() {
-            return Err(Failure::new(code));
-        }
-        Ok(Counts {
-            videos: if id == 3 {
-                0
-            } else if self.0.sample_error.lock().unwrap().is_some() {
-                99
-            } else {
-                20
-            },
-            documents: 0,
-            inexact: false,
-        })
-    }
-
-    async fn sample(&mut self, id: i64, _: &CancellationToken) -> Remote<Vec<suggest::Sample>> {
-        if let Some(code) = self.0.sample_error.lock().unwrap().take() {
-            return Err(Failure::new(code));
-        }
-        assert_ne!(id, 3, "a known empty dialog must not be sampled");
-        Ok(vec![suggest::Sample {
-            name: "Example.2024.1080p.mkv".into(),
-            caption: String::new(),
-            video: true,
-        }])
     }
 }
 
@@ -399,7 +452,7 @@ async fn scenario(h: &Harness) {
         Arc::new(TelegramService::new(
             Arc::new(super::Store::new(h.datastore.clone())),
             cipher.clone(),
-            Arc::new(Factory(script.clone())),
+            Arc::new(Factory(script.clone(), Default::default())),
             clock.clone(),
         ))
     };
@@ -1007,6 +1060,7 @@ fn history_page(newest: i32, oldest: i32, files: Vec<MessageFile>) -> HistorySte
         oldest,
         files,
         deleted: vec![],
+        photos: vec![],
     })
 }
 
@@ -1110,7 +1164,7 @@ async fn comparison_changes(h: &Harness, app: &TelegramService, cursor: &mut Com
 }
 
 async fn history_scenario(h: &Harness) {
-    use HistoryRequest::{Revisit, Window};
+    use HistoryRequest::{Documents, Revisit, Videos, Window};
     let script = Arc::new(Script::default());
     script.shorter.store(true, Ordering::SeqCst);
     let clock = Arc::new(Clock(
@@ -1124,7 +1178,7 @@ async fn history_scenario(h: &Harness) {
         Arc::new(TelegramService::new(
             Arc::new(super::Store::new(h.datastore.clone())),
             cipher.clone(),
-            Arc::new(Factory(script.clone())),
+            Arc::new(Factory(script.clone(), Default::default())),
             clock.clone(),
         ))
     };
@@ -1154,19 +1208,14 @@ async fn history_scenario(h: &Harness) {
             history_page(12, 11, vec![second.clone(), movie.clone(), movie.clone()]),
         ),
         (
-            Window {
-                before: 11,
-                above: 0,
-            },
+            Videos { before: 11 },
             history_page(10, 10, vec![first.clone()]),
         ),
         (
-            Window {
-                before: 10,
-                above: 0,
-            },
-            HistoryStep::Flood,
+            HistoryRequest::Album((1..=19).filter(|&id| id != 10).collect()),
+            history_page(0, 0, vec![]),
         ),
+        (Videos { before: 10 }, HistoryStep::Flood(121)),
     ]);
     app.request_history(1).await.unwrap().await.unwrap();
     let progress = app.history_progress(1).await.unwrap();
@@ -1272,7 +1321,7 @@ async fn history_scenario(h: &Harness) {
     );
     clock
         .0
-        .send_modify(|at| *at += chrono::Duration::seconds(60));
+        .send_modify(|at| *at += chrono::Duration::seconds(121));
     script.history.lock().unwrap().extend([
         (
             Window {
@@ -1286,7 +1335,7 @@ async fn history_scenario(h: &Harness) {
                 before: 15,
                 above: 12,
             },
-            HistoryStep::Flood,
+            HistoryStep::Flood(121),
         ),
     ]);
     app.request_history(1).await.unwrap().await.unwrap();
@@ -1302,7 +1351,7 @@ async fn history_scenario(h: &Harness) {
     );
     clock
         .0
-        .send_modify(|at| *at += chrono::Duration::seconds(60));
+        .send_modify(|at| *at += chrono::Duration::seconds(121));
     let app = build();
     let edited = message(11, "Rivers.2025.1080p.mkv");
     script.history.lock().unwrap().extend([
@@ -1313,13 +1362,12 @@ async fn history_scenario(h: &Harness) {
             },
             history_page(14, 13, vec![]),
         ),
+        (Videos { before: 10 }, history_page(0, 0, vec![])),
         (
-            Window {
-                before: 10,
-                above: 0,
-            },
-            history_page(0, 0, vec![]),
+            Documents { before: 11 },
+            history_page(10, 10, vec![first.clone()]),
         ),
+        (Documents { before: 10 }, history_page(0, 0, vec![])),
         (
             Revisit(vec![12, 11, 10]),
             HistoryStep::Page(HistoryPage {
@@ -1447,6 +1495,13 @@ async fn history_scenario(h: &Harness) {
                 before: 0,
                 above: 18,
             },
+            HistoryStep::AccessDenied,
+        ),
+        (
+            Window {
+                before: 0,
+                above: 18,
+            },
             HistoryStep::AwaitCancel,
         ),
     ]);
@@ -1535,7 +1590,6 @@ async fn history_scenario(h: &Harness) {
     app.enable(2, true).await.unwrap();
     let app = build();
     script.history.lock().unwrap().extend([
-        blocked(),
         (
             Window {
                 before: 0,
@@ -1543,14 +1597,15 @@ async fn history_scenario(h: &Harness) {
             },
             HistoryStep::AwaitCancel,
         ),
+        blocked(),
     ]);
     let shutdown = CancellationToken::new();
     let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
     script.history_entered.notified().await;
     let stats = app.channel_stats(&[1, 2], true, false).await.unwrap();
-    assert!(stats[&1].progress.reading);
-    assert!(!stats[&2].progress.reading);
-    app.enable(1, false).await.unwrap();
+    assert!(!stats[&1].progress.reading);
+    assert!(stats[&2].progress.reading);
+    app.enable(2, false).await.unwrap();
     script.history_cancelled.notified().await;
     script.history_entered.notified().await;
     shutdown.cancel();
@@ -1558,7 +1613,7 @@ async fn history_scenario(h: &Harness) {
     running.await.unwrap();
     let app = build();
     let mut progress = app.observe();
-    app.enable(2, false).await.unwrap();
+    app.enable(1, false).await.unwrap();
     script.peer_after_failure.store(false, Ordering::SeqCst);
     assert!(script.history.lock().unwrap().is_empty());
     let stopped = app.history_progress(1).await.unwrap();
@@ -1592,8 +1647,8 @@ async fn history_scenario(h: &Harness) {
     let shutdown = CancellationToken::new();
     let mut timers = clock.1.subscribe();
     let running = tokio::spawn(app.clone().run_history(shutdown.clone()));
-    for expected in [&[4][..], &[4, 2], &[4, 2, 3]] {
-        let deadline = clock.now() + chrono::Duration::seconds(60);
+    for expected in [&[2][..], &[2, 3], &[2, 3, 4]] {
+        let deadline = clock.now() + chrono::Duration::seconds(121);
         timers.wait_for(|at| *at == Some(deadline)).await.unwrap();
         assert_eq!(script.history_reads.lock().unwrap().as_slice(), expected);
         if expected.len() < 3 {
@@ -1959,6 +2014,283 @@ async fn telegram_history_postgres() {
             .expect("isolated database");
         history_scenario(&h).await;
         h.finish().await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn telegram_archived_history_resumes_and_reuses_peer() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::sqlite_with_catalog().await;
+        let script = Arc::new(Script::default());
+        script.shorter.store(true, Ordering::SeqCst);
+        let clock = Arc::new(Clock(
+            watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+            watch::channel(None).0,
+        ));
+        let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        )))));
+        use HistoryRequest::{Album, Documents, Revisit, Videos, Window};
+        let build = |cache| {
+            Arc::new(TelegramService::new(
+                Arc::new(super::Store::new(h.datastore.clone())),
+                cipher.clone(),
+                Arc::new(Factory(script.clone(), cache)),
+                clock.clone(),
+            ))
+        };
+        let app = build(Default::default());
+        app.configure(123, SecretText::new("a".repeat(32)))
+            .await
+            .unwrap();
+        login_and_wait(&app, &script).await;
+        app.enable(1, true).await.unwrap();
+        *script.archive.lock().unwrap() = Some(Archive::Complete);
+        script.offsets.lock().unwrap().clear();
+        script.page_waits.lock().unwrap().push_back((1, 120));
+        let app = build(Default::default());
+        let window = Window {
+            before: 0,
+            above: 50,
+        };
+        let neighbours = Album((11..=29).filter(|&id| id != 20).collect());
+        let video = message(20, "E04.mp4");
+        let mut doc = message(8, "Nebula.2024.mkv");
+        doc.grouped_id = None;
+        script.history.lock().unwrap().extend([
+            (
+                Window {
+                    before: 0,
+                    above: 0,
+                },
+                history_page(50, 45, vec![]),
+            ),
+            (
+                Videos { before: 45 },
+                history_page(20, 20, vec![video.clone()]),
+            ),
+            (neighbours.clone(), HistoryStep::Flood(20)),
+            (
+                neighbours,
+                HistoryStep::Page(HistoryPage {
+                    photos: vec![
+                        (11, 77, "Other".into()),
+                        (29, 42, "Nebula, Temporada 3".into()),
+                    ],
+                    ..Default::default()
+                }),
+            ),
+            (Videos { before: 20 }, history_page(0, 0, vec![])),
+            (
+                Documents { before: 45 },
+                history_page(20, 8, vec![video, doc]),
+            ),
+            (Documents { before: 8 }, history_page(0, 0, vec![])),
+            (window.clone(), history_page(0, 0, vec![])),
+            (Revisit(vec![20, 8]), history_page(0, 0, vec![])),
+        ]);
+        let mut timers = clock.1.subscribe();
+        let read = app.request_history(1).await.unwrap();
+        for seconds in [120, 20] {
+            let deadline = clock.now() + chrono::Duration::seconds(seconds);
+            timers.wait_for(|at| *at == Some(deadline)).await.unwrap();
+            assert_eq!(
+                app.discovery_progress(true).await.unwrap().wait_until,
+                Some(deadline)
+            );
+            assert!(app.history_progress(1).await.unwrap().reading);
+            clock
+                .0
+                .send_replace(deadline - chrono::Duration::seconds(1));
+            assert_eq!(
+                app.discovery_progress(true).await.unwrap().wait_until,
+                Some(deadline)
+            );
+            clock.0.send_replace(deadline);
+        }
+        read.await.unwrap();
+        let progress = app.history_progress(1).await.unwrap();
+        assert_eq!(
+            (
+                progress.files_read,
+                progress.cursor.high,
+                progress.cursor.old_before,
+                progress.cursor.document_before
+            ),
+            (2, 50, 20, 8)
+        );
+        assert!(progress.cursor.videos_done && progress.cursor.exhausted);
+        assert_eq!(
+            app.files(1, FileFilter::default()).await.unwrap()[0]
+                .media
+                .photo_caption
+                .as_deref(),
+            Some("Nebula, Temporada 3")
+        );
+        assert_eq!(*script.offsets.lock().unwrap(), [0, 1, 1]);
+        let before = changes(&h).await;
+        app.request_history(1).await.unwrap().await.unwrap();
+        assert_eq!(changes(&h).await, before);
+        assert_eq!(*script.offsets.lock().unwrap(), [0, 1, 1]);
+        assert!(script.history.lock().unwrap().is_empty());
+
+        // A different process has to walk again. A long wait must preserve
+        // the archive offset, and cancellation must leave its deadline intact.
+        let cache = Cache::default();
+        let app = build(cache.clone());
+        script.offsets.lock().unwrap().clear();
+        script.page_waits.lock().unwrap().push_back((1, 121));
+        app.request_history(1).await.unwrap().await.unwrap();
+        assert_eq!(
+            app.history_progress(1)
+                .await
+                .unwrap()
+                .stop_reason
+                .as_deref(),
+            Some(refusal::FLOOD_WAIT)
+        );
+        assert_eq!(
+            app.request_history(1)
+                .await
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::FLOOD_WAIT)
+        );
+        clock
+            .0
+            .send_modify(|now| *now += chrono::Duration::seconds(121));
+        script
+            .history
+            .lock()
+            .unwrap()
+            .push_back((window, HistoryStep::Flood(15)));
+        let end = clock.now() + chrono::Duration::seconds(15);
+        let read = app.request_history(1).await.unwrap();
+        timers.wait_for(|at| *at == Some(end)).await.unwrap();
+        assert_eq!(*script.offsets.lock().unwrap(), [0, 1, 1]);
+        assert!(cache.lock().unwrap().peers.contains(&1));
+        app.enable(1, false).await.unwrap();
+        read.await.unwrap();
+        assert_eq!(
+            app.discovery_progress(true).await.unwrap().wait_until,
+            Some(end)
+        );
+        assert!(!app.history_progress(1).await.unwrap().reading);
+        clock.0.send_replace(end);
+        app.logout(false).await.unwrap();
+        assert!(cache.lock().unwrap().peers.is_empty());
+        *script.archive.lock().unwrap() = None;
+        script.other_account.store(true, Ordering::SeqCst);
+        login_and_wait(&app, &script).await;
+        assert_eq!(cache.lock().unwrap().peers.len(), 1);
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn telegram_history_automatic_yields_and_manual_drains_both_indexes() {
+    use HistoryRequest::{Documents, Videos, Window};
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::sqlite_with_catalog().await;
+        let script = Arc::new(Script::default());
+        script.shorter.store(true, Ordering::SeqCst);
+        let clock = Arc::new(Clock(
+            watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
+            watch::channel(None).0,
+        ));
+        let cipher = Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        )))));
+        let build = || {
+            Arc::new(TelegramService::new(
+                Arc::new(super::Store::new(h.datastore.clone())),
+                cipher.clone(),
+                Arc::new(Factory(script.clone(), Default::default())),
+                clock.clone(),
+            ))
+        };
+        let app = build();
+        app.configure(123, SecretText::new("a".repeat(32)))
+            .await
+            .unwrap();
+        login_and_wait(&app, &script).await;
+        app.enable(1, true).await.unwrap();
+        let pages = |before| {
+            (
+                Videos { before },
+                history_page(before - 1, before - 1, vec![]),
+            )
+        };
+        let head = Window {
+            before: 0,
+            above: 0,
+        };
+        script
+            .history
+            .lock()
+            .unwrap()
+            .push_back((head, history_page(60, 60, vec![])));
+        script
+            .history
+            .lock()
+            .unwrap()
+            .extend((42..=60).rev().map(pages));
+        let app = build();
+        let shutdown = CancellationToken::new();
+        let mut timers = clock.1.subscribe();
+        let worker = tokio::spawn(app.clone().run_history(shutdown.clone()));
+        timers
+            .wait_for(|at| *at == Some(clock.now() + chrono::Duration::minutes(5)))
+            .await
+            .unwrap();
+        shutdown.cancel();
+        worker.await.unwrap();
+        let cursor = app.history_progress(1).await.unwrap().cursor;
+        assert_eq!((cursor.old_before, cursor.document_before), (41, 60));
+        assert!(!cursor.videos_done && !cursor.exhausted);
+
+        let app = build();
+        script.history.lock().unwrap().push_back((
+            Window {
+                before: 0,
+                above: 60,
+            },
+            history_page(0, 0, vec![]),
+        ));
+        script
+            .history
+            .lock()
+            .unwrap()
+            .extend((2..=41).rev().map(pages));
+        script.history.lock().unwrap().extend([
+            (Videos { before: 1 }, history_page(0, 0, vec![])),
+            (Documents { before: 60 }, history_page(25, 25, vec![])),
+            (Documents { before: 25 }, HistoryStep::Flood(121)),
+        ]);
+        app.request_history(1).await.unwrap().await.unwrap();
+        let cursor = app.history_progress(1).await.unwrap().cursor;
+        assert_eq!((cursor.old_before, cursor.document_before), (1, 25));
+        assert!(cursor.videos_done && !cursor.exhausted);
+        clock
+            .0
+            .send_modify(|at| *at += chrono::Duration::seconds(121));
+        let app = build();
+        script.history.lock().unwrap().extend([
+            (
+                Window {
+                    before: 0,
+                    above: 60,
+                },
+                history_page(0, 0, vec![]),
+            ),
+            (Documents { before: 25 }, history_page(0, 0, vec![])),
+        ]);
+        app.request_history(1).await.unwrap().await.unwrap();
+        assert!(app.history_progress(1).await.unwrap().cursor.exhausted);
+        assert!(script.history.lock().unwrap().is_empty());
     })
     .await
     .unwrap();
