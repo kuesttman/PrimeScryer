@@ -90,6 +90,11 @@ pub(crate) enum ReleaseEvidence {
         /// quality profiles existed reads back as main.
         #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
         profile_slot: scryer_domain::ProfileSlot,
+        /// An operator imports this download although a preference rule
+        /// refused it. Set only for that one attempt, and stored only so an
+        /// interrupted one can be finished; a later attempt starts without it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        preferences_waived: bool,
     },
     DownloaderObservation {
         #[serde(default)]
@@ -98,6 +103,9 @@ pub(crate) enum ReleaseEvidence {
         /// download Scryer did not grab; main otherwise.
         #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
         profile_slot: scryer_domain::ProfileSlot,
+        /// As on `ScryerSubmission`.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        preferences_waived: bool,
     },
 }
 
@@ -159,6 +167,7 @@ impl ReleaseEvidence {
             purpose: submission.purpose,
             scope: submission.scope.clone(),
             profile_slot: submission.profile_slot.clone(),
+            preferences_waived: false,
         }
     }
 
@@ -166,6 +175,7 @@ impl ReleaseEvidence {
         Self::DownloaderObservation {
             release_name: completed_observed_release_name(completed),
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         }
     }
 
@@ -187,6 +197,31 @@ impl ReleaseEvidence {
             | Self::DownloaderObservation { profile_slot, .. } => *profile_slot = slot.clone(),
         }
         evidence
+    }
+
+    /// Whether an operator confirmed this import over a preference refusal.
+    fn preferences_waived(&self) -> bool {
+        match self {
+            Self::ScryerSubmission {
+                preferences_waived, ..
+            }
+            | Self::DownloaderObservation {
+                preferences_waived, ..
+            } => *preferences_waived,
+        }
+    }
+
+    /// The same evidence with the operator's confirmation set or cleared.
+    fn with_preferences_waived(mut self, waived: bool) -> Self {
+        match &mut self {
+            Self::ScryerSubmission {
+                preferences_waived, ..
+            }
+            | Self::DownloaderObservation {
+                preferences_waived, ..
+            } => *preferences_waived = waived,
+        }
+        self
     }
 
     pub(crate) fn title_id(&self) -> Option<&str> {
@@ -250,8 +285,12 @@ impl ReleaseEvidence {
     }
 
     /// Who put this download in the client: an automatic Scryer grab, an
-    /// operator's Scryer grab, or nobody Scryer knows of.
+    /// operator's Scryer grab, or nobody Scryer knows of. An import an
+    /// operator confirmed over a refusal is theirs, whoever started it.
     pub(crate) fn import_origin(&self) -> crate::import_decide::ImportOrigin {
+        if self.preferences_waived() {
+            return crate::import_decide::ImportOrigin::OperatorConfirmed;
+        }
         match self {
             Self::ScryerSubmission { purpose, scope, .. } => {
                 crate::import_decide::ImportOrigin::from_submission(*purpose, scope)

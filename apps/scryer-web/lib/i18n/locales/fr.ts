@@ -1211,6 +1211,18 @@ const fr: LocaleDictionary = {
     "Cette nouvelle tentative d'importation est déjà en cours ou attend un rapprochement.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "L'enregistrement d'importation à réessayer est introuvable.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Aucune préférence ne bloque cette importation, il n'y a donc rien à importer quand même. Actualisez la file d'attente.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Le fichier n'a pas d'audio dans une langue requise.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "La qualité du fichier n'est pas celle annoncée par sa release.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Le profil de qualité du titre refuse ce fichier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Vos règles de téléchargement refusent ce fichier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Une règle de téléchargement n'a pas pu être évaluée pour ce fichier.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Les nouvelles tentatives automatiques d'importation se sont arrêtées : les tentatives répétées n'ont pas progressé. Relancez l'importation une fois la cause corrigée.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -5775,6 +5787,33 @@ const fr: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Cette recherche n'est plus en cours.",
   "jobs.cancelSearchFailed": "Impossible d'annuler la recherche.",
   "jobs.action.runArtworkNow": "Exécuter maintenant (ignorer la planification)",
+  "operations.serversTab": "Serveurs et limites",
+  "operations.servers": "Serveurs",
+  "operations.noServers": "Aucun serveur ne s’est encore manifesté.",
+  "operations.disk": "Disque",
+  "operations.lowDisk": "Disque presque plein",
+  "operations.idle": "Aucune tâche active",
+  "operations.bandwidth": "Bande passante utilisée",
+  "operations.driveToday": "Drive aujourd’hui",
+  "operations.quota": "Quota quotidien de Drive",
+  "operations.quotaReached": "Quota atteint",
+  "operations.waitingSchedule": "En attente de la fin de la pause planifiée.",
+  "operations.waitingQuota": "En attente : quota Drive du jour atteint.",
+  "operations.pauseUploads": "Suspendre les envois jusqu’à minuit",
+  "operations.warnOnly": "Avertir uniquement",
+  "operations.bandwidthCap": "Limite de bande passante",
+  "operations.pauses": "Plages de pause",
+  "operations.localTime":
+    "Heure locale de l’instance. Les pauses qui dépassent minuit commencent les jours sélectionnés.",
+  "operations.noPauses": "Aucune pause programmée.",
+  "operations.invalidPauseName":
+    "Saisissez un nom de pause de 80 caractères maximum.",
+  "operations.quotaAction": "Lorsque le quota est atteint",
+  "operations.invalidQuota": "Saisissez un nombre entier positif de Go.",
+  "operations.invalidBandwidth":
+    "Utilisez des entiers positifs en Mbps pour 64 serveurs au maximum.",
+  "operations.invalidWindow":
+    "Sélectionnez au moins un jour et deux heures différentes.",
   "operations.title": "Opérations",
   "operations.now": "En cours",
   "operations.results": "Résultats et erreurs",
@@ -8528,6 +8567,10 @@ const fr: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} sélectionné(s)",
   "activity.importEmpty": "Aucun élément d'importation.",
   "activity.activityEmpty": "Aucun téléchargement actif.",
+  "activity.clientUnresponsive":
+    "{{client}} ne répond pas. Ses téléchargements ci-dessous peuvent être obsolètes.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} ne répond pas. Ses téléchargements sont affichés dans leur état du {{time}}.",
   "activity.queueStale":
     "Les données de la file d'attente sont obsolètes ; affichage de la dernière actualisation réussie.",
   "queue.title": "Titre",
@@ -8577,6 +8620,15 @@ const fr: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Impossible d’écrire dans la destination de la bibliothèque.",
   "queue.offer.sourceRetained": "Importé. Téléchargement conservé.",
+  "queue.importAnyway": "Importer quand même",
+  "queue.importAnywayConfirmTitle": "Importer ce téléchargement quand même ?",
+  "queue.importAnywayConfirmDescription":
+    "Vos préférences sont mises de côté uniquement pour cette importation ; toutes les autres vérifications restent en vigueur. Si la bibliothèque contient déjà cet élément, son fichier n'est pas remplacé ; utilisez pour cela l'importation manuelle.",
+  "queue.importAnywayRan":
+    "L'importation a été exécutée. La file d'attente affiche le résultat.",
+  "queue.importAnywayFailed":
+    "Impossible d'importer ce téléchargement malgré le refus.",
+  "queue.clientOutdated": "Obsolète : le client ne répond pas",
   "queue.retryImportNow": "Réessayer l’importation maintenant",
   "queue.retryImportNowSuccess": "L’importation va démarrer sous peu.",
   "queue.retryImportNowFailed": "Échec de la nouvelle tentative d’importation.",
@@ -9826,6 +9878,29 @@ const fr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossible d'actualiser les scores. Vérifiez votre sélection et vos permissions.",
   "mediaFile.primary": "Principal",
+  "settings.automaticPrimary": "Choisir automatiquement le fichier principal",
+  "settings.automaticPrimaryHelp":
+    "Dans toutes les bibliothèques, choisir le fichier le mieux noté à chaque modification des fichiers ou en fin d’analyse. Les choix manuels sont conservés.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Réévaluer les fichiers principaux",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Choisir les meilleurs fichiers dans toute cette bibliothèque. Les choix manuels et les fichiers sur disque sont conservés.",
+  "settings.primaryChanges": "Changements proposés sur cette page · {{count}}",
+  "settings.primaryMore":
+    "Il reste des éléments à vérifier sur la page suivante.",
+  "jobs.primaryChanged": "Changements appliqués · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Le fichier principal a changé pendant la mise à jour. Réessayez.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "La sélection du fichier principal est indisponible.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Impossible d’annuler car le fichier principal a changé.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Impossible d’annuler car le fichier précédent n’est plus disponible.",
+  "history.automaticPrimary": "Fichier principal modifié automatiquement",
+  "history.undoAutomaticPrimary":
+    "Sélectionner manuellement cet ancien fichier ? Il remplacera la sélection actuelle.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Le choix automatique du fichier principal est désactivé.",
   "mediaFile.manualPrimary": "Principal (manuel)",
   "mediaFile.clearManualPrimary": "Revenir au choix automatique",
   "mediaFile.additional": "Supplémentaire",
@@ -17861,6 +17936,10 @@ const fr: LocaleDictionary = {
     "La surveillance de cette discussion est désactivée.",
   "telegram.refusal.channelInaccessible":
     "Telegram a refusé l’accès à cette discussion.",
+  "telegram.refusal.historyWithheld":
+    "Telegram compte des fichiers dans cette discussion, mais n’en a renvoyé aucun. Scryer continuera d’essayer.",
+  "telegram.refusal.historyInProgress":
+    "Cette discussion fait déjà partie de la lecture en cours.",
   "telegram.refusal.channelLimit":
     "Limite de 10 000 chaînes et groupes atteinte.",
   "telegram.refusal.invalidRequest":

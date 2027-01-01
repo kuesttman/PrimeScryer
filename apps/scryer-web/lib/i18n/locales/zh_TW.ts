@@ -2437,6 +2437,31 @@ const zh_TW: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "此搜尋已不在執行。",
   "jobs.cancelSearchFailed": "無法取消搜尋。",
   "jobs.action.runArtworkNow": "立即執行 (覆寫排程)",
+  "operations.serversTab": "伺服器與限制",
+  "operations.servers": "伺服器",
+  "operations.noServers": "尚未收到任何伺服器的回報。",
+  "operations.disk": "磁碟",
+  "operations.lowDisk": "磁碟空間即將用盡",
+  "operations.idle": "沒有執行中的工作",
+  "operations.bandwidth": "已用頻寬",
+  "operations.driveToday": "今日雲端硬碟用量",
+  "operations.quota": "雲端硬碟每日配額",
+  "operations.quotaReached": "已達配額",
+  "operations.waitingSchedule": "正在等待排定的暫停時段結束。",
+  "operations.waitingQuota": "等待中：已達 Drive 每日配額。",
+  "operations.pauseUploads": "暫停上傳至午夜",
+  "operations.warnOnly": "僅警告",
+  "operations.bandwidthCap": "頻寬上限",
+  "operations.pauses": "暫停時段",
+  "operations.localTime":
+    "以執行個體的當地時間為準。跨午夜的暫停時段從所選日期開始。",
+  "operations.noPauses": "尚未排定暫停時段。",
+  "operations.invalidPauseName": "請輸入不超過 80 個字元的暫停名稱。",
+  "operations.quotaAction": "達到配額時",
+  "operations.invalidQuota": "請輸入正整數，單位為 GB。",
+  "operations.invalidBandwidth":
+    "請為最多 64 台伺服器輸入正整數，單位為 Mbps。",
+  "operations.invalidWindow": "請至少選擇一天，並設定兩個不同的時間。",
   "operations.title": "操作",
   "operations.now": "目前",
   "operations.results": "結果與錯誤",
@@ -4889,6 +4914,10 @@ const zh_TW: LocaleDictionary = {
   "activity.selectedImportCount": "已選取 {{count}} 個",
   "activity.importEmpty": "沒有匯入項目。",
   "activity.activityEmpty": "沒有進行中的下載。",
+  "activity.clientUnresponsive":
+    "{{client}} 沒有回應。下方該用戶端的下載資料可能已過期。",
+  "activity.clientUnresponsiveSince":
+    "{{client}} 沒有回應。該用戶端的下載顯示的是 {{time}} 的狀態。",
   "activity.queueStale": "佇列資料已過期；顯示上次成功重新整理的結果。",
   "queue.title": "標題",
   "queue.client": "使用者端",
@@ -4931,6 +4960,13 @@ const zh_TW: LocaleDictionary = {
     "媒體庫已有此目標的檔案，兩個檔案皆已保留。",
   "queue.offer.destinationUnwritable": "無法寫入媒體庫的目的地。",
   "queue.offer.sourceRetained": "已匯入，下載檔案已保留。",
+  "queue.importAnyway": "仍然匯入",
+  "queue.importAnywayConfirmTitle": "仍然匯入此下載？",
+  "queue.importAnywayConfirmDescription":
+    "僅在這次匯入中忽略您的偏好設定；其他所有檢查仍然有效。如果媒體庫中已有此項目，其檔案不會被取代；如需取代，請使用手動匯入。",
+  "queue.importAnywayRan": "匯入已執行。佇列中會顯示結果。",
+  "queue.importAnywayFailed": "無法匯入此下載。",
+  "queue.clientOutdated": "已過期：用戶端沒有回應",
   "queue.retryImportNow": "立即重試匯入",
   "queue.retryImportNowSuccess": "匯入即將開始。",
   "queue.retryImportNowFailed": "無法重試匯入。",
@@ -6068,6 +6104,25 @@ const zh_TW: LocaleDictionary = {
   "scoring.refreshSelected": "重新整理分數",
   "scoring.refreshFailed": "無法重新整理分數。請檢查您的選取項目與權限。",
   "mediaFile.primary": "主要",
+  "settings.automaticPrimary": "自動選擇主要檔案",
+  "settings.automaticPrimaryHelp":
+    "在所有媒體庫中，檔案變更或分析完成時，選擇評分最高的檔案。保留手動選擇。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "重新評估主要檔案",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "為整個媒體庫選擇最佳檔案。保留手動選擇和磁碟上的檔案。",
+  "settings.primaryChanges": "本頁建議變更數量 · {{count}}",
+  "settings.primaryMore": "下一頁還有待檢查的項目。",
+  "jobs.primaryChanged": "已套用的變更數量 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新期間主要檔案已變更。請再試一次。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE": "目前無法選擇主要檔案。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE": "主要檔案已變更，無法復原。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "先前的檔案已無法使用，無法復原。",
+  "history.automaticPrimary": "已自動變更主要檔案",
+  "history.undoAutomaticPrimary":
+    "要手動選擇先前的這個檔案嗎？這會取代目前的選擇。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED": "已停用主要檔案自動選擇功能。",
   "mediaFile.manualPrimary": "主要（手動）",
   "mediaFile.clearManualPrimary": "恢復自動選取",
   "mediaFile.additional": "附加",
@@ -11295,6 +11350,15 @@ const zh_TW: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此匯入重試已在執行中或正在等待核對。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重試匯入紀錄。",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "沒有偏好設定阻止此匯入，因此沒有可破例匯入的內容。請重新整理佇列。",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE": "檔案中沒有必要語言的音訊。",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "檔案的品質與其釋出資源所標示的不符。",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "此作品的品質設定檔拒絕該檔案。",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED": "您的下載規則拒絕該檔案。",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR": "無法對該檔案評估某條下載規則。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自動匯入重試：多次嘗試都沒有進展。修正原因後請重試匯入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -15781,6 +15845,9 @@ const zh_TW: LocaleDictionary = {
   "telegram.refusal.channelAbsent": "此帳號已退出該聊天室。",
   "telegram.refusal.channelDisabled": "此聊天室的監控已停用。",
   "telegram.refusal.channelInaccessible": "Telegram 拒絕存取此聊天室。",
+  "telegram.refusal.historyWithheld":
+    "Telegram 顯示此聊天室中有檔案，但未傳回任何檔案。Scryer 會繼續嘗試。",
+  "telegram.refusal.historyInProgress": "此聊天室已包含在進行中的讀取作業中。",
   "telegram.refusal.channelLimit": "頻道與群組總數已達 10,000 個的上限。",
   "telegram.refusal.invalidRequest": "請檢查頻道、媒體庫和篩選條件。",
   "telegram.refusal.notConfigured": "請先儲存 API 憑證。",

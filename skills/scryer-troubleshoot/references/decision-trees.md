@@ -37,7 +37,9 @@ not run them.
      nothing**.
 5. `DownloadClientStatus.graphql`: `status` not healthy, `lastError` set,
    `disabledUntil` in the future or `escalationLevel` above 0 = Scryer backed
-   off that client. Verify client reachable from the Scryer host or
+   off that client. `unresponsiveClients` in `DownloadQueuePage.graphql` lists
+   the clients that did not answer the last poll; their rows are kept from
+   `lastAnsweredAt`. Verify client reachable from the Scryer host or
    container; connection test is in `scryer-configure-acquisition`.
 6. `LatestJobRuns.graphql`: `RSS_SYNC`, `ACQUISITION_SEARCH` and
    `PENDING_RELEASE_PROCESSING` should have recent `COMPLETED` runs. `FAILED`
@@ -62,6 +64,12 @@ not run them.
      episode yet.
    - `POLICY_MISMATCH` or skip `POST_DOWNLOAD_RULE_BLOCKED`: a rule or the
      profile refused the file. Rules: `scryer-write-rules`.
+   - `importRefusalCode` set (`IMPORT_PREFERENCE_*`): a preference refused the
+     file, not a fault in it. Operator chooses **Import anyway** on the queue
+     item in the web UI to import that download once, or changes the rule,
+     language or profile. When the library already holds that item, its file is
+     kept and the import is held again: replacing it takes a manual import. An interactive grab skips rules, language and profile
+     by itself while the library holds nothing in its place.
    - `passwordFailureCode` set: archive needs a password.
    - `ARCHIVE_EXTRACTION_PLUGIN_REQUIRED`: no extraction plugin installed.
    - `ARCHIVE_EXTRACTION_WAITING`: an extraction failed and its next attempt

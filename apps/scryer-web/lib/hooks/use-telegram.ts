@@ -187,7 +187,7 @@ export function useTelegram(
     readError,
     actionError,
     inventoryVersion,
-    retry: () => setRefresh((v) => v + 1),
+    retry: useCallback(() => setRefresh((v) => v + 1), []),
   };
 }
 
@@ -261,6 +261,7 @@ export function useInventory(
   filters: Filters,
   cursor: Cursor | null,
   pageNumber: number,
+  refreshStatus?: () => void,
 ) {
   const { kind, search } = filters;
   const { running, processed } = discovery;
@@ -308,6 +309,17 @@ export function useInventory(
     true,
   );
   const refreshPage = page.retry;
+  // A history read can hit a Telegram pause at any time, and only the status
+  // carries its deadline. Discovery polling does not run during these reads.
+  useEffect(() => {
+    if (
+      page.data?.page.rows.some(
+        ({ history }) =>
+          history?.reading || history?.stopReason === "TELEGRAM_FLOOD_WAIT",
+      )
+    )
+      refreshStatus?.();
+  }, [page.data, refreshStatus]);
   useEffect(() => {
     if (
       !visible ||

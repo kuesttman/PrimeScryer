@@ -1,7 +1,7 @@
 use super::acquisition::{extract_tag_bool, extract_tag_string};
 use super::runtime::monitor_type_value_from_normalized;
 use super::*;
-use scryer_application::{RenameAudio, RenameSituation, RenameWriteAction};
+use scryer_application::{JobRunStatus, RenameAudio, RenameSituation, RenameWriteAction};
 use std::collections::BTreeMap;
 
 fn import_facet_from_payload(payload: &Value) -> Option<MediaFacetValue> {
@@ -710,7 +710,7 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
 pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let custom_job_id = run.custom_job_id().map(|id| id.to_string().into());
     let external_work = run.external_work().map(|details| {
-        use scryer_application::external_work::ItemResult;
+        use scryer_application::external_work::{ItemResult, PauseReason};
         ExternalWorkPayload {
             active: !run.status.is_terminal(),
             kind: details.kind,
@@ -718,6 +718,15 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
             message: details.message,
             timeout_minutes: details.timeout_minutes,
             last_report_at: details.last_report_at,
+            // The status already tells a manual pause apart.
+            pause_reason: details
+                .pause_reason
+                .filter(|_| run.status == JobRunStatus::Running)
+                .and_then(|reason| match reason {
+                    PauseReason::Operator => None,
+                    PauseReason::Schedule => Some(ExternalWorkPauseReason::Schedule),
+                    PauseReason::DriveQuota => Some(ExternalWorkPauseReason::DriveQuota),
+                }),
             items: details
                 .items
                 .into_iter()

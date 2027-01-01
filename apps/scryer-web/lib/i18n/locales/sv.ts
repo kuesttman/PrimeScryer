@@ -1734,6 +1734,18 @@ const sv: LocaleDictionary = {
     "Det här nya importförsöket körs redan eller väntar på avstämning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten för det nya försöket hittades inte.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ingen preferens håller tillbaka den här importen, så det finns inget att importera ändå. Uppdatera kön.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Filen saknar ljud på ett obligatoriskt språk.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Filens kvalitet är inte den som releasen angav.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Titelns kvalitetsprofil avvisar den här filen.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Dina nedladdningsregler avvisar den här filen.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "En nedladdningsregel kunde inte utvärderas för den här filen.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiska nya importförsök har stoppats: upprepade försök gav inga framsteg. Försök importera igen när orsaken är åtgärdad.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -5966,6 +5978,32 @@ const sv: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Den här sökningen körs inte längre.",
   "jobs.cancelSearchFailed": "Det gick inte att avbryta sökningen.",
   "jobs.action.runArtworkNow": "Kör nu (åsidosätt schemat)",
+  "operations.serversTab": "Servrar och gränser",
+  "operations.servers": "Servrar",
+  "operations.noServers": "Ingen server har rapporterat ännu.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disken är nästan full",
+  "operations.idle": "Inga aktiva jobb",
+  "operations.bandwidth": "Använd bandbredd",
+  "operations.driveToday": "Drive i dag",
+  "operations.quota": "Daglig kvot för Drive",
+  "operations.quotaReached": "Kvoten är nådd",
+  "operations.waitingSchedule":
+    "Väntar på att den schemalagda pausen ska ta slut.",
+  "operations.waitingQuota": "Väntar: dagens Drive-kvot är nådd.",
+  "operations.pauseUploads": "Pausa uppladdningar till midnatt",
+  "operations.warnOnly": "Varna endast",
+  "operations.bandwidthCap": "Bandbreddsgräns",
+  "operations.pauses": "Paustider",
+  "operations.localTime":
+    "Instansens lokala tid. Pauser som sträcker sig över midnatt börjar på de valda dagarna.",
+  "operations.noPauses": "Inga schemalagda pauser.",
+  "operations.invalidPauseName": "Ange ett namn på pausen med högst 80 tecken.",
+  "operations.quotaAction": "När kvoten är nådd",
+  "operations.invalidQuota": "Ange ett positivt heltal i GB.",
+  "operations.invalidBandwidth":
+    "Ange positiva heltal i Mbps för högst 64 servrar.",
+  "operations.invalidWindow": "Välj minst en dag och två olika tider.",
   "operations.title": "Åtgärder",
   "operations.now": "Nu",
   "operations.results": "Resultat och fel",
@@ -8110,6 +8148,10 @@ const sv: LocaleDictionary = {
   "activity.selectedImportCount.one": "{{count}} vald",
   "activity.importEmpty": "Inga importobjekt.",
   "activity.activityEmpty": "Inga aktiva nedladdningar.",
+  "activity.clientUnresponsive":
+    "{{client}} svarar inte. Klientens nedladdningar nedan kan vara inaktuella.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} svarar inte. Klientens nedladdningar visas som de var {{time}}.",
   "activity.queueStale":
     "Ködata är inaktuella; visar den senaste lyckade uppdateringen.",
   "queue.title": "Titel",
@@ -8159,6 +8201,14 @@ const sv: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Det gick inte att skriva till målet i biblioteket.",
   "queue.offer.sourceRetained": "Importerat. Nedladdningen behölls.",
+  "queue.importAnyway": "Importera ändå",
+  "queue.importAnywayConfirmTitle": "Importera den här nedladdningen ändå?",
+  "queue.importAnywayConfirmDescription":
+    "Dina preferenser åsidosätts bara för den här importen; alla andra kontroller gäller fortfarande. Om biblioteket redan har objektet ersätts inte dess fil; använd manuell import för det.",
+  "queue.importAnywayRan": "Importen kördes. Kön visar resultatet.",
+  "queue.importAnywayFailed":
+    "Det gick inte att importera den här nedladdningen ändå.",
+  "queue.clientOutdated": "Inaktuell: klienten svarar inte",
   "queue.retryImportNow": "Försök importera igen nu",
   "queue.retryImportNowSuccess": "Importen körs inom kort.",
   "queue.retryImportNowFailed": "Det gick inte att försöka importera igen.",
@@ -9716,6 +9766,29 @@ const sv: LocaleDictionary = {
   "scoring.refreshFailed":
     "Det gick inte att uppdatera poängen. Kontrollera ditt urval och dina behörigheter.",
   "mediaFile.primary": "Primär",
+  "settings.automaticPrimary": "Välj primärfil automatiskt",
+  "settings.automaticPrimaryHelp":
+    "Välj filen med högst poäng i alla bibliotek när filer ändras eller analysen är klar. Manuella val behålls.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Granska primärfiler",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Välj de bästa filerna i hela det här biblioteket. Manuella val och filer på disken behålls.",
+  "settings.primaryChanges":
+    "Föreslagna ändringar på den här sidan · {{count}}",
+  "settings.primaryMore": "Det finns mer att granska på nästa sida.",
+  "jobs.primaryChanged": "Genomförda ändringar · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primärfilen ändrades under uppdateringen. Försök igen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Det går inte att välja primärfil just nu.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Det går inte att ångra eftersom primärfilen har ändrats.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Det går inte att ångra eftersom den tidigare filen inte längre är tillgänglig.",
+  "history.automaticPrimary": "Primärfilen ändrades automatiskt",
+  "history.undoAutomaticPrimary":
+    "Välj den tidigare filen manuellt? Den ersätter det nuvarande valet.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatiskt val av primärfil är avstängt.",
   "mediaFile.manualPrimary": "Primär (manuellt vald)",
   "mediaFile.clearManualPrimary": "Återgå till automatiskt val",
   "mediaFile.additional": "Ytterligare",
@@ -17536,6 +17609,10 @@ const sv: LocaleDictionary = {
     "Bevakning av den här chatten är avstängd.",
   "telegram.refusal.channelInaccessible":
     "Telegram nekade åtkomst till den här chatten.",
+  "telegram.refusal.historyWithheld":
+    "Telegram räknar filer i den här chatten men returnerade inga. Scryer fortsätter att försöka.",
+  "telegram.refusal.historyInProgress":
+    "Den här chatten ingår redan i den pågående läsningen.",
   "telegram.refusal.channelLimit":
     "Gränsen på 10 000 kanaler och grupper har nåtts.",
   "telegram.refusal.invalidRequest":

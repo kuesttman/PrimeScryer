@@ -230,6 +230,7 @@ impl RaceHarness {
             import_status: None,
             import_type: None,
             import_error_code: None,
+            import_refusal_code: None,
             import_error_message: None,
             imported_at: None,
             delete_status: None,

@@ -1023,6 +1023,33 @@ const ru: LocaleDictionary = {
     "Запрошена отмена. Текущий шаг поиска завершится, после чего остальные шаги остановятся.",
   "jobs.cancelSearchNotRunning": "Этот поиск уже не выполняется.",
   "jobs.cancelSearchFailed": "Не удалось отменить поиск.",
+  "operations.serversTab": "Серверы и ограничения",
+  "operations.servers": "Серверы",
+  "operations.noServers": "Пока ни один сервер не отправил сигнал.",
+  "operations.disk": "Диск",
+  "operations.lowDisk": "Диск почти заполнен",
+  "operations.idle": "Нет активных задач",
+  "operations.bandwidth": "Используемая полоса пропускания",
+  "operations.driveToday": "Диск сегодня",
+  "operations.quota": "Суточная квота Диска",
+  "operations.quotaReached": "Квота исчерпана",
+  "operations.waitingSchedule": "Ожидание окончания запланированной паузы.",
+  "operations.waitingQuota": "Ожидание: дневная квота Диска исчерпана.",
+  "operations.pauseUploads": "Приостановить отправку до полуночи",
+  "operations.warnOnly": "Только предупредить",
+  "operations.bandwidthCap": "Ограничение скорости",
+  "operations.pauses": "Расписание пауз",
+  "operations.localTime":
+    "Местное время экземпляра. Паузы, переходящие через полночь, начинаются в выбранные дни.",
+  "operations.noPauses": "Нет запланированных пауз.",
+  "operations.invalidPauseName":
+    "Введите название паузы длиной не более 80 символов.",
+  "operations.quotaAction": "При достижении квоты",
+  "operations.invalidQuota": "Укажите положительное целое число ГБ.",
+  "operations.invalidBandwidth":
+    "Укажите положительные целые значения в Мбит/с для не более чем 64 серверов.",
+  "operations.invalidWindow":
+    "Выберите хотя бы один день и два разных значения времени.",
   "operations.title": "Операции",
   "operations.now": "Сейчас",
   "operations.results": "Результаты и ошибки",
@@ -2768,6 +2795,10 @@ const ru: LocaleDictionary = {
   "activity.selectedImportCount": "Выбрано: {{count}}",
   "activity.importEmpty": "Нет элементов для импорта.",
   "activity.activityEmpty": "Нет активных загрузок.",
+  "activity.clientUnresponsive":
+    "{{client}} не отвечает. Сведения о его загрузках ниже могли устареть.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} не отвечает. Его загрузки показаны по состоянию на {{time}}.",
   "activity.queueStale":
     "Данные очереди устарели. Отображаются результаты последнего успешного обновления.",
   "queue.title": "Название",
@@ -2802,6 +2833,13 @@ const ru: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Не удалось записать файл в папку библиотеки.",
   "queue.offer.sourceRetained": "Импорт завершён. Загруженный файл сохранён.",
+  "queue.importAnyway": "Импортировать всё равно",
+  "queue.importAnywayConfirmTitle": "Импортировать эту загрузку всё равно?",
+  "queue.importAnywayConfirmDescription":
+    "Ваши предпочтения не учитываются только при этом импорте; все остальные проверки продолжают действовать. Если в библиотеке уже есть этот элемент, его файл не заменяется; для этого используйте ручной импорт.",
+  "queue.importAnywayRan": "Импорт выполнен. Результат показан в очереди.",
+  "queue.importAnywayFailed": "Не удалось импортировать эту загрузку.",
+  "queue.clientOutdated": "Устарело: клиент не отвечает",
   "queue.retryImportNow": "Повторить импорт сейчас",
   "queue.retryImportNowSuccess": "Импорт скоро начнётся.",
   "queue.retryImportNowFailed": "Не удалось повторить импорт.",
@@ -3745,6 +3783,30 @@ const ru: LocaleDictionary = {
   "mediaFile.pendingScan": "Ожидает сканирования",
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
+  "settings.automaticPrimary": "Автоматически выбирать основной файл",
+  "settings.automaticPrimaryHelp":
+    "Во всех библиотеках при изменении файлов или завершении анализа выбирать файл с наивысшей оценкой. Ручной выбор сохраняется.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Пересмотреть основные файлы",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Выбрать лучшие файлы во всей библиотеке. Ручной выбор и файлы на диске сохраняются.",
+  "settings.primaryChanges":
+    "Предлагаемые изменения на этой странице · {{count}}",
+  "settings.primaryMore":
+    "На следующей странице есть ещё элементы для проверки.",
+  "jobs.primaryChanged": "Применённые изменения · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Основной файл сменился во время обновления. Повторите попытку.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Выбор основного файла недоступен.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Нельзя отменить изменение, поскольку основной файл сменился.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Нельзя отменить изменение, поскольку предыдущий файл больше недоступен.",
+  "history.automaticPrimary": "Основной файл изменён автоматически",
+  "history.undoAutomaticPrimary":
+    "Выбрать этот прежний файл вручную? Он заменит текущий выбор.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Автоматический выбор основного файла отключён.",
   "mediaFile.manualPrimary": "Основной (вручную)",
   "mediaFile.clearManualPrimary": "Вернуть автоматический выбор",
   "mediaFile.additional": "Дополнительный",
@@ -9213,6 +9275,18 @@ const ru: LocaleDictionary = {
     "Эта повторная попытка импорта уже выполняется или ожидает сверки состояния.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запись повторного импорта не найдена.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Этот импорт не задержан предпочтениями, поэтому обходить нечего. Обновите очередь.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "В файле нет звука на обязательном языке.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Качество файла не соответствует заявленному в релизе.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Профиль качества тайтла отклоняет этот файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Ваши правила загрузки отклоняют этот файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Не удалось применить правило загрузки к этому файлу.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматические повторы импорта остановлены: повторные попытки не дали результата. Повторите импорт после устранения причины.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -17657,6 +17731,9 @@ const ru: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Отслеживание этого чата отключено.",
   "telegram.refusal.channelInaccessible":
     "Telegram отказал в доступе к этому чату.",
+  "telegram.refusal.historyWithheld":
+    "Telegram показывает файлы в этом чате, но не вернул ни одного. Scryer продолжит попытки.",
+  "telegram.refusal.historyInProgress": "Этот чат уже входит в текущее чтение.",
   "telegram.refusal.channelLimit": "Достигнут лимит в 10 000 каналов и групп.",
   "telegram.refusal.invalidRequest": "Проверьте канал, библиотеку и фильтры.",
   "telegram.refusal.notConfigured": "Сначала сохраните учётные данные API.",

@@ -1701,6 +1701,18 @@ const tr: LocaleDictionary = {
     "Bu içe aktarma yeniden denemesi zaten çalışıyor veya uzlaştırma bekliyor.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Yeniden deneme içe aktarma kaydı bulunamadı.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Bu içe aktarmayı bekleten bir tercih yok, bu yüzden yine de içe aktarılacak bir şey yok. Kuyruğu yenileyin.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Dosyada gerekli dillerden birinde ses yok.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Dosyanın kalitesi, sürümünün bildirdiği kalite değil.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Yapımın kalite profili bu dosyayı reddediyor.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "İndirme kurallarınız bu dosyayı reddediyor.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Bir indirme kuralı bu dosya için değerlendirilemedi.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Otomatik içe aktarma yeniden denemeleri durdu: tekrarlanan denemeler ilerleme sağlamadı. Neden giderildiğinde içe aktarmayı yeniden deneyin.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -5874,6 +5886,32 @@ const tr: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Bu arama artık çalışmıyor.",
   "jobs.cancelSearchFailed": "Arama iptal edilemedi.",
   "jobs.action.runArtworkNow": "Şimdi çalıştır (zamanlamayı geçersiz kıl)",
+  "operations.serversTab": "Sunucular ve sınırlar",
+  "operations.servers": "Sunucular",
+  "operations.noServers": "Henüz hiçbir sunucudan sinyal gelmedi.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disk neredeyse dolu",
+  "operations.idle": "Etkin görev yok",
+  "operations.bandwidth": "Kullanılan bant genişliği",
+  "operations.driveToday": "Bugünkü Drive kullanımı",
+  "operations.quota": "Günlük Drive kotası",
+  "operations.quotaReached": "Kotaya ulaşıldı",
+  "operations.waitingSchedule": "Planlanan duraklatmanın bitmesi bekleniyor.",
+  "operations.waitingQuota": "Bekliyor: günlük Drive kotasına ulaşıldı.",
+  "operations.pauseUploads": "Yüklemeleri gece yarısına kadar duraklat",
+  "operations.warnOnly": "Yalnızca uyar",
+  "operations.bandwidthCap": "Bant genişliği sınırı",
+  "operations.pauses": "Duraklatma saatleri",
+  "operations.localTime":
+    "Kurulumun yerel saati kullanılır. Gece yarısını aşan duraklamalar seçili günlerde başlar.",
+  "operations.noPauses": "Planlanmış duraklatma yok.",
+  "operations.invalidPauseName":
+    "En fazla 80 karakterlik bir duraklatma adı girin.",
+  "operations.quotaAction": "Kotaya ulaşıldığında",
+  "operations.invalidQuota": "GB cinsinden pozitif bir tam sayı girin.",
+  "operations.invalidBandwidth":
+    "En fazla 64 sunucu için Mbps cinsinden pozitif tam sayılar girin.",
+  "operations.invalidWindow": "En az bir gün ve iki farklı saat seçin.",
   "operations.title": "İşlemler",
   "operations.now": "Şimdi",
   "operations.results": "Sonuçlar ve hatalar",
@@ -7972,6 +8010,10 @@ const tr: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} seçili",
   "activity.importEmpty": "İçe aktarma öğesi yok.",
   "activity.activityEmpty": "Etkin indirme yok.",
+  "activity.clientUnresponsive":
+    "{{client}} yanıt vermiyor. Aşağıdaki indirmeleri güncel olmayabilir.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} yanıt vermiyor. İndirmeleri {{time}} itibarıyla gösteriliyor.",
   "activity.queueStale":
     "Kuyruk verisi eski; son başarılı yenileme gösteriliyor.",
   "queue.title": "Yapım",
@@ -8018,6 +8060,13 @@ const tr: LocaleDictionary = {
     "Bu hedef için arşivde zaten bir dosya var. İki dosya da korundu.",
   "queue.offer.destinationUnwritable": "Arşivdeki hedefe yazılamadı.",
   "queue.offer.sourceRetained": "İçe aktarıldı. İndirilen dosya korundu.",
+  "queue.importAnyway": "Yine de içe aktar",
+  "queue.importAnywayConfirmTitle": "Bu indirme yine de içe aktarılsın mı?",
+  "queue.importAnywayConfirmDescription":
+    "Tercihleriniz yalnızca bu içe aktarma için göz ardı edilir; diğer tüm denetimler geçerliliğini korur. Kütüphanede bu öğe zaten varsa dosyası değiştirilmez; bunun için elle içe aktarmayı kullanın.",
+  "queue.importAnywayRan": "İçe aktarma çalıştı. Sonuç kuyrukta gösteriliyor.",
+  "queue.importAnywayFailed": "Bu indirme içe aktarılamadı.",
+  "queue.clientOutdated": "Eski: istemci yanıt vermiyor",
   "queue.retryImportNow": "İçe aktarmayı şimdi yeniden dene",
   "queue.retryImportNowSuccess": "İçe aktarma kısa süre içinde çalışacak.",
   "queue.retryImportNowFailed": "İçe aktarma yeniden denenemedi.",
@@ -9538,6 +9587,29 @@ const tr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
+  "settings.automaticPrimary": "Birincil dosyayı otomatik seç",
+  "settings.automaticPrimaryHelp":
+    "Tüm kitaplıklarda dosyalar değiştiğinde veya analiz tamamlandığında en yüksek puanlı dosyayı seç. Elle yapılan seçimler korunur.",
+  "jobs.builtin.LibraryPrimaryFiles.name":
+    "Birincil dosyaları yeniden değerlendir",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Bu kitaplığın tamamında en iyi dosyaları seç. Elle yapılan seçimler ve diskteki dosyalar korunur.",
+  "settings.primaryChanges": "Bu sayfada önerilen değişiklikler · {{count}}",
+  "settings.primaryMore": "Sonraki sayfada kontrol edilecek başka öğeler var.",
+  "jobs.primaryChanged": "Uygulanan değişiklikler · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Güncelleme sırasında birincil dosya değişti. Tekrar deneyin.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Birincil dosya seçimi kullanılamıyor.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Birincil dosya değiştiği için işlem geri alınamıyor.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Önceki dosya artık kullanılamadığı için işlem geri alınamıyor.",
+  "history.automaticPrimary": "Birincil dosya otomatik değiştirildi",
+  "history.undoAutomaticPrimary":
+    "Bu önceki dosya elle seçilsin mi? Geçerli seçimin yerini alacak.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Otomatik birincil dosya seçimi kapalı.",
   "mediaFile.manualPrimary": "Birincil (elle seçildi)",
   "mediaFile.clearManualPrimary": "Otomatik seçime dön",
   "mediaFile.additional": "Ek",
@@ -17213,6 +17285,10 @@ const tr: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Bu sohbetin takibi devre dışı.",
   "telegram.refusal.channelInaccessible":
     "Telegram bu sohbete erişimi reddetti.",
+  "telegram.refusal.historyWithheld":
+    "Telegram bu sohbette dosya olduğunu bildiriyor ancak hiçbirini döndürmedi. Scryer denemeye devam edecek.",
+  "telegram.refusal.historyInProgress":
+    "Bu sohbet zaten devam eden okumaya dahil.",
   "telegram.refusal.channelLimit": "10.000 kanal ve grup sınırına ulaşıldı.",
   "telegram.refusal.invalidRequest":
     "Kanalı, kitaplığı ve filtreleri kontrol edin.",

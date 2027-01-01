@@ -911,6 +911,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -1003,6 +1004,7 @@ async fn list_download_queue_uses_live_queue_only_for_all_activity() {
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -1122,6 +1124,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -11339,6 +11342,7 @@ async fn scryer_manual_import_defaults_to_grabbed_scope_but_accepts_same_title_o
             episode_id: grabbed_episode.id,
         },
         profile_slot: scryer_domain::ProfileSlot::main(),
+        preferences_waived: false,
     };
 
     let results = crate::import_workflow::execute_manual_import_with_release_evidence(
@@ -12154,6 +12158,7 @@ async fn issue_394_manual_preview_does_not_replace_normal_identity_or_guess_reje
                 episode_id: episode.id.clone(),
             },
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         let preview = crate::import::workflow::preview_manual_import_episode_details_for_tests(
             &app,
@@ -15107,7 +15112,65 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
                 );
             }
         }
+        // A release chosen by hand passes both preferences under the automatic
+        // checks; a missing language is still recorded with the file.
+        let chosen = crate::post_download_gate::prepare_import_candidate_with_disc_selection(
+            &fixture.app,
+            &fixture.title,
+            &parsed,
+            &profile,
+            &source,
+            PACK_VIDEO_SIZE_BYTES as i64,
+            false,
+            None,
+            false,
+            crate::post_download_gate::RuntimeSampleValidation::automatic(native.duration_seconds)
+                .with_preference_waiver(crate::import_decide::PreferenceWaiver::ChosenRelease),
+            None,
+            None,
+            &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await
+        .unwrap_or_else(|r| panic!("chosen release rejected: {}", r.message));
+        assert_eq!(
+            chosen.accepted.audio_language_warning.is_some(),
+            required_audio
+        );
     }
+
+    // No confirmation makes an unreadable file importable.
+    let broken = fixture._download_dir.path().join("broken.mkv");
+    std::fs::File::create(&broken)
+        .unwrap()
+        .set_len(PACK_VIDEO_SIZE_BYTES)
+        .unwrap();
+    let rejection = crate::post_download_gate::prepare_import_candidate_with_disc_selection(
+        &fixture.app,
+        &fixture.title,
+        &parsed,
+        &profile,
+        &broken,
+        PACK_VIDEO_SIZE_BYTES as i64,
+        false,
+        None,
+        false,
+        crate::post_download_gate::RuntimeSampleValidation::automatic(native.duration_seconds)
+            .with_preference_waiver(crate::import_decide::PreferenceWaiver::Confirmed),
+        None,
+        None,
+        &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+        &scryer_domain::ProfileSlot::main(),
+    )
+    .await
+    .err()
+    .expect("an unreadable file is refused whoever asks");
+    assert_eq!(
+        crate::import_decide::PreferenceRefusal::from_gate_code(rejection.recycle_reason),
+        None,
+        "{}",
+        rejection.recycle_reason
+    );
 }
 
 #[cfg(feature = "runtime-media-analysis")]
@@ -16855,6 +16918,7 @@ async fn download_queue_subscription_bootstraps_from_runtime_cache_without_clien
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -18059,6 +18123,76 @@ async fn ignoring_a_download_whose_import_settled_is_refused_with_its_reason() {
     );
     assert!(download_submissions.store.lock().await.is_empty());
     assert!(download_client.deleted_requests.lock().await.is_empty());
+}
+
+/// Import anyway follows the same rule as its button, and asks for the
+/// permission a manual import asks for.
+#[tokio::test]
+async fn import_anyway_is_refused_without_permission_or_without_a_preference() {
+    let (app, user) = bootstrap_with_cleanup_tracking(
+        Arc::new(StubDownloadClient::default()),
+        Arc::new(TrackingDownloadSubmissionRepo::default()),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+    );
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Import Anyway Movie".to_string(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create movie title");
+    let mut refused =
+        queue_history_fixture_item("refused-job-1", DownloadQueueState::Completed, 40);
+    refused.title_id = Some(title.id.clone());
+    refused.tracked_state = Some(TrackedDownloadState::ImportBlocked);
+    refused.import_refusal_code =
+        Some(crate::error_reasons::import::PREFERENCE_RULE_BLOCKED.to_string());
+    let mut broken = queue_history_fixture_item("broken-job-1", DownloadQueueState::Completed, 40);
+    broken.title_id = Some(title.id.clone());
+    broken.tracked_state = Some(TrackedDownloadState::ImportBlocked);
+    publish_test_download_queue_snapshot(&app, vec![refused.clone(), broken.clone()]).await;
+
+    let other_library = library_permission_user(
+        "series-only-resolver",
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        &[scryer_domain::LibraryPermission::ResolveImports],
+    );
+    let error = app
+        .import_refused_tracked_download(
+            &other_library,
+            Some(&refused.client_id),
+            &refused.client_type,
+            &refused.download_client_item_id,
+        )
+        .await
+        .expect_err("the movie belongs to a library this actor cannot resolve");
+    assert!(
+        matches!(
+            error,
+            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
+        ),
+        "{error:?}"
+    );
+
+    let error = app
+        .import_refused_tracked_download(
+            &user,
+            Some(&broken.client_id),
+            &broken.client_type,
+            &broken.download_client_item_id,
+        )
+        .await
+        .expect_err("no preference holds this import");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::import::ANYWAY_NOT_OFFERED),
+        "{error:?}"
+    );
 }
 
 /// Retry now follows the same rule as its button: only an automatic import
@@ -19485,16 +19619,8 @@ score_entry["operator_refuses_this_file"] := -10000 if {
     );
 }
 
-/// The same file-rule rejection remains a guard for an operator-chosen release,
-/// but it is held for manual import instead of being burned and retried.
-#[tokio::test]
-async fn operator_queued_file_rule_veto_is_held_without_blocklisting_or_reopening() {
-    let release_title = "Undisclosed Veto Movie.2026.1080p.WEB-DL-GRP";
-    let fixture = disposition_fixture("Undisclosed Veto Movie", release_title).await;
-    fixture
-        .set_submission_purpose(crate::DownloadSubmissionPurpose::OperatorQueued)
-        .await;
-
+/// A file rule that refuses every probed movie file, as an operator writes it.
+fn refuse_every_probed_movie_file(app: &AppUseCase) {
     let policy = scryer_rules::UserPolicy {
         id: "no_probe_files".to_string(),
         name: "No probe files".to_string(),
@@ -19509,71 +19635,301 @@ score_entry["operator_refuses_this_file"] := -10000 if {
         origin: scryer_rules::PolicyOrigin::User,
         applied_facets: vec!["movie".to_string()],
     };
-    *fixture
-        .app
-        .services
+    *app.services
         .customization
         .user_rules
         .write()
         .expect("user rules lock should be writable") =
         scryer_rules::UserRulesEngine::build(&[policy]).expect("rule fixture should compile");
+}
 
-    let mut analysis = crate::post_download_gate::build_stream_pointer_media_file_analysis();
-    analysis.video_codec = crate::release_parser::VideoCodec::parse("h264");
-    analysis.video_width = Some(1920);
-    analysis.video_height = Some(1080);
-    let rule_file_doc = crate::user_rule_input::file_doc_from_analysis(&analysis);
-    let _probe = crate::post_download_gate::probe_override::install(
-        crate::post_download_gate::ImportedFileAcceptance {
-            analysis: Some(analysis),
-            scan_error: None,
-            rule_file_doc: Some(rule_file_doc),
-            audio_language_warning: None,
-            container_truncation: None,
-        },
-    );
+/// A probe that agrees with a 1080p name and carries what file rules read.
+fn probe_rules_can_judge() -> crate::post_download_gate::probe_override::ProbeOverrideGuard {
+    let mut acceptance = probe_agreement(1920, 1080);
+    acceptance.rule_file_doc = acceptance
+        .analysis
+        .as_ref()
+        .map(crate::user_rule_input::file_doc_from_analysis);
+    crate::post_download_gate::probe_override::install(acceptance)
+}
+
+/// A release picked by hand that a file rule refuses, downloaded for a movie
+/// the library already holds. Returns the held import and the library file.
+async fn chosen_release_held_over_a_library_file(
+    release_title: &str,
+) -> (DispositionFixture, crate::ImportResult, String) {
+    let fixture = disposition_fixture("Chosen Veto Movie", release_title).await;
+    fixture
+        .set_submission_purpose(crate::DownloadSubmissionPurpose::OperatorQueued)
+        .await;
+    let incumbent_id =
+        seed_primary_movie_file(&fixture, "Chosen Veto Movie - 720p.mkv", "720p").await;
+    refuse_every_probed_movie_file(&fixture.app);
 
     let mut tracked = fixture.tracked_import_pending();
-    assert!(
-        !crate::completed_download_handler::import(&fixture.app, &fixture.user, &mut tracked).await,
-        "a held import does not report completion"
-    );
+    {
+        let _probe = probe_rules_can_judge();
+        assert!(
+            !crate::completed_download_handler::import(&fixture.app, &fixture.user, &mut tracked)
+                .await,
+            "a held import does not report completion"
+        );
+    }
+    assert_eq!(tracked.state, TrackedDownloadState::ImportBlocked);
+    let held = fixture.latest_import_result().await;
+    (fixture, held, incumbent_id)
+}
+
+/// The release the operator picked by hand imports although their own file
+/// rule refuses it: picking it overruled the rule. The same file from an
+/// automatic grab is refused (see the test above).
+#[tokio::test]
+async fn a_release_chosen_by_hand_imports_although_a_file_rule_refuses_it() {
+    let release_title = "Undisclosed Veto Movie.2026.1080p.WEB-DL-GRP";
+    let fixture = disposition_fixture("Undisclosed Veto Movie", release_title).await;
+    fixture
+        .set_submission_purpose(crate::DownloadSubmissionPurpose::OperatorQueued)
+        .await;
+    refuse_every_probed_movie_file(&fixture.app);
+
+    let mut tracked = fixture.tracked_import_pending();
+    {
+        let _probe = probe_rules_can_judge();
+        crate::completed_download_handler::import(&fixture.app, &fixture.user, &mut tracked).await;
+    }
     let result = fixture.latest_import_result().await;
 
     assert_eq!(
-        // A held import is `Skipped` (the manual-import hold), never `Rejected`:
-        // `result_state` parks it as ImportBlocked for the operator.
         result.decision,
-        scryer_domain::ImportDecision::Skipped,
+        scryer_domain::ImportDecision::Imported,
         "{result:?}"
     );
-    assert!(!result.release_burned, "{result:?}");
-    assert!(
-        result.error_message.as_deref().is_some_and(
-            |message| message.starts_with("held for manual import because the file failed")
-        ),
-        "{result:?}"
-    );
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
     assert!(
         fixture.blocklisted_titles().await.is_empty(),
-        "an operator-held release must not be blocklisted"
+        "a chosen release is never blocklisted"
     );
+}
+
+/// Take the library's file out of the catalog, as removing it by hand does.
+async fn empty_the_place_of(fixture: &DispositionFixture, file_id: &str) {
+    fixture
+        .app
+        .services
+        .library
+        .media_files
+        .delete_media_file(file_id)
+        .await
+        .expect("the library file leaves the catalog");
+}
+
+/// Where the library already holds a file, the refused release waits with the
+/// preference named. Confirming never replaces that file; once its place is
+/// empty the confirmation imports the download.
+#[tokio::test]
+async fn a_confirmed_import_never_replaces_a_library_file() {
+    let release_title = "Chosen Veto Movie.2026.1080p.WEB-DL-GRP";
+    let (fixture, held, incumbent_id) =
+        chosen_release_held_over_a_library_file(release_title).await;
+
+    assert_eq!(
+        // A held import is `Skipped` (the manual-import hold), never `Rejected`.
+        held.decision,
+        scryer_domain::ImportDecision::Skipped,
+        "{held:?}"
+    );
+    assert!(!held.release_burned, "{held:?}");
+    let code = held.reason_code.as_deref().expect("the hold names itself");
+    assert_eq!(
+        crate::import_decide::PreferenceRefusal::from_stored_code(code)
+            .map(crate::import_decide::PreferenceRefusal::reason_code),
+        Some(code),
+        "the hold carries a public preference code"
+    );
+    assert!(fixture.blocklisted_titles().await.is_empty());
     assert_eq!(
         fixture.scope_status().await,
         AcquisitionScopeStatus::Grabbed,
         "a held release leaves the scope alone"
     );
-    assert_eq!(tracked.state, TrackedDownloadState::ImportBlocked);
-    assert!(
-        tracked.status_messages.iter().any(|message| message
-            .text
-            .starts_with("held for manual import because the file failed")),
-        "{tracked:?}"
+    let primaries = primary_movie_files(&fixture).await;
+    assert_eq!(primaries.len(), 1, "{primaries:?}");
+    assert_eq!(primaries[0].id, incumbent_id);
+
+    // A plain retry runs the same rules again.
+    {
+        let _probe = probe_rules_can_judge();
+        let retried = crate::import_workflow::retry_failed_import(
+            &fixture.app,
+            &fixture.user,
+            &held.import_id,
+            None,
+        )
+        .await
+        .expect("the retry records its outcome");
+        assert_eq!(
+            retried.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{retried:?}"
+        );
+        assert_eq!(retried.reason_code.as_deref(), Some(code));
+    }
+
+    // So does a confirmed one while the library file is there.
+    {
+        let _probe = probe_rules_can_judge();
+        let over_a_file = crate::import_workflow::import_refused_download(
+            &fixture.app,
+            &fixture.user,
+            &held.import_id,
+        )
+        .await
+        .expect("the confirmed attempt records its outcome");
+        assert_eq!(
+            over_a_file.decision,
+            scryer_domain::ImportDecision::Skipped,
+            "{over_a_file:?}"
+        );
+        assert_eq!(over_a_file.reason_code.as_deref(), Some(code));
+        let primaries = primary_movie_files(&fixture).await;
+        assert_eq!(primaries.len(), 1, "{primaries:?}");
+        assert_eq!(primaries[0].id, incumbent_id);
+    }
+
+    empty_the_place_of(&fixture, &incumbent_id).await;
+    let confirmed = {
+        let _probe = probe_rules_can_judge();
+        crate::import_workflow::import_refused_download(
+            &fixture.app,
+            &fixture.user,
+            &held.import_id,
+        )
+        .await
+        .expect("the operator imports it anyway")
+    };
+    assert_eq!(
+        confirmed.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{confirmed:?}"
+    );
+    let primaries = primary_movie_files(&fixture).await;
+    assert_eq!(primaries.len(), 1, "{primaries:?}");
+    assert_ne!(primaries[0].id, incumbent_id);
+
+    let error = crate::import_workflow::import_refused_download(
+        &fixture.app,
+        &fixture.user,
+        &held.import_id,
+    )
+    .await
+    .expect_err("an imported download is not imported again");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::import::STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED),
+        "{error:?}"
+    );
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
+}
+
+/// Two tabs confirming the same import: one runs it, the other is refused.
+#[tokio::test]
+async fn two_confirmations_at_once_import_the_download_once() {
+    let (fixture, held, incumbent_id) =
+        chosen_release_held_over_a_library_file("Chosen Veto Movie.2026.1080p.WEB-DL-GRP").await;
+    empty_the_place_of(&fixture, &incumbent_id).await;
+    let _probe = probe_rules_can_judge();
+    let confirm = || {
+        crate::import_workflow::import_refused_download(
+            &fixture.app,
+            &fixture.user,
+            &held.import_id,
+        )
+    };
+    let (first, second) = tokio::join!(confirm(), confirm());
+    let (imported, refused): (Vec<_>, Vec<_>) =
+        [first, second].into_iter().partition(Result::is_ok);
+    assert_eq!(imported.len(), 1, "{imported:?} {refused:?}");
+    assert_eq!(refused.len(), 1, "{imported:?} {refused:?}");
+    assert_eq!(
+        imported[0].as_ref().map(|result| &result.decision).ok(),
+        Some(&scryer_domain::ImportDecision::Imported)
     );
     assert!(
-        primary_movie_files(&fixture).await.is_empty(),
-        "held files are not imported automatically"
+        refused[0]
+            .as_ref()
+            .is_err_and(|error| error.validation_reason().is_some()),
+        "{refused:?}"
     );
+    assert_eq!(primary_movie_files(&fixture).await.len(), 1);
+}
+
+/// Only a preference can be overruled. An import held for anything else, here
+/// one whose result names no preference, is refused and stays as it was.
+#[tokio::test]
+async fn an_import_no_preference_refused_cannot_be_imported_anyway() {
+    let (fixture, held, incumbent_id) =
+        chosen_release_held_over_a_library_file("Chosen Veto Movie.2026.1080p.WEB-DL-GRP").await;
+    {
+        let mut hard = held.clone();
+        hard.reason_code = None;
+        let mut records = fixture.import_repo.records.lock().await;
+        let record = records
+            .iter_mut()
+            .find(|record| record.id == held.import_id)
+            .expect("the held import is recorded");
+        record.result_json = Some(serde_json::to_string(&hard).unwrap());
+    }
+
+    let _probe = probe_rules_can_judge();
+    let error = crate::import_workflow::import_refused_download(
+        &fixture.app,
+        &fixture.user,
+        &held.import_id,
+    )
+    .await
+    .expect_err("nothing here is a preference");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::import::ANYWAY_NOT_OFFERED),
+        "{error:?}"
+    );
+    let primaries = primary_movie_files(&fixture).await;
+    assert_eq!(primaries.len(), 1, "{primaries:?}");
+    assert_eq!(primaries[0].id, incumbent_id);
+}
+
+/// A confirmation answers one refusal. A download moved to another title since
+/// then was never refused there, so nothing is set aside for it.
+#[tokio::test]
+async fn a_confirmation_does_not_follow_the_download_to_another_title() {
+    let (fixture, held, incumbent_id) =
+        chosen_release_held_over_a_library_file("Chosen Veto Movie.2026.1080p.WEB-DL-GRP").await;
+    empty_the_place_of(&fixture, &incumbent_id).await;
+    {
+        let mut elsewhere = held.clone();
+        elsewhere.title_id = Some("title-it-was-refused-for".to_string());
+        let mut records = fixture.import_repo.records.lock().await;
+        let record = records
+            .iter_mut()
+            .find(|record| record.id == held.import_id)
+            .expect("the held import is recorded");
+        record.result_json = Some(serde_json::to_string(&elsewhere).unwrap());
+    }
+
+    let _probe = probe_rules_can_judge();
+    let error = crate::import_workflow::import_refused_download(
+        &fixture.app,
+        &fixture.user,
+        &held.import_id,
+    )
+    .await
+    .expect_err("the refusal was about another title");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::import::ANYWAY_NOT_OFFERED),
+        "{error:?}"
+    );
+    assert!(primary_movie_files(&fixture).await.is_empty());
 }
 
 /// **`Skip`.** The scope already holds a better tier. The release is perfectly
@@ -26056,6 +26412,7 @@ fn foreign_client_history_item(item_id: &str) -> DownloadQueueItem {
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -32955,6 +33312,7 @@ async fn queue_placeable_manual_import(fixture: &DispositionFixture) -> String {
             crate::import_workflow::ReleaseEvidence::DownloaderObservation {
                 release_name: Some("Quillon.2026.1080p.BluRay-SYNTH".to_string()),
                 profile_slot: scryer_domain::ProfileSlot::main(),
+                preferences_waived: false,
             },
         ),
         trusted_source_root: None,
@@ -34029,6 +34387,7 @@ async fn psc77_manual_preview_uses_episode_title_evidence_to_override_a_literal_
         let evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
             release_name: Some(release),
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         let suggested =
             crate::import::workflow::preview_manual_import_suggested_episode_ids_for_tests(

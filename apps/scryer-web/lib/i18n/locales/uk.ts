@@ -1734,6 +1734,18 @@ const uk: LocaleDictionary = {
     "Цей повтор імпорту вже виконується або очікує узгодження.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис імпорту для повтору не знайдено.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Жодне вподобання не затримує цей імпорт, тож обходити нічого. Оновіть чергу.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "У файлі немає звуку обов’язковою мовою.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Якість файлу не відповідає заявленій у релізі.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Профіль якості тайтлу відхиляє цей файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Ваші правила завантаження відхиляють цей файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Не вдалося оцінити правило завантаження для цього файлу.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматичні повтори імпорту зупинено: повторні спроби не дали результату. Повторіть імпорт, коли причину буде усунено.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -5988,6 +6000,32 @@ const uk: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Цей пошук більше не виконується.",
   "jobs.cancelSearchFailed": "Не вдалося скасувати пошук.",
   "jobs.action.runArtworkNow": "Запустити зараз (поза розкладом)",
+  "operations.serversTab": "Сервери й обмеження",
+  "operations.servers": "Сервери",
+  "operations.noServers": "Жоден сервер ще не надіслав сигнал.",
+  "operations.disk": "Диск",
+  "operations.lowDisk": "Диск майже заповнений",
+  "operations.idle": "Немає активних завдань",
+  "operations.bandwidth": "Використана пропускна здатність",
+  "operations.driveToday": "Диск сьогодні",
+  "operations.quota": "Добова квота Диска",
+  "operations.quotaReached": "Квоту вичерпано",
+  "operations.waitingSchedule": "Очікування завершення запланованої паузи.",
+  "operations.waitingQuota": "Очікування: денну квоту Диска вичерпано.",
+  "operations.pauseUploads": "Призупинити надсилання до опівночі",
+  "operations.warnOnly": "Лише попереджати",
+  "operations.bandwidthCap": "Обмеження швидкості",
+  "operations.pauses": "Розклад пауз",
+  "operations.localTime":
+    "Місцевий час екземпляра. Паузи, що тривають після опівночі, починаються у вибрані дні.",
+  "operations.noPauses": "Запланованих пауз немає.",
+  "operations.invalidPauseName": "Введіть назву паузи до 80 символів.",
+  "operations.quotaAction": "Коли квоту вичерпано",
+  "operations.invalidQuota": "Укажіть додатне ціле число в ГБ.",
+  "operations.invalidBandwidth":
+    "Укажіть додатні цілі значення в Мбіт/с для щонайбільше 64 серверів.",
+  "operations.invalidWindow":
+    "Виберіть принаймні один день і два різні значення часу.",
   "operations.title": "Операції",
   "operations.now": "Зараз",
   "operations.results": "Результати й помилки",
@@ -8120,6 +8158,10 @@ const uk: LocaleDictionary = {
   "activity.selectedImportCount": "Вибрано: {{count}}",
   "activity.importEmpty": "Немає елементів імпорту.",
   "activity.activityEmpty": "Немає активних завантажень.",
+  "activity.clientUnresponsive":
+    "{{client}} не відповідає. Відомості про його завантаження нижче могли застаріти.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} не відповідає. Його завантаження показано станом на {{time}}.",
   "activity.queueStale":
     "Дані черги застаріли; показано останнє успішне оновлення.",
   "queue.title": "Тайтл",
@@ -8168,6 +8210,13 @@ const uk: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Не вдалося записати файл до місця призначення в бібліотеці.",
   "queue.offer.sourceRetained": "Імпортовано. Завантажений файл збережено.",
+  "queue.importAnyway": "Імпортувати все одно",
+  "queue.importAnywayConfirmTitle": "Імпортувати це завантаження все одно?",
+  "queue.importAnywayConfirmDescription":
+    "Ваші вподобання не враховуються лише для цього імпорту; усі інші перевірки й далі діють. Якщо в бібліотеці вже є цей елемент, його файл не замінюється; для цього скористайтеся ручним імпортом.",
+  "queue.importAnywayRan": "Імпорт виконано. Результат показано в черзі.",
+  "queue.importAnywayFailed": "Не вдалося імпортувати це завантаження.",
+  "queue.clientOutdated": "Застаріло: клієнт не відповідає",
   "queue.retryImportNow": "Повторити імпорт зараз",
   "queue.retryImportNowSuccess": "Імпорт незабаром виконається.",
   "queue.retryImportNowFailed": "Не вдалося повторити імпорт.",
@@ -9704,6 +9753,28 @@ const uk: LocaleDictionary = {
   "scoring.refreshFailed":
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
+  "settings.automaticPrimary": "Автоматично вибирати основний файл",
+  "settings.automaticPrimaryHelp":
+    "У всіх бібліотеках після зміни файлів або завершення аналізу вибирати файл із найвищою оцінкою. Ручний вибір зберігається.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Переглянути основні файли",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Вибрати найкращі файли в усій бібліотеці. Ручний вибір і файли на диску зберігаються.",
+  "settings.primaryChanges": "Запропоновані зміни на цій сторінці · {{count}}",
+  "settings.primaryMore": "На наступній сторінці є ще елементи для перевірки.",
+  "jobs.primaryChanged": "Застосовані зміни · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Основний файл змінився під час оновлення. Спробуйте ще раз.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Вибір основного файлу недоступний.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Неможливо скасувати зміну, бо основний файл змінився.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Неможливо скасувати зміну, бо попередній файл більше недоступний.",
+  "history.automaticPrimary": "Основний файл змінено автоматично",
+  "history.undoAutomaticPrimary":
+    "Вибрати цей попередній файл вручну? Він замінить поточний вибір.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Автоматичний вибір основного файлу вимкнено.",
   "mediaFile.manualPrimary": "Основний (вручну)",
   "mediaFile.clearManualPrimary": "Повернути автоматичний вибір",
   "mediaFile.additional": "Додатковий",
@@ -17524,6 +17595,10 @@ const uk: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Відстеження цього чату вимкнено.",
   "telegram.refusal.channelInaccessible":
     "Telegram відмовив у доступі до цього чату.",
+  "telegram.refusal.historyWithheld":
+    "Telegram показує файли в цьому чаті, але не повернув жодного. Scryer продовжить спроби.",
+  "telegram.refusal.historyInProgress":
+    "Цей чат уже входить до поточного читання.",
   "telegram.refusal.channelLimit": "Досягнуто ліміту в 10 000 каналів і груп.",
   "telegram.refusal.invalidRequest": "Перевірте канал, бібліотеку й фільтри.",
   "telegram.refusal.notConfigured": "Спочатку збережіть облікові дані API.",

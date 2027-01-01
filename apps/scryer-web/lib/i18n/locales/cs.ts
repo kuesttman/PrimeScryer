@@ -2847,6 +2847,32 @@ const cs: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Toto hledání už neběží.",
   "jobs.cancelSearchFailed": "Hledání se nepodařilo zrušit.",
   "jobs.action.runArtworkNow": "Spustit nyní (přepsat plán)",
+  "operations.serversTab": "Servery a limity",
+  "operations.servers": "Servery",
+  "operations.noServers": "Zatím se neozval žádný server.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disk je téměř plný",
+  "operations.idle": "Žádné aktivní úlohy",
+  "operations.bandwidth": "Využitá šířka pásma",
+  "operations.driveToday": "Disk Google dnes",
+  "operations.quota": "Denní kvóta Disku Google",
+  "operations.quotaReached": "Kvóta vyčerpána",
+  "operations.waitingSchedule": "Čeká na konec naplánovaného pozastavení.",
+  "operations.waitingQuota": "Čeká: denní kvóta Disku je vyčerpána.",
+  "operations.pauseUploads": "Pozastavit nahrávání do půlnoci",
+  "operations.warnOnly": "Pouze upozornit",
+  "operations.bandwidthCap": "Limit šířky pásma",
+  "operations.pauses": "Časy pozastavení",
+  "operations.localTime":
+    "Místní čas instance. Pauzy přes půlnoc začínají ve vybraných dnech.",
+  "operations.noPauses": "Žádné naplánované pauzy.",
+  "operations.invalidPauseName":
+    "Zadejte název pozastavení (nejvýše 80 znaků).",
+  "operations.quotaAction": "Po dosažení kvóty",
+  "operations.invalidQuota": "Zadejte kladný celý počet GB.",
+  "operations.invalidBandwidth":
+    "Zadejte kladné celé hodnoty v Mbps pro nejvýše 64 serverů.",
+  "operations.invalidWindow": "Vyberte alespoň jeden den a dva různé časy.",
   "operations.title": "Operace",
   "operations.now": "Právě teď",
   "operations.results": "Výsledky a chyby",
@@ -5213,6 +5239,10 @@ const cs: LocaleDictionary = {
   "activity.selectedImportCount": "Vybráno: {{count}}",
   "activity.importEmpty": "Žádné položky importu.",
   "activity.activityEmpty": "Žádná aktivní stahování.",
+  "activity.clientUnresponsive":
+    "Klient {{client}} neodpovídá. Jeho stahování níže mohou být zastaralá.",
+  "activity.clientUnresponsiveSince":
+    "Klient {{client}} neodpovídá. Jeho stahování jsou zobrazena podle stavu z {{time}}.",
   "activity.queueStale":
     "Data fronty jsou zastaralá; zobrazuje se poslední úspěšné obnovení.",
   "queue.title": "Titul",
@@ -5261,6 +5291,13 @@ const cs: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Do cíle v knihovně se nepodařilo zapsat.",
   "queue.offer.sourceRetained": "Importováno. Stažený soubor zachován.",
+  "queue.importAnyway": "Přesto importovat",
+  "queue.importAnywayConfirmTitle": "Přesto importovat toto stahování?",
+  "queue.importAnywayConfirmDescription":
+    "Vaše preference se neuplatní jen u tohoto importu; všechny ostatní kontroly platí dál. Pokud už knihovna tuto položku obsahuje, její soubor zůstane na místě; k jeho nahrazení použijte ruční import.",
+  "queue.importAnywayRan": "Import proběhl. Výsledek je vidět ve frontě.",
+  "queue.importAnywayFailed": "Toto stahování se přesto nepodařilo importovat.",
+  "queue.clientOutdated": "Zastaralé: klient neodpovídá",
   "queue.retryImportNow": "Opakovat import nyní",
   "queue.retryImportNowSuccess": "Import se brzy spustí.",
   "queue.retryImportNowFailed": "Opakování importu se nezdařilo.",
@@ -6527,6 +6564,28 @@ const cs: LocaleDictionary = {
   "scoring.refreshFailed":
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
+  "settings.automaticPrimary": "Automaticky vybrat primární soubor",
+  "settings.automaticPrimaryHelp":
+    "Po změně souborů nebo dokončení analýzy vybrat ve všech knihovnách soubor s nejvyšším skóre. Ruční výběr zůstane zachován.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Přehodnotit primární soubory",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Vybrat nejlepší soubory v celé této knihovně. Ruční výběr i soubory na disku zůstanou zachovány.",
+  "settings.primaryChanges": "Navrhované změny na této stránce · {{count}}",
+  "settings.primaryMore": "Na další stránce zbývají položky ke kontrole.",
+  "jobs.primaryChanged": "Provedené změny · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primární soubor se během aktualizace změnil. Zkuste to znovu.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Výběr primárního souboru není dostupný.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Změnu nelze vrátit, protože se primární soubor změnil.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Změnu nelze vrátit, protože předchozí soubor už není dostupný.",
+  "history.automaticPrimary": "Primární soubor byl změněn automaticky",
+  "history.undoAutomaticPrimary":
+    "Nastavit tento předchozí soubor jako ruční volbu? Nahradí aktuální výběr.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatický výběr primárního souboru je vypnutý.",
   "mediaFile.manualPrimary": "Primární (ručně)",
   "mediaFile.clearManualPrimary": "Zpět na automatický výběr",
   "mediaFile.additional": "Doplňkové",
@@ -12681,6 +12740,18 @@ const cs: LocaleDictionary = {
     "Toto opakování importu už běží nebo čeká na sladění.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Záznam opakovaného importu nebyl nalezen.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Tento import nezadržuje žádná preference, takže není co přesto importovat. Obnovte frontu.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Soubor nemá zvuk v požadovaném jazyce.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Kvalita souboru neodpovídá tomu, co vydání uvádělo.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Profil kvality titulu tento soubor odmítá.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Vaše pravidla stahování tento soubor odmítají.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Pravidlo stahování se pro tento soubor nepodařilo vyhodnotit.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatické opakování importu bylo zastaveno: opakované pokusy nepřinesly žádný pokrok. Po odstranění příčiny import zopakujte.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -17277,6 +17348,10 @@ const cs: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Sledování tohoto chatu je vypnuté.",
   "telegram.refusal.channelInaccessible":
     "Telegram odepřel přístup k tomuto chatu.",
+  "telegram.refusal.historyWithheld":
+    "Telegram v tomto chatu eviduje soubory, ale žádné nevrátil. Scryer to bude zkoušet dál.",
+  "telegram.refusal.historyInProgress":
+    "Tento chat už je součástí probíhajícího čtení.",
   "telegram.refusal.channelLimit": "Byl dosažen limit 10 000 kanálů a skupin.",
   "telegram.refusal.invalidRequest": "Zkontrolujte kanál, knihovnu a filtry.",
   "telegram.refusal.notConfigured": "Nejprve uložte přístupové údaje k API.",

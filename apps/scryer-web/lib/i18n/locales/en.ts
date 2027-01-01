@@ -1712,6 +1712,18 @@ const en: LocaleDictionary = {
     "This import retry is already running or awaiting reconciliation.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Retry import record was not found.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "No preference is holding this import, so there is nothing to import anyway. Refresh the queue.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "The file has no audio in a required language.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "The file's quality is not what its release announced.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "The title's quality profile refuses this file.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Your download rules refuse this file.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "A download rule could not be evaluated for this file.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatic import retries stopped: repeated attempts made no progress. Retry the import once the cause is fixed.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -5898,6 +5910,32 @@ const en: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "This search is no longer running.",
   "jobs.cancelSearchFailed": "Could not cancel the search.",
   "jobs.action.runArtworkNow": "Run now (override schedule)",
+  "operations.serversTab": "Servers and limits",
+  "operations.servers": "Servers",
+  "operations.noServers": "No servers have reported yet.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disk almost full",
+  "operations.idle": "No active jobs",
+  "operations.bandwidth": "Bandwidth in use",
+  "operations.driveToday": "Drive today",
+  "operations.quota": "Daily Drive quota",
+  "operations.quotaReached": "Quota reached",
+  "operations.waitingSchedule": "Waiting for the scheduled pause to end.",
+  "operations.waitingQuota": "Waiting: daily Drive quota reached.",
+  "operations.pauseUploads": "Pause uploads until midnight",
+  "operations.warnOnly": "Warn only",
+  "operations.bandwidthCap": "Bandwidth limit",
+  "operations.pauses": "Pause windows",
+  "operations.localTime":
+    "Instance time. Overnight pauses start on the selected days.",
+  "operations.noPauses": "No scheduled pauses.",
+  "operations.invalidPauseName": "Enter a pause name of up to 80 characters.",
+  "operations.quotaAction": "When the quota is reached",
+  "operations.invalidQuota": "Enter a positive whole number of GB.",
+  "operations.invalidBandwidth":
+    "Use positive whole Mbps for up to 64 servers.",
+  "operations.invalidWindow":
+    "Select at least one day and two different times.",
   "operations.title": "Operations",
   "operations.now": "Now",
   "operations.results": "Results and errors",
@@ -7974,6 +8012,10 @@ const en: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} selected",
   "activity.importEmpty": "No import items.",
   "activity.activityEmpty": "No active downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} is not answering. Its downloads below may be outdated.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} is not answering. Its downloads are shown as of {{time}}.",
   "activity.queueStale":
     "Queue data is stale; showing the last successful refresh.",
   "queue.title": "Title",
@@ -8019,6 +8061,13 @@ const en: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "The library destination could not be written.",
   "queue.offer.sourceRetained": "Imported. Download kept.",
+  "queue.importAnyway": "Import anyway",
+  "queue.importAnywayConfirmTitle": "Import this download anyway?",
+  "queue.importAnywayConfirmDescription":
+    "Your preferences are set aside for this import only; every other check still applies. If the library already holds this item, its file is not replaced; use manual import for that.",
+  "queue.importAnywayRan": "The import ran. The queue shows its result.",
+  "queue.importAnywayFailed": "Could not import this download anyway.",
+  "queue.clientOutdated": "Outdated: client not answering",
   "queue.retryImportNow": "Retry import now",
   "queue.retryImportNowSuccess": "The import will run shortly.",
   "queue.retryImportNowFailed": "Failed to retry the import.",
@@ -9525,6 +9574,28 @@ const en: LocaleDictionary = {
   "scoring.refreshFailed":
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
+  "settings.automaticPrimary": "Choose the primary file automatically",
+  "settings.automaticPrimaryHelp":
+    "In all libraries, select the highest-scoring file when files change or analysis finishes. Manual choices stay in place.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Review primary files",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Select the best files across this library. Manual choices stay in place and files stay on disk.",
+  "settings.primaryChanges": "Proposed changes on this page · {{count}}",
+  "settings.primaryMore": "There is more to check on the next page.",
+  "jobs.primaryChanged": "Changes applied · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "The primary file changed during the update. Try again.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Primary file selection is unavailable.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Cannot undo because the primary file has changed.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Cannot undo because the previous file is no longer available.",
+  "history.automaticPrimary": "Primary file changed automatically",
+  "history.undoAutomaticPrimary":
+    "Set this previous file as the manual choice? It will replace the current selection.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatic primary file selection is off.",
   "mediaFile.manualPrimary": "Primary (manual)",
   "mediaFile.clearManualPrimary": "Back to automatic",
   "mediaFile.additional": "Additional",
@@ -17165,6 +17236,10 @@ const en: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Monitoring is disabled for this chat.",
   "telegram.refusal.channelInaccessible":
     "Telegram denied access to this chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram counts files in this chat but returned none. Scryer will keep trying.",
+  "telegram.refusal.historyInProgress":
+    "This chat is already part of the read in progress.",
   "telegram.refusal.channelLimit":
     "Limit of 10,000 channels and groups reached.",
   "telegram.refusal.invalidRequest": "Check the channel, library and filters.",

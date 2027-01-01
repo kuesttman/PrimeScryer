@@ -122,6 +122,7 @@ function inventoryFixture() {
       filter: telegram.Filters = filters,
       cursor: telegram.Cursor | null = null,
       visible = true,
+      refreshStatus?: () => void,
     ) {
       reset();
       return hooks.useInventory(
@@ -132,6 +133,7 @@ function inventoryFixture() {
         filter,
         cursor,
         cursor ? 2 : 1,
+        refreshStatus,
       );
     },
     async respond(query: string, data: object | null) {
@@ -191,6 +193,31 @@ test("inventory keeps the same counts and page until the mutation refresh replac
   const changed = render(1, { search: "other" });
   assert.equal(changed.counts, undefined);
   assert.equal(changed.page, undefined);
+});
+
+test("a page with a read in progress or paused refreshes the wait deadline once", async () => {
+  const { render, respond } = inventoryFixture();
+  let refreshes = 0;
+  const refreshStatus = () => void refreshes++;
+  const show = (version: number) =>
+    render(version, undefined, null, true, refreshStatus);
+  const counts = { total: 1, suggested: 1, maybe: 0, none: 0 };
+  const states = [
+    [{ reading: false, stopReason: null }, 0],
+    [{ reading: false, stopReason: "TELEGRAM_FLOOD_WAIT" }, 1],
+    [{ reading: false, stopReason: "TELEGRAM_TIMEOUT" }, 1],
+  ] as const;
+  for (const [version, [history, expected]] of states.entries()) {
+    show(version);
+    await respond(api.countsQuery, { telegramChannelCounts: counts });
+    show(version);
+    await respond(api.channelsQuery, {
+      telegramChannels: [{ id: "1", history }],
+    });
+    show(version);
+    show(version);
+    assert.equal(refreshes, expected);
+  }
 });
 
 test("pending revocation replaces login and only confirms forget after an explicit choice", async () => {

@@ -3752,6 +3752,11 @@ pub struct DownloadQueueItem {
     pub import_type: Option<ImportType>,
     pub import_error_code: Option<ImportErrorCode>,
     pub import_error_message: Option<String>,
+    /// Why a preference refused the stored import, when that is what stopped
+    /// it. The operator may import such a download anyway; `None` for every
+    /// other outcome.
+    #[serde(default)]
+    pub import_refusal_code: Option<String>,
     pub imported_at: Option<String>,
     #[serde(default)]
     pub delete_status: Option<DownloadQueueDeleteStatus>,
@@ -5832,6 +5837,12 @@ pub struct PrimaryFileChangedEventData {
     pub file_id: String,
     pub episode_ids: Vec<String>,
     pub manual: bool,
+    #[serde(default)]
+    pub automatic: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_path: Option<String>,
 }
 
 /// The operator changed or cleared the editorial decision on a movie copy.

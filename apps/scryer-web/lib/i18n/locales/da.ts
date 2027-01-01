@@ -1730,6 +1730,18 @@ const da: LocaleDictionary = {
     "Dette nye importforsøg kører allerede eller venter på afstemning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten til det nye forsøg blev ikke fundet.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ingen præference holder denne import tilbage, så der er intet at importere alligevel. Opdater køen.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Filen har ingen lyd på et påkrævet sprog.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Filens kvalitet er ikke den, udgivelsen angav.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Titlens kvalitetsprofil afviser denne fil.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Dine downloadregler afviser denne fil.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "En downloadregel kunne ikke evalueres for denne fil.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøg er stoppet: gentagne forsøg kom ikke videre. Prøv importen igen, når årsagen er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -5959,6 +5971,32 @@ const da: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Denne søgning kører ikke længere.",
   "jobs.cancelSearchFailed": "Søgningen kunne ikke annulleres.",
   "jobs.action.runArtworkNow": "Kør nu (tilsidesæt tidsplan)",
+  "operations.serversTab": "Servere og grænser",
+  "operations.servers": "Servere",
+  "operations.noServers": "Ingen servere har meldt sig endnu.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disken er næsten fuld",
+  "operations.idle": "Ingen aktive opgaver",
+  "operations.bandwidth": "Båndbredde i brug",
+  "operations.driveToday": "Drev i dag",
+  "operations.quota": "Daglig kvote for Drev",
+  "operations.quotaReached": "Kvoten er nået",
+  "operations.waitingSchedule": "Venter på, at den planlagte pause slutter.",
+  "operations.waitingQuota": "Venter: Dagens Drive-kvote er nået.",
+  "operations.pauseUploads": "Sæt uploads på pause indtil midnat",
+  "operations.warnOnly": "Giv kun besked",
+  "operations.bandwidthCap": "Båndbreddegrænse",
+  "operations.pauses": "Pauser",
+  "operations.localTime":
+    "Instansens lokale tid. Pauser hen over midnat starter på de valgte dage.",
+  "operations.noPauses": "Ingen planlagte pauser.",
+  "operations.invalidPauseName": "Angiv et navn til pausen på højst 80 tegn.",
+  "operations.quotaAction": "Når kvoten er nået",
+  "operations.invalidQuota": "Angiv et positivt helt antal GB.",
+  "operations.invalidBandwidth":
+    "Brug positive heltal i Mbps for højst 64 servere.",
+  "operations.invalidWindow":
+    "Vælg mindst én dag og to forskellige tidspunkter.",
   "operations.title": "Handlinger",
   "operations.now": "Nu",
   "operations.results": "Resultater og fejl",
@@ -8107,6 +8145,10 @@ const da: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} valgt",
   "activity.importEmpty": "Ingen importelementer.",
   "activity.activityEmpty": "Ingen aktive downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} svarer ikke. Klientens downloads herunder kan være forældede.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} svarer ikke. Klientens downloads vises, som de var {{time}}.",
   "activity.queueStale":
     "Kødata er forældede; viser den seneste vellykkede opdatering.",
   "queue.title": "Titel",
@@ -8155,6 +8197,13 @@ const da: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Der kunne ikke skrives til bibliotekets destination.",
   "queue.offer.sourceRetained": "Importeret. Download bevaret.",
+  "queue.importAnyway": "Importér alligevel",
+  "queue.importAnywayConfirmTitle": "Importér denne download alligevel?",
+  "queue.importAnywayConfirmDescription":
+    "Dine præferencer tilsidesættes kun for denne import; alle andre kontroller gælder stadig. Hvis biblioteket allerede har dette element, erstattes filen ikke; brug manuel import til det.",
+  "queue.importAnywayRan": "Importen blev kørt. Køen viser resultatet.",
+  "queue.importAnywayFailed": "Kunne ikke importere denne download alligevel.",
+  "queue.clientOutdated": "Forældet: klienten svarer ikke",
   "queue.retryImportNow": "Prøv import igen nu",
   "queue.retryImportNowSuccess": "Importen kører om lidt.",
   "queue.retryImportNowFailed": "Kunne ikke prøve importen igen.",
@@ -9704,6 +9753,28 @@ const da: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kunne ikke opdatere point. Kontrollér dit valg og dine tilladelser.",
   "mediaFile.primary": "Primær",
+  "settings.automaticPrimary": "Vælg automatisk den primære fil",
+  "settings.automaticPrimaryHelp":
+    "Vælg filen med flest point i alle biblioteker, når filer ændres, eller analysen afsluttes. Manuelle valg bevares.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Gennemgå primære filer",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Vælg de bedste filer i hele dette bibliotek. Manuelle valg og filer på disken bevares.",
+  "settings.primaryChanges": "Foreslåede ændringer på denne side · {{count}}",
+  "settings.primaryMore": "Der er mere at gennemgå på næste side.",
+  "jobs.primaryChanged": "Udførte ændringer · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Den primære fil blev ændret under opdateringen. Prøv igen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Valg af primær fil er ikke tilgængeligt.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Du kan ikke fortryde, fordi den primære fil er ændret.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Du kan ikke fortryde, fordi den tidligere fil ikke længere er tilgængelig.",
+  "history.automaticPrimary": "Primær fil ændret automatisk",
+  "history.undoAutomaticPrimary":
+    "Vælg denne tidligere fil manuelt? Den erstatter det aktuelle valg.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatisk valg af primær fil er slået fra.",
   "mediaFile.manualPrimary": "Primær (manuelt valgt)",
   "mediaFile.clearManualPrimary": "Tilbage til automatisk valg",
   "mediaFile.additional": "Ekstra",
@@ -17478,6 +17549,10 @@ const da: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Overvågning af denne chat er slået fra.",
   "telegram.refusal.channelInaccessible":
     "Telegram nægtede adgang til denne chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram tæller filer i denne chat, men returnerede ingen. Scryer prøver igen.",
+  "telegram.refusal.historyInProgress":
+    "Denne chat er allerede med i den igangværende læsning.",
   "telegram.refusal.channelLimit":
     "Grænsen på 10.000 kanaler og grupper er nået.",
   "telegram.refusal.invalidRequest": "Tjek kanalen, biblioteket og filtrene.",

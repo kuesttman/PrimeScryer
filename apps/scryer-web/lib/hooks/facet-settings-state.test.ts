@@ -554,3 +554,52 @@ test(
     assert.equal(saved.get("ANIME"), "DASH");
   },
 );
+
+test(
+  "automatic primary is one switch across media scopes and a rejected save keeps the last value",
+  { timeout: 30_000 },
+  async () => {
+    const inputs: object[] = [];
+    const h = harness({
+      query: () => ({
+        toPromise: async () => ({
+          data: {
+            mediaSettings: {
+              scope: "ANIME",
+              automaticPrimary: true,
+              libraryPath: "",
+              rootFolders: [],
+              requiredAudioLanguages: [],
+            },
+          },
+        }),
+      }),
+      mutation: (_query: string, { input }: { input: object }) => ({
+        toPromise: async () => {
+          inputs.push(input);
+          return inputs.length === 1
+            ? { data: { updateMediaSettings: { automaticPrimary: false } } }
+            : { error: new Error("save rejected") };
+        },
+      }),
+    });
+    const render = (scope: string) =>
+      h.render<UseMediaSettingsResult>(
+        "use-media-settings.ts",
+        "useMediaSettings",
+        scope,
+      );
+    await render("ANIME").refreshMediaSettings();
+    assert.equal(render("ANIME").automaticPrimary, true);
+    const key = "media.automatic_primary";
+    await render("ANIME").saveSetting("system", undefined, key, "false");
+    assert.equal(render("MOVIE").automaticPrimary, false);
+    await render("MOVIE").saveSetting("system", undefined, key, "true");
+    assert.equal(render("ANIME").automaticPrimary, false);
+    assert.deepEqual(inputs, [
+      { scope: "ANIME", automaticPrimary: false },
+      { scope: "MOVIE", automaticPrimary: true },
+    ]);
+    assert.deepEqual(h.messages, ["save rejected"]);
+  },
+);

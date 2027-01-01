@@ -114,6 +114,15 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   unavailable source, a full disk and denied permissions never count. A
   manual import whose source cleanup failed six times carries the same code.
   Operator fixes the cause, then retries the import from the queue item.
+- `IMPORT_PREFERENCE_RULE_BLOCKED`, `IMPORT_PREFERENCE_RULE_ERROR`,
+  `IMPORT_PREFERENCE_AUDIO_LANGUAGE`, `IMPORT_PREFERENCE_PROFILE_REFUSED`,
+  `IMPORT_PREFERENCE_NOT_AS_ANNOUNCED`: a download rule, a rule that could not
+  be evaluated, a required language, the quality profile, or a file that is not
+  the quality its release announced refused the import. Also in
+  `importRefusalCode`, which stays set when `attentionReasonCode` names
+  something else. The operator can choose **Import anyway** on the queue item;
+  every other check still applies to that import, and it never replaces a file
+  the library already holds. Replacing one takes a manual import.
 - `EPISODE_SEGMENTS_PROTECTED`: confirmation of a file's ordered episode
   segments holds automatic upgrades for its covered episodes in the same quality
   profile, including episodes where the file is additional.

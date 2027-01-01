@@ -190,6 +190,8 @@ export type DownloadQueueItem = {
   importStatus: ImportStatus | null;
   importErrorCode: ImportErrorCode | null;
   importErrorMessage: string | null;
+  /** The preference that refused the import, which the operator may overrule. */
+  importRefusalCode?: string | null;
   importedAt: string | null;
   deleteStatus: DownloadQueueDeleteStatus | null;
   deleteErrorMessage: string | null;
@@ -237,6 +239,8 @@ export type DownloadImportActions = {
   resumeImportTracking?: boolean;
   /** Run the automatic import now instead of waiting out its retry backoff. */
   retryImportNow?: boolean;
+  /** Import the download although a preference refused it. */
+  importAnyway?: boolean;
 };
 
 export type ActiveImportStream = {
@@ -273,6 +277,15 @@ export type DownloadImportPage = {
   items: DownloadQueueItem[];
   hasMore: boolean;
   totalCount: number;
+};
+
+/** An enabled download client that did not answer the last queue poll. */
+export type UnresponsiveDownloadClient = {
+  clientId: string;
+  clientName: string;
+  clientType: string;
+  /** How old the client's rows are; null when that is not known. */
+  lastAnsweredAt: string | null;
 };
 
 export type DownloadClientFilterOption = {

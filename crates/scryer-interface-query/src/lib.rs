@@ -530,6 +530,16 @@ fn from_download_queue_page(
         updated_at: page.updated_at,
         ready: page.ready,
         stale: page.stale,
+        unresponsive_clients: page
+            .unresponsive_clients
+            .into_iter()
+            .map(|client| UnresponsiveDownloadClientPayload {
+                client_id: client.client_id.into(),
+                client_name: client.client_name,
+                client_type: client.client_type,
+                last_answered_at: client.last_answered_at,
+            })
+            .collect(),
     }
 }
 
@@ -828,6 +838,30 @@ impl TitlePayloadSelection {
             },
         }
     }
+}
+
+/// One automatic change proposed for a movie or episode.
+#[derive(SimpleObject)]
+struct LibraryPrimaryFileChange {
+    /// The title whose primary file would change.
+    title_id: ID,
+    /// Display name of the title.
+    title_name: String,
+    /// The affected episode, or null for a movie.
+    episode_id: Option<ID>,
+    /// Path of the current primary, or null when there is none.
+    previous_path: Option<String>,
+    /// Path of the proposed primary.
+    selected_path: String,
+}
+
+/// A read-only sample of automatic primary file changes in one library.
+#[derive(SimpleObject)]
+struct LibraryPrimaryFilesPreview {
+    /// Proposed changes on this page.
+    items: Vec<LibraryPrimaryFileChange>,
+    /// Cursor for the next sample, or null on the last page.
+    next_cursor: Option<String>,
 }
 
 #[derive(Default)]
@@ -1735,6 +1769,45 @@ impl CatalogQueries {
             .into_iter()
             .map(Into::into)
             .collect())
+    }
+
+    /// Preview automatic primary file selection in one library. Requires system settings and title management.
+    async fn preview_library_primary_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library to preview.")] library_id: ID,
+        #[graphql(desc = "Cursor returned by the preceding page.")] after: Option<String>,
+        #[graphql(desc = "Sample size, default 20 and clamped to 1 through 100.")] limit: Option<
+            i32,
+        >,
+    ) -> GqlResult<LibraryPrimaryFilesPreview> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let fields = ctx.look_ahead();
+        let page = app
+            .preview_library_primary_files(
+                &actor,
+                library_id.as_ref(),
+                after.as_deref(),
+                limit.unwrap_or(20).clamp(1, 100) as usize,
+                fields.field("items").exists() || fields.field("nextCursor").exists(),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(LibraryPrimaryFilesPreview {
+            next_cursor: page.next_cursor,
+            items: page
+                .items
+                .into_iter()
+                .map(|item| LibraryPrimaryFileChange {
+                    title_id: ID(item.title_id),
+                    title_name: item.title_name,
+                    episode_id: item.episode_id.map(ID),
+                    previous_path: item.previous_path,
+                    selected_path: item.selected_path,
+                })
+                .collect(),
+        })
     }
 
     /// List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
