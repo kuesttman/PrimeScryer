@@ -21,10 +21,10 @@ const CURSOR_QUERY: &str = "query($library: ID!) {
 /// Counts the statements sqlx runs on any thread. Each test runs in its own
 /// process, so the global subscriber sees only this one.
 #[derive(Clone, Default)]
-struct Statements(std::sync::Arc<std::sync::atomic::AtomicUsize>);
+pub(super) struct Statements(std::sync::Arc<std::sync::atomic::AtomicUsize>);
 
 impl Statements {
-    fn get(&self) -> usize {
+    pub(super) fn get(&self) -> usize {
         self.0.load(std::sync::atomic::Ordering::SeqCst)
     }
 }

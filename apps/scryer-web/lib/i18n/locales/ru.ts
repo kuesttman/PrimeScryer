@@ -3704,6 +3704,8 @@ const ru: LocaleDictionary = {
   "mediaFile.pendingScan": "Ожидает сканирования",
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
+  "mediaFile.manualPrimary": "Основной (вручную)",
+  "mediaFile.clearManualPrimary": "Вернуть автоматический выбор",
   "mediaFile.additional": "Дополнительный",
   "fileTags.title": "Метки файлов",
   "fileTags.allTags": "Все метки",
@@ -3981,7 +3983,7 @@ const ru: LocaleDictionary = {
     "{{name}} добавлено в каталог. Автоматический поиск поставлен в очередь.",
   "status.requestSubmitted": "Запрос для {{name}} отправлен.",
   "status.queueSuccess": "{{name}} добавлено в очередь",
-  "status.primaryMovieFileUpdated": "Основной файл фильма обновлён",
+  "status.primaryFileUpdated": "Настройка основного файла обновлена",
   "status.queuedLatest": "Последний релиз для {{name}} добавлен в очередь",
   "status.nothingFound": "Результаты не найдены.",
   "status.searchingTvdb": "Поиск метаданных TVDB для «{{query}}».",
@@ -4850,6 +4852,7 @@ const ru: LocaleDictionary = {
   "history.fileDeleted": "Удалено",
   "history.fileRestored": "Восстановлено",
   "history.markedBad": "Помечено как плохое",
+  "history.primaryFileChanged": "Основной файл изменён",
   "history.fileRenamed": "Переименовано",
   "history.rematched": "Повторно сопоставлено",
   "history.downloadIgnored": "Проигнорировано",
@@ -8340,6 +8343,8 @@ const ru: LocaleDictionary = {
     "Ожидающее переименование ссылается на тег тайтла, которого больше нет.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Основной файл фильма можно задать только для тайтлов фильмов, файлов фильмов сериала или файлов эпизодов.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Этот файл связан с несколькими фильмами сериала. Выберите фильм, который хотите обновить.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Укажите ровно один параметр: идентификатор тайтла или поисковый запрос.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":

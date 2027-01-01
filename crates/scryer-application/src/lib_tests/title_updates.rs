@@ -607,7 +607,8 @@ async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files(
         .await
         .expect("insert polluted out-of-folder file");
 
-    app.set_primary_movie_file(&user, &title.id, &new_primary_id)
+    let mut published = app.subscribe_domain_event_sequences(&user).await.unwrap();
+    app.set_primary_movie_file(&user, &title.id, &new_primary_id, None)
         .await
         .expect("promote primary movie file");
 
@@ -629,9 +630,30 @@ async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files(
     assert_eq!(role_for(&old_primary_id), MediaFileRole::Additional);
     assert_eq!(role_for(&out_of_folder_id), MediaFileRole::Primary);
 
-    let events = title_updated_events(&app, &title.id).await;
+    let events = app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            title_id: Some(title.id.clone()),
+            event_types: Some(vec![
+                DomainEventType::PrimaryFileChanged,
+                DomainEventType::TitleUpdated,
+            ]),
+            limit: 2,
+            ..Default::default()
+        })
+        .await
+        .expect("load the movie role change");
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].actor_user_id.as_deref(), Some(user.id.as_str()));
+    let DomainEventPayload::PrimaryFileChanged(change) = &events[0].payload else {
+        panic!("expected a primary file change");
+    };
+    assert_eq!(change.file_id, new_primary_id);
+    assert_eq!(change.previous_file_ids, [old_primary_id]);
+    assert!(change.manual && change.episode_ids.is_empty());
+    assert_eq!(published.try_recv().unwrap(), events[0].sequence);
 }
 
 #[tokio::test]
@@ -702,7 +724,7 @@ async fn set_primary_movie_file_inside_an_added_profile_leaves_mains_roles_alone
     )
     .await;
 
-    app.set_primary_movie_file(&user, &title.id, &added_additional)
+    app.set_primary_movie_file(&user, &title.id, &added_additional, None)
         .await
         .expect("promote within the added profile");
 
@@ -818,7 +840,7 @@ async fn set_primary_movie_file_scopes_series_movie_promotion_to_linked_files() 
         .await
         .expect("insert unrelated primary");
 
-    app.set_primary_movie_file(&user, &title.id, &new_primary_id)
+    app.set_primary_movie_file(&user, &title.id, &new_primary_id, None)
         .await
         .expect("promote series movie primary file");
 
@@ -839,6 +861,48 @@ async fn set_primary_movie_file_scopes_series_movie_promotion_to_linked_files() 
     assert_eq!(role_for(&new_primary_id), MediaFileRole::Primary);
     assert_eq!(role_for(&old_primary_id), MediaFileRole::Additional);
     assert_eq!(role_for(&unrelated_primary_id), MediaFileRole::Primary);
+
+    // The original implicit choice stays on the first film when a second
+    // mapping appears, even after selecting and clearing the shared file there.
+    let repo = &app.services.library.media_files;
+    repo.link_file_to_series_movie(&new_primary_id, "second-orbit")
+        .await
+        .unwrap();
+    let ambiguous = app
+        .set_primary_movie_file(&user, &title.id, &new_primary_id, None)
+        .await
+        .unwrap_err();
+    assert_eq!(
+        ambiguous.validation_reason(),
+        Some(crate::error_reasons::catalog::PRIMARY_SERIES_MOVIE_LINK_REQUIRED),
+    );
+    app.set_primary_movie_file(&user, &title.id, &new_primary_id, Some("second-orbit"))
+        .await
+        .unwrap();
+    let pins = repo
+        .manual_primary_files(std::slice::from_ref(&new_primary_id))
+        .await
+        .unwrap();
+    assert!(pins[&new_primary_id].1.contains("film:second-orbit"));
+    app.clear_manual_primary(
+        &user,
+        &title.id,
+        &new_primary_id,
+        None,
+        Some("second-orbit"),
+    )
+    .await
+    .unwrap();
+    let pins = repo
+        .manual_primary_files(std::slice::from_ref(&new_primary_id))
+        .await
+        .unwrap();
+    assert_eq!(pins[&new_primary_id].1.len(), 1);
+    assert!(
+        pins[&new_primary_id]
+            .1
+            .contains(&format!("film:{}", link.id))
+    );
 }
 
 #[tokio::test]
@@ -936,9 +1000,17 @@ async fn set_primary_movie_file_scopes_episode_promotion_to_linked_files() {
         .await
         .expect("make the unrelated file its episode's primary");
 
-    app.set_primary_movie_file(&user, &title.id, &new_primary_id)
+    app.set_primary_movie_file(&user, &title.id, &new_primary_id, None)
         .await
         .expect("promote episode primary file");
+    app.set_primary_episode_file(&user, &title.id, "episode-1", &new_primary_id)
+        .await
+        .expect("reselect the same link");
+    assert!(
+        app.set_primary_episode_file(&user, &title.id, "episode-2", &new_primary_id)
+            .await
+            .is_err()
+    );
 
     let files = app
         .services

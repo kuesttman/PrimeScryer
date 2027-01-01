@@ -527,6 +527,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_manual_primaries",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_media_file_release_backfill",
         classification: BackupTableClassification::ResetOnRestore,
     },
@@ -2141,6 +2145,7 @@ fn preserved_primescryer_tables(
     // reads the restored files.
     if manifest_tables.contains("media_files") {
         preserved.remove("ps_media_file_release");
+        preserved.remove("ps_manual_primaries");
     }
     // Walk state belongs to the restored rule and catalog snapshot.
     preserved.remove("ps_file_tag_rule_work");
@@ -2452,6 +2457,11 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     },
     PrimeScryerBackupTable {
         table: "ps_media_file_release",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_manual_primaries",
         references: &[],
         instants: &[],
     },
@@ -3772,12 +3782,16 @@ mod tests {
         let expected = BTreeSet::from([
             "media_files".to_string(),
             "ps_media_file_release".to_string(),
+            "ps_manual_primaries".to_string(),
         ]);
         let older = BTreeSet::from(["media_files".to_string()]);
         assert!(preserved_primescryer_tables(&older, &expected, catalog).is_empty());
         assert_eq!(
             preserved_primescryer_tables(&BTreeSet::new(), &expected, catalog),
-            BTreeSet::from(["ps_media_file_release".to_string()])
+            BTreeSet::from([
+                "ps_media_file_release".to_string(),
+                "ps_manual_primaries".to_string()
+            ])
         );
     }
 

@@ -901,6 +901,8 @@ const sr: LocaleDictionary = {
     "Преименовање на чекању упућује на ознаку наслова која више не постоји.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Главна датотека филма може се поставити само за филмове, датотеке филмова серије или датотеке епизода.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Ова датотека је повезана са више филмова серије. Изаберите филм који желите да ажурирате.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Наведите тачно једно: ID наслова или упит.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9649,6 +9651,8 @@ const sr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Бодови нису могли да се освеже. Проверите избор и дозволе.",
   "mediaFile.primary": "Главна",
+  "mediaFile.manualPrimary": "Главна (ручно)",
+  "mediaFile.clearManualPrimary": "Врати аутоматски избор",
   "mediaFile.additional": "Додатна",
   "fileTags.title": "Oznake datoteka",
   "fileTags.allTags": "Sve oznake",
@@ -10055,7 +10059,7 @@ const sr: LocaleDictionary = {
     "{{name}} је додат у каталог. Аутоматска претрага је стављена у ред.",
   "status.requestSubmitted": "Захтев за {{name}} је послат.",
   "status.queueSuccess": "{{name}} је стављен у ред",
-  "status.primaryMovieFileUpdated": "Главна датотека филма је ажурирана",
+  "status.primaryFileUpdated": "Избор главне датотеке је ажуриран",
   "status.blocklistEntryCleared": "Блокирано издање је уклоњено",
   "status.episodeFilesDeleteQueued":
     "Брисање датотека епизода стављено у ред: {{count}}",
@@ -11082,6 +11086,7 @@ const sr: LocaleDictionary = {
   "history.fileDeleted": "Обрисано",
   "history.fileRestored": "Враћено",
   "history.markedBad": "Означено као лоше",
+  "history.primaryFileChanged": "Промењена главна датотека",
   "history.fileRenamed": "Преименовано",
   "history.titleMoved": "Премештено",
   "history.rematched": "Поново упарено",

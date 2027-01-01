@@ -1168,7 +1168,7 @@ pub(super) fn bootstrap_with_cutoff_projection_state(
         quality_profiles,
         String::new(),
     )
-    .with_domain_events(Arc::new(MockDomainEventRepo::default()))
+    .with_domain_events(media_files.manual_primary_events.clone())
     .with_media_files(media_files)
     .with_libraries(linked_libraries)
     .build_partial_for_tests();
@@ -1619,6 +1619,7 @@ pub(super) fn bootstrap_with_scan_unmatched_and_metadata_tracking_and_repos(
     let domain_events = Arc::new(MockDomainEventRepo::default());
     let media_files = Arc::new(MockMediaFileRepo {
         episode_link_repair_events: Some(domain_events.clone()),
+        manual_primary_events: domain_events.clone(),
         ..Default::default()
     });
 

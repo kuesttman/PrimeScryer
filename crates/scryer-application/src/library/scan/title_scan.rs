@@ -1113,6 +1113,35 @@ async fn normalize_movie_file_roles_after_scan(
     for file in &media_files {
         groups.entry(&file.profile_slot).or_default().push(file);
     }
+    // Only duplicate primaries can displace a saved choice. Read all such
+    // choices once, and leave contradictions untouched if that read fails.
+    let conflicts = groups
+        .values()
+        .filter(|files| files.iter().filter(|f| f.role.is_primary()).take(2).count() > 1)
+        .flat_map(|files| {
+            files
+                .iter()
+                .filter(|f| f.role.is_primary())
+                .map(|f| f.id.clone())
+        })
+        .collect::<Vec<_>>();
+    let manual = if conflicts.is_empty() {
+        Default::default()
+    } else {
+        match app
+            .services
+            .library
+            .media_files
+            .manual_primary_files(&conflicts)
+            .await
+        {
+            Ok(choices) => choices,
+            Err(error) => {
+                warn!(%error, title_id = %title.id, "cannot resolve manual movie primaries");
+                return false;
+            }
+        }
+    };
     let mut title_updated = false;
     for (profile_slot, files) in groups {
         let newly_imported_file_count = files
@@ -1125,6 +1154,7 @@ async fn normalize_movie_file_roles_after_scan(
             profile_slot,
             &files,
             newly_imported_file_count,
+            &manual,
         )
         .await;
     }
@@ -1178,6 +1208,7 @@ async fn normalize_movie_file_roles_in_profile(
     profile_slot: &ProfileSlot,
     media_files: &[&TitleMediaFile],
     newly_imported_file_count: usize,
+    manual: &crate::primary_files::ManualPrimaries,
 ) -> bool {
     let primary_files = media_files
         .iter()
@@ -1201,7 +1232,13 @@ async fn normalize_movie_file_roles_in_profile(
     }
     let should_rank_primary =
         newly_imported_file_count == media_files.len() || primary_files.len() > 1;
-    let selected_primary_id = if should_rank_primary {
+    let selected_primary_id = if let Some(pinned) = primary_files.iter().find(|f| {
+        manual
+            .get(&f.id)
+            .is_some_and(|(_, scopes)| scopes.contains(""))
+    }) {
+        pinned.id.clone()
+    } else if should_rank_primary {
         let context = movie_role_scoring_context(app, title, profile_slot).await;
 
         // The election runs among the files recorded Primary. When the scan
@@ -1241,11 +1278,11 @@ async fn normalize_movie_file_roles_in_profile(
             title_id = %title.id,
             primary_file_id = %selected_primary_id,
             demoted = ?demoted,
-            "movie scan found more than one primary file; keeping the best-ranked one"
+            "movie scan found more than one primary file; keeping the operator choice or highest ranked primary"
         );
     }
 
-    let additional_file_ids = media_files
+    let additional_file_ids = primary_files
         .iter()
         .filter(|file| file.id != selected_primary_id)
         .map(|file| file.id.clone())
@@ -1265,10 +1302,10 @@ async fn normalize_movie_file_roles_in_profile(
         .services
         .library
         .media_files
-        .set_media_file_roles_for_title(&title.id, &selected_primary_id, &additional_file_ids)
+        .demote_duplicate_movie_primaries(&title.id, &selected_primary_id, &additional_file_ids)
         .await
     {
-        Ok(()) => true,
+        Ok(changed) => changed,
         Err(error) => {
             warn!(
                 error = %error,

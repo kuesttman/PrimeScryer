@@ -1,3 +1,4 @@
+import type { PrimaryFileHandler } from "@/lib/types/titles";
 import * as React from "react";
 import {
   ChevronDown,
@@ -77,7 +78,7 @@ export type SeriesMovieTimelineContentProps = {
   /// the viewer may manage this series' titles, which is what gates the picker.
   onSeriesMovieTagsChanged?: () => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onChangePrimaryFile?: PrimaryFileHandler;
   primaryMovieFileUpdatingId?: string | null;
   autoSearchSeriesMovieLoadingByLink: Record<string, boolean>;
   /** Movie titles that track the same film as this series movie. */
@@ -96,7 +97,7 @@ function SeriesMovieTimelineContent({
   libraryId,
   onRefreshSubtitles,
   onDeleteFile,
-  onMakePrimaryFile,
+  onChangePrimaryFile,
   primaryMovieFileUpdatingId = null,
   onSeriesMovieTagsChanged,
   sameFilmPlaces = [],
@@ -139,7 +140,15 @@ function SeriesMovieTimelineContent({
               libraryId={libraryId}
               onRefreshSubtitles={onRefreshSubtitles}
               onDeleteFile={onDeleteFile}
-              onMakePrimaryFile={onMakePrimaryFile}
+              onChangePrimaryFile={
+                onChangePrimaryFile
+                  ? (change) =>
+                      onChangePrimaryFile({
+                        ...change,
+                        seriesMovieLinkId: link.id,
+                      })
+                  : undefined
+              }
               primaryFileUpdatingId={primaryMovieFileUpdatingId}
               showPrimaryRoleBadge
               fileRowIdPrefix="series-overview-series-movie-file"

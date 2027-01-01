@@ -374,6 +374,8 @@ const it: LocaleDictionary = {
     "Una rinomina in sospeso fa riferimento a un tag del titolo che non esiste più.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Il file principale del film può essere impostato solo per titoli di film, file di film di serie o file di episodi.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Questo file è associato a più film della serie. Scegli il film da aggiornare.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Fornisci esattamente uno tra ID del titolo e query.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9724,6 +9726,8 @@ const it: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
+  "mediaFile.manualPrimary": "Principale (manuale)",
+  "mediaFile.clearManualPrimary": "Torna alla selezione automatica",
   "mediaFile.additional": "Aggiuntivo",
   "fileTags.title": "Etichette dei file",
   "fileTags.allTags": "Tutte le etichette",
@@ -10138,7 +10142,7 @@ const it: LocaleDictionary = {
     "{{name}} aggiunto al catalogo. Ricerca automatica accodata.",
   "status.requestSubmitted": "Richiesta inviata per {{name}}.",
   "status.queueSuccess": "{{name}} accodato",
-  "status.primaryMovieFileUpdated": "File principale del film aggiornato",
+  "status.primaryFileUpdated": "Preferenza per il file principale aggiornata",
   "status.blocklistEntryCleared": "Release bloccata rimossa",
   "status.episodeFilesDeleteQueued":
     "Eliminazione di {{count}} file di episodi accodata",
@@ -11056,6 +11060,7 @@ const it: LocaleDictionary = {
   "history.fileDeleted": "Eliminato",
   "history.fileRestored": "Ripristinato",
   "history.markedBad": "Segnato come difettoso",
+  "history.primaryFileChanged": "File principale cambiato",
   "history.fileRenamed": "Rinominato",
   "history.titleMoved": "Spostato",
   "history.rematched": "Riassegnato",

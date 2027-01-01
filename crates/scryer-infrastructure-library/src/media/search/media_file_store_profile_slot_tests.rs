@@ -208,6 +208,76 @@ fn sorted(mut rows: Vec<RoleRow>) -> Vec<RoleRow> {
 }
 
 #[tokio::test]
+async fn stale_episode_election_cannot_displace_a_manual_primary() {
+    let election = async {
+        let (services, store) = services().await;
+        let main = ProfileSlot::main();
+        let winner = add_episode_file(&store, "scan", &main, &[1, 2]).await;
+        let chosen = add_episode_file(&store, "manual", &main, &[1, 2]).await;
+        let other = add_episode_file(&store, "uhd", &uhd(), &[1]).await;
+        // An operator commits their choice after ranking, before the scan writes.
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(1), &chosen, &[])
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO ps_manual_primaries
+            (title_id, scope, profile_slot, file_id) VALUES (?, ?, ?, ?)",
+        )
+        .bind(SERIES)
+        .bind(format!("episode:{}", episode(1)))
+        .bind(main.as_str())
+        .bind(&chosen)
+        .execute(services.pool())
+        .await
+        .unwrap();
+        let before = episode_roles(&services, 1).await;
+        let result = store
+            .set_media_file_roles_for_episode(
+                SERIES,
+                &episode(1),
+                &winner,
+                std::slice::from_ref(&chosen),
+            )
+            .await;
+        assert_eq!(episode_roles(&services, 1).await, before);
+        assert_eq!(
+            result.unwrap_err().validation_reason(),
+            Some(scryer_application::episode_file_reassign_refusal::PRIMARY_CONFLICT)
+        );
+        let second_before = episode_roles(&services, 2).await;
+        let batch = store
+            .set_primary_media_file_for_episodes(SERIES, &[episode(2), episode(1)], &winner)
+            .await;
+        assert_eq!(episode_roles(&services, 1).await, before);
+        assert_eq!(episode_roles(&services, 2).await, second_before);
+        assert_eq!(
+            batch.unwrap_err().validation_reason(),
+            Some(scryer_application::episode_file_reassign_refusal::PRIMARY_CONFLICT)
+        );
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(2), &winner, &[])
+            .await
+            .unwrap();
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(1), &other, &[])
+            .await
+            .unwrap();
+        assert_eq!(
+            episode_roles(&services, 1).await,
+            sorted(vec![
+                row(&winner, "additional", &main),
+                row(&chosen, "primary", &main),
+                row(&other, "primary", &uhd())
+            ])
+        );
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(120), election)
+        .await
+        .expect("episode election completes");
+}
+
+#[tokio::test]
 async fn an_episode_has_one_primary_per_quality_profile() {
     let (services, store) = services().await;
     let main = ProfileSlot::main();

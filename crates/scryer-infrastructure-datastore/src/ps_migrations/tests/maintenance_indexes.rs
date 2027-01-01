@@ -13,6 +13,7 @@ fn maintenance_ddl_only_creates_the_approved_indexes() {
         "ps_idx_search_listings_advanced_at ON indexer_search_listings (advanced_at)",
         "ps_idx_lifecycle_claims_active_expiry ON lifecycle_claims (state, expires_at)",
         "ps_idx_lifecycle_claims_sweep ON lifecycle_claims (state, created_at, id)",
+        "ps_idx_primary_preview_episodes ON episodes (title_id, id)",
     ];
     let actual: Vec<_> = INDEXES.iter().map(|index| index.ddl()).collect();
     assert_eq!(
@@ -22,6 +23,10 @@ fn maintenance_ddl_only_creates_the_approved_indexes() {
 }
 
 const PLAN_CASES: &[(&str, &str)] = &[
+    (
+        "SELECT id FROM episodes WHERE title_id = 'preview' AND id > 'episode' ORDER BY id LIMIT 201",
+        "ps_idx_primary_preview_episodes",
+    ),
     (
         "SELECT id FROM indexer_search_candidate_sources WHERE first_seen_at < '2026-01-01' ORDER BY first_seen_at LIMIT 500",
         "ps_idx_search_candidate_sources_seen_at",

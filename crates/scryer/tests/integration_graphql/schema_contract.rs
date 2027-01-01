@@ -456,6 +456,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(sdl.contains("scalar Long"));
     assert!(sdl.contains("type TitleAliasPayload"));
     assert!(sdl.contains("taggedAliases: [TitleAliasPayload!]!"));
+    assert!(sdl.contains("manualPrimary("));
+    assert!(sdl.contains("seriesMovieLinkId: ID\n\t): Boolean!"));
+    assert!(sdl.contains("setPrimaryEpisodeFile("));
+    assert!(sdl.contains("clearManualPrimary("));
 
     let body = gql(
         &ctx,
@@ -1730,7 +1734,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 463,
+        mutation_field_count, 465,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2757,7 +2761,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // Telegram connection, login, discovery, channel, channel counts and reason.
         // Telegram files, counts and history.
         // External work adds two payloads, three inputs and five enums.
-        1591,
+        // Manual episode assignment and clearing a manual choice.
+        1593,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -3008,7 +3013,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds one input: 326->327.
     // Tagged media files add one input: 327->328.
     // Intake identification: 328->331.
-    assert_eq!(kind_count("INPUT_OBJECT"), 343);
+    assert_eq!(kind_count("INPUT_OBJECT"), 345);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -4503,6 +4508,7 @@ async fn graphql_introspection_title_history_filter_uses_event_type_enum() {
     assert!(names.contains(&"DOWNLOAD_FAILED"));
     assert!(names.contains(&"DOWNLOAD_IGNORED"));
     assert!(names.contains(&"REMATCHED"));
+    assert!(names.contains(&"PRIMARY_FILE_CHANGED"));
 }
 
 #[tokio::test]
@@ -6729,6 +6735,8 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
           setTitleMonitored: __type(name: "SetTitleMonitoredInput") { inputFields { name type { ...TypeRef } } }
           updateTitle: __type(name: "UpdateTitleInput") { inputFields { name type { ...TypeRef } } }
           setPrimaryMovieFile: __type(name: "SetPrimaryMovieFileInput") { inputFields { name type { ...TypeRef } } }
+          setPrimaryEpisodeFile: __type(name: "SetPrimaryEpisodeFileInput") { inputFields { name type { ...TypeRef } } }
+          clearManualPrimary: __type(name: "ClearManualPrimaryInput") { inputFields { name type { ...TypeRef } } }
           fixTitleMatch: __type(name: "FixTitleMatchInput") { inputFields { name type { ...TypeRef } } }
           setCollectionMonitored: __type(name: "SetCollectionMonitoredInput") { inputFields { name type { ...TypeRef } } }
           setEpisodeMonitored: __type(name: "SetEpisodeMonitoredInput") { inputFields { name type { ...TypeRef } } }
@@ -6841,6 +6849,11 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
         ("updateTitle", "titleId"),
         ("setPrimaryMovieFile", "titleId"),
         ("setPrimaryMovieFile", "fileId"),
+        ("setPrimaryEpisodeFile", "titleId"),
+        ("setPrimaryEpisodeFile", "episodeId"),
+        ("setPrimaryEpisodeFile", "fileId"),
+        ("clearManualPrimary", "titleId"),
+        ("clearManualPrimary", "fileId"),
         ("fixTitleMatch", "titleId"),
         ("setCollectionMonitored", "collectionId"),
         ("setEpisodeMonitored", "episodeId"),
@@ -6858,6 +6871,9 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
     }
 
     for (input_alias, field_name) in [
+        ("clearManualPrimary", "episodeId"),
+        ("clearManualPrimary", "seriesMovieLinkId"),
+        ("setPrimaryMovieFile", "seriesMovieLinkId"),
         // Nullable: a search names either a title or a query.
         ("searchReleases", "titleId"),
         ("searchReleases", "seriesMovieLinkId"),

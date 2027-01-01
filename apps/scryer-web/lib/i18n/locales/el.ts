@@ -930,6 +930,8 @@ const el: LocaleDictionary = {
     "Μια εκκρεμής μετονομασία αναφέρεται σε ετικέτα τίτλου που δεν υπάρχει πλέον.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Το κύριο αρχείο ταινίας μπορεί να οριστεί μόνο για τίτλους ταινιών, αρχεία ταινιών σειράς ή αρχεία επεισοδίων.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Αυτό το αρχείο συνδέεται με πολλές ταινίες της σειράς. Επιλέξτε την ταινία που θέλετε να ενημερώσετε.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Δώστε ακριβώς ένα από τα δύο: αναγνωριστικό τίτλου ή ερώτημα.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9869,6 +9871,8 @@ const el: LocaleDictionary = {
   "scoring.refreshFailed":
     "Δεν ήταν δυνατή η ανανέωση των βαθμολογιών. Ελέγξτε την επιλογή και τα δικαιώματά σας.",
   "mediaFile.primary": "Κύριο",
+  "mediaFile.manualPrimary": "Κύριο (χειροκίνητα)",
+  "mediaFile.clearManualPrimary": "Επιστροφή στην αυτόματη επιλογή",
   "mediaFile.additional": "Πρόσθετο",
   "fileTags.title": "Ετικέτες αρχείων",
   "fileTags.allTags": "Όλες οι ετικέτες",
@@ -10291,7 +10295,7 @@ const el: LocaleDictionary = {
     "Προστέθηκε στον κατάλογο: {{name}}. Η αυτόματη αναζήτηση μπήκε στην ουρά.",
   "status.requestSubmitted": "Υποβλήθηκε αίτημα: {{name}}.",
   "status.queueSuccess": "Στην ουρά: {{name}}",
-  "status.primaryMovieFileUpdated": "Το κύριο αρχείο ταινίας ενημερώθηκε",
+  "status.primaryFileUpdated": "Η επιλογή κύριου αρχείου ενημερώθηκε",
   "status.blocklistEntryCleared": "Η αποκλεισμένη κυκλοφορία αφαιρέθηκε",
   "status.episodeFilesDeleteQueued":
     "Διαγραφή αρχείων επεισοδίων στην ουρά: {{count}}",
@@ -11353,6 +11357,7 @@ const el: LocaleDictionary = {
   "history.fileDeleted": "Διαγράφηκε",
   "history.fileRestored": "Επαναφέρθηκε",
   "history.markedBad": "Σημάνθηκε ως προβληματικό",
+  "history.primaryFileChanged": "Αλλαγή κύριου αρχείου",
   "history.fileRenamed": "Μετονομάστηκε",
   "history.titleMoved": "Μετακινήθηκε",
   "history.rematched": "Νέα αντιστοίχιση",
