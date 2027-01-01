@@ -83,6 +83,24 @@ export function progressText(run: ActivityJobRun, t: Translate): string | null {
     : t(keys.of, { done: format(done), total: format(total), count: total });
 }
 
+/** Progress per second, always naming what is being counted. */
+export function progressRateText(
+  rate: number,
+  unit: JobProgressUnit | null,
+  t: Translate,
+): string {
+  // Seconds of media handled each second are a playback speed.
+  if (unit === "SECONDS") return `${rate.toLocaleString()}×`;
+  return t("operations.perSecond", {
+    value: unit
+      ? t(PROGRESS_KEYS[unit].done, {
+          done: formatProgressValue(rate, unit),
+          count: rate,
+        })
+      : rate.toLocaleString(),
+  });
+}
+
 export function progressPercent(run: ActivityJobRun): number | null {
   const { done, total } = run.progress;
   if (

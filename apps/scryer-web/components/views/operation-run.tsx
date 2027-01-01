@@ -26,6 +26,7 @@ import {
   statusTone,
 } from "@/lib/utils/job-progress";
 import {
+  operationMoving,
   operationRate,
   operationStatusKey,
   type OperationRun,
@@ -118,7 +119,7 @@ export function OperationCard({
     work?.message ??
     run.summaryText ??
     (phase ? t(phase) : null);
-  const failureCount = work ? Number(work.failed) : null;
+  const failureCount = work ? Number(work.failed) : 0;
   const status =
     busy === "pause" && run.status !== "PAUSED" && run.status !== "CANCELLING"
       ? "operations.pausing"
@@ -186,7 +187,7 @@ export function OperationCard({
               {percent !== null && <span>{Math.floor(percent)}%</span>}
             </div>
           )}
-          {!history && (
+          {!history && run.status !== "QUEUED" && (
             <Progress
               className="h-2"
               aria-label={name}
@@ -195,6 +196,9 @@ export function OperationCard({
               indeterminate={percent === null}
               indicatorClassName={cn(
                 "bg-[var(--scry-info-text)]",
+                // A still bar must not read as a percentage.
+                percent === null &&
+                  "motion-reduce:w-full motion-reduce:opacity-30",
                 run.status === "PAUSED" && "bg-[var(--scry-muted)]",
                 work?.noSignal && "bg-[var(--scry-warning-text)]",
                 percent === null &&
@@ -226,20 +230,14 @@ export function OperationCard({
               <strong className="text-foreground">{rate}</strong>
             </span>
           )}
-          {eta && !work?.noSignal && run.status !== "PAUSED" && (
+          {eta && operationMoving(run) && (
             <span>
               <Clock className="mr-1 inline size-3.5" />
               {t("activity.jobs.finishesAt", { value: time(eta) })}
             </span>
           )}
-          {failureCount !== null && (
-            <span
-              className={
-                failureCount > 0
-                  ? "font-medium text-[var(--scry-danger-text)]"
-                  : undefined
-              }
-            >
+          {failureCount > 0 && (
+            <span className="font-medium text-[var(--scry-danger-text)]">
               {t("operations.errors", { count: failureCount })}
             </span>
           )}
