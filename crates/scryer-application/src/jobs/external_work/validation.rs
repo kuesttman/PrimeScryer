@@ -35,20 +35,23 @@ fn invalid_progress() -> AppError {
     AppError::validation_refused(refusal::INVALID_PROGRESS, "Invalid external work progress")
 }
 
+pub(super) fn valid_kind(kind: &str) -> bool {
+    kind.len() <= 40
+        && kind.starts_with(|c: char| c.is_ascii_uppercase())
+        && !kind.ends_with('_')
+        && !kind.contains("__")
+        && kind
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+}
+
 impl Start {
     pub(super) fn validate(&self) -> AppResult<()> {
         text(&self.name, 80)?;
         text(&self.kind, 40)?;
         optional(self.key.as_deref(), 128)?;
         optional(self.server.as_deref(), 128)?;
-        if !self.kind.starts_with(|c: char| c.is_ascii_uppercase())
-            || self.kind.ends_with('_')
-            || self.kind.contains("__")
-            || !self
-                .kind
-                .bytes()
-                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
-        {
+        if !valid_kind(&self.kind) {
             return Err(AppError::validation_refused(
                 refusal::INVALID_KIND,
                 "Use SCREAMING_SNAKE for the work kind",

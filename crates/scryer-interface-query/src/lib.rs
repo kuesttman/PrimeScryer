@@ -3699,6 +3699,67 @@ impl ActivityQueries {
 #[allow(clippy::too_many_arguments)]
 #[Object]
 impl JobAndDownloadQueries {
+    /// List up to 64 external servers by identifier. Requires system settings management.
+    async fn external_servers(&self, ctx: &Context<'_>) -> GqlResult<Vec<ExternalServer>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let include_runs = ctx.look_ahead().field("activeRuns").exists();
+        let servers = app
+            .external_servers(&actor, include_runs)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(servers
+            .into_iter()
+            .map(|server| {
+                let health = server.snapshot.health;
+                ExternalServer {
+                    id: health.id,
+                    name: health.name,
+                    disk_free_bytes: Long(health.disk_free_bytes),
+                    disk_total_bytes: Long(health.disk_total_bytes),
+                    cpu_percent: health.cpu_percent,
+                    memory_percent: health.memory_percent,
+                    bandwidth_mbps: health.bandwidth_mbps,
+                    last_report_at: server.snapshot.last_report_at,
+                    no_signal: server.no_signal,
+                    active_runs: server.active_runs.into_iter().map(from_job_run).collect(),
+                }
+            })
+            .collect())
+    }
+
+    /// Read the current limits on external work. Requires system settings management.
+    async fn operations_limits(&self, ctx: &Context<'_>) -> GqlResult<OperationsLimits> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.operations_limits(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Read today's Drive upload totals. Requires system settings management.
+    async fn external_drive_usage(&self, ctx: &Context<'_>) -> GqlResult<ExternalDriveUsage> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let usage = app
+            .external_drive_usage(&actor, ctx.look_ahead().field("byKind").exists())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(ExternalDriveUsage {
+            day: usage.day.to_string(),
+            total_bytes: Long(usage.total),
+            by_kind: usage
+                .by_kind
+                .into_iter()
+                .map(|(kind, bytes)| ExternalDriveKindUsage {
+                    kind,
+                    bytes: Long(bytes),
+                })
+                .collect(),
+        })
+    }
+
     /// List job definitions visible to the caller.
     async fn jobs(&self, ctx: &Context<'_>) -> GqlResult<Vec<JobDefinitionPayload>> {
         let app = app_from_ctx(ctx)?;
