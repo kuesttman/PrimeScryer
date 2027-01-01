@@ -1265,7 +1265,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     assert_eq!(
-        query_field_count, 322,
+        query_field_count, 323,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1739,7 +1739,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 467,
+        mutation_field_count, 468,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2768,7 +2768,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // External work adds two payloads, three inputs and five enums.
         // Manual episode assignment and clearing a manual choice.
         // Servers and limits add seven objects, four inputs and two enums.
-        1606,
+        1608,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2965,7 +2965,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["TelegramFile", "TelegramFileCounts", "TelegramHistory"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 872);
+    assert_eq!(kind_count("OBJECT"), 874);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -6886,6 +6886,8 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
         ("clearManualPrimary", "episodeId"),
         ("clearManualPrimary", "seriesMovieLinkId"),
         ("setPrimaryMovieFile", "seriesMovieLinkId"),
+        ("setPrimaryMovieFile", "expectedPrimaryFileId"),
+        ("setPrimaryEpisodeFile", "expectedPrimaryFileId"),
         // Nullable: a search names either a title or a query.
         ("searchReleases", "titleId"),
         ("searchReleases", "seriesMovieLinkId"),

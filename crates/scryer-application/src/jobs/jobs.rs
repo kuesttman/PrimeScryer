@@ -51,7 +51,7 @@ enum JobExecutionPrincipal {
     System,
 }
 
-fn job_log_span(run: &JobRunRecord, actor: &User) -> tracing::Span {
+pub(crate) fn job_log_span(run: &JobRunRecord, actor: &User) -> tracing::Span {
     context_span(
         LogContext::workflow(WorkflowContext {
             kind: run.job_key.as_str().to_owned(),
@@ -831,6 +831,7 @@ impl AppUseCase {
             .job_runs
             .reconcile_interrupted_job_runs(excluded_run_ids)
             .await?;
+        self.close_interrupted_lifecycle_evaluations().await;
         self.external_checkpoints().await?;
         if reconciled == 0 {
             return Ok(0);
@@ -1598,6 +1599,9 @@ impl AppUseCase {
         if job_key == JobKey::PosterOverlayReconcile {
             return self.start_manual_overlay_pass(actor).await;
         }
+        if job_key == JobKey::LifecycleRuleEvaluation {
+            return self.start_manual_lifecycle_evaluation(actor).await;
+        }
         let hash_start = if job_key == JobKey::FullHashBackfill {
             let guard = self.runtime.jobs.full_hash_start_lock.lock().await;
             if self.runtime.jobs.full_hash_shutdown.is_cancelled() {
@@ -2184,13 +2188,17 @@ impl AppUseCase {
         job_key: JobKey,
         library_id: Option<&str>,
     ) -> AppResult<()> {
-        if self
-            .runtime
-            .jobs
-            .job_run_tracker
-            .has_active_job(job_key)
-            .await
-        {
+        let tracker = &self.runtime.jobs.job_run_tracker;
+        // A run that evaluates one lifecycle rule holds only that rule; the
+        // lease clock and the other rules go on beside it.
+        let running = if job_key == JobKey::LifecycleRuleEvaluation {
+            tracker
+                .has_active_operation(job_key, job_key.as_str())
+                .await
+        } else {
+            tracker.has_active_job(job_key).await
+        };
+        if running {
             return Err(AppError::validation_refused(
                 crate::error_reasons::jobs::ALREADY_RUNNING,
                 format!("{} is already running", job_key.display_name()),
@@ -2653,42 +2661,13 @@ impl AppUseCase {
             }
             JobKey::LifecycleRuleEvaluation => {
                 let report = self.run_lifecycle_rule_evaluation_job().await?;
-                let summary_json = serde_json::to_string(&report).ok();
-                // Lease bookkeeping runs whether or not the gate is open, so it
-                // is reported on both paths: an operator reading "nothing was
-                // evaluated" still needs to see that leases moved.
-                let lease_text = format!(
-                    "{} request lease(s) expired, {} started",
-                    report.leases_expired, report.leases_activated
-                );
-                if !report.gate_enabled {
-                    return Ok(JobExecutionOutcome::new(
-                        Some(format!(
-                            "Lifecycle evaluation is disabled by the instance gate; nothing was evaluated ({lease_text})"
-                        )),
-                        summary_json,
-                    ));
-                }
-                let summary_text = format!(
-                    "Evaluated {} rule(s) over {} title(s): {} candidate(s) opened, {} canceled, {} superseded, {} held; {lease_text}",
-                    report.rules_evaluated,
-                    report.titles_evaluated,
-                    report.candidates_created,
-                    report.candidates_canceled,
-                    report.candidates_superseded,
-                    report.candidates_held,
-                );
-                if report.rules_failed > 0 {
-                    Ok(JobExecutionOutcome::warning(
-                        Some(format!(
-                            "{summary_text}; {} rule(s) failed and their candidates were held",
-                            report.rules_failed
-                        )),
-                        summary_json,
-                    ))
+                let summary =
+                    crate::lifecycle_rules::evaluation_run::lifecycle_evaluation_summary(&report);
+                Ok(if summary.warning {
+                    JobExecutionOutcome::warning(Some(summary.text), summary.json)
                 } else {
-                    Ok(JobExecutionOutcome::new(Some(summary_text), summary_json))
-                }
+                    JobExecutionOutcome::new(Some(summary.text), summary.json)
+                })
             }
             JobKey::ListSync => {
                 let report = self
@@ -2852,6 +2831,7 @@ impl AppUseCase {
                 "this pass runs when its background service starts it",
             )),
             JobKey::BackupRestore
+            | JobKey::LibraryPrimaryFiles
             | JobKey::InteractiveReleaseSearch
             | JobKey::ExternalImportWarmup
             | JobKey::ExternalWork

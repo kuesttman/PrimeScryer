@@ -1,0 +1,21 @@
+# Recent evaluations started by hand, newest first, with progress and result. Needs the manage system settings permission.
+# Variables: {"limit": 10}
+query LifecycleEvaluationJobs($limit: Int) {
+  recentJobRuns(
+    limit: $limit
+    filter: { jobKey: LIFECYCLE_RULE_EVALUATION, triggerSources: [MANUAL] }
+  ) {
+    id
+    status
+    triggerRefId
+    startedAt
+    completedAt
+    progress {
+      done
+      total
+    }
+    outcomeReason
+    errorText
+    summaryJson
+  }
+}

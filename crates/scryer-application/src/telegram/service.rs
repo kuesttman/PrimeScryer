@@ -519,9 +519,11 @@ impl TelegramService {
 
     // Serialize admission across the gap where we must drop the work lock
     // for Completion. A pending wake cannot reclaim the automatic slot.
+    // A manual read never interrupts a pass that will still read its dialog.
     pub(super) async fn acquire_work(
         &self,
         automatic: bool,
+        channel: Option<i64>,
     ) -> AppResult<tokio::sync::MutexGuard<'_, Work>> {
         let _admission = self.history_admission.lock().await;
         let mut work = self.work.lock().await;
@@ -530,9 +532,13 @@ impl TelegramService {
                 automatic: true,
                 cancel,
                 done,
+                channels,
                 ..
             } = &*work
         {
+            if !cancel.is_cancelled() && channel.is_some_and(|id| channels.contains(&id)) {
+                return Err(refused(HISTORY_IN_PROGRESS));
+            }
             let done = done.clone();
             cancel.cancel();
             // The admission lock keeps the automatic worker out until the

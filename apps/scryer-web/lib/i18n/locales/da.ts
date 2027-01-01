@@ -5959,6 +5959,32 @@ const da: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Denne søgning kører ikke længere.",
   "jobs.cancelSearchFailed": "Søgningen kunne ikke annulleres.",
   "jobs.action.runArtworkNow": "Kør nu (tilsidesæt tidsplan)",
+  "operations.serversTab": "Servere og grænser",
+  "operations.servers": "Servere",
+  "operations.noServers": "Ingen servere har meldt sig endnu.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disken er næsten fuld",
+  "operations.idle": "Ingen aktive opgaver",
+  "operations.bandwidth": "Båndbredde i brug",
+  "operations.driveToday": "Drev i dag",
+  "operations.quota": "Daglig kvote for Drev",
+  "operations.quotaReached": "Kvoten er nået",
+  "operations.waitingSchedule": "Venter på, at den planlagte pause slutter.",
+  "operations.waitingQuota": "Venter: Dagens Drive-kvote er nået.",
+  "operations.pauseUploads": "Sæt uploads på pause indtil midnat",
+  "operations.warnOnly": "Giv kun besked",
+  "operations.bandwidthCap": "Båndbreddegrænse",
+  "operations.pauses": "Pauser",
+  "operations.localTime":
+    "Instansens lokale tid. Pauser hen over midnat starter på de valgte dage.",
+  "operations.noPauses": "Ingen planlagte pauser.",
+  "operations.invalidPauseName": "Angiv et navn til pausen på højst 80 tegn.",
+  "operations.quotaAction": "Når kvoten er nået",
+  "operations.invalidQuota": "Angiv et positivt helt antal GB.",
+  "operations.invalidBandwidth":
+    "Brug positive heltal i Mbps for højst 64 servere.",
+  "operations.invalidWindow":
+    "Vælg mindst én dag og to forskellige tidspunkter.",
   "operations.title": "Handlinger",
   "operations.now": "Nu",
   "operations.results": "Resultater og fejl",
@@ -9707,6 +9733,28 @@ const da: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kunne ikke opdatere point. Kontrollér dit valg og dine tilladelser.",
   "mediaFile.primary": "Primær",
+  "settings.automaticPrimary": "Vælg automatisk den primære fil",
+  "settings.automaticPrimaryHelp":
+    "Vælg filen med flest point i alle biblioteker, når filer ændres, eller analysen afsluttes. Manuelle valg bevares.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Gennemgå primære filer",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Vælg de bedste filer i hele dette bibliotek. Manuelle valg og filer på disken bevares.",
+  "settings.primaryChanges": "Foreslåede ændringer på denne side · {{count}}",
+  "settings.primaryMore": "Der er mere at gennemgå på næste side.",
+  "jobs.primaryChanged": "Udførte ændringer · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Den primære fil blev ændret under opdateringen. Prøv igen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Valg af primær fil er ikke tilgængeligt.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Du kan ikke fortryde, fordi den primære fil er ændret.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Du kan ikke fortryde, fordi den tidligere fil ikke længere er tilgængelig.",
+  "history.automaticPrimary": "Primær fil ændret automatisk",
+  "history.undoAutomaticPrimary":
+    "Vælg denne tidligere fil manuelt? Den erstatter det aktuelle valg.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatisk valg af primær fil er slået fra.",
   "mediaFile.manualPrimary": "Primær (manuelt valgt)",
   "mediaFile.clearManualPrimary": "Tilbage til automatisk valg",
   "mediaFile.additional": "Ekstra",
@@ -11739,6 +11787,24 @@ const da: LocaleDictionary = {
     "Vælg den regel, der skal handles på. Regler handler kun for sig selv, så at handle nu kræver én regel.",
   "settings.lifecycleRunStarted": "Kørsel startet.",
   "settings.lifecycleRunNotStarted": "Intet blev startet: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Seneste manuelle evaluering",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Den kører i baggrunden: du kan forlade siden og komme tilbage.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} evalueret · {{matched}} matchet · {{opened}} åbnet · {{closed}} lukket · {{held}} tilbageholdt · {{errors}} fejl",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regler, der mislykkedes: {{failed}}. Deres kandidater blev tilbageholdt.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Livscyklusregler er slået fra for denne instans.",
+  "settings.lifecycleRunReason.ruleDisabled": "Denne regel er deaktiveret.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Livscyklushandlinger er sat på pause for denne instans.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Denne regel kører allerede. Prøv igen, når den er færdig.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Denne evaluering kører allerede.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stoppede, før evalueringen var færdig. Kør den igen.",
   "settings.lifecycleEvaluationRunsTitle": "Evalueringskørsler",
   "settings.lifecycleEvaluationRunsEmpty":
     "Der er endnu ikke registreret nogen evalueringskørsler.",
@@ -17483,6 +17549,10 @@ const da: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Overvågning af denne chat er slået fra.",
   "telegram.refusal.channelInaccessible":
     "Telegram nægtede adgang til denne chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram tæller filer i denne chat, men returnerede ingen. Scryer prøver igen.",
+  "telegram.refusal.historyInProgress":
+    "Denne chat er allerede med i den igangværende læsning.",
   "telegram.refusal.channelLimit":
     "Grænsen på 10.000 kanaler og grupper er nået.",
   "telegram.refusal.invalidRequest": "Tjek kanalen, biblioteket og filtrene.",

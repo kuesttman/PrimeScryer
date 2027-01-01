@@ -2847,6 +2847,32 @@ const cs: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Toto hledání už neběží.",
   "jobs.cancelSearchFailed": "Hledání se nepodařilo zrušit.",
   "jobs.action.runArtworkNow": "Spustit nyní (přepsat plán)",
+  "operations.serversTab": "Servery a limity",
+  "operations.servers": "Servery",
+  "operations.noServers": "Zatím se neozval žádný server.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disk je téměř plný",
+  "operations.idle": "Žádné aktivní úlohy",
+  "operations.bandwidth": "Využitá šířka pásma",
+  "operations.driveToday": "Disk Google dnes",
+  "operations.quota": "Denní kvóta Disku Google",
+  "operations.quotaReached": "Kvóta vyčerpána",
+  "operations.waitingSchedule": "Čeká na konec naplánovaného pozastavení.",
+  "operations.waitingQuota": "Čeká: denní kvóta Disku je vyčerpána.",
+  "operations.pauseUploads": "Pozastavit nahrávání do půlnoci",
+  "operations.warnOnly": "Pouze upozornit",
+  "operations.bandwidthCap": "Limit šířky pásma",
+  "operations.pauses": "Časy pozastavení",
+  "operations.localTime":
+    "Místní čas instance. Pauzy přes půlnoc začínají ve vybraných dnech.",
+  "operations.noPauses": "Žádné naplánované pauzy.",
+  "operations.invalidPauseName":
+    "Zadejte název pozastavení (nejvýše 80 znaků).",
+  "operations.quotaAction": "Po dosažení kvóty",
+  "operations.invalidQuota": "Zadejte kladný celý počet GB.",
+  "operations.invalidBandwidth":
+    "Zadejte kladné celé hodnoty v Mbps pro nejvýše 64 serverů.",
+  "operations.invalidWindow": "Vyberte alespoň jeden den a dva různé časy.",
   "operations.title": "Operace",
   "operations.now": "Právě teď",
   "operations.results": "Výsledky a chyby",
@@ -6530,6 +6556,28 @@ const cs: LocaleDictionary = {
   "scoring.refreshFailed":
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
+  "settings.automaticPrimary": "Automaticky vybrat primární soubor",
+  "settings.automaticPrimaryHelp":
+    "Po změně souborů nebo dokončení analýzy vybrat ve všech knihovnách soubor s nejvyšším skóre. Ruční výběr zůstane zachován.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Přehodnotit primární soubory",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Vybrat nejlepší soubory v celé této knihovně. Ruční výběr i soubory na disku zůstanou zachovány.",
+  "settings.primaryChanges": "Navrhované změny na této stránce · {{count}}",
+  "settings.primaryMore": "Na další stránce zbývají položky ke kontrole.",
+  "jobs.primaryChanged": "Provedené změny · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primární soubor se během aktualizace změnil. Zkuste to znovu.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Výběr primárního souboru není dostupný.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Změnu nelze vrátit, protože se primární soubor změnil.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Změnu nelze vrátit, protože předchozí soubor už není dostupný.",
+  "history.automaticPrimary": "Primární soubor byl změněn automaticky",
+  "history.undoAutomaticPrimary":
+    "Nastavit tento předchozí soubor jako ruční volbu? Nahradí aktuální výběr.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatický výběr primárního souboru je vypnutý.",
   "mediaFile.manualPrimary": "Primární (ručně)",
   "mediaFile.clearManualPrimary": "Zpět na automatický výběr",
   "mediaFile.additional": "Doplňkové",
@@ -8648,6 +8696,23 @@ const cs: LocaleDictionary = {
     "Vyberte pravidlo, které má zasáhnout. Pravidla jednají jen sama za sebe, takže okamžitý zásah potřebuje jedno pravidlo.",
   "settings.lifecycleRunStarted": "Běh spuštěn.",
   "settings.lifecycleRunNotStarted": "Nic se nespustilo: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Poslední ruční vyhodnocení",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Běží na pozadí: stránku můžete opustit a vrátit se.",
+  "settings.lifecycleEvaluationResult":
+    "Vyhodnoceno {{evaluated}} · shoda {{matched}} · otevřeno {{opened}} · uzavřeno {{closed}} · pozdrženo {{held}} · chyb {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Pravidla, která selhala: {{failed}}. Jejich kandidáti byli pozdrženi.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Pravidla životního cyklu jsou pro tuto instanci vypnutá.",
+  "settings.lifecycleRunReason.ruleDisabled": "Toto pravidlo je vypnuté.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Akce životního cyklu jsou pro tuto instanci pozastavené.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Toto pravidlo už běží. Zkuste to znovu, až skončí.",
+  "settings.lifecycleRunReason.evaluationRunning": "Toto vyhodnocení už běží.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer se zastavil dříve, než vyhodnocení skončilo. Spusťte ho znovu.",
   "settings.lifecycleEvaluationRunsTitle": "Vyhodnocovací běhy",
   "settings.lifecycleEvaluationRunsEmpty":
     "Zatím nejsou zaznamenány žádné vyhodnocovací běhy.",
@@ -17282,6 +17347,10 @@ const cs: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Sledování tohoto chatu je vypnuté.",
   "telegram.refusal.channelInaccessible":
     "Telegram odepřel přístup k tomuto chatu.",
+  "telegram.refusal.historyWithheld":
+    "Telegram v tomto chatu eviduje soubory, ale žádné nevrátil. Scryer to bude zkoušet dál.",
+  "telegram.refusal.historyInProgress":
+    "Tento chat už je součástí probíhajícího čtení.",
   "telegram.refusal.channelLimit": "Byl dosažen limit 10 000 kanálů a skupin.",
   "telegram.refusal.invalidRequest": "Zkontrolujte kanál, knihovnu a filtry.",
   "telegram.refusal.notConfigured": "Nejprve uložte přístupové údaje k API.",

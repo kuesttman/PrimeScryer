@@ -97,10 +97,12 @@ export const SystemContainer = memo(function SystemContainer({
     void refreshSystem();
   }, [refreshSystem, systemSection]);
 
-  if (systemSection === "operations" || systemSection === "operationResults") {
-    return (
-      <OperationsContainer history={systemSection === "operationResults"} />
-    );
+  if (
+    systemSection === "operations" ||
+    systemSection === "operationResults" ||
+    systemSection === "operationServers"
+  ) {
+    return <OperationsContainer section={systemSection} />;
   }
   if (systemSection === "jobs") {
     return (

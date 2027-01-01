@@ -5750,6 +5750,32 @@ const it: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Questa ricerca non è più in corso.",
   "jobs.cancelSearchFailed": "Impossibile annullare la ricerca.",
   "jobs.action.runArtworkNow": "Esegui ora (ignora la pianificazione)",
+  "operations.serversTab": "Server e limiti",
+  "operations.servers": "Server",
+  "operations.noServers": "Nessun server ha ancora inviato un segnale.",
+  "operations.disk": "Disco",
+  "operations.lowDisk": "Disco quasi pieno",
+  "operations.idle": "Nessuna attività in corso",
+  "operations.bandwidth": "Banda in uso",
+  "operations.driveToday": "Drive oggi",
+  "operations.quota": "Quota giornaliera di Drive",
+  "operations.quotaReached": "Quota raggiunta",
+  "operations.waitingSchedule": "In attesa della fine della pausa programmata.",
+  "operations.waitingQuota": "In attesa: quota giornaliera di Drive raggiunta.",
+  "operations.pauseUploads": "Sospendi i caricamenti fino a mezzanotte",
+  "operations.warnOnly": "Solo avviso",
+  "operations.bandwidthCap": "Limite di banda",
+  "operations.pauses": "Orari di pausa",
+  "operations.localTime":
+    "Ora locale dell’istanza. Le pause oltre la mezzanotte iniziano nei giorni selezionati.",
+  "operations.noPauses": "Nessuna pausa programmata.",
+  "operations.invalidPauseName":
+    "Inserisci un nome per la pausa di massimo 80 caratteri.",
+  "operations.quotaAction": "Al raggiungimento della quota",
+  "operations.invalidQuota": "Inserisci un numero intero positivo di GB.",
+  "operations.invalidBandwidth":
+    "Usa valori interi positivi in Mbps per un massimo di 64 server.",
+  "operations.invalidWindow": "Seleziona almeno un giorno e due orari diversi.",
   "operations.title": "Operazioni",
   "operations.now": "Adesso",
   "operations.results": "Risultati ed errori",
@@ -9770,6 +9796,29 @@ const it: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
+  "settings.automaticPrimary": "Scegli automaticamente il file principale",
+  "settings.automaticPrimaryHelp":
+    "In tutte le librerie, scegli il file con il punteggio più alto quando cambiano i file o termina l’analisi. Le scelte manuali vengono mantenute.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Riesamina i file principali",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Scegli i file migliori in tutta la libreria. Le scelte manuali e i file sul disco vengono mantenuti.",
+  "settings.primaryChanges": "Modifiche proposte in questa pagina · {{count}}",
+  "settings.primaryMore":
+    "Ci sono altri elementi da controllare nella pagina successiva.",
+  "jobs.primaryChanged": "Modifiche applicate · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Il file principale è cambiato durante l'aggiornamento. Riprova.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "La selezione del file principale non è disponibile.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Impossibile annullare perché il file principale è cambiato.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Impossibile annullare perché il file precedente non è più disponibile.",
+  "history.automaticPrimary": "File principale cambiato automaticamente",
+  "history.undoAutomaticPrimary":
+    "Scegliere manualmente questo file precedente? Sostituirà la selezione attuale.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "La selezione automatica del file principale è disattivata.",
   "mediaFile.manualPrimary": "Principale (manuale)",
   "mediaFile.clearManualPrimary": "Torna alla selezione automatica",
   "mediaFile.additional": "Aggiuntivo",
@@ -11674,6 +11723,24 @@ const it: LocaleDictionary = {
     "Scegli la regola su cui agire. Le regole agiscono solo per sé stesse, quindi agire subito richiede una regola.",
   "settings.lifecycleRunStarted": "Esecuzione avviata.",
   "settings.lifecycleRunNotStarted": "Non è stato avviato nulla: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Ultima valutazione manuale",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Viene eseguita in background: puoi lasciare questa pagina e tornare.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} valutati · {{matched}} corrispondenti · {{opened}} aperti · {{closed}} chiusi · {{held}} in sospeso · {{errors}} errori",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regole non riuscite: {{failed}}. I loro candidati sono stati messi in sospeso.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Le regole del ciclo di vita sono disattivate per questa istanza.",
+  "settings.lifecycleRunReason.ruleDisabled": "Questa regola è disattivata.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Le azioni del ciclo di vita sono in pausa per questa istanza.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Questa regola è già in esecuzione. Riprova quando sarà terminata.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Questa valutazione è già in corso.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer si è arrestato prima della fine della valutazione. Eseguila di nuovo.",
   "settings.lifecycleEvaluationRunsTitle": "Esecuzioni di valutazione",
   "settings.lifecycleEvaluationRunsEmpty":
     "Nessuna esecuzione di valutazione registrata finora.",
@@ -17739,6 +17806,10 @@ const it: LocaleDictionary = {
     "Il monitoraggio di questa chat è disattivato.",
   "telegram.refusal.channelInaccessible":
     "Telegram ha negato l’accesso a questa chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram conta dei file in questa chat, ma non ne ha restituito nessuno. Scryer continuerà a provare.",
+  "telegram.refusal.historyInProgress":
+    "Questa chat fa già parte della lettura in corso.",
   "telegram.refusal.channelLimit":
     "Limite di 10.000 canali e gruppi raggiunto.",
   "telegram.refusal.invalidRequest":

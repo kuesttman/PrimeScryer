@@ -1070,6 +1070,8 @@ impl AppUseCase {
                     "lifecycle actions are paused for this instance, so nothing was acted on"
                         .to_string(),
                 ),
+                job_run: None,
+                reason: Some(crate::error_reasons::lifecycle::ACTIONS_PAUSED),
             });
         }
 
@@ -1083,6 +1085,8 @@ impl AppUseCase {
                     "lifecycle rule {} is already running",
                     rule_set.name
                 )),
+                job_run: None,
+                reason: Some(crate::error_reasons::lifecycle::RULE_ALREADY_RUNNING),
             });
         };
 
@@ -1103,6 +1107,8 @@ impl AppUseCase {
                 "Lifecycle rule {} is evaluating, then acting on its due titles",
                 rule_set.name
             )),
+            job_run: None,
+            reason: None,
         })
     }
 }

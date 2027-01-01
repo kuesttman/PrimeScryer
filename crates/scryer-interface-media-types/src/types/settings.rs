@@ -1417,6 +1417,8 @@ impl From<ColonReplacementValue> for scryer_application::ColonReplacement {
 pub struct MediaSettingsPayload {
     /// Content scope to which these settings apply.
     pub scope: ContentScopeValue,
+    /// Whether all libraries automatically select primary files after media changes.
+    pub automatic_primary: bool,
     /// Primary library path.
     pub library_path: String,
     /// Configured root folders.
@@ -1795,6 +1797,8 @@ pub struct DelayProfileInput {
 pub struct UpdateMediaSettingsInput {
     /// Content scope receiving the settings.
     pub scope: ContentScopeValue,
+    /// Enable automatic primary file selection across all libraries. Existing files are not rescored on save.
+    pub automatic_primary: Option<bool>,
     /// Optional required audio-language codes; use `original` to resolve per title.
     pub required_audio_languages: Option<Vec<String>>,
     /// Optional ordered preferred audio-language codes; an empty list clears them.

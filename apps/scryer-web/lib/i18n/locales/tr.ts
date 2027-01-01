@@ -5874,6 +5874,32 @@ const tr: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Bu arama artık çalışmıyor.",
   "jobs.cancelSearchFailed": "Arama iptal edilemedi.",
   "jobs.action.runArtworkNow": "Şimdi çalıştır (zamanlamayı geçersiz kıl)",
+  "operations.serversTab": "Sunucular ve sınırlar",
+  "operations.servers": "Sunucular",
+  "operations.noServers": "Henüz hiçbir sunucudan sinyal gelmedi.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disk neredeyse dolu",
+  "operations.idle": "Etkin görev yok",
+  "operations.bandwidth": "Kullanılan bant genişliği",
+  "operations.driveToday": "Bugünkü Drive kullanımı",
+  "operations.quota": "Günlük Drive kotası",
+  "operations.quotaReached": "Kotaya ulaşıldı",
+  "operations.waitingSchedule": "Planlanan duraklatmanın bitmesi bekleniyor.",
+  "operations.waitingQuota": "Bekliyor: günlük Drive kotasına ulaşıldı.",
+  "operations.pauseUploads": "Yüklemeleri gece yarısına kadar duraklat",
+  "operations.warnOnly": "Yalnızca uyar",
+  "operations.bandwidthCap": "Bant genişliği sınırı",
+  "operations.pauses": "Duraklatma saatleri",
+  "operations.localTime":
+    "Kurulumun yerel saati kullanılır. Gece yarısını aşan duraklamalar seçili günlerde başlar.",
+  "operations.noPauses": "Planlanmış duraklatma yok.",
+  "operations.invalidPauseName":
+    "En fazla 80 karakterlik bir duraklatma adı girin.",
+  "operations.quotaAction": "Kotaya ulaşıldığında",
+  "operations.invalidQuota": "GB cinsinden pozitif bir tam sayı girin.",
+  "operations.invalidBandwidth":
+    "En fazla 64 sunucu için Mbps cinsinden pozitif tam sayılar girin.",
+  "operations.invalidWindow": "En az bir gün ve iki farklı saat seçin.",
   "operations.title": "İşlemler",
   "operations.now": "Şimdi",
   "operations.results": "Sonuçlar ve hatalar",
@@ -9541,6 +9567,29 @@ const tr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
+  "settings.automaticPrimary": "Birincil dosyayı otomatik seç",
+  "settings.automaticPrimaryHelp":
+    "Tüm kitaplıklarda dosyalar değiştiğinde veya analiz tamamlandığında en yüksek puanlı dosyayı seç. Elle yapılan seçimler korunur.",
+  "jobs.builtin.LibraryPrimaryFiles.name":
+    "Birincil dosyaları yeniden değerlendir",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Bu kitaplığın tamamında en iyi dosyaları seç. Elle yapılan seçimler ve diskteki dosyalar korunur.",
+  "settings.primaryChanges": "Bu sayfada önerilen değişiklikler · {{count}}",
+  "settings.primaryMore": "Sonraki sayfada kontrol edilecek başka öğeler var.",
+  "jobs.primaryChanged": "Uygulanan değişiklikler · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Güncelleme sırasında birincil dosya değişti. Tekrar deneyin.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Birincil dosya seçimi kullanılamıyor.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Birincil dosya değiştiği için işlem geri alınamıyor.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Önceki dosya artık kullanılamadığı için işlem geri alınamıyor.",
+  "history.automaticPrimary": "Birincil dosya otomatik değiştirildi",
+  "history.undoAutomaticPrimary":
+    "Bu önceki dosya elle seçilsin mi? Geçerli seçimin yerini alacak.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Otomatik birincil dosya seçimi kapalı.",
   "mediaFile.manualPrimary": "Birincil (elle seçildi)",
   "mediaFile.clearManualPrimary": "Otomatik seçime dön",
   "mediaFile.additional": "Ek",
@@ -11530,6 +11579,24 @@ const tr: LocaleDictionary = {
     "Üzerinde işlem yapılacak kuralı seçin. Kurallar yalnızca kendileri için işlem yapar, bu yüzden şimdi işlem yapmak tek bir kural gerektirir.",
   "settings.lifecycleRunStarted": "Çalıştırma başladı.",
   "settings.lifecycleRunNotStarted": "Hiçbir şey başlatılmadı: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Son elle değerlendirme",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Arka planda çalışır: bu sayfadan ayrılıp geri dönebilirsiniz.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} değerlendirildi · {{matched}} eşleşti · {{opened}} açıldı · {{closed}} kapatıldı · {{held}} bekletildi · {{errors}} hata",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Başarısız olan kurallar: {{failed}}. Adayları bekletildi.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Yaşam döngüsü kuralları bu kurulumda kapalı.",
+  "settings.lifecycleRunReason.ruleDisabled": "Bu kural devre dışı.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Yaşam döngüsü eylemleri bu kurulumda duraklatıldı.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Bu kural zaten çalışıyor. Bitince yeniden deneyin.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Bu değerlendirme zaten çalışıyor.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer, değerlendirme bitmeden durdu. Yeniden çalıştırın.",
   "settings.lifecycleEvaluationRunsTitle": "Değerlendirme çalıştırmaları",
   "settings.lifecycleEvaluationRunsEmpty":
     "Henüz kaydedilmiş değerlendirme çalıştırması yok.",
@@ -17218,6 +17285,10 @@ const tr: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Bu sohbetin takibi devre dışı.",
   "telegram.refusal.channelInaccessible":
     "Telegram bu sohbete erişimi reddetti.",
+  "telegram.refusal.historyWithheld":
+    "Telegram bu sohbette dosya olduğunu bildiriyor ancak hiçbirini döndürmedi. Scryer denemeye devam edecek.",
+  "telegram.refusal.historyInProgress":
+    "Bu sohbet zaten devam eden okumaya dahil.",
   "telegram.refusal.channelLimit": "10.000 kanal ve grup sınırına ulaşıldı.",
   "telegram.refusal.invalidRequest":
     "Kanalı, kitaplığı ve filtreleri kontrol edin.",

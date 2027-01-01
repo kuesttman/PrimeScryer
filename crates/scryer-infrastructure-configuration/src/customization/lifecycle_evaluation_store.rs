@@ -14,8 +14,8 @@ use scryer_application::lifecycle_rules::ACTION_SEQUENCE_KIND;
 use scryer_application::{
     AppError, AppResult, LifecycleActionJobReceiptClaim, LifecycleActionJobReceiptTransition,
     LifecycleActionRunRepository, LifecycleActionStepCandidateKey, LifecycleActionStepClaim,
-    LifecycleActionStepRepository, LifecycleCandidateMatch, LifecycleCandidateQuery,
-    LifecycleCandidateRepository, LifecycleEvaluationRunRepository, LifecycleExclusionRepository,
+    LifecycleActionStepRepository, LifecycleCandidateQuery, LifecycleCandidateRepository,
+    LifecycleCandidateWrite, LifecycleEvaluationRunRepository, LifecycleExclusionRepository,
     LifecyclePosterDeletionDateRow, LifecycleRuleScheduleAnchor,
     LifecycleSequenceCompletionRepository,
 };
@@ -272,6 +272,184 @@ const RECORD_CANDIDATE_MATCH_SQL: &str = "UPDATE lifecycle_candidates
                     held_since = NULL, updated_at = {}
               WHERE id = {}";
 
+/// An inconclusive evaluation. COALESCE keeps the first hold's timestamp: how
+/// long a candidate has been held is the interesting number, not when it was
+/// last re-held.
+const HOLD_CANDIDATE_SQL: &str = "UPDATE lifecycle_candidates
+                SET last_evaluated_at = {}, held_since = COALESCE(held_since, {}), updated_at = {}
+              WHERE id = {}";
+
+fn candidate_match_args(
+    id: &str,
+    last_matched_at: DateTime<Utc>,
+    reason_codes: &[String],
+    updated_at: DateTime<Utc>,
+) -> AppResult<Vec<SqlArg>> {
+    // `first_matched_at` and `due_at` are absent on purpose: a continuing
+    // membership never restarts its own grace clock.
+    Ok(vec![
+        SqlArg::Timestamp(last_matched_at),
+        SqlArg::Timestamp(last_matched_at),
+        SqlArg::Text(canonical_json_text(&reason_codes)?),
+        SqlArg::Timestamp(updated_at),
+        SqlArg::Text(id.to_string()),
+    ])
+}
+
+fn candidate_hold_args(
+    id: &str,
+    held_since: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
+) -> Vec<SqlArg> {
+    vec![
+        SqlArg::Timestamp(held_since),
+        SqlArg::Timestamp(held_since),
+        SqlArg::Timestamp(updated_at),
+        SqlArg::Text(id.to_string()),
+    ]
+}
+
+/// The compare-and-set of a candidate's state.
+fn candidate_transition_sql(expected_states: &[LifecycleCandidateState]) -> AppResult<String> {
+    // An empty expectation would degrade this back into the unconditional
+    // UPDATE the compare-and-set exists to remove, so it is refused rather
+    // than silently widened.
+    if expected_states.is_empty() {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED,
+            "a candidate transition must name the states it expects".to_string(),
+        ));
+    }
+    Ok(format!(
+        "UPDATE lifecycle_candidates
+            SET state = {{}}, state_reason = {{}}, state_cause_code = NULL,
+                last_evaluated_at = {{}}, updated_at = {{}}
+          WHERE id = {{}} AND state IN ({})",
+        id_placeholders(expected_states.len())
+    ))
+}
+
+fn candidate_transition_args(
+    id: &str,
+    state: LifecycleCandidateState,
+    state_reason: &str,
+    expected_states: &[LifecycleCandidateState],
+    updated_at: DateTime<Utc>,
+) -> Vec<SqlArg> {
+    let mut args = vec![
+        SqlArg::Text(state.as_storage_str().to_string()),
+        SqlArg::Text(state_reason.to_string()),
+        SqlArg::Timestamp(updated_at),
+        SqlArg::Timestamp(updated_at),
+        SqlArg::Text(id.to_string()),
+    ];
+    args.extend(
+        expected_states
+            .iter()
+            .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
+    );
+    args
+}
+
+/// One write of a batch, bound and ready to run.
+#[derive(Clone)]
+enum CandidateStatement {
+    Create(Box<CandidateInsert>),
+    Match(Vec<SqlArg>),
+    Hold(Vec<SqlArg>),
+    Transition(Vec<SqlArg>),
+}
+
+/// The checked insert of one candidate: refused while its subject's
+/// evaluation already has an active candidate or a finished membership.
+#[derive(Clone)]
+struct CandidateInsert {
+    exists_sql: String,
+    exists_args: Vec<SqlArg>,
+    /// Binds of the finished-membership check, for an action sequence.
+    membership_args: Option<Vec<SqlArg>>,
+    insert_args: Vec<SqlArg>,
+    rule_set_id: String,
+    title_id: String,
+}
+
+impl CandidateInsert {
+    fn new(candidate: &LifecycleCandidate) -> AppResult<Self> {
+        let (predicate, mut predicate_args) = active_state_predicate();
+        let exists_sql = format!(
+            "SELECT id FROM lifecycle_candidates
+              WHERE rule_set_id = {{}} AND subject_kind = {{}} AND subject_id = {{}}
+                AND profile_slot = {{}} AND {predicate}
+              LIMIT 1"
+        );
+        let mut exists_args = vec![
+            SqlArg::Text(candidate.rule_set_id.clone()),
+            SqlArg::Text(candidate.subject_kind.clone()),
+            SqlArg::Text(candidate.subject_id.clone()),
+            SqlArg::Text(candidate.profile_slot.clone()),
+        ];
+        exists_args.append(&mut predicate_args);
+        Ok(Self {
+            exists_sql,
+            exists_args,
+            membership_args: (candidate.action_kind == ACTION_SEQUENCE_KIND).then(|| {
+                vec![
+                    SqlArg::Text(candidate.rule_set_id.clone()),
+                    SqlArg::I64(candidate.revision_number),
+                    SqlArg::Text(candidate.subject_kind.clone()),
+                    SqlArg::Text(candidate.subject_id.clone()),
+                    SqlArg::Text(candidate.profile_slot.clone()),
+                ]
+            }),
+            insert_args: candidate_args(candidate)?,
+            rule_set_id: candidate.rule_set_id.clone(),
+            title_id: candidate.title_id.clone(),
+        })
+    }
+
+    async fn run(&self, tx: &mut SqlTx<'_>) -> AppResult<()> {
+        if SqlRuntime::fetch_optional(SqlExec::Tx(&mut *tx), &self.exists_sql, &self.exists_args)
+            .await?
+            .is_some()
+        {
+            return Err(self.already_active());
+        }
+        if let Some(membership_args) = &self.membership_args
+            && SqlRuntime::fetch_optional(
+                SqlExec::Tx(&mut *tx),
+                "SELECT id FROM lifecycle_sequence_terminal_memberships
+                  WHERE rule_set_id = {} AND revision_number = {}
+                    AND subject_kind = {} AND subject_id = {} AND profile_slot = {}
+                    AND released_at IS NULL
+                  LIMIT 1",
+                membership_args,
+            )
+            .await?
+            .is_some()
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::CONFIGURATION_LIFECYCLE_MEMBERSHIP_TERMINAL,
+                "lifecycle sequence membership is terminal until a confirmed no-match".to_string(),
+            ));
+        }
+        let insert_sql = format!("{INSERT_CANDIDATE_SQL} ON CONFLICT DO NOTHING");
+        if SqlRuntime::execute(SqlExec::Tx(&mut *tx), &insert_sql, &self.insert_args).await? != 1 {
+            return Err(self.already_active());
+        }
+        Ok(())
+    }
+
+    fn already_active(&self) -> AppError {
+        AppError::validation_refused(
+            crate::error_reasons::CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE,
+            format!(
+                "lifecycle rule {} already has an active candidate for title {}",
+                self.rule_set_id, self.title_id
+            ),
+        )
+    }
+}
+
 #[async_trait]
 impl LifecycleCandidateRepository for LifecycleEvaluationStore {
     async fn get_active_subject_candidate(
@@ -454,85 +632,38 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         .unwrap_or(0))
     }
 
-    async fn create_candidate(&self, candidate: &LifecycleCandidate) -> AppResult<()> {
-        let (predicate, mut predicate_args) = active_state_predicate();
-        let exists_sql = format!(
-            "SELECT id FROM lifecycle_candidates
-              WHERE rule_set_id = {{}} AND subject_kind = {{}} AND subject_id = {{}}
-                AND profile_slot = {{}} AND {predicate}
-              LIMIT 1"
-        );
-        let mut exists_args = vec![
-            SqlArg::Text(candidate.rule_set_id.clone()),
-            SqlArg::Text(candidate.subject_kind.clone()),
-            SqlArg::Text(candidate.subject_id.clone()),
-            SqlArg::Text(candidate.profile_slot.clone()),
-        ];
-        exists_args.append(&mut predicate_args);
-        let insert_args = candidate_args(candidate)?;
-        let rule_set_id = candidate.rule_set_id.clone();
-        let title_id = candidate.title_id.clone();
-        let revision_number = candidate.revision_number;
-        let subject_kind = candidate.subject_kind.clone();
-        let subject_id = candidate.subject_id.clone();
-        let profile_slot = candidate.profile_slot.clone();
-        let action_kind = candidate.action_kind.clone();
+    async fn max_subject_match_generations(
+        &self,
+        rule_set_id: &str,
+        subject_kind: &str,
+        subject_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        let mut generations = std::collections::HashMap::new();
+        for chunk in subject_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
+            let mut args = vec![
+                SqlArg::Text(rule_set_id.to_string()),
+                SqlArg::Text(subject_kind.to_string()),
+            ];
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
+            let sql = format!(
+                "SELECT subject_id, MAX(match_generation) AS match_generation
+                   FROM lifecycle_candidates
+                  WHERE rule_set_id = {{}} AND subject_kind = {{}} AND subject_id IN ({})
+                  GROUP BY subject_id",
+                id_placeholders(chunk.len())
+            );
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                generations.insert(row.text("subject_id")?, row.i64("match_generation")?);
+            }
+        }
+        Ok(generations)
+    }
 
+    async fn create_candidate(&self, candidate: &LifecycleCandidate) -> AppResult<()> {
+        let insert = CandidateInsert::new(candidate)?;
         SqlRuntime::run_in_transaction(&self.datastore, "create_lifecycle_candidate", move |tx| {
-            let exists_sql = exists_sql.clone();
-            let exists_args = exists_args.clone();
-            let insert_args = insert_args.clone();
-            let rule_set_id = rule_set_id.clone();
-            let title_id = title_id.clone();
-            let subject_kind = subject_kind.clone();
-            let subject_id = subject_id.clone();
-            let profile_slot = profile_slot.clone();
-            let action_kind = action_kind.clone();
-            Box::pin(async move {
-                if SqlRuntime::fetch_optional(SqlExec::Tx(tx), &exists_sql, &exists_args)
-                    .await?
-                    .is_some()
-                {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE, format!(
-                        "lifecycle rule {rule_set_id} already has an active candidate for title {title_id}"
-                    )));
-                }
-                if action_kind == ACTION_SEQUENCE_KIND
-                    && SqlRuntime::fetch_optional(
-                        SqlExec::Tx(tx),
-                        "SELECT id FROM lifecycle_sequence_terminal_memberships
-                          WHERE rule_set_id = {} AND revision_number = {}
-                            AND subject_kind = {} AND subject_id = {} AND profile_slot = {}
-                            AND released_at IS NULL
-                          LIMIT 1",
-                        &[
-                            SqlArg::Text(rule_set_id.clone()),
-                            SqlArg::I64(revision_number),
-                            SqlArg::Text(subject_kind),
-                            SqlArg::Text(subject_id),
-                            SqlArg::Text(profile_slot),
-                        ],
-                    )
-                    .await?
-                    .is_some()
-                {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_MEMBERSHIP_TERMINAL, "lifecycle sequence membership is terminal until a confirmed no-match".to_string()));
-                }
-                let insert_sql = format!("{INSERT_CANDIDATE_SQL} ON CONFLICT DO NOTHING");
-                if SqlRuntime::execute(
-                    SqlExec::Tx(tx),
-                    &insert_sql,
-                    &insert_args,
-                )
-                .await?
-                    != 1
-                {
-                    return Err(AppError::validation_refused(crate::error_reasons::CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE, format!(
-                        "lifecycle rule {rule_set_id} already has an active candidate for title {title_id}"
-                    )));
-                }
-                Ok(())
-            })
+            let insert = insert.clone();
+            Box::pin(async move { insert.run(tx).await })
         })
         .await
     }
@@ -544,15 +675,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         reason_codes: &[String],
         updated_at: DateTime<Utc>,
     ) -> AppResult<()> {
-        // `first_matched_at` and `due_at` are absent on purpose: a continuing
-        // membership never restarts its own grace clock.
-        let args = vec![
-            SqlArg::Timestamp(last_matched_at),
-            SqlArg::Timestamp(last_matched_at),
-            SqlArg::Text(canonical_json_text(&reason_codes)?),
-            SqlArg::Timestamp(updated_at),
-            SqlArg::Text(id.to_string()),
-        ];
+        let args = candidate_match_args(id, last_matched_at, reason_codes, updated_at)?;
         execute_write(
             &self.datastore,
             "record_lifecycle_candidate_match",
@@ -562,37 +685,94 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         .await
     }
 
-    async fn record_candidate_matches(&self, matches: &[LifecycleCandidateMatch]) -> AppResult<()> {
-        if matches.is_empty() {
-            return Ok(());
+    async fn apply_candidate_writes(
+        &self,
+        writes: &[LifecycleCandidateWrite],
+        expected_states: &[LifecycleCandidateState],
+    ) -> AppResult<Vec<bool>> {
+        if writes.is_empty() {
+            return Ok(Vec::new());
         }
-        // The same statement `record_candidate_match` runs, once per row, in
-        // one transaction: five binds a statement, so no id list to chunk.
-        let mut statements = Vec::with_capacity(matches.len());
-        for candidate_match in matches {
-            statements.push(vec![
-                SqlArg::Timestamp(candidate_match.last_matched_at),
-                SqlArg::Timestamp(candidate_match.last_matched_at),
-                SqlArg::Text(canonical_json_text(&candidate_match.reason_codes)?),
-                SqlArg::Timestamp(candidate_match.updated_at),
-                SqlArg::Text(candidate_match.id.clone()),
-            ]);
-        }
+        // Each write runs the statements its single-row method runs, in one
+        // transaction. No statement binds a caller-sized list.
+        let transition_sql = candidate_transition_sql(expected_states)?;
+        let statements = writes
+            .iter()
+            .map(|write| {
+                Ok(match write {
+                    LifecycleCandidateWrite::Create(candidate) => {
+                        CandidateStatement::Create(Box::new(CandidateInsert::new(candidate)?))
+                    }
+                    LifecycleCandidateWrite::Match(candidate_match) => {
+                        CandidateStatement::Match(candidate_match_args(
+                            &candidate_match.id,
+                            candidate_match.last_matched_at,
+                            &candidate_match.reason_codes,
+                            candidate_match.updated_at,
+                        )?)
+                    }
+                    LifecycleCandidateWrite::Hold {
+                        id,
+                        held_since,
+                        updated_at,
+                    } => {
+                        CandidateStatement::Hold(candidate_hold_args(id, *held_since, *updated_at))
+                    }
+                    LifecycleCandidateWrite::Transition {
+                        id,
+                        state,
+                        state_reason,
+                        updated_at,
+                    } => CandidateStatement::Transition(candidate_transition_args(
+                        id,
+                        *state,
+                        state_reason,
+                        expected_states,
+                        *updated_at,
+                    )),
+                })
+            })
+            .collect::<AppResult<Vec<_>>>()?;
         SqlRuntime::run_in_transaction(
             &self.datastore,
-            "record_lifecycle_candidate_matches",
+            "apply_lifecycle_candidate_writes",
             move |tx| {
                 let statements = statements.clone();
+                let transition_sql = transition_sql.clone();
                 Box::pin(async move {
-                    for args in &statements {
-                        SqlRuntime::execute(
-                            SqlExec::Tx(&mut *tx),
-                            RECORD_CANDIDATE_MATCH_SQL,
-                            args,
-                        )
-                        .await?;
+                    let mut landed = Vec::with_capacity(statements.len());
+                    for statement in &statements {
+                        landed.push(match statement {
+                            CandidateStatement::Create(insert) => {
+                                insert.run(&mut *tx).await?;
+                                true
+                            }
+                            CandidateStatement::Match(args) => {
+                                SqlRuntime::execute(
+                                    SqlExec::Tx(&mut *tx),
+                                    RECORD_CANDIDATE_MATCH_SQL,
+                                    args,
+                                )
+                                .await?;
+                                true
+                            }
+                            CandidateStatement::Hold(args) => {
+                                SqlRuntime::execute(
+                                    SqlExec::Tx(&mut *tx),
+                                    HOLD_CANDIDATE_SQL,
+                                    args,
+                                )
+                                .await?;
+                                true
+                            }
+                            CandidateStatement::Transition(args) => {
+                                SqlRuntime::execute(SqlExec::Tx(&mut *tx), &transition_sql, args)
+                                    .await?
+                                    == 1
+                            }
+                        });
                     }
-                    Ok(())
+                    Ok(landed)
                 })
             },
         )
@@ -605,21 +785,11 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         held_since: DateTime<Utc>,
         updated_at: DateTime<Utc>,
     ) -> AppResult<()> {
-        // COALESCE keeps the first hold's timestamp: how long a candidate has
-        // been held is the interesting number, not when it was last re-held.
-        let args = vec![
-            SqlArg::Timestamp(held_since),
-            SqlArg::Timestamp(held_since),
-            SqlArg::Timestamp(updated_at),
-            SqlArg::Text(id.to_string()),
-        ];
         execute_write(
             &self.datastore,
             "hold_lifecycle_candidate",
-            "UPDATE lifecycle_candidates
-                SET last_evaluated_at = {}, held_since = COALESCE(held_since, {}), updated_at = {}
-              WHERE id = {}",
-            args,
+            HOLD_CANDIDATE_SQL,
+            candidate_hold_args(id, held_since, updated_at),
         )
         .await
     }
@@ -632,38 +802,8 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         expected_states: &[LifecycleCandidateState],
         updated_at: DateTime<Utc>,
     ) -> AppResult<bool> {
-        // An empty expectation would degrade this back into the unconditional
-        // UPDATE the compare-and-set exists to remove, so it is refused rather
-        // than silently widened.
-        if expected_states.is_empty() {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED,
-                "a candidate transition must name the states it expects".to_string(),
-            ));
-        }
-        let placeholders = expected_states
-            .iter()
-            .map(|_| "{}")
-            .collect::<Vec<_>>()
-            .join(", ");
-        let sql = format!(
-            "UPDATE lifecycle_candidates
-                SET state = {{}}, state_reason = {{}}, state_cause_code = NULL,
-                    last_evaluated_at = {{}}, updated_at = {{}}
-              WHERE id = {{}} AND state IN ({placeholders})"
-        );
-        let mut args = vec![
-            SqlArg::Text(state.as_storage_str().to_string()),
-            SqlArg::Text(state_reason.to_string()),
-            SqlArg::Timestamp(updated_at),
-            SqlArg::Timestamp(updated_at),
-            SqlArg::Text(id.to_string()),
-        ];
-        args.extend(
-            expected_states
-                .iter()
-                .map(|state| SqlArg::Text(state.as_storage_str().to_string())),
-        );
+        let sql = candidate_transition_sql(expected_states)?;
+        let args = candidate_transition_args(id, state, state_reason, expected_states, updated_at);
 
         let affected = SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -2455,6 +2595,69 @@ impl LifecycleEvaluationRunRepository for LifecycleEvaluationStore {
                 SqlArg::OptText(run.error.clone()),
                 SqlArg::Text(run.id.clone()),
             ],
+        )
+        .await
+    }
+
+    async fn close_interrupted_evaluation_runs(
+        &self,
+        finished_at: DateTime<Utc>,
+        error: &str,
+    ) -> AppResult<u64> {
+        // A rule evaluates one pass at a time, so only its newest run can
+        // have been under way. Each is one seek on (rule_set_id, started_at).
+        let ids = SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT run.id AS id
+               FROM lifecycle_rule_sets rule_set
+               JOIN lifecycle_evaluation_runs run
+                 ON run.id = (SELECT latest.id
+                                FROM lifecycle_evaluation_runs latest
+                               WHERE latest.rule_set_id = rule_set.id
+                               ORDER BY latest.started_at DESC, latest.id ASC
+                               LIMIT 1)
+              WHERE run.status = 'running'",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("id"))
+        .collect::<AppResult<Vec<String>>>()?;
+        if ids.is_empty() {
+            return Ok(0);
+        }
+        let statements: Vec<(String, Vec<SqlArg>)> = ids
+            .chunks(CANDIDATE_ID_LIST_CHUNK)
+            .map(|chunk| {
+                let mut args = vec![
+                    SqlArg::Timestamp(finished_at),
+                    SqlArg::Text(error.to_string()),
+                ];
+                args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                (
+                    format!(
+                        "UPDATE lifecycle_evaluation_runs
+                            SET status = 'failed', finished_at = {{}}, error = {{}}
+                          WHERE id IN ({}) AND status = 'running'",
+                        id_placeholders(chunk.len())
+                    ),
+                    args,
+                )
+            })
+            .collect();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "close_interrupted_lifecycle_evaluation_runs",
+            move |tx| {
+                let statements = statements.clone();
+                Box::pin(async move {
+                    let mut closed = 0;
+                    for (sql, args) in &statements {
+                        closed += SqlRuntime::execute(SqlExec::Tx(&mut *tx), sql, args).await?;
+                    }
+                    Ok(closed)
+                })
+            },
         )
         .await
     }

@@ -2095,6 +2095,7 @@ impl SettingsMutations {
             &actor,
             scope.into_media_facet(),
             scryer_application::UpdateMediaSettings {
+                automatic_primary: input.automatic_primary,
                 required_audio_languages: input.required_audio_languages,
                 preferred_audio_languages: input.preferred_audio_languages,
                 optional_audio_languages: input.optional_audio_languages,

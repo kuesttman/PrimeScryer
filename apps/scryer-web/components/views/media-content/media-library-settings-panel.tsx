@@ -24,6 +24,7 @@ import {
   Save,
   Send,
   SlidersVertical,
+  Star,
   Trash2,
 } from "lucide-react";
 import { AddNewButton } from "@/components/common/add-new-button";
@@ -38,6 +39,14 @@ import { FolderBrowserDialog } from "@/components/setup/folder-browser-dialog";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LibraryPrimaryFiles } from "./library-primary-files";
+import { useSessionUser } from "@/lib/hooks/use-auth";
+import {
+  hasAppPermission,
+  APP_PERMISSIONS,
+  hasLibraryPermission,
+  LIBRARY_PERMISSIONS,
+} from "@/lib/utils/permissions";
 import { LibraryFullHashBackfillToggle } from "@/components/views/media-content/library-full-hash-backfill-toggle";
 import { LibraryAddedQualityProfiles } from "@/components/views/media-content/library-added-quality-profiles";
 import { Input } from "@/components/ui/input";
@@ -153,6 +162,7 @@ type LibraryMutationInput = {
 type MediaLibrarySettingsPanelProps = {
   facet: LibraryRecord["facet"];
   settingsTitle: string;
+  automaticPrimary: boolean | null;
   libraries: LibraryRecord[];
   librariesLoading: boolean;
   rootValidationLibraries: LibraryRecord[];
@@ -330,6 +340,7 @@ export const MediaLibrarySettingsPanel = React.memo(
   function MediaLibrarySettingsPanel({
     facet,
     settingsTitle,
+    automaticPrimary,
     libraries,
     librariesLoading,
     rootValidationLibraries,
@@ -359,6 +370,7 @@ export const MediaLibrarySettingsPanel = React.memo(
     onActiveLibraryNameChange,
   }: MediaLibrarySettingsPanelProps) {
     const t = useTranslate();
+    const user = useSessionUser();
     const [mode, setMode] = React.useState<"existing" | "new">("existing");
     // `saving` covers the container's mutation and refreshes only; this also
     // covers the panel adopting the saved library afterwards.
@@ -2666,6 +2678,28 @@ export const MediaLibrarySettingsPanel = React.memo(
                   </div>
                 </div>
               </LibrarySettingsSection>
+
+              {mode === "existing" &&
+              activeLibrary &&
+              automaticPrimary &&
+              hasAppPermission(user, APP_PERMISSIONS.manageSystemSettings) &&
+              hasLibraryPermission(
+                user,
+                activeLibrary.id,
+                LIBRARY_PERMISSIONS.manageTitles,
+              ) ? (
+                <LibrarySettingsSection
+                  icon={Star}
+                  title={t("jobs.builtin.LibraryPrimaryFiles.name")}
+                >
+                  <LibraryPrimaryFiles
+                    key={activeLibrary.id}
+                    libraryId={activeLibrary.id}
+                    libraryName={activeLibrary.name}
+                    disabled={settingsBusy}
+                  />
+                </LibrarySettingsSection>
+              ) : null}
 
               {mode === "existing" && activeLibrary ? (
                 <LibrarySettingsSection

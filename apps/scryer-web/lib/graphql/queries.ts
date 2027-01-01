@@ -2725,6 +2725,7 @@ ${JOB_RUN_FIELDS}
 export const jobRunsQuery = `query JobRuns($jobKey: JobKeyValue!, $customJobId: ID, $limit: Int) {
   jobRuns(jobKey: $jobKey, customJobId: $customJobId, limit: $limit) {
 ${JOB_RUN_FIELDS}
+    outcomeReason
   }
 }`;
 
@@ -3466,10 +3467,18 @@ export const rootFoldersQuery = `query RootFolders($facet: MediaFacetValue!) {
   rootFolders(facet: $facet) { path isDefault }
 }`;
 
+export const previewLibraryPrimaryFilesQuery = `query PreviewLibraryPrimaryFiles($libraryId: ID!, $after: String) {
+  previewLibraryPrimaryFiles(libraryId: $libraryId, after: $after, limit: 10) {
+    nextCursor
+    items { titleName previousPath selectedPath }
+  }
+}`;
+
 export const mediaSettingsInitQuery = `query MediaSettingsInit($scope: ContentScopeValue!) {
   qualityProfileSettings {${qualityProfileSettingsFieldSelection}
   }
   mediaSettings(scope: $scope) {${mediaSettingsFieldSelection}
+    automaticPrimary
   }
   runtimeInfo {
     runtimePathStyle
@@ -5652,6 +5661,7 @@ export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilter
       qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       id
       titleId
+      libraryId
       titleName
       facet
       posterUrl

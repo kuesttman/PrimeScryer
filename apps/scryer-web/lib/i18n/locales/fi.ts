@@ -5971,6 +5971,32 @@ const fi: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Tämä haku ei ole enää käynnissä.",
   "jobs.cancelSearchFailed": "Hakua ei voitu peruuttaa.",
   "jobs.action.runArtworkNow": "Suorita nyt (ohita aikataulu)",
+  "operations.serversTab": "Palvelimet ja rajoitukset",
+  "operations.servers": "Palvelimet",
+  "operations.noServers": "Yksikään palvelin ei ole vielä lähettänyt tietoja.",
+  "operations.disk": "Levy",
+  "operations.lowDisk": "Levy on lähes täynnä",
+  "operations.idle": "Ei aktiivisia tehtäviä",
+  "operations.bandwidth": "Käytössä oleva kaistanleveys",
+  "operations.driveToday": "Drive tänään",
+  "operations.quota": "Driven päiväkohtainen kiintiö",
+  "operations.quotaReached": "Kiintiö täynnä",
+  "operations.waitingSchedule": "Odottaa ajoitetun tauon päättymistä.",
+  "operations.waitingQuota": "Odottaa: Driven päiväkiintiö on täynnä.",
+  "operations.pauseUploads": "Keskeytä lähetykset keskiyöhön asti",
+  "operations.warnOnly": "Vain varoitus",
+  "operations.bandwidthCap": "Kaistanleveysraja",
+  "operations.pauses": "Taukoajat",
+  "operations.localTime":
+    "Instanssin paikallinen aika. Keskiyön yli jatkuvat tauot alkavat valittuina päivinä.",
+  "operations.noPauses": "Ei ajastettuja taukoja.",
+  "operations.invalidPauseName": "Anna tauolle enintään 80 merkin nimi.",
+  "operations.quotaAction": "Kun kiintiö on täynnä",
+  "operations.invalidQuota": "Anna positiivinen kokonaisluku gigatavuina.",
+  "operations.invalidBandwidth":
+    "Anna positiiviset kokonaisluvut megabitteinä sekunnissa enintään 64 palvelimelle.",
+  "operations.invalidWindow":
+    "Valitse vähintään yksi päivä ja kaksi eri kellonaikaa.",
   "operations.title": "Toiminnot",
   "operations.now": "Nyt",
   "operations.results": "Tulokset ja virheet",
@@ -9675,6 +9701,28 @@ const fi: LocaleDictionary = {
   "scoring.refreshFailed":
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
+  "settings.automaticPrimary": "Valitse ensisijainen tiedosto automaattisesti",
+  "settings.automaticPrimaryHelp":
+    "Valitse kaikissa kirjastoissa eniten pisteitä saanut tiedosto, kun tiedostot muuttuvat tai analyysi päättyy. Käsin tehdyt valinnat säilyvät.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Tarkista ensisijaiset tiedostot",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Valitse parhaat tiedostot koko tästä kirjastosta. Käsin tehdyt valinnat ja levyllä olevat tiedostot säilyvät.",
+  "settings.primaryChanges": "Tällä sivulla ehdotetut muutokset · {{count}}",
+  "settings.primaryMore": "Seuraavalla sivulla on lisää tarkistettavaa.",
+  "jobs.primaryChanged": "Tehdyt muutokset · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Ensisijainen tiedosto vaihtui päivityksen aikana. Yritä uudelleen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Ensisijaisen tiedoston valinta ei ole käytettävissä.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Kumoaminen ei onnistu, koska ensisijainen tiedosto on vaihtunut.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Kumoaminen ei onnistu, koska edellinen tiedosto ei ole enää käytettävissä.",
+  "history.automaticPrimary": "Ensisijainen tiedosto vaihtui automaattisesti",
+  "history.undoAutomaticPrimary":
+    "Valitaanko tämä aiempi tiedosto käsin? Se korvaa nykyisen valinnan.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Ensisijaisen tiedoston automaattinen valinta on pois käytöstä.",
   "mediaFile.manualPrimary": "Ensisijainen (käsin valittu)",
   "mediaFile.clearManualPrimary": "Palaa automaattiseen valintaan",
   "mediaFile.additional": "Lisätiedosto",
@@ -11676,6 +11724,24 @@ const fi: LocaleDictionary = {
     "Valitse sääntö, jonka mukaan toimitaan. Säännöt toimivat vain omasta puolestaan, joten nyt toimiminen vaatii yhden säännön.",
   "settings.lifecycleRunStarted": "Ajo aloitettu.",
   "settings.lifecycleRunNotStarted": "Mitään ei aloitettu: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Viimeisin manuaalinen arviointi",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Se toimii taustalla: voit poistua sivulta ja palata myöhemmin.",
+  "settings.lifecycleEvaluationResult":
+    "arvioitu {{evaluated}} · vastaa {{matched}} · avattu {{opened}} · suljettu {{closed}} · pidätetty {{held}} · virheitä {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Epäonnistuneet säännöt: {{failed}}. Niiden ehdokkaat pidätettiin.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Elinkaarisäännöt ovat pois käytöstä tässä instanssissa.",
+  "settings.lifecycleRunReason.ruleDisabled": "Tämä sääntö on pois käytöstä.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Elinkaaritoiminnot on keskeytetty tässä instanssissa.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Tämä sääntö on jo käynnissä. Yritä uudelleen, kun se on valmis.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Tämä arviointi on jo käynnissä.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer pysähtyi ennen kuin arviointi valmistui. Suorita se uudelleen.",
   "settings.lifecycleEvaluationRunsTitle": "Arviointiajot",
   "settings.lifecycleEvaluationRunsEmpty":
     "Arviointiajoja ei ole vielä kirjattu.",
@@ -17448,6 +17514,10 @@ const fi: LocaleDictionary = {
     "Tämän keskustelun valvonta on poistettu käytöstä.",
   "telegram.refusal.channelInaccessible":
     "Telegram esti pääsyn tähän keskusteluun.",
+  "telegram.refusal.historyWithheld":
+    "Telegramin mukaan tässä keskustelussa on tiedostoja, mutta se ei palauttanut yhtään. Scryer yrittää uudelleen.",
+  "telegram.refusal.historyInProgress":
+    "Tämä keskustelu sisältyy jo käynnissä olevaan lukuun.",
   "telegram.refusal.channelLimit":
     "Kanavien ja ryhmien enimmäismäärä 10 000 on saavutettu.",
   "telegram.refusal.invalidRequest":

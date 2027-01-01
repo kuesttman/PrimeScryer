@@ -243,6 +243,7 @@ export function TitleHistoryModal({
               <div className={cn(HISTORY_TABLE_SHELL_CLASS, "overflow-hidden")}>
                 <HistoryEventTable
                   events={events}
+                  onPrimaryRestored={retryHistory}
                   showActor
                   emptyMessage={t("history.empty")}
                 />

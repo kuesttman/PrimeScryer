@@ -2437,6 +2437,31 @@ const zh_TW: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "此搜尋已不在執行。",
   "jobs.cancelSearchFailed": "無法取消搜尋。",
   "jobs.action.runArtworkNow": "立即執行 (覆寫排程)",
+  "operations.serversTab": "伺服器與限制",
+  "operations.servers": "伺服器",
+  "operations.noServers": "尚未收到任何伺服器的回報。",
+  "operations.disk": "磁碟",
+  "operations.lowDisk": "磁碟空間即將用盡",
+  "operations.idle": "沒有執行中的工作",
+  "operations.bandwidth": "已用頻寬",
+  "operations.driveToday": "今日雲端硬碟用量",
+  "operations.quota": "雲端硬碟每日配額",
+  "operations.quotaReached": "已達配額",
+  "operations.waitingSchedule": "正在等待排定的暫停時段結束。",
+  "operations.waitingQuota": "等待中：已達 Drive 每日配額。",
+  "operations.pauseUploads": "暫停上傳至午夜",
+  "operations.warnOnly": "僅警告",
+  "operations.bandwidthCap": "頻寬上限",
+  "operations.pauses": "暫停時段",
+  "operations.localTime":
+    "以執行個體的當地時間為準。跨午夜的暫停時段從所選日期開始。",
+  "operations.noPauses": "尚未排定暫停時段。",
+  "operations.invalidPauseName": "請輸入不超過 80 個字元的暫停名稱。",
+  "operations.quotaAction": "達到配額時",
+  "operations.invalidQuota": "請輸入正整數，單位為 GB。",
+  "operations.invalidBandwidth":
+    "請為最多 64 台伺服器輸入正整數，單位為 Mbps。",
+  "operations.invalidWindow": "請至少選擇一天，並設定兩個不同的時間。",
   "operations.title": "操作",
   "operations.now": "目前",
   "operations.results": "結果與錯誤",
@@ -6071,6 +6096,25 @@ const zh_TW: LocaleDictionary = {
   "scoring.refreshSelected": "重新整理分數",
   "scoring.refreshFailed": "無法重新整理分數。請檢查您的選取項目與權限。",
   "mediaFile.primary": "主要",
+  "settings.automaticPrimary": "自動選擇主要檔案",
+  "settings.automaticPrimaryHelp":
+    "在所有媒體庫中，檔案變更或分析完成時，選擇評分最高的檔案。保留手動選擇。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "重新評估主要檔案",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "為整個媒體庫選擇最佳檔案。保留手動選擇和磁碟上的檔案。",
+  "settings.primaryChanges": "本頁建議變更數量 · {{count}}",
+  "settings.primaryMore": "下一頁還有待檢查的項目。",
+  "jobs.primaryChanged": "已套用的變更數量 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新期間主要檔案已變更。請再試一次。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE": "目前無法選擇主要檔案。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE": "主要檔案已變更，無法復原。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "先前的檔案已無法使用，無法復原。",
+  "history.automaticPrimary": "已自動變更主要檔案",
+  "history.undoAutomaticPrimary":
+    "要手動選擇先前的這個檔案嗎？這會取代目前的選擇。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED": "已停用主要檔案自動選擇功能。",
   "mediaFile.manualPrimary": "主要（手動）",
   "mediaFile.clearManualPrimary": "恢復自動選取",
   "mediaFile.additional": "附加",
@@ -8111,6 +8155,23 @@ const zh_TW: LocaleDictionary = {
     "請選擇要執行動作的規則。規則只會為自己執行動作，因此立即執行需要指定一條規則。",
   "settings.lifecycleRunStarted": "執行已啟動。",
   "settings.lifecycleRunNotStarted": "未啟動任何內容：{{message}}",
+  "settings.lifecycleEvaluationLastTitle": "最近一次手動評估",
+  "settings.lifecycleEvaluationLeaveHint":
+    "它在背景執行：您可以離開此頁面，稍後再回來。",
+  "settings.lifecycleEvaluationResult":
+    "已評估 {{evaluated}} · 匹配 {{matched}} · 新開 {{opened}} · 已關閉 {{closed}} · 已掛起 {{held}} · 錯誤 {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "失敗的規則：{{failed}}。其候選項目已掛起。",
+  "settings.lifecycleRunReason.gateDisabled":
+    "此執行個體的生命週期規則已關閉。",
+  "settings.lifecycleRunReason.ruleDisabled": "此規則已停用。",
+  "settings.lifecycleRunReason.actionsPaused":
+    "此執行個體的生命週期動作已暫停。",
+  "settings.lifecycleRunReason.ruleRunning":
+    "此規則已在執行。請在其完成後重試。",
+  "settings.lifecycleRunReason.evaluationRunning": "此評估已在執行。",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer 在評估完成前停止了。請重新執行。",
   "settings.lifecycleEvaluationRunsTitle": "評估執行",
   "settings.lifecycleEvaluationRunsEmpty": "尚未記錄任何評估執行。",
   "settings.lifecycleActionRunsTitle": "動作執行",
@@ -15786,6 +15847,9 @@ const zh_TW: LocaleDictionary = {
   "telegram.refusal.channelAbsent": "此帳號已退出該聊天室。",
   "telegram.refusal.channelDisabled": "此聊天室的監控已停用。",
   "telegram.refusal.channelInaccessible": "Telegram 拒絕存取此聊天室。",
+  "telegram.refusal.historyWithheld":
+    "Telegram 顯示此聊天室中有檔案，但未傳回任何檔案。Scryer 會繼續嘗試。",
+  "telegram.refusal.historyInProgress": "此聊天室已包含在進行中的讀取作業中。",
   "telegram.refusal.channelLimit": "頻道與群組總數已達 10,000 個的上限。",
   "telegram.refusal.invalidRequest": "請檢查頻道、媒體庫和篩選條件。",
   "telegram.refusal.notConfigured": "請先儲存 API 憑證。",

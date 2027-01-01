@@ -5898,6 +5898,32 @@ const en: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "This search is no longer running.",
   "jobs.cancelSearchFailed": "Could not cancel the search.",
   "jobs.action.runArtworkNow": "Run now (override schedule)",
+  "operations.serversTab": "Servers and limits",
+  "operations.servers": "Servers",
+  "operations.noServers": "No servers have reported yet.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disk almost full",
+  "operations.idle": "No active jobs",
+  "operations.bandwidth": "Bandwidth in use",
+  "operations.driveToday": "Drive today",
+  "operations.quota": "Daily Drive quota",
+  "operations.quotaReached": "Quota reached",
+  "operations.waitingSchedule": "Waiting for the scheduled pause to end.",
+  "operations.waitingQuota": "Waiting: daily Drive quota reached.",
+  "operations.pauseUploads": "Pause uploads until midnight",
+  "operations.warnOnly": "Warn only",
+  "operations.bandwidthCap": "Bandwidth limit",
+  "operations.pauses": "Pause windows",
+  "operations.localTime":
+    "Instance time. Overnight pauses start on the selected days.",
+  "operations.noPauses": "No scheduled pauses.",
+  "operations.invalidPauseName": "Enter a pause name of up to 80 characters.",
+  "operations.quotaAction": "When the quota is reached",
+  "operations.invalidQuota": "Enter a positive whole number of GB.",
+  "operations.invalidBandwidth":
+    "Use positive whole Mbps for up to 64 servers.",
+  "operations.invalidWindow":
+    "Select at least one day and two different times.",
   "operations.title": "Operations",
   "operations.now": "Now",
   "operations.results": "Results and errors",
@@ -9528,6 +9554,28 @@ const en: LocaleDictionary = {
   "scoring.refreshFailed":
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
+  "settings.automaticPrimary": "Choose the primary file automatically",
+  "settings.automaticPrimaryHelp":
+    "In all libraries, select the highest-scoring file when files change or analysis finishes. Manual choices stay in place.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Review primary files",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Select the best files across this library. Manual choices stay in place and files stay on disk.",
+  "settings.primaryChanges": "Proposed changes on this page · {{count}}",
+  "settings.primaryMore": "There is more to check on the next page.",
+  "jobs.primaryChanged": "Changes applied · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "The primary file changed during the update. Try again.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Primary file selection is unavailable.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Cannot undo because the primary file has changed.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Cannot undo because the previous file is no longer available.",
+  "history.automaticPrimary": "Primary file changed automatically",
+  "history.undoAutomaticPrimary":
+    "Set this previous file as the manual choice? It will replace the current selection.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatic primary file selection is off.",
   "mediaFile.manualPrimary": "Primary (manual)",
   "mediaFile.clearManualPrimary": "Back to automatic",
   "mediaFile.additional": "Additional",
@@ -11491,6 +11539,24 @@ const en: LocaleDictionary = {
     "Choose the rule to act on. Rules act only for themselves, so acting now needs one rule.",
   "settings.lifecycleRunStarted": "Run started.",
   "settings.lifecycleRunNotStarted": "Nothing started: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Latest manual evaluation",
+  "settings.lifecycleEvaluationLeaveHint":
+    "It runs in the background: you can leave this page and come back.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} evaluated · {{matched}} matched · {{opened}} opened · {{closed}} closed · {{held}} held · {{errors}} errors",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Rules that failed: {{failed}}. Their candidates were held.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Lifecycle rules are switched off for this instance.",
+  "settings.lifecycleRunReason.ruleDisabled": "This rule is disabled.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Lifecycle actions are paused for this instance.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "This rule is already running. Try again when it finishes.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "This evaluation is already running.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stopped before the evaluation finished. Run it again.",
   "settings.lifecycleEvaluationRunsTitle": "Evaluation runs",
   "settings.lifecycleEvaluationRunsEmpty": "No evaluation runs recorded yet.",
   "settings.lifecycleActionRunsTitle": "Action runs",
@@ -17170,6 +17236,10 @@ const en: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Monitoring is disabled for this chat.",
   "telegram.refusal.channelInaccessible":
     "Telegram denied access to this chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram counts files in this chat but returned none. Scryer will keep trying.",
+  "telegram.refusal.historyInProgress":
+    "This chat is already part of the read in progress.",
   "telegram.refusal.channelLimit":
     "Limit of 10,000 channels and groups reached.",
   "telegram.refusal.invalidRequest": "Check the channel, library and filters.",

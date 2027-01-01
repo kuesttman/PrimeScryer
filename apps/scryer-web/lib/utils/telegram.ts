@@ -32,6 +32,8 @@ export const TELEGRAM_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TELEGRAM_CHANNEL_ABSENT: "telegram.refusal.channelAbsent",
   TELEGRAM_CHANNEL_DISABLED: "telegram.refusal.channelDisabled",
   TELEGRAM_CHANNEL_INACCESSIBLE: "telegram.refusal.channelInaccessible",
+  TELEGRAM_HISTORY_WITHHELD: "telegram.refusal.historyWithheld",
+  TELEGRAM_HISTORY_IN_PROGRESS: "telegram.refusal.historyInProgress",
   TELEGRAM_CHANNEL_LIMIT: "telegram.refusal.channelLimit",
   TELEGRAM_INVALID_REQUEST: "telegram.refusal.invalidRequest",
   TELEGRAM_NOT_CONFIGURED: "telegram.refusal.notConfigured",

@@ -5988,6 +5988,32 @@ const uk: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Цей пошук більше не виконується.",
   "jobs.cancelSearchFailed": "Не вдалося скасувати пошук.",
   "jobs.action.runArtworkNow": "Запустити зараз (поза розкладом)",
+  "operations.serversTab": "Сервери й обмеження",
+  "operations.servers": "Сервери",
+  "operations.noServers": "Жоден сервер ще не надіслав сигнал.",
+  "operations.disk": "Диск",
+  "operations.lowDisk": "Диск майже заповнений",
+  "operations.idle": "Немає активних завдань",
+  "operations.bandwidth": "Використана пропускна здатність",
+  "operations.driveToday": "Диск сьогодні",
+  "operations.quota": "Добова квота Диска",
+  "operations.quotaReached": "Квоту вичерпано",
+  "operations.waitingSchedule": "Очікування завершення запланованої паузи.",
+  "operations.waitingQuota": "Очікування: денну квоту Диска вичерпано.",
+  "operations.pauseUploads": "Призупинити надсилання до опівночі",
+  "operations.warnOnly": "Лише попереджати",
+  "operations.bandwidthCap": "Обмеження швидкості",
+  "operations.pauses": "Розклад пауз",
+  "operations.localTime":
+    "Місцевий час екземпляра. Паузи, що тривають після опівночі, починаються у вибрані дні.",
+  "operations.noPauses": "Запланованих пауз немає.",
+  "operations.invalidPauseName": "Введіть назву паузи до 80 символів.",
+  "operations.quotaAction": "Коли квоту вичерпано",
+  "operations.invalidQuota": "Укажіть додатне ціле число в ГБ.",
+  "operations.invalidBandwidth":
+    "Укажіть додатні цілі значення в Мбіт/с для щонайбільше 64 серверів.",
+  "operations.invalidWindow":
+    "Виберіть принаймні один день і два різні значення часу.",
   "operations.title": "Операції",
   "operations.now": "Зараз",
   "operations.results": "Результати й помилки",
@@ -9707,6 +9733,28 @@ const uk: LocaleDictionary = {
   "scoring.refreshFailed":
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
+  "settings.automaticPrimary": "Автоматично вибирати основний файл",
+  "settings.automaticPrimaryHelp":
+    "У всіх бібліотеках після зміни файлів або завершення аналізу вибирати файл із найвищою оцінкою. Ручний вибір зберігається.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Переглянути основні файли",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Вибрати найкращі файли в усій бібліотеці. Ручний вибір і файли на диску зберігаються.",
+  "settings.primaryChanges": "Запропоновані зміни на цій сторінці · {{count}}",
+  "settings.primaryMore": "На наступній сторінці є ще елементи для перевірки.",
+  "jobs.primaryChanged": "Застосовані зміни · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Основний файл змінився під час оновлення. Спробуйте ще раз.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Вибір основного файлу недоступний.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Неможливо скасувати зміну, бо основний файл змінився.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Неможливо скасувати зміну, бо попередній файл більше недоступний.",
+  "history.automaticPrimary": "Основний файл змінено автоматично",
+  "history.undoAutomaticPrimary":
+    "Вибрати цей попередній файл вручну? Він замінить поточний вибір.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Автоматичний вибір основного файлу вимкнено.",
   "mediaFile.manualPrimary": "Основний (вручну)",
   "mediaFile.clearManualPrimary": "Повернути автоматичний вибір",
   "mediaFile.additional": "Додатковий",
@@ -11737,6 +11785,24 @@ const uk: LocaleDictionary = {
     "Виберіть правило, за яким діяти. Кожне правило діє лише щодо своїх кандидатів, тож для дії зараз потрібне одне правило.",
   "settings.lifecycleRunStarted": "Запуск розпочато.",
   "settings.lifecycleRunNotStarted": "Нічого не запущено: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Останнє ручне оцінювання",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Воно виконується у фоні: можна залишити цю сторінку й повернутися.",
+  "settings.lifecycleEvaluationResult":
+    "оцінено: {{evaluated}} · збігів: {{matched}} · відкрито: {{opened}} · закрито: {{closed}} · затримано: {{held}} · помилок: {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Правила з помилкою: {{failed}}. Їхніх кандидатів затримано.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Правила життєвого циклу вимкнено для цього екземпляра.",
+  "settings.lifecycleRunReason.ruleDisabled": "Це правило вимкнено.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Дії життєвого циклу призупинено для цього екземпляра.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Це правило вже виконується. Спробуйте ще раз, коли воно завершиться.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Це оцінювання вже виконується.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer зупинився до завершення оцінювання. Запустіть його знову.",
   "settings.lifecycleEvaluationRunsTitle": "Запуски оцінювання",
   "settings.lifecycleEvaluationRunsEmpty":
     "Запусків оцінювання ще не записано.",
@@ -17529,6 +17595,10 @@ const uk: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Відстеження цього чату вимкнено.",
   "telegram.refusal.channelInaccessible":
     "Telegram відмовив у доступі до цього чату.",
+  "telegram.refusal.historyWithheld":
+    "Telegram показує файли в цьому чаті, але не повернув жодного. Scryer продовжить спроби.",
+  "telegram.refusal.historyInProgress":
+    "Цей чат уже входить до поточного читання.",
   "telegram.refusal.channelLimit": "Досягнуто ліміту в 10 000 каналів і груп.",
   "telegram.refusal.invalidRequest": "Перевірте канал, бібліотеку й фільтри.",
   "telegram.refusal.notConfigured": "Спочатку збережіть облікові дані API.",

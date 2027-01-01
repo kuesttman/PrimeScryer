@@ -1023,6 +1023,33 @@ const ru: LocaleDictionary = {
     "Запрошена отмена. Текущий шаг поиска завершится, после чего остальные шаги остановятся.",
   "jobs.cancelSearchNotRunning": "Этот поиск уже не выполняется.",
   "jobs.cancelSearchFailed": "Не удалось отменить поиск.",
+  "operations.serversTab": "Серверы и ограничения",
+  "operations.servers": "Серверы",
+  "operations.noServers": "Пока ни один сервер не отправил сигнал.",
+  "operations.disk": "Диск",
+  "operations.lowDisk": "Диск почти заполнен",
+  "operations.idle": "Нет активных задач",
+  "operations.bandwidth": "Используемая полоса пропускания",
+  "operations.driveToday": "Диск сегодня",
+  "operations.quota": "Суточная квота Диска",
+  "operations.quotaReached": "Квота исчерпана",
+  "operations.waitingSchedule": "Ожидание окончания запланированной паузы.",
+  "operations.waitingQuota": "Ожидание: дневная квота Диска исчерпана.",
+  "operations.pauseUploads": "Приостановить отправку до полуночи",
+  "operations.warnOnly": "Только предупредить",
+  "operations.bandwidthCap": "Ограничение скорости",
+  "operations.pauses": "Расписание пауз",
+  "operations.localTime":
+    "Местное время экземпляра. Паузы, переходящие через полночь, начинаются в выбранные дни.",
+  "operations.noPauses": "Нет запланированных пауз.",
+  "operations.invalidPauseName":
+    "Введите название паузы длиной не более 80 символов.",
+  "operations.quotaAction": "При достижении квоты",
+  "operations.invalidQuota": "Укажите положительное целое число ГБ.",
+  "operations.invalidBandwidth":
+    "Укажите положительные целые значения в Мбит/с для не более чем 64 серверов.",
+  "operations.invalidWindow":
+    "Выберите хотя бы один день и два разных значения времени.",
   "operations.title": "Операции",
   "operations.now": "Сейчас",
   "operations.results": "Результаты и ошибки",
@@ -3748,6 +3775,30 @@ const ru: LocaleDictionary = {
   "mediaFile.pendingScan": "Ожидает сканирования",
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
+  "settings.automaticPrimary": "Автоматически выбирать основной файл",
+  "settings.automaticPrimaryHelp":
+    "Во всех библиотеках при изменении файлов или завершении анализа выбирать файл с наивысшей оценкой. Ручной выбор сохраняется.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Пересмотреть основные файлы",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Выбрать лучшие файлы во всей библиотеке. Ручной выбор и файлы на диске сохраняются.",
+  "settings.primaryChanges":
+    "Предлагаемые изменения на этой странице · {{count}}",
+  "settings.primaryMore":
+    "На следующей странице есть ещё элементы для проверки.",
+  "jobs.primaryChanged": "Применённые изменения · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Основной файл сменился во время обновления. Повторите попытку.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Выбор основного файла недоступен.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Нельзя отменить изменение, поскольку основной файл сменился.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Нельзя отменить изменение, поскольку предыдущий файл больше недоступен.",
+  "history.automaticPrimary": "Основной файл изменён автоматически",
+  "history.undoAutomaticPrimary":
+    "Выбрать этот прежний файл вручную? Он заменит текущий выбор.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Автоматический выбор основного файла отключён.",
   "mediaFile.manualPrimary": "Основной (вручную)",
   "mediaFile.clearManualPrimary": "Вернуть автоматический выбор",
   "mediaFile.additional": "Дополнительный",
@@ -5298,6 +5349,24 @@ const ru: LocaleDictionary = {
     "Выберите правило для выполнения действий. Правила действуют только за себя, поэтому для запуска сейчас нужно одно правило.",
   "settings.lifecycleRunStarted": "Запуск начат.",
   "settings.lifecycleRunNotStarted": "Ничего не запущено: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Последняя ручная оценка",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Она выполняется в фоне: можно покинуть эту страницу и вернуться позже.",
+  "settings.lifecycleEvaluationResult":
+    "оценено {{evaluated}} · совпало {{matched}} · открыто {{opened}} · закрыто {{closed}} · удержано {{held}} · ошибок {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Правила с ошибкой: {{failed}}. Их кандидаты удержаны.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Правила жизненного цикла выключены для этого экземпляра.",
+  "settings.lifecycleRunReason.ruleDisabled": "Это правило отключено.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Действия жизненного цикла приостановлены для этого экземпляра.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Это правило уже выполняется. Повторите попытку, когда оно завершится.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Эта оценка уже выполняется.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer остановился до завершения оценки. Запустите её снова.",
   "settings.lifecycleEvaluationRunsTitle": "Запуски оценки",
   "settings.lifecycleEvaluationRunsEmpty": "Запусков оценки пока не записано.",
   "settings.lifecycleActionRunsTitle": "Запуски действий",
@@ -17662,6 +17731,9 @@ const ru: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "Отслеживание этого чата отключено.",
   "telegram.refusal.channelInaccessible":
     "Telegram отказал в доступе к этому чату.",
+  "telegram.refusal.historyWithheld":
+    "Telegram показывает файлы в этом чате, но не вернул ни одного. Scryer продолжит попытки.",
+  "telegram.refusal.historyInProgress": "Этот чат уже входит в текущее чтение.",
   "telegram.refusal.channelLimit": "Достигнут лимит в 10 000 каналов и групп.",
   "telegram.refusal.invalidRequest": "Проверьте канал, библиотеку и фильтры.",
   "telegram.refusal.notConfigured": "Сначала сохраните учётные данные API.",

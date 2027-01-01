@@ -63,11 +63,17 @@ pub const CHANNEL_INACCESSIBLE: &str = "TELEGRAM_CHANNEL_INACCESSIBLE";
 pub const CHANNEL_DISABLED: &str = "TELEGRAM_CHANNEL_DISABLED";
 /// The dialog no longer appears in this account.
 pub const CHANNEL_ABSENT: &str = "TELEGRAM_CHANNEL_ABSENT";
+/// The dialog has counted files, but neither history nor search returned any.
+pub const HISTORY_WITHHELD: &str = "TELEGRAM_HISTORY_WITHHELD";
+/// The automatic read in progress already includes this dialog.
+pub const HISTORY_IN_PROGRESS: &str = "TELEGRAM_HISTORY_IN_PROGRESS";
 
 pub const ALL: &[&str] = &[
     CHANNEL_INACCESSIBLE,
     CHANNEL_DISABLED,
     CHANNEL_ABSENT,
+    HISTORY_WITHHELD,
+    HISTORY_IN_PROGRESS,
     INVALID_CREDENTIALS,
     INVALID_SESSION,
     INVALID_STATE,
@@ -132,6 +138,8 @@ pub fn refused(code: &'static str) -> crate::AppError {
         CHANNEL_INACCESSIBLE => "Telegram denied access to this dialog.",
         CHANNEL_DISABLED => "Monitoring is disabled for this dialog.",
         CHANNEL_ABSENT => "This dialog is no longer available.",
+        HISTORY_WITHHELD => "Telegram counts files in this dialog but returned none of them.",
+        HISTORY_IN_PROGRESS => "The read in progress already includes this dialog.",
         STORE => "The Telegram changes could not be saved.",
         _ => "Telegram is unavailable.",
     };

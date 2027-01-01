@@ -11998,6 +11998,10 @@ type ExternalWorkPayload {
 	"""
 	lastReportAt: DateTime!
 	"""
+	Automatic pause in the latest reply to the producer, null while it may run or is paused by hand.
+	"""
+	pauseReason: ExternalWorkPauseReason
+	"""
 	True only while active and past the reporting deadline.
 	"""
 	noSignal: Boolean!
@@ -16485,6 +16489,10 @@ enum JobKeyValue {
 	"""
 	MEDIA_FILE_RESCORE
 	"""
+	Select primary files in one library on request.
+	"""
+	LIBRARY_PRIMARY_FILES
+	"""
 	Recycle-bin restore.
 	"""
 	RECYCLE_BIN_RESTORE
@@ -16722,7 +16730,8 @@ type JobRunPayload {
 	"""
 	libraryScanProgress: LibraryScanProgressPayload
 	"""
-	ID of the rule or quality profile that started the run, or null.
+	ID of the rule or quality profile that started the run, or of the
+	lifecycle rule a manual evaluation run evaluates; null otherwise.
 	"""
 	triggerRefId: ID
 	"""
@@ -17353,6 +17362,46 @@ enum LibraryPermissionValue {
 	titles in the library, using the providers an administrator configured.
 	"""
 	MANAGE_SUBTITLES
+}
+
+"""
+One automatic change proposed for a movie or episode.
+"""
+type LibraryPrimaryFileChange {
+	"""
+	The title whose primary file would change.
+	"""
+	titleId: ID!
+	"""
+	Display name of the title.
+	"""
+	titleName: String!
+	"""
+	The affected episode, or null for a movie.
+	"""
+	episodeId: ID
+	"""
+	Path of the current primary, or null when there is none.
+	"""
+	previousPath: String
+	"""
+	Path of the proposed primary.
+	"""
+	selectedPath: String!
+}
+
+"""
+A read-only sample of automatic primary file changes in one library.
+"""
+type LibraryPrimaryFilesPreview {
+	"""
+	Proposed changes on this page.
+	"""
+	items: [LibraryPrimaryFileChange!]!
+	"""
+	Cursor for the next sample, or null on the last page.
+	"""
+	nextCursor: String
 }
 
 """
@@ -18748,8 +18797,8 @@ type LifecycleEvaluationRun {
 	"""
 	revisionNumber: Int!
 	"""
-	One of running, succeeded, or failed. A run left running is the trace of
-	an interrupted pass.
+	One of running, succeeded, or failed. A pass that was cancelled or
+	interrupted before it evaluated every title is failed.
 	"""
 	status: String!
 	"""
@@ -18791,18 +18840,30 @@ type LifecycleEvaluationRun {
 }
 
 """
-Outcome of asking for an immediate evaluation pass.
+Outcome of asking for an immediate evaluation or action pass.
 """
 type LifecycleEvaluationTriggerPayload {
 	"""
-	Whether a pass was started. False when a gate, a disabled rule, or a
-	run already in progress stopped it.
+	Whether this request started a pass. False when a gate, a disabled
+	rule, or a run already in progress stopped it. A started evaluation is still
+	working when this answer arrives.
 	"""
 	started: Boolean!
 	"""
 	What happened, suitable for showing to an operator.
 	"""
 	message: String
+	"""
+	The background job run that evaluates: the one this request started, or
+	the one already making the same evaluation. Follow it through
+	`jobRunEvents` or `recentJobRuns`, and stop it with `cancelJobRun`.
+	Null when nothing evaluates for this request, and for an action pass.
+	"""
+	jobRun: JobRunPayload
+	"""
+	Reason code of why nothing was started, or null when a pass was.
+	"""
+	reason: String
 }
 
 """
@@ -26461,6 +26522,10 @@ type MediaSettingsPayload {
 	"""
 	scope: ContentScopeValue!
 	"""
+	Whether all libraries automatically select primary files after media changes.
+	"""
+	automaticPrimary: Boolean!
+	"""
 	Primary library path.
 	"""
 	libraryPath: String!
@@ -29654,6 +29719,15 @@ type MutationRoot {
 		input: SetLibraryFullHashBackfillInput!
 	): LibraryPayload!
 	"""
+	Start a cancellable primary file selection job for one library. Requires system settings and title management.
+	"""
+	selectLibraryPrimaryFiles(
+		"""
+		Library whose existing files to evaluate.
+		"""
+		libraryId: ID!
+	): JobRunPayload!
+	"""
 	Accept a background job that deletes the library identified by the
 	supplied ID and removes its titles from the catalog. Files on disk are
 	left alone.
@@ -30632,10 +30706,12 @@ type MutationRoot {
 	"""
 	Run lifecycle evaluation now.
 	
-	Without a rule, this starts the ordinary scheduled job so the run shows
-	up in the system-jobs surface, and returns as soon as it is accepted.
-	Scoped to one rule it runs inline instead, because the job seam carries
-	no parameters; that path is bounded by the rule's own library scope.
+	Starts a background job run over one rule, or over every enabled rule,
+	and returns it at once. The run reports the titles evaluated, can be
+	cancelled, and stores its counts when it ends; for one rule its
+	`triggerRefId` names the rule. It records candidates and never acts on
+	them. Asking again while the same evaluation runs starts nothing and
+	returns that run.
 	"""
 	runLifecycleEvaluationNow(
 		"""
@@ -36925,6 +37001,23 @@ type QueryRoot {
 		"""
 		libraryId: ID!
 	): [LibraryQualityProfilePayload!]!
+	"""
+	Preview automatic primary file selection in one library. Requires system settings and title management.
+	"""
+	previewLibraryPrimaryFiles(
+		"""
+		Library to preview.
+		"""
+		libraryId: ID!,
+		"""
+		Cursor returned by the preceding page.
+		"""
+		after: String,
+		"""
+		Sample size, default 20 and clamped to 1 through 100.
+		"""
+		limit: Int
+	): LibraryPrimaryFilesPreview!
 	"""
 	List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
 	"""
@@ -44991,6 +45084,10 @@ input SetPrimaryEpisodeFileInput {
 	Linked media file to make primary.
 	"""
 	fileId: ID!
+	"""
+	For undo, require this file to still be primary in the same scope.
+	"""
+	expectedPrimaryFileId: ID
 }
 
 """
@@ -45009,6 +45106,10 @@ input SetPrimaryMovieFileInput {
 	Series movie to update. Required when the file is linked to multiple series movies.
 	"""
 	seriesMovieLinkId: ID
+	"""
+	For undo, require this file to still be primary in the same scope.
+	"""
+	expectedPrimaryFileId: ID
 }
 
 """
@@ -46955,11 +47056,11 @@ type TelegramHistory {
 	"""
 	pendingHigh: Int!
 	"""
-	Exclusive cursor for pending new messages, or zero.
+	Exclusive position inside the gap being filled, or zero.
 	"""
 	newBefore: Int!
 	"""
-	Exclusive cursor for older messages, or zero.
+	Exclusive cursor for older messages, or zero. When highId is zero, the newest video covered by search.
 	"""
 	oldBefore: Int!
 	"""
@@ -54832,6 +54933,10 @@ input UpdateMediaSettingsInput {
 	Content scope receiving the settings.
 	"""
 	scope: ContentScopeValue!
+	"""
+	Enable automatic primary file selection across all libraries. Existing files are not rescored on save.
+	"""
+	automaticPrimary: Boolean
 	"""
 	Optional required audio-language codes; use `original` to resolve per title.
 	"""
