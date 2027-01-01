@@ -307,11 +307,11 @@ impl PreferenceStep for PreferredLanguageStep {
     }
 
     fn compare(&self, candidate: &Facts<'_>, held: &Facts<'_>) -> Ordering {
-        held.side
+        candidate
+            .side
             .language
             .matched
-            .preferred_ordinal()
-            .cmp(&candidate.side.language.matched.preferred_ordinal())
+            .preferred_over(held.side.language.matched)
     }
 
     fn ordinal(&self, facts: &RankFacts) -> i64 {
@@ -393,11 +393,11 @@ impl PreferenceStep for OptionalLanguagesStep {
     }
 
     fn compare(&self, candidate: &Facts<'_>, held: &Facts<'_>) -> Ordering {
-        held.side
+        candidate
+            .side
             .language
             .matched
-            .optional_ordinal()
-            .cmp(&candidate.side.language.matched.optional_ordinal())
+            .optional_over(held.side.language.matched)
     }
 
     fn ordinal(&self, facts: &RankFacts) -> i64 {

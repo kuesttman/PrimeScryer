@@ -593,11 +593,12 @@ mod tests {
         // The two default steps fill the first slots; the language steps are
         // outside the default order, so their slots and every later one stay
         // at zero.
-        let (blocked, gates, negated_score, size_fit_penalty) = head.key();
+        let (blocked, gates, negated_score, required_probable, size_fit_penalty) = head.key();
         assert_eq!(
             (blocked, &gates[..2], negated_score, size_fit_penalty),
             (false, &[2, -1][..], -300, 7)
         );
+        assert!(!required_probable);
         assert!(gates[2..].iter().all(|ordinal| *ordinal == 0));
     }
 
@@ -613,11 +614,12 @@ mod tests {
         };
         // The four chosen steps fill the first slots in order; a step outside
         // the order leaves its slot at zero.
-        let (blocked, gates, negated_score, size_fit_penalty) = head.key();
+        let (blocked, gates, negated_score, required_probable, size_fit_penalty) = head.key();
         assert_eq!(
             (blocked, &gates[..4], negated_score, size_fit_penalty),
             (false, &[2, -1, 1, -3][..], -300, 7)
         );
+        assert!(!required_probable);
         assert!(gates[4..].iter().all(|ordinal| *ordinal == 0));
     }
 }

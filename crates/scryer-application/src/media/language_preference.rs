@@ -16,6 +16,8 @@
 //! Empty lists give every release the same [`AudioLanguageMatch`], so every ordering
 //! and admission comparison degrades to the behaviour without preferences.
 
+use std::cmp::Ordering;
+
 use crate::audio_requirements::{
     ResolvedFileAudio, normalize_required_audio_languages, resolve_required_audio_requirements,
 };
@@ -65,22 +67,63 @@ impl AudioLanguageRank {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct AudioLanguageMatch {
     pub preferred_rank: u16,
-    /// `preferred_rank` is reached only through a probable language.
-    pub preferred_probable: bool,
+    /// The better rank a probable language would reach, when it reaches one.
+    pub preferred_probable: Option<u16>,
     pub optional_hits: u16,
-    /// One of `optional_hits` is only probable.
+    /// A probable language would add one more to `optional_hits`.
     pub optional_probable: bool,
 }
 
 impl AudioLanguageMatch {
     /// Sort key of the preferred languages; lower is better.
     pub(crate) fn preferred_ordinal(self) -> i64 {
-        2 * i64::from(self.preferred_rank) + i64::from(self.preferred_probable)
+        match self.preferred_probable {
+            Some(rank) => 2 * i64::from(rank) + 1,
+            None => 2 * i64::from(self.preferred_rank),
+        }
     }
 
     /// Sort key of the optional languages; lower is better.
     pub(crate) fn optional_ordinal(self) -> i64 {
-        i64::from(self.optional_probable) - 2 * i64::from(self.optional_hits)
+        -2 * i64::from(self.optional_hits) - i64::from(self.optional_probable)
+    }
+
+    /// How this release's preferred language compares with the file already
+    /// held; `Greater` is better.
+    ///
+    /// A probable language never beats a held file by itself. The file it
+    /// brings may turn out not to carry the language, and then the next release
+    /// with the same unnamed marker would beat that file again, without end.
+    pub(crate) fn preferred_over(self, held: Self) -> Ordering {
+        let named = Self {
+            preferred_probable: None,
+            ..self
+        };
+        proven_gain(
+            held.preferred_ordinal().cmp(&self.preferred_ordinal()),
+            held.preferred_ordinal().cmp(&named.preferred_ordinal()),
+        )
+    }
+
+    /// [`Self::preferred_over`] for the optional languages.
+    pub(crate) fn optional_over(self, held: Self) -> Ordering {
+        let named = Self {
+            optional_probable: false,
+            ..self
+        };
+        proven_gain(
+            held.optional_ordinal().cmp(&self.optional_ordinal()),
+            held.optional_ordinal().cmp(&named.optional_ordinal()),
+        )
+    }
+}
+
+/// A gain that only a probable language makes counts as a tie.
+fn proven_gain(with_probable: Ordering, named_only: Ordering) -> Ordering {
+    if with_probable.is_gt() && !named_only.is_gt() {
+        Ordering::Equal
+    } else {
+        with_probable
     }
 }
 
@@ -185,9 +228,10 @@ impl AudioLanguagePreferences {
         languages.push(probable.to_string());
         let likely = self.evaluate(&languages);
         AudioLanguageMatch {
-            preferred_probable: likely.preferred_rank < named.preferred_rank,
+            preferred_probable: (likely.preferred_rank < named.preferred_rank)
+                .then_some(likely.preferred_rank),
             optional_probable: likely.optional_hits > named.optional_hits,
-            ..likely
+            ..named
         }
     }
 
@@ -217,9 +261,7 @@ impl AudioLanguagePreferences {
     }
 
     fn optional_wanted(&self, matched: AudioLanguageMatch) -> bool {
-        self.optional_keep_searching
-            && (matched.optional_probable
-                || usize::from(matched.optional_hits) < self.optional.len())
+        self.optional_keep_searching && usize::from(matched.optional_hits) < self.optional.len()
     }
 }
 
@@ -320,6 +362,28 @@ mod tests {
         // Something still ranks above it, so it is not at the top yet.
         assert!(wanted.preferred_wanted(probable));
         assert!(!wanted.preferred_wanted(named));
+    }
+
+    #[test]
+    fn a_probable_language_never_beats_a_held_file_by_itself() {
+        let wanted = prefs(&["por", "eng"], &["por"]);
+        let held = |languages: &[&str]| wanted.evaluate(&langs(languages));
+        let unnamed = wanted.evaluate_with_probable(&langs(&["jpn"]), Some("por"));
+        let unnamed_english = wanted.evaluate_with_probable(&langs(&["eng"]), Some("por"));
+
+        // The file the last unnamed release brought, measured without it.
+        assert_eq!(unnamed.preferred_over(held(&["jpn"])), Ordering::Equal);
+        assert_eq!(unnamed.optional_over(held(&["jpn"])), Ordering::Equal);
+        // A language the release names still counts on its own.
+        assert_eq!(
+            unnamed_english.preferred_over(held(&["jpn"])),
+            Ordering::Greater
+        );
+        // Neither does it pass for the language named, or lose to less.
+        assert_eq!(unnamed.preferred_over(held(&["por"])), Ordering::Less);
+        assert_eq!(unnamed.optional_over(held(&["por"])), Ordering::Less);
+        assert_eq!(unnamed.preferred_over(unnamed), Ordering::Equal);
+        assert_eq!(held(&["por"]).preferred_over(unnamed), Ordering::Greater);
     }
 
     #[test]
