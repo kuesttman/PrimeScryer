@@ -879,7 +879,7 @@ fn dialog(id: i64, top_message: i32) -> tl::enums::Dialog {
     .into()
 }
 
-fn file_message(peer: i64, id: i32, name: &str) -> tl::enums::Message {
+pub(super) fn file_message(peer: i64, id: i32, name: &str) -> tl::enums::Message {
     let document = tl::types::Document {
         id: i64::from(id),
         access_hash: 0,

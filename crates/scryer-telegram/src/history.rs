@@ -7,6 +7,8 @@ use grammers_tl_types::{
 };
 use tokio_util::sync::CancellationToken;
 
+const PAGE_SIZE: i32 = 100;
+
 pub struct MediaMessage {
     pub id: i32,
     pub date: i32,
@@ -44,7 +46,7 @@ impl Telegram {
             offset_id: before,
             offset_date: 0,
             add_offset: 0,
-            limit: 100,
+            limit: PAGE_SIZE,
             max_id: before,
             min_id: above,
             hash: 0,
@@ -95,13 +97,18 @@ fn project(
     above: i32,
     ids: Option<&[i32]>,
 ) -> Result<HistoryPage> {
-    let messages = match response {
-        Messages::Messages(m) => m.messages,
-        Messages::Slice(m) => m.messages,
-        Messages::ChannelMessages(m) => m.messages,
+    let has_more = |count: i32, offset: Option<i32>, inexact: bool| {
+        inexact || count.saturating_sub(offset.unwrap_or(0)) > PAGE_SIZE
+    };
+    let (messages, more) = match response {
+        Messages::Messages(m) => (m.messages, false),
+        Messages::Slice(m) => (m.messages, has_more(m.count, m.offset_id_offset, m.inexact)),
+        Messages::ChannelMessages(m) => {
+            (m.messages, has_more(m.count, m.offset_id_offset, m.inexact))
+        }
         Messages::NotModified(_) => return Err(Error::InvalidResponse),
     };
-    if messages.len() > 100 {
+    if messages.len() > PAGE_SIZE as usize {
         return Err(Error::InvalidResponse);
     }
     let requested = ids.map(|ids| {
@@ -109,8 +116,8 @@ fn project(
             .copied()
             .collect::<std::collections::HashSet<_>>()
     });
-    let mut page = HistoryPage::default();
-    let mut photos = std::collections::HashMap::new();
+    let full = messages.len() == PAGE_SIZE as usize;
+    let mut window = Vec::with_capacity(messages.len());
     for message in messages {
         let (id, source) = match &message {
             Message::Message(m) => (m.id, Some(&m.peer_id)),
@@ -124,6 +131,33 @@ fn project(
         {
             continue;
         }
+        window.push((id, message));
+    }
+    // Both backfill and incremental reads walk downwards from an exclusive
+    // cursor. Keep the newest edge, and defer the entire oldest album before
+    // deriving bounds or discarding photos and service messages.
+    if ids.is_none()
+        && full
+        && more
+        && let Some((oldest, Message::Message(last))) = window.iter().min_by_key(|(id, _)| *id)
+        && *oldest > above.saturating_add(1)
+        && let Some(group) = last.grouped_id
+    {
+        let mut cutoff = *oldest;
+        let mut count = 0;
+        for (id, message) in &window {
+            if matches!(message, Message::Message(m) if m.grouped_id == Some(group)) {
+                cutoff = cutoff.max(*id);
+                count += 1;
+            }
+        }
+        if count < 10 && window.iter().any(|(id, _)| *id > cutoff) {
+            window.retain(|(id, _)| *id > cutoff);
+        }
+    }
+    let mut page = HistoryPage::default();
+    let mut photos = std::collections::HashMap::new();
+    for (id, message) in window {
         page.newest = page.newest.max(id);
         if page.oldest == 0 || id < page.oldest {
             page.oldest = id;
@@ -201,4 +235,118 @@ fn project(
     page.files.sort_unstable_by_key(|f| std::cmp::Reverse(f.id));
     page.files.dedup_by_key(|f| f.id);
     Ok(page)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn window(
+        before: i32,
+        above: i32,
+        album: std::ops::RangeInclusive<i32>,
+        photo: i32,
+    ) -> HistoryPage {
+        let end = if before == 0 { 202 } else { before };
+        let messages = (above + 1..end)
+            .rev()
+            .take(100)
+            .map(|id| {
+                let mut message = crate::tests::file_message(7, id, "E05.mp4");
+                if let Message::Message(m) = &mut message {
+                    m.message.clear();
+                    m.grouped_id = album.contains(&id).then_some(71);
+                    if id == photo {
+                        m.message = "Órbita Azul".into();
+                        m.media = Some(
+                            tl::types::MessageMediaPhoto {
+                                spoiler: false,
+                                live_photo: false,
+                                photo: Some(tl::types::PhotoEmpty { id: 41 }.into()),
+                                ttl_seconds: None,
+                                video: None,
+                            }
+                            .into(),
+                        );
+                    }
+                }
+                message
+            })
+            .collect();
+        let response = tl::types::messages::MessagesSlice {
+            inexact: false,
+            count: 201,
+            next_rate: None,
+            offset_id_offset: Some(202 - end),
+            search_flood: None,
+            messages,
+            topics: vec![],
+            chats: vec![],
+            users: vec![],
+        };
+        project(
+            response.into(),
+            PeerId::chat(7).unwrap(),
+            before,
+            above,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn history_and_incremental_windows_keep_albums_and_visit_each_file_once() {
+        for above in [0, 90] {
+            for photo in [101, 103] {
+                let mut before = 0;
+                let mut seen = Vec::new();
+                for _ in 0..4 {
+                    let page = window(before, above, 101..=103, photo);
+                    if page.oldest == 0 {
+                        break;
+                    }
+                    if before == 0 {
+                        assert_eq!((page.newest, page.oldest), (201, 104));
+                    } else {
+                        assert!(page.oldest < before);
+                    }
+                    for file in page.files {
+                        assert_eq!(
+                            file.photo_caption.as_deref(),
+                            file.grouped_id.map(|_| "Órbita Azul")
+                        );
+                        seen.push(file.id);
+                    }
+                    before = page.oldest;
+                }
+                let expected: Vec<_> = (above + 1..=201).rev().filter(|&id| id != photo).collect();
+                assert_eq!(seen, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn final_windows_and_album_only_windows_advance_without_trimming() {
+        for above in [101, 190, 198] {
+            let page = window(0, above, above + 1..=above + 3, above + 1);
+            assert_eq!((page.newest, page.oldest), (201, above + 1));
+            assert_eq!(page.files.len(), (200 - above) as usize);
+            assert_eq!(
+                page.files.last().unwrap().photo_caption.as_deref(),
+                Some("Órbita Azul")
+            );
+        }
+        // The newest edge of a full incremental page must stay in this pass.
+        let page = window(0, 90, 192..=201, 201);
+        assert_eq!((page.newest, page.oldest), (201, 102));
+        assert_eq!(page.files[0].photo_caption.as_deref(), Some("Órbita Azul"));
+
+        // A full ten-message album at the oldest edge cannot continue.
+        let page = window(0, 0, 102..=111, 102);
+        assert_eq!((page.newest, page.oldest), (201, 102));
+        assert_eq!(
+            page.files.last().unwrap().photo_caption.as_deref(),
+            Some("Órbita Azul")
+        );
+    }
 }
