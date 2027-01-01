@@ -9683,7 +9683,18 @@ const sv: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Granska primärfiler",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Välj de bästa filerna i hela det här biblioteket. Manuella val och filer på disken behålls.",
-  "settings.primaryChanges": "Förväntade ändringar: {{count}}",
+  "settings.primaryChanges":
+    "Föreslagna ändringar på den här sidan · {{count}}",
+  "settings.primaryMore": "Det finns mer att granska på nästa sida.",
+  "jobs.primaryChanged": "Genomförda ändringar · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primärfilen ändrades under uppdateringen. Försök igen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Det går inte att välja primärfil just nu.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Det går inte att ångra eftersom primärfilen har ändrats.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Det går inte att ångra eftersom den tidigare filen inte längre är tillgänglig.",
   "history.automaticPrimary": "Primärfilen ändrades automatiskt",
   "history.undoAutomaticPrimary":
     "Välj den tidigare filen manuellt? Den ersätter det nuvarande valet.",

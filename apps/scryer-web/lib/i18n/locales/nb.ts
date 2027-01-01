@@ -9684,7 +9684,17 @@ const nb: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Gå gjennom primærfiler",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Velg de beste filene i hele dette biblioteket. Manuelle valg og filer på disken beholdes.",
-  "settings.primaryChanges": "Forventede endringer: {{count}}",
+  "settings.primaryChanges": "Foreslåtte endringer på denne siden · {{count}}",
+  "settings.primaryMore": "Det er mer å sjekke på neste side.",
+  "jobs.primaryChanged": "Utførte endringer · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primærfilen ble endret under oppdateringen. Prøv igjen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Valg av primærfil er ikke tilgjengelig.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Du kan ikke angre fordi primærfilen er endret.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Du kan ikke angre fordi den forrige filen ikke lenger er tilgjengelig.",
   "history.automaticPrimary": "Primærfil endret automatisk",
   "history.undoAutomaticPrimary":
     "Velge denne tidligere filen manuelt? Den erstatter det nåværende valget.",

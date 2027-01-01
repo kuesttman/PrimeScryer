@@ -848,8 +848,6 @@ struct LibraryPrimaryFileChange {
 /// A read-only sample of automatic primary file changes in one library.
 #[derive(SimpleObject)]
 struct LibraryPrimaryFilesPreview {
-    /// Number of proposed changes across the entire library.
-    total: i32,
     /// Proposed changes on this page.
     items: Vec<LibraryPrimaryFileChange>,
     /// Cursor for the next sample, or null on the last page.
@@ -1781,13 +1779,11 @@ impl CatalogQueries {
                 library_id.as_ref(),
                 after.as_deref(),
                 limit.unwrap_or(20).clamp(1, 100) as usize,
-                fields.field("total").exists(),
                 fields.field("items").exists() || fields.field("nextCursor").exists(),
             )
             .await
             .map_err(to_gql_error)?;
         Ok(LibraryPrimaryFilesPreview {
-            total: i32::try_from(page.total).unwrap_or(i32::MAX),
             next_cursor: page.next_cursor,
             items: page
                 .items

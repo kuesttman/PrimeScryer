@@ -8576,7 +8576,15 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "重新评估主要文件",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "为整个媒体库选择最佳文件。保留手动选择和磁盘上的文件。",
-  "settings.primaryChanges": "预计更改数：{{count}}",
+  "settings.primaryChanges": "本页建议更改数 · {{count}}",
+  "settings.primaryMore": "下一页还有待检查的项目。",
+  "jobs.primaryChanged": "已应用的更改数 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新期间主要文件已更改。请重试。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE": "暂时无法选择主要文件。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE": "主要文件已更改，无法撤销。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "之前的文件已不可用，无法撤销。",
   "history.automaticPrimary": "已自动更改主要文件",
   "history.undoAutomaticPrimary":
     "要手动选择之前的这个文件吗？它将替代当前选择。",

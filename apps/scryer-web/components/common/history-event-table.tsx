@@ -7,7 +7,10 @@ import {
   hasLibraryPermission,
   LIBRARY_PERMISSIONS,
 } from "@/lib/utils/permissions";
-import { automaticPrimaryChange } from "@/lib/utils/history-primary";
+import {
+  automaticPrimaryChange,
+  primaryUndoBlocks,
+} from "@/lib/utils/history-primary";
 import { HistoryPrimaryUndo } from "./history-primary-undo";
 import { Link2Off, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -450,6 +453,7 @@ export function HistoryEventTable({
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
   const user = useSessionUser();
+  const undoBlocks = React.useMemo(() => primaryUndoBlocks(events), [events]);
   const [expandedRows, setExpandedRows] = React.useState<
     Record<string, boolean>
   >({});
@@ -725,6 +729,7 @@ export function HistoryEventTable({
                         titleId={event.titleId}
                         previous={primary.previous}
                         change={primary.undo}
+                        blocked={undoBlocks.get(event.id)}
                         onRestored={onPrimaryRestored}
                       />
                     ) : null}

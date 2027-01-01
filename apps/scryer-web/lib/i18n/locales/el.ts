@@ -9877,7 +9877,19 @@ const el: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Επανεξέταση κύριων αρχείων",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Επιλέγονται τα καλύτερα αρχεία σε όλη αυτή τη βιβλιοθήκη. Οι χειροκίνητες επιλογές και τα αρχεία στον δίσκο διατηρούνται.",
-  "settings.primaryChanges": "Αναμενόμενες αλλαγές: {{count}}",
+  "settings.primaryChanges":
+    "Προτεινόμενες αλλαγές σε αυτή τη σελίδα · {{count}}",
+  "settings.primaryMore":
+    "Υπάρχουν κι άλλα στοιχεία για έλεγχο στην επόμενη σελίδα.",
+  "jobs.primaryChanged": "Αλλαγές που εφαρμόστηκαν · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Το κύριο αρχείο άλλαξε κατά την ενημέρωση. Δοκιμάστε ξανά.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Η επιλογή κύριου αρχείου δεν είναι διαθέσιμη.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Δεν είναι δυνατή η αναίρεση επειδή άλλαξε το κύριο αρχείο.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Δεν είναι δυνατή η αναίρεση επειδή το προηγούμενο αρχείο δεν είναι πλέον διαθέσιμο.",
   "history.automaticPrimary": "Το κύριο αρχείο άλλαξε αυτόματα",
   "history.undoAutomaticPrimary":
     "Να επιλεγεί χειροκίνητα αυτό το προηγούμενο αρχείο; Θα αντικαταστήσει την τρέχουσα επιλογή.",

@@ -526,7 +526,9 @@ impl AppUseCase {
             .customization
             .user_rules
             .read()
-            .map_err(|_| crate::AppError::Repository("primary selection rules unavailable".into()))?
+            .map_err(|_| {
+                crate::primary_files::selection_unavailable("primary selection rules unavailable")
+            })?
             .clone();
         for title in titles {
             if title.library_id != library || title.facet != first.facet {

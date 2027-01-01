@@ -9792,7 +9792,18 @@ const fr: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Réévaluer les fichiers principaux",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Choisir les meilleurs fichiers dans toute cette bibliothèque. Les choix manuels et les fichiers sur disque sont conservés.",
-  "settings.primaryChanges": "Changements prévus : {{count}}",
+  "settings.primaryChanges": "Changements proposés sur cette page · {{count}}",
+  "settings.primaryMore":
+    "Il reste des éléments à vérifier sur la page suivante.",
+  "jobs.primaryChanged": "Changements appliqués · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Le fichier principal a changé pendant la mise à jour. Réessayez.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "La sélection du fichier principal est indisponible.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Impossible d’annuler car le fichier principal a changé.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Impossible d’annuler car le fichier précédent n’est plus disponible.",
   "history.automaticPrimary": "Fichier principal modifié automatiquement",
   "history.undoAutomaticPrimary":
     "Sélectionner manuellement cet ancien fichier ? Il remplacera la sélection actuelle.",

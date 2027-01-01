@@ -81,6 +81,46 @@ test("set and clear target only the displayed episode, series movie or standalon
   }
 });
 
+test("undo passes the expected current file through both GraphQL inputs", async () => {
+  for (const scope of [{}, { episodeId: "episode" }]) {
+    const change = {
+      fileId: "old",
+      expectedPrimaryFileId: "chosen",
+      ...scope,
+      action: "set" as const,
+    };
+    const { mutation, variables } = mutations.buildPrimaryFileMutation(
+      "title",
+      change,
+    );
+    let received;
+    const result = await graphql({
+      schema,
+      source: mutation,
+      variableValues: variables,
+      rootValue: {
+        ["episodeId" in scope
+          ? "setPrimaryEpisodeFile"
+          : "setPrimaryMovieFile"]: ({
+          input,
+        }: {
+          input: Record<string, string>;
+        }) => {
+          received = { ...input };
+          return { id: input.titleId };
+        },
+      },
+    });
+    assert.equal(result.errors, undefined);
+    assert.deepEqual(received, {
+      titleId: "title",
+      fileId: "old",
+      expectedPrimaryFileId: "chosen",
+      ...scope,
+    });
+  }
+});
+
 test("a series movie row targets its film even when the file also covers an episode", () => {
   for (const action of ["set", "clear"] as const) {
     const { mutation, variables } = mutations.buildPrimaryFileMutation(
@@ -108,6 +148,10 @@ test("a series movie row targets its film even when the file also covers an epis
 
 test("primary refusals are translated by reason even if the sentence changes", () => {
   for (const [code, reason] of [
+    ["VALIDATION_ERROR", "JOB_PRIMARY_SELECTION_CHANGED"],
+    ["TEMPORARY_UNAVAILABLE", "JOB_PRIMARY_SELECTION_UNAVAILABLE"],
+    ["VALIDATION_ERROR", "CATALOG_PRIMARY_UNDO_STALE"],
+    ["VALIDATION_ERROR", "CATALOG_PRIMARY_UNDO_FILE_MISSING"],
     ["NOT_FOUND", "CATALOG_MEDIA_FILE_NOT_FOUND"],
     ["NOT_FOUND", "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND"],
     ["VALIDATION_ERROR", "CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED"],
@@ -131,7 +175,7 @@ test("primary refusals are translated by reason even if the sentence changes", (
   }
 });
 
-test("library preview counts once, passes the page cursor and starts a job for the same library", async () => {
+test("library preview advances through an empty sample, passes the page cursor and starts a job for the same library", async () => {
   for (const document of [
     mediaSettingsInitQuery,
     mutations.updateMediaSettingsMutation,
@@ -141,33 +185,50 @@ test("library preview counts once, passes the page cursor and starts a job for t
   }
 
   const libraryId = "sample";
-  let counts = 0;
+  assert.equal(
+    validate(
+      schema,
+      parse(`query {
+    previewLibraryPrimaryFiles(libraryId: "sample") { total }
+  }`),
+    ).length,
+    1,
+  );
   const seen: unknown[] = [];
   for (const after of [null, "cursor"]) {
     const result = await graphql({
       schema,
       source: previewLibraryPrimaryFilesQuery,
-      variableValues: { libraryId, after, first: after === null },
+      variableValues: { libraryId, after },
       rootValue: {
         previewLibraryPrimaryFiles(args: Record<string, unknown>) {
           seen.push({ ...args });
           return {
-            total: () => ++counts,
             nextCursor: after ? null : "cursor",
-            items: [
-              {
-                titleName: "Example",
-                previousPath: null,
-                selectedPath: "best.mkv",
-              },
-            ],
+            items: !after
+              ? []
+              : [
+                  {
+                    titleName: "Example",
+                    previousPath: null,
+                    selectedPath: "best.mkv",
+                  },
+                ],
           };
         },
       },
     });
     assert.equal(result.errors, undefined);
+    if (!after) {
+      assert.deepEqual(
+        { ...(result.data?.previewLibraryPrimaryFiles as object) },
+        {
+          items: [],
+          nextCursor: "cursor",
+        },
+      );
+    }
   }
-  assert.equal(counts, 1);
   assert.deepEqual(seen, [
     { libraryId, after: null, limit: 10 },
     { libraryId, after: "cursor", limit: 10 },

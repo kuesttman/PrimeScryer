@@ -1,7 +1,9 @@
 use super::*;
 use crate::LibraryPrimaryFileChange;
 use scryer_domain::DomainEvent;
-use tokio::sync::mpsc;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use tokio::sync::Notify;
 
 pub const PRIMARY_TITLE_PROJECTION: crate::TitleListProjection = crate::TitleListProjection {
     include_external_ids: true,
@@ -34,6 +36,14 @@ pub const PRIMARY_TITLE_PROJECTION: crate::TitleListProjection = crate::TitleLis
 
 pub const AUTOMATIC_PRIMARY_KEY: &str = "media.automatic_primary";
 
+pub(crate) fn selection_unavailable(message: &str) -> AppError {
+    AppError::temporary_unavailable_reason(
+        crate::error_reasons::jobs::PRIMARY_SELECTION_UNAVAILABLE,
+        message,
+        None,
+    )
+}
+
 /// Post-commit notifications. A removed file can no longer be looked up, so
 /// its former coverage travels with the notification.
 #[derive(Default)]
@@ -41,6 +51,78 @@ pub struct PrimaryChanges {
     pub files: Vec<String>,
     pub movies: Vec<String>,
     pub episodes: Vec<String>,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum ChangedId {
+    File(String),
+    Movie(String),
+    Episode(String),
+}
+
+#[derive(Default)]
+struct PendingChanges {
+    ids: HashSet<ChangedId>,
+    order: VecDeque<ChangedId>,
+}
+
+/// One entry per distinct pending id. FIFO keeps a busy file from starving
+/// other scopes. Writers never wait for the worker to score a batch.
+#[derive(Default)]
+pub struct PrimaryNotifications {
+    pending: Mutex<PendingChanges>,
+    ready: Notify,
+}
+
+impl PrimaryNotifications {
+    pub fn push(&self, changes: PrimaryChanges) {
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        let was_empty = pending.order.is_empty();
+        for id in changes
+            .files
+            .into_iter()
+            .map(ChangedId::File)
+            .chain(changes.movies.into_iter().map(ChangedId::Movie))
+            .chain(changes.episodes.into_iter().map(ChangedId::Episode))
+        {
+            if pending.ids.insert(id.clone()) {
+                pending.order.push_back(id);
+            }
+        }
+        if was_empty && !pending.order.is_empty() {
+            self.ready.notify_one();
+        }
+    }
+
+    pub fn try_batch(&self) -> Option<PrimaryChanges> {
+        let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+        if pending.order.is_empty() {
+            return None;
+        }
+        let mut batch = PrimaryChanges::default();
+        for _ in 0..50 {
+            let Some(id) = pending.order.pop_front() else {
+                break;
+            };
+            pending.ids.remove(&id);
+            match id {
+                ChangedId::File(id) => batch.files.push(id),
+                ChangedId::Movie(id) => batch.movies.push(id),
+                ChangedId::Episode(id) => batch.episodes.push(id),
+            }
+        }
+        Some(batch)
+    }
+
+    pub async fn next_batch(&self) -> PrimaryChanges {
+        loop {
+            if let Some(batch) = self.try_batch() {
+                return batch;
+            }
+            // notify_one retains a permit if a writer raced the empty check.
+            self.ready.notified().await;
+        }
+    }
 }
 
 pub struct PrimaryBatch {
@@ -311,25 +393,61 @@ pub fn start_primary_worker(
     app: AppUseCase,
     shutdown: tokio_util::sync::CancellationToken,
 ) -> impl std::future::Future<Output = ()> + Send {
-    let (tx, mut rx) = mpsc::channel(256);
-    app.services.library.media_files.watch_primary_changes(tx);
+    let pending = Arc::new(PrimaryNotifications::default());
+    app.services
+        .library
+        .media_files
+        .watch_primary_changes(pending.clone());
     async move {
-        let mut pending = Vec::new();
         loop {
-            tokio::select! {
+            let batch = tokio::select! {
                 biased;
                 _ = shutdown.cancelled() => break,
-                n = rx.recv_many(&mut pending, 50) => if n == 0 { break },
-            }
-            let mut batch = PrimaryChanges::default();
-            for change in pending.drain(..) {
-                batch.files.extend(change.files);
-                batch.movies.extend(change.movies);
-                batch.episodes.extend(change.episodes);
-            }
+                batch = pending.next_batch() => batch,
+            };
             if let Err(error) = app.changed_primaries(batch).await {
                 tracing::warn!(%error, "automatic primary selection failed");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn burst_without_a_reader_is_deduplicated_and_drained_in_bounded_batches() {
+        let pending = PrimaryNotifications::default();
+        for i in 0..600 {
+            pending.push(PrimaryChanges {
+                files: vec![i.to_string(), i.to_string()],
+                movies: vec!["same".into()],
+                episodes: vec!["same".into()],
+            });
+        }
+        let mut files = HashSet::new();
+        let mut scopes = 0;
+        tokio::time::timeout(std::time::Duration::from_secs(10), async {
+            for _ in 0..13 {
+                let batch = pending.next_batch().await;
+                let count = batch.files.len() + batch.movies.len() + batch.episodes.len();
+                assert!((1..=50).contains(&count));
+                scopes += batch.movies.len() + batch.episodes.len();
+                for file in batch.files {
+                    assert!(files.insert(file));
+                }
+            }
+            assert_eq!(files.len(), 600);
+            assert_eq!(scopes, 2);
+            assert!(pending.try_batch().is_none());
+            pending.push(PrimaryChanges {
+                files: vec!["0".into()],
+                ..Default::default()
+            });
+            assert_eq!(pending.next_batch().await.files, ["0"]);
+        })
+        .await
+        .expect("all pending ids drain without a second wake");
     }
 }

@@ -297,7 +297,7 @@ async fn library_primary_files_require_admin_and_start_only_as_an_explicit_job()
         let editor = fixture.restricted(&library, &[LibraryPermission::ManageTitles]);
         let preview = r#"query($id: ID!, $after: String) {
             previewLibraryPrimaryFiles(libraryId: $id, after: $after, limit: 1) {
-                total nextCursor items { titleId titleName episodeId previousPath selectedPath }
+                nextCursor items { titleId titleName episodeId previousPath selectedPath }
             }
         }"#;
         let apply = r#"mutation($id: ID!) {
@@ -318,7 +318,7 @@ async fn library_primary_files_require_admin_and_start_only_as_an_explicit_job()
         let result = fixture.run(preview, json!({"id": library})).await;
         assert_eq!(
             result["data"]["previewLibraryPrimaryFiles"],
-            json!({"total": 0, "nextCursor": null, "items": []}),
+            json!({"nextCursor": null, "items": []}),
             "{result}"
         );
         let profile = scryer_application::builtin_1080p_profile();
@@ -344,16 +344,24 @@ async fn library_primary_files_require_admin_and_start_only_as_an_explicit_job()
             SELECT 'candidate-' || id, id, '/synthetic-quality-profiles/' || id || '/candidate.mkv',
             1000000000,'additional','scanned','2026-01-01T00:00:00Z',1080,1920,'1080P' FROM titles WHERE id IN (?,?)")
             .bind(&a.id).bind(&b.id).execute(db).await.unwrap();
-        let first = fixture.run(preview, json!({"id": library})).await;
+        // One request must stop before the first proposal, even on an empty page.
+        for i in 0..50 {
+            movie_title(&ctx, &format!("Empty {i:02}")).await;
+        }
+        let empty = fixture.run(preview, json!({"id": library})).await;
+        let sample = &empty["data"]["previewLibraryPrimaryFiles"];
+        assert_eq!(sample["items"], json!([]), "{empty}");
+        let after = sample["nextCursor"].as_str().unwrap();
+        let first = fixture
+            .run(preview, json!({"id": library, "after": after}))
+            .await;
         let page = &first["data"]["previewLibraryPrimaryFiles"];
-        assert_eq!(page["total"], 2, "{first}");
         assert_eq!(page["items"].as_array().unwrap().len(), 1);
         let cursor = page["nextCursor"].as_str().unwrap();
         let next = fixture
             .run(preview, json!({"id": library, "after": cursor}))
             .await;
         let rest = &next["data"]["previewLibraryPrimaryFiles"];
-        assert_eq!(rest["total"], 2, "{next}");
         assert_eq!(rest["items"].as_array().unwrap().len(), 1);
         assert_ne!(page["items"][0]["titleId"], rest["items"][0]["titleId"]);
         assert!(rest["nextCursor"].is_null());
@@ -394,7 +402,10 @@ async fn library_primary_files_require_admin_and_start_only_as_an_explicit_job()
                 .find(|r| r.id == run["id"].as_str().unwrap() && r.status.is_terminal())
             {
                 assert_eq!(terminal.status, JobRunStatus::Completed, "{terminal:?}");
-                assert_eq!(terminal.activity.progress.done, Some(1));
+                assert_eq!(terminal.activity.progress.done, Some(2));
+                let summary: Value =
+                    serde_json::from_str(terminal.summary_json.as_deref().unwrap()).unwrap();
+                assert_eq!(summary["changed"], 2);
                 assert_eq!(primaries().await, 2);
                 break;
             }
@@ -699,8 +710,9 @@ async fn automatic_primary_changes_only_roles_and_undo_pins_the_old_file() {
             .update_media_file_analysis(&old, weak())
             .await
             .unwrap();
-        let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
-        ctx.media_files.watch_primary_changes(sender);
+        let pending =
+            std::sync::Arc::new(scryer_application::primary_files::PrimaryNotifications::default());
+        ctx.media_files.watch_primary_changes(pending.clone());
         let run = async || {
             app.process_primary_changes_for_test(
                 scryer_application::primary_files::PrimaryChanges {
@@ -717,7 +729,7 @@ async fn automatic_primary_changes_only_roles_and_undo_pins_the_old_file() {
             .update_media_file_analysis(&new, weak())
             .await
             .unwrap();
-        app.process_primary_changes_for_test(receiver.recv().await.unwrap())
+        app.process_primary_changes_for_test(pending.next_batch().await)
             .await
             .unwrap();
         assert_eq!(
@@ -780,12 +792,32 @@ async fn automatic_primary_changes_only_roles_and_undo_pins_the_old_file() {
         .await
         .unwrap();
         let preview = app
-            .preview_library_primary_files(&fixture.admin, &title.library_id, None, 20, true, true)
+            .preview_library_primary_files(&fixture.admin, &title.library_id, None, 20, true)
             .await
             .unwrap();
-        assert_eq!(preview.total, 1);
-        let changes = receiver.recv().await.unwrap();
-        assert_eq!(changes.files, [new.clone()]);
+        assert_eq!(preview.items.len(), 1);
+        let changes = pending.next_batch().await;
+        assert_eq!(changes.files, std::slice::from_ref(&new));
+        sqlx::raw_sql(
+            "CREATE TRIGGER skip_promotion BEFORE UPDATE OF role ON media_files
+             WHEN NEW.role='primary' BEGIN SELECT RAISE(IGNORE); END;",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        let refused = app
+            .process_primary_changes_for_test(scryer_application::primary_files::PrimaryChanges {
+                files: vec![new.clone()],
+                ..Default::default()
+            })
+            .await
+            .unwrap_err();
+        assert_eq!(refused.reason(), Some("JOB_PRIMARY_SELECTION_CHANGED"));
+        assert_eq!(primary().await, old);
+        sqlx::query("DROP TRIGGER skip_promotion")
+            .execute(db)
+            .await
+            .unwrap();
         // A failed history append must roll the entire role swap back.
         sqlx::raw_sql(
             "CREATE TRIGGER reject_history BEFORE INSERT ON domain_events
@@ -834,10 +866,35 @@ async fn automatic_primary_changes_only_roles_and_undo_pins_the_old_file() {
             event["data"]["selected_path"],
             preview.items[0].selected_path
         );
-        assert!(receiver.try_recv().is_err());
-        app.set_primary_movie_file(&fixture.admin, &title.id, &old, None)
-            .await
-            .unwrap();
+        assert!(pending.try_batch().is_none());
+        let undo = r#"mutation($input: SetPrimaryMovieFileInput!) {
+            setPrimaryMovieFile(input: $input) { id }
+        }"#;
+        let input = json!({"input": {
+            "titleId": title.id, "fileId": old, "expectedPrimaryFileId": new
+        }});
+        let missing = fixture
+            .run(
+                undo,
+                json!({"input": {
+                    "titleId": title.id, "fileId": "gone", "expectedPrimaryFileId": new
+                }}),
+            )
+            .await;
+        assert_refusal(&missing, VALIDATION, "CATALOG_PRIMARY_UNDO_FILE_MISSING");
+        let stale = fixture
+            .run(
+                undo,
+                json!({"input": {
+                    "titleId": title.id, "fileId": old, "expectedPrimaryFileId": "other"
+                }}),
+            )
+            .await;
+        assert_refusal(&stale, VALIDATION, "CATALOG_PRIMARY_UNDO_STALE");
+        assert_eq!(primary().await, new);
+        assert_no_errors(&fixture.run(undo, input.clone()).await);
+        let replay = fixture.run(undo, input).await;
+        assert_refusal(&replay, VALIDATION, "CATALOG_PRIMARY_UNDO_STALE");
         sqlx::raw_sql(
             "CREATE TRIGGER no_role_updates BEFORE UPDATE OF role ON media_files
             BEGIN SELECT RAISE(ABORT,'idle write'); END;
@@ -898,8 +955,9 @@ async fn automatic_primary_uses_the_preview_for_editions_and_each_active_profile
         let added = scryer_domain::ProfileSlot::parse_added(&key).unwrap();
         let title = movie_title(&ctx, "Editions").await;
         let db = ctx.db.pool();
-        let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
-        ctx.media_files.watch_primary_changes(sender);
+        let pending =
+            std::sync::Arc::new(scryer_application::primary_files::PrimaryNotifications::default());
+        ctx.media_files.watch_primary_changes(pending.clone());
         for (slot, edition) in [
             (scryer_domain::ProfileSlot::main(), "Extended"),
             (added.clone(), "Director's Cut"),
@@ -919,8 +977,8 @@ async fn automatic_primary_uses_the_preview_for_editions_and_each_active_profile
                 })
                 .await
                 .unwrap();
-            let inserted = receiver.recv().await.unwrap();
-            assert_eq!(inserted.files, [id.clone()]);
+            let inserted = pending.next_batch().await;
+            assert_eq!(inserted.files, std::slice::from_ref(&id));
             app.process_primary_changes_for_test(inserted)
                 .await
                 .unwrap();
@@ -950,7 +1008,7 @@ async fn automatic_primary_uses_the_preview_for_editions_and_each_active_profile
                 [one] => vec![one.proposed_file_id.clone()],
                 _ => panic!("one scope per movie and profile"),
             };
-            app.process_primary_changes_for_test(receiver.recv().await.unwrap())
+            app.process_primary_changes_for_test(pending.next_batch().await)
                 .await
                 .unwrap();
             assert_eq!(primary().await, expected, "{edition}");
@@ -1015,10 +1073,11 @@ async fn automatic_primary_removal_rechecks_only_the_two_old_episode_links() {
         sqlx::query("INSERT INTO file_episode_map (file_id,episode_id,role) VALUES
             (?,'one','primary'),(?,'two','primary'),(?,'one','additional'),(?,'two','additional'),(?,'other','additional')")
             .bind(&old).bind(&old).bind(&kept).bind(&kept).bind(&kept).execute(db).await.unwrap();
-        let (sender, mut receiver) = tokio::sync::mpsc::channel(8);
-        ctx.media_files.watch_primary_changes(sender);
+        let pending =
+            std::sync::Arc::new(scryer_application::primary_files::PrimaryNotifications::default());
+        ctx.media_files.watch_primary_changes(pending.clone());
         ctx.media_files.delete_media_file(&old).await.unwrap();
-        let changes = receiver.recv().await.unwrap();
+        let changes = pending.next_batch().await;
         assert_eq!(changes.episodes.len(), 2);
         sqlx::raw_sql(
             "CREATE TRIGGER preserve_files BEFORE DELETE ON media_files
@@ -1050,9 +1109,51 @@ async fn automatic_primary_removal_rechecks_only_the_two_old_episode_links() {
             ]
         );
         assert!(
-            receiver.try_recv().is_err(),
+            pending.try_batch().is_none(),
             "a role write must not enqueue another selection"
         );
+
+        // Model a stale file scope after one episode moved to a different title.
+        // The same file still covers a valid episode that needs a primary.
+        let other = create_catalog_title(
+            &ctx,
+            "New episode owner",
+            MediaFacet::Series,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        sqlx::query("UPDATE episodes SET title_id=? WHERE id='other'")
+            .bind(&other.id)
+            .execute(db)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE file_episode_map SET role='additional' WHERE episode_id='one'")
+            .execute(db)
+            .await
+            .unwrap();
+        fixture
+            .app
+            .process_primary_changes_for_test(scryer_application::primary_files::PrimaryChanges {
+                files: vec![kept.clone()],
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        let after_move = sqlx::query_as::<_, (String, String)>(
+            "SELECT episode_id,role FROM file_episode_map WHERE file_id=? ORDER BY episode_id",
+        )
+        .bind(&kept)
+        .fetch_all(db)
+        .await
+        .unwrap();
+        assert_eq!(after_move, roles);
+        sqlx::query("UPDATE episodes SET title_id=? WHERE id='other'")
+            .bind(&title.id)
+            .execute(db)
+            .await
+            .unwrap();
 
         // The explicit relink may remove its old link. Selection itself may
         // only update roles on the former and current episodes.
@@ -1081,7 +1182,7 @@ async fn automatic_primary_removal_rechecks_only_the_two_old_episode_links() {
             relinked,
             scryer_application::EpisodeLinkReplacement::Replaced
         );
-        let changes = receiver.recv().await.unwrap();
+        let changes = pending.next_batch().await;
         let affected = changes
             .episodes
             .iter()
@@ -1339,7 +1440,19 @@ async fn episode_primary_changes_only_the_requested_link_and_expires_on_removal(
         .fetch_all(db)
         .await
         .unwrap();
-        assert_eq!(roles, vec![old, new.clone()]);
+        assert_eq!(roles, vec![old.clone(), new.clone()]);
+        let undo = r#"mutation($input: SetPrimaryEpisodeFileInput!) {
+            setPrimaryEpisodeFile(input: $input) { id }
+        }"#;
+        let stale = fixture
+            .run(
+                undo,
+                json!({"input": {
+                    "titleId":title.id,"fileId":old,"episodeId":"ep1","expectedPrimaryFileId":new
+                }}),
+            )
+            .await;
+        assert_refusal(&stale, VALIDATION, "CATALOG_PRIMARY_UNDO_STALE");
         let choices = ctx
             .media_files
             .manual_primary_files(std::slice::from_ref(&new))

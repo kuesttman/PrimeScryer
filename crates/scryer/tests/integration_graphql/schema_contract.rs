@@ -6874,6 +6874,8 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
         ("clearManualPrimary", "episodeId"),
         ("clearManualPrimary", "seriesMovieLinkId"),
         ("setPrimaryMovieFile", "seriesMovieLinkId"),
+        ("setPrimaryMovieFile", "expectedPrimaryFileId"),
+        ("setPrimaryEpisodeFile", "expectedPrimaryFileId"),
         // Nullable: a search names either a title or a query.
         ("searchReleases", "titleId"),
         ("searchReleases", "seriesMovieLinkId"),

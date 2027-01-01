@@ -9848,7 +9848,17 @@ const ro: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Reevaluează fișierele principale",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Alege cele mai bune fișiere din întreaga bibliotecă. Se păstrează alegerile manuale și fișierele de pe disc.",
-  "settings.primaryChanges": "Modificări estimate: {{count}}",
+  "settings.primaryChanges": "Modificări propuse pe această pagină · {{count}}",
+  "settings.primaryMore": "Mai sunt elemente de verificat pe pagina următoare.",
+  "jobs.primaryChanged": "Modificări aplicate · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Fișierul principal s-a schimbat în timpul actualizării. Încearcă din nou.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Selectarea fișierului principal nu este disponibilă.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Nu poți anula modificarea deoarece fișierul principal s-a schimbat.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Nu poți anula modificarea deoarece fișierul anterior nu mai este disponibil.",
   "history.automaticPrimary": "Fișier principal schimbat automat",
   "history.undoAutomaticPrimary":
     "Alegi manual acest fișier anterior? Va înlocui selecția curentă.",

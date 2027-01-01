@@ -2176,7 +2176,13 @@ export const clearManualPrimaryMutation = `mutation ClearManualPrimary($input: C
 
 export function buildPrimaryFileMutation(
   titleId: string,
-  { action, fileId, episodeId, seriesMovieLinkId }: PrimaryFileChange,
+  {
+    action,
+    fileId,
+    episodeId,
+    seriesMovieLinkId,
+    expectedPrimaryFileId,
+  }: PrimaryFileChange,
 ) {
   // A movie row may also display files linked to an episode.
   const forEpisode = seriesMovieLinkId === undefined && episodeId !== undefined;
@@ -2192,6 +2198,12 @@ export function buildPrimaryFileMutation(
       : episodeId !== undefined
         ? { titleId, fileId, episodeId }
         : { titleId, fileId };
+  if (action === "set" && expectedPrimaryFileId !== undefined) {
+    return {
+      mutation,
+      variables: { input: { ...input, expectedPrimaryFileId } },
+    };
+  }
   return { mutation, variables: { input } };
 }
 

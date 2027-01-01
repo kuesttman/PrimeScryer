@@ -9718,7 +9718,17 @@ const pt_BR: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Reavaliar arquivos principais",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Escolha os melhores arquivos em toda esta biblioteca. As escolhas manuais e os arquivos em disco são preservados.",
-  "settings.primaryChanges": "Trocas previstas: {{count}}",
+  "settings.primaryChanges": "Trocas propostas nesta página · {{count}}",
+  "settings.primaryMore": "Ainda há itens para conferir na próxima página.",
+  "jobs.primaryChanged": "Trocas realizadas · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "O arquivo principal mudou durante a atualização. Tente novamente.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "A escolha do arquivo principal está indisponível.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Não é possível desfazer porque o arquivo principal mudou.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Não é possível desfazer porque o arquivo anterior não está mais disponível.",
   "history.automaticPrimary": "Arquivo principal alterado automaticamente",
   "history.undoAutomaticPrimary":
     "Definir este arquivo anterior como escolha manual? Ele passará a ser o principal no lugar do atual.",

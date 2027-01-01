@@ -151,7 +151,7 @@ async fn compare(
     )
     .await?;
     let mut movies = Vec::new();
-    let mut episodes = HashMap::new();
+    let mut episodes = HashSet::new();
     for row in current {
         let id = row.text("id")?;
         let title = &batch.titles[&id];
@@ -163,9 +163,7 @@ async fn compare(
         if title.facet == MediaFacet::Movie {
             movies.push(id);
         } else if let Some(page) = batch.episodes.get(&id) {
-            for ep in page {
-                episodes.insert(ep.clone(), id.clone());
-            }
+            episodes.extend(page.iter().cloned());
         }
     }
     let (filter, args) = if !movies.is_empty() {
@@ -178,7 +176,6 @@ async fn compare(
             vec![SqlArg::Json(serde_json::json!(movies))],
         )
     } else if !episodes.is_empty() {
-        let episode_ids = episodes.keys().collect::<Vec<_>>();
         (
             format!(
                 "mf.id IN (
@@ -189,7 +186,7 @@ async fn compare(
                     AND m.profile_slot = f.profile_slot
                 )"
             ),
-            vec![SqlArg::Json(serde_json::json!(episode_ids))],
+            vec![SqlArg::Json(serde_json::json!(episodes))],
         )
     } else {
         return Ok(Vec::new());
@@ -248,6 +245,7 @@ async fn compare(
             .insert(row.text("scope")?);
     }
     let mut runtimes = HashMap::new();
+    let mut owners = HashMap::new();
     if !episodes.is_empty() {
         let span = files
             .iter()
@@ -262,19 +260,26 @@ async fn compare(
         .await?
         {
             let id = row.text("id")?;
-            if let Some(owner) = episodes.get(&id)
-                && *owner != row.text("title_id")?
-            {
-                return Ok(Vec::new());
-            }
+            owners.insert(id.clone(), row.text("title_id")?);
             if let Some(seconds) = row.opt_i64("duration_seconds")? {
                 runtimes.insert(id, (seconds / 60) as i32);
             }
         }
     }
-    tokio::task::spawn_blocking(move || batch.evaluate(files, runtimes, manual, protected))
-        .await
-        .map_err(repo_err)
+    tokio::task::spawn_blocking(move || {
+        let mut edits = batch.evaluate(files, runtimes, manual, protected);
+        // A moved or removed episode invalidates just that link. Keep the
+        // full file span for scoring the other episodes of the same file.
+        edits.retain(|edit| {
+            edit.proposal
+                .episode_id
+                .as_ref()
+                .is_none_or(|id| owners.get(id) == Some(&edit.proposal.title_id))
+        });
+        edits
+    })
+    .await
+    .map_err(repo_err)
 }
 
 async fn write_roles(tx: &mut SqlTx<'_>, edits: &[PrimaryEdit], promote: bool) -> AppResult<()> {
@@ -315,8 +320,9 @@ async fn write_roles(tx: &mut SqlTx<'_>, edits: &[PrimaryEdit], promote: bool) -
                 "UPDATE {table} SET role = '{to}' WHERE role = '{from}' AND ({key},profile_slot) IN (VALUES {binds})"
             );
             if tx.execute(&sql, &args).await? != count as u64 {
-                return Err(AppError::Repository(
-                    "primary file selection changed during update".into(),
+                return Err(AppError::validation_refused(
+                    scryer_application::error_reasons::jobs::PRIMARY_SELECTION_CHANGED,
+                    "primary file selection changed during update",
                 ));
             }
         }

@@ -2398,8 +2398,8 @@ pub trait TitleRepository: Send + Sync {
         _after: Option<(&str, &str)>,
         _limit: u32,
     ) -> AppResult<Vec<Title>> {
-        Err(AppError::Repository(
-            "primary title paging unavailable".into(),
+        Err(crate::primary_files::selection_unavailable(
+            "primary title paging unavailable",
         ))
     }
 
@@ -12820,7 +12820,7 @@ pub trait MediaFileRepository: Send + Sync {
     /// Connect the media writer to the running instance's bounded worker.
     fn watch_primary_changes(
         &self,
-        _tx: tokio::sync::mpsc::Sender<crate::primary_files::PrimaryChanges>,
+        _pending: std::sync::Arc<crate::primary_files::PrimaryNotifications>,
     ) {
     }
 
@@ -12838,7 +12838,9 @@ pub trait MediaFileRepository: Send + Sync {
         _titles: &[String],
         _after: Option<&(String, String)>,
     ) -> AppResult<Vec<(String, String)>> {
-        Ok(Vec::new())
+        Err(crate::primary_files::selection_unavailable(
+            "primary episode paging unavailable",
+        ))
     }
 
     /// Compare current roles and manual choices under the title locks.
@@ -12846,8 +12848,8 @@ pub trait MediaFileRepository: Send + Sync {
         &self,
         _batch: crate::primary_files::PrimaryBatch,
     ) -> AppResult<crate::primary_files::PrimarySelection> {
-        Err(AppError::Repository(
-            "automatic primary selection unavailable".into(),
+        Err(crate::primary_files::selection_unavailable(
+            "automatic primary selection unavailable",
         ))
     }
 

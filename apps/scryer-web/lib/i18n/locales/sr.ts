@@ -9657,7 +9657,17 @@ const sr: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Поново процени главне датотеке",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Изабери најбоље датотеке у целој библиотеци. Ручни избори и датотеке на диску се задржавају.",
-  "settings.primaryChanges": "Очекиване промене: {{count}}",
+  "settings.primaryChanges": "Предложене промене на овој страници · {{count}}",
+  "settings.primaryMore": "На следећој страници има још ставки за проверу.",
+  "jobs.primaryChanged": "Примењене промене · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Главна датотека се променила током ажурирања. Покушајте поново.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Избор главне датотеке није доступан.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Није могуће поништити промену јер се главна датотека променила.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Није могуће поништити промену јер претходна датотека више није доступна.",
   "history.automaticPrimary": "Главна датотека је аутоматски промењена",
   "history.undoAutomaticPrimary":
     "Ручно изабрати ову претходну датотеку? Замениће тренутни избор.",

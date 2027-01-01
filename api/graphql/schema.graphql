@@ -17256,10 +17256,6 @@ A read-only sample of automatic primary file changes in one library.
 """
 type LibraryPrimaryFilesPreview {
 	"""
-	Number of proposed changes across the entire library.
-	"""
-	total: Int!
-	"""
 	Proposed changes on this page.
 	"""
 	items: [LibraryPrimaryFileChange!]!
@@ -44735,6 +44731,10 @@ input SetPrimaryEpisodeFileInput {
 	Linked media file to make primary.
 	"""
 	fileId: ID!
+	"""
+	For undo, require this file to still be primary in the same scope.
+	"""
+	expectedPrimaryFileId: ID
 }
 
 """
@@ -44753,6 +44753,10 @@ input SetPrimaryMovieFileInput {
 	Series movie to update. Required when the file is linked to multiple series movies.
 	"""
 	seriesMovieLinkId: ID
+	"""
+	For undo, require this file to still be primary in the same scope.
+	"""
+	expectedPrimaryFileId: ID
 }
 
 """

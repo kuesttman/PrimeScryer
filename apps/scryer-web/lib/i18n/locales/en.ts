@@ -9492,7 +9492,17 @@ const en: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Review primary files",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Select the best files across this library. Manual choices stay in place and files stay on disk.",
-  "settings.primaryChanges": "Expected changes: {{count}}",
+  "settings.primaryChanges": "Proposed changes on this page · {{count}}",
+  "settings.primaryMore": "There is more to check on the next page.",
+  "jobs.primaryChanged": "Changes applied · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "The primary file changed during the update. Try again.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Primary file selection is unavailable.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Cannot undo because the primary file has changed.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Cannot undo because the previous file is no longer available.",
   "history.automaticPrimary": "Primary file changed automatically",
   "history.undoAutomaticPrimary":
     "Set this previous file as the manual choice? It will replace the current selection.",

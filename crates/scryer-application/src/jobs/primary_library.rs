@@ -23,7 +23,6 @@ pub struct LibraryPrimaryFileChange {
 pub struct LibraryPrimaryFilesPreview {
     pub items: Vec<LibraryPrimaryFileChange>,
     pub next_cursor: Option<String>,
-    pub total: usize,
 }
 
 fn invalid_cursor() -> AppError {
@@ -120,59 +119,46 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// A total requires scoring all batches. Reading just the next sample resumes
-    /// at its own batch, including when a large show spans several batches.
+    /// Score one batch even if it yields no proposals. The cursor resumes
+    /// within that batch or advances to the next title or episode page.
     pub async fn preview_library_primary_files(
         &self,
         actor: &User,
         library_id: &str,
         after: Option<&str>,
         limit: usize,
-        include_total: bool,
         include_sample: bool,
     ) -> AppResult<LibraryPrimaryFilesPreview> {
         self.require_primary_library(actor, library_id).await?;
-        let mut sample = after
+        let sample = after
             .map(|value| SampleCursor::decode(library_id, value))
             .transpose()?
             .unwrap_or_default();
-        let limit = limit.clamp(1, 100);
-        let mut page = LibraryPrimaryFilesPreview::default();
-        let mut batch = if include_total {
-            None
-        } else {
-            sample.batch.clone()
-        };
-        let mut collecting = false;
-        while include_total || (include_sample && page.next_cursor.is_none()) {
-            let (next, changes) = self
-                .library_primary_files_batch(library_id, batch.as_ref(), false)
-                .await?;
-            page.total = page.total.saturating_add(changes.len());
-            collecting |= batch == sample.batch;
-            if collecting && include_sample && page.next_cursor.is_none() {
-                for (i, change) in changes.into_iter().enumerate().skip(sample.skip) {
-                    if page.items.len() == limit {
-                        page.next_cursor = Some(
-                            SampleCursor {
-                                library: library_id.to_owned(),
-                                batch: batch.take(),
-                                skip: i,
-                            }
-                            .encode()?,
-                        );
-                        break;
-                    }
-                    page.items.push(change);
-                }
-                sample.skip = 0;
-            }
-            if next.is_none() {
-                break;
-            }
-            batch = next;
+        if !include_sample {
+            return Ok(LibraryPrimaryFilesPreview::default());
         }
-        Ok(page)
+        let (next, changes) = self
+            .library_primary_files_batch(library_id, sample.batch.as_ref(), false)
+            .await?;
+        let limit = limit.clamp(1, 100);
+        let mut remaining = changes.into_iter().skip(sample.skip);
+        let items = remaining.by_ref().take(limit).collect();
+        let position = if remaining.next().is_some() {
+            Some((sample.batch, sample.skip + limit))
+        } else {
+            next.map(|batch| (Some(batch), 0))
+        };
+        let next_cursor = position
+            .map(|(batch, skip)| {
+                SampleCursor {
+                    library: library_id.to_owned(),
+                    batch,
+                    skip,
+                }
+                .encode()
+            })
+            .transpose()?;
+        Ok(LibraryPrimaryFilesPreview { items, next_cursor })
     }
 
     pub async fn select_library_primary_files(

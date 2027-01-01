@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
-import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
+import {
+  hasGraphQlErrorReason,
+  userFacingGraphQlErrorMessage,
+} from "@/lib/graphql/error-message";
 import { buildPrimaryFileMutation } from "@/lib/graphql/mutations";
 import type { PrimaryFileChange } from "@/lib/types/titles";
 
@@ -13,11 +16,13 @@ export function HistoryPrimaryUndo({
   titleId,
   previous,
   change,
+  blocked,
   onRestored,
 }: {
   titleId: string;
   previous: string;
   change: PrimaryFileChange;
+  blocked?: string;
   onRestored?: () => void;
 }) {
   const t = useTranslate();
@@ -25,6 +30,7 @@ export function HistoryPrimaryUndo({
   const setGlobalStatus = useGlobalStatus();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
 
   async function restore() {
@@ -41,16 +47,40 @@ export function HistoryPrimaryUndo({
       setGlobalStatus(t("status.primaryFileUpdated"), { level: "SUCCESS" });
       onRestored?.();
     } catch (error) {
-      setGlobalStatus(
-        userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
-        { level: "ERROR" },
+      const message = userFacingGraphQlErrorMessage(
+        error,
+        t("status.apiError"),
+        t,
       );
+      if (
+        hasGraphQlErrorReason(
+          error,
+          "CATALOG_PRIMARY_UNDO_STALE",
+          "VALIDATION_ERROR",
+        ) ||
+        hasGraphQlErrorReason(
+          error,
+          "CATALOG_PRIMARY_UNDO_FILE_MISSING",
+          "VALIDATION_ERROR",
+        )
+      ) {
+        setOpen(false);
+        setRefusal(message);
+      }
+      setGlobalStatus(message, { level: "ERROR" });
     } finally {
       setSaving(false);
     }
   }
 
   if (restored) return null;
+  if (blocked || refusal) {
+    return (
+      <p className="text-xs text-muted-foreground" role="status">
+        {blocked ? t(blocked) : refusal}
+      </p>
+    );
+  }
   return (
     <>
       <Button

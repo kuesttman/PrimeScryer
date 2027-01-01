@@ -9720,7 +9720,19 @@ const de: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Primärdateien überprüfen",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Die besten Dateien in dieser gesamten Bibliothek auswählen. Manuelle Auswahlen und Dateien auf dem Datenträger bleiben erhalten.",
-  "settings.primaryChanges": "Erwartete Änderungen: {{count}}",
+  "settings.primaryChanges":
+    "Vorgeschlagene Änderungen auf dieser Seite · {{count}}",
+  "settings.primaryMore":
+    "Auf der nächsten Seite gibt es weitere Einträge zu prüfen.",
+  "jobs.primaryChanged": "Übernommene Änderungen · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Die Primärdatei hat sich während der Aktualisierung geändert. Versuche es erneut.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Die Auswahl der Primärdatei ist nicht verfügbar.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Rückgängig machen ist nicht möglich, da sich die Primärdatei geändert hat.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Rückgängig machen ist nicht möglich, da die vorherige Datei nicht mehr verfügbar ist.",
   "history.automaticPrimary": "Primärdatei automatisch geändert",
   "history.undoAutomaticPrimary":
     "Diese frühere Datei manuell auswählen? Sie ersetzt die aktuelle Auswahl.",

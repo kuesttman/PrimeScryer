@@ -808,3 +808,24 @@ test("a run that failed the output check says which check from its facts", () =>
     general,
   );
 });
+
+test("library primary results show the number actually changed, including zero", () => {
+  for (const changed of [0, 17]) {
+    assert.equal(
+      jobRunOutcomeText(
+        {
+          jobKey: "LIBRARY_PRIMARY_FILES",
+          summaryJson: JSON.stringify({ changed }),
+        },
+        tp,
+      ),
+      tp("jobs.primaryChanged", { count: changed }),
+    );
+  }
+  for (const reason of [
+    "JOB_PRIMARY_SELECTION_CHANGED",
+    "JOB_PRIMARY_SELECTION_UNAVAILABLE",
+  ]) {
+    assert.equal(jobRunOutcomeKey(reason), "error.reason." + reason);
+  }
+});

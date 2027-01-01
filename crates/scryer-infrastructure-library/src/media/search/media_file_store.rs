@@ -3,8 +3,9 @@ pub(crate) mod episode_segments;
 mod file_journal;
 pub(crate) mod file_tags;
 mod primary;
-use scryer_application::primary_files::{PrimaryBatch, PrimaryChanges, PrimarySelection};
-use tokio::sync::mpsc;
+use scryer_application::primary_files::{
+    PrimaryBatch, PrimaryChanges, PrimaryNotifications, PrimarySelection,
+};
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -57,7 +58,7 @@ pub(crate) mod release;
 
 #[derive(Clone)]
 pub struct MediaFileStore {
-    primary_worker: Arc<std::sync::Mutex<Option<mpsc::Sender<PrimaryChanges>>>>,
+    primary_worker: Arc<std::sync::Mutex<std::sync::Weak<PrimaryNotifications>>>,
     datastore: StoreDatastore,
     /// PrimeScryer: where the next pass over release data and tags starts.
     file_data_sweep: std::sync::Arc<std::sync::Mutex<release::OrphanFileDataCursor>>,
@@ -70,33 +71,30 @@ enum SqlDialect {
 }
 
 impl MediaFileStore {
-    // Never wait on a bounded channel while holding a database transaction.
-    async fn notify_primary(&self, changes: PrimaryChanges) {
-        let sender = self
+    fn notify_primary(&self, changes: PrimaryChanges) {
+        let worker = self
             .primary_worker
             .lock()
             .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        if let Some(sender) = sender {
-            let _ = sender.send(changes).await;
+            .upgrade();
+        if let Some(worker) = worker {
+            worker.push(changes);
         }
     }
 
-    async fn primary_file_changed(&self, file: &str) {
+    fn primary_file_changed(&self, file: &str) {
         self.notify_primary(PrimaryChanges {
             files: vec![file.to_owned()],
             ..Default::default()
-        })
-        .await;
+        });
     }
 
-    async fn primary_links_changed(&self, episodes: Vec<String>) {
+    fn primary_links_changed(&self, episodes: Vec<String>) {
         if !episodes.is_empty() {
             self.notify_primary(PrimaryChanges {
                 episodes,
                 ..Default::default()
-            })
-            .await;
+            });
         }
     }
 
@@ -2526,7 +2524,7 @@ impl MediaFileStore {
             },
         )
         .await?;
-        self.notify_primary(changes).await;
+        self.notify_primary(changes);
         Ok(())
     }
 
@@ -2605,7 +2603,7 @@ impl MediaFileStore {
             })
             .await?;
         if let Some(changes) = removed {
-            self.notify_primary(changes).await;
+            self.notify_primary(changes);
             Ok(true)
         } else {
             Ok(false)
@@ -2615,11 +2613,11 @@ impl MediaFileStore {
 
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
-    fn watch_primary_changes(&self, tx: mpsc::Sender<PrimaryChanges>) {
+    fn watch_primary_changes(&self, pending: Arc<PrimaryNotifications>) {
         *self
             .primary_worker
             .lock()
-            .unwrap_or_else(|e| e.into_inner()) = Some(tx);
+            .unwrap_or_else(|e| e.into_inner()) = Arc::downgrade(&pending);
     }
 
     async fn changed_primary_scopes(
@@ -3086,7 +3084,7 @@ impl MediaFileRepository for MediaFileStore {
                 })
             })
             .await?;
-        self.primary_file_changed(&outcome).await;
+        self.primary_file_changed(&outcome);
         Ok(outcome)
     }
 
@@ -3145,7 +3143,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if let Some(file) = &outcome {
-            self.primary_file_changed(&file.id).await;
+            self.primary_file_changed(&file.id);
         }
         Ok(outcome)
     }
@@ -3242,7 +3240,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if let Some(file) = &outcome {
-            self.primary_file_changed(&file.id).await;
+            self.primary_file_changed(&file.id);
         }
         Ok(outcome)
     }
@@ -3515,7 +3513,7 @@ impl MediaFileRepository for MediaFileStore {
             },
         )
         .await?;
-        self.primary_file_changed(&outcome.media_file_id).await;
+        self.primary_file_changed(&outcome.media_file_id);
         Ok(outcome)
     }
 
@@ -3540,7 +3538,7 @@ impl MediaFileRepository for MediaFileStore {
             )
             .await?;
             if inserted != 0 {
-                self.primary_file_changed(file_id).await;
+                self.primary_file_changed(file_id);
             }
             return Ok(());
         }
@@ -3552,7 +3550,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if inserted != 0 {
-            self.primary_file_changed(file_id).await;
+            self.primary_file_changed(file_id);
         }
         Ok(())
     }
@@ -3579,7 +3577,7 @@ impl MediaFileRepository for MediaFileStore {
             )
             .await?;
             if inserted != 0 {
-                self.primary_file_changed(file_id).await;
+                self.primary_file_changed(file_id);
             }
             return Ok(());
         }
@@ -3598,7 +3596,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if inserted != 0 {
-            self.primary_file_changed(file_id).await;
+            self.primary_file_changed(file_id);
         }
         Ok(())
     }
@@ -3680,7 +3678,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if outcome.is_some() {
-            self.primary_file_changed(file_id).await;
+            self.primary_file_changed(file_id);
         }
         Ok(outcome.unwrap_or(false))
     }
@@ -3731,7 +3729,7 @@ impl MediaFileRepository for MediaFileStore {
         if matches!(outcome, EpisodeLinkReplacement::Replaced)
             && let Some(changed) = changed
         {
-            self.primary_links_changed(changed).await;
+            self.primary_links_changed(changed);
         }
         Ok(outcome)
     }
@@ -3765,8 +3763,7 @@ impl MediaFileRepository for MediaFileStore {
                     .into_iter()
                     .chain(moved.episode_ids.iter().cloned())
                     .collect(),
-            )
-            .await;
+            );
         }
         Ok(outcome)
     }
@@ -3790,7 +3787,7 @@ impl MediaFileRepository for MediaFileStore {
             },
         )
         .await?;
-        self.primary_links_changed(changed).await;
+        self.primary_links_changed(changed);
         Ok(outcome)
     }
 
@@ -3823,7 +3820,7 @@ impl MediaFileRepository for MediaFileStore {
             })
             .await?;
         if matches!(outcome, EpisodeLinkMoveOutcome::Moved { .. }) {
-            self.primary_links_changed(changed).await;
+            self.primary_links_changed(changed);
         }
         Ok(outcome)
     }
@@ -3849,7 +3846,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if let MediaFileProfileMoveOutcome::Moved(moved) = &outcome {
-            self.primary_file_changed(&moved.file_id).await;
+            self.primary_file_changed(&moved.file_id);
         }
         Ok(outcome)
     }
@@ -3869,7 +3866,7 @@ impl MediaFileRepository for MediaFileStore {
             },
         )
         .await?;
-        self.primary_file_changed(file_id).await;
+        self.primary_file_changed(file_id);
         Ok(outcome)
     }
 
@@ -4864,7 +4861,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if applied {
-            self.primary_file_changed(file_id).await;
+            self.primary_file_changed(file_id);
         }
         Ok(())
     }
@@ -4877,7 +4874,7 @@ impl MediaFileRepository for MediaFileStore {
         let outcome =
             publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, None).await?;
         if outcome {
-            self.primary_file_changed(&expected.id).await;
+            self.primary_file_changed(&expected.id);
         }
         Ok(outcome)
     }
@@ -4897,7 +4894,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if outcome {
-            self.primary_file_changed(&expected.id).await;
+            self.primary_file_changed(&expected.id);
         }
         Ok(outcome)
     }
@@ -5110,7 +5107,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if applied {
-            self.primary_file_changed(file_id).await;
+            self.primary_file_changed(file_id);
         }
         Ok(applied)
     }
@@ -5518,7 +5515,7 @@ impl MediaFileRepository for MediaFileStore {
             })
         }).await?;
         if changed {
-            self.primary_file_changed(&winner).await;
+            self.primary_file_changed(&winner);
         }
         Ok(changed)
     }
@@ -5940,7 +5937,7 @@ impl MediaFileRepository for MediaFileStore {
             },
         )
         .await?;
-        self.notify_primary(changes).await;
+        self.notify_primary(changes);
         Ok(())
     }
 
@@ -6197,7 +6194,7 @@ impl MediaFileRepository for MediaFileStore {
             },
         )
         .await?;
-        self.primary_file_changed(&changed).await;
+        self.primary_file_changed(&changed);
         Ok(outcome)
     }
 
@@ -6213,7 +6210,7 @@ impl MediaFileRepository for MediaFileStore {
         )
         .await?;
         if updated != 0 {
-            self.primary_file_changed(file_id).await;
+            self.primary_file_changed(file_id);
         }
         Ok(())
     }

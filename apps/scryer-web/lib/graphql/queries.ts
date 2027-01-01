@@ -2725,6 +2725,7 @@ ${JOB_RUN_FIELDS}
 export const jobRunsQuery = `query JobRuns($jobKey: JobKeyValue!, $customJobId: ID, $limit: Int) {
   jobRuns(jobKey: $jobKey, customJobId: $customJobId, limit: $limit) {
 ${JOB_RUN_FIELDS}
+    outcomeReason
   }
 }`;
 
@@ -3466,9 +3467,8 @@ export const rootFoldersQuery = `query RootFolders($facet: MediaFacetValue!) {
   rootFolders(facet: $facet) { path isDefault }
 }`;
 
-export const previewLibraryPrimaryFilesQuery = `query PreviewLibraryPrimaryFiles($libraryId: ID!, $after: String, $first: Boolean!) {
+export const previewLibraryPrimaryFilesQuery = `query PreviewLibraryPrimaryFiles($libraryId: ID!, $after: String) {
   previewLibraryPrimaryFiles(libraryId: $libraryId, after: $after, limit: 10) {
-    total @include(if: $first)
     nextCursor
     items { titleName previousPath selectedPath }
   }

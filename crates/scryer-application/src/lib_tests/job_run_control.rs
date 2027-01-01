@@ -68,6 +68,21 @@ fn reason_of<T: std::fmt::Debug>(result: AppResult<T>) -> Option<&'static str> {
 }
 
 #[tokio::test]
+async fn library_primary_files_reports_missing_paging_support() {
+    let (app, _) = app_with_recorded_runs();
+    let result = tokio::time::timeout(
+        std::time::Duration::from_secs(30),
+        app.primary_library_titles("unused-library", None),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        reason_of(result),
+        Some(reasons::PRIMARY_SELECTION_UNAVAILABLE)
+    );
+}
+
+#[tokio::test]
 async fn library_primary_files_cancellation_stops_before_the_first_batch() {
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
         let (app, runs) = app_with_recorded_runs();

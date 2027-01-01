@@ -9400,7 +9400,17 @@ const ko: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "기본 파일 다시 검토",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "이 라이브러리 전체에서 가장 적합한 파일을 선택합니다. 수동 선택과 디스크의 파일은 그대로 유지됩니다.",
-  "settings.primaryChanges": "예상 변경 건수: {{count}}",
+  "settings.primaryChanges": "이 페이지의 변경 제안 건수 · {{count}}",
+  "settings.primaryMore": "다음 페이지에 확인할 항목이 더 있습니다.",
+  "jobs.primaryChanged": "적용된 변경 건수 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "업데이트 중에 기본 파일이 변경되었습니다. 다시 시도하세요.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "기본 파일을 선택할 수 없습니다.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "기본 파일이 변경되어 실행을 취소할 수 없습니다.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "이전 파일을 더 이상 사용할 수 없어 실행을 취소할 수 없습니다.",
   "history.automaticPrimary": "기본 파일이 자동으로 변경됨",
   "history.undoAutomaticPrimary":
     "이전 파일을 수동으로 선택하시겠습니까? 현재 선택이 대체됩니다.",

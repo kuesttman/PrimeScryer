@@ -9763,7 +9763,18 @@ const pl: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Oceń ponownie pliki główne",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Wybierz najlepsze pliki w całej tej bibliotece. Ręczne wybory i pliki na dysku zostaną zachowane.",
-  "settings.primaryChanges": "Przewidywane zmiany: {{count}}",
+  "settings.primaryChanges": "Proponowane zmiany na tej stronie · {{count}}",
+  "settings.primaryMore":
+    "Na następnej stronie są kolejne pozycje do sprawdzenia.",
+  "jobs.primaryChanged": "Wprowadzone zmiany · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Plik główny zmienił się podczas aktualizacji. Spróbuj ponownie.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Wybór pliku głównego jest niedostępny.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Nie można cofnąć zmiany, ponieważ plik główny się zmienił.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Nie można cofnąć zmiany, ponieważ poprzedni plik nie jest już dostępny.",
   "history.automaticPrimary": "Plik główny zmieniono automatycznie",
   "history.undoAutomaticPrimary":
     "Wybrać ręcznie ten poprzedni plik? Zastąpi on bieżący wybór.",

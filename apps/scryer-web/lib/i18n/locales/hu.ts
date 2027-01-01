@@ -9705,7 +9705,18 @@ const hu: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Elsődleges fájlok felülvizsgálata",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "A legjobb fájlok kiválasztása a teljes könyvtárban. A kézi választások és a lemezen lévő fájlok megmaradnak.",
-  "settings.primaryChanges": "Várható módosítások: {{count}}",
+  "settings.primaryChanges": "Javasolt módosítások ezen az oldalon · {{count}}",
+  "settings.primaryMore":
+    "A következő oldalon további elemeket kell ellenőrizni.",
+  "jobs.primaryChanged": "Végrehajtott módosítások · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Az elsődleges fájl frissítés közben megváltozott. Próbálja újra.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Az elsődleges fájl kiválasztása nem érhető el.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "A módosítás nem vonható vissza, mert megváltozott az elsődleges fájl.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "A módosítás nem vonható vissza, mert a korábbi fájl már nem érhető el.",
   "history.automaticPrimary": "Az elsődleges fájl automatikusan megváltozott",
   "history.undoAutomaticPrimary":
     "Kézzel kiválasztja ezt a korábbi fájlt? Ez felülírja a jelenlegi választást.",

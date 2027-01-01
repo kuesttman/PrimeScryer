@@ -765,6 +765,10 @@ pub mod catalog {
     /// A file shared by several series movies needs an explicit link.
     pub const PRIMARY_SERIES_MOVIE_LINK_REQUIRED: &str =
         "CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED";
+    /// The automatic selection named by the history event no longer holds.
+    pub const PRIMARY_UNDO_STALE: &str = "CATALOG_PRIMARY_UNDO_STALE";
+    /// The former primary is no longer available in the event's scope.
+    pub const PRIMARY_UNDO_FILE_MISSING: &str = "CATALOG_PRIMARY_UNDO_FILE_MISSING";
     /// Primary movie file can only be set for movie titles, series movie files, or episode files.
     pub const PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES: &str =
         "CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES";
@@ -916,6 +920,8 @@ pub mod catalog {
         MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES,
         MINIMUM_AVAILABILITY_INVALID,
         PRIMARY_SERIES_MOVIE_LINK_REQUIRED,
+        PRIMARY_UNDO_STALE,
+        PRIMARY_UNDO_FILE_MISSING,
         PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES,
         MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH,
         SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER,
@@ -5641,6 +5647,10 @@ pub mod jobs {
     pub const AUTOMATIC_PRIMARY_DISABLED: &str = "JOB_AUTOMATIC_PRIMARY_DISABLED";
     /// The preview cursor is malformed or belongs to another library.
     pub const PRIMARY_CURSOR_INVALID: &str = "JOB_PRIMARY_CURSOR_INVALID";
+    /// A concurrent write changed a role before its replacement was applied.
+    pub const PRIMARY_SELECTION_CHANGED: &str = "JOB_PRIMARY_SELECTION_CHANGED";
+    /// A required primary selection repository or rule snapshot is unavailable.
+    pub const PRIMARY_SELECTION_UNAVAILABLE: &str = "JOB_PRIMARY_SELECTION_UNAVAILABLE";
     /// This scheduled script is already running.
     pub const SCHEDULED_SCRIPT_ALREADY_RUNNING: &str = "JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING";
     /// Custom job run does not name a script.
@@ -5772,6 +5782,8 @@ pub mod jobs {
         ALREADY_RUNNING,
         AUTOMATIC_PRIMARY_DISABLED,
         PRIMARY_CURSOR_INVALID,
+        PRIMARY_SELECTION_CHANGED,
+        PRIMARY_SELECTION_UNAVAILABLE,
         SCHEDULED_SCRIPT_ALREADY_RUNNING,
         CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT,
         SCHEDULED_SCRIPT_NO_LONGER_EXISTS,

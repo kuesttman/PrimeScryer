@@ -9669,7 +9669,17 @@ const uk: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Переглянути основні файли",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Вибрати найкращі файли в усій бібліотеці. Ручний вибір і файли на диску зберігаються.",
-  "settings.primaryChanges": "Очікувані зміни: {{count}}",
+  "settings.primaryChanges": "Запропоновані зміни на цій сторінці · {{count}}",
+  "settings.primaryMore": "На наступній сторінці є ще елементи для перевірки.",
+  "jobs.primaryChanged": "Застосовані зміни · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Основний файл змінився під час оновлення. Спробуйте ще раз.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Вибір основного файлу недоступний.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Неможливо скасувати зміну, бо основний файл змінився.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Неможливо скасувати зміну, бо попередній файл більше недоступний.",
   "history.automaticPrimary": "Основний файл змінено автоматично",
   "history.undoAutomaticPrimary":
     "Вибрати цей попередній файл вручну? Він замінить поточний вибір.",

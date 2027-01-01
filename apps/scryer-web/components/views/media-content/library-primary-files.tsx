@@ -11,7 +11,6 @@ import { previewLibraryPrimaryFilesQuery } from "@/lib/graphql/queries";
 import { normalizeJobRun } from "@/lib/utils/job-runs";
 
 type PreviewPage = {
-  total?: number;
   items: {
     titleName: string;
     previousPath: string | null;
@@ -41,7 +40,6 @@ export function LibraryPrimaryFiles({
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState<PreviewPage | null>(null);
   const [cursor, setCursor] = useState<Cursor | null>(null);
-  const [total, setTotal] = useState(0);
   const [started, setStarted] = useState(false);
   const requestId = useRef(0);
 
@@ -49,7 +47,7 @@ export function LibraryPrimaryFiles({
     const id = ++requestId.current;
     if (first) {
       setPage(null);
-      setTotal(0);
+      setCursor(null);
       setOpen(true);
     }
     setError(null);
@@ -58,7 +56,7 @@ export function LibraryPrimaryFiles({
       const { data, error } = await client
         .query<{ previewLibraryPrimaryFiles: PreviewPage }>(
           previewLibraryPrimaryFilesQuery,
-          { libraryId, after: target?.after ?? null, first },
+          { libraryId, after: target?.after ?? null },
           { requestPolicy: "network-only" },
         )
         .toPromise();
@@ -68,7 +66,6 @@ export function LibraryPrimaryFiles({
       if (!result) throw new Error(t("status.apiError"));
       setCursor(target);
       setPage(result);
-      if (first) setTotal(result.total ?? 0);
     } catch (error) {
       if (id === requestId.current) {
         setError(
@@ -133,7 +130,13 @@ export function LibraryPrimaryFiles({
         contentClassName="max-w-2xl"
         confirmLabel={t("rootChange.confirm")}
         confirmButtonVariant="primary"
-        confirmDisabled={disabled || reading || !!error || !page || total === 0}
+        confirmDisabled={
+          disabled ||
+          reading ||
+          !!error ||
+          !page ||
+          (!cursor && !next && !page.items.length)
+        }
         isBusy={starting}
         cancelLabel={t("label.cancel")}
         onCancel={() => {
@@ -153,7 +156,10 @@ export function LibraryPrimaryFiles({
             <p>{t("label.loading")}</p>
           ) : page ? (
             <>
-              <p>{t("settings.primaryChanges", { count: total })}</p>
+              <p>
+                {t("settings.primaryChanges", { count: page.items.length })}
+              </p>
+              {next ? <p>{t("settings.primaryMore")}</p> : null}
               <ol className="divide-y divide-border">
                 {page.items.map((item, index) => (
                   <li key={index} className="space-y-1 break-all py-2">

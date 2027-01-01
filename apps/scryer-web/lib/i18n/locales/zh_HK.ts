@@ -6032,7 +6032,15 @@ const zh_HK: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "重新評估主要檔案",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "為整個媒體庫選擇最佳檔案。手動選擇和磁碟上的檔案會保留。",
-  "settings.primaryChanges": "預計更改數目：{{count}}",
+  "settings.primaryChanges": "本頁建議更改數目 · {{count}}",
+  "settings.primaryMore": "下一頁還有項目需要檢查。",
+  "jobs.primaryChanged": "已套用的更改數目 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新期間主要檔案已更改。請重試。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE": "暫時無法選擇主要檔案。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE": "主要檔案已更改，無法還原。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "之前的檔案已無法使用，無法還原。",
   "history.automaticPrimary": "已自動更改主要檔案",
   "history.undoAutomaticPrimary":
     "要手動選擇之前的這個檔案嗎？這會取代目前的選擇。",

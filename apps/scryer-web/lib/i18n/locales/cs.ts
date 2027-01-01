@@ -6493,7 +6493,17 @@ const cs: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Přehodnotit primární soubory",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Vybrat nejlepší soubory v celé této knihovně. Ruční výběr i soubory na disku zůstanou zachovány.",
-  "settings.primaryChanges": "Očekávané změny: {{count}}",
+  "settings.primaryChanges": "Navrhované změny na této stránce · {{count}}",
+  "settings.primaryMore": "Na další stránce zbývají položky ke kontrole.",
+  "jobs.primaryChanged": "Provedené změny · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primární soubor se během aktualizace změnil. Zkuste to znovu.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Výběr primárního souboru není dostupný.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Změnu nelze vrátit, protože se primární soubor změnil.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Změnu nelze vrátit, protože předchozí soubor už není dostupný.",
   "history.automaticPrimary": "Primární soubor byl změněn automaticky",
   "history.undoAutomaticPrimary":
     "Nastavit tento předchozí soubor jako ruční volbu? Nahradí aktuální výběr.",

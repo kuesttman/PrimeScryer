@@ -9638,7 +9638,17 @@ const fi: LocaleDictionary = {
   "jobs.builtin.LibraryPrimaryFiles.name": "Tarkista ensisijaiset tiedostot",
   "jobs.builtin.LibraryPrimaryFiles.description":
     "Valitse parhaat tiedostot koko tästä kirjastosta. Käsin tehdyt valinnat ja levyllä olevat tiedostot säilyvät.",
-  "settings.primaryChanges": "Odotetut muutokset: {{count}}",
+  "settings.primaryChanges": "Tällä sivulla ehdotetut muutokset · {{count}}",
+  "settings.primaryMore": "Seuraavalla sivulla on lisää tarkistettavaa.",
+  "jobs.primaryChanged": "Tehdyt muutokset · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Ensisijainen tiedosto vaihtui päivityksen aikana. Yritä uudelleen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Ensisijaisen tiedoston valinta ei ole käytettävissä.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Kumoaminen ei onnistu, koska ensisijainen tiedosto on vaihtunut.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Kumoaminen ei onnistu, koska edellinen tiedosto ei ole enää käytettävissä.",
   "history.automaticPrimary": "Ensisijainen tiedosto vaihtui automaattisesti",
   "history.undoAutomaticPrimary":
     "Valitaanko tämä aiempi tiedosto käsin? Se korvaa nykyisen valinnan.",

@@ -18,6 +18,11 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 /// File id -> (owning title, scopes in which the file is manually primary).
 pub type ManualPrimaries = HashMap<String, (String, HashSet<String>)>;
 
+pub enum PrimaryAction<'a> {
+    Set { expected: Option<&'a str> },
+    Clear,
+}
+
 #[derive(Clone)]
 pub struct ManualPrimary {
     pub title: Title,
@@ -26,6 +31,7 @@ pub struct ManualPrimary {
     pub episode_id: Option<String>,
     pub series_movie_link_id: Option<String>,
     pub clear: bool,
+    pub expected_primary_file_id: Option<String>,
 }
 
 pub enum Coverage {
@@ -53,6 +59,12 @@ impl Coverage {
 
 impl ManualPrimary {
     pub fn missing(&self) -> AppError {
+        if self.expected_primary_file_id.is_some() {
+            return AppError::validation_refused(
+                crate::error_reasons::catalog::PRIMARY_UNDO_FILE_MISSING,
+                "The previous primary file is no longer available for this selection.",
+            );
+        }
         AppError::not_found_reason(
             crate::error_reasons::catalog::MEDIA_FILE_NOT_FOUND,
             format!("media file {}", self.file_id),
@@ -68,6 +80,13 @@ impl ManualPrimary {
         multiple_films: bool,
     ) -> AppResult<Coverage> {
         use crate::error_reasons::catalog;
+        // Undo never infers an episode or film from a legacy movie request.
+        if self.expected_primary_file_id.is_some()
+            && (self.series_movie_link_id.is_some()
+                || (self.episode_id.is_none() && self.title.facet != MediaFacet::Movie))
+        {
+            return Err(self.missing());
+        }
         if let Some(id) = &self.series_movie_link_id {
             if self.episode_id.is_some()
                 || self.title.facet == MediaFacet::Movie
@@ -123,6 +142,14 @@ impl ManualPrimary {
                 return Err(AppError::validation_refused(crate::error_reasons::catalog::SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER, "selected file is outside the title's canonical movie folder"));
             }
             primaries.retain(|(_, p)| scope.file_is_inside_canonical_folder(p));
+        }
+        if let Some(expected) = &self.expected_primary_file_id
+            && (expected == &self.file_id || primaries.len() != 1 || &primaries[0].0 != expected)
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::catalog::PRIMARY_UNDO_STALE,
+                "The primary file has changed since this event.",
+            ));
         }
         Ok(primaries.into_iter().map(|(id, _)| id).collect())
     }
