@@ -613,11 +613,12 @@ mod tests {
             ..Default::default()
         };
         // The four chosen steps fill the first slots in order; a step outside
-        // the order leaves its slot at zero.
+        // the order leaves its slot at zero. Language slots count in twos, so
+        // a probable language fits between two named standings.
         let (blocked, gates, negated_score, required_probable, size_fit_penalty) = head.key();
         assert_eq!(
             (blocked, &gates[..4], negated_score, size_fit_penalty),
-            (false, &[2, -1, 1, -3][..], -300, 7)
+            (false, &[2, -1, 2, -6][..], -300, 7)
         );
         assert!(!required_probable);
         assert!(gates[4..].iter().all(|ordinal| *ordinal == 0));
