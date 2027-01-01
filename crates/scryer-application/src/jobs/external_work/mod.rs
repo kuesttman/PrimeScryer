@@ -119,6 +119,16 @@ fn decode(json: Option<&str>) -> Option<Details> {
     serde_json::from_str(json?).ok()
 }
 
+/// The live details without the reason of a past reply, as they may be saved.
+fn without_pause_reason(json: Option<String>) -> Option<String> {
+    match decode(json.as_deref()) {
+        Some(mut details) if details.pause_reason.take().is_some() => {
+            Some(serde_json::json!(details).to_string())
+        }
+        _ => json,
+    }
+}
+
 pub(super) fn display_name(record: &JobRunRecord) -> String {
     if record.job_key == JobKey::ExternalWork
         && let Some(details) = decode(record.progress_json.as_deref())
@@ -283,7 +293,7 @@ impl AppUseCase {
             // Idle heartbeats advance only the live clock.
             if orphaned(live.progress_json.as_deref(), now) {
                 let mut record = saved.clone();
-                record.progress_json = live.progress_json;
+                record.progress_json = without_pause_reason(live.progress_json);
                 record.activity.progress = live.activity.progress;
                 stale.push(record);
                 guards.push(saved);
@@ -509,6 +519,8 @@ impl AppUseCase {
         }
         saved.status = status;
         run.status = status;
+        // The next report decides again whether an automatic pause applies.
+        run.progress_json = without_pause_reason(run.progress_json);
         tracker.upsert_active_run(run.clone()).await;
         Ok(run)
     }
@@ -534,7 +546,7 @@ impl AppUseCase {
             Outcome::Cancelled => JobRunStatus::Cancelled,
         };
         let mut final_record = saved.clone();
-        final_record.progress_json = run.progress_json;
+        final_record.progress_json = without_pause_reason(run.progress_json);
         final_record.activity.progress = run.activity.progress;
         if status == JobRunStatus::Cancelled {
             final_record.activity.outcome_reason =

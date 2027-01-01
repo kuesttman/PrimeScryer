@@ -923,6 +923,27 @@ async fn external_work_schedule_releases_only_automatic_pauses() {
         // The reply is live state. Entering or leaving a window writes nothing.
         assert_eq!(live().await, None);
         assert_eq!(store.update_job_run_calls.load(Ordering::SeqCst), 0);
+
+        // A manual pause and resume forgets the reply given before it.
+        set_time(19);
+        let reply = app.report_external_work(&actor, &id, report(0)).await;
+        assert_eq!(reply.unwrap().reason, Some(PauseReason::Schedule));
+        for command in [Command::Pause, Command::Resume] {
+            app.control_external_work(&actor, &id, command)
+                .await
+                .unwrap();
+            assert_eq!(live().await, None);
+        }
+
+        // Finishing inside the window does not save the reason.
+        let reply = app.report_external_work(&actor, &id, report(0)).await;
+        assert_eq!(reply.unwrap().reason, Some(PauseReason::Schedule));
+        app.finish_external_work(&actor, &id, Outcome::Completed)
+            .await
+            .unwrap();
+        let saved = store.recorded_runs().await.remove(0);
+        assert_eq!(saved.status, JobRunStatus::Completed);
+        assert!(!saved.progress_json.unwrap().contains("pauseReason"));
     })
     .await;
 }
