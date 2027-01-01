@@ -19658,7 +19658,10 @@ fn probe_rules_can_judge() -> crate::post_download_gate::probe_override::ProbeOv
 async fn chosen_release_held_over_a_library_file(
     release_title: &str,
 ) -> (DispositionFixture, crate::ImportResult, String) {
-    let fixture = disposition_fixture("Chosen Veto Movie", release_title).await;
+    let mut fixture = disposition_fixture("Chosen Veto Movie", release_title).await;
+    // A retry settles as imported only on the evidence the import recorded.
+    fixture.app.services.workflow.import_artifacts =
+        Arc::new(RecordingImportArtifactRepo::default());
     fixture
         .set_submission_purpose(crate::DownloadSubmissionPurpose::OperatorQueued)
         .await;
@@ -19815,6 +19818,16 @@ async fn a_confirmed_import_never_replaces_a_library_file() {
     let primaries = primary_movie_files(&fixture).await;
     assert_eq!(primaries.len(), 1, "{primaries:?}");
     assert_ne!(primaries[0].id, incumbent_id);
+    assert_eq!(
+        fixture
+            .import_repo
+            .retry_finished_states
+            .lock()
+            .await
+            .last(),
+        Some(&TrackedDownloadState::Imported),
+        "the download is settled, so nothing offers it again"
+    );
 
     let error = crate::import_workflow::import_refused_download(
         &fixture.app,
