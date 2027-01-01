@@ -829,3 +829,21 @@ test("library primary results show the number actually changed, including zero",
     assert.equal(jobRunOutcomeKey(reason), "error.reason." + reason);
   }
 });
+
+test("external control refusals and lost reports translate by code", () => {
+  const error = {
+    graphQLErrors: [
+      {
+        extensions: {
+          code: "VALIDATION_ERROR",
+          reason: "EXTERNAL_WORK_STOPPING",
+        },
+      },
+    ],
+  };
+  assert.equal(jobRunRefusalKey(error), "operations.refusal.stopping");
+  assert.equal(
+    jobRunOutcomeKey("EXTERNAL_WORK_ORPHANED"),
+    "operations.refusal.orphaned",
+  );
+});

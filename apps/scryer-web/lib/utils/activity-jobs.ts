@@ -451,7 +451,22 @@ export function jobSubjectText(subject: JobSubject | null): string | null {
  * said in the viewer's language; any other failure shows the server's
  * sentence.
  */
+export const EXTERNAL_WORK_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  EXTERNAL_WORK_INVALID_TEXT: "operations.refusal.text",
+  EXTERNAL_WORK_CREDENTIAL_URL: "operations.refusal.url",
+  EXTERNAL_WORK_INVALID_KIND: "operations.refusal.kind",
+  EXTERNAL_WORK_INVALID_TIMEOUT: "operations.refusal.timeout",
+  EXTERNAL_WORK_INVALID_PROGRESS: "operations.refusal.progress",
+  EXTERNAL_WORK_TOO_MANY_ITEMS: "operations.refusal.items",
+  EXTERNAL_WORK_NOT_ACTIVE: "activity.jobs.refusal.notActive",
+  EXTERNAL_WORK_INVALID_RECORD: "operations.refusal.record",
+  EXTERNAL_WORK_ORPHANED: "operations.refusal.orphaned",
+  EXTERNAL_WORK_STOPPING: "operations.refusal.stopping",
+  EXTERNAL_WORK_CAPACITY: "operations.refusal.capacity",
+};
+
 export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
+  ...EXTERNAL_WORK_REFUSAL_KEYS,
   JOB_RUN_NOT_ACTIVE: "activity.jobs.refusal.notActive",
   JOB_RUN_NOT_CANCELLABLE: "activity.jobs.refusal.notCancellable",
   JOB_RUN_NOT_PAUSABLE: "activity.jobs.refusal.notPausable",
@@ -464,11 +479,11 @@ export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Runs whose work serves every user. Only a system-settings manager may
- * cancel one, the user who started it included; the server refuses anyone
- * else with `JOB_RUN_SHARED_CANCEL_DENIED`.
+ * Shared and external runs require a system-settings manager to cancel,
+ * even when the current user started the run.
  */
 const SHARED_CANCEL_JOB_KEYS: ReadonlySet<string> = new Set([
+  "EXTERNAL_WORK",
   "LIST_SYNC",
   "TRANSCODE",
 ]);
@@ -492,6 +507,26 @@ export function jobRunResumeOffered(
 ): boolean {
   if (!run.controls.pausable) return false;
   return transcodingAvailable || run.jobKey !== "TRANSCODE";
+}
+
+/** Active runs are scoped to the owner or a manager by the server. */
+export function jobRunControls(
+  run: ActivityJobRun,
+  manager: boolean,
+  transcodingAvailable: boolean,
+): JobRunControl[] {
+  if (
+    activityJobRunEnded(run) ||
+    run.status === "CANCELLING" ||
+    (!manager && run.jobKey === "EXTERNAL_WORK")
+  )
+    return [];
+  const actions: JobRunControl[] = [];
+  if (run.status === "PAUSED") {
+    if (jobRunResumeOffered(run, transcodingAvailable)) actions.push("resume");
+  } else if (run.controls.pausable) actions.push("pause");
+  if (jobRunCancelOffered(run, manager)) actions.push("cancel");
+  return actions;
 }
 
 /** The translation key for the reason a run control was refused, if known. */
@@ -779,6 +814,7 @@ function keyFor(
 /** The translation key for a run's outcome reason, or null when unknown. */
 export function jobRunOutcomeKey(reason: string | null): string | null {
   return (
+    keyFor(EXTERNAL_WORK_REFUSAL_KEYS, reason) ??
     keyFor(JOB_RUN_OUTCOME_KEYS, reason) ??
     keyFor(IMAGE_JOB_REASON_KEYS, reason) ??
     keyFor(TRANSCODE_JOB_REASON_KEYS, reason)

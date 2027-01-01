@@ -8,29 +8,27 @@ import { Progress } from "@/components/ui/progress";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { jobRunDisplayName } from "@/lib/i18n/native-jobs";
-import type { JobRunStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import {
-  formatMediaTime,
   JOB_RUN_STATUS_KEYS,
   JOB_TRIGGER_SOURCE_KEYS,
-  jobRunCancelOffered,
+  jobRunControls,
   jobRunOutcomeText,
   jobRunPhaseKey,
   jobRunRetryOffered,
-  jobRunResumeOffered,
   jobRunSourceText,
   jobRunWaitingText,
   jobSubjectText,
   type ActivityJobRun,
-  type JobProgressUnit,
   type JobRunControl,
 } from "@/lib/utils/activity-jobs";
-import { formatByteCount } from "@/lib/utils/byte-size";
+import {
+  progressText,
+  progressPercent,
+  statusTone,
+} from "@/lib/utils/job-progress";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
-
-type Translate = ReturnType<typeof useTranslate>;
 
 /** How many failures show before the rest are asked for. */
 const FAILURES_SHOWN = 3;
@@ -72,81 +70,6 @@ export type RunningJobsViewState = {
   /** Queue a failed or cancelled transcode run's job again. */
   onRetry: (run: ActivityJobRun) => void;
 };
-
-function statusTone(
-  status: JobRunStatus,
-): "neutral" | "positive" | "warning" | "negative" | "info" {
-  switch (status) {
-    case "COMPLETED":
-      return "positive";
-    case "WARNING":
-    case "PAUSED":
-    case "CANCELLING":
-      return "warning";
-    case "FAILED":
-      return "negative";
-    case "CANCELLED":
-      return "neutral";
-    default:
-      return "info";
-  }
-}
-
-const PROGRESS_KEYS: Readonly<
-  Record<JobProgressUnit, { done: string; of: string }>
-> = {
-  ITEMS: {
-    done: "activity.jobs.progressDone.items",
-    of: "activity.jobs.progress.items",
-  },
-  FILES: {
-    done: "activity.jobs.progressDone.files",
-    of: "activity.jobs.progress.files",
-  },
-  TITLES: {
-    done: "activity.jobs.progressDone.titles",
-    of: "activity.jobs.progress.titles",
-  },
-  BYTES: {
-    done: "activity.jobs.progressDone.bytes",
-    of: "activity.jobs.progress.bytes",
-  },
-  FRAMES: {
-    done: "activity.jobs.progressDone.frames",
-    of: "activity.jobs.progress.frames",
-  },
-  SECONDS: {
-    done: "activity.jobs.progressDone.seconds",
-    of: "activity.jobs.progress.seconds",
-  },
-};
-
-function formatProgressValue(value: number, unit: JobProgressUnit): string {
-  switch (unit) {
-    case "BYTES":
-      return formatByteCount(value);
-    case "SECONDS":
-      return formatMediaTime(value);
-    default:
-      return value.toLocaleString();
-  }
-}
-
-function progressText(run: ActivityJobRun, t: Translate): string | null {
-  const { done, total, unit } = run.progress;
-  if (done === null || unit === null) return null;
-  const format = (value: number) => formatProgressValue(value, unit);
-  const keys = PROGRESS_KEYS[unit];
-  return total === null
-    ? t(keys.done, { done: format(done) })
-    : t(keys.of, { done: format(done), total: format(total) });
-}
-
-function progressPercent(run: ActivityJobRun): number | null {
-  const { done, total } = run.progress;
-  if (done === null || total === null || total <= 0) return null;
-  return Math.min(100, (done / total) * 100);
-}
 
 function JobName({ run }: { run: ActivityJobRun }) {
   const t = useTranslate();
@@ -193,10 +116,14 @@ const ActiveJobRow = memo(function ActiveJobRow({
     .filter((part) => part !== null)
     .join(" · ");
   const showProgress = !notStarted && (progress !== null || !paused);
-  const showPause = run.controls.pausable && !paused && !cancelling;
-  const showResume = jobRunResumeOffered(run, transcodingAvailable) && paused;
-  const showCancel =
-    jobRunCancelOffered(run, canManageSystemSettings) && !cancelling;
+  const controls = jobRunControls(
+    run,
+    canManageSystemSettings,
+    transcodingAvailable,
+  );
+  const showPause = controls.includes("pause");
+  const showResume = controls.includes("resume");
+  const showCancel = controls.includes("cancel");
   const details = [
     [
       notStarted

@@ -117,6 +117,7 @@ export function canAccessSystemSection(
   canManageSystemSettings: boolean,
   canManageTitle: boolean,
 ): boolean {
+  if (section === "operations") return true;
   return section === "recycleBin"
     ? canAccessRecycleBinPage(canManageSystemSettings, canManageTitle)
     : canManageSystemSettings;
