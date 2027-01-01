@@ -67,6 +67,8 @@ pub enum JobKeyValue {
     MediaFileDeletion,
     /// On-demand file score refresh.
     MediaFileRescore,
+    /// Select primary files in one library on request.
+    LibraryPrimaryFiles,
     /// Recycle-bin restore.
     RecycleBinRestore,
     /// Recycle-bin purge.

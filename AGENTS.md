@@ -32,7 +32,7 @@
 
 ## File roles
 
-- **Only the operator promotes a file to primary.** No import, scan, sweep, repair, timer or other automatic path changes an additional file into the primary one.
+- **Automatic selection follows the preview.** When enabled, promote only its winner for the affected movie or episodes. Always respect manual choices and keep the incumbent on ties.
 - **A replacement inherits the role.** A file that replaces an existing file, as in an upgrade, takes the role of the file it replaces, for every episode it covers, in the same transaction as the swap. That is not a promotion.
 - **Poster overlays ignore roles.** Overlay masters and copies depend only on whether a title or episode has at least one file. They never read a file's role or a quality profile slot.
 

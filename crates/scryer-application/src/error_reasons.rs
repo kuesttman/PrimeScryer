@@ -5637,6 +5637,10 @@ pub mod jobs {
     pub const SCRIPT_NOT_FOUND: &str = "JOB_SCRIPT_NOT_FOUND";
     /// This job is already running.
     pub const ALREADY_RUNNING: &str = "JOB_ALREADY_RUNNING";
+    /// Automatic primary selection must be enabled before the library action runs.
+    pub const AUTOMATIC_PRIMARY_DISABLED: &str = "JOB_AUTOMATIC_PRIMARY_DISABLED";
+    /// The preview cursor is malformed or belongs to another library.
+    pub const PRIMARY_CURSOR_INVALID: &str = "JOB_PRIMARY_CURSOR_INVALID";
     /// This scheduled script is already running.
     pub const SCHEDULED_SCRIPT_ALREADY_RUNNING: &str = "JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING";
     /// Custom job run does not name a script.
@@ -5766,6 +5770,8 @@ pub mod jobs {
         SCHEDULED_SCRIPT_DISABLED,
         SCRIPT_NOT_FOUND,
         ALREADY_RUNNING,
+        AUTOMATIC_PRIMARY_DISABLED,
+        PRIMARY_CURSOR_INVALID,
         SCHEDULED_SCRIPT_ALREADY_RUNNING,
         CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT,
         SCHEDULED_SCRIPT_NO_LONGER_EXISTS,

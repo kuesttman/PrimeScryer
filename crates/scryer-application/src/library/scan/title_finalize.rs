@@ -26,6 +26,9 @@ pub(super) struct MovieScanReads {
     pub(super) gone: HashSet<String>,
     /// The title's records, read once and kept up with the walk's inserts.
     records: Option<Vec<TitleMediaFile>>,
+    /// The first walk can still elect among its own new files. On later
+    /// walks, do not turn a pending challenger into a duplicate primary.
+    had_main_primary: bool,
 }
 
 impl MovieScanReads {
@@ -36,18 +39,27 @@ impl MovieScanReads {
         }
     }
 
-    async fn records(&mut self, app: &AppUseCase, title_id: &str) -> AppResult<&[TitleMediaFile]> {
+    async fn records(
+        &mut self,
+        app: &AppUseCase,
+        title_id: &str,
+    ) -> AppResult<(&[TitleMediaFile], bool)> {
         let records = match self.records.take() {
             Some(records) => records,
             None => {
-                app.services
+                let files = app
+                    .services
                     .library
                     .media_files
                     .list_media_files_for_title(title_id)
-                    .await?
+                    .await?;
+                self.had_main_primary = files
+                    .iter()
+                    .any(|file| file.profile_slot.is_main() && file.role.is_primary());
+                files
             }
         };
-        Ok(self.records.insert(records))
+        Ok((self.records.insert(records), self.had_main_primary))
     }
 
     /// Add the row the walk just inserted. One that cannot be read back
@@ -240,11 +252,8 @@ impl ScannedEpisodeLinks {
     }
 }
 
-/// The role a movie or series movie file found on disk is recorded with when
-/// a scan inserts it. A file whose name marks it as an alternate cut is
-/// recorded Additional, so the scan's election never makes it Primary; every
-/// other file starts Primary and takes part in the election. Only new rows
-/// use this: a file that already has a stored role keeps it.
+/// Initial election only. Alternate cuts and new challengers to a stored
+/// movie primary start as additional. Later comparisons follow the preview.
 fn scanned_movie_file_role(edition: Option<&str>) -> crate::MediaFileRole {
     if edition.is_some_and(scryer_release_parser::is_alternate_cut_edition) {
         crate::MediaFileRole::Additional
@@ -411,6 +420,7 @@ async fn persist_or_reuse_scanned_media_file(
     if let Some(Ok(file)) = arr_file {
         media_file_input = media_file_input.with_arr_file_evidence(file.facts);
         if title.facet == MediaFacet::Movie
+            && new_file_role.is_primary()
             && let Some(edition) = media_file_input.edition.as_deref()
         {
             media_file_input.role = scanned_movie_file_role(Some(edition));
@@ -1271,7 +1281,7 @@ pub(super) async fn prepare_movie_scan_file(
         }
     };
 
-    let existing_files = match reads.records(app, &title.id).await {
+    let (existing_files, had_main_primary) = match reads.records(app, &title.id).await {
         Ok(files) => files,
         Err(error) => {
             warn!(
@@ -1322,7 +1332,11 @@ pub(super) async fn prepare_movie_scan_file(
             }
         }
     });
-    let new_file_role = scanned_movie_file_role(parsed.edition.as_deref());
+    let new_file_role = if had_main_primary {
+        crate::MediaFileRole::Additional
+    } else {
+        scanned_movie_file_role(parsed.edition.as_deref())
+    };
 
     let destination_permit = app
         .runtime

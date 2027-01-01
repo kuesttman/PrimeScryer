@@ -230,6 +230,20 @@ impl LibraryMutations {
         Ok(from_library(library, &root_title_counts))
     }
 
+    /// Start a cancellable primary file selection job for one library. Requires system settings and title management.
+    async fn select_library_primary_files(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library whose existing files to evaluate.")] library_id: ID,
+    ) -> GqlResult<JobRunPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.select_library_primary_files(&actor, library_id.as_ref())
+            .await
+            .map(from_job_run)
+            .map_err(to_gql_error)
+    }
+
     /// Accept a background job that deletes the library identified by the
     /// supplied ID and removes its titles from the catalog. Files on disk are
     /// left alone.

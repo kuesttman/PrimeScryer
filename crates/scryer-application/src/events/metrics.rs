@@ -1216,6 +1216,9 @@ mod tests {
                 file_id: "new".into(),
                 episode_ids: vec![],
                 manual: true,
+                automatic: false,
+                previous_path: None,
+                selected_path: None,
             }),
             DomainEventPayload::MovieFileReviewChanged(
                 scryer_domain::MovieFileReviewChangedEventData {

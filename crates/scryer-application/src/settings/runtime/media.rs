@@ -1,5 +1,6 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MediaSettings {
+    pub automatic_primary: bool,
     pub library_path: String,
     pub root_folders: Vec<RootFolderEntry>,
     pub required_audio_languages: Vec<String>,
@@ -229,6 +230,7 @@ fn audio_language_preferences_of(
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UpdateMediaSettings {
+    pub automatic_primary: Option<bool>,
     pub required_audio_languages: Option<Vec<String>>,
     pub preferred_audio_languages: Option<Vec<String>>,
     pub optional_audio_languages: Option<Vec<String>>,
@@ -1435,6 +1437,7 @@ impl AppUseCase {
         let import_permissions = self.resolve_import_file_permissions(None, &facet).await?;
 
         Ok(MediaSettings {
+            automatic_primary: self.automatic_primary_enabled().await?,
             library_path,
             root_folders,
             required_audio_languages: self
@@ -1658,6 +1661,23 @@ impl AppUseCase {
                 )
                 .await?;
             changed_keys.push(FOLDER_TEMPLATE_KEY.to_string());
+        }
+
+        if let Some(enabled) = input.automatic_primary {
+            let key = crate::primary_files::AUTOMATIC_PRIMARY_KEY;
+            self.services
+                .config
+                .settings
+                .upsert_setting_json(
+                    SETTINGS_SCOPE_SYSTEM,
+                    key,
+                    None,
+                    encode_setting_json(&enabled)?,
+                    SETTINGS_SOURCE_TYPED_GRAPHQL,
+                    Some(actor.id.clone()),
+                )
+                .await?;
+            changed_keys.push(key.to_string());
         }
 
         if let Some(season_folder_template) = season_folder_template {

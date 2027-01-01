@@ -772,6 +772,7 @@ pub use jobs::definitions::{
 };
 pub use jobs::external_work;
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
+pub use jobs::primary_library::{LibraryPrimaryFileChange, LibraryPrimaryFilesPreview};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,

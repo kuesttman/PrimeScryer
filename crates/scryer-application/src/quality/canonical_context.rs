@@ -477,6 +477,118 @@ impl AppUseCase {
         }
     }
 
+    /// One library page shares its settings and rule snapshot. Title audio
+    /// overrides and added profiles are resolved in two batch lookups.
+    pub(crate) async fn primary_scoring_contexts(
+        &self,
+        titles: &[Title],
+    ) -> crate::AppResult<
+        std::collections::HashMap<(String, scryer_domain::ProfileSlot), ResolvedScoringContext>,
+    > {
+        use crate::{QUALITY_PROFILE_ID_KEY, QUALITY_PROFILE_INHERIT_VALUE};
+        use scryer_domain::{EffectiveProfileSlot, ProfileSlot};
+        let mut contexts = std::collections::HashMap::new();
+        let Some(first) = titles.first() else {
+            return Ok(contexts);
+        };
+        let library = first.library_id.as_str();
+        let category = crate::post_download_gate::facet_to_category_hint(&first.facet);
+        let catalog = self.load_quality_profiles().await?;
+        let default_id = self
+            .read_setting_string_value_explicit(QUALITY_PROFILE_ID_KEY, Some(library))
+            .await?
+            .or(self
+                .read_setting_string_value_explicit(QUALITY_PROFILE_ID_KEY, Some(category))
+                .await?)
+            .or(self
+                .read_setting_string_value(QUALITY_PROFILE_ID_KEY, None)
+                .await?);
+        let ids = titles.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+        let slots = self
+            .services
+            .library
+            .quality_profile_slots
+            .effective_profile_slots_for_titles(&ids)
+            .await?;
+        let languages = self.resolve_audio_languages_for_titles(titles).await?;
+        let persona = self
+            .resolve_scoring_persona(Some(library), Some(category))
+            .await?;
+        let library_name = self
+            .services
+            .catalog
+            .libraries
+            .get_by_id(library)
+            .await?
+            .map(|l| l.name);
+        let rules = self
+            .services
+            .customization
+            .user_rules
+            .read()
+            .map_err(|_| crate::AppError::Repository("primary selection rules unavailable".into()))?
+            .clone();
+        for title in titles {
+            if title.library_id != library || title.facet != first.facet {
+                continue;
+            }
+            let audio = &languages[&title.id];
+            let main_id = title
+                .tags
+                .iter()
+                .find_map(|tag| tag.strip_prefix("scryer:quality-profile:"))
+                .map(str::trim)
+                .filter(|v| !v.is_empty() && *v != QUALITY_PROFILE_INHERIT_VALUE)
+                .or(default_id.as_deref());
+            let added =
+                slots
+                    .get(&title.id)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|choice| match choice {
+                        EffectiveProfileSlot::Added {
+                            profile_slot,
+                            quality_profile_id,
+                            ..
+                        } => Some((profile_slot.clone(), Some(quality_profile_id.as_str()))),
+                        EffectiveProfileSlot::Main => None,
+                    });
+            for (slot, id) in std::iter::once((ProfileSlot::main(), main_id)).chain(added) {
+                let mut profile = match id {
+                    Some(id) => {
+                        match crate::settings::runtime::quality_profile_by_id(&catalog, id)? {
+                            Some(profile) => profile.clone(),
+                            None => continue,
+                        }
+                    }
+                    None if catalog.is_empty() => crate::builtin_default_quality_profile(),
+                    None => continue,
+                };
+                profile.criteria.scoring_persona = persona.clone();
+                profile.criteria.facet_persona_overrides.clear();
+                contexts.insert(
+                    (title.id.clone(), slot.clone()),
+                    ResolvedScoringContext {
+                        profile,
+                        required_audio_languages: audio.required.clone(),
+                        language_preferences: audio.preferences.clone(),
+                        category: category.to_string(),
+                        title_id: title.id.clone(),
+                        library_name: library_name.clone(),
+                        original_language: title.language.clone(),
+                        original_country: title.country.clone(),
+                        title_tags: title.tags.clone(),
+                        rules: rules.clone(),
+                        default_runtime_minutes: title.runtime_minutes,
+                        rule_batch: std::sync::Mutex::new(None),
+                        profile_slot: slot,
+                    },
+                );
+            }
+        }
+        Ok(contexts)
+    }
+
     async fn resolve_canonical_scoring_context_impl(
         &self,
         title: &Title,

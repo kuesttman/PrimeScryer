@@ -1,10 +1,12 @@
 //! A choice is scoped to one quality profile and, on a series, one link.
-//! Only an explicit operator action changes roles. Preview never writes.
+//! Both automatic paths use the read-only preview and respect manual pins.
+mod automatic;
 use crate::EpisodeScopedMediaFile;
 use crate::domain_events::{new_title_domain_event, title_context_snapshot};
 use crate::library::movie_scan_scope::MovieScanScope;
 use crate::quality::canonical_context::{ResolvedScoringContext, incumbent_facts};
 use crate::{AppError, AppResult, AppUseCase, DomainEventActor};
+pub use automatic::*;
 use scryer_domain::ProfileSlot;
 use scryer_domain::{
     DomainEventPayload, LibraryPermission, MediaFacet, NewDomainEvent, PrimaryFileChangedEventData,
@@ -135,6 +137,9 @@ impl ManualPrimary {
                 file_id: self.file_id.clone(),
                 episode_ids: scope.episode().map(str::to_owned).into_iter().collect(),
                 manual: true,
+                automatic: false,
+                previous_path: None,
+                selected_path: None,
             }),
         )
     }

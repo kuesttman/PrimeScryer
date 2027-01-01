@@ -2723,6 +2723,11 @@ async fn bootstrap_application(
         ..DownloadQueuePollerOptions::default()
     };
 
+    restore_workers.spawn_worker(scryer_application::primary_files::start_primary_worker(
+        app_use_case.clone(),
+        restore_workers.shutdown_workers.child_token(),
+    ));
+
     // Run the generic download queue poller for polling-based clients. Weaver
     // is excluded while its self-contained subscription bridge is active.
     restore_workers.spawn_worker(start_download_queue_poller_with_options(

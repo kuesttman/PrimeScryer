@@ -5824,6 +5824,12 @@ pub struct PrimaryFileChangedEventData {
     pub file_id: String,
     pub episode_ids: Vec<String>,
     pub manual: bool,
+    #[serde(default)]
+    pub automatic: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_path: Option<String>,
 }
 
 /// The operator changed or cleared the editorial decision on a movie copy.

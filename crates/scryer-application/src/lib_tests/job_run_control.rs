@@ -68,6 +68,39 @@ fn reason_of<T: std::fmt::Debug>(result: AppResult<T>) -> Option<&'static str> {
 }
 
 #[tokio::test]
+async fn library_primary_files_cancellation_stops_before_the_first_batch() {
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        let (app, runs) = app_with_recorded_runs();
+        let actor = owner();
+        let mut handle = app
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::LibraryPrimaryFiles,
+                    JobTriggerSource::Manual,
+                    DomainEventActor::from(&actor),
+                )
+                .owner(Some(actor.id.clone()))
+                .cancellable(),
+            )
+            .await
+            .unwrap();
+        let id = handle.id().to_owned();
+        app.cancel_job_run(&actor, &id).await.unwrap();
+        let outcome = app
+            .run_library_primary_files("unused-library", &mut handle)
+            .await
+            .unwrap();
+        assert!(matches!(outcome, JobRunOutcome::Cancelled { .. }));
+        handle.finish(outcome).await.unwrap();
+        let terminal = runs.get_job_run(&id).await.unwrap().unwrap();
+        assert_eq!(terminal.status, JobRunStatus::Cancelled);
+        assert_eq!(terminal.activity.progress.done, None);
+    })
+    .await
+    .expect("cancellation reaches the job");
+}
+
+#[tokio::test]
 async fn the_owner_cancels_a_run_and_it_moves_to_cancelling() {
     let (app, job_runs) = app_with_recorded_runs();
     let owner = owner();

@@ -605,6 +605,7 @@ pub fn from_media_settings(
 ) -> MediaSettingsPayload {
     MediaSettingsPayload {
         scope,
+        automatic_primary: settings.automatic_primary,
         library_path: settings.library_path,
         root_folders: settings
             .root_folders

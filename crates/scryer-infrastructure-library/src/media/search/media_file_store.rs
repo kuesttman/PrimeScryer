@@ -1,7 +1,10 @@
+mod automatic;
 pub(crate) mod episode_segments;
 mod file_journal;
 pub(crate) mod file_tags;
 mod primary;
+use scryer_application::primary_files::{PrimaryBatch, PrimaryChanges, PrimarySelection};
+use tokio::sync::mpsc;
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -54,6 +57,7 @@ pub(crate) mod release;
 
 #[derive(Clone)]
 pub struct MediaFileStore {
+    primary_worker: Arc<std::sync::Mutex<Option<mpsc::Sender<PrimaryChanges>>>>,
     datastore: StoreDatastore,
     /// PrimeScryer: where the next pass over release data and tags starts.
     file_data_sweep: std::sync::Arc<std::sync::Mutex<release::OrphanFileDataCursor>>,
@@ -66,9 +70,40 @@ enum SqlDialect {
 }
 
 impl MediaFileStore {
+    // Never wait on a bounded channel while holding a database transaction.
+    async fn notify_primary(&self, changes: PrimaryChanges) {
+        let sender = self
+            .primary_worker
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(sender) = sender {
+            let _ = sender.send(changes).await;
+        }
+    }
+
+    async fn primary_file_changed(&self, file: &str) {
+        self.notify_primary(PrimaryChanges {
+            files: vec![file.to_owned()],
+            ..Default::default()
+        })
+        .await;
+    }
+
+    async fn primary_links_changed(&self, episodes: Vec<String>) {
+        if !episodes.is_empty() {
+            self.notify_primary(PrimaryChanges {
+                episodes,
+                ..Default::default()
+            })
+            .await;
+        }
+    }
+
     pub fn new(datastore: StoreDatastore) -> Self {
         Self {
             datastore,
+            primary_worker: Default::default(),
             file_data_sweep: Default::default(),
         }
     }
@@ -1398,7 +1433,7 @@ async fn replace_media_file_for_upgrade_tx(
     replacement_file_path: String,
     replaced_file_ids: Vec<String>,
     operator_selected: bool,
-) -> AppResult<()> {
+) -> AppResult<PrimaryChanges> {
     if file_journal::reserves_row(SqlExec::Tx(tx), &old_file_id).await? {
         return Err(scryer_application::file_journal::open_moves_refusal());
     }
@@ -1505,6 +1540,11 @@ async fn replace_media_file_for_upgrade_tx(
         .await?;
     }
 
+    let changes = PrimaryChanges {
+        files: vec![replacement_file_id.clone()],
+        episodes: file_episodes_before_removal(tx, &old_file_id).await?,
+        ..Default::default()
+    };
     let deleted = SqlRuntime::execute(
         SqlExec::Tx(tx),
         &format!(
@@ -1567,7 +1607,21 @@ async fn replace_media_file_for_upgrade_tx(
     if transfer_segments {
         episode_segments::transfer_upgrade_record(tx, old_file_id, replacement_file_id).await?;
     }
-    Ok(())
+    Ok(changes)
+}
+
+/// A replacement need not cover every old episode. Capture the old links
+/// before the foreign-key cascade removes them.
+async fn file_episodes_before_removal(tx: &mut SqlTx<'_>, file_id: &str) -> AppResult<Vec<String>> {
+    SqlRuntime::fetch_all(
+        SqlExec::Tx(tx),
+        "SELECT episode_id FROM file_episode_map WHERE file_id = {}",
+        &[SqlArg::Text(file_id.to_owned())],
+    )
+    .await?
+    .iter()
+    .map(|row| row.text("episode_id"))
+    .collect()
 }
 
 /// Read the file owner without a file lock and lock just the title. A file
@@ -2449,7 +2503,7 @@ impl MediaFileStore {
             }
         }
 
-        SqlRuntime::run_in_transaction(
+        let changes = SqlRuntime::run_in_transaction(
             &self.datastore,
             "replace_media_file_for_upgrade",
             move |tx| {
@@ -2471,7 +2525,9 @@ impl MediaFileStore {
                 })
             },
         )
-        .await
+        .await?;
+        self.notify_primary(changes).await;
+        Ok(())
     }
 
     async fn delete_file_row_if_unreserved(
@@ -2484,16 +2540,18 @@ impl MediaFileStore {
         let expected_path = expected_path.map(str::to_owned);
         let file_id = file_id.to_string();
         let previous_folder = previous_folder.map(str::to_owned);
-        SqlRuntime::run_in_transaction(&self.datastore, "delete_media_file", move |tx| {
-            let file_id = file_id.clone();
-            let expected_path = expected_path.clone();
-            let previous_folder = previous_folder.clone();
-            Box::pin(async move {
-                let title = lock_media_file_title_tx(tx, &file_id).await?;
-                if matches!(tx, SqlTx::Postgres(_)) && title.is_none() {
-                    return Ok(false);
-                }
-                let deleted = SqlRuntime::fetch_optional(
+        let removed =
+            SqlRuntime::run_in_transaction(&self.datastore, "delete_media_file", move |tx| {
+                let file_id = file_id.clone();
+                let expected_path = expected_path.clone();
+                let previous_folder = previous_folder.clone();
+                Box::pin(async move {
+                    let title = lock_media_file_title_tx(tx, &file_id).await?;
+                    if matches!(tx, SqlTx::Postgres(_)) && title.is_none() {
+                        return Ok(None);
+                    }
+                    let episodes = file_episodes_before_removal(tx, &file_id).await?;
+                    let deleted = SqlRuntime::fetch_optional(
                     SqlExec::Tx(tx),
                     "DELETE FROM media_files WHERE id = {} AND file_path = COALESCE({}, file_path)
                      AND title_id = COALESCE({}, title_id)
@@ -2501,7 +2559,7 @@ impl MediaFileStore {
                          WHERE file_id = media_files.id AND closed_at IS NULL)
                      AND ({} OR NOT EXISTS (SELECT 1 FROM ps_episode_file_segments
                          WHERE file_id = media_files.id AND reverted_at IS NULL))
-                     RETURNING file_path, size_bytes, full_blake3,
+                     RETURNING title_id, file_path, size_bytes, full_blake3,
                          EXISTS (SELECT 1 FROM ps_episode_file_segments s
                                   WHERE s.file_id = media_files.id AND s.reverted_at IS NULL)
                            AS segment_record",
@@ -2513,33 +2571,76 @@ impl MediaFileStore {
                     ],
                 )
                 .await?;
-                if let Some(row) = &deleted {
-                    if row.bool("segment_record")? {
-                        episode_segments::remember_detached(
+                    if let Some(row) = &deleted {
+                        if row.bool("segment_record")? {
+                            episode_segments::remember_detached(
+                                tx,
+                                &file_id,
+                                row.text("file_path")?,
+                                row.i64("size_bytes")?,
+                                row.opt_text("full_blake3")?,
+                                previous_folder,
+                            )
+                            .await?;
+                        }
+                        release::delete_removed_file_data_tx(tx, std::slice::from_ref(&file_id))
+                            .await?;
+                    } else if refuse_protected {
+                        episode_segments::require_unprotected_tx(
                             tx,
-                            &file_id,
-                            row.text("file_path")?,
-                            row.i64("size_bytes")?,
-                            row.opt_text("full_blake3")?,
-                            previous_folder,
+                            std::slice::from_ref(&file_id),
                         )
                         .await?;
                     }
-                    release::delete_removed_file_data_tx(tx, std::slice::from_ref(&file_id))
-                        .await?;
-                } else if refuse_protected {
-                    episode_segments::require_unprotected_tx(tx, std::slice::from_ref(&file_id))
-                        .await?;
-                }
-                Ok(deleted.is_some())
+                    deleted
+                        .map(|row| {
+                            Ok(PrimaryChanges {
+                                movies: vec![row.text("title_id")?],
+                                episodes,
+                                ..Default::default()
+                            })
+                        })
+                        .transpose()
+                })
             })
-        })
-        .await
+            .await?;
+        if let Some(changes) = removed {
+            self.notify_primary(changes).await;
+            Ok(true)
+        } else {
+            Ok(false)
+        }
     }
 }
 
 #[async_trait]
 impl MediaFileRepository for MediaFileStore {
+    fn watch_primary_changes(&self, tx: mpsc::Sender<PrimaryChanges>) {
+        *self
+            .primary_worker
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = Some(tx);
+    }
+
+    async fn changed_primary_scopes(
+        &self,
+        changes: PrimaryChanges,
+    ) -> AppResult<Vec<(String, Option<String>)>> {
+        automatic::scopes(self, changes).await
+    }
+
+    async fn primary_library_episodes(
+        &self,
+        titles: &[String],
+        after: Option<&(String, String)>,
+    ) -> AppResult<Vec<(String, String)>> {
+        automatic::page(self, titles, after).await
+    }
+
+    async fn select_primary_files(&self, batch: PrimaryBatch) -> AppResult<PrimarySelection> {
+        automatic::select(self, batch).await
+    }
+
     async fn title_has_active_episode_segments(&self, title_id: &str) -> AppResult<bool> {
         episode_segments::title_has_active_segments(self.datastore.read_exec(), title_id).await
     }
@@ -2955,35 +3056,38 @@ impl MediaFileRepository for MediaFileStore {
         let args = media_file_insert_args(&self.datastore, input, &new_id)?;
         let file_path = input.file_path.clone();
         let title_id = input.title_id.clone();
-        SqlRuntime::run_in_transaction(&self.datastore, "insert_media_file", move |tx| {
-            let args = args.clone();
-            let file_path = file_path.clone();
-            let title_id = title_id.clone();
-            let new_id = new_id.clone();
-            Box::pin(async move {
-                let (query, args) = if matches!(tx, SqlTx::Postgres(_)) {
-                    let mut locked_args = Vec::with_capacity(args.len() + 2);
-                    locked_args.push(SqlArg::Text(title_id.clone()));
-                    locked_args.push(SqlArg::Text(file_path.clone()));
-                    locked_args.extend(args);
-                    (POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL, locked_args)
-                } else {
-                    (INSERT_MEDIA_FILE_SQL, args)
-                };
-                let (id, _) = insert_media_file_tx(tx, &file_path, query, &args).await?;
-                if id != new_id {
-                    move_movie_file_review(tx, &title_id, &id).await?;
-                }
-                release::record_releases_tx(
-                    tx,
-                    std::slice::from_ref(&id),
-                    release::Incoming::Catalog(ReleaseDataOrigin::Scan),
-                )
-                .await?;
-                Ok(id)
+        let outcome =
+            SqlRuntime::run_in_transaction(&self.datastore, "insert_media_file", move |tx| {
+                let args = args.clone();
+                let file_path = file_path.clone();
+                let title_id = title_id.clone();
+                let new_id = new_id.clone();
+                Box::pin(async move {
+                    let (query, args) = if matches!(tx, SqlTx::Postgres(_)) {
+                        let mut locked_args = Vec::with_capacity(args.len() + 2);
+                        locked_args.push(SqlArg::Text(title_id.clone()));
+                        locked_args.push(SqlArg::Text(file_path.clone()));
+                        locked_args.extend(args);
+                        (POSTGRES_UPSERT_SCANNED_MEDIA_FILE_SQL, locked_args)
+                    } else {
+                        (INSERT_MEDIA_FILE_SQL, args)
+                    };
+                    let (id, _) = insert_media_file_tx(tx, &file_path, query, &args).await?;
+                    if id != new_id {
+                        move_movie_file_review(tx, &title_id, &id).await?;
+                    }
+                    release::record_releases_tx(
+                        tx,
+                        std::slice::from_ref(&id),
+                        release::Incoming::Catalog(ReleaseDataOrigin::Scan),
+                    )
+                    .await?;
+                    Ok(id)
+                })
             })
-        })
-        .await
+            .await?;
+        self.primary_file_changed(&outcome).await;
+        Ok(outcome)
     }
 
     async fn insert_scanned_media_file(
@@ -2998,44 +3102,52 @@ impl MediaFileRepository for MediaFileStore {
             args.insert(0, SqlArg::Text(input.title_id.clone()));
         }
         args.push(SqlArg::Text(input.file_path.clone()));
-        SqlRuntime::run_in_transaction(&self.datastore, "insert_scanned_media_file", move |tx| {
-            let args = args.clone();
-            let title_id = title_id.clone();
-            let new_id = new_id.clone();
-            Box::pin(async move {
-                let query = if matches!(tx, SqlTx::Postgres(_)) {
-                    POSTGRES_SCANNED_UPSERT
-                } else {
-                    SQLITE_SCANNED_UPSERT
-                };
-                let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args).await?;
-                if let Some(row) = row {
-                    let id = row.text("id")?;
-                    if id != new_id {
-                        move_movie_file_review(tx, &title_id, &id).await?;
+        let outcome = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "insert_scanned_media_file",
+            move |tx| {
+                let args = args.clone();
+                let title_id = title_id.clone();
+                let new_id = new_id.clone();
+                Box::pin(async move {
+                    let query = if matches!(tx, SqlTx::Postgres(_)) {
+                        POSTGRES_SCANNED_UPSERT
+                    } else {
+                        SQLITE_SCANNED_UPSERT
+                    };
+                    let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx), query, &args).await?;
+                    if let Some(row) = row {
+                        let id = row.text("id")?;
+                        if id != new_id {
+                            move_movie_file_review(tx, &title_id, &id).await?;
+                        }
+                        let confirmed_episode_ids = episode_segments::restore_scanned_coverage(
+                            tx,
+                            &title_id,
+                            &id,
+                            row.bool("may_recatalog_segments")?,
+                        )
+                        .await?;
+                        release::record_releases_tx(
+                            tx,
+                            std::slice::from_ref(&id),
+                            release::Incoming::Catalog(ReleaseDataOrigin::Scan),
+                        )
+                        .await?;
+                        return Ok(Some(ScannedMediaFile {
+                            id,
+                            confirmed_episode_ids,
+                        }));
                     }
-                    let confirmed_episode_ids = episode_segments::restore_scanned_coverage(
-                        tx,
-                        &title_id,
-                        &id,
-                        row.bool("may_recatalog_segments")?,
-                    )
-                    .await?;
-                    release::record_releases_tx(
-                        tx,
-                        std::slice::from_ref(&id),
-                        release::Incoming::Catalog(ReleaseDataOrigin::Scan),
-                    )
-                    .await?;
-                    return Ok(Some(ScannedMediaFile {
-                        id,
-                        confirmed_episode_ids,
-                    }));
-                }
-                Ok(None)
-            })
-        })
-        .await
+                    Ok(None)
+                })
+            },
+        )
+        .await?;
+        if let Some(file) = &outcome {
+            self.primary_file_changed(&file.id).await;
+        }
+        Ok(outcome)
     }
 
     async fn insert_scanned_media_file_with_episode_links(
@@ -3053,7 +3165,7 @@ impl MediaFileRepository for MediaFileStore {
         let mut episode_ids = verified_episode_ids.to_vec();
         episode_ids.sort_unstable();
         episode_ids.dedup();
-        SqlRuntime::run_in_transaction(
+        let outcome = SqlRuntime::run_in_transaction(
             &self.datastore,
             "insert_scanned_media_file_if_missing",
             move |tx| {
@@ -3128,7 +3240,11 @@ impl MediaFileRepository for MediaFileStore {
                 })
             },
         )
-        .await
+        .await?;
+        if let Some(file) = &outcome {
+            self.primary_file_changed(&file.id).await;
+        }
+        Ok(outcome)
     }
 
     async fn attach_arr_evidence_to_scanned_media_files(
@@ -3267,7 +3383,7 @@ impl MediaFileRepository for MediaFileStore {
         let input = input.clone();
         let associations = associations.clone();
         let hashes = hashes.cloned();
-        SqlRuntime::run_in_transaction(
+        let outcome = SqlRuntime::run_in_transaction(
             &self.datastore,
             "claim_import_destination",
             move |tx| {
@@ -3398,12 +3514,14 @@ impl MediaFileRepository for MediaFileStore {
                 })
             },
         )
-        .await
+        .await?;
+        self.primary_file_changed(&outcome.media_file_id).await;
+        Ok(outcome)
     }
 
     async fn link_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()> {
         if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
-            execute_write(
+            let inserted = execute_write(
                 &self.datastore,
                 "link_file_to_episode",
                 "WITH owner AS MATERIALIZED (
@@ -3421,21 +3539,27 @@ impl MediaFileRepository for MediaFileStore {
                 ],
             )
             .await?;
+            if inserted != 0 {
+                self.primary_file_changed(file_id).await;
+            }
             return Ok(());
         }
-        execute_write(
+        let inserted = execute_write(
             &self.datastore,
             "link_file_to_episode",
             INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
             insert_file_episode_link_if_missing_args(file_id, episode_id).to_vec(),
         )
         .await?;
+        if inserted != 0 {
+            self.primary_file_changed(file_id).await;
+        }
         Ok(())
     }
 
     async fn link_scanned_file_to_episode(&self, file_id: &str, episode_id: &str) -> AppResult<()> {
         if matches!(self.datastore, StoreDatastore::Postgres { .. }) {
-            execute_write(
+            let inserted = execute_write(
                 &self.datastore,
                 "link_file_to_episode",
                 "WITH owner AS MATERIALIZED (
@@ -3454,9 +3578,12 @@ impl MediaFileRepository for MediaFileStore {
                 ],
             )
             .await?;
+            if inserted != 0 {
+                self.primary_file_changed(file_id).await;
+            }
             return Ok(());
         }
-        execute_write(
+        let inserted = execute_write(
             &self.datastore,
             "link_file_to_episode",
             "INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
@@ -3470,6 +3597,9 @@ impl MediaFileRepository for MediaFileStore {
             ],
         )
         .await?;
+        if inserted != 0 {
+            self.primary_file_changed(file_id).await;
+        }
         Ok(())
     }
 
@@ -3483,7 +3613,7 @@ impl MediaFileRepository for MediaFileStore {
             SqlArg::Text(file_id.to_string()),
             SqlArg::Text(episode_id.to_string()),
         ];
-        SqlRuntime::run_in_transaction(
+        let outcome = SqlRuntime::run_in_transaction(
             &self.datastore,
             "link_first_scan_file_to_episode",
             move |tx| {
@@ -3522,10 +3652,10 @@ impl MediaFileRepository for MediaFileStore {
                                 WHERE NOT EXISTS (SELECT 1 FROM inserted)
                                   AND NOT EXISTS (SELECT 1 FROM ps_episode_file_segments
                                       WHERE file_id = target.file_id AND reverted_at IS NULL)
-                                ON CONFLICT(file_id, episode_id) DO NOTHING
+                                ON CONFLICT(file_id, episode_id) DO NOTHING RETURNING role
                              )
-                             SELECT EXISTS (SELECT 1 FROM inserted WHERE role = 'primary')
-                                 AS initial_primary"
+                             SELECT role = 'primary' AS initial_primary FROM inserted
+                             UNION ALL SELECT FALSE FROM fallback"
                         )
                     } else {
                         format!(
@@ -3541,15 +3671,18 @@ impl MediaFileRepository for MediaFileStore {
                          ) {write}"
                     );
                     let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx), &query, &args).await?;
-                    Ok(row
+                    row
                         .as_ref()
                         .map(|row| row.bool("initial_primary"))
-                        .transpose()?
-                        .unwrap_or(false))
+                        .transpose()
                 })
             },
         )
-        .await
+        .await?;
+        if outcome.is_some() {
+            self.primary_file_changed(file_id).await;
+        }
+        Ok(outcome.unwrap_or(false))
     }
 
     async fn replace_file_episode_links(
@@ -3568,22 +3701,39 @@ impl MediaFileRepository for MediaFileStore {
         let episode_ids = sorted(episode_ids);
         let dialect = dialect_for_datastore(&self.datastore);
         let file_id = file_id.to_string();
-        SqlRuntime::run_in_transaction(&self.datastore, "replace_file_episode_links", move |tx| {
-            let file_id = file_id.clone();
-            let expected_episode_ids = expected_episode_ids.clone();
-            let episode_ids = episode_ids.clone();
-            Box::pin(async move {
-                replace_file_episode_links_tx(
-                    tx,
-                    dialect,
-                    &file_id,
-                    &expected_episode_ids,
-                    &episode_ids,
-                )
-                .await
-            })
-        })
-        .await
+        let changed = (expected_episode_ids != episode_ids).then(|| {
+            expected_episode_ids
+                .iter()
+                .chain(&episode_ids)
+                .cloned()
+                .collect()
+        });
+        let outcome = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "replace_file_episode_links",
+            move |tx| {
+                let file_id = file_id.clone();
+                let expected_episode_ids = expected_episode_ids.clone();
+                let episode_ids = episode_ids.clone();
+                Box::pin(async move {
+                    replace_file_episode_links_tx(
+                        tx,
+                        dialect,
+                        &file_id,
+                        &expected_episode_ids,
+                        &episode_ids,
+                    )
+                    .await
+                })
+            },
+        )
+        .await?;
+        if matches!(outcome, EpisodeLinkReplacement::Replaced)
+            && let Some(changed) = changed
+        {
+            self.primary_links_changed(changed).await;
+        }
+        Ok(outcome)
     }
 
     async fn reassign_file_episode_links(
@@ -3599,11 +3749,26 @@ impl MediaFileRepository for MediaFileStore {
             ));
         }
         let dialect = dialect_for_datastore(&self.datastore);
-        SqlRuntime::run_in_transaction(&self.datastore, "reassign_file_episode_links", move |tx| {
-            let request = request.clone();
-            Box::pin(async move { reassign_file_episode_links_tx(tx, dialect, &request).await })
-        })
-        .await
+        let outcome = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "reassign_file_episode_links",
+            move |tx| {
+                let request = request.clone();
+                Box::pin(async move { reassign_file_episode_links_tx(tx, dialect, &request).await })
+            },
+        )
+        .await?;
+        if let EpisodeFileReassignOutcome::Reassigned(moved) = &outcome {
+            self.primary_links_changed(
+                moved
+                    .previous_episode_ids()
+                    .into_iter()
+                    .chain(moved.episode_ids.iter().cloned())
+                    .collect(),
+            )
+            .await;
+        }
+        Ok(outcome)
     }
 
     async fn restore_file_episode_links(
@@ -3611,11 +3776,22 @@ impl MediaFileRepository for MediaFileStore {
         reassignment: &EpisodeFileReassignment,
     ) -> AppResult<()> {
         let reassignment = reassignment.clone();
-        SqlRuntime::run_in_transaction(&self.datastore, "restore_file_episode_links", move |tx| {
-            let reassignment = reassignment.clone();
-            Box::pin(async move { restore_file_episode_links_tx(tx, &reassignment).await })
-        })
-        .await
+        let changed = reassignment
+            .previous_episode_ids()
+            .into_iter()
+            .chain(reassignment.episode_ids.iter().cloned())
+            .collect();
+        let outcome = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "restore_file_episode_links",
+            move |tx| {
+                let reassignment = reassignment.clone();
+                Box::pin(async move { restore_file_episode_links_tx(tx, &reassignment).await })
+            },
+        )
+        .await?;
+        self.primary_links_changed(changed).await;
+        Ok(outcome)
     }
 
     async fn move_file_episode_links(
@@ -3631,14 +3807,25 @@ impl MediaFileRepository for MediaFileStore {
                 .into();
         let request = request.clone();
         let dialect = dialect_for_datastore(&self.datastore);
-        SqlRuntime::run_in_transaction(&self.datastore, "move_file_episode_links", move |tx| {
-            let request = request.clone();
-            let events = Arc::clone(&events);
-            Box::pin(
-                async move { move_file_episode_links_tx(tx, dialect, &request, &events).await },
-            )
-        })
-        .await
+        let changed = request
+            .moves
+            .iter()
+            .flat_map(|m| m.expected_links.iter().chain(&m.links))
+            .map(|(ep, _)| ep.clone())
+            .collect();
+        let outcome =
+            SqlRuntime::run_in_transaction(&self.datastore, "move_file_episode_links", move |tx| {
+                let request = request.clone();
+                let events = Arc::clone(&events);
+                Box::pin(
+                    async move { move_file_episode_links_tx(tx, dialect, &request, &events).await },
+                )
+            })
+            .await?;
+        if matches!(outcome, EpisodeLinkMoveOutcome::Moved { .. }) {
+            self.primary_links_changed(changed).await;
+        }
+        Ok(outcome)
     }
 
     async fn move_media_file_profile_slot(
@@ -3650,19 +3837,30 @@ impl MediaFileRepository for MediaFileStore {
         }
         let request = request.clone();
         let dialect = dialect_for_datastore(&self.datastore);
-        SqlRuntime::run_in_transaction(&self.datastore, "move_media_file_profile_slot", move |tx| {
-            let request = request.clone();
-            Box::pin(async move { move_media_file_profile_slot_tx(tx, dialect, &request).await })
-        })
-        .await
+        let outcome = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "move_media_file_profile_slot",
+            move |tx| {
+                let request = request.clone();
+                Box::pin(
+                    async move { move_media_file_profile_slot_tx(tx, dialect, &request).await },
+                )
+            },
+        )
+        .await?;
+        if let MediaFileProfileMoveOutcome::Moved(moved) = &outcome {
+            self.primary_file_changed(&moved.file_id).await;
+        }
+        Ok(outcome)
     }
 
     async fn restore_media_file_profile_slot(
         &self,
         moved: &MediaFileProfileMove,
     ) -> AppResult<MediaFileProfileRestore> {
+        let file_id = &moved.file_id;
         let moved = moved.clone();
-        SqlRuntime::run_in_transaction(
+        let outcome = SqlRuntime::run_in_transaction(
             &self.datastore,
             "restore_media_file_profile_slot",
             move |tx| {
@@ -3670,7 +3868,9 @@ impl MediaFileRepository for MediaFileStore {
                 Box::pin(async move { restore_media_file_profile_slot_tx(tx, &moved).await })
             },
         )
-        .await
+        .await?;
+        self.primary_file_changed(file_id).await;
+        Ok(outcome)
     }
 
     async fn link_file_to_series_movie(
@@ -4654,11 +4854,18 @@ impl MediaFileRepository for MediaFileStore {
     ) -> AppResult<()> {
         let update =
             media_analysis_update(file_id, analysis, dialect_for_datastore(&self.datastore))?;
-        SqlRuntime::run_in_transaction(&self.datastore, "update_media_file_analysis", move |tx| {
-            let update = update.clone();
-            Box::pin(async move { apply_media_analysis_update_tx(tx, &update).await })
-        })
+        let applied = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "update_media_file_analysis",
+            move |tx| {
+                let update = update.clone();
+                Box::pin(async move { apply_media_analysis_update_tx(tx, &update).await })
+            },
+        )
         .await?;
+        if applied {
+            self.primary_file_changed(file_id).await;
+        }
         Ok(())
     }
 
@@ -4667,7 +4874,12 @@ impl MediaFileRepository for MediaFileStore {
         expected: &TitleMediaFile,
         analysis: MediaFileAnalysis,
     ) -> AppResult<bool> {
-        publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, None).await
+        let outcome =
+            publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, None).await?;
+        if outcome {
+            self.primary_file_changed(&expected.id).await;
+        }
+        Ok(outcome)
     }
 
     async fn update_media_file_analysis_recording_source(
@@ -4677,8 +4889,17 @@ impl MediaFileRepository for MediaFileStore {
         source: &scryer_application::MediaFileSource,
     ) -> AppResult<bool> {
         let source_args = media_file_source_insert_args(&self.datastore, source)?;
-        publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, Some(source_args))
-            .await
+        let outcome = publish_media_analysis_if_unchanged(
+            &self.datastore,
+            expected,
+            analysis,
+            Some(source_args),
+        )
+        .await?;
+        if outcome {
+            self.primary_file_changed(&expected.id).await;
+        }
+        Ok(outcome)
     }
 
     async fn record_media_file_source(
@@ -4857,8 +5078,9 @@ impl MediaFileRepository for MediaFileStore {
                 ""
             }
         );
+        let file_id = &expected.id;
         let expected = expected.clone();
-        SqlRuntime::run_in_transaction(
+        let applied = SqlRuntime::run_in_transaction(
             &self.datastore,
             "record_unchanged_media_analysis_attempt",
             move |tx| {
@@ -4886,7 +5108,11 @@ impl MediaFileRepository for MediaFileStore {
                 })
             },
         )
-        .await
+        .await?;
+        if applied {
+            self.primary_file_changed(file_id).await;
+        }
+        Ok(applied)
     }
 
     async fn update_media_file_source_signature(
@@ -5270,7 +5496,8 @@ impl MediaFileRepository for MediaFileStore {
         let title_id = title_id.to_owned();
         let keep = keep.to_owned();
         let ids = serde_json::json!(duplicates);
-        SqlRuntime::run_in_transaction(&self.datastore, "demote_duplicate_movie_primaries", move |tx| {
+        let winner = keep.clone();
+        let changed = SqlRuntime::run_in_transaction(&self.datastore, "demote_duplicate_movie_primaries", move |tx| {
             let title_id = title_id.clone();
             let keep = keep.clone();
             let ids = ids.clone();
@@ -5289,7 +5516,11 @@ impl MediaFileRepository for MediaFileStore {
                 Ok(tx.execute(&sql, &[SqlArg::Text(title_id.clone()),SqlArg::Json(ids),
                     SqlArg::Text(keep),SqlArg::Text(title_id)]).await?>0)
             })
-        }).await
+        }).await?;
+        if changed {
+            self.primary_file_changed(&winner).await;
+        }
+        Ok(changed)
     }
 
     async fn set_media_file_roles_for_title(
@@ -5686,7 +5917,7 @@ impl MediaFileRepository for MediaFileStore {
             }
         }
 
-        SqlRuntime::run_in_transaction(
+        let changes = SqlRuntime::run_in_transaction(
             &self.datastore,
             "replace_only_version_for_upgrade",
             move |tx| {
@@ -5708,7 +5939,9 @@ impl MediaFileRepository for MediaFileStore {
                 })
             },
         )
-        .await
+        .await?;
+        self.notify_primary(changes).await;
+        Ok(())
     }
 
     async fn ensure_only_version_for_upgrade(
@@ -5752,7 +5985,8 @@ impl MediaFileRepository for MediaFileStore {
             }
         }
 
-        SqlRuntime::run_in_transaction(
+        let changed = replacement_file_id.clone();
+        let outcome = SqlRuntime::run_in_transaction(
             &self.datastore,
             "keep_replaced_media_file_for_upgrade",
             move |tx| {
@@ -5962,11 +6196,13 @@ impl MediaFileRepository for MediaFileStore {
                 })
             },
         )
-        .await
+        .await?;
+        self.primary_file_changed(&changed).await;
+        Ok(outcome)
     }
 
     async fn mark_scan_failed(&self, file_id: &str, error: &str) -> AppResult<()> {
-        execute_write(
+        let updated = execute_write(
             &self.datastore,
             "mark_scan_failed",
             "UPDATE media_files SET scan_status = 'scan_failed', scan_error = {} WHERE id = {}",
@@ -5976,6 +6212,9 @@ impl MediaFileRepository for MediaFileStore {
             ],
         )
         .await?;
+        if updated != 0 {
+            self.primary_file_changed(file_id).await;
+        }
         Ok(())
     }
 
