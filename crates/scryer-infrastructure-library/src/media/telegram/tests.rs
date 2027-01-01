@@ -2419,7 +2419,6 @@ async fn search_only_scenario(h: &Harness) {
     plan(
         1,
         vec![
-            (window(0), empty()),
             (Videos { before: 31 }, hits(30, 25, &[25])),
             (Videos { before: 25 }, empty()),
             (Documents { before: 0 }, hits(42, 20, &[42, 31, 20])),
@@ -2442,7 +2441,6 @@ async fn search_only_scenario(h: &Harness) {
     plan(
         1,
         vec![
-            (window(0), empty()),
             (Videos { before: 0 }, hits(40, 25, &[40, 31, 25])),
             (Documents { before: 0 }, hits(42, 20, &[42, 31, 20])),
             (Revisit(vec![42, 40, 31, 25, 20]), empty()),
@@ -2458,7 +2456,6 @@ async fn search_only_scenario(h: &Harness) {
     plan(
         1,
         vec![
-            (window(0), empty()),
             (Videos { before: 0 }, hits(90, 71, &[90, 71])),
             (Videos { before: 71 }, HistoryStep::Flood(121)),
         ],
@@ -2475,7 +2472,6 @@ async fn search_only_scenario(h: &Harness) {
     plan(
         1,
         vec![
-            (window(0), empty()),
             (Videos { before: 71 }, hits(60, 31, &[60, 31])),
             (Documents { before: 0 }, hits(80, 42, &[80, 42])),
             (Revisit(vec![42, 40, 31, 25, 20]), empty()),
@@ -2489,7 +2485,6 @@ async fn search_only_scenario(h: &Harness) {
     plan(
         1,
         vec![
-            (window(0), empty()),
             (Videos { before: 0 }, hits(90, 90, &[90])),
             (Documents { before: 0 }, hits(140, 121, &[140, 121])),
             (Documents { before: 121 }, HistoryStep::Flood(121)),
@@ -2499,7 +2494,6 @@ async fn search_only_scenario(h: &Harness) {
     plan(
         1,
         vec![
-            (window(0), empty()),
             (Documents { before: 121 }, hits(120, 80, &[120, 80])),
             (Revisit(vec![90, 80, 71, 60, 42, 40, 31, 25, 20]), empty()),
         ],
@@ -2508,36 +2502,20 @@ async fn search_only_scenario(h: &Harness) {
     assert!(state.cursor == complete(90, 140));
     assert_eq!(state.files_read, 12);
 
-    // The window is back. Search covers up to 145 and the window the rest.
+    // Its window may answer again, but this dialog stays on search and keeps
+    // receiving what arrives later.
     let mut saved = vec![140, 121, 120, 90, 80, 71, 60, 42, 40, 31, 25, 20];
     plan(
         1,
         vec![
-            (window(0), hits(150, 141, &[150, 145])),
-            (Videos { before: 0 }, hits(145, 90, &[145, 90])),
+            (Videos { before: 0 }, hits(150, 90, &[150, 145, 90])),
             (Documents { before: 0 }, hits(140, 140, &[140])),
             (Revisit(saved.clone()), empty()),
         ],
     );
     let state = read(1).await;
-    assert_eq!((state.cursor.high, state.files_read), (145, 13));
-    saved.insert(0, 145);
-    plan(
-        1,
-        vec![
-            (window(145), hits(150, 146, &[150])),
-            (Revisit(saved.clone()), empty()),
-        ],
-    );
-    let state = read(1).await;
-    saved.insert(0, 150);
-    assert!(
-        state.cursor
-            == HistoryCursor {
-                high: 150,
-                ..complete(0, 0)
-            }
-    );
+    saved.splice(0..0, [150, 145]);
+    assert!(state.cursor == complete(150, 140));
     assert_eq!(state.files_read, 14);
     let rows = app.files(1, FileFilter::default()).await.unwrap();
     assert_eq!(rows.iter().map(|f| f.media.id).collect::<Vec<_>>(), saved);
@@ -2582,7 +2560,7 @@ async fn search_only_scenario(h: &Harness) {
     fair_turns(&build, &script, &clock, &saved).await;
 }
 
-// Dialog 1 uses the window, 2 finished its search and 3 is in the middle of it.
+// Dialogs 1 and 2 finished their search and 3 is in the middle of it.
 async fn fair_turns(
     build: &impl Fn() -> Arc<TelegramService>,
     script: &Script,
@@ -2590,7 +2568,6 @@ async fn fair_turns(
     saved: &[i32],
 ) {
     use HistoryRequest::{Documents, Revisit, Videos, Window};
-    let window = |above| Window { before: 0, above };
     let empty = || hits(0, 0, &[]);
     let plan = |id, steps: Vec<(HistoryRequest, HistoryStep)>| {
         script
@@ -2601,15 +2578,18 @@ async fn fair_turns(
             .or_default()
             .extend(steps);
     };
+    let finished = || {
+        vec![
+            (Videos { before: 0 }, hits(150, 150, &[150])),
+            (Documents { before: 0 }, hits(140, 140, &[140])),
+            (Revisit(saved.to_vec()), empty()),
+        ]
+    };
     let others = || {
-        plan(
-            1,
-            vec![(window(150), empty()), (Revisit(saved.to_vec()), empty())],
-        );
+        plan(1, finished());
         plan(
             2,
             vec![
-                (window(0), empty()),
                 (Videos { before: 0 }, hits(5, 5, &[5])),
                 (Documents { before: 0 }, empty()),
                 (Revisit(vec![5]), empty()),
@@ -2626,11 +2606,16 @@ async fn fair_turns(
     plan(
         3,
         vec![
-            (window(0), empty()),
+            (
+                Window {
+                    before: 0,
+                    above: 0,
+                },
+                empty(),
+            ),
             (Videos { before: 0 }, hits(900, 900, &[900])),
             (Videos { before: 900 }, HistoryStep::Flood(121)),
             // Only the interrupted dialog is left in this round.
-            (window(0), empty()),
             (Videos { before: 900 }, HistoryStep::Flood(121)),
         ],
     );
@@ -2644,12 +2629,11 @@ async fn fair_turns(
         assert_eq!(turns(), expected);
         if expected.len() == 1 {
             // A new round starts with the others, and a long search stops
-            // at the page limit: the window plus 19 pages.
+            // at the limit of 20 pages.
             others();
-            plan(3, vec![(window(0), empty())]);
             plan(
                 3,
-                (882..=900)
+                (881..=900)
                     .rev()
                     .map(|before| (Videos { before }, hits(before - 1, before - 1, &[])))
                     .collect(),
@@ -2661,17 +2645,16 @@ async fn fair_turns(
     timers.wait_for(|at| *at == Some(deadline)).await.unwrap();
     assert_eq!(turns(), [1, 2, 3]);
     let cursor = app.history_progress(3).await.unwrap().cursor;
-    assert_eq!((cursor.pending_high, cursor.new_before), (900, 881));
+    assert_eq!((cursor.pending_high, cursor.new_before), (900, 880));
     assert!(!cursor.videos_done);
     shutdown.cancel();
     worker.await.unwrap();
 
     // The pass covers the dialog being read and those still waiting, but a
     // request for one it already finished takes over the slot.
-    let finished = || vec![(window(150), empty()), (Revisit(saved.to_vec()), empty())];
-    let blocked = || vec![(window(0), HistoryStep::AwaitCancel)];
+    let blocked = |before| vec![(Videos { before }, HistoryStep::AwaitCancel)];
     plan(1, finished());
-    plan(2, blocked());
+    plan(2, blocked(0));
     let app = build();
     let shutdown = CancellationToken::new();
     let worker = tokio::spawn(app.clone().run_history(shutdown.clone()));
@@ -2688,7 +2671,7 @@ async fn fair_turns(
     }
     assert!(app.history_progress(2).await.unwrap().reading);
     plan(1, finished());
-    plan(3, blocked());
+    plan(3, blocked(880));
     app.request_history(1).await.unwrap().await.unwrap();
     script.history_cancelled.notified().await;
     script.history_entered.notified().await;

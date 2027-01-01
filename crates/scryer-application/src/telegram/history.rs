@@ -413,6 +413,18 @@ impl TelegramService {
         } else {
             AUTOMATIC_PAGES
         };
+        // A dialog read by search stays on it. Its window may answer once and go
+        // quiet again, and a mark taken from it would hide later messages.
+        let cursor = &target.cursor;
+        if cursor.high == 0
+            && cursor
+                .new_before
+                .max(cursor.old_before)
+                .max(cursor.document_before)
+                != 0
+        {
+            return self.search_channel(pass, target, &previous, budget).await;
+        }
         while budget > 0 {
             budget -= 1;
             let request = HistoryRequest::Window {
@@ -426,15 +438,8 @@ impl TelegramService {
             let page = self.page_history(pass, target.channel, request).await?;
             let mut cursor = target.cursor.clone();
             if cursor.high == 0 {
-                let searched = cursor
-                    .new_before
-                    .max(cursor.old_before)
-                    .max(cursor.document_before)
-                    != 0;
-                if page.newest == 0 || searched {
-                    return self
-                        .search_channel(pass, target, &previous, page.newest, budget)
-                        .await;
+                if page.newest == 0 {
+                    return self.search_channel(pass, target, &previous, budget).await;
                 }
                 cursor = HistoryCursor {
                     high: page.newest,
@@ -508,7 +513,6 @@ impl TelegramService {
         pass: &mut Pass,
         target: &mut HistoryTarget,
         previous: &HistoryTarget,
-        window: i32,
         mut budget: usize,
     ) -> AppResult<()> {
         // Keep a standing warning out of the page commits. An idle retry must
@@ -555,9 +559,8 @@ impl TelegramService {
                 .await?;
             self.commit_page(pass, target, cursor, page).await?;
         }
-        let mut cursor = target.cursor.clone();
-        let newest = cursor.old_before.max(cursor.document_before);
-        if complete && newest == 0 {
+        let cursor = target.cursor.clone();
+        if complete && cursor.old_before.max(cursor.document_before) == 0 {
             if target.counted > 0 {
                 target.stop_reason = warned;
                 return Err(refused(HISTORY_WITHHELD));
@@ -567,14 +570,6 @@ impl TelegramService {
                 self.commit_page(pass, target, cursor, HistoryPage::default())
                     .await?;
             }
-        } else if complete && from_top && window != 0 {
-            // The window answered before both searches started, so they cover
-            // everything up to its head. The next pass continues from there.
-            cursor.high = window.min(newest);
-            cursor.old_before = 0;
-            cursor.document_before = 0;
-            self.commit_page(pass, target, cursor, HistoryPage::default())
-                .await?;
         }
         if previous.cursor.exhausted {
             self.recheck(pass, target, previous).await?;

@@ -220,7 +220,7 @@ struct TelegramHistory {
     high_id: i32,
     /// Tentative upper bound of a gap being filled, or zero.
     pending_high: i32,
-    /// Exclusive cursor for pending new messages, or zero.
+    /// Exclusive position inside the gap being filled, or zero.
     new_before: i32,
     /// Exclusive cursor for older messages, or zero. When highId is zero, the newest video covered by search.
     old_before: i32,

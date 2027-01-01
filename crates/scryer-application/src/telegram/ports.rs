@@ -300,7 +300,7 @@ pub struct HistoryPage {
 }
 
 /// `high == 0` with any other field set is a dialog read only by media search,
-/// because its history window comes back empty. There each index advances on
+/// because its history window came back empty. It stays on search. Each index advances on
 /// its own: `old_before` (videos) and `document_before` hold the newest message
 /// whose index is covered down to the beginning. A descent from the top keeps
 /// its head in `pending_high` and its position in `new_before`, and the head

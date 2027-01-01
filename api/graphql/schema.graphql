@@ -46621,7 +46621,7 @@ type TelegramHistory {
 	"""
 	pendingHigh: Int!
 	"""
-	Exclusive cursor for pending new messages, or zero.
+	Exclusive position inside the gap being filled, or zero.
 	"""
 	newBefore: Int!
 	"""
