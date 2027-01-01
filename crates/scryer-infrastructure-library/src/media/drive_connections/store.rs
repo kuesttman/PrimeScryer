@@ -629,6 +629,17 @@ impl DriveRepository for DriveConnectionStore {
             .collect()
     }
 
+    async fn discard_path(&self, drive_id: &str) -> AppResult<Option<String>> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT discard_path FROM ps_drive_roots WHERE drive_id = {}",
+            &[SqlArg::Text(drive_id.to_owned())],
+        )
+        .await?
+        .map(|row| row.text("discard_path"))
+        .transpose()
+    }
+
     async fn save_root(
         &self,
         root: DriveRoot,

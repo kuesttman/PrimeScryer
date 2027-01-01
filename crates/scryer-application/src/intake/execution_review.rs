@@ -29,8 +29,6 @@ use super::{INVENTORY_PAGE, InventoryList, InventorySnapshot, MAX_DEPTH, refusal
 use crate::drive_connections::{DriveConnections, ports::DriveResult, refusal as drive_refusal};
 use crate::{AppError, AppResult, AppUseCase};
 
-pub const DOWNLOADS: &str = "Downloads";
-pub const DISCARDS: &str = "Descartados";
 const MAX_ITEM_ATTEMPTS: i64 = 3;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
