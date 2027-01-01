@@ -14,7 +14,8 @@ export type ViewId =
   | "settings"
   | "logs"
   | "system";
-export type SystemSection = "overview" | "jobs" | "recycleBin";
+export type SystemSection =
+  "overview" | "jobs" | "recycleBin" | "operations" | "operationResults";
 export type LogsSection = "logs" | "audit";
 export type ActivitySection = "activity" | "import" | "history";
 export type WantedSection =

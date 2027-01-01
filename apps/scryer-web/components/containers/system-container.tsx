@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { SystemLogsView, SystemView } from "@/components/views/system-view";
 import { SystemAuditContainer } from "@/components/containers/system-audit-container";
+import { OperationsContainer } from "./operations-container";
 import { SystemJobsContainer } from "@/components/containers/system-jobs-container";
 import { SettingsRecycleBinContainer } from "@/components/containers/settings/settings-recycle-bin-container";
 import { systemHealthQuery } from "@/lib/graphql/queries";
@@ -96,6 +97,11 @@ export const SystemContainer = memo(function SystemContainer({
     void refreshSystem();
   }, [refreshSystem, systemSection]);
 
+  if (systemSection === "operations" || systemSection === "operationResults") {
+    return (
+      <OperationsContainer history={systemSection === "operationResults"} />
+    );
+  }
   if (systemSection === "jobs") {
     return (
       <SystemPageFrame

@@ -40,6 +40,7 @@ import {
   CalendarClock,
   Captions,
   Code2,
+  Play,
   ChevronDown,
   ClipboardList,
   Clock,
@@ -86,6 +87,7 @@ import {
 } from "@/components/views/settings/poster-overlay-tabs";
 import {
   buildIndexerSettingsPath,
+  SYSTEM_SECTION_PATH,
   buildRulesPath,
   indexerSettingsTabFromPath,
   INDEXER_SETTINGS_TABS,
@@ -304,6 +306,12 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
       },
       { kind: "view", id: "system" },
       { kind: "apiExplorer", icon: Code2 },
+      {
+        kind: "system",
+        id: "operations",
+        labelKey: "operations.title",
+        icon: Gauge,
+      },
       { kind: "system", id: "jobs", labelKey: "system.jobsTitle", icon: Timer },
       {
         kind: "system",
@@ -1285,6 +1293,11 @@ function RootSidebarContent({
     }
 
     if (view === "system") {
+      if (
+        systemSection === "operations" ||
+        systemSection === "operationResults"
+      )
+        return t("operations.title");
       return SYSTEM_SUB_PAGES.find((entry) => entry.id === systemSection)
         ?.labelKey
         ? t(
@@ -1644,6 +1657,12 @@ function RootSidebarContent({
                           );
                         }
                         if (item.kind === "system") {
+                          const operations = item.id === "operations";
+                          const selected =
+                            view === "system" &&
+                            (systemSection === item.id ||
+                              (operations &&
+                                systemSection === "operationResults"));
                           return (
                             <React.Fragment key={`system-${item.id}`}>
                               <SidebarMenuItem>
@@ -1652,11 +1671,12 @@ function RootSidebarContent({
                                     "root-sidebar-system-shortcut",
                                     item.id,
                                   )}
-                                  isActive={
-                                    view === "system" &&
-                                    systemSection === item.id
+                                  isActive={selected}
+                                  className={
+                                    operations
+                                      ? `${TOP_NAV_BUTTON_CLASS} max-sm:min-h-11`
+                                      : TOP_NAV_BUTTON_CLASS
                                   }
-                                  className={TOP_NAV_BUTTON_CLASS}
                                   onClick={(event) => {
                                     handleNavigate(
                                       event,
@@ -1671,6 +1691,52 @@ function RootSidebarContent({
                                   {item.label}
                                 </SidebarMenuButton>
                               </SidebarMenuItem>
+                              {operations && selected && (
+                                <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
+                                  {(
+                                    [
+                                      {
+                                        id: "operations",
+                                        label: "operations.now",
+                                        icon: Play,
+                                      },
+                                      {
+                                        id: "operationResults",
+                                        label: "operations.results",
+                                        icon: ClipboardList,
+                                      },
+                                    ] as const
+                                  ).map(
+                                    (entry) =>
+                                      canAccessSystemSection(
+                                        entry.id,
+                                        canManageSystemSettings,
+                                        canManageTitle,
+                                      ) && (
+                                        <SidebarMenuSubItem key={entry.id}>
+                                          <SidebarMenuSubButton
+                                            asChild
+                                            isActive={
+                                              systemSection === entry.id
+                                            }
+                                            className={`${SUB_NAV_BUTTON_CLASS} max-sm:min-h-11`}
+                                          >
+                                            <Link
+                                              to={`/system/${SYSTEM_SECTION_PATH[entry.id]}`}
+                                              onClick={() => {
+                                                if (isMobile)
+                                                  setOpenMobile(false);
+                                              }}
+                                            >
+                                              <entry.icon className="size-3.5" />
+                                              <span>{t(entry.label)}</span>
+                                            </Link>
+                                          </SidebarMenuSubButton>
+                                        </SidebarMenuSubItem>
+                                      ),
+                                  )}
+                                </SidebarMenuSub>
+                              )}
                             </React.Fragment>
                           );
                         }
