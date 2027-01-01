@@ -1,14 +1,19 @@
 use super::*;
 
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
+use scryer_application::external_work::{
+    DriveCheckpoint, MAX_SERVERS, OperationsLimits, ServerSnapshot,
+};
 use scryer_application::{
     AppError, AppResult, JobKey, JobRunProgress, JobRunRecord, JobRunRepository, JobRunStatus,
     LifecycleSearchJobRunCreation, WorkflowOperationInfo, WorkflowOperationRepository,
 };
 use scryer_domain::{LifecycleActionJobReceipt, LifecycleActionJobReceiptState};
 
-use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
+use crate::queries::sql_runtime::{
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
+};
 use scryer_application::transcoding::jobs::facts_to_stored;
 
 #[derive(Clone)]
@@ -96,6 +101,111 @@ fn new_job_run_operation(run: &JobRunRecord) -> NewWorkflowOperation {
 
 #[async_trait]
 impl JobRunRepository for WorkflowOperationStore {
+    async fn operations_limits(&self) -> AppResult<OperationsLimits> {
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT settings_json FROM ps_operations_limits WHERE singleton = 'limits'",
+            &[],
+        )
+        .await?
+        else {
+            return Ok(OperationsLimits::default());
+        };
+        serde_json::from_str(&row.text("settings_json")?).map_err(repo_err)
+    }
+
+    async fn save_operations_limits(&self, limits: &OperationsLimits) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "save_operations_limits",
+            "INSERT INTO ps_operations_limits (singleton, settings_json) VALUES ('limits', {})
+             ON CONFLICT (singleton) DO UPDATE SET settings_json = excluded.settings_json",
+            vec![SqlArg::Text(
+                serde_json::to_string(limits).map_err(repo_err)?,
+            )],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn external_servers(&self) -> AppResult<Vec<ServerSnapshot>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT snapshot_json FROM ps_external_servers ORDER BY server_id LIMIT {}",
+            &[SqlArg::I64(MAX_SERVERS as i64)],
+        )
+        .await?
+        .into_iter()
+        .map(|row| serde_json::from_str(&row.text("snapshot_json")?).map_err(repo_err))
+        .collect()
+    }
+
+    async fn save_external_server(&self, snapshot: &ServerSnapshot) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "save_external_server",
+            "INSERT INTO ps_external_servers (server_id, snapshot_json) VALUES ({}, {})
+             ON CONFLICT (server_id) DO UPDATE SET snapshot_json = excluded.snapshot_json",
+            vec![
+                SqlArg::Text(snapshot.health.id.clone()),
+                SqlArg::Text(serde_json::to_string(snapshot).map_err(repo_err)?),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    async fn drive_checkpoint(&self, day: NaiveDate) -> AppResult<DriveCheckpoint> {
+        let row = SqlRuntime::fetch_optional(self.datastore.read_exec(),
+            "SELECT (SELECT by_kind_json FROM ps_external_drive_daily WHERE usage_day = {}) AS totals,
+                    (SELECT counters_json FROM ps_external_drive_counters WHERE singleton = 'active') AS counters",
+            &[SqlArg::Text(day.to_string())]).await?.ok_or_else(|| AppError::Repository("Missing Drive checkpoint".into()))?;
+        Ok(DriveCheckpoint {
+            by_kind: row
+                .opt_text("totals")?
+                .map(|v| serde_json::from_str(&v))
+                .transpose()
+                .map_err(repo_err)?
+                .unwrap_or_default(),
+            counters: row
+                .opt_text("counters")?
+                .map(|v| serde_json::from_str(&v))
+                .transpose()
+                .map_err(repo_err)?
+                .unwrap_or_default(),
+        })
+    }
+
+    async fn save_drive_checkpoint(
+        &self,
+        day: NaiveDate,
+        checkpoint: &DriveCheckpoint,
+        prune: bool,
+    ) -> AppResult<()> {
+        let totals = serde_json::to_string(&checkpoint.by_kind).map_err(repo_err)?;
+        let counters = serde_json::to_string(&checkpoint.counters).map_err(repo_err)?;
+        SqlRuntime::run_in_transaction(&self.datastore, "save_drive_checkpoint", move |tx| {
+            let totals = totals.clone();
+            let counters = counters.clone();
+            Box::pin(async move {
+                SqlRuntime::execute(SqlExec::Tx(tx),
+                    "INSERT INTO ps_external_drive_daily (usage_day, by_kind_json) VALUES ({}, {})
+                     ON CONFLICT (usage_day) DO UPDATE SET by_kind_json = excluded.by_kind_json",
+                    &[SqlArg::Text(day.to_string()),SqlArg::Text(totals)]).await?;
+                SqlRuntime::execute(SqlExec::Tx(tx),
+                    "INSERT INTO ps_external_drive_counters (singleton, counters_json) VALUES ('active', {})
+                     ON CONFLICT (singleton) DO UPDATE SET counters_json = excluded.counters_json",
+                    &[SqlArg::Text(counters)]).await?;
+                if prune && let Some(first) = day.checked_sub_days(chrono::Days::new(29)) {
+                    SqlRuntime::execute(SqlExec::Tx(tx),
+                        "DELETE FROM ps_external_drive_daily WHERE usage_day < {}",
+                        &[SqlArg::Text(first.to_string())]).await?;
+                }
+                Ok(())
+            })
+        }).await
+    }
+
     async fn accept_private_job(
         &self,
         run: &JobRunRecord,
@@ -983,7 +1093,77 @@ mod external_work_tests {
         ] {
             SqlRuntime::execute_write(&db, "external_work_fixture",sql,Vec::new()).await.unwrap();
         }
+        let migration = match &db {
+            StoreDatastore::Sqlite { .. } => include_str!(
+                "../../../../scryer/src/db/primescryer/sqlite/0039_operations_limits.sql"
+            ),
+            StoreDatastore::Postgres { .. } => include_str!(
+                "../../../../scryer/src/db/primescryer/postgres/0039_operations_limits.sql"
+            ),
+        };
+        for ddl in migration.split(';').filter(|stmt| !stmt.trim().is_empty()) {
+            let sql = ddl.replace("CREATE TABLE", "CREATE TEMP TABLE");
+            SqlRuntime::execute_write(&db, "external_work_fixture", &sql, vec![])
+                .await
+                .unwrap();
+        }
         let store = WorkflowOperationStore::new(db.clone());
+        let limits = OperationsLimits {
+            drive_quota_gb: Some(10),
+            ..Default::default()
+        };
+        store.save_operations_limits(&limits).await.unwrap();
+        assert_eq!(store.operations_limits().await.unwrap(), limits);
+        let mut sample = ServerSnapshot {
+            health: scryer_application::external_work::ServerHealth {
+                id: "test".into(),
+                name: "Sample".into(),
+                disk_free_bytes: 3,
+                disk_total_bytes: 10,
+                cpu_percent: 8.0,
+                memory_percent: 25.0,
+                bandwidth_mbps: 10.0,
+            },
+            last_report_at: chrono::DateTime::UNIX_EPOCH,
+        };
+        store.save_external_server(&sample).await.unwrap();
+        sample.health.cpu_percent = 50.0;
+        store.save_external_server(&sample).await.unwrap();
+        let servers = store.external_servers().await.unwrap();
+        assert_eq!(servers.len(), 1);
+        assert_eq!(servers[0].health, sample.health);
+        assert_eq!(servers[0].last_report_at, sample.last_report_at);
+
+        let day = chrono::DateTime::UNIX_EPOCH.date_naive();
+        let mut checkpoint = DriveCheckpoint::default();
+        checkpoint.by_kind.insert("COPY".into(), 41);
+        checkpoint.counters.insert("remote".into(), 41);
+        store
+            .save_drive_checkpoint(day, &checkpoint, true)
+            .await
+            .unwrap();
+        store
+            .save_drive_checkpoint(day, &checkpoint, false)
+            .await
+            .unwrap();
+        assert_eq!(store.drive_checkpoint(day).await.unwrap(), checkpoint);
+        let future = day + chrono::Days::new(30);
+        let next = store.drive_checkpoint(future).await.unwrap();
+        assert!(next.by_kind.is_empty());
+        assert_eq!(next.counters, checkpoint.counters);
+        store
+            .save_drive_checkpoint(future, &checkpoint, true)
+            .await
+            .unwrap();
+        assert!(
+            store
+                .drive_checkpoint(day)
+                .await
+                .unwrap()
+                .by_kind
+                .is_empty()
+        );
+
         assert!(
             store
                 .update_job_run_control_status("remote", JobRunStatus::Paused)

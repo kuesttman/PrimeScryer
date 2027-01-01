@@ -210,8 +210,9 @@ async fn external_work_throttles_changes_and_flushes_the_last_snapshot() {
         assert_eq!(
             app.report_external_work(&actor, id, report(i))
                 .await
-                .unwrap(),
-            None
+                .unwrap()
+                .command,
+            Directive::Continue
         );
     }
     let live = app.active_job_runs(&actor).await.unwrap().pop().unwrap();
@@ -299,14 +300,18 @@ async fn external_work_repeats_desired_state_even_after_restart() {
         app.report_external_work(&actor, &id, report(1)),
         app.report_external_work(&actor, &id, report(1))
     );
-    assert_eq!([a.unwrap(), b.unwrap()], [Some(Command::Pause); 2]);
+    assert_eq!(
+        [a.unwrap().command, b.unwrap().command],
+        [Directive::Pause; 2]
+    );
     assert_eq!(writes(), paused);
     let app = instance(&store);
     assert_eq!(
         app.report_external_work(&actor, &id, report(1))
             .await
-            .unwrap(),
-        Some(Command::Pause)
+            .unwrap()
+            .command,
+        Directive::Pause
     );
     assert_eq!(writes(), paused);
     assert_eq!(
@@ -320,8 +325,9 @@ async fn external_work_repeats_desired_state_even_after_restart() {
     assert_eq!(
         app.report_external_work(&actor, &id, report(2))
             .await
-            .unwrap(),
-        None
+            .unwrap()
+            .command,
+        Directive::Continue
     );
     app.cancel_job_run(&actor, &id).await.unwrap();
     assert!(app.pause_job_run(&actor, &id).await.is_err());
@@ -329,15 +335,17 @@ async fn external_work_repeats_desired_state_even_after_restart() {
     assert_eq!(
         app.report_external_work(&actor, &id, report(3))
             .await
-            .unwrap(),
-        Some(Command::Stop)
+            .unwrap()
+            .command,
+        Directive::Stop
     );
     let app = instance(&store);
     assert_eq!(
         app.report_external_work(&actor, &id, report(3))
             .await
-            .unwrap(),
-        Some(Command::Stop)
+            .unwrap()
+            .command,
+        Directive::Stop
     );
     assert_eq!(writes(), stopping);
     assert_eq!(
@@ -414,8 +422,9 @@ async fn external_work_rejects_before_delivery_and_can_retry_a_failed_finish() {
     assert_eq!(
         app.report_external_work(&actor, &id, snapshot.clone())
             .await
-            .unwrap(),
-        Some(Command::Pause)
+            .unwrap()
+            .command,
+        Directive::Pause
     );
     store.reject_terminal_updates.store(true, Ordering::SeqCst);
     assert!(
@@ -586,4 +595,364 @@ async fn external_work_refuses_invalid_records_and_inactive_store_controls_by_co
             .reason(),
         Some(refusal::NOT_ACTIVE)
     );
+}
+
+fn limits() -> OperationsLimits {
+    OperationsLimits {
+        drive_quota_gb: Some(1),
+        quota_action: QuotaAction::Pause,
+        bandwidth: vec![Bandwidth {
+            server_id: "worker".into(),
+            mbps: 400,
+        }],
+        pauses: vec![],
+    }
+}
+
+fn server() -> ServerHealth {
+    ServerHealth {
+        id: "worker".into(),
+        name: "Test".into(),
+        disk_free_bytes: 5,
+        disk_total_bytes: 10,
+        cpu_percent: 25.,
+        memory_percent: 40.,
+        bandwidth_mbps: 10.,
+    }
+}
+
+#[tokio::test]
+async fn external_work_server_signal_idle_checkpoints_and_permissions() {
+    within_deadline("server reports", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let actor = test_admin_user();
+        let user = library_permission_user_with_grants("reader", &[]);
+        for error in [
+            app.report_external_server(&user, server())
+                .await
+                .unwrap_err(),
+            app.external_servers(&user, true).await.unwrap_err(),
+            app.set_operations_limits(&user, limits())
+                .await
+                .unwrap_err(),
+            app.operations_limits(&user).await.unwrap_err(),
+            app.external_drive_usage(&user, true).await.unwrap_err(),
+        ] {
+            assert!(matches!(
+                error,
+                AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
+            ));
+        }
+        assert_eq!(store.operations_writes.load(Ordering::SeqCst), 0);
+        let id = app.start_external_work(&actor, start()).await.unwrap().id;
+        let mut sample = server();
+        app.report_external_server(&actor, sample.clone())
+            .await
+            .unwrap();
+        sample.cpu_percent = 72.;
+        for seconds in [1, 14, 15, 30, 60] {
+            app.runtime
+                .environment
+                .set_fixed_now_for_tests(Some(at(seconds)));
+            app.report_external_server(&actor, sample.clone())
+                .await
+                .unwrap();
+            let servers = app.external_servers(&actor, true).await.unwrap();
+            assert_eq!(servers[0].snapshot.health, sample);
+            assert_eq!(servers[0].active_runs[0].id, id);
+            assert_eq!(
+                store.operations_writes.load(Ordering::SeqCst),
+                if seconds < 15 { 1 } else { 2 }
+            );
+        }
+        for seconds in [359, 360] {
+            app.runtime
+                .environment
+                .set_fixed_now_for_tests(Some(at(seconds)));
+            assert_eq!(
+                app.external_servers(&actor, false).await.unwrap()[0].no_signal,
+                seconds == 360
+            );
+        }
+        assert_eq!(store.operations_writes.load(Ordering::SeqCst), 2);
+        assert_eq!(
+            instance(&store)
+                .external_servers(&actor, false)
+                .await
+                .unwrap()[0]
+                .snapshot
+                .health,
+            sample
+        );
+        sample.disk_free_bytes = 11;
+        assert_eq!(
+            app.report_external_server(&actor, sample)
+                .await
+                .unwrap_err()
+                .reason(),
+            Some(refusal::INVALID_SERVER)
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_daily_quota_is_shared_monotone_and_respects_manual_pause() {
+    within_deadline("drive accounting", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let actor = test_admin_user();
+        app.set_operations_limits(&actor, limits()).await.unwrap();
+        let id = app.start_external_work(&actor, start()).await.unwrap().id;
+        let other = app
+            .start_external_work(
+                &actor,
+                Start {
+                    kind: "UPLOAD".into(),
+                    key: None,
+                    server: None,
+                    ..start()
+                },
+            )
+            .await
+            .unwrap()
+            .id;
+        let upload = |bytes| Report {
+            drive_bytes: Some(bytes),
+            ..report(0)
+        };
+        let a = app
+            .report_external_work(&actor, &id, upload(600_000_000))
+            .await
+            .unwrap();
+        assert_eq!(a.bandwidth_mbps, Some(400));
+        assert_eq!(a.command, Directive::Continue);
+        let b = app
+            .report_external_work(&actor, &other, upload(400_000_000))
+            .await
+            .unwrap();
+        assert_eq!(b.bandwidth_mbps, None);
+        assert_eq!(b.command, Directive::Pause);
+        assert_eq!(b.reason, Some(PauseReason::DriveQuota));
+        let fresh = app
+            .start_external_work(
+                &actor,
+                Start {
+                    key: None,
+                    ..start()
+                },
+            )
+            .await
+            .unwrap()
+            .id;
+        assert_eq!(
+            app.report_external_work(&actor, &fresh, report(0))
+                .await
+                .unwrap()
+                .command,
+            Directive::Continue
+        );
+        assert_eq!(
+            app.report_external_work(&actor, &fresh, upload(0))
+                .await
+                .unwrap()
+                .reason,
+            Some(PauseReason::DriveQuota)
+        );
+        assert_eq!(
+            app.external_drive_usage(&actor, false).await.unwrap().total,
+            1_000_000_000
+        );
+        assert_eq!(
+            app.report_external_work(&actor, &id, upload(1))
+                .await
+                .unwrap_err()
+                .reason(),
+            Some(refusal::INVALID_DRIVE_BYTES)
+        );
+        assert_eq!(
+            app.report_external_work(&actor, &id, report(0))
+                .await
+                .unwrap()
+                .command,
+            Directive::Pause
+        );
+        app.set_operations_limits(
+            &actor,
+            OperationsLimits {
+                quota_action: QuotaAction::Warn,
+                ..limits()
+            },
+        )
+        .await
+        .unwrap();
+        let warning = app
+            .report_external_work(&actor, &id, upload(600_000_000))
+            .await
+            .unwrap();
+        assert_eq!(warning.command, Directive::Continue);
+        assert!(warning.quota_reached);
+        app.set_operations_limits(&actor, limits()).await.unwrap();
+        app.control_external_work(&actor, &id, Command::Pause)
+            .await
+            .unwrap();
+        assert_eq!(
+            app.report_external_work(&actor, &id, report(0))
+                .await
+                .unwrap()
+                .reason,
+            Some(PauseReason::Operator)
+        );
+        app.finish_external_work(&actor, &other, Outcome::Completed)
+            .await
+            .unwrap();
+        let app = instance(&store);
+        assert_eq!(app.operations_limits(&actor).await.unwrap(), limits());
+        let usage = app.external_drive_usage(&actor, true).await.unwrap();
+        assert_eq!(usage.by_kind["COPY_2"], 600_000_000);
+        assert_eq!(usage.by_kind["UPLOAD"], 400_000_000);
+        let writes = store.operations_writes.load(Ordering::SeqCst);
+        for seconds in [30, 60] {
+            app.runtime
+                .environment
+                .set_fixed_now_for_tests(Some(at(seconds)));
+            assert_eq!(
+                app.report_external_work(&actor, &id, upload(600_000_000))
+                    .await
+                    .unwrap()
+                    .reason,
+                Some(PauseReason::Operator)
+            );
+        }
+        assert_eq!(store.operations_writes.load(Ordering::SeqCst), writes);
+        app.runtime
+            .environment
+            .set_fixed_now_for_tests(Some(at(86400)));
+        let next = app
+            .report_external_work(&actor, &id, upload(600_000_010))
+            .await
+            .unwrap();
+        assert_eq!(next.reason, Some(PauseReason::Operator));
+        assert!(!next.quota_reached);
+        assert_eq!(
+            app.report_external_work(&actor, &fresh, upload(0))
+                .await
+                .unwrap()
+                .command,
+            Directive::Continue
+        );
+        assert_eq!(
+            app.external_drive_usage(&actor, true)
+                .await
+                .unwrap()
+                .by_kind["COPY_2"],
+            10
+        );
+        app.control_external_work(&actor, &id, Command::Resume)
+            .await
+            .unwrap();
+        assert_eq!(
+            app.report_external_work(&actor, &id, report(0))
+                .await
+                .unwrap()
+                .command,
+            Directive::Continue
+        );
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_schedule_releases_only_automatic_pauses() {
+    use chrono::{Local, TimeZone};
+    use scryer_domain::ScheduleWeekday;
+    within_deadline("scheduled commands", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let actor = test_admin_user();
+        let set_time = |hour| {
+            let time = Local
+                .with_ymd_and_hms(2026, 1, 3, hour, 0, 0)
+                .earliest()
+                .unwrap();
+            app.runtime
+                .environment
+                .set_fixed_now_for_tests(Some(time.with_timezone(&Utc)));
+        };
+        set_time(18);
+        let id = app.start_external_work(&actor, start()).await.unwrap().id;
+        app.set_operations_limits(
+            &actor,
+            OperationsLimits {
+                pauses: vec![PauseWindow {
+                    name: "Test".into(),
+                    days: vec![ScheduleWeekday::Saturday],
+                    from: "19:00".into(),
+                    until: "21:00".into(),
+                    kind: Some(start().kind),
+                    enabled: true,
+                }],
+                ..limits()
+            },
+        )
+        .await
+        .unwrap();
+        set_time(19);
+        let automatic = app
+            .report_external_work(&actor, &id, report(0))
+            .await
+            .unwrap();
+        assert_eq!(automatic.command, Directive::Pause);
+        assert_eq!(automatic.reason, Some(PauseReason::Schedule));
+        assert_eq!(store.recorded_runs().await[0].status, JobRunStatus::Running);
+        set_time(21);
+        assert_eq!(
+            app.report_external_work(&actor, &id, report(0))
+                .await
+                .unwrap()
+                .command,
+            Directive::Continue
+        );
+        assert_eq!(store.update_job_run_calls.load(Ordering::SeqCst), 0);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_server_capacity_allows_refresh_but_rejects_new_ids() {
+    within_deadline("server capacity", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let actor = test_admin_user();
+        for i in 0..MAX_SERVERS {
+            app.report_external_server(
+                &actor,
+                ServerHealth {
+                    id: format!("test-{i}"),
+                    ..server()
+                },
+            )
+            .await
+            .unwrap();
+        }
+        assert_eq!(
+            app.report_external_server(&actor, server())
+                .await
+                .unwrap_err()
+                .reason(),
+            Some(refusal::SERVER_CAPACITY)
+        );
+        app.report_external_server(
+            &actor,
+            ServerHealth {
+                id: "test-0".into(),
+                ..server()
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(store.operations_writes.load(Ordering::SeqCst), MAX_SERVERS);
+    })
+    .await;
 }
