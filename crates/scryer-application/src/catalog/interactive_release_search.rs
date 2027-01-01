@@ -2063,6 +2063,7 @@ impl AppUseCase {
         let grab_indexer = self
             .grab_indexer_name(result.indexer_id.as_deref(), Some(result.source.as_str()))
             .await;
+        let minimums = crate::ReleaseSeedMinimums::from_release_extra(&result.extra);
         let mut request = DownloadClientAddRequest {
             http: None,
             title: stand_in_title.clone(),
@@ -2085,13 +2086,10 @@ impl AppUseCase {
             seed_goal_ratio: None,
             seed_goal_seconds: None,
             seed_never_remove: false,
-            // No title means no quality profile to read tracker-minimum
-            // honouring off, so the release's own minimums are not clamped
-            // in — the same position the manual queue path takes.
-            tracker_min_seed_ratio: None,
-            tracker_min_seed_time_minutes: None,
-            season_pack_seed_ratio: None,
-            season_pack_seed_time_minutes: None,
+            tracker_min_seed_ratio: minimums.min_seed_ratio,
+            tracker_min_seed_time_minutes: minimums.min_seed_time_minutes,
+            season_pack_seed_ratio: minimums.season_pack_seed_ratio,
+            season_pack_seed_time_minutes: minimums.season_pack_seed_time_minutes,
             is_recent: None,
             season_pack: None,
             pinned_download_client_id: Some(client.id.clone()),

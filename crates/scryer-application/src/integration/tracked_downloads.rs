@@ -38,7 +38,6 @@ pub enum TrackedStatusMessageKind {
     PathUnavailable,
     PathUnsupported,
     SceneSubtitlePending,
-    SeedingHold,
     ManualReview,
     /// Blocked because no installed plugin extracts the download's archives;
     /// reopened when an archive extractor is installed.
@@ -162,9 +161,8 @@ pub struct TrackedDownload {
     /// A manual blocklist request could not be confirmed; only an explicit
     /// operator action may retry it. Restored from the durable blocked reason.
     pub blocklist_confirmation_failed: bool,
-    /// Runtime-only marker that this failed row must use the import-style
-    /// seeding-aware cleanup path. Burned import rejections and warnings that
-    /// outlived a completed payload both set it.
+    /// A refused import or timed-out warning on a completed payload.
+    /// Automatic torrent cleanup must preserve these downloads.
     pub burned_by_import_gate: bool,
     /// When this download first went missing from a pruning snapshot.
     ///
@@ -279,8 +277,21 @@ pub struct TrackedDownloadQueueMetadata {
 
 impl From<&TrackedDownload> for TrackedDownloadQueueMetadata {
     fn from(value: &TrackedDownload) -> Self {
+        let mut client_item = value.client_item.clone();
+        if value.state == TrackedDownloadState::Failed
+            && value.burned_by_import_gate
+            && value.retained_in_client_after_cleanup
+            && !value.manual_failure_cleanup
+            && !value
+                .status_messages
+                .iter()
+                .any(|m| m.kind == TrackedStatusMessageKind::WarningTimeout)
+        {
+            client_item.attention_reason_code =
+                Some(IMPORT_GATE_REJECTED_TRACKED_STATE_REASON.into());
+        }
         Self {
-            client_item: value.client_item.clone(),
+            client_item,
             client_id: value.client_id.clone(),
             client_type: value.client_type.clone(),
             title_id: value.title_id.clone(),
@@ -1349,8 +1360,8 @@ impl TrackedDownloadService {
                     format!("{WARNING_TIMEOUT_STATUS_MESSAGE_PREFIX} {attention_reason}"),
                 ));
         }
-        // A completed torrent may still owe seeding. Reuse the burned-import
-        // cleanup rail so only this path reaches its terminal removal gate.
+        // A completed torrent may still owe seeding. Preserve its payload
+        // as for a refused import.
         tracked.burned_by_import_gate = payload_completed;
         true
     }

@@ -7659,13 +7659,14 @@ struct ListingTokenFixture {
     operator: User,
     title: scryer_domain::Title,
     submissions: Arc<TrackingDownloadSubmissionRepo>,
+    client: Arc<StubDownloadClient>,
 }
 
 async fn listing_token_fixture() -> ListingTokenFixture {
     let download_client = Arc::new(StubDownloadClient::default());
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let (app, admin) = bootstrap_with_cleanup_tracking(
-        download_client,
+        download_client.clone(),
         submissions.clone(),
         Arc::new(TrackingPendingReleaseRepo::default()),
     );
@@ -7713,6 +7714,7 @@ async fn listing_token_fixture() -> ListingTokenFixture {
         operator,
         title,
         submissions,
+        client: download_client,
     }
 }
 
@@ -7743,6 +7745,15 @@ async fn offer_listing_with_token(
             .with_listing_facts()
             .release(),
     ];
+    results[0].extra.extend([
+        ("minimum_seed_ratio".into(), serde_json::json!("1.5")),
+        ("minimum_seed_time_minutes".into(), serde_json::json!(90)),
+        ("season_pack_seed_ratio".into(), serde_json::json!(2)),
+        (
+            "season_pack_seed_time_minutes".into(),
+            serde_json::json!(180),
+        ),
+    ]);
     fixture
         .app
         .attach_candidate_tokens(
@@ -7863,6 +7874,18 @@ async fn a_token_grab_persists_the_offered_listing_anchored_at_the_grab() {
         }
         .expect("token grab");
         assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
+        assert_eq!(
+            fixture
+                .client
+                .submitted_seed_minimums
+                .lock()
+                .await
+                .as_slice(),
+            &[crate::ReleaseSeedMinimums::from_release_extra(
+                &offered.extra
+            )],
+            "a manual grab must forward the offered tracker floors (replacement: {replacement})"
+        );
 
         let expected =
             crate::quality::release_listing::ReleaseListingSnapshot::capture_from_search_result(
@@ -7903,6 +7926,17 @@ async fn a_token_grab_whose_listing_ticket_is_gone_persists_no_listing() {
         .await
         .expect("a lost ticket never fails the grab");
     assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
+    assert_eq!(
+        fixture
+            .client
+            .submitted_seed_minimums
+            .lock()
+            .await
+            .as_slice(),
+        &[crate::ReleaseSeedMinimums::from_release_extra(
+            &offered.extra
+        )]
+    );
     assert_eq!(persisted_listing(&fixture).await, None);
 }
 

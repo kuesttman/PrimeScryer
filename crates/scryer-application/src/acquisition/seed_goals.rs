@@ -5,8 +5,8 @@
 // construction site has to duplicate them. Precedence mirrors the design doc
 // (§4.2): the indexer that supplied the release wins, then the download-client
 // routing entry the grab was routed through, then the global default. Nothing
-// resolved means no goals at all — seeding profiles are opt-in, so an install
-// with no profiles behaves exactly as it does today.
+// resolved leaves the normal client and private-tracker rails in charge,
+// subject to any minimums carried by the release.
 
 use std::sync::Arc;
 
@@ -31,6 +31,8 @@ pub enum SeedGoalResolutionSource {
     /// No profile applied; the client's own global limits stay in charge.
     #[default]
     None,
+    /// No profile. Tracker floors restrict the normal client verdict.
+    Tracker,
     /// The indexer that supplied the release carries a profile.
     Indexer,
     /// Seed criteria imported from Prowlarr for a managed child indexer. Used
@@ -47,6 +49,7 @@ impl SeedGoalResolutionSource {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
+            Self::Tracker => "tracker",
             Self::Indexer => "indexer",
             Self::ProwlarrManaged => "prowlarr_managed",
             Self::RoutingEntry => "routing_entry",
@@ -57,6 +60,7 @@ impl SeedGoalResolutionSource {
     pub fn parse(value: &str) -> Option<Self> {
         match value.trim() {
             "none" => Some(Self::None),
+            "tracker" => Some(Self::Tracker),
             "indexer" => Some(Self::Indexer),
             "prowlarr_managed" => Some(Self::ProwlarrManaged),
             "routing_entry" => Some(Self::RoutingEntry),
@@ -88,6 +92,19 @@ pub struct SeedGoalRequest {
 }
 
 impl SeedGoalRequest {
+    fn floors(&self) -> scryer_domain::SeedRequirements {
+        scryer_domain::SeedRequirements {
+            require_both: false,
+            min_ratio: self
+                .effective_min_ratio()
+                .filter(|n| n.is_finite() && *n > 0.0),
+            min_seconds: self
+                .effective_min_seed_time_minutes()
+                .filter(|n| *n > 0)
+                .map(|n| n.saturating_mul(60)),
+        }
+    }
+
     /// Tracker minimum for the ratio axis, preferring the season-pack minimum
     /// on season-pack releases and falling back to the per-release minimum.
     fn effective_min_ratio(&self) -> Option<f64> {
@@ -109,14 +126,13 @@ impl SeedGoalRequest {
     }
 }
 
-/// The resolved policy for one grab. `seeding_profile_id` is `None` exactly
-/// when `resolution_source` is `None`, and in that case every goal is `None`
-/// too.
+/// A grab may have tracker floors or managed goals without a local profile.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ResolvedSeedGoals {
     pub seeding_profile_id: Option<String>,
     pub seed_goal_ratio: Option<f64>,
     pub seed_goal_seconds: Option<i64>,
+    pub seed_requirements: scryer_domain::SeedRequirements,
     pub never_remove: bool,
     pub goal_met_action: Option<SeedGoalMetAction>,
     /// Whether Scryer keeps managing the torrent after import. Frozen with the
@@ -126,6 +142,35 @@ pub struct ResolvedSeedGoals {
 }
 
 impl ResolvedSeedGoals {
+    pub fn tracker_only(request: &SeedGoalRequest) -> Self {
+        let seed_requirements = request.floors();
+        if !seed_requirements.has_floor() {
+            return Self::default();
+        }
+        // Floors alone cannot release a private torrent or replace the
+        // client's verdict. They can only restrict an existing permission.
+        Self {
+            resolution_source: SeedGoalResolutionSource::Tracker,
+            goal_met_action: Some(SeedGoalMetAction::default()),
+            seed_requirements,
+            ..Default::default()
+        }
+    }
+
+    pub fn freeze(&self, info_hash: Option<String>) -> crate::PersistedSeedGoals {
+        crate::PersistedSeedGoals {
+            seeding_profile_id: self.seeding_profile_id.clone(),
+            seed_goal_ratio: self.seed_goal_ratio,
+            seed_goal_seconds: self.seed_goal_seconds,
+            seed_requirements: self.seed_requirements,
+            never_remove: self.never_remove,
+            goal_met_action: self.goal_met_action,
+            post_import_tracking: self.post_import_tracking,
+            resolution_source: self.resolution_source,
+            info_hash,
+        }
+    }
+
     /// Whether anything was resolved at all. A profile with no goals on either
     /// axis still counts — `never_remove` and `goal_met_action` are policy even
     /// without a numeric goal.
@@ -166,7 +211,7 @@ impl SeedGoalResolver {
     /// Resolve the applicable profile and compute its goals for one grab.
     pub async fn resolve(&self, request: &SeedGoalRequest) -> AppResult<ResolvedSeedGoals> {
         let Some((profile, source)) = self.resolve_profile(request).await? else {
-            return Ok(ResolvedSeedGoals::default());
+            return Ok(ResolvedSeedGoals::tracker_only(request));
         };
         Ok(apply_profile(&profile, request, source))
     }
@@ -436,6 +481,7 @@ pub fn prowlarr_managed_goal_profile(indexer: &IndexerConfig) -> Option<SeedingP
         // The operator's Prowlarr goals are still a floor, not a ceiling: a
         // tracker that declares a higher minimum wins, same as for a profile.
         honor_tracker_minimums: true,
+        require_both_goals: false,
         goal_met_action: SeedGoalMetAction::default(),
         never_remove: false,
         // Deliberately blank: this profile speaks for the goals walk only, and
@@ -474,7 +520,19 @@ fn apply_profile(
     let mut ratio = profile.effective_ratio(request.season_pack);
     let mut seed_time_minutes = profile.effective_seed_time_minutes(request.season_pack);
 
-    if profile.honor_tracker_minimums {
+    let mut seed_requirements = request.floors();
+    // A tracker-supplied second axis cannot substitute for the profile's
+    // only configured goal. The legacy flag controls target clamping only.
+    seed_requirements.require_both = profile.require_both_goals
+        || (ratio.is_some()
+            && seed_time_minutes.is_none()
+            && seed_requirements.min_seconds.is_some())
+        || (seed_time_minutes.is_some()
+            && ratio.is_none()
+            && seed_requirements.min_ratio.is_some());
+    // Floors restrict a release. They cannot grant permission to remove
+    // a private torrent when the profile itself has no numeric goal.
+    if profile.honor_tracker_minimums && (ratio.is_some() || seed_time_minutes.is_some()) {
         // Clamp UP only: a tracker minimum can raise a goal but never lower it,
         // and a minimum on an axis the profile leaves unset becomes the goal on
         // that axis (otherwise the tracker's H&R rule would go unenforced).
@@ -507,6 +565,7 @@ fn apply_profile(
         seed_goal_seconds: seed_time_minutes
             .filter(|minutes| *minutes > 0)
             .and_then(|minutes| minutes.checked_mul(60)),
+        seed_requirements,
         never_remove: profile.never_remove,
         goal_met_action: Some(profile.goal_met_action),
         post_import_tracking: profile.post_import_tracking,
@@ -673,7 +732,7 @@ pub fn release_extra_i64(
 
 /// Tracker minimums lifted off a release `extra` map, in the order the indexer
 /// adapter writes them (`indexer_adapter.rs`).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReleaseSeedMinimums {
     pub min_seed_ratio: Option<f64>,
     pub min_seed_time_minutes: Option<i64>,
@@ -846,6 +905,7 @@ mod tests {
             season_pack_ratio: None,
             season_pack_seed_time_minutes: None,
             honor_tracker_minimums: true,
+            require_both_goals: false,
             goal_met_action: SeedGoalMetAction::RemoveEntry,
             never_remove: false,
             minimum_seeders: None,
@@ -1200,16 +1260,7 @@ mod tests {
                 seed_ratio: Some(3.0),
                 ..TorrentSeedingObservation::default()
             }),
-            goals: Some(crate::PersistedSeedGoals {
-                seeding_profile_id: resolved.seeding_profile_id.clone(),
-                seed_goal_ratio: resolved.seed_goal_ratio,
-                seed_goal_seconds: resolved.seed_goal_seconds,
-                never_remove: resolved.never_remove,
-                goal_met_action: resolved.goal_met_action,
-                post_import_tracking: resolved.post_import_tracking,
-                resolution_source: resolved.resolution_source,
-                info_hash: None,
-            }),
+            goals: Some(resolved.freeze(None)),
             ..SeedingGateInput::default()
         });
 
@@ -1662,6 +1713,90 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn tracker_only_restricts_the_client_and_never_relaxes_the_private_rail() {
+        use crate::import::seeding_gate::{
+            SeedingGateInput, SeedingGateOutcome, TorrentSeedingObservation, evaluate_seeding_gate,
+        };
+        let resolved = resolver(vec![], vec![], None)
+            .resolve(&SeedGoalRequest {
+                season_pack: true,
+                tracker_min_seed_time_minutes: Some(1),
+                season_pack_min_seed_time_minutes: Some(60),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        assert!(resolved.is_resolved());
+        for (private, seconds, can_remove, held) in [
+            (false, 3599, true, true),
+            (false, 3600, true, false),
+            (true, 3600, true, true),
+            (false, 3600, false, true),
+        ] {
+            let decision = evaluate_seeding_gate(&SeedingGateInput {
+                goals: Some(resolved.freeze(None)),
+                observation: Some(TorrentSeedingObservation {
+                    seed_time_seconds: Some(seconds),
+                    is_private: Some(private),
+                    can_remove: Some(can_remove),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            });
+            assert_eq!(decision.outcome == SeedingGateOutcome::Hold, held);
+        }
+    }
+
+    #[test]
+    fn tracker_time_floor_does_not_turn_an_empty_profile_into_removal_permission() {
+        let resolved = apply_profile(
+            &profile("empty", None, None),
+            &SeedGoalRequest {
+                tracker_min_seed_time_minutes: Some(60),
+                ..Default::default()
+            },
+            SeedGoalResolutionSource::Indexer,
+        );
+        assert!(!resolved.has_goals());
+        assert_eq!(resolved.seed_requirements.min_seconds, Some(3600));
+    }
+
+    #[test]
+    fn tracker_time_floor_survives_a_met_ratio_but_legacy_profiles_still_accept_either() {
+        use crate::import::seeding_gate::{
+            SeedingGateInput, SeedingGateOutcome, TorrentSeedingObservation, evaluate_seeding_gate,
+        };
+
+        for (minimum, held) in [(None, false), (Some(60), true)] {
+            let resolved = apply_profile(
+                &profile("private", Some(2.0), Some(120)),
+                &SeedGoalRequest {
+                    tracker_min_seed_time_minutes: minimum,
+                    ..Default::default()
+                },
+                SeedGoalResolutionSource::Indexer,
+            );
+            let decision = evaluate_seeding_gate(&SeedingGateInput {
+                client_type: "qbittorrent".into(),
+                observation: Some(TorrentSeedingObservation {
+                    is_private: Some(true),
+                    seed_ratio: Some(2.0),
+                    seed_time_seconds: Some(3599),
+                    can_remove: Some(true),
+                    ..Default::default()
+                }),
+                goals: Some(resolved.freeze(None)),
+                ..Default::default()
+            });
+            assert_eq!(
+                decision.outcome == SeedingGateOutcome::Hold,
+                held,
+                "{minimum:?}"
+            );
+        }
+    }
+
+    #[tokio::test]
     async fn tracker_minimums_clamp_goals_up_but_never_down() {
         let resolver = resolver(
             vec![profile("p", Some(1.0), Some(60))],
@@ -1704,7 +1839,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn tracker_minimums_are_ignored_when_the_profile_opts_out() {
+    async fn opting_out_of_clamping_does_not_waive_tracker_floors() {
         let mut opted_out = profile("p", Some(1.0), None);
         opted_out.honor_tracker_minimums = false;
         let resolver = resolver(vec![opted_out], vec![indexer("idx-1", Some("p"))], None);
@@ -1720,6 +1855,8 @@ mod tests {
 
         assert_eq!(resolved.seed_goal_ratio, Some(1.0));
         assert_eq!(resolved.seed_goal_seconds, None);
+        assert_eq!(resolved.seed_requirements.min_ratio, Some(2.5));
+        assert_eq!(resolved.seed_requirements.min_seconds, Some(4320 * 60));
     }
 
     #[tokio::test]
@@ -1909,6 +2046,7 @@ mod tests {
     fn resolution_sources_round_trip_through_their_persisted_labels() {
         for source in [
             SeedGoalResolutionSource::None,
+            SeedGoalResolutionSource::Tracker,
             SeedGoalResolutionSource::Indexer,
             SeedGoalResolutionSource::RoutingEntry,
             SeedGoalResolutionSource::GlobalDefault,

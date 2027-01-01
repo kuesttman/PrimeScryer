@@ -45,6 +45,7 @@ fn seed_goals() -> PersistedSeedGoals {
         seeding_profile_id: Some("profile-one".to_string()),
         seed_goal_ratio: Some(2.0),
         seed_goal_seconds: Some(7_200),
+        seed_requirements: Default::default(),
         never_remove: true,
         goal_met_action: Some(scryer_domain::SeedGoalMetAction::StopSeeding),
         post_import_tracking: scryer_domain::PostImportTracking::Park,

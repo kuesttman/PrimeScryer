@@ -5195,7 +5195,7 @@ pub(crate) struct JwtLibraryPermissionClaim {
     pub permissions: Vec<String>,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub(crate) struct ReleaseCandidateTokenClaims {
     pub sub: String,
     pub exp: i64,
@@ -5225,6 +5225,10 @@ pub(crate) struct ReleaseCandidateTokenClaims {
     /// that token's short TTL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seeders: Option<i64>,
+    /// The optional listing ticket may be evicted before the grab. Keep
+    /// tracker requirements with the signed offer even when that happens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed_minimums: Option<crate::ReleaseSeedMinimums>,
     /// The quality profile key the candidate was searched for. Empty for the
     /// title's main profile and on tokens minted before added profiles existed.
     #[serde(default, skip_serializing_if = "String::is_empty")]

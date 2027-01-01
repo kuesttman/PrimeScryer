@@ -3132,6 +3132,22 @@ impl SeedGoalMetAction {
     }
 }
 
+/// Conditions on a seed action frozen at grab time. Tracker floors apply
+/// independently of the profile's choice between either and both goals.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeedRequirements {
+    pub require_both: bool,
+    pub min_ratio: Option<f64>,
+    pub min_seconds: Option<i64>,
+}
+
+impl SeedRequirements {
+    pub fn has_floor(self) -> bool {
+        self.min_ratio.is_some() || self.min_seconds.is_some()
+    }
+}
+
 /// Whether Scryer keeps managing a torrent after it has been imported.
 ///
 /// Sonarr's equivalent is the post-import category: recategorizing drops the
@@ -3189,6 +3205,9 @@ pub struct SeedingProfile {
     /// Clamp resolved goals up to tracker-declared minimums when the release
     /// carries them.
     pub honor_tracker_minimums: bool,
+    /// Require every configured axis. Existing profiles accept either one.
+    #[serde(default)]
+    pub require_both_goals: bool,
     pub goal_met_action: SeedGoalMetAction,
     /// Never auto-remove torrents grabbed under this profile.
     pub never_remove: bool,
@@ -3570,6 +3589,8 @@ pub struct DownloadSeedingSnapshot {
     /// Resolved seed-time goal, in seconds.
     #[serde(default)]
     pub seed_goal_seconds: Option<i64>,
+    #[serde(default)]
+    pub seed_requirements: SeedRequirements,
     /// The profile said "seed forever"; this entry is never auto-removed.
     #[serde(default)]
     pub never_remove: bool,
@@ -3588,6 +3609,7 @@ impl DownloadSeedingSnapshot {
             || self.uploaded_bytes.is_some()
             || self.seed_goal_ratio.is_some()
             || self.seed_goal_seconds.is_some()
+            || self.seed_requirements.has_floor()
             || self.never_remove
     }
 

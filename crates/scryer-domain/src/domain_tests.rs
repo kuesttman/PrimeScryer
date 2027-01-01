@@ -822,6 +822,7 @@ fn seeding_profile_normalizes_and_validates_goals() {
         season_pack_ratio: Some(3.0),
         season_pack_seed_time_minutes: Some(120),
         honor_tracker_minimums: true,
+        require_both_goals: false,
         goal_met_action: SeedGoalMetAction::RemoveEntry,
         never_remove: false,
         minimum_seeders: None,

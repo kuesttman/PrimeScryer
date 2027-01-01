@@ -4551,6 +4551,10 @@ input CreateSeedingProfileInput {
 	"""
 	honorTrackerMinimums: Boolean
 	"""
+	Require both configured goals. Tracker minimums always apply.
+	"""
+	requireBothGoals: Boolean
+	"""
 	Action taken once the goal is met; defaults to removing the entry.
 	"""
 	goalMetAction: SeedGoalMetActionValue
@@ -11678,6 +11682,186 @@ type ExternalSubtitlePayload {
 }
 
 """
+Desired state returned to the producer on each report.
+"""
+enum ExternalWorkCommand {
+	"""
+	Keep running or resume if paused.
+	"""
+	NONE
+	"""
+	Pause work and keep reporting.
+	"""
+	PAUSE
+	"""
+	Resume paused work. Reports currently return NONE for this state.
+	"""
+	RESUME
+	"""
+	Stop work and report the final outcome.
+	"""
+	STOP
+}
+
+"""
+Request to change the state of an external run.
+"""
+enum ExternalWorkControl {
+	"""
+	Ask the producer to pause work.
+	"""
+	PAUSE
+	"""
+	Ask the producer to resume work.
+	"""
+	RESUME
+	"""
+	Ask the producer to stop work.
+	"""
+	STOP
+}
+
+"""
+Result of one recent item in a progress report.
+"""
+input ExternalWorkItemInput {
+	"""
+	Item name, up to 256 characters.
+	"""
+	name: String!
+	"""
+	Processing result for this item.
+	"""
+	result: ExternalWorkItemResult!
+	"""
+	Label before processing, up to 256 characters.
+	"""
+	before: String
+	"""
+	Label after processing, up to 256 characters.
+	"""
+	after: String
+	"""
+	Producer's error code for this item, up to 80 characters.
+	"""
+	errorCode: String
+}
+
+"""
+An external program's labels are plain text.
+"""
+type ExternalWorkItemPayload {
+	"""
+	Item name, up to 256 characters.
+	"""
+	name: String!
+	"""
+	Processing result for this item.
+	"""
+	result: ExternalWorkItemResult!
+	"""
+	Label before processing, up to 256 characters.
+	"""
+	before: String
+	"""
+	Label after processing, up to 256 characters.
+	"""
+	after: String
+	"""
+	Producer's error code for this item, up to 80 characters.
+	"""
+	errorCode: String
+}
+
+"""
+Result of one item in an external run.
+"""
+enum ExternalWorkItemResult {
+	"""
+	The item was processed successfully.
+	"""
+	OK
+	"""
+	The item could not be processed successfully.
+	"""
+	FAILED
+	"""
+	The producer skipped the item.
+	"""
+	SKIPPED
+}
+
+"""
+Final outcome reported by the producer.
+"""
+enum ExternalWorkOutcome {
+	"""
+	The run completed successfully.
+	"""
+	COMPLETED
+	"""
+	The run completed with warnings.
+	"""
+	WARNING
+	"""
+	The run failed.
+	"""
+	FAILED
+	"""
+	The run was cancelled.
+	"""
+	CANCELLED
+}
+
+"""
+External details alongside the run's display name, worker and typed progress.
+"""
+type ExternalWorkPayload {
+	"""
+	Work kind identifier supplied by the producer.
+	"""
+	kind: String!
+	"""
+	Number of failures reported so far.
+	"""
+	failed: Long!
+	"""
+	Status message from the latest report.
+	"""
+	message: String
+	"""
+	Up to 20 recent item results from the latest report.
+	"""
+	items: [ExternalWorkItemPayload!]!
+	"""
+	Minutes without a report before the run loses signal.
+	"""
+	timeoutMinutes: Int!
+	"""
+	Time of the latest report in UTC, or registration time before the first report.
+	"""
+	lastReportAt: DateTime!
+	"""
+	True only while active and past the reporting deadline.
+	"""
+	noSignal: Boolean!
+}
+
+"""
+Unit used to measure progress for an external run.
+"""
+enum ExternalWorkUnit {
+	"""
+	Count individual items.
+	"""
+	ITEMS
+	"""
+	Count bytes.
+	"""
+	BYTES
+}
+
+"""
 Scoring-persona selection for a content scope.
 """
 input FacetScoringPersonaSelectionInput {
@@ -16219,6 +16403,10 @@ enum JobKeyValue {
 	`customJobId`.
 	"""
 	CUSTOM_JOB
+	"""
+	Work reported by an external program.
+	"""
+	EXTERNAL_WORK
 }
 
 """
@@ -16308,6 +16496,10 @@ input JobRunHistoryFilterInput {
 Current status and progress of one job run.
 """
 type JobRunPayload {
+	"""
+	Details supplied by the external program, if any.
+	"""
+	externalWork: ExternalWorkPayload
 	"""
 	ID of the job run.
 	"""
@@ -28071,6 +28263,58 @@ type MutationRoot {
 		"""
 		input: DeleteDownloadInput!
 	): DownloadQueueActionPayload!
+	"""
+	Register external work or recover its run by replay key. Requires system settings management.
+	If the run for `key` has ended, this returns that finished run. Use a new `key` to run it again.
+	"""
+	startExternalWork(
+		"""
+		Registration details for the external run.
+		"""
+		input: StartExternalWorkInput!
+	): JobRunPayload!
+	"""
+	Report a snapshot. Every response repeats the desired state. Apply it idempotently:
+	PAUSE means stay paused, STOP means stop, and NONE means run or resume.
+	Keep reporting while paused. Requires system settings management.
+	"""
+	reportExternalWork(
+		"""
+		Id of the external run to update.
+		"""
+		id: ID!,
+		"""
+		Current progress and recent item results.
+		"""
+		input: ReportExternalWorkInput!
+	): ExternalWorkCommand!
+	"""
+	End external work with the producer's outcome, even after a STOP request.
+	Requires system settings management.
+	"""
+	finishExternalWork(
+		"""
+		Id of the external run to finish.
+		"""
+		id: ID!,
+		"""
+		Final outcome reported by the producer.
+		"""
+		outcome: ExternalWorkOutcome!
+	): JobRunPayload!
+	"""
+	Set the desired state returned on every report. Requires system settings management.
+	"""
+	controlExternalWork(
+		"""
+		Id of the external run to control.
+		"""
+		id: ID!,
+		"""
+		State change to request from the producer.
+		"""
+		command: ExternalWorkControl!
+	): JobRunPayload!
 	"""
 	Start the configured background job, or a scheduled script when the key is
 	`CUSTOM_JOB`, and return its accepted run snapshot.
@@ -40830,6 +41074,40 @@ type ReorderDownloadClientConfigsPayload {
 }
 
 """
+Current progress snapshot for an external run.
+"""
+input ReportExternalWorkInput {
+	"""
+	Units processed so far.
+	"""
+	done: Long!
+	"""
+	Omission keeps the previous total.
+	"""
+	total: Long
+	"""
+	Number of failures so far.
+	"""
+	failed: Long!
+	"""
+	Units per second.
+	"""
+	rate: Float
+	"""
+	Estimated completion time in UTC.
+	"""
+	estimatedFinishAt: DateTime
+	"""
+	Current status message, up to 256 characters.
+	"""
+	message: String
+	"""
+	Snapshot of at most 20 recent items. Omission clears the list.
+	"""
+	items: [ExternalWorkItemInput!]
+}
+
+"""
 A head a request rule's source can define. Votes decide the outcome; the
 other heads shape what an approval does or say something to the people who
 are notified about the request.
@@ -43603,6 +43881,10 @@ type SeedingProfilePayload {
 	"""
 	honorTrackerMinimums: Boolean!
 	"""
+	Require both configured goals. Tracker minimums always apply.
+	"""
+	requireBothGoals: Boolean!
+	"""
 	Action taken once the seeding goal is met.
 	"""
 	goalMetAction: SeedGoalMetActionValue!
@@ -44716,6 +44998,40 @@ input StartExternalImportProwlarrWarmupInput {
 	Connection URL and API key.
 	"""
 	connection: ExternalImportConnectionInput!
+}
+
+"""
+Details for registering an external run or recovering it by replay key.
+"""
+input StartExternalWorkInput {
+	"""
+	Optional replay key scoped to this user, up to 128 characters.
+	"""
+	key: String
+	"""
+	Display name, up to 80 characters.
+	"""
+	name: String!
+	"""
+	SCREAMING_SNAKE identifier, up to 40 characters.
+	"""
+	kind: String!
+	"""
+	Name of the server running the work, up to 128 characters.
+	"""
+	server: String
+	"""
+	Unit for progress counts and rate.
+	"""
+	unit: ExternalWorkUnit!
+	"""
+	Total units of work, if known at registration.
+	"""
+	total: Long
+	"""
+	Minutes without a report before losing signal, 1 to 60, default 5.
+	"""
+	timeoutMinutes: Int
 }
 
 """
@@ -54718,6 +55034,10 @@ input UpdateSeedingProfileInput {
 	Replacement tracker-minimum handling; omission preserves it.
 	"""
 	honorTrackerMinimums: Boolean
+	"""
+	Require both configured goals. Tracker minimums always apply.
+	"""
+	requireBothGoals: Boolean
 	"""
 	Replacement goal-met action; omission preserves it.
 	"""

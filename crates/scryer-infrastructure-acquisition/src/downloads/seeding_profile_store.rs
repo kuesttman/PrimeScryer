@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use scryer_application::{AppError, AppResult, SeedingProfileRepository};
-use scryer_domain::{PostImportTracking, SeasonPackSeedMode, SeedGoalMetAction, SeedingProfile};
+use scryer_domain::{PostImportTracking, SeasonPackSeedMode, SeedingProfile};
+use scryer_infrastructure_sql::seed_action;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
@@ -52,7 +53,7 @@ impl SeedingProfileRepository for SeedingProfileStore {
 
     async fn create(&self, profile: SeedingProfile) -> AppResult<SeedingProfile> {
         let profile = profile.normalized();
-        let args = seeding_profile_insert_args(&profile);
+        let args = seeding_profile_insert_args(&profile)?;
         SqlRuntime::run_in_transaction(&self.datastore, "create_seeding_profile", move |tx| {
             let profile = profile.clone();
             let args = args.clone();
@@ -75,7 +76,7 @@ impl SeedingProfileRepository for SeedingProfileStore {
             SqlArg::OptF64(profile.season_pack_ratio),
             SqlArg::OptI64(profile.season_pack_seed_time_minutes),
             SqlArg::Bool(profile.honor_tracker_minimums),
-            SqlArg::Text(profile.goal_met_action.as_str().to_string()),
+            SqlArg::Text(profile_action(&profile)?),
             SqlArg::Bool(profile.never_remove),
             SqlArg::OptI64(profile.minimum_seeders.map(i64::from)),
             SqlArg::Text(profile.post_import_tracking.as_str().to_string()),
@@ -152,8 +153,18 @@ async fn ensure_unique_name(exec: SqlExec<'_, '_>, name: &str, id: &str) -> AppR
     Ok(())
 }
 
-fn seeding_profile_insert_args(profile: &SeedingProfile) -> Vec<SqlArg> {
-    vec![
+fn profile_action(profile: &SeedingProfile) -> AppResult<String> {
+    seed_action::encode(
+        profile.goal_met_action,
+        scryer_domain::SeedRequirements {
+            require_both: profile.require_both_goals,
+            ..Default::default()
+        },
+    )
+}
+
+fn seeding_profile_insert_args(profile: &SeedingProfile) -> AppResult<Vec<SqlArg>> {
+    Ok(vec![
         SqlArg::Text(profile.id.clone()),
         SqlArg::Text(profile.name.clone()),
         SqlArg::OptF64(profile.ratio),
@@ -162,13 +173,13 @@ fn seeding_profile_insert_args(profile: &SeedingProfile) -> Vec<SqlArg> {
         SqlArg::OptF64(profile.season_pack_ratio),
         SqlArg::OptI64(profile.season_pack_seed_time_minutes),
         SqlArg::Bool(profile.honor_tracker_minimums),
-        SqlArg::Text(profile.goal_met_action.as_str().to_string()),
+        SqlArg::Text(profile_action(profile)?),
         SqlArg::Bool(profile.never_remove),
         SqlArg::OptI64(profile.minimum_seeders.map(i64::from)),
         SqlArg::Text(profile.post_import_tracking.as_str().to_string()),
         SqlArg::Timestamp(profile.created_at),
         SqlArg::Timestamp(profile.updated_at),
-    ]
+    ])
 }
 
 async fn fetch_seeding_profiles(
@@ -196,7 +207,7 @@ async fn fetch_optional_seeding_profile(
 
 fn row_to_seeding_profile(row: &SqlRow) -> AppResult<SeedingProfile> {
     let season_pack_mode = row.text("season_pack_mode")?;
-    let goal_met_action = row.text("goal_met_action")?;
+    let (goal_met_action, requirements) = seed_action::decode(&row.text("goal_met_action")?)?;
     Ok(SeedingProfile {
         id: row.text("id")?,
         name: row.text("name")?,
@@ -210,9 +221,8 @@ fn row_to_seeding_profile(row: &SqlRow) -> AppResult<SeedingProfile> {
         season_pack_ratio: row.opt_f64("season_pack_ratio")?,
         season_pack_seed_time_minutes: row.opt_i64("season_pack_seed_time_minutes")?,
         honor_tracker_minimums: row.bool("honor_tracker_minimums")?,
-        goal_met_action: SeedGoalMetAction::parse(&goal_met_action).ok_or_else(|| {
-            AppError::Repository(format!("unknown seed goal met action '{goal_met_action}'"))
-        })?,
+        goal_met_action,
+        require_both_goals: requirements.require_both,
         never_remove: row.bool("never_remove")?,
         minimum_seeders: row
             .opt_i64("minimum_seeders")?
@@ -235,6 +245,7 @@ mod tests {
     use std::sync::Arc;
 
     use chrono::Utc;
+    use scryer_domain::SeedGoalMetAction;
     use sqlx::sqlite::SqlitePoolOptions;
 
     use super::*;
@@ -288,6 +299,7 @@ mod tests {
             season_pack_ratio: None,
             season_pack_seed_time_minutes: None,
             honor_tracker_minimums: true,
+            require_both_goals: false,
             goal_met_action: SeedGoalMetAction::RemoveEntry,
             never_remove: false,
             minimum_seeders: None,
@@ -315,6 +327,7 @@ mod tests {
         assert_eq!(loaded.seed_time_minutes, Some(4320));
         assert_eq!(loaded.season_pack_mode, SeasonPackSeedMode::Inherit);
         assert!(loaded.honor_tracker_minimums);
+        assert!(!loaded.require_both_goals);
         assert_eq!(loaded.goal_met_action, SeedGoalMetAction::RemoveEntry);
         assert!(!loaded.never_remove);
         // The shipped column default: a profile that says nothing keeps Scryer
@@ -325,6 +338,7 @@ mod tests {
         updated.ratio = None;
         updated.season_pack_mode = SeasonPackSeedMode::Override;
         updated.season_pack_ratio = Some(2.0);
+        updated.require_both_goals = true;
         updated.goal_met_action = SeedGoalMetAction::StopSeeding;
         updated.never_remove = true;
         updated.post_import_tracking = PostImportTracking::HandOff;
@@ -341,6 +355,7 @@ mod tests {
         assert_eq!(reloaded.season_pack_ratio, Some(2.0));
         assert_eq!(reloaded.goal_met_action, SeedGoalMetAction::StopSeeding);
         assert!(reloaded.never_remove);
+        assert!(reloaded.require_both_goals);
         assert_eq!(reloaded.post_import_tracking, PostImportTracking::HandOff);
 
         assert_eq!(store.list().await.expect("list should load").len(), 1);

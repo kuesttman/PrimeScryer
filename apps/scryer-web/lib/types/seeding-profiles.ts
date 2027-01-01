@@ -19,6 +19,7 @@ export type SeedingProfileRecord = {
   seasonPackRatio: number | null;
   seasonPackSeedTimeMinutes: number | null;
   honorTrackerMinimums: boolean;
+  requireBothGoals: boolean;
   goalMetAction: SeedGoalMetAction;
   neverRemove: boolean;
   /**
@@ -43,6 +44,7 @@ export type SeedingProfileDraft = {
   seasonPackRatio: string;
   seasonPackSeedTimeMinutes: string;
   honorTrackerMinimums: boolean;
+  requireBothGoals: boolean;
   goalMetAction: SeedGoalMetAction;
   neverRemove: boolean;
   /** Raw so an empty field can mean "inherit the system floor". */

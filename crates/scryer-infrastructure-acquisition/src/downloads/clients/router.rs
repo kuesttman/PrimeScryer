@@ -1892,7 +1892,8 @@ impl PrioritizedDownloadClientRouter {
         if seed_goals.is_resolved() {
             effective_request.seed_goal_ratio = seed_goals.seed_goal_ratio;
             effective_request.seed_goal_seconds = seed_goals.seed_goal_seconds;
-            effective_request.seed_never_remove = seed_goals.never_remove;
+            effective_request.seed_never_remove = seed_goals.never_remove
+                || seed_goals.goal_met_action == Some(scryer_domain::SeedGoalMetAction::Keep);
         }
 
         Ok((effective_request, seed_goals))
@@ -1907,9 +1908,6 @@ impl PrioritizedDownloadClientRouter {
         client_id: &str,
         routing_seeding_profile_id: Option<String>,
     ) -> ResolvedSeedGoals {
-        let Some(seeding_profiles) = self.seeding_profiles.clone() else {
-            return ResolvedSeedGoals::default();
-        };
         if !matches!(
             Self::request_source_kind(request),
             Some(DownloadSourceKind::TorrentFile | DownloadSourceKind::MagnetUri)
@@ -1917,11 +1915,6 @@ impl PrioritizedDownloadClientRouter {
             return ResolvedSeedGoals::default();
         }
 
-        let resolver = SeedGoalResolver::new(
-            seeding_profiles,
-            self.indexer_configs.clone(),
-            self.settings.clone(),
-        );
         let goal_request = SeedGoalRequest {
             indexer_id: request.indexer_id.clone(),
             routing_seeding_profile_id,
@@ -1931,6 +1924,14 @@ impl PrioritizedDownloadClientRouter {
             season_pack_min_seed_ratio: request.season_pack_seed_ratio,
             season_pack_min_seed_time_minutes: request.season_pack_seed_time_minutes,
         };
+        let Some(seeding_profiles) = self.seeding_profiles.clone() else {
+            return ResolvedSeedGoals::tracker_only(&goal_request);
+        };
+        let resolver = SeedGoalResolver::new(
+            seeding_profiles,
+            self.indexer_configs.clone(),
+            self.settings.clone(),
+        );
         match resolver.resolve(&goal_request).await {
             Ok(resolved) => {
                 if resolved.is_resolved() {
@@ -1953,9 +1954,9 @@ impl PrioritizedDownloadClientRouter {
                     client_id,
                     indexer_id = request.indexer_id.as_deref().unwrap_or(""),
                     error = %error,
-                    "seeding goal resolution failed; submitting without seeding goals"
+                    "seeding goal resolution failed; retaining tracker floors"
                 );
-                ResolvedSeedGoals::default()
+                ResolvedSeedGoals::tracker_only(&goal_request)
             }
         }
     }
@@ -1968,19 +1969,13 @@ impl PrioritizedDownloadClientRouter {
         if !seed_goals.is_resolved() {
             return None;
         }
-        Some(PersistedSeedGoals {
-            seeding_profile_id: seed_goals.seeding_profile_id.clone(),
-            seed_goal_ratio: seed_goals.seed_goal_ratio,
-            seed_goal_seconds: seed_goals.seed_goal_seconds,
-            never_remove: seed_goals.never_remove,
-            goal_met_action: seed_goals.goal_met_action,
-            post_import_tracking: seed_goals.post_import_tracking,
-            resolution_source: seed_goals.resolution_source,
-            info_hash: grab
-                .info_hash
-                .clone()
-                .or_else(|| request.info_hash_hint.clone()),
-        })
+        Some(
+            seed_goals.freeze(
+                grab.info_hash
+                    .clone()
+                    .or_else(|| request.info_hash_hint.clone()),
+            ),
+        )
     }
 
     fn routing_scope_label(routing: Option<&ResolvedDownloadClientRouting>) -> &'static str {
@@ -3313,6 +3308,26 @@ impl DownloadClient for PrioritizedDownloadClientRouter {
                 .await
             {
                 Ok((mut effective_request, resolved_seed_goals)) => {
+                    // Plugins may stop at the first limit. Leave enforcement
+                    // to the host whenever that could break a requirement.
+                    // TorBox uses the numbers to enable telemetry, not as stop limits.
+                    let requirements = resolved_seed_goals.seed_requirements;
+                    if config.client_type == super::torbox::client::CLIENT_TYPE {
+                        effective_request.seed_goal_ratio =
+                            effective_request.seed_goal_ratio.or(requirements.min_ratio);
+                        effective_request.seed_goal_seconds = effective_request
+                            .seed_goal_seconds
+                            .or(requirements.min_seconds);
+                    } else if effective_request.seed_never_remove
+                        || requirements.has_floor()
+                        || (requirements.require_both
+                            && effective_request.seed_goal_ratio.is_some()
+                            && effective_request.seed_goal_seconds.is_some())
+                    {
+                        effective_request.seed_goal_ratio = None;
+                        effective_request.seed_goal_seconds = None;
+                        effective_request.seed_never_remove = true;
+                    }
                     if (Self::is_native_nzb_client_type(&config.client_type)
                         || Self::is_native_two_family_client_type(&config.client_type))
                         && Self::request_uses_nzb_payload(&effective_request)
@@ -8362,6 +8377,7 @@ mod tests {
             season_pack_ratio: None,
             season_pack_seed_time_minutes: None,
             honor_tracker_minimums: true,
+            require_both_goals: false,
             goal_met_action: scryer_domain::SeedGoalMetAction::RemoveEntry,
             never_remove: false,
             minimum_seeders: None,
@@ -8489,6 +8505,50 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn submit_download_suppresses_unsafe_limits_but_freezes_both_targets() {
+        for (both, keep, floor) in [
+            (false, false, None),
+            (true, false, None),
+            (false, true, None),
+            (false, false, Some(90)),
+        ] {
+            let primary = Arc::new(MockDownloadClient::default());
+            let mut profile = test_seeding_profile("indexer-profile");
+            profile.require_both_goals = both;
+            if keep {
+                profile.goal_met_action = scryer_domain::SeedGoalMetAction::Keep;
+            }
+            let router = seeding_router(
+                primary.clone(),
+                "qbittorrent",
+                vec!["torrent_file".into()],
+                r#"{"primary": {"enabled": true}}"#,
+            )
+            .with_seed_goal_resolution(Arc::new(MockSeedingProfileRepository {
+                profiles: vec![profile],
+            }));
+            let mut request = torrent_add_request(Some("indexer-1"));
+            request.tracker_min_seed_time_minutes = floor;
+            let frozen = router
+                .submit_download(&request)
+                .await
+                .unwrap()
+                .seed_goals
+                .unwrap();
+            let sent = primary.submissions.lock().unwrap();
+            let unlimited = both || keep || floor.is_some();
+            assert_eq!(sent[0].seed_never_remove, unlimited);
+            assert_eq!(sent[0].seed_goal_ratio, (!unlimited).then_some(1.5));
+            assert_eq!(sent[0].seed_goal_seconds, (!unlimited).then_some(3600));
+            assert_eq!(frozen.seed_goal_ratio, Some(1.5));
+            assert_eq!(frozen.seed_goal_seconds, Some(floor.unwrap_or(60) * 60));
+            assert_eq!(frozen.seed_requirements.require_both, both);
+            assert_eq!(frozen.seed_requirements.min_seconds, floor.map(|n| n * 60));
+            assert!(!frozen.never_remove);
+        }
+    }
+
+    #[tokio::test]
     async fn submit_download_carries_never_remove_without_a_numeric_goal() {
         let primary = Arc::new(MockDownloadClient::default());
         let router = seeding_router(
@@ -8538,11 +8598,10 @@ mod tests {
 
         let sent = primary.submissions.lock().unwrap();
         let sent = sent.first().expect("submission should be recorded");
-        // Indexer assignment beats the routing entry, then the tracker minimum
-        // clamps the ratio up.
-        assert_eq!(sent.seed_goal_ratio, Some(3.0));
-        assert_eq!(sent.seed_goal_seconds, Some(3600));
-        assert!(!sent.seed_never_remove);
+        // A time limit must not stop the torrent before the ratio floor.
+        assert_eq!(sent.seed_goal_ratio, None);
+        assert_eq!(sent.seed_goal_seconds, None);
+        assert!(sent.seed_never_remove);
 
         let recorded = grab.seed_goals.as_ref().expect("goals should be returned");
         assert_eq!(

@@ -6245,7 +6245,7 @@ const uk: LocaleDictionary = {
     "Залиште порожнім, щоб використовувати власне обмеження клієнта",
   "settings.seedingProfileRatioLabel": "Коефіцієнт",
   "settings.seedingProfileRatioHelp":
-    "Зупинити роздачу, щойно досягнуто цього коефіцієнта. Введіть 0.00, якщо зобов'язання роздавати немає; мінімуми трекерів, яких дотримуються, можуть його підвищити. Порожнє значення передає рішення власному обмеженню клієнта завантаження.",
+    "Цільовий рейтинг роздачі. Нуль одразу задовольняє цю ціль.",
   "settings.seedingProfileNameRequired": "Введіть назву цього профілю.",
   "settings.seedingProfileRatioInvalid":
     "Введіть число, не менше нуля, або залиште порожнім.",
@@ -6274,13 +6274,11 @@ const uk: LocaleDictionary = {
     "Застосовується, коли жоден профіль роздачі не охоплює індексатор, з якого надійшов реліз. Введіть 0, щоб скрізь дозволити релізи без сідів.",
   "settings.seedingMinimumSeedersFloorSaved":
     "Типовий мінімум сідів збережено.",
-  "settings.seedingProfileSeedTimeHelp":
-    "Зупинити роздачу, щойно час роздачі торрента досягне цього значення. Порожнє значення передає рішення власному обмеженню клієнта завантаження.",
+  "settings.seedingProfileSeedTimeHelp": "Цільовий час роздачі.",
   "settings.seedingProfileSeedTimeTransmissionHelp":
     "Transmission не має обмеження загального часу роздачі, тож там це відповідає його обмеженню бездіяльності.",
   "settings.seedingProfileBehaviorColumn": "Поведінка",
   "settings.seedingProfileSeasonPackSummary": "Пакети сезонів: {{value}}",
-  "settings.seedingProfileIgnoresMinimums": "Ігнорує мінімуми трекерів",
   "settings.seedingProfileNoneAvailable":
     "Профілів ще немає — створіть профіль у розділі Налаштування → Профілі роздачі",
   "settings.seedingProfileSeasonPackAdvanced":
@@ -6294,11 +6292,11 @@ const uk: LocaleDictionary = {
   "settings.seedingProfileSeasonPackSeedTimeLabel":
     "Час роздачі для пакета сезону",
   "settings.seedingProfileSeasonPackGoalsHelp":
-    "Використовується лише в режимі перевизначення. Коефіцієнт 0.00 означає відсутність зобов'язання роздавати; мінімуми трекерів, яких дотримуються, можуть його підвищити. Порожнє поле передає цю ціль клієнту завантаження.",
-  "settings.seedingProfileHonorTrackerMinimumsLabel":
-    "Дотримуватися мінімумів трекерів",
-  "settings.seedingProfileHonorTrackerMinimumsHelp":
-    "Підвищувати визначені цілі до мінімального коефіцієнта й часу роздачі, які заявляє реліз, щоб приватні трекери не зафіксували hit and run.",
+    "Ці цілі застосовуються лише до пакетів сезонів у режимі перевизначення.",
+  "settings.seedingProfileRequireBothLabel":
+    "Вимагати і рейтинг, і час роздачі",
+  "settings.seedingProfileRequireBothHelp":
+    "Інакше достатньо однієї цілі. Мінімальні вимоги трекера діють завжди.",
   "settings.seedingProfilePostImportTrackingLabel": "Після імпорту",
   "settings.seedingProfilePostImportTrackingHelp":
     "Чи продовжує PrimeScryer керувати торрентом після імпорту файлів.",

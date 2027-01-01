@@ -796,6 +796,7 @@ mod tests {
             torrent_gone: false,
             seed_goal_ratio: Some(2.0),
             seed_goal_seconds: Some(86_400),
+            seed_requirements: Default::default(),
             never_remove: false,
         });
 

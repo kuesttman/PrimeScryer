@@ -1188,6 +1188,7 @@ impl AppUseCase {
         scope: &SubmissionScope,
         selection: &QueuedReleaseSelection,
         profile_slot: &scryer_domain::ProfileSlot,
+        seed_minimums: crate::ReleaseSeedMinimums,
         listing: Option<ReleaseListingSnapshot>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
         signing_key: &[u8],
@@ -1260,6 +1261,7 @@ impl AppUseCase {
             info_hash_hint: selection.info_hash_hint.clone(),
             size_bytes: selection.size_bytes,
             seeders: selection.seeders,
+            seed_minimums: (seed_minimums != Default::default()).then_some(seed_minimums),
             profile_slot: profile_slot.as_str().to_string(),
         };
         let header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
@@ -1324,6 +1326,7 @@ impl AppUseCase {
             scope,
             selection,
             &scryer_domain::ProfileSlot::main(),
+            Default::default(),
             // No indexer listing in hand, so the token carries no ticket.
             None,
             None,
@@ -1554,6 +1557,7 @@ impl AppUseCase {
                 size_bytes: claims.size_bytes,
                 seeders: claims.seeders,
             },
+            seed_minimums: claims.seed_minimums.unwrap_or_default(),
             scope: claimed_scope,
             profile_slot,
             listing,
@@ -1891,6 +1895,7 @@ impl AppUseCase {
 
 /// A verified candidate token plus the listing snapshot its ticket held.
 pub(crate) struct VerifiedReleaseCandidate {
+    pub seed_minimums: crate::ReleaseSeedMinimums,
     pub selection: QueuedReleaseSelection,
     pub scope: SubmissionScope,
     /// The quality profile key the candidate was searched for.

@@ -452,8 +452,8 @@ use tokio::sync::{Mutex, OnceCell, RwLock, Semaphore, broadcast};
 pub type AppResult<T> = Result<T, AppError>;
 
 pub use scryer_domain::{
-    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
-    TitleProfileSlotOverride, effective_profile_slots,
+    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement, SeedGoalMetAction,
+    SeedRequirements, TitleProfileSlotOverride, effective_profile_slots,
 };
 
 use crate::quality_profile::resolve_profile_id_for_title;
@@ -769,6 +769,7 @@ pub use jobs::definitions::{
     LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
     LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
 };
+pub use jobs::external_work;
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{

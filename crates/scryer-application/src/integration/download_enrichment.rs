@@ -273,7 +273,12 @@ pub(crate) struct QueueAttribution {
     source_provider: Option<String>,
     is_scryer_origin: bool,
     tracked_state: Option<scryer_domain::TrackedDownloadState>,
-    goals: (Option<f64>, Option<i64>, bool),
+    goals: (
+        Option<f64>,
+        Option<i64>,
+        bool,
+        scryer_domain::SeedRequirements,
+    ),
 }
 impl QueueAttribution {
     pub(crate) fn capture(item: &crate::DownloadQueueItem) -> Self {
@@ -288,8 +293,13 @@ impl QueueAttribution {
             source_provider: item.source_provider.clone(),
             is_scryer_origin: item.is_scryer_origin,
             tracked_state: item.tracked_state,
-            goals: item.seeding.as_ref().map_or((None, None, false), |s| {
-                (s.seed_goal_ratio, s.seed_goal_seconds, s.never_remove)
+            goals: item.seeding.as_ref().map_or_default(|s| {
+                (
+                    s.seed_goal_ratio,
+                    s.seed_goal_seconds,
+                    s.never_remove,
+                    s.seed_requirements,
+                )
             }),
         }
     }
@@ -315,6 +325,9 @@ impl QueueAttribution {
             }
             if s.seed_goal_seconds == after.goals.1 {
                 s.seed_goal_seconds = self.goals.1;
+            }
+            if s.seed_requirements == after.goals.3 {
+                s.seed_requirements = self.goals.3;
             }
             if s.never_remove == after.goals.2 {
                 s.never_remove = self.goals.2;

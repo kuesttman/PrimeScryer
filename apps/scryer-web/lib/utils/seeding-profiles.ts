@@ -44,6 +44,7 @@ export function buildSeedingProfileTemplate(): SeedingProfileDraft {
     seasonPackRatio: "",
     seasonPackSeedTimeMinutes: "",
     honorTrackerMinimums: true,
+    requireBothGoals: false,
     goalMetAction: "REMOVE_ENTRY",
     neverRemove: false,
     // Empty inherits the system floor, which is what a new profile should do
@@ -73,6 +74,7 @@ export function seedingProfileToDraft(
       profile.seasonPackSeedTimeMinutes,
     ),
     honorTrackerMinimums: profile.honorTrackerMinimums,
+    requireBothGoals: profile.requireBothGoals,
     goalMetAction: profile.goalMetAction,
     neverRemove: profile.neverRemove,
     minimumSeeders: numberToDraftValue(profile.minimumSeeders),
@@ -268,6 +270,7 @@ type SeedingProfileGoalInput = {
   seasonPackRatio: number | null;
   seasonPackSeedTimeMinutes: number | null;
   honorTrackerMinimums: boolean;
+  requireBothGoals: boolean;
   goalMetAction: SeedGoalMetAction;
   neverRemove: boolean;
   minimumSeeders: number | null;
@@ -299,6 +302,7 @@ export function seedingProfileDraftToInput(
     seasonPackSeedTimeMinutes:
       isOverride && seasonPackSeedTime.ok ? seasonPackSeedTime.value : null,
     honorTrackerMinimums: draft.honorTrackerMinimums,
+    requireBothGoals: draft.requireBothGoals,
     goalMetAction: draft.goalMetAction,
     neverRemove: draft.neverRemove,
     minimumSeeders: minimumSeeders.ok ? minimumSeeders.value : null,
