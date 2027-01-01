@@ -954,7 +954,12 @@ async fn serve_application() {
             tracing_subscriber::EnvFilter::try_from_default_env()
                 // rmcp logs every request at info; an operator's own filter
                 // still decides when one is set.
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info,rmcp=warn")),
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info,rmcp=warn"))
+                .add_directive(
+                    scryer_agent::PRIVATE_BODIES_OFF
+                        .parse()
+                        .expect("the directive is valid"),
+                ),
         );
 
         match log_format {

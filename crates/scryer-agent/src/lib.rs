@@ -14,6 +14,10 @@ mod openai;
 #[cfg(test)]
 mod tests;
 
+/// The provider library traces whole request and response bodies, which hold the
+/// private conversation. Every log filter must end with this directive.
+pub const PRIVATE_BODIES_OFF: &str = "anthropic::http::body=off";
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Kind {
     Anthropic,

@@ -412,9 +412,12 @@ impl std::io::Write for Log {
 async fn providers_return_only_safe_typed_errors_and_retry_delays() {
     let logs = Log::default();
     let writer = logs.clone();
+    // The directive wins even over an operator who asks for the bodies.
+    let filter = tracing_subscriber::EnvFilter::new("trace,anthropic::http::body=trace")
+        .add_directive(crate::PRIVATE_BODIES_OFF.parse().unwrap());
     let _subscriber = tracing::subscriber::set_default(
         tracing_subscriber::fmt()
-            .with_max_level(tracing::Level::TRACE)
+            .with_env_filter(filter)
             .with_writer(move || writer.clone())
             .finish(),
     );
