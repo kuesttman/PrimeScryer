@@ -17341,6 +17341,8 @@ const fi: LocaleDictionary = {
   "telegram.channel": "Kanava",
   "telegram.activate": "Ota käyttöön {{count}} suositeltua keskustelua",
   "telegram.activate.one": "Ota käyttöön {{count}} suositeltu keskustelu",
+  "telegram.archived": "Arkistoitu",
+  "telegram.archivedChannels": "Arkistoidut",
   "telegram.absent": "Ei enää tällä tilillä",
   "telegram.restricted": "Edelleenlähetystä rajoitettu",
   "telegram.reason.content": "Mediaan liittyvät avainsanat",

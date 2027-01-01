@@ -17533,6 +17533,8 @@ const pl: LocaleDictionary = {
   "telegram.activate": "Włącz {{count}} polecanych czatów",
   "telegram.activate.one": "Włącz {{count}} polecany czat",
   "telegram.activate.few": "Włącz {{count}} polecane czaty",
+  "telegram.archived": "Zarchiwizowany",
+  "telegram.archivedChannels": "Zarchiwizowane",
   "telegram.absent": "Konto już nie należy do tego czatu",
   "telegram.restricted": "Przekazywanie ograniczone",
   "telegram.reason.content": "Słowa kluczowe dotyczące multimediów",

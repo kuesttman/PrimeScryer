@@ -472,6 +472,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
           telegramFile: __type(name: "TelegramFile") { fields { name } }
           telegramCounts: __type(name: "TelegramFileCounts") { fields { name } }
           telegramChannel: __type(name: "TelegramChannel") { fields { name } }
+          telegramChannelCounts: __type(name: "TelegramChannelCounts") { fields { name } }
           telegramHistory: __type(name: "TelegramHistory") { fields { name } }
           fileTagDefinition: __type(name: "FileTagDefinitionPayload") {
             fields { name type { kind ofType { name } } }
@@ -603,7 +604,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "telegramCounts",
             &["missing", "better", "owned", "unknown", "ambiguous"][..],
         ),
-        ("telegramChannel", &["history", "missing"][..]),
+        ("telegramChannel", &["history", "missing", "archived"][..]),
+        ("telegramChannelCounts", &["archived"][..]),
         ("telegramHistory", &["reading"][..]),
     ] {
         let fields = body["data"][object]["fields"]

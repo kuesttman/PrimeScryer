@@ -17640,6 +17640,8 @@ const de: LocaleDictionary = {
   "telegram.channel": "Kanal",
   "telegram.activate": "{{count}} vorgeschlagene Chats aktivieren",
   "telegram.activate.one": "{{count}} vorgeschlagenen Chat aktivieren",
+  "telegram.archived": "Archiviert",
+  "telegram.archivedChannels": "Archiviert",
   "telegram.absent": "Nicht mehr in diesem Konto",
   "telegram.restricted": "Weiterleitung eingeschränkt",
   "telegram.reason.content": "Medienbegriffe",

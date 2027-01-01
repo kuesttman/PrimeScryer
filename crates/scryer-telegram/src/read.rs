@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use grammers_session::types::{PeerId, PeerKind, PeerRef};
@@ -36,6 +36,7 @@ pub struct Channel {
     /// UTC Unix timestamp in seconds, if Telegram supplied the top message.
     pub last_message_at: Option<i32>,
     pub restricted: bool,
+    pub archived: bool,
 }
 
 impl Channel {
@@ -48,18 +49,24 @@ impl Channel {
 /// In-memory continuation. No Debug or serialization: the last raw dialog
 /// may be private even when every public result is a channel.
 pub struct Cursor {
+    archived: bool,
+    offset: Option<Offset>,
+    page: usize,
+    visited: usize,
+    // One entry per dialog, recording the last folder that counted it.
+    seen: Arc<Mutex<HashMap<PeerId, bool>>>,
+}
+
+#[derive(PartialEq, Eq)]
+struct Offset {
     peer: PeerRef,
     message: i32,
     date: i32,
-    page: usize,
-    // One bounded set per traversal. Share it across borrowed continuations
-    // so each page only processes its own dialogs.
-    seen: Arc<Mutex<HashSet<PeerId>>>,
 }
 
 impl PartialEq for Cursor {
     fn eq(&self, other: &Self) -> bool {
-        (self.peer, self.message, self.date) == (other.peer, other.message, other.date)
+        self.archived == other.archived && self.offset == other.offset
     }
 }
 
@@ -85,18 +92,19 @@ pub struct FileSample {
 }
 
 impl Telegram {
-    /// Fetch one server page. Follow each continuation once, up to 100 pages.
+    /// Fetch one server page. Follow each continuation once, up to 100 pages per folder.
     pub async fn channels(
         &mut self,
         after: Option<&Cursor>,
         cancel: &CancellationToken,
     ) -> Result<ChannelPage> {
+        let offset = after.and_then(|c| c.offset.as_ref());
         let request = GetDialogs {
-            exclude_pinned: after.is_some(),
-            folder_id: None,
-            offset_date: after.map_or(0, |c| c.date),
-            offset_id: after.map_or(0, |c| c.message),
-            offset_peer: after.map_or(InputPeer::Empty, |c| c.peer.into()),
+            exclude_pinned: offset.is_some(),
+            folder_id: Some(i32::from(after.is_some_and(|c| c.archived))),
+            offset_date: offset.map_or(0, |c| c.date),
+            offset_id: offset.map_or(0, |c| c.message),
+            offset_peer: offset.map_or(InputPeer::Empty, |c| c.peer.into()),
             limit: PAGE_SIZE,
             hash: 0,
         };
@@ -237,14 +245,18 @@ pub(crate) fn project(
         })
         .collect();
 
+    let archived = after.is_some_and(|c| c.archived);
+    let mut visited = after.map_or(0, |cursor| cursor.visited);
     let page = after.map_or(1, |cursor| cursor.page + 1);
     let seen = after
         .map(|cursor| Arc::clone(&cursor.seen))
         .unwrap_or_default();
-    let mut visited = seen.lock().map_err(|_| Error::InvalidState)?;
+    let mut folders = seen.lock().map_err(|_| Error::InvalidState)?;
     let mut channels = Vec::new();
     let mut last = None;
-    let mut offset = after.map_or((0, 0), |cursor| (cursor.message, cursor.date));
+    let mut offset = after
+        .and_then(|c| c.offset.as_ref())
+        .map_or((0, 0), |o| (o.message, o.date));
     let mut advanced = false;
     for (id, message) in entries {
         let date = dates.get(&(id, message)).copied();
@@ -256,10 +268,17 @@ pub(crate) fn project(
             .map(PeerRef::from)
             .unwrap_or_else(|| id.to_ambient_ref());
         last = Some(peer);
-        if !visited.insert(id) {
+        // A peer that moved since the main pass advances the archive's
+        // slice count, but its channel must be yielded only once.
+        let previous = folders.insert(id, archived);
+        if previous == Some(archived) {
             continue;
         }
+        visited += 1;
         advanced = true;
+        if previous.is_some() {
+            continue;
+        }
         // Every user (including bots and self) is outside the Chat namespace.
         let (kind, name, username, restricted) = match chats.remove(&id) {
             Some(Chat::Chat(c)) if !c.left && !c.deactivated && c.migrated_to.is_none() => {
@@ -288,32 +307,47 @@ pub(crate) fn project(
             description: None,
             last_message_at: date,
             restricted,
+            archived,
         });
     }
 
     // The slice count covers all dialogs, including filtered private peers.
-    let more = total.is_some_and(|count| visited.len() < count);
-    drop(visited);
-    let next = if let Some(peer) = last
-        && more
+    let more = total.is_some_and(|count| visited < count);
+    drop(folders);
+    let next = if !more {
+        // Keep the global deduplication set but reset offsets, pinned
+        // handling, page budget and the distinct count for the archive.
+        (!archived).then_some(Cursor {
+            archived: true,
+            offset: None,
+            page: 0,
+            visited: 0,
+            seen,
+        })
+    } else if let Some(peer) = last
         && advanced
         && page < MAX_PAGES
     {
-        let mut cursor = Cursor {
+        let mut offset = Offset {
             peer,
             message: offset.0,
             date: offset.1,
-            page,
-            seen,
         };
-        if cursor.peer.id.kind() == PeerKind::User
+        if offset.peer.id.kind() == PeerKind::User
             && let Some(peer) = users
                 .iter()
                 .map(PeerRef::from)
-                .find(|p| p.id == cursor.peer.id)
+                .find(|p| p.id == offset.peer.id)
         {
-            cursor.peer = peer;
+            offset.peer = peer;
         }
+        let cursor = Cursor {
+            archived,
+            offset: Some(offset),
+            page,
+            visited,
+            seen,
+        };
         (Some(&cursor) != after).then_some(cursor)
     } else {
         None

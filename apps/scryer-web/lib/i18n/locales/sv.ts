@@ -17434,6 +17434,8 @@ const sv: LocaleDictionary = {
   "telegram.channel": "Kanal",
   "telegram.activate": "Aktivera {{count}} föreslagna chattar",
   "telegram.activate.one": "Aktivera {{count}} föreslagen chatt",
+  "telegram.archived": "Arkiverad",
+  "telegram.archivedChannels": "Arkiverade",
   "telegram.absent": "Finns inte längre på kontot",
   "telegram.restricted": "Begränsad vidarebefordran",
   "telegram.reason.content": "Nyckelord för media",

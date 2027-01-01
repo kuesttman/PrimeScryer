@@ -17425,6 +17425,8 @@ const hu: LocaleDictionary = {
   "telegram.channel": "Csatorna",
   "telegram.activate": "{{count}} javasolt csevegés engedélyezése",
   "telegram.activate.one": "{{count}} javasolt csevegés engedélyezése",
+  "telegram.archived": "Archiválva",
+  "telegram.archivedChannels": "Archiváltak",
   "telegram.absent": "Már nem tartozik ehhez a fiókhoz",
   "telegram.restricted": "A továbbítás korlátozott",
   "telegram.reason.content": "Médiával kapcsolatos kulcsszavak",

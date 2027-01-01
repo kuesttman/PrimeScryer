@@ -39046,6 +39046,10 @@ type QueryRoot {
 		"""
 		enabled: Boolean,
 		"""
+		Filter by Telegram archive status.
+		"""
+		archived: Boolean,
+		"""
 		Literal part of a name or handle.
 		"""
 		search: String,
@@ -45915,6 +45919,10 @@ type TelegramChannel {
 	"""
 	username: String
 	"""
+	Whether this dialog was last seen in the Telegram archive.
+	"""
+	archived: Boolean!
+	"""
 	Whether Telegram restricts forwarding.
 	"""
 	restricted: Boolean!
@@ -46004,6 +46012,10 @@ type TelegramChannelCounts {
 	Dialogs no longer present in the account.
 	"""
 	absent: Int!
+	"""
+	Dialogs last seen in the Telegram archive.
+	"""
+	archived: Int!
 }
 
 """

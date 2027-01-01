@@ -17424,6 +17424,8 @@ const uk: LocaleDictionary = {
   "telegram.activate": "Увімкнути {{count}} рекомендованих чатів",
   "telegram.activate.one": "Увімкнути {{count}} рекомендований чат",
   "telegram.activate.few": "Увімкнути {{count}} рекомендовані чати",
+  "telegram.archived": "В архіві",
+  "telegram.archivedChannels": "В архіві",
   "telegram.absent": "Обліковий запис уже не є учасником",
   "telegram.restricted": "Пересилання обмежено",
   "telegram.reason.content": "Ключові слова про медіа",

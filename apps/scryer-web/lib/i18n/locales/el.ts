@@ -17784,6 +17784,8 @@ const el: LocaleDictionary = {
   "telegram.channel": "Κανάλι",
   "telegram.activate": "Ενεργοποίηση {{count}} προτεινόμενων συνομιλιών",
   "telegram.activate.one": "Ενεργοποίηση {{count}} προτεινόμενης συνομιλίας",
+  "telegram.archived": "Αρχειοθετημένο",
+  "telegram.archivedChannels": "Αρχειοθετημένα",
   "telegram.absent": "Δεν ανήκει πλέον σε αυτόν τον λογαριασμό",
   "telegram.restricted": "Περιορισμένη προώθηση",
   "telegram.reason.content": "Λέξεις-κλειδιά πολυμέσων",

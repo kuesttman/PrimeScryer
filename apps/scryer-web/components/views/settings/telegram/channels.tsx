@@ -163,6 +163,11 @@ function Evidence({
         <Badge className={chip} tone={state.tone}>
           {t(state.key)}
         </Badge>
+        {channel.archived && (
+          <Badge tone="outline" className={chip}>
+            {t("telegram.archived")}
+          </Badge>
+        )}
         {!channel.present && (
           <Badge tone="warning" className={chip}>
             {t("telegram.absent")}
@@ -313,14 +318,20 @@ export function TelegramChannels({
     ["telegram.channels", counts?.total],
     ["telegram.suggested", counts?.suggested],
     ["telegram.monitored", counts?.enabled],
+    ["telegram.archivedChannels", counts?.archived],
     ["telegram.absent", counts?.absent],
   ] as const;
 
   return (
     <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         {summary.map(([key, value]) => (
-          <div key={key} className={PANEL_INSET_CLASS + " p-3"}>
+          <div
+            key={key}
+            className={
+              PANEL_INSET_CLASS + " p-3 first:col-span-2 lg:first:col-span-1"
+            }
+          >
             <dt className="text-xs text-muted-foreground">{t(key)}</dt>
             <dd className="mt-1 text-xl font-semibold tabular-nums">
               {value == null ? "—" : format(value)}
@@ -406,6 +417,22 @@ export function TelegramChannels({
             ]}
             onValueChange={(v) =>
               change({ kind: v === "CHANNEL" || v === "GROUP" ? v : undefined })
+            }
+          />
+          <SingleSelectField
+            id="tg-archived"
+            label={t("telegram.archived")}
+            className="flex-1 basis-32"
+            value={
+              filters.archived === undefined ? "all" : String(filters.archived)
+            }
+            options={[
+              all,
+              { value: "true", label: t("label.yes") },
+              { value: "false", label: t("label.no") },
+            ]}
+            onValueChange={(v) =>
+              change({ archived: v === "all" ? undefined : v === "true" })
             }
           />
           <SingleSelectField

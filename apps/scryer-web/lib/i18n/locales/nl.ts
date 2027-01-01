@@ -17478,6 +17478,8 @@ const nl: LocaleDictionary = {
   "telegram.channel": "Kanaal",
   "telegram.activate": "{{count}} voorgestelde chats inschakelen",
   "telegram.activate.one": "{{count}} voorgestelde chat inschakelen",
+  "telegram.archived": "Gearchiveerd",
+  "telegram.archivedChannels": "Gearchiveerd",
   "telegram.absent": "Niet meer in dit account",
   "telegram.restricted": "Doorsturen beperkt",
   "telegram.reason.content": "Trefwoorden voor media",

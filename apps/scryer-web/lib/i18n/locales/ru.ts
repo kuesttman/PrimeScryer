@@ -17557,6 +17557,8 @@ const ru: LocaleDictionary = {
   "telegram.activate": "Включить {{count}} рекомендуемых чатов",
   "telegram.activate.one": "Включить {{count}} рекомендуемый чат",
   "telegram.activate.few": "Включить {{count}} рекомендуемых чата",
+  "telegram.archived": "В архиве",
+  "telegram.archivedChannels": "В архиве",
   "telegram.absent": "Аккаунт больше не участвует",
   "telegram.restricted": "Пересылка ограничена",
   "telegram.reason.content": "Ключевые слова о медиаконтенте",

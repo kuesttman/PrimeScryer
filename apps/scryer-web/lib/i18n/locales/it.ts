@@ -17629,6 +17629,8 @@ const it: LocaleDictionary = {
   "telegram.channel": "Canale",
   "telegram.activate": "Abilita {{count}} chat suggerite",
   "telegram.activate.one": "Abilita {{count}} chat suggerita",
+  "telegram.archived": "Archiviato",
+  "telegram.archivedChannels": "Archiviati",
   "telegram.absent": "Non fa più parte di questo account",
   "telegram.restricted": "Inoltro limitato",
   "telegram.reason.content": "Parole chiave multimediali",

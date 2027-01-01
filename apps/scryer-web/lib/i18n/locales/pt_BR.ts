@@ -17563,6 +17563,8 @@ const pt_BR: LocaleDictionary = {
   "telegram.channel": "Canal",
   "telegram.activate": "Ativar {{count}} sugeridos",
   "telegram.activate.one": "Ativar {{count}} sugerido",
+  "telegram.archived": "Arquivado",
+  "telegram.archivedChannels": "Arquivados",
   "telegram.absent": "Saiu da conta",
   "telegram.restricted": "Encaminhamento restrito",
   "telegram.reason.content": "Termos de mídia",

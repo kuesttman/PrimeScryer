@@ -15687,6 +15687,8 @@ const zh_TW: LocaleDictionary = {
   "telegram.channel": "頻道",
   "telegram.activate": "啟用 {{count}} 個推薦的聊天室",
   "telegram.activate.one": "啟用 {{count}} 個推薦的聊天室",
+  "telegram.archived": "已封存",
+  "telegram.archivedChannels": "已封存",
   "telegram.absent": "此帳號已退出",
   "telegram.restricted": "限制轉傳",
   "telegram.reason.content": "媒體關鍵字",

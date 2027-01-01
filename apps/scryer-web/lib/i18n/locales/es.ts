@@ -17686,6 +17686,8 @@ const es: LocaleDictionary = {
   "telegram.channel": "Canal",
   "telegram.activate": "Activar {{count}} chats sugeridos",
   "telegram.activate.one": "Activar {{count}} chat sugerido",
+  "telegram.archived": "Archivado",
+  "telegram.archivedChannels": "Archivados",
   "telegram.absent": "Ya no está en esta cuenta",
   "telegram.restricted": "Reenvío restringido",
   "telegram.reason.content": "Palabras clave multimedia",
