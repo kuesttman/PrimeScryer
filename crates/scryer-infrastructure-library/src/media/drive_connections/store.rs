@@ -16,6 +16,7 @@ use scryer_application::drive_connections::{
     DriveAccount, DriveAccountKind, DriveRoot, DriveWriteAccess, DriveWriteGrant, SealedSecret,
     refusal, write_access_event,
 };
+use scryer_application::intake::archive_scope::DiscardPath;
 use scryer_application::{AppError, AppResult};
 use scryer_domain::DomainEvent;
 
@@ -691,5 +692,25 @@ impl DriveRepository for DriveConnectionStore {
             })
         })
         .await
+    }
+
+    async fn list_discard_paths(&self) -> AppResult<Vec<(String, DiscardPath)>> {
+        let sql = format!(
+            "SELECT drive_id, discard_path, discard_path_version FROM ps_drive_roots
+             ORDER BY drive_id LIMIT {MAX_ROOTS}"
+        );
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &[])
+            .await?
+            .iter()
+            .map(|row| {
+                Ok((
+                    row.text("drive_id")?,
+                    DiscardPath {
+                        path: row.text("discard_path")?,
+                        version: row.i64("discard_path_version")?,
+                    },
+                ))
+            })
+            .collect()
     }
 }

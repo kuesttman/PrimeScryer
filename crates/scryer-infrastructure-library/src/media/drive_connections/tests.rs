@@ -165,6 +165,29 @@ async fn accounts_and_roots(harness: &Harness) {
         store.list_roots().await.unwrap(),
         std::slice::from_ref(&root)
     );
+    let mut discard = scryer_application::intake::archive_scope::DiscardPath::default();
+    assert_eq!(
+        store.list_discard_paths().await.unwrap(),
+        [("d1".to_owned(), discard.clone())]
+    );
+    discard.path = "Archive/Old".into();
+    discard.version = 2;
+    crate::queries::sql_runtime::SqlRuntime::execute_write(
+        &harness.datastore,
+        "test_configure_archive_path",
+        "UPDATE ps_drive_roots SET discard_path = {}, discard_path_version = {} WHERE drive_id = {}",
+        vec![
+            SqlArg::Text(discard.path.clone()),
+            SqlArg::I64(discard.version),
+            SqlArg::Text("d1".into()),
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        store.list_discard_paths().await.unwrap(),
+        [("d1".to_owned(), discard)]
+    );
 
     // With folders chosen, the main account stays, and the mark only moves to
     // an account checked against every one of them.
@@ -1609,6 +1632,17 @@ impl DriveRepository for SlowAnswer {
 
     async fn remove_root(&self, drive_id: &str) -> AppResult<()> {
         self.after_commit(self.inner.remove_root(drive_id).await)
+    }
+
+    async fn list_discard_paths(
+        &self,
+    ) -> AppResult<
+        Vec<(
+            String,
+            scryer_application::intake::archive_scope::DiscardPath,
+        )>,
+    > {
+        self.inner.list_discard_paths().await
     }
 }
 

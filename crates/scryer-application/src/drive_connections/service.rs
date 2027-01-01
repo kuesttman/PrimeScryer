@@ -80,6 +80,13 @@ impl DriveConnections {
         self.store.list_roots().await
     }
 
+    /// The archive path of each connected drive, by drive id.
+    pub async fn discard_paths_by_drive(
+        &self,
+    ) -> AppResult<Vec<(String, crate::intake::archive_scope::DiscardPath)>> {
+        self.store.list_discard_paths().await
+    }
+
     /// Stores each usable service account file; a bad one does not stop the
     /// others. The outcomes are in the order of the files. Without an
     /// encryption key the whole upload is refused and nothing is stored.

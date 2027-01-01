@@ -265,6 +265,9 @@ pub const DEFAULT_RECAP_POLICY: &str = "download_all";
 pub const DEFAULT_AUTO_BACKUP_DAILY_TIME_LOCAL: &str = "03:00";
 
 pub const SOURCE_IMPORT_PROBE_CONCURRENCY_KEY: &str = "source.import_probe_concurrency";
+/// Rules every library follows, as the fields one scope changes. Scoped by
+/// facet or library id; the unscoped row holds the instance's.
+pub const LIBRARY_RULES_KEY: &str = "library.rules";
 pub const LIBRARY_SCAN_EVIDENCE_CONCURRENCY_KEY: &str = "library.scan_evidence_concurrency";
 pub const LIBRARY_SCAN_METADATA_IN_FLIGHT_BATCHES_KEY: &str =
     "library.scan_metadata_in_flight_batches";

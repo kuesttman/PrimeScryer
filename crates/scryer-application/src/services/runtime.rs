@@ -51,6 +51,8 @@ pub struct AppRuntimeCatalogState {
     /// separate processes or replicas; multi-process profile mutations require
     /// a shared database advisory/transaction lock before they are supported.
     pub quality_profile_reference_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Serializes the revision check and write of library rules.
+    pub(crate) library_rules_write_lock: Arc<tokio::sync::Mutex<()>>,
     /// Bumped by every catalog write that can change a name, alias, tagged
     /// alias, facet, year, external id or monitored flag.
     ///
@@ -3090,6 +3092,7 @@ impl AppRuntimeState {
             },
             catalog: AppRuntimeCatalogState {
                 quality_profile_reference_lock: Arc::new(tokio::sync::Mutex::new(())),
+                library_rules_write_lock: Default::default(),
                 catalog_generation: Arc::new(std::sync::atomic::AtomicU64::new(0)),
                 discovery_affinity_cache: Default::default(),
                 poster_wake: Arc::new(tokio::sync::Notify::new()),

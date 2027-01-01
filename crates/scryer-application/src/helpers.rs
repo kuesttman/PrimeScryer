@@ -441,6 +441,8 @@ pub enum HashDomain {
     TitleArtworkIdentity,
     /// What a person saw of one duration suspect: title, runtime and files.
     DurationReview,
+    /// Resolved library rules with their sources, or those of every library.
+    LibraryRules,
 }
 
 impl HashDomain {
@@ -489,6 +491,7 @@ impl HashDomain {
             Self::EpisodeMasterBytes => "scryer.poster-overlay.episode-master.v1",
             Self::TitleArtworkIdentity => "scryer.title-artwork.identity.v1",
             Self::DurationReview => "primescryer.identify.duration-review.v1",
+            Self::LibraryRules => "primescryer.library.rules.v1",
         }
     }
 }

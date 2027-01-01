@@ -128,6 +128,11 @@ pub trait DriveRepository: Send + Sync {
         now: DateTime<Utc>,
     ) -> AppResult<AccountWrite>;
     async fn remove_root(&self, drive_id: &str) -> AppResult<()>;
+    /// The archive path of each connected drive, by drive id, at most
+    /// [`super::domain::MAX_ROOTS`].
+    async fn list_discard_paths(
+        &self,
+    ) -> AppResult<Vec<(String, crate::intake::archive_scope::DiscardPath)>>;
 }
 
 /// Seals credentials with the instance key; refuses without one.
