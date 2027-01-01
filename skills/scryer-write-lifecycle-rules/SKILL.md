@@ -40,6 +40,7 @@ Importing Maintainerr rule groups is its own skill:
 | Everything in this skill | `MANAGE_SYSTEM_SETTINGS` |
 | A rule reading a person-targeted fact (save or preview) | also `MANAGE_PERMISSIONS`, else `LIFECYCLE_PERSON_TARGETING_PERMISSION_REQUIRED` |
 | A preview’s `facts` document | also `MANAGE_PERMISSIONS` (null otherwise) |
+| Library rules (accepted formats) | `MANAGE_CATALOG_SETTINGS` instead; `discards` in `ExternalLibraryRules.graphql` also needs `MANAGE_SYSTEM_SETTINGS` |
 
 ## Rule model
 
@@ -283,6 +284,23 @@ Hold and failure reasons: `references/codes.md`.
   next evaluation. List with `LifecycleExclusions.graphql`.
 - **Disable:** `SetLifecycleRuleState.graphql` with `state` `DISABLED`.
   Deleting rules is not part of this skill.
+
+## Library rules (accepted formats)
+
+Library rules hold the accepted containers, video and audio codecs, the
+preferred container and how a season picks its container. Each field comes
+from the library, else its facet, else the instance, else the built-in
+default; `source` says which. They are stored settings that other programs
+can read. Nothing in Scryer acts on them: file tag rules keep using the list
+written in the rule.
+
+- **Read one scope:** `LibraryRules.graphql` with `{scope: {}}` for the
+  instance, `{scope: {facet}}` or `{scope: {libraryId}}`.
+- **Read every library:** `ExternalLibraryRules.graphql`.
+- **Save (side effect: confirm first):** show the old and new values, then
+  `SetLibraryRules.graphql` with the `revision` just read for that scope as
+  `expectedRevision`. An omitted field stays as it is; null inherits it.
+  On `LIBRARY_RULES_STALE_REVISION`, read again and show the difference.
 
 ## When something fails
 

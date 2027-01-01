@@ -1,0 +1,27 @@
+# Library rules of every library and the archive path of each drive, in one call. Read-only.
+# Variables: none.
+query ExternalLibraryRules {
+  externalLibraryRules {
+    revision
+    libraries {
+      facet
+      libraryId
+      libraryName
+      revision
+      formats {
+        containers { values source }
+        videoCodecs { values source }
+        audioCodecs { values source }
+        audioScope { value source }
+        preferredContainer { value source }
+        seasonContainer { value source }
+        tieContainer { value source }
+      }
+    }
+    discards {
+      driveId
+      path
+      version
+    }
+  }
+}

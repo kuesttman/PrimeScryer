@@ -11336,6 +11336,24 @@ input ExternalImportSourceLibraryMappingInput {
 }
 
 """
+Everything a program outside Scryer needs to follow the library rules.
+"""
+type ExternalLibraryRules {
+	"""
+	Digest of the rules of every library. Archive paths have their own versions.
+	"""
+	revision: String!
+	"""
+	Rules in effect for each library, ordered by library ID.
+	"""
+	libraries: [LibraryRules!]!
+	"""
+	Archive path of each connected shared drive, at most 50. Empty while Google Drive is not set up. Requires MANAGE_SYSTEM_SETTINGS.
+	"""
+	discards: [LibraryRuleDiscardPath!]!
+}
+
+"""
 Acquisition decision and durable identities associated with an external release.
 """
 type ExternalReleasePayload {
@@ -17040,6 +17058,74 @@ enum JobTriggerSourceValue {
 }
 
 """
+File format rules in effect, each with its source.
+"""
+type LibraryFormatRules {
+	"""
+	Accepted containers.
+	"""
+	containers: LibraryRuleList!
+	"""
+	Accepted video codecs.
+	"""
+	videoCodecs: LibraryRuleList!
+	"""
+	Accepted audio codecs.
+	"""
+	audioCodecs: LibraryRuleList!
+	"""
+	Audio tracks the audio codec list applies to.
+	"""
+	audioScope: LibraryRuleAudioScopeChoice!
+	"""
+	Container to prefer among the accepted ones.
+	"""
+	preferredContainer: LibraryRuleContainer!
+	"""
+	Container the files of one season should share.
+	"""
+	seasonContainer: LibraryRuleSeasonContainerChoice!
+	"""
+	Container to choose when a season has no majority.
+	"""
+	tieContainer: LibraryRuleContainer!
+}
+
+"""
+Changes to one scope's format rules. Omitted fields stay as they are; null inherits the field again.
+"""
+input LibraryFormatRulesInput {
+	"""
+	Accepted containers, 1 to 32 codes. Replaces the whole list.
+	"""
+	containers: [String!]
+	"""
+	Accepted video codecs, 1 to 32 names. Replaces the whole list.
+	"""
+	videoCodecs: [String!]
+	"""
+	Accepted audio codecs, 1 to 32 names. Replaces the whole list.
+	"""
+	audioCodecs: [String!]
+	"""
+	Audio tracks the audio codec list applies to.
+	"""
+	audioScope: LibraryRuleAudioScope
+	"""
+	Container to prefer. Must be accepted in this scope and in every scope that inherits it.
+	"""
+	preferredContainer: String
+	"""
+	Container the files of one season should share.
+	"""
+	seasonContainer: LibraryRuleSeasonContainer
+	"""
+	Container to choose when a season has no majority. Must be accepted like the preferred one.
+	"""
+	tieContainer: String
+}
+
+"""
 A facet's library graph, limited to the titles the viewer can see. Layout coordinates are not included.
 """
 type LibraryGraph {
@@ -17401,6 +17487,174 @@ type LibraryRootPayload {
 	Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
 	"""
 	availableBytes: Long
+}
+
+"""
+Audio tracks that must use an accepted codec.
+"""
+enum LibraryRuleAudioScope {
+	"""
+	The primary audio track only.
+	"""
+	PRIMARY
+	"""
+	Every audio track in the file.
+	"""
+	ANY
+}
+
+"""
+Audio track scope in effect.
+"""
+type LibraryRuleAudioScopeChoice {
+	"""
+	Audio tracks that must use an accepted codec.
+	"""
+	value: LibraryRuleAudioScope!
+	"""
+	Scope the value comes from.
+	"""
+	source: LibraryRuleSource!
+}
+
+"""
+Container code in effect.
+"""
+type LibraryRuleContainer {
+	"""
+	Canonical container code.
+	"""
+	value: String!
+	"""
+	Scope the value comes from.
+	"""
+	source: LibraryRuleSource!
+}
+
+"""
+Archive path of one connected shared drive.
+"""
+type LibraryRuleDiscardPath {
+	"""
+	Connected shared drive ID.
+	"""
+	driveId: ID!
+	"""
+	Path relative to the shared drive root.
+	"""
+	path: String!
+	"""
+	Version of the saved path.
+	"""
+	version: Long!
+}
+
+"""
+List of accepted codes in effect.
+"""
+type LibraryRuleList {
+	"""
+	Canonical codes in alphabetical order.
+	"""
+	values: [String!]!
+	"""
+	Scope the whole list comes from. Lists are not merged.
+	"""
+	source: LibraryRuleSource!
+}
+
+"""
+Container the files of one season should share.
+"""
+enum LibraryRuleSeasonContainer {
+	"""
+	The container most files of the season already use.
+	"""
+	MAJORITY
+	"""
+	The preferred container.
+	"""
+	PREFERRED
+	"""
+	Any accepted container. The files may differ.
+	"""
+	ANY
+}
+
+"""
+Season container choice in effect.
+"""
+type LibraryRuleSeasonContainerChoice {
+	"""
+	Container the files of one season should share.
+	"""
+	value: LibraryRuleSeasonContainer!
+	"""
+	Scope the value comes from.
+	"""
+	source: LibraryRuleSource!
+}
+
+"""
+Scope a rule's value comes from.
+"""
+enum LibraryRuleSource {
+	"""
+	Built-in default. No scope sets the field.
+	"""
+	DEFAULT
+	"""
+	Set for the whole instance.
+	"""
+	GLOBAL
+	"""
+	Set for the facet.
+	"""
+	FACET
+	"""
+	Set for the library.
+	"""
+	LIBRARY
+}
+
+"""
+Library rules in effect for the instance, a facet or a library.
+"""
+type LibraryRules {
+	"""
+	Facet of the scope. Null for the whole instance.
+	"""
+	facet: MediaFacetValue
+	"""
+	Library of the scope. Null for the instance and for a facet.
+	"""
+	libraryId: ID
+	"""
+	Library name. Null for the instance and for a facet.
+	"""
+	libraryName: String
+	"""
+	Digest of the rules in effect and their sources. Send it back when saving.
+	"""
+	revision: String!
+	"""
+	File format rules.
+	"""
+	formats: LibraryFormatRules!
+}
+
+"""
+Scope of the library rules. Leave both fields out for the whole instance.
+"""
+input LibraryRulesScopeInput {
+	"""
+	Facet to read or change. Do not combine with libraryId.
+	"""
+	facet: MediaFacetValue
+	"""
+	Library to read or change. Do not combine with facet.
+	"""
+	libraryId: ID
 }
 
 """
@@ -33108,6 +33362,15 @@ type MutationRoot {
 		"""
 		id: ID!
 	): Boolean!
+	"""
+	Save library rules for one scope. Only stores the rules: no file is evaluated, moved or removed.
+	"""
+	setLibraryRules(
+		"""
+		Scope, expected revision and fields to change.
+		"""
+		input: SetLibraryRulesInput!
+	): LibraryRules!
 }
 
 """
@@ -40312,6 +40575,19 @@ type QueryRoot {
 		"""
 		offset: Int! = 0
 	): AcquisitionSourcePagePayload!
+	"""
+	Library rules in effect for the instance, a facet or a library. Requires MANAGE_CATALOG_SETTINGS.
+	"""
+	libraryRules(
+		"""
+		Scope to read.
+		"""
+		scope: LibraryRulesScopeInput!
+	): LibraryRules!
+	"""
+	Library rules of every library, for programs outside Scryer. Requires MANAGE_CATALOG_SETTINGS.
+	"""
+	externalLibraryRules: ExternalLibraryRules!
 }
 
 """
@@ -44781,6 +45057,24 @@ input SetLibraryFullHashBackfillInput {
 	Whether the background full-hash job reads this library's files. Off, a file's full hash is read only when something needs it.
 	"""
 	enabled: Boolean!
+}
+
+"""
+Changes to the library rules of one scope.
+"""
+input SetLibraryRulesInput {
+	"""
+	Scope to change.
+	"""
+	scope: LibraryRulesScopeInput!
+	"""
+	Revision of this scope from the latest read. A different current revision is refused.
+	"""
+	expectedRevision: String!
+	"""
+	Format rules to change.
+	"""
+	formats: LibraryFormatRulesInput!
 }
 
 """

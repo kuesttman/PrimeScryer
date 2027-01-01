@@ -1,0 +1,20 @@
+# Library rules in effect for one scope: accepted formats, each with where it comes from. Read-only.
+# Empty scope: the instance. Else a facet (MOVIE, SERIES, ANIME) or a libraryId, never both.
+# Variables: {"scope": {"facet": "ANIME"}}
+query LibraryRules($scope: LibraryRulesScopeInput!) {
+  libraryRules(scope: $scope) {
+    facet
+    libraryId
+    libraryName
+    revision
+    formats {
+      containers { values source }
+      videoCodecs { values source }
+      audioCodecs { values source }
+      audioScope { value source }
+      preferredContainer { value source }
+      seasonContainer { value source }
+      tieContainer { value source }
+    }
+  }
+}

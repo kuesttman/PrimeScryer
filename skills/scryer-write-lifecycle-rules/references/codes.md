@@ -37,6 +37,17 @@ Saving and validating:
 | `LIFECYCLE_SYSTEM_RULE_READ_ONLY`, `LIFECYCLE_SYSTEM_RULE_RENAME_REFUSED`, `LIFECYCLE_SYSTEM_RULE_DELETE_REFUSED` | The built-in rule's name and source are fixed. |
 | `LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY`, `LIFECYCLE_RULE_DELETE_HAS_ACTIVE_CANDIDATES` | Disable the rule instead. |
 
+Library rules (`setLibraryRules`, `libraryRules`):
+
+| Reason | Meaning |
+| --- | --- |
+| `LIBRARY_RULES_STALE_REVISION` (extension `currentRevision`) | The rules in effect changed since they were read. Read the scope again. |
+| `LIBRARY_RULES_EMPTY_ALLOWLIST` (extension `field`) | A list needs at least one entry. Send null to inherit it. |
+| `LIBRARY_RULES_LIMIT_OUT_OF_RANGE` (extensions `field`, `maximum`) | The list is too long. |
+| `LIBRARY_RULES_UNKNOWN_CODEC`, `LIBRARY_RULES_INVALID_CONTAINER` (extensions `field`, `value`) | The name is not a known codec, or not a video container code. |
+| `LIBRARY_RULES_CONTAINER_NOT_ALLOWED` (extensions `field`, `value`, `facet`, `libraryId`) | The preferred or tie container would not be accepted in the named scope. `facet` and `libraryId` are absent for the instance. |
+| `LIBRARY_RULES_SCOPE_NOT_FOUND`, `LIBRARY_RULES_SCOPE_AMBIGUOUS` | No such library, or both a facet and a library were sent. |
+
 Preview:
 
 | Reason | Meaning |
