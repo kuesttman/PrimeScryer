@@ -101,6 +101,10 @@ struct JobRunWriteGate {
 
 #[derive(Default)]
 pub(crate) struct RecordingJobRunRepo {
+    pub(super) operations_writes: AtomicUsize,
+    limits: Mutex<crate::external_work::OperationsLimits>,
+    servers: Mutex<HashMap<String, crate::external_work::ServerSnapshot>>,
+    drive: Mutex<(chrono::NaiveDate, crate::external_work::DriveCheckpoint)>,
     pub(super) runs: Arc<Mutex<Vec<JobRunRecord>>>,
     after_write: Mutex<Option<JobRunWriteGate>>,
     lifecycle_action_job_receipts: Option<LifecycleActionJobReceipts>,
@@ -168,6 +172,57 @@ impl RecordingJobRunRepo {
 
 #[async_trait]
 impl JobRunRepository for RecordingJobRunRepo {
+    async fn operations_limits(&self) -> AppResult<crate::external_work::OperationsLimits> {
+        Ok(self.limits.lock().await.clone())
+    }
+
+    async fn save_operations_limits(
+        &self,
+        limits: &crate::external_work::OperationsLimits,
+    ) -> AppResult<()> {
+        *self.limits.lock().await = limits.clone();
+        self.operations_writes.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn external_servers(&self) -> AppResult<Vec<crate::external_work::ServerSnapshot>> {
+        Ok(self.servers.lock().await.values().cloned().collect())
+    }
+
+    async fn save_external_server(
+        &self,
+        snapshot: &crate::external_work::ServerSnapshot,
+    ) -> AppResult<()> {
+        self.servers
+            .lock()
+            .await
+            .insert(snapshot.health.id.clone(), snapshot.clone());
+        self.operations_writes.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn drive_checkpoint(
+        &self,
+        day: chrono::NaiveDate,
+    ) -> AppResult<crate::external_work::DriveCheckpoint> {
+        let (stored, mut data) = self.drive.lock().await.clone();
+        if day != stored {
+            data.by_kind.clear();
+        }
+        Ok(data)
+    }
+
+    async fn save_drive_checkpoint(
+        &self,
+        day: chrono::NaiveDate,
+        checkpoint: &crate::external_work::DriveCheckpoint,
+        _prune: bool,
+    ) -> AppResult<()> {
+        *self.drive.lock().await = (day, checkpoint.clone());
+        self.operations_writes.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord> {
         self.runs.lock().await.push(run.clone());
         self.after_write(&run.id).await;
