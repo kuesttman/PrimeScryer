@@ -2852,6 +2852,7 @@ impl AppUseCase {
                 "this pass runs when its background service starts it",
             )),
             JobKey::BackupRestore
+            | JobKey::LibraryPrimaryFiles
             | JobKey::InteractiveReleaseSearch
             | JobKey::ExternalImportWarmup
             | JobKey::ExternalWork

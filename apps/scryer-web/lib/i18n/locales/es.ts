@@ -5787,6 +5787,33 @@ const es: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Esta búsqueda ya no está en curso.",
   "jobs.cancelSearchFailed": "No se pudo cancelar la búsqueda.",
   "jobs.action.runArtworkNow": "Ejecutar ahora (omitir la programación)",
+  "operations.serversTab": "Servidores y límites",
+  "operations.servers": "Servidores",
+  "operations.noServers": "Ningún servidor ha enviado una señal todavía.",
+  "operations.disk": "Disco",
+  "operations.lowDisk": "Disco casi lleno",
+  "operations.idle": "Sin tareas activas",
+  "operations.bandwidth": "Ancho de banda en uso",
+  "operations.driveToday": "Drive hoy",
+  "operations.quota": "Cuota diaria de Drive",
+  "operations.quotaReached": "Cuota alcanzada",
+  "operations.waitingSchedule": "En espera de que termine la pausa programada.",
+  "operations.waitingQuota": "En espera: se alcanzó la cuota diaria de Drive.",
+  "operations.pauseUploads": "Pausar subidas hasta medianoche",
+  "operations.warnOnly": "Solo avisar",
+  "operations.bandwidthCap": "Límite de ancho de banda",
+  "operations.pauses": "Horarios de pausa",
+  "operations.localTime":
+    "Hora local de la instancia. Las pausas que cruzan la medianoche empiezan los días seleccionados.",
+  "operations.noPauses": "No hay pausas programadas.",
+  "operations.invalidPauseName":
+    "Escribe un nombre para la pausa de hasta 80 caracteres.",
+  "operations.quotaAction": "Al alcanzar la cuota",
+  "operations.invalidQuota": "Introduce un número entero positivo de GB.",
+  "operations.invalidBandwidth":
+    "Usa enteros positivos en Mbps para un máximo de 64 servidores.",
+  "operations.invalidWindow":
+    "Selecciona al menos un día y dos horas distintas.",
   "operations.title": "Operaciones",
   "operations.now": "Ahora",
   "operations.results": "Resultados y errores",
@@ -9822,6 +9849,29 @@ const es: LocaleDictionary = {
   "scoring.refreshFailed":
     "No se pudieron actualizar las puntuaciones. Revisa tu selección y tus permisos.",
   "mediaFile.primary": "Principal",
+  "settings.automaticPrimary": "Elegir el archivo principal automáticamente",
+  "settings.automaticPrimaryHelp":
+    "En todas las bibliotecas, elige el archivo con mayor puntuación cuando cambien los archivos o termine el análisis. Se conservan las elecciones manuales.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Revisar archivos principales",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Elige los mejores archivos de toda esta biblioteca. Se conservan las elecciones manuales y los archivos en disco.",
+  "settings.primaryChanges": "Cambios propuestos en esta página · {{count}}",
+  "settings.primaryMore":
+    "Quedan elementos por revisar en la página siguiente.",
+  "jobs.primaryChanged": "Cambios aplicados · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "El archivo principal cambió durante la actualización. Inténtalo de nuevo.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "La selección del archivo principal no está disponible.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "No se puede deshacer porque el archivo principal ha cambiado.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "No se puede deshacer porque el archivo anterior ya no está disponible.",
+  "history.automaticPrimary": "Archivo principal cambiado automáticamente",
+  "history.undoAutomaticPrimary":
+    "¿Elegir manualmente este archivo anterior? Sustituirá a la selección actual.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "La selección automática del archivo principal está desactivada.",
   "mediaFile.manualPrimary": "Principal (manual)",
   "mediaFile.clearManualPrimary": "Volver a la selección automática",
   "mediaFile.additional": "Adicional",
@@ -17817,6 +17867,10 @@ const es: LocaleDictionary = {
     "La monitorización de este chat está desactivada.",
   "telegram.refusal.channelInaccessible":
     "Telegram denegó el acceso a este chat.",
+  "telegram.refusal.historyWithheld":
+    "Telegram cuenta archivos en este chat, pero no devolvió ninguno. Scryer seguirá intentándolo.",
+  "telegram.refusal.historyInProgress":
+    "Este chat ya forma parte de la lectura en curso.",
   "telegram.refusal.channelLimit":
     "Se ha alcanzado el límite de 10.000 canales y grupos.",
   "telegram.refusal.invalidRequest":

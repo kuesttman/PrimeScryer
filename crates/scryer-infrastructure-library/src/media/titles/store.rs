@@ -1868,6 +1868,44 @@ impl TitleRepository for TitleStore {
         )))
     }
 
+    async fn primary_titles_after(
+        &self,
+        library_id: &str,
+        after: Option<(&str, &str)>,
+        limit: u32,
+    ) -> AppResult<Vec<Title>> {
+        // Only scoring, movie scope and history snapshot fields are needed.
+        let projection = scryer_application::primary_files::PRIMARY_TITLE_PROJECTION;
+        let columns = TITLE_COLUMNS
+            .split(',')
+            .map(str::trim)
+            .filter(|column| title_column_selected(column, projection))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut sql = format!("SELECT {columns} FROM titles WHERE library_id = {{}}");
+        let mut args = vec![SqlArg::Text(library_id.to_owned())];
+        if let Some((name, id)) = after {
+            // SQLite needs the explicit lower bound to seek into the expression
+            // column of idx_titles_library_name rather than restart at page one.
+            sql.push_str(" AND LOWER(name) >= LOWER({}) AND (LOWER(name), id) > (LOWER({}), {})");
+            args.extend([name, name, id].map(|value| SqlArg::Text(value.to_owned())));
+        }
+        sql.push_str(" ORDER BY LOWER(name), id LIMIT {}");
+        args.push(SqlArg::I64(i64::from(limit.min(51))));
+        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+        let base_path = normalized_base_path();
+        rows.iter()
+            .map(|row| {
+                title_from_projection_row(
+                    &SelectedTitleRow { row, projection },
+                    PersistedTitleReadMode::Presentation,
+                    projection.include_external_ids,
+                    &base_path,
+                )
+            })
+            .collect()
+    }
+
     /// Served by `idx_titles_library_name` (`library_id, lower(name), id`),
     /// which covers the filter, the order and the id.
     async fn list_title_ids_for_libraries(
@@ -2849,9 +2887,7 @@ impl TitleRepository for TitleStore {
         ids: &[String],
         projection: TitleListProjection,
     ) -> AppResult<Vec<Title>> {
-        if projection.include_external_ids
-            || projection.row == scryer_application::TitleRowProjection::ALL
-        {
+        if projection.row == scryer_application::TitleRowProjection::ALL {
             return self.get_by_ids(ids).await;
         }
         if ids.is_empty() {
@@ -2883,7 +2919,7 @@ impl TitleRepository for TitleStore {
                 titles.push(title_from_projection_row(
                     &SelectedTitleRow { row, projection },
                     PersistedTitleReadMode::Presentation,
-                    false,
+                    projection.include_external_ids,
                     &base_path,
                 )?);
             }

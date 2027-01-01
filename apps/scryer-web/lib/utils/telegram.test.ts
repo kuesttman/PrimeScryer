@@ -285,6 +285,16 @@ test("channel history distinguishes a gap, an active retry, and stopped monitori
     historyState({ ...enabled, history: stopped }, true).reason,
     "telegram.refusal.floodWait",
   );
+  // A dialog that never delivered a file explains itself instead of "unread".
+  const withheld = historyState(
+    {
+      ...enabled,
+      history: { ...row.history, stopReason: "TELEGRAM_HISTORY_WITHHELD" },
+    },
+    true,
+  );
+  assert.equal(withheld.key, "telegram.stopped");
+  assert.equal(withheld.reason, "telegram.refusal.historyWithheld");
   assert.equal(
     historyState({ ...enabled, history: { ...stopped, reading: true } }, true)
       .key,

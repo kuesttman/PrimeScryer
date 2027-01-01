@@ -6051,6 +6051,33 @@ const pl: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "To wyszukiwanie już nie trwa.",
   "jobs.cancelSearchFailed": "Nie udało się anulować wyszukiwania.",
   "jobs.action.runArtworkNow": "Uruchom teraz (pomiń harmonogram)",
+  "operations.serversTab": "Serwery i limity",
+  "operations.servers": "Serwery",
+  "operations.noServers": "Żaden serwer nie wysłał jeszcze sygnału.",
+  "operations.disk": "Dysk",
+  "operations.lowDisk": "Dysk prawie pełny",
+  "operations.idle": "Brak aktywnych zadań",
+  "operations.bandwidth": "Używane pasmo",
+  "operations.driveToday": "Dysk Google dzisiaj",
+  "operations.quota": "Dzienny limit Dysku Google",
+  "operations.quotaReached": "Osiągnięto limit",
+  "operations.waitingSchedule": "Oczekiwanie na koniec zaplanowanej przerwy.",
+  "operations.waitingQuota": "Oczekiwanie: osiągnięto dzienny limit Dysku.",
+  "operations.pauseUploads": "Wstrzymaj przesyłanie do północy",
+  "operations.warnOnly": "Tylko ostrzegaj",
+  "operations.bandwidthCap": "Limit przepustowości",
+  "operations.pauses": "Godziny przerw",
+  "operations.localTime":
+    "Czas lokalny instancji. Przerwy trwające po północy zaczynają się w wybrane dni.",
+  "operations.noPauses": "Brak zaplanowanych przerw.",
+  "operations.invalidPauseName":
+    "Podaj nazwę wstrzymania o długości do 80 znaków.",
+  "operations.quotaAction": "Po osiągnięciu limitu",
+  "operations.invalidQuota": "Podaj dodatnią liczbę całkowitą w GB.",
+  "operations.invalidBandwidth":
+    "Podaj dodatnie liczby całkowite w Mbps dla maksymalnie 64 serwerów.",
+  "operations.invalidWindow":
+    "Wybierz co najmniej jeden dzień i dwie różne godziny.",
   "operations.title": "Operacje",
   "operations.now": "Teraz",
   "operations.results": "Wyniki i błędy",
@@ -9821,6 +9848,29 @@ const pl: LocaleDictionary = {
   "scoring.refreshFailed":
     "Nie udało się odświeżyć wyników. Sprawdź zaznaczenie i uprawnienia.",
   "mediaFile.primary": "Główny",
+  "settings.automaticPrimary": "Automatycznie wybieraj plik główny",
+  "settings.automaticPrimaryHelp":
+    "We wszystkich bibliotekach po zmianie plików lub zakończeniu analizy wybierz plik z najwyższą oceną. Ręczne wybory zostaną zachowane.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Oceń ponownie pliki główne",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Wybierz najlepsze pliki w całej tej bibliotece. Ręczne wybory i pliki na dysku zostaną zachowane.",
+  "settings.primaryChanges": "Proponowane zmiany na tej stronie · {{count}}",
+  "settings.primaryMore":
+    "Na następnej stronie są kolejne pozycje do sprawdzenia.",
+  "jobs.primaryChanged": "Wprowadzone zmiany · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Plik główny zmienił się podczas aktualizacji. Spróbuj ponownie.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Wybór pliku głównego jest niedostępny.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Nie można cofnąć zmiany, ponieważ plik główny się zmienił.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Nie można cofnąć zmiany, ponieważ poprzedni plik nie jest już dostępny.",
+  "history.automaticPrimary": "Plik główny zmieniono automatycznie",
+  "history.undoAutomaticPrimary":
+    "Wybrać ręcznie ten poprzedni plik? Zastąpi on bieżący wybór.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatyczny wybór pliku głównego jest wyłączony.",
   "mediaFile.manualPrimary": "Główny (wybrany ręcznie)",
   "mediaFile.clearManualPrimary": "Wróć do automatycznego wyboru",
   "mediaFile.additional": "Dodatkowy",
@@ -17661,6 +17711,10 @@ const pl: LocaleDictionary = {
     "Monitorowanie tego czatu jest wyłączone.",
   "telegram.refusal.channelInaccessible":
     "Telegram odmówił dostępu do tego czatu.",
+  "telegram.refusal.historyWithheld":
+    "Telegram wykazuje pliki w tym czacie, ale żadnego nie zwrócił. Scryer będzie ponawiać próby.",
+  "telegram.refusal.historyInProgress":
+    "Ten czat jest już objęty trwającym odczytem.",
   "telegram.refusal.channelLimit": "Osiągnięto limit 10 000 kanałów i grup.",
   "telegram.refusal.invalidRequest": "Sprawdź kanał, bibliotekę i filtry.",
   "telegram.refusal.notConfigured":

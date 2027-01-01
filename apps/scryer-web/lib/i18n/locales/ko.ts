@@ -5645,6 +5645,33 @@ const ko: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "이 검색은 더 이상 실행 중이 아닙니다.",
   "jobs.cancelSearchFailed": "검색을 취소하지 못했습니다.",
   "jobs.action.runArtworkNow": "지금 실행(일정 무시)",
+  "operations.serversTab": "서버 및 제한",
+  "operations.servers": "서버",
+  "operations.noServers": "아직 신호를 보낸 서버가 없습니다.",
+  "operations.disk": "디스크",
+  "operations.lowDisk": "디스크가 거의 가득 참",
+  "operations.idle": "활성 작업 없음",
+  "operations.bandwidth": "사용 중인 대역폭",
+  "operations.driveToday": "오늘의 드라이브 사용량",
+  "operations.quota": "드라이브 일일 할당량",
+  "operations.quotaReached": "할당량 도달",
+  "operations.waitingSchedule":
+    "예약된 일시 중지가 끝나기를 기다리는 중입니다.",
+  "operations.waitingQuota": "대기 중: Drive 일일 할당량에 도달했습니다.",
+  "operations.pauseUploads": "자정까지 업로드 일시 중지",
+  "operations.warnOnly": "경고만 표시",
+  "operations.bandwidthCap": "대역폭 제한",
+  "operations.pauses": "일시 중지 시간대",
+  "operations.localTime":
+    "인스턴스의 현지 시간입니다. 자정을 넘기는 일시 중지는 선택한 요일에 시작됩니다.",
+  "operations.noPauses": "예약된 일시 중지가 없습니다.",
+  "operations.invalidPauseName": "80자 이내의 일시 정지 이름을 입력하세요.",
+  "operations.quotaAction": "할당량에 도달하면",
+  "operations.invalidQuota": "GB 단위로 양의 정수를 입력하세요.",
+  "operations.invalidBandwidth":
+    "최대 64개 서버에 Mbps 단위로 양의 정수를 입력하세요.",
+  "operations.invalidWindow":
+    "요일을 하나 이상 선택하고 서로 다른 두 시간을 지정하세요.",
   "operations.title": "작업",
   "operations.now": "현재",
   "operations.results": "결과 및 오류",
@@ -9457,6 +9484,28 @@ const ko: LocaleDictionary = {
   "scoring.refreshFailed":
     "점수를 새로 고칠 수 없습니다. 선택 항목과 권한을 확인하세요.",
   "mediaFile.primary": "기본",
+  "settings.automaticPrimary": "기본 파일 자동 선택",
+  "settings.automaticPrimaryHelp":
+    "모든 라이브러리에서 파일이 변경되거나 분석이 끝나면 점수가 가장 높은 파일을 선택합니다. 수동 선택은 유지됩니다.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "기본 파일 다시 검토",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "이 라이브러리 전체에서 가장 적합한 파일을 선택합니다. 수동 선택과 디스크의 파일은 그대로 유지됩니다.",
+  "settings.primaryChanges": "이 페이지의 변경 제안 건수 · {{count}}",
+  "settings.primaryMore": "다음 페이지에 확인할 항목이 더 있습니다.",
+  "jobs.primaryChanged": "적용된 변경 건수 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "업데이트 중에 기본 파일이 변경되었습니다. 다시 시도하세요.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "기본 파일을 선택할 수 없습니다.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "기본 파일이 변경되어 실행을 취소할 수 없습니다.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "이전 파일을 더 이상 사용할 수 없어 실행을 취소할 수 없습니다.",
+  "history.automaticPrimary": "기본 파일이 자동으로 변경됨",
+  "history.undoAutomaticPrimary":
+    "이전 파일을 수동으로 선택하시겠습니까? 현재 선택이 대체됩니다.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "기본 파일 자동 선택이 꺼져 있습니다.",
   "mediaFile.manualPrimary": "기본 (수동)",
   "mediaFile.clearManualPrimary": "자동 선택으로 돌아가기",
   "mediaFile.additional": "추가",
@@ -17089,6 +17138,10 @@ const ko: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "이 대화의 모니터링이 꺼져 있습니다.",
   "telegram.refusal.channelInaccessible":
     "Telegram에서 이 대화에 대한 접근을 거부했습니다.",
+  "telegram.refusal.historyWithheld":
+    "Telegram에는 이 대화에 파일이 있다고 표시되지만 하나도 반환되지 않았습니다. Scryer가 계속 다시 시도합니다.",
+  "telegram.refusal.historyInProgress":
+    "이 대화는 진행 중인 읽기에 이미 포함되어 있습니다.",
   "telegram.refusal.channelLimit":
     "채널 및 그룹 한도인 10,000개에 도달했습니다.",
   "telegram.refusal.invalidRequest": "채널, 라이브러리 및 필터를 확인하세요.",

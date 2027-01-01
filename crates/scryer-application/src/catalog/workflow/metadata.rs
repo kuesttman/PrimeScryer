@@ -1014,8 +1014,15 @@ impl AppUseCase {
         file_id: &str,
         series_movie_link_id: Option<&str>,
     ) -> AppResult<Title> {
-        self.change_primary_file(actor, title_id, file_id, None, series_movie_link_id, false)
-            .await
+        self.change_primary_file(
+            actor,
+            title_id,
+            file_id,
+            None,
+            series_movie_link_id,
+            crate::primary_files::PrimaryAction::Set { expected: None },
+        )
+        .await
     }
 
     pub async fn set_primary_episode_file(
@@ -1025,8 +1032,15 @@ impl AppUseCase {
         episode_id: &str,
         file_id: &str,
     ) -> AppResult<Title> {
-        self.change_primary_file(actor, title_id, file_id, Some(episode_id), None, false)
-            .await
+        self.change_primary_file(
+            actor,
+            title_id,
+            file_id,
+            Some(episode_id),
+            None,
+            crate::primary_files::PrimaryAction::Set { expected: None },
+        )
+        .await
     }
 
     pub async fn clear_manual_primary(
@@ -1043,19 +1057,19 @@ impl AppUseCase {
             file_id,
             episode_id,
             series_movie_link_id,
-            true,
+            crate::primary_files::PrimaryAction::Clear,
         )
         .await
     }
 
-    async fn change_primary_file(
+    pub async fn change_primary_file(
         &self,
         actor: &User,
         title_id: &str,
         file_id: &str,
         episode_id: Option<&str>,
         series_movie_link_id: Option<&str>,
-        clear: bool,
+        action: crate::primary_files::PrimaryAction<'_>,
     ) -> AppResult<Title> {
         let title = self
             .require_title_permission(
@@ -1070,6 +1084,12 @@ impl AppUseCase {
                 &title.id,
             )
             .await?;
+        let (clear, expected_primary_file_id) = match action {
+            crate::primary_files::PrimaryAction::Clear => (true, None),
+            crate::primary_files::PrimaryAction::Set { expected } => {
+                (false, expected.map(str::to_owned))
+            }
+        };
         let request = crate::primary_files::ManualPrimary {
             title: title.clone(),
             actor: actor.into(),
@@ -1077,6 +1097,7 @@ impl AppUseCase {
             episode_id: episode_id.map(str::to_owned),
             series_movie_link_id: series_movie_link_id.map(str::to_owned),
             clear,
+            expected_primary_file_id,
         };
         if let Some(event) = self
             .services

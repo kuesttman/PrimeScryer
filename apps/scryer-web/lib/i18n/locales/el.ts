@@ -6101,6 +6101,33 @@ const el: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Αυτή η αναζήτηση δεν εκτελείται πλέον.",
   "jobs.cancelSearchFailed": "Δεν ήταν δυνατή η ακύρωση της αναζήτησης.",
   "jobs.action.runArtworkNow": "Εκτέλεση τώρα (παράκαμψη χρονοδιαγράμματος)",
+  "operations.serversTab": "Διακομιστές και όρια",
+  "operations.servers": "Διακομιστές",
+  "operations.noServers": "Δεν έχει στείλει ακόμη σήμα κανένας διακομιστής.",
+  "operations.disk": "Δίσκος",
+  "operations.lowDisk": "Ο δίσκος είναι σχεδόν γεμάτος",
+  "operations.idle": "Καμία ενεργή εργασία",
+  "operations.bandwidth": "Εύρος ζώνης σε χρήση",
+  "operations.driveToday": "Drive σήμερα",
+  "operations.quota": "Ημερήσιο όριο Drive",
+  "operations.quotaReached": "Το όριο εξαντλήθηκε",
+  "operations.waitingSchedule":
+    "Αναμονή για τη λήξη της προγραμματισμένης παύσης.",
+  "operations.waitingQuota": "Αναμονή: εξαντλήθηκε το ημερήσιο όριο του Drive.",
+  "operations.pauseUploads": "Παύση μεταφορτώσεων έως τα μεσάνυχτα",
+  "operations.warnOnly": "Μόνο ειδοποίηση",
+  "operations.bandwidthCap": "Όριο εύρους ζώνης",
+  "operations.pauses": "Ώρες παύσης",
+  "operations.localTime":
+    "Τοπική ώρα της εγκατάστασης. Οι παύσεις που περνούν τα μεσάνυχτα ξεκινούν τις επιλεγμένες ημέρες.",
+  "operations.noPauses": "Δεν υπάρχουν προγραμματισμένες παύσεις.",
+  "operations.invalidPauseName": "Δώστε όνομα παύσης έως 80 χαρακτήρες.",
+  "operations.quotaAction": "Όταν εξαντληθεί το όριο",
+  "operations.invalidQuota": "Εισαγάγετε θετικό ακέραιο αριθμό GB.",
+  "operations.invalidBandwidth":
+    "Χρησιμοποιήστε θετικούς ακέραιους σε Mbps για έως 64 διακομιστές.",
+  "operations.invalidWindow":
+    "Επιλέξτε τουλάχιστον μία ημέρα και δύο διαφορετικές ώρες.",
   "operations.title": "Εργασίες",
   "operations.now": "Τώρα",
   "operations.results": "Αποτελέσματα και σφάλματα",
@@ -9936,6 +9963,30 @@ const el: LocaleDictionary = {
   "scoring.refreshFailed":
     "Δεν ήταν δυνατή η ανανέωση των βαθμολογιών. Ελέγξτε την επιλογή και τα δικαιώματά σας.",
   "mediaFile.primary": "Κύριο",
+  "settings.automaticPrimary": "Αυτόματη επιλογή κύριου αρχείου",
+  "settings.automaticPrimaryHelp":
+    "Σε όλες τις βιβλιοθήκες, επιλέγεται το αρχείο με την υψηλότερη βαθμολογία όταν αλλάζουν τα αρχεία ή ολοκληρώνεται η ανάλυση. Οι χειροκίνητες επιλογές διατηρούνται.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Επανεξέταση κύριων αρχείων",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Επιλέγονται τα καλύτερα αρχεία σε όλη αυτή τη βιβλιοθήκη. Οι χειροκίνητες επιλογές και τα αρχεία στον δίσκο διατηρούνται.",
+  "settings.primaryChanges":
+    "Προτεινόμενες αλλαγές σε αυτή τη σελίδα · {{count}}",
+  "settings.primaryMore":
+    "Υπάρχουν κι άλλα στοιχεία για έλεγχο στην επόμενη σελίδα.",
+  "jobs.primaryChanged": "Αλλαγές που εφαρμόστηκαν · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Το κύριο αρχείο άλλαξε κατά την ενημέρωση. Δοκιμάστε ξανά.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Η επιλογή κύριου αρχείου δεν είναι διαθέσιμη.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Δεν είναι δυνατή η αναίρεση επειδή άλλαξε το κύριο αρχείο.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Δεν είναι δυνατή η αναίρεση επειδή το προηγούμενο αρχείο δεν είναι πλέον διαθέσιμο.",
+  "history.automaticPrimary": "Το κύριο αρχείο άλλαξε αυτόματα",
+  "history.undoAutomaticPrimary":
+    "Να επιλεγεί χειροκίνητα αυτό το προηγούμενο αρχείο; Θα αντικαταστήσει την τρέχουσα επιλογή.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Η αυτόματη επιλογή κύριου αρχείου είναι απενεργοποιημένη.",
   "mediaFile.manualPrimary": "Κύριο (χειροκίνητα)",
   "mediaFile.clearManualPrimary": "Επιστροφή στην αυτόματη επιλογή",
   "mediaFile.additional": "Πρόσθετο",
@@ -17914,6 +17965,10 @@ const el: LocaleDictionary = {
     "Η παρακολούθηση αυτής της συνομιλίας είναι απενεργοποιημένη.",
   "telegram.refusal.channelInaccessible":
     "Το Telegram αρνήθηκε την πρόσβαση σε αυτή τη συνομιλία.",
+  "telegram.refusal.historyWithheld":
+    "Το Telegram μετρά αρχεία σε αυτή τη συνομιλία, αλλά δεν επέστρεψε κανένα. Το Scryer θα συνεχίσει να προσπαθεί.",
+  "telegram.refusal.historyInProgress":
+    "Αυτή η συνομιλία περιλαμβάνεται ήδη στην ανάγνωση που βρίσκεται σε εξέλιξη.",
   "telegram.refusal.channelLimit":
     "Συμπληρώθηκε το όριο των 10.000 καναλιών και ομάδων.",
   "telegram.refusal.invalidRequest":

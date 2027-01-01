@@ -6016,6 +6016,33 @@ const hu: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Ez a keresés már nem fut.",
   "jobs.cancelSearchFailed": "Nem sikerült megszakítani a keresést.",
   "jobs.action.runArtworkNow": "Futtatás most (ütemezés felülírása)",
+  "operations.serversTab": "Kiszolgálók és korlátok",
+  "operations.servers": "Kiszolgálók",
+  "operations.noServers": "Még egy kiszolgáló sem jelentkezett.",
+  "operations.disk": "Lemez",
+  "operations.lowDisk": "A lemez majdnem megtelt",
+  "operations.idle": "Nincs aktív feladat",
+  "operations.bandwidth": "Használt sávszélesség",
+  "operations.driveToday": "Drive ma",
+  "operations.quota": "Napi Drive-kvóta",
+  "operations.quotaReached": "A kvóta betelt",
+  "operations.waitingSchedule": "Várakozás az ütemezett szünet végére.",
+  "operations.waitingQuota": "Várakozás: a Drive napi kvótája betelt.",
+  "operations.pauseUploads": "Feltöltések szüneteltetése éjfélig",
+  "operations.warnOnly": "Csak figyelmeztetés",
+  "operations.bandwidthCap": "Sávszélességkorlát",
+  "operations.pauses": "Szünetek",
+  "operations.localTime":
+    "A példány helyi ideje. Az éjfélen átnyúló szünetek a kijelölt napokon kezdődnek.",
+  "operations.noPauses": "Nincs ütemezett szünet.",
+  "operations.invalidPauseName":
+    "Adjon meg egy legfeljebb 80 karakteres nevet a szünetnek.",
+  "operations.quotaAction": "A kvóta elérésekor",
+  "operations.invalidQuota": "Adjon meg pozitív egész számot GB-ban.",
+  "operations.invalidBandwidth":
+    "Legfeljebb 64 kiszolgálóhoz adjon meg pozitív egész értékeket Mbps-ban.",
+  "operations.invalidWindow":
+    "Válasszon legalább egy napot és két eltérő időpontot.",
   "operations.title": "Műveletek",
   "operations.now": "Most",
   "operations.results": "Eredmények és hibák",
@@ -9762,6 +9789,29 @@ const hu: LocaleDictionary = {
   "scoring.refreshFailed":
     "Nem sikerült frissíteni a pontszámokat. Ellenőrizze a kijelölést és a jogosultságait.",
   "mediaFile.primary": "Elsődleges",
+  "settings.automaticPrimary": "Az elsődleges fájl automatikus kiválasztása",
+  "settings.automaticPrimaryHelp":
+    "A fájlok változásakor vagy az elemzés végén minden könyvtárban a legtöbb pontot kapott fájl lesz az elsődleges. A kézi választások megmaradnak.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Elsődleges fájlok felülvizsgálata",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "A legjobb fájlok kiválasztása a teljes könyvtárban. A kézi választások és a lemezen lévő fájlok megmaradnak.",
+  "settings.primaryChanges": "Javasolt módosítások ezen az oldalon · {{count}}",
+  "settings.primaryMore":
+    "A következő oldalon további elemeket kell ellenőrizni.",
+  "jobs.primaryChanged": "Végrehajtott módosítások · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Az elsődleges fájl frissítés közben megváltozott. Próbálja újra.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Az elsődleges fájl kiválasztása nem érhető el.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "A módosítás nem vonható vissza, mert megváltozott az elsődleges fájl.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "A módosítás nem vonható vissza, mert a korábbi fájl már nem érhető el.",
+  "history.automaticPrimary": "Az elsődleges fájl automatikusan megváltozott",
+  "history.undoAutomaticPrimary":
+    "Kézzel kiválasztja ezt a korábbi fájlt? Ez felülírja a jelenlegi választást.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Az elsődleges fájl automatikus kiválasztása ki van kapcsolva.",
   "mediaFile.manualPrimary": "Elsődleges (kézi)",
   "mediaFile.clearManualPrimary": "Vissza az automatikus kiválasztáshoz",
   "mediaFile.additional": "További",
@@ -17549,6 +17599,10 @@ const hu: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "A csevegés figyelése ki van kapcsolva.",
   "telegram.refusal.channelInaccessible":
     "A Telegram megtagadta a hozzáférést ehhez a csevegéshez.",
+  "telegram.refusal.historyWithheld":
+    "A Telegram szerint vannak fájlok ebben a csevegésben, de egyet sem adott vissza. A Scryer tovább próbálkozik.",
+  "telegram.refusal.historyInProgress":
+    "Ez a csevegés már szerepel a folyamatban lévő olvasásban.",
   "telegram.refusal.channelLimit":
     "A csatornák és csoportok száma elérte a 10 000-es korlátot.",
   "telegram.refusal.invalidRequest":

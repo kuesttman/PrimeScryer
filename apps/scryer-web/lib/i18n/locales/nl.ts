@@ -5718,6 +5718,33 @@ const nl: LocaleDictionary = {
     "Deze zoekopdracht wordt niet meer uitgevoerd.",
   "jobs.cancelSearchFailed": "De zoekopdracht annuleren is mislukt.",
   "jobs.action.runArtworkNow": "Nu uitvoeren (schema overslaan)",
+  "operations.serversTab": "Servers en limieten",
+  "operations.servers": "Servers",
+  "operations.noServers": "Er heeft zich nog geen server gemeld.",
+  "operations.disk": "Schijf",
+  "operations.lowDisk": "Schijf bijna vol",
+  "operations.idle": "Geen actieve taken",
+  "operations.bandwidth": "Gebruikte bandbreedte",
+  "operations.driveToday": "Drive vandaag",
+  "operations.quota": "Dagelijks Drive-quotum",
+  "operations.quotaReached": "Quotum bereikt",
+  "operations.waitingSchedule": "Wacht tot de geplande pauze voorbij is.",
+  "operations.waitingQuota": "Wacht: dagquotum voor Drive bereikt.",
+  "operations.pauseUploads": "Uploads pauzeren tot middernacht",
+  "operations.warnOnly": "Alleen waarschuwen",
+  "operations.bandwidthCap": "Bandbreedtelimiet",
+  "operations.pauses": "Pauzetijden",
+  "operations.localTime":
+    "Lokale tijd van de instantie. Pauzes die na middernacht eindigen, beginnen op de geselecteerde dagen.",
+  "operations.noPauses": "Geen geplande pauzes.",
+  "operations.invalidPauseName":
+    "Voer een naam van maximaal 80 tekens in voor de pauze.",
+  "operations.quotaAction": "Wanneer het quotum is bereikt",
+  "operations.invalidQuota": "Voer een positief geheel aantal GB in.",
+  "operations.invalidBandwidth":
+    "Gebruik positieve gehele getallen in Mbps voor maximaal 64 servers.",
+  "operations.invalidWindow":
+    "Selecteer minstens één dag en twee verschillende tijden.",
   "operations.title": "Bewerkingen",
   "operations.now": "Nu",
   "operations.results": "Resultaten en fouten",
@@ -9695,6 +9722,31 @@ const nl: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kan scores niet vernieuwen. Controleer je selectie en rechten.",
   "mediaFile.primary": "Primair",
+  "settings.automaticPrimary": "Automatisch het primaire bestand kiezen",
+  "settings.automaticPrimaryHelp":
+    "Kies in alle bibliotheken het bestand met de hoogste score als bestanden veranderen of de analyse is voltooid. Handmatige keuzes blijven behouden.",
+  "jobs.builtin.LibraryPrimaryFiles.name":
+    "Primaire bestanden opnieuw beoordelen",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Kies de beste bestanden in deze hele bibliotheek. Handmatige keuzes en bestanden op schijf blijven behouden.",
+  "settings.primaryChanges":
+    "Voorgestelde wijzigingen op deze pagina · {{count}}",
+  "settings.primaryMore":
+    "Op de volgende pagina zijn er meer items om te controleren.",
+  "jobs.primaryChanged": "Toegepaste wijzigingen · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Het primaire bestand is tijdens het bijwerken gewijzigd. Probeer het opnieuw.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "De selectie van het primaire bestand is niet beschikbaar.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Ongedaan maken kan niet omdat het primaire bestand is gewijzigd.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Ongedaan maken kan niet omdat het vorige bestand niet meer beschikbaar is.",
+  "history.automaticPrimary": "Primair bestand automatisch gewijzigd",
+  "history.undoAutomaticPrimary":
+    "Dit eerdere bestand handmatig kiezen? Het vervangt de huidige selectie.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatische selectie van het primaire bestand staat uit.",
   "mediaFile.manualPrimary": "Primair (handmatig)",
   "mediaFile.clearManualPrimary": "Terug naar automatische selectie",
   "mediaFile.additional": "Extra",
@@ -17607,6 +17659,10 @@ const nl: LocaleDictionary = {
     "Monitoring is uitgeschakeld voor deze chat.",
   "telegram.refusal.channelInaccessible":
     "Telegram heeft de toegang tot deze chat geweigerd.",
+  "telegram.refusal.historyWithheld":
+    "Telegram telt bestanden in deze chat, maar heeft er geen teruggegeven. Scryer blijft het proberen.",
+  "telegram.refusal.historyInProgress":
+    "Deze chat maakt al deel uit van de huidige leesbewerking.",
   "telegram.refusal.channelLimit":
     "De limiet van 10.000 kanalen en groepen is bereikt.",
   "telegram.refusal.invalidRequest":

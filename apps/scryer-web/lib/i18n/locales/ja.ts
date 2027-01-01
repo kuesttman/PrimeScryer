@@ -5746,6 +5746,33 @@ const ja: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "この検索はすでに実行されていません。",
   "jobs.cancelSearchFailed": "検索をキャンセルできませんでした。",
   "jobs.action.runArtworkNow": "今すぐ実行（スケジュールを無視）",
+  "operations.serversTab": "サーバーと制限",
+  "operations.servers": "サーバー",
+  "operations.noServers": "まだサーバーからの報告がありません。",
+  "operations.disk": "ディスク",
+  "operations.lowDisk": "ディスクの空き容量がわずかです",
+  "operations.idle": "実行中のジョブはありません",
+  "operations.bandwidth": "使用中の帯域幅",
+  "operations.driveToday": "今日のドライブ使用量",
+  "operations.quota": "ドライブの 1 日の上限",
+  "operations.quotaReached": "上限に到達",
+  "operations.waitingSchedule": "予定された一時停止の終了を待っています。",
+  "operations.waitingQuota": "待機中: Drive の 1 日の上限に達しました。",
+  "operations.pauseUploads": "午前 0 時までアップロードを一時停止",
+  "operations.warnOnly": "警告のみ",
+  "operations.bandwidthCap": "帯域幅の上限",
+  "operations.pauses": "一時停止の時間帯",
+  "operations.localTime":
+    "インスタンスの現地時刻です。日をまたぐ一時停止は選択した曜日に始まります。",
+  "operations.noPauses": "一時停止の予定はありません。",
+  "operations.invalidPauseName":
+    "一時停止の名前を80文字以内で入力してください。",
+  "operations.quotaAction": "クォータに達したとき",
+  "operations.invalidQuota": "GB 単位で正の整数を入力してください。",
+  "operations.invalidBandwidth":
+    "最大 64 台のサーバーに Mbps 単位で正の整数を指定してください。",
+  "operations.invalidWindow":
+    "曜日を 1 つ以上選択し、異なる時刻を 2 つ指定してください。",
   "operations.title": "操作",
   "operations.now": "現在",
   "operations.results": "結果とエラー",
@@ -9687,6 +9714,28 @@ const ja: LocaleDictionary = {
   "scoring.refreshFailed":
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
+  "settings.automaticPrimary": "プライマリファイルを自動選択",
+  "settings.automaticPrimaryHelp":
+    "すべてのライブラリで、ファイルの変更時または分析の完了時に最高スコアのファイルを選びます。手動での選択は維持されます。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "プライマリファイルを再評価",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "このライブラリ全体で最適なファイルを選びます。手動での選択とディスク上のファイルは維持されます。",
+  "settings.primaryChanges": "このページの変更候補数 · {{count}}",
+  "settings.primaryMore": "次のページにも確認する項目があります。",
+  "jobs.primaryChanged": "適用した変更数 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新中にプライマリファイルが変わりました。もう一度お試しください。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "プライマリファイルの選択は利用できません。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "プライマリファイルが変わったため、元に戻せません。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "以前のファイルが利用できなくなったため、元に戻せません。",
+  "history.automaticPrimary": "プライマリファイルを自動変更",
+  "history.undoAutomaticPrimary":
+    "この以前のファイルを手動で選択しますか？現在の選択が置き換わります。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "プライマリファイルの自動選択はオフです。",
   "mediaFile.manualPrimary": "プライマリ（手動）",
   "mediaFile.clearManualPrimary": "自動選択に戻す",
   "mediaFile.additional": "追加",
@@ -17515,6 +17564,10 @@ const ja: LocaleDictionary = {
   "telegram.refusal.channelDisabled": "このチャットの監視は無効です。",
   "telegram.refusal.channelInaccessible":
     "Telegram がこのチャットへのアクセスを拒否しました。",
+  "telegram.refusal.historyWithheld":
+    "Telegram ではこのチャットにファイルがあるとされていますが、1 件も返されませんでした。Scryer は引き続き再試行します。",
+  "telegram.refusal.historyInProgress":
+    "このチャットは、実行中の読み取りにすでに含まれています。",
   "telegram.refusal.channelLimit":
     "チャンネルとグループの合計が上限の 10,000 件に達しました。",
   "telegram.refusal.invalidRequest":

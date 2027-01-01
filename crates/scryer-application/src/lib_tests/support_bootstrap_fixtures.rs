@@ -1953,6 +1953,7 @@ pub(super) async fn update_default_library_roots(
 
 pub(super) fn empty_update_media_settings() -> UpdateMediaSettings {
     UpdateMediaSettings {
+        automatic_primary: None,
         required_audio_languages: None,
         preferred_audio_languages: None,
         optional_audio_languages: None,

@@ -2,7 +2,9 @@ use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult,
 use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::external_work as work;
-use scryer_interface_media::types::{ExternalWorkItemResult, Long, OperationsLimits};
+use scryer_interface_media::types::{
+    ExternalWorkItemResult, ExternalWorkPauseReason, Long, OperationsLimits,
+};
 
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::from_job_run;
@@ -26,17 +28,6 @@ enum ExternalWorkCommand {
     Pause,
     /// Stop work and report the final outcome.
     Stop,
-}
-
-/// Reason the producer must stay paused.
-#[derive(Enum, Clone, Copy, Eq, PartialEq)]
-enum ExternalWorkPauseReason {
-    /// A manual pause is still in effect.
-    Operator,
-    /// A weekly pause window applies to this run.
-    Schedule,
-    /// The daily Drive quota has been reached.
-    DriveQuota,
 }
 
 /// Instructions to apply idempotently after each progress report.

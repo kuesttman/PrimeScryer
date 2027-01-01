@@ -20,6 +20,7 @@ import {
   automaticSearchOutcomeKey,
   shouldRestoreAutomaticSearch,
 } from "@/lib/utils/automatic-search";
+import { jobRunOutcomeText } from "@/lib/utils/activity-jobs";
 import { ruleImportRunFailureText } from "@/lib/utils/external-rule-import";
 import {
   activeJobRunsQuery,
@@ -572,6 +573,9 @@ export function JobRunProvider({
       const searchProgress = acquisitionProgress(run);
       const description =
         progressDescription ??
+        (run.jobKey === "LIBRARY_PRIMARY_FILES"
+          ? jobRunOutcomeText(run, t)
+          : null) ??
         ruleImportRunFailureText(run, t) ??
         run.errorText ??
         (outcomeKey

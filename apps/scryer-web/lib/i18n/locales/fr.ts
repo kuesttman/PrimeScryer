@@ -5787,6 +5787,33 @@ const fr: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Cette recherche n'est plus en cours.",
   "jobs.cancelSearchFailed": "Impossible d'annuler la recherche.",
   "jobs.action.runArtworkNow": "Exécuter maintenant (ignorer la planification)",
+  "operations.serversTab": "Serveurs et limites",
+  "operations.servers": "Serveurs",
+  "operations.noServers": "Aucun serveur ne s’est encore manifesté.",
+  "operations.disk": "Disque",
+  "operations.lowDisk": "Disque presque plein",
+  "operations.idle": "Aucune tâche active",
+  "operations.bandwidth": "Bande passante utilisée",
+  "operations.driveToday": "Drive aujourd’hui",
+  "operations.quota": "Quota quotidien de Drive",
+  "operations.quotaReached": "Quota atteint",
+  "operations.waitingSchedule": "En attente de la fin de la pause planifiée.",
+  "operations.waitingQuota": "En attente : quota Drive du jour atteint.",
+  "operations.pauseUploads": "Suspendre les envois jusqu’à minuit",
+  "operations.warnOnly": "Avertir uniquement",
+  "operations.bandwidthCap": "Limite de bande passante",
+  "operations.pauses": "Plages de pause",
+  "operations.localTime":
+    "Heure locale de l’instance. Les pauses qui dépassent minuit commencent les jours sélectionnés.",
+  "operations.noPauses": "Aucune pause programmée.",
+  "operations.invalidPauseName":
+    "Saisissez un nom de pause de 80 caractères maximum.",
+  "operations.quotaAction": "Lorsque le quota est atteint",
+  "operations.invalidQuota": "Saisissez un nombre entier positif de Go.",
+  "operations.invalidBandwidth":
+    "Utilisez des entiers positifs en Mbps pour 64 serveurs au maximum.",
+  "operations.invalidWindow":
+    "Sélectionnez au moins un jour et deux heures différentes.",
   "operations.title": "Opérations",
   "operations.now": "En cours",
   "operations.results": "Résultats et erreurs",
@@ -9851,6 +9878,29 @@ const fr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossible d'actualiser les scores. Vérifiez votre sélection et vos permissions.",
   "mediaFile.primary": "Principal",
+  "settings.automaticPrimary": "Choisir automatiquement le fichier principal",
+  "settings.automaticPrimaryHelp":
+    "Dans toutes les bibliothèques, choisir le fichier le mieux noté à chaque modification des fichiers ou en fin d’analyse. Les choix manuels sont conservés.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Réévaluer les fichiers principaux",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Choisir les meilleurs fichiers dans toute cette bibliothèque. Les choix manuels et les fichiers sur disque sont conservés.",
+  "settings.primaryChanges": "Changements proposés sur cette page · {{count}}",
+  "settings.primaryMore":
+    "Il reste des éléments à vérifier sur la page suivante.",
+  "jobs.primaryChanged": "Changements appliqués · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Le fichier principal a changé pendant la mise à jour. Réessayez.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "La sélection du fichier principal est indisponible.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Impossible d’annuler car le fichier principal a changé.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Impossible d’annuler car le fichier précédent n’est plus disponible.",
+  "history.automaticPrimary": "Fichier principal modifié automatiquement",
+  "history.undoAutomaticPrimary":
+    "Sélectionner manuellement cet ancien fichier ? Il remplacera la sélection actuelle.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Le choix automatique du fichier principal est désactivé.",
   "mediaFile.manualPrimary": "Principal (manuel)",
   "mediaFile.clearManualPrimary": "Revenir au choix automatique",
   "mediaFile.additional": "Supplémentaire",
@@ -17886,6 +17936,10 @@ const fr: LocaleDictionary = {
     "La surveillance de cette discussion est désactivée.",
   "telegram.refusal.channelInaccessible":
     "Telegram a refusé l’accès à cette discussion.",
+  "telegram.refusal.historyWithheld":
+    "Telegram compte des fichiers dans cette discussion, mais n’en a renvoyé aucun. Scryer continuera d’essayer.",
+  "telegram.refusal.historyInProgress":
+    "Cette discussion fait déjà partie de la lecture en cours.",
   "telegram.refusal.channelLimit":
     "Limite de 10 000 chaînes et groupes atteinte.",
   "telegram.refusal.invalidRequest":

@@ -77,6 +77,7 @@ export function SettingsTelegramContainer({
       waiting={!!waiting}
       connected={!!connected}
       format={format}
+      refreshStatus={retry}
     />
   );
   return (

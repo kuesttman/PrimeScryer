@@ -2390,6 +2390,19 @@ pub trait TitleRepository: Send + Sync {
             }
         }
     }
+    /// A bounded page in (lower(name), id) order for the primary-file action.
+    /// The cursor contains the last stored name and id, folded by the store.
+    async fn primary_titles_after(
+        &self,
+        _library_id: &str,
+        _after: Option<(&str, &str)>,
+        _limit: u32,
+    ) -> AppResult<Vec<Title>> {
+        Err(crate::primary_files::selection_unavailable(
+            "primary title paging unavailable",
+        ))
+    }
+
     /// Ids of the titles in `library_ids`, in list order (`LOWER(name)`, then
     /// id), at most `limit` of them. The same titles in the same order as
     /// [`Self::list_with_projection`] for those libraries; a store reads only
@@ -3173,7 +3186,7 @@ pub trait TitleRepository: Send + Sync {
         Ok(titles)
     }
     /// [`Self::get_by_ids`] with the projection spelled out, for callers that
-    /// read only part of each row. External ids are never loaded. The default
+    /// read only part of each row. External ids follow the projection. The default
     /// ignores the projection: a repository holding whole `Title` values loses
     /// nothing by returning them.
     async fn get_by_ids_with_projection(
@@ -12846,6 +12859,42 @@ pub trait MediaFileRepository: Send + Sync {
     ) -> AppResult<()> {
         Err(AppError::Repository(
             "folder media path reconciliation is unavailable".into(),
+        ))
+    }
+
+    /// Connect the media writer to the running instance's bounded worker.
+    fn watch_primary_changes(
+        &self,
+        _pending: std::sync::Arc<crate::primary_files::PrimaryNotifications>,
+    ) {
+    }
+
+    /// Resolve only the changed files and the old scopes of removed links.
+    async fn changed_primary_scopes(
+        &self,
+        _changes: crate::primary_files::PrimaryChanges,
+    ) -> AppResult<Vec<(String, Option<String>)>> {
+        Ok(Vec::new())
+    }
+
+    /// Keyset page of (title, episode) pairs within an authorized title page.
+    async fn primary_library_episodes(
+        &self,
+        _titles: &[String],
+        _after: Option<&(String, String)>,
+    ) -> AppResult<Vec<(String, String)>> {
+        Err(crate::primary_files::selection_unavailable(
+            "primary episode paging unavailable",
+        ))
+    }
+
+    /// Compare current roles and manual choices under the title locks.
+    async fn select_primary_files(
+        &self,
+        _batch: crate::primary_files::PrimaryBatch,
+    ) -> AppResult<crate::primary_files::PrimarySelection> {
+        Err(crate::primary_files::selection_unavailable(
+            "automatic primary selection unavailable",
         ))
     }
 
