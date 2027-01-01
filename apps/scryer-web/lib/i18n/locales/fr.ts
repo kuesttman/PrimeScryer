@@ -376,6 +376,8 @@ const fr: LocaleDictionary = {
     "Un renommage en attente fait référence à une étiquette de titre qui n'existe plus.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "Le fichier de film principal ne peut être défini que pour les films, les fichiers de films de série ou les fichiers d'épisodes.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Ce fichier est lié à plusieurs films de la série. Choisissez le film à mettre à jour.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Fournissez exactement un identifiant de titre ou une requête, pas les deux.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9784,6 +9786,8 @@ const fr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossible d'actualiser les scores. Vérifiez votre sélection et vos permissions.",
   "mediaFile.primary": "Principal",
+  "mediaFile.manualPrimary": "Principal (manuel)",
+  "mediaFile.clearManualPrimary": "Revenir au choix automatique",
   "mediaFile.additional": "Supplémentaire",
   "fileTags.title": "Étiquettes de fichiers",
   "fileTags.allTags": "Toutes les étiquettes",
@@ -10206,7 +10210,7 @@ const fr: LocaleDictionary = {
     "{{name}} ajouté au catalogue. Recherche automatique mise en file d'attente.",
   "status.requestSubmitted": "Demande envoyée pour {{name}}.",
   "status.queueSuccess": "{{name}} mis en file d'attente",
-  "status.primaryMovieFileUpdated": "Fichier principal du film mis à jour",
+  "status.primaryFileUpdated": "Choix du fichier principal mis à jour",
   "status.blocklistEntryCleared": "Release bloquée retirée",
   "status.episodeFilesDeleteQueued":
     "Suppression de {{count}} fichiers d'épisodes mise en file d'attente",
@@ -11135,6 +11139,7 @@ const fr: LocaleDictionary = {
   "history.fileDeleted": "Supprimé",
   "history.fileRestored": "Restauré",
   "history.markedBad": "Marqué comme défectueux",
+  "history.primaryFileChanged": "Fichier principal modifié",
   "history.fileRenamed": "Renommé",
   "history.titleMoved": "Déplacé",
   "history.rematched": "Réassocié",

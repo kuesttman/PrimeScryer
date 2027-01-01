@@ -221,7 +221,11 @@ const RELEASED_CHECKSUMS: &[(i64, &str)] = &[
     ),
     (
         37,
-        "0fbe8491716277d7da04cbd4f197189de292e250eaf3d7c65a5482957199a7c7",
+        "dde658a8954fe32f333efed820311e19b9aa4b749c198768e4f80f31e299cb50",
+    ),
+    (
+        38,
+        "9b24839049ba28e5a897f962deab3c7157a8bb28be768e7b9fbeb8011ce69256",
     ),
 ];
 
@@ -2194,7 +2198,7 @@ const TELEGRAM_AFTER_FILTERS: &str = "
 #[tokio::test]
 async fn sqlite_telegram_media_cursors_upgrade() {
     let pool = memory_pool().await;
-    super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..36])
+    super::sqlite::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..37])
         .await
         .unwrap();
     sqlx::raw_sql(TELEGRAM_BEFORE_FILTERS)
@@ -2220,7 +2224,7 @@ async fn postgres_telegram_media_cursors_upgrade() {
         .await
         .expect("isolated database");
     let pool = scratch.pool().await;
-    super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..36])
+    super::postgres::run_ps_migrations_with(&pool, MigrationMode::Apply, &PS_MIGRATIONS[..37])
         .await
         .unwrap();
     sqlx::raw_sql(TELEGRAM_BEFORE_FILTERS)

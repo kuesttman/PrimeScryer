@@ -46,6 +46,11 @@ pub(crate) const INDEXES: &[MaintenanceIndex] = &[
         name: "ps_idx_lifecycle_claims_sweep",
         columns: "state, created_at, id",
     },
+    MaintenanceIndex {
+        table: "episodes",
+        name: "ps_idx_primary_preview_episodes",
+        columns: "title_id, id",
+    },
 ];
 
 impl MaintenanceIndex {

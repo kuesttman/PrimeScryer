@@ -353,6 +353,8 @@ pub enum TitleHistoryEventTypeValue {
     FileRestored,
     /// File was renamed.
     FileRenamed,
+    /// The primary media file changed.
+    PrimaryFileChanged,
     /// Title completed a root move or library transfer.
     TitleMoved,
     /// Download was ignored.
@@ -394,6 +396,7 @@ impl TitleHistoryEventTypeValue {
             Self::FileDeleted => TitleHistoryEventType::FileDeleted,
             Self::FileRestored => TitleHistoryEventType::FileRestored,
             Self::FileRenamed => TitleHistoryEventType::FileRenamed,
+            Self::PrimaryFileChanged => TitleHistoryEventType::PrimaryFileChanged,
             Self::TitleMoved => TitleHistoryEventType::TitleMoved,
             Self::DownloadIgnored => TitleHistoryEventType::DownloadIgnored,
             Self::DownloadMissing => TitleHistoryEventType::DownloadMissing,

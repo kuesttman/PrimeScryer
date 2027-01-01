@@ -146,3 +146,15 @@ test("a rule's rejection is its own history status, apart from failures and skip
     );
   }
 });
+
+test("the title history names and refreshes a primary file change", () => {
+  const event = "primary_file_changed";
+  assert.notEqual(
+    getTitleHistoryEventLabel(event, identity),
+    getTitleHistoryEventLabel("unknown", identity),
+  );
+  assert.ok((TITLE_HISTORY_FILTERS as readonly string[]).includes(event));
+  assert.deepEqual(domainEventTypesForHistoryEvents([event]), [
+    "PRIMARY_FILE_CHANGED",
+  ]);
+});

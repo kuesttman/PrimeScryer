@@ -1832,6 +1832,43 @@ impl EpisodePayload {
 
 #[ComplexObject]
 impl TitleMediaFilePayload {
+    /// Whether the operator chose this primary file for the displayed movie or episode.
+    async fn manual_primary(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Limit the manual choice to this series movie.")]
+        series_movie_link_id: Option<ID>,
+    ) -> GqlResult<bool> {
+        if self.role != "primary" {
+            return Ok(false);
+        }
+        let id = self.id.to_string();
+        let choices = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders.manual_primary.load_one(id).await?
+        } else {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.manual_primary_files_for_actor(&actor, std::slice::from_ref(&id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(&id)
+        };
+        Ok(choices.is_some_and(|scopes| {
+            if let Some(link) = series_movie_link_id {
+                return scopes.contains(&format!("film:{}", link.as_str()));
+            }
+            if let Some(episode) = &self.episode_id {
+                scopes.contains(&format!("episode:{}", episode.as_str()))
+            } else {
+                scopes.contains("")
+                    || self
+                        .series_movie_link_ids
+                        .iter()
+                        .any(|link| scopes.contains(&format!("film:{}", link.as_str())))
+            }
+        }))
+    }
+
     /// Whether the file is an encode produced from another file. An encode is
     /// ranked on the upgrade ladder by its source.
     async fn transcoded(&self) -> bool {

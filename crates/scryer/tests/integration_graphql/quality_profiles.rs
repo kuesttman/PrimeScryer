@@ -517,6 +517,335 @@ async fn a_title_lists_its_quality_profiles_and_its_own_choices() {
     assert_eq!(added["hasTitleChoice"], false);
 }
 
+#[tokio::test]
+async fn manual_primary_is_durable_scoped_and_idempotent() {
+    let operation = async {
+        let ctx = TestContext::new().await;
+        let fixture = ProfilesFixture::new(&ctx).await;
+        let title = movie_title(&ctx, "Primary selection").await;
+        let old = seed_file(&ctx, &title, "old.mkv", "").await;
+        let id = seed_file(&ctx, &title, "chosen.mkv", "").await;
+        let db = ctx.db.pool();
+        sqlx::query("UPDATE media_files SET role = 'additional' WHERE id = ?")
+            .bind(&id)
+            .execute(db)
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "CREATE TRIGGER no_path_updates BEFORE UPDATE OF file_path ON media_files
+            BEGIN SELECT RAISE(ABORT,'path change'); END;
+            CREATE TRIGGER no_download BEFORE INSERT ON download_submissions
+            BEGIN SELECT RAISE(ABORT,'download'); END;",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        let select = r#"mutation($title: ID!, $file: ID!) {
+            setPrimaryMovieFile(input:{titleId:$title, fileId:$file}) { mediaFiles {id role manualPrimary} }
+        }"#;
+        let variables = json!({"title":title.id, "file":id});
+        let viewer = fixture.restricted(&title.library_id, &[LibraryPermission::View]);
+        let refused = fixture.run_as(&viewer, select, variables.clone()).await;
+        assert!(refused["errors"].is_array(), "{refused}");
+        let body = fixture.run(select, variables.clone()).await;
+        assert_no_errors(&body);
+        let files = body["data"]["setPrimaryMovieFile"]["mediaFiles"]
+            .as_array()
+            .unwrap();
+        assert_eq!(files.len(), 2);
+        for f in files {
+            let chosen = f["id"] == id;
+            assert_eq!(f["manualPrimary"], chosen);
+            assert_eq!(f["role"], if chosen { "primary" } else { "additional" });
+        }
+        ctx.media_files
+            .update_media_file_analysis(
+                &id,
+                MediaFileAnalysis {
+                    video_height: Some(720),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        sqlx::raw_sql(
+            "CREATE TRIGGER no_role_updates BEFORE UPDATE OF role ON media_files
+            BEGIN SELECT RAISE(ABORT,'redundant role change'); END;
+            CREATE TRIGGER no_choice_insert BEFORE INSERT ON ps_manual_primaries
+            BEGIN SELECT RAISE(ABORT,'redundant pin'); END;
+            CREATE TRIGGER no_choice_update BEFORE UPDATE ON ps_manual_primaries
+            BEGIN SELECT RAISE(ABORT,'redundant pin update'); END;",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        assert_no_errors(&fixture.run(select, variables.clone()).await);
+        let history = fixture
+            .app
+            .list_title_history_for_title(
+                &fixture.admin,
+                &title.id,
+                Some(&[scryer_domain::TitleHistoryEventType::PrimaryFileChanged]),
+                10,
+                0,
+            )
+            .await
+            .unwrap();
+        assert_eq!(history.records.len(), 1);
+        let event = history.records[0].data_json.as_deref().unwrap();
+        assert!(event.contains(&old) && event.contains(&id));
+        let cleared = fixture.run(r#"mutation($title: ID!, $file: ID!) {
+            clearManualPrimary(input:{titleId:$title, fileId:$file}) { mediaFiles { manualPrimary } }
+        }"#,variables).await;
+        assert_no_errors(&cleared);
+        assert!(
+            cleared["data"]["clearManualPrimary"]["mediaFiles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|f| f["manualPrimary"] == false)
+        );
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(120), operation)
+        .await
+        .expect("manual selection completes");
+}
+
+#[tokio::test]
+async fn series_movie_primary_selects_and_clears_only_the_displayed_link() {
+    let operation = async {
+        let ctx = TestContext::new().await;
+        let fixture = ProfilesFixture::new(&ctx).await;
+        let title = create_catalog_title(
+            &ctx,
+            "Violet Comets",
+            MediaFacet::Anime,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        let other = create_catalog_title(
+            &ctx,
+            "Silver Tides",
+            MediaFacet::Anime,
+            vec![],
+            vec![],
+            true,
+        )
+        .await;
+        let a =
+            create_test_series_movie_link(&ctx, &title, "First Orbit", "8011111", None, None).await;
+        let b =
+            create_test_series_movie_link(&ctx, &title, "Next Orbit", "8011112", None, None).await;
+        let foreign =
+            create_test_series_movie_link(&ctx, &other, "New Tide", "8011113", None, None).await;
+        let (first, second) = if a.id < b.id {
+            (a.id, b.id)
+        } else {
+            (b.id, a.id)
+        };
+        let file = seed_file(&ctx, &title, "both.mkv", "").await;
+        let set = "mutation($input: SetPrimaryMovieFileInput!) { setPrimaryMovieFile(input:$input) { id } }";
+        let clear = "mutation($input: ClearManualPrimaryInput!) { clearManualPrimary(input:$input) { id } }";
+        let implicit = json!({"input":{"titleId":title.id,"fileId":file}});
+        let explicit =
+            |id: &str| json!({"input":{"titleId":title.id,"fileId":file,"seriesMovieLinkId":id}});
+        let read = r#"query($title: ID!, $first: ID!, $second: ID!) {
+            title(id:$title) { mediaFiles {
+                first: manualPrimary(seriesMovieLinkId:$first)
+                second: manualPrimary(seriesMovieLinkId:$second)
+            } }
+        }"#;
+        let variables = json!({"title":title.id,"first":first,"second":second});
+        ctx.media_files
+            .link_file_to_series_movie(&file, &first)
+            .await
+            .unwrap();
+        for mutation in [set, clear] {
+            let invalid = fixture.run(mutation, explicit(&second)).await;
+            assert_refusal(&invalid, "NOT_FOUND", "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND");
+            assert_no_errors(&fixture.run(mutation, implicit.clone()).await);
+        }
+        ctx.media_files
+            .link_file_to_series_movie(&file, &second)
+            .await
+            .unwrap();
+        assert_no_errors(&fixture.run(set, explicit(&second)).await);
+        let body = fixture.run(read, variables.clone()).await;
+        assert_no_errors(&body);
+        assert_eq!(
+            body["data"]["title"]["mediaFiles"][0],
+            json!({"first":false,"second":true})
+        );
+        assert_no_errors(&fixture.run(set, explicit(&first)).await);
+        for mutation in [set, clear] {
+            let ambiguous = fixture.run(mutation, implicit.clone()).await;
+            assert_refusal(
+                &ambiguous,
+                VALIDATION,
+                "CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED",
+            );
+        }
+        assert_no_errors(&fixture.run(clear, explicit(&second)).await);
+        let body = fixture.run(read, variables).await;
+        assert_no_errors(&body);
+        assert_eq!(
+            body["data"]["title"]["mediaFiles"][0],
+            json!({"first":true,"second":false})
+        );
+
+        // Even an existing mapping cannot authorize a link owned by another series.
+        sqlx::query(
+            "INSERT INTO file_series_movie_link_map (file_id,series_movie_link_id) VALUES (?,?)",
+        )
+        .bind(&file)
+        .bind(&foreign.id)
+        .execute(ctx.db.pool())
+        .await
+        .unwrap();
+        for mutation in [set, clear] {
+            let invalid = fixture.run(mutation, explicit(&foreign.id)).await;
+            assert_refusal(&invalid, "NOT_FOUND", "CATALOG_SERIES_MOVIE_LINK_NOT_FOUND");
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(120), operation)
+        .await
+        .expect("series movie selection completes");
+}
+
+#[tokio::test]
+async fn episode_primary_changes_only_the_requested_link_and_expires_on_removal() {
+    let operation = async {
+        let ctx = TestContext::new().await;
+        let fixture = ProfilesFixture::new(&ctx).await;
+        let title =
+            create_catalog_title(&ctx, "Two links", MediaFacet::Series, vec![], vec![], true).await;
+        let old = seed_file(&ctx, &title, "old.mkv", "").await;
+        let new = seed_file(&ctx, &title, "new.mkv", "").await;
+        let db = ctx.db.pool();
+        sqlx::query("INSERT INTO episodes (id,title_id,episode_type,episode_number,created_at)
+            VALUES ('ep1',?,'standard','1','2026-01-01T00:00:00Z'),('ep2',?,'standard','2','2026-01-01T00:00:00Z')")
+            .bind(&title.id).bind(&title.id).execute(db).await.unwrap();
+        sqlx::query("INSERT INTO file_episode_map (file_id,episode_id,role)
+            VALUES (?,'ep1','primary'),(?,'ep2','primary'),(?,'ep1','additional'),(?,'ep2','additional')")
+            .bind(&old).bind(&old).bind(&new).bind(&new).execute(db).await.unwrap();
+        let body = fixture
+            .run(
+                r#"mutation($title: ID!, $file: ID!) {
+            setPrimaryEpisodeFile(input:{titleId:$title, episodeId:"ep2", fileId:$file}) { id }
+        }"#,
+                json!({"title":title.id,"file":new}),
+            )
+            .await;
+        assert_no_errors(&body);
+        let roles: Vec<String> = sqlx::query_scalar(
+            "SELECT file_id FROM file_episode_map WHERE role='primary'
+            AND episode_id IN ('ep1','ep2') ORDER BY episode_id",
+        )
+        .fetch_all(db)
+        .await
+        .unwrap();
+        assert_eq!(roles, vec![old, new.clone()]);
+        let choices = ctx
+            .media_files
+            .manual_primary_files(std::slice::from_ref(&new))
+            .await
+            .unwrap();
+        assert_eq!(
+            choices[&new].1,
+            [String::from("episode:ep2")]
+                .into_iter()
+                .collect::<std::collections::HashSet<_>>()
+        );
+        ctx.media_files.delete_media_file(&new).await.unwrap();
+        let pins: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM ps_manual_primaries WHERE file_id=?")
+                .bind(&new)
+                .fetch_one(db)
+                .await
+                .unwrap();
+        assert_eq!(pins, 0);
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(120), operation)
+        .await
+        .expect("episode selection completes");
+}
+
+#[tokio::test]
+async fn primary_preview_batches_files_and_never_writes_roles() {
+    use tracing_subscriber::layer::SubscriberExt;
+    let counter = super::duration_suspects::Statements::default();
+    tracing::subscriber::set_global_default(tracing_subscriber::registry().with(counter.clone()))
+        .unwrap();
+    let operation = async {
+        let ctx = TestContext::new().await;
+        // The preview scores with the title's profile, so one must be chosen.
+        seed_typed_settings_definitions(&ctx).await;
+        let actor = ctx.app.find_or_create_default_user().await.unwrap();
+        let profile = scryer_application::builtin_1080p_profile();
+        ctx.app
+            .save_quality_profile_settings(
+                &actor,
+                scryer_application::SaveQualityProfileSettings {
+                    global_profile_id: Some(profile.id.clone()),
+                    profiles: vec![profile],
+                    replace_existing: false,
+                    category_selections: vec![],
+                    global_scoring_persona: None,
+                    category_persona_selections: vec![],
+                },
+            )
+            .await
+            .unwrap();
+        let title = movie_title(&ctx, "Preview page").await;
+        let old = seed_file(&ctx, &title, "old.mkv", "").await;
+        let db = ctx.db.pool();
+        sqlx::raw_sql(
+            "CREATE TRIGGER no_role_updates BEFORE UPDATE ON media_files
+            BEGIN SELECT RAISE(ABORT,'preview wrote a role'); END;
+            CREATE TRIGGER no_pins BEFORE INSERT ON ps_manual_primaries
+            BEGIN SELECT RAISE(ABORT,'preview wrote a preference'); END;",
+        )
+        .execute(db)
+        .await
+        .unwrap();
+        let slot = scryer_domain::ProfileSlot::main();
+        let count = async || {
+            let before = counter.get();
+            let page = ctx
+                .app
+                .preview_primary_files(&title, &slot, None, 20)
+                .await
+                .unwrap();
+            let statements = counter.get() - before;
+            assert_eq!(page.proposals.len(), 1);
+            assert_eq!(
+                page.proposals[0].current_file_id.as_deref(),
+                Some(old.as_str())
+            );
+            assert!(page.next_cursor.is_none());
+            statements
+        };
+        let insert = async |start: i64, end: i64| {
+            sqlx::query("WITH RECURSIVE files(n) AS (SELECT ? UNION ALL SELECT n+1 FROM files WHERE n < ?)
+                INSERT INTO media_files (id,title_id,file_path,size_bytes,role,scan_status,created_at,video_height,video_width,resolution)
+                SELECT 'batch-' || n,?, '/synthetic-quality-profiles/' || ? || '/' || n || '.mkv',
+                    1000000000,'additional','scanned','2026-01-01T00:00:00Z',1080,1920,'1080P' FROM files")
+                .bind(start).bind(end).bind(&title.id).bind(&title.id).execute(db).await.unwrap();
+        };
+        insert(1, 1).await;
+        count().await;
+        let small = count().await;
+        insert(2, 500).await;
+        assert!(small > 0);
+        assert_eq!(count().await, small);
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(120), operation)
+        .await
+        .expect("batched preview completes");
+}
+
 /// Every file of every listed title gets its quality profile from one read
 /// of the titles' added quality profiles, however many files there are.
 #[tokio::test]

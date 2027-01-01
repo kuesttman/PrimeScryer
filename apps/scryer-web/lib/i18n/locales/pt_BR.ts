@@ -375,6 +375,8 @@ const pt_BR: LocaleDictionary = {
     "Uma renomeação pendente se refere a uma tag de título que não existe mais.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "O arquivo de filme principal só pode ser definido para títulos de filme, arquivos de filmes de série ou arquivos de episódio.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Este arquivo está vinculado a vários filmes da série. Escolha o filme que deseja atualizar.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Informe exatamente um entre o ID do título e a consulta.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9710,6 +9712,8 @@ const pt_BR: LocaleDictionary = {
   "scoring.refreshFailed":
     "Não foi possível atualizar as pontuações. Verifique sua seleção e suas permissões.",
   "mediaFile.primary": "Principal",
+  "mediaFile.manualPrimary": "Principal (manual)",
+  "mediaFile.clearManualPrimary": "Voltar ao automático",
   "mediaFile.additional": "Adicional",
   "fileTags.title": "Etiquetas de arquivo",
   "fileTags.allTags": "Todas as etiquetas",
@@ -10115,7 +10119,7 @@ const pt_BR: LocaleDictionary = {
     "{{name}} adicionado ao catálogo. Pesquisa automática adicionada à fila.",
   "status.requestSubmitted": "Solicitação enviada para {{name}}.",
   "status.queueSuccess": "{{name}} adicionado à fila",
-  "status.primaryMovieFileUpdated": "Arquivo principal do filme atualizado",
+  "status.primaryFileUpdated": "Preferência de arquivo principal atualizada",
   "status.blocklistEntryCleared": "Lançamento bloqueado removido",
   "status.episodeFilesDeleteQueued":
     "Exclusão de {{count}} arquivos de episódio enfileirada",
@@ -11024,6 +11028,7 @@ const pt_BR: LocaleDictionary = {
   "history.fileDeleted": "Excluído",
   "history.fileRestored": "Restaurado",
   "history.markedBad": "Marcado como defeituoso",
+  "history.primaryFileChanged": "Arquivo principal alterado",
   "history.fileRenamed": "Renomeado",
   "history.titleMoved": "Movido",
   "history.rematched": "Remapeado",

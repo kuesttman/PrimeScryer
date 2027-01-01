@@ -299,8 +299,13 @@ impl FileImporter for ProgressReportingFileImporter {
 pub(crate) type CatalogHook =
     Arc<std::sync::Mutex<Option<Box<dyn FnOnce(&mut Vec<TitleMediaFile>) + Send>>>>;
 
+/// Title, scope and profile of a file the operator chose as primary.
+type PrimaryScope = (String, String, scryer_domain::ProfileSlot);
+
 #[derive(Default, Clone)]
 pub(crate) struct MockMediaFileRepo {
+    pub(super) manual_primaries: Arc<Mutex<HashMap<PrimaryScope, String>>>,
+    pub(super) manual_primary_events: Arc<MockDomainEventRepo>,
     pub(super) segment_protection: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     pub(super) segment_lookup_fails: Arc<AtomicBool>,
     /// PrimeScryer: reads of kept release data for titles.
@@ -1682,6 +1687,125 @@ impl MediaFileRepository for MockMediaFileRepo {
             }
         }
         Ok(())
+    }
+
+    async fn change_manual_primary(
+        &self,
+        req: crate::primary_files::ManualPrimary,
+    ) -> AppResult<Option<scryer_domain::DomainEvent>> {
+        let files = self.list_media_files_for_title(&req.title.id).await?;
+        let file = files
+            .iter()
+            .find(|f| {
+                f.id == req.file_id
+                    && req
+                        .episode_id
+                        .as_ref()
+                        .is_none_or(|id| f.episode_id.as_ref() == Some(id))
+            })
+            .ok_or_else(|| req.missing())?;
+        let scope = req.coverage(
+            file.episode_id.clone(),
+            file.series_movie_link_ids
+                .iter()
+                .find(|id| {
+                    req.series_movie_link_id
+                        .as_ref()
+                        .is_none_or(|wanted| *id == wanted)
+                })
+                .cloned(),
+            file.series_movie_link_ids.len() > 1,
+        )?;
+        let key = (req.title.id.clone(), scope.key(), file.profile_slot.clone());
+        let mut pins = self.manual_primaries.lock().await;
+        if req.clear {
+            if pins.get(&key) == Some(&req.file_id) {
+                pins.remove(&key);
+            }
+            return Ok(None);
+        }
+        let old = files
+            .iter()
+            .filter(|f| f.profile_slot == file.profile_slot && f.role.is_primary())
+            .filter(|f| match &scope {
+                crate::primary_files::Coverage::Movie => true,
+                crate::primary_files::Coverage::SeriesMovie(id) => {
+                    f.series_movie_link_ids.contains(id)
+                }
+                crate::primary_files::Coverage::Episode(id) => f.episode_id.as_ref() == Some(id),
+            })
+            .map(|f| (f.id.clone(), f.file_path.clone()))
+            .collect();
+        let previous = req.previous_files(&file.file_path, old)?;
+        if previous.as_slice() == std::slice::from_ref(&file.id) {
+            pins.insert(key, file.id.clone());
+            return Ok(None);
+        }
+        let old = previous
+            .iter()
+            .filter(|id| *id != &file.id)
+            .cloned()
+            .collect::<Vec<_>>();
+        if let Some(ep) = scope.episode() {
+            self.set_media_file_roles_for_episode(&req.title.id, ep, &file.id, &old)
+                .await?;
+        } else {
+            self.set_media_file_roles_for_title(&req.title.id, &file.id, &old)
+                .await?;
+        }
+        pins.insert(key, file.id.clone());
+        self.manual_primary_events
+            .append(req.event(&scope, previous))
+            .await
+            .map(Some)
+    }
+
+    async fn manual_primary_files(
+        &self,
+        ids: &[String],
+    ) -> AppResult<crate::primary_files::ManualPrimaries> {
+        let mut result = crate::primary_files::ManualPrimaries::new();
+        let ids = ids.iter().collect::<HashSet<_>>();
+        for ((title, scope, _), id) in self.manual_primaries.lock().await.iter() {
+            if ids.contains(id) {
+                result
+                    .entry(id.clone())
+                    .or_insert((title.clone(), HashSet::new()))
+                    .1
+                    .insert(scope.clone());
+            }
+        }
+        Ok(result)
+    }
+
+    async fn demote_duplicate_movie_primaries(
+        &self,
+        title_id: &str,
+        keep: &str,
+        duplicates: &[String],
+    ) -> AppResult<bool> {
+        let mut list = self.store.lock().await;
+        let Some(slot) = list
+            .iter()
+            .find(|f| f.title_id == title_id && f.id == keep && f.role.is_primary())
+            .map(|f| f.profile_slot.clone())
+        else {
+            return Ok(false);
+        };
+        let ids = duplicates.iter().collect::<HashSet<_>>();
+        let mut roles = self.title_roles.lock().await;
+        let mut changed = false;
+        for file in list.iter_mut().filter(|f| {
+            f.title_id == title_id
+                && f.profile_slot == slot
+                && f.role.is_primary()
+                && ids.contains(&f.id)
+        }) {
+            file.role = crate::MediaFileRole::Additional;
+            roles.insert(file.id.clone(), file.role);
+            changed = true;
+        }
+        Ok(changed)
     }
 
     async fn set_media_file_roles_for_title(

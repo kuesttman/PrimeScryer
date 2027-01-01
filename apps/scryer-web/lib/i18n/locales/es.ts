@@ -378,6 +378,8 @@ const es: LocaleDictionary = {
     "Un cambio de nombre pendiente hace referencia a una etiqueta de título que ya no existe.",
   "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
     "El archivo de película principal solo se puede establecer para títulos de película, archivos de películas de series o archivos de episodios.",
+  "error.reason.CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED":
+    "Este archivo está vinculado a varias películas de la serie. Elige la película que quieres actualizar.",
   "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
     "Proporciona exactamente uno: el id del título o la consulta.",
   "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
@@ -9755,6 +9757,8 @@ const es: LocaleDictionary = {
   "scoring.refreshFailed":
     "No se pudieron actualizar las puntuaciones. Revisa tu selección y tus permisos.",
   "mediaFile.primary": "Principal",
+  "mediaFile.manualPrimary": "Principal (manual)",
+  "mediaFile.clearManualPrimary": "Volver a la selección automática",
   "mediaFile.additional": "Adicional",
   "fileTags.title": "Etiquetas de archivos",
   "fileTags.allTags": "Todas las etiquetas",
@@ -10171,7 +10175,8 @@ const es: LocaleDictionary = {
     "{{name}} añadido al catálogo. Búsqueda automática en cola.",
   "status.requestSubmitted": "Solicitud enviada para {{name}}.",
   "status.queueSuccess": "{{name}} en cola",
-  "status.primaryMovieFileUpdated": "Archivo principal de película actualizado",
+  "status.primaryFileUpdated":
+    "Se actualizó la preferencia del archivo principal",
   "status.blocklistEntryCleared": "Lanzamiento bloqueado quitado",
   "status.episodeFilesDeleteQueued":
     "Eliminación de {{count}} archivos de episodios en cola",
@@ -11100,6 +11105,7 @@ const es: LocaleDictionary = {
   "history.fileDeleted": "Eliminado",
   "history.fileRestored": "Restaurado",
   "history.markedBad": "Marcado como defectuoso",
+  "history.primaryFileChanged": "Archivo principal cambiado",
   "history.fileRenamed": "Renombrado",
   "history.titleMoved": "Movido",
   "history.rematched": "Reasignado",

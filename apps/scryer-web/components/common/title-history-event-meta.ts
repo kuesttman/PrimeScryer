@@ -12,6 +12,7 @@ import {
   Replace,
   RefreshCcw,
   Share2,
+  Star,
   SkipForward,
   Trash2,
   Undo2,
@@ -36,6 +37,7 @@ export const TITLE_HISTORY_FILTERS = [
   "file_restored",
   "marked_bad",
   "file_renamed",
+  "primary_file_changed",
   "title_moved",
   "rematched",
   "seeding_started",
@@ -174,6 +176,13 @@ const eventMeta: Record<string, EventMeta> = {
     badgeClassName:
       "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
   },
+  primary_file_changed: {
+    icon: Star,
+    iconClassName: "text-[var(--scry-info-text-soft)]",
+    labelKey: "history.primaryFileChanged",
+    badgeClassName:
+      "border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] text-[var(--scry-info-text)]",
+  },
   title_moved: {
     icon: HardDrive,
     iconClassName: "text-[var(--scry-info-text-soft)]",
@@ -289,6 +298,7 @@ const DOMAIN_EVENT_TYPES_BY_HISTORY_EVENT: Record<string, readonly string[]> = {
   file_recycled: ["MEDIA_FILE_DELETED"],
   file_deleted: ["MEDIA_FILE_DELETED"],
   file_renamed: ["MEDIA_FILE_RENAMED"],
+  primary_file_changed: ["PRIMARY_FILE_CHANGED"],
   file_restored: ["MEDIA_FILE_RESTORED"],
   marked_bad: ["MEDIA_ISSUE_APPROVED"],
   title_moved: ["TITLE_MOVED"],

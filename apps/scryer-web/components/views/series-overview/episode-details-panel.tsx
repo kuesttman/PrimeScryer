@@ -1,3 +1,4 @@
+import type { PrimaryFileHandler } from "@/lib/types/titles";
 import * as React from "react";
 
 import { ArtworkFallback } from "@/components/artwork-fallback";
@@ -22,7 +23,7 @@ export function EpisodeDetailsPanel({
   libraryId,
   onRefreshSubtitles,
   onDeleteFile,
-  onMakePrimaryFile,
+  onChangePrimaryFile,
   onAssignFileToEpisode,
   primaryMovieFileUpdatingId = null,
 }: {
@@ -34,7 +35,7 @@ export function EpisodeDetailsPanel({
   libraryId: string | null;
   onRefreshSubtitles?: () => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onChangePrimaryFile?: PrimaryFileHandler;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
 }) {
@@ -101,7 +102,12 @@ export function EpisodeDetailsPanel({
           libraryId={libraryId}
           onRefreshSubtitles={onRefreshSubtitles}
           onDeleteFile={onDeleteFile}
-          onMakePrimaryFile={onMakePrimaryFile}
+          onChangePrimaryFile={
+            onChangePrimaryFile
+              ? (change) =>
+                  onChangePrimaryFile({ ...change, episodeId: episode.id })
+              : undefined
+          }
           onAssignFileToEpisode={onAssignFileToEpisode}
           primaryFileUpdatingId={primaryMovieFileUpdatingId}
           showPrimaryRoleBadge

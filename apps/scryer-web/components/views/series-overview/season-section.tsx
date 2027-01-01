@@ -1,3 +1,4 @@
+import type { PrimaryFileHandler } from "@/lib/types/titles";
 import * as React from "react";
 import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { useCanManageOverviewTitle } from "@/lib/hooks/use-title-overview-access";
@@ -175,7 +176,7 @@ type SeasonSectionProps = {
     release: Release,
   ) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onChangePrimaryFile?: PrimaryFileHandler;
   onAssignFileToEpisode?: (fileId: string) => void;
   primaryMovieFileUpdatingId?: string | null;
   /**
@@ -307,7 +308,7 @@ function SeasonSectionImpl({
   onRunSeasonInteractiveSearch,
   onQueueFromSeasonSearch,
   onDeleteFile,
-  onMakePrimaryFile,
+  onChangePrimaryFile,
   onAssignFileToEpisode,
   primaryMovieFileUpdatingId = null,
   selectedEpisodeIds,
@@ -889,7 +890,7 @@ function SeasonSectionImpl({
                         onClearReleaseBlocklistEntry
                       }
                       onDeleteFile={onDeleteFile}
-                      onMakePrimaryFile={onMakePrimaryFile}
+                      onChangePrimaryFile={onChangePrimaryFile}
                       onAssignFileToEpisode={onAssignFileToEpisode}
                       onOpenHistory={onOpenEpisodeHistory}
                       onQueueFromEpisodeSearch={onQueueFromEpisodeSearch}
@@ -1003,7 +1004,7 @@ function SeasonSectionImpl({
                           onClearReleaseBlocklistEntry
                         }
                         onDeleteFile={onDeleteFile}
-                        onMakePrimaryFile={onMakePrimaryFile}
+                        onChangePrimaryFile={onChangePrimaryFile}
                         onAssignFileToEpisode={onAssignFileToEpisode}
                         onOpenHistory={onOpenEpisodeHistory}
                         onQueueFromEpisodeSearch={onQueueFromEpisodeSearch}

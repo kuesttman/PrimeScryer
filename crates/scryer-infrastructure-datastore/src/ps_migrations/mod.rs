@@ -430,12 +430,22 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
     },
     PsMigration {
         version: 37,
-        description: "telegram_media_cursors",
+        description: "telegram_item_order",
         sqlite: include_str!(
-            "../../../scryer/src/db/primescryer/sqlite/0037_telegram_media_cursors.sql"
+            "../../../scryer/src/db/primescryer/sqlite/0037_telegram_item_order.sql"
         ),
         postgres: include_str!(
-            "../../../scryer/src/db/primescryer/postgres/0037_telegram_media_cursors.sql"
+            "../../../scryer/src/db/primescryer/postgres/0037_telegram_item_order.sql"
+        ),
+    },
+    PsMigration {
+        version: 38,
+        description: "telegram_media_cursors",
+        sqlite: include_str!(
+            "../../../scryer/src/db/primescryer/sqlite/0038_telegram_media_cursors.sql"
+        ),
+        postgres: include_str!(
+            "../../../scryer/src/db/primescryer/postgres/0038_telegram_media_cursors.sql"
         ),
     },
 ];

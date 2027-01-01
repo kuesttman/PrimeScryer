@@ -16,6 +16,7 @@ pub(crate) const fn retention_class_for_domain_event_type(
         | DomainEventType::TitleAdded
         | DomainEventType::TitleUpdated
         | DomainEventType::MovieFileReviewChanged
+        | DomainEventType::PrimaryFileChanged
         | DomainEventType::TitleRematched
         | DomainEventType::TitleMoved
         | DomainEventType::TitleDeleted

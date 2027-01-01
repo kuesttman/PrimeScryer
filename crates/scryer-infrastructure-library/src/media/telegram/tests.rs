@@ -1659,6 +1659,17 @@ async fn history_scenario(h: &Harness) {
     running.await.unwrap();
     // A row already checked by 0034 must be reidentified without
     // advancing history. Its previous terms reference the old item key.
+    use crate::media::catalog_local_facts::tests::{add_episode, add_title};
+    add_title(
+        &h.datastore,
+        "orbit",
+        "Órbita Azul",
+        scryer_domain::MediaFacet::Series,
+        None,
+    )
+    .await;
+    add_episode(&h.datastore, "orbit-5", "orbit", "2", "5").await;
+    add_episode(&h.datastore, "orbit-6", "orbit", "2", "6").await;
     let mut legacy = message(900, "E05.mp4");
     legacy.grouped_id = Some(900);
     legacy.caption = "🎬 Órbita Azul, Temporada 2".into();
@@ -1674,14 +1685,60 @@ async fn history_scenario(h: &Harness) {
     assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
     let mut next = message(901, "E06.mp4");
     next.grouped_id = Some(900);
+    let mut unknown = message(899, "E05.mp4");
+    unknown.grouped_id = None;
+    unknown.caption = "Bruma Rubra, Temporada 2".into();
     h.exec("INSERT INTO ps_telegram_files (account_id, channel_id, message_id, media, parsed, parts, status)
-        VALUES (17, 1, 901, {}, 'null', 1, 'COMPLETE')",
-        vec![crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&next).unwrap())]).await;
+        VALUES (17, 1, 901, {}, 'null', 1, 'COMPLETE'), (17, 1, 899, {}, 'null', 1, 'COMPLETE')",
+        vec![crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&next).unwrap()),
+             crate::queries::sql_runtime::SqlArg::Text(serde_json::to_string(&unknown).unwrap())]).await;
     assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
-    let rows = h.rows("SELECT parsed FROM ps_telegram_files WHERE account_id = 17 AND channel_id = 1 AND message_id IN (900,901) ORDER BY message_id", &[]).await;
+    let rows = h.rows("SELECT item_id, parsed FROM ps_telegram_files WHERE account_id = 17 AND channel_id = 1 AND message_id IN (900,901) ORDER BY message_id", &[]).await;
     assert_eq!(rows.len(), 2);
-    for (row, episode) in rows.iter().zip([5, 6]) {
+    for (row, (message_id, episode)) in rows.iter().zip([(900, 5), (901, 6)]) {
+        assert_eq!(
+            row.text("item_id").unwrap(),
+            format!("v2:17:1:900:{message_id}")
+        );
         let parsed: FileRelease = serde_json::from_str(&row.text("parsed").unwrap()).unwrap();
+        assert!(parsed.title.is_empty());
+        assert_eq!(parsed.title_candidates, ["Órbita Azul"]);
+        assert_eq!((parsed.season, parsed.episode), (Some(2), Some(episode)));
+    }
+    // Only the comparison can identify an unlabeled heading. The stored
+    // evidence must survive for subsequent catalog changes.
+    assert!(app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    assert!(!app.compare_page(&mut comparison_cursor, &[]).await.unwrap());
+    let files = app
+        .files(
+            1,
+            FileFilter {
+                include_parsed: true,
+                include_episodes: true,
+                limit: Some(3),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(files.len(), 3);
+    let review = &files[2];
+    assert_eq!(review.media.id, 899);
+    assert_eq!(review.situation, "AMBIGUOUS");
+    assert_eq!(review.reason, comparison_reason::CONFLICT);
+    assert!(review.matched_title_id.is_none());
+    assert!(review.episode_ids.is_empty());
+    let parsed = review.parsed.as_ref().unwrap();
+    assert!(parsed.title.is_empty());
+    assert_eq!(
+        parsed.identification_source,
+        Some(IdentificationSource::Conflict)
+    );
+    for (file, (message_id, episode)) in files.iter().zip([(901, 6), (900, 5)]) {
+        assert_eq!(file.media.id, message_id);
+        assert_eq!(file.matched_title_id.as_deref(), Some("orbit"));
+        assert_eq!(file.episode_ids, [format!("orbit-{episode}")]);
+        let parsed = file.parsed.as_ref().unwrap();
         assert_eq!(parsed.title, "Órbita Azul");
         assert_eq!((parsed.season, parsed.episode), (Some(2), Some(episode)));
     }

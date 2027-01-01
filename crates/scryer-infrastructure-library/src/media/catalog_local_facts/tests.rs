@@ -375,7 +375,7 @@ async fn set_legacy_imdb(datastore: &StoreDatastore, title_id: &str, value: &str
     .await;
 }
 
-async fn add_episode(
+pub(in crate::media) async fn add_episode(
     datastore: &StoreDatastore,
     id: &str,
     title_id: &str,

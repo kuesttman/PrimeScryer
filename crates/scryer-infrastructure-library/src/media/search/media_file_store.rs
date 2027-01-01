@@ -1,6 +1,7 @@
 pub(crate) mod episode_segments;
 mod file_journal;
 pub(crate) mod file_tags;
+mod primary;
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -5174,6 +5175,123 @@ impl MediaFileRepository for MediaFileStore {
         .await
     }
 
+    async fn change_manual_primary(
+        &self,
+        request: scryer_application::primary_files::ManualPrimary,
+    ) -> AppResult<Option<scryer_domain::DomainEvent>> {
+        SqlRuntime::run_in_transaction(&self.datastore, "change_manual_primary", move |tx| {
+            Box::pin(primary::change(tx, request.clone()))
+        })
+        .await
+    }
+
+    async fn manual_primary_files(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<scryer_application::primary_files::ManualPrimaries> {
+        primary::choices(self, file_ids).await
+    }
+
+    async fn primary_segment_files(&self, file_ids: &[String]) -> AppResult<HashSet<String>> {
+        let mut result = HashSet::new();
+        let (files, size) = self.title_id_statements(file_ids);
+        for chunk in files.chunks(size) {
+            let sql = format!(
+                "SELECT DISTINCT file_id FROM ps_episode_file_segments WHERE file_id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                result.insert(row.text("file_id")?);
+            }
+        }
+        Ok(result)
+    }
+
+    async fn primary_episode_runtimes(
+        &self,
+        title_id: &str,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, i32>> {
+        let mut runtimes = HashMap::new();
+        let (ids, size) = id_list_statements(
+            ids,
+            1,
+            1,
+            max_binds(&self.datastore.read_exec()),
+            EPISODE_AVAILABILITY_ID_CHUNK,
+        );
+        for chunk in ids.chunks(size) {
+            let sql = format!(
+                "SELECT id, duration_seconds FROM episodes WHERE id IN ({}) AND title_id = {{}}",
+                placeholders(chunk.len())
+            );
+            let mut args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            args.push(SqlArg::Text(title_id.into()));
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                if let Some(seconds) = row.opt_i64("duration_seconds")? {
+                    runtimes.insert(row.text("id")?, (seconds / 60) as i32);
+                }
+            }
+        }
+        Ok(runtimes)
+    }
+
+    async fn primary_episode_page(
+        &self,
+        title_id: &str,
+        after: &str,
+        limit: u32,
+    ) -> AppResult<Vec<String>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT id FROM episodes WHERE title_id = {} AND id > {} ORDER BY id LIMIT {}",
+            &[
+                SqlArg::Text(title_id.into()),
+                SqlArg::Text(after.into()),
+                SqlArg::I64(i64::from(limit.clamp(1, 201))),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|r| r.text("id"))
+        .collect()
+    }
+
+    async fn demote_duplicate_movie_primaries(
+        &self,
+        title_id: &str,
+        keep: &str,
+        duplicates: &[String],
+    ) -> AppResult<bool> {
+        if duplicates.is_empty() {
+            return Ok(false);
+        }
+        let title_id = title_id.to_owned();
+        let keep = keep.to_owned();
+        let ids = serde_json::json!(duplicates);
+        SqlRuntime::run_in_transaction(&self.datastore, "demote_duplicate_movie_primaries", move |tx| {
+            let title_id = title_id.clone();
+            let keep = keep.clone();
+            let ids = ids.clone();
+            Box::pin(async move {
+                lock_title_numbering_tx(tx, &title_id).await?;
+                let values = file_tags::json_values(matches!(tx, SqlTx::Postgres(_)));
+                // A concurrent operator choice may have demoted the file
+                // the scan meant to keep since it read the folder.
+                let sql = format!("UPDATE media_files SET role = 'additional'
+                    WHERE title_id = {{}} AND role = 'primary' AND id IN ({values})
+                      AND profile_slot = (SELECT k.profile_slot FROM media_files k
+                          WHERE k.id = {{}} AND k.title_id = {{}} AND k.role = 'primary')
+                      AND NOT EXISTS (SELECT 1 FROM ps_manual_primaries p
+                          WHERE p.title_id = media_files.title_id AND p.scope = ''
+                            AND p.profile_slot = media_files.profile_slot AND p.file_id = media_files.id)");
+                Ok(tx.execute(&sql, &[SqlArg::Text(title_id.clone()),SqlArg::Json(ids),
+                    SqlArg::Text(keep),SqlArg::Text(title_id)]).await?>0)
+            })
+        }).await
+    }
+
     async fn set_media_file_roles_for_title(
         &self,
         title_id: &str,
@@ -5237,14 +5355,10 @@ impl MediaFileRepository for MediaFileStore {
         primary_file_id: &str,
         additional_file_ids: &[String],
     ) -> AppResult<()> {
-        let mut ids = Vec::with_capacity(additional_file_ids.len() + 1);
-        ids.push(primary_file_id.to_string());
-        for file_id in additional_file_ids {
-            if file_id != primary_file_id && !ids.contains(file_id) {
-                ids.push(file_id.clone());
-            }
-        }
-
+        let mut ids = additional_file_ids.to_vec();
+        ids.push(primary_file_id.to_owned());
+        ids.sort_unstable();
+        ids.dedup();
         let title_id = title_id.to_string();
         let episode_id = episode_id.to_string();
         let primary_file_id = primary_file_id.to_string();
@@ -5258,16 +5372,19 @@ impl MediaFileRepository for MediaFileStore {
                 let ids = ids.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
-                    episode_segments::mark_role_edits(tx, std::slice::from_ref(&episode_id), &primary_file_id).await?;
+                    let episodes = std::slice::from_ref(&episode_id);
+                    primary::guard_episode_choices(tx, &title_id, episodes, &primary_file_id).await?;
+                    episode_segments::mark_role_edits(tx, episodes, &primary_file_id).await?;
                     // Every statement keeps to the primary's quality profile:
                     // an id from another one fails the count, and that
                     // profile's primary keeps its role.
-                    let mut candidate_args = vec![
+                    let values = file_tags::json_values(matches!(tx, SqlTx::Postgres(_)));
+                    let candidate_args = [
                         SqlArg::Text(episode_id.clone()),
                         SqlArg::Text(primary_file_id.clone()),
+                        SqlArg::Json(serde_json::json!(ids)),
+                        SqlArg::Text(title_id.clone()),
                     ];
-                    candidate_args.extend(ids.iter().cloned().map(SqlArg::Text));
-                    candidate_args.push(SqlArg::Text(title_id.clone()));
                     let updated = SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         &format!(
@@ -5275,14 +5392,13 @@ impl MediaFileRepository for MediaFileStore {
                                 SET role = 'additional'
                               WHERE episode_id = {{}}
                                 AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}
-                                AND file_id IN ({})
+                                AND file_id IN ({values})
                                 AND EXISTS (
                                     SELECT 1
                                     FROM media_files mf
                                     WHERE mf.id = file_episode_map.file_id
                                       AND mf.title_id = {{}}
-                                )",
-                            placeholders(ids.len())
+                                )"
                         ),
                         &candidate_args,
                     )
@@ -5418,25 +5534,10 @@ impl MediaFileRepository for MediaFileStore {
         episode_ids: &[String],
         primary_file_id: &str,
     ) -> AppResult<()> {
-        // Keeps every statement well under both engines' bind limits.
-        const MAX_ROLE_BATCH_EPISODES: usize = 1_000;
-        // Each episode's writes touch only that episode's map rows, and
-        // (file_id, episode_id) is the key, so the per-episode steps applied
-        // to every episode at once end the same.
-        let mut episodes = Vec::with_capacity(episode_ids.len());
-        for episode_id in episode_ids {
-            if !episodes.contains(episode_id) {
-                episodes.push(episode_id.clone());
-            }
-        }
+        let mut episodes = episode_ids.to_vec();
+        episodes.sort_unstable();
+        episodes.dedup();
         if episodes.is_empty() {
-            return Ok(());
-        }
-        if episodes.len() > MAX_ROLE_BATCH_EPISODES {
-            for episode_id in &episodes {
-                self.set_media_file_roles_for_episode(title_id, episode_id, primary_file_id, &[])
-                    .await?;
-            }
             return Ok(());
         }
         let title_id = title_id.to_string();
@@ -5450,11 +5551,12 @@ impl MediaFileRepository for MediaFileStore {
                 let episodes = episodes.clone();
                 Box::pin(async move {
                     lock_title_numbering_tx(tx, &title_id).await?;
+                    primary::guard_episode_choices(tx, &title_id, &episodes, &primary_file_id).await?;
                     episode_segments::mark_role_edits(tx, &episodes, &primary_file_id).await?;
-                    let episode_placeholders = placeholders(episodes.len());
-                    let episode_args = episodes.iter().cloned().map(SqlArg::Text);
+                    let episode_placeholders = file_tags::json_values(matches!(tx, SqlTx::Postgres(_)));
+                    let episode_args = SqlArg::Json(serde_json::json!(episodes));
                     let owned_args = || {
-                        let mut args = episode_args.clone().collect::<Vec<_>>();
+                        let mut args = vec![episode_args.clone()];
                         args.push(SqlArg::Text(primary_file_id.clone()));
                         args.push(SqlArg::Text(title_id.clone()));
                         args
@@ -5485,7 +5587,7 @@ impl MediaFileRepository for MediaFileStore {
 
                     // Only the primary's own quality profile steps down;
                     // another quality profile's primary keeps its role.
-                    let mut demote_args = episode_args.clone().collect::<Vec<_>>();
+                    let mut demote_args = vec![episode_args.clone()];
                     demote_args.push(SqlArg::Text(primary_file_id.clone()));
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -8472,10 +8574,15 @@ mod tests {
             !plan_text.contains("SCAN e"),
             "the per-title missing-episode query must not scan all episodes; plan was:\n{plan_text}"
         );
+        // Both indexes bound the search to this title. The preview index
+        // also returns its episodes in id order.
         assert!(
-            plan_text.contains("SEARCH e USING INDEX idx_episodes_title"),
-            "the per-title missing-episode query should drive off idx_episodes_title; \
-             plan was:\n{plan_text}"
+            plan_text.lines().any(|step| matches!(
+                step,
+                "SEARCH e USING INDEX idx_episodes_title (title_id=?)"
+                    | "SEARCH e USING INDEX ps_idx_primary_preview_episodes (title_id=?)"
+            )),
+            "the missing-episode query must search by title_id; plan was:\n{plan_text}"
         );
         assert!(
             !plan_text.contains("SCAN fem") && !plan_text.contains("SCAN mf"),

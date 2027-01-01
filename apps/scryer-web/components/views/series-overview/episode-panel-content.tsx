@@ -1,3 +1,4 @@
+import type { PrimaryFileHandler } from "@/lib/types/titles";
 import * as React from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,7 @@ export type EpisodePanelContentProps = {
   facet: string;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onDeleteFile?: (fileId: string) => void;
-  onMakePrimaryFile?: (fileId: string) => Promise<void> | void;
+  onChangePrimaryFile?: PrimaryFileHandler;
   onAssignFileToEpisode?: (fileId: string) => void;
   onRefreshSubtitles?: () => Promise<void> | void;
   onTabChange: (tab: EpisodePanelTab | "history") => void;
@@ -59,7 +60,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
   facet,
   onClearReleaseBlocklistEntry,
   onDeleteFile,
-  onMakePrimaryFile,
+  onChangePrimaryFile,
   onAssignFileToEpisode,
   onRefreshSubtitles,
   onTabChange,
@@ -129,7 +130,7 @@ export const EpisodePanelContent = React.memo(function EpisodePanelContent({
           libraryId={libraryId}
           onRefreshSubtitles={onRefreshSubtitles}
           onDeleteFile={onDeleteFile}
-          onMakePrimaryFile={onMakePrimaryFile}
+          onChangePrimaryFile={onChangePrimaryFile}
           onAssignFileToEpisode={onAssignFileToEpisode}
           primaryMovieFileUpdatingId={primaryMovieFileUpdatingId}
         />
