@@ -466,6 +466,9 @@ export const EXTERNAL_WORK_REFUSAL_KEYS: Readonly<Record<string, string>> = {
 
 export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   ...EXTERNAL_WORK_REFUSAL_KEYS,
+  OPERATIONS_LIMITS_INVALID_QUOTA: "operations.invalidQuota",
+  OPERATIONS_LIMITS_INVALID_BANDWIDTH: "operations.invalidBandwidth",
+  OPERATIONS_LIMITS_INVALID_WINDOW: "operations.invalidWindow",
   JOB_RUN_NOT_ACTIVE: "activity.jobs.refusal.notActive",
   JOB_RUN_NOT_CANCELLABLE: "activity.jobs.refusal.notCancellable",
   JOB_RUN_NOT_PAUSABLE: "activity.jobs.refusal.notPausable",
