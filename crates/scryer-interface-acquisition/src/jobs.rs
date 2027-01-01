@@ -1,8 +1,8 @@
-use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult};
+use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::external_work as work;
-use scryer_interface_media::types::{ExternalWorkItemResult, Long};
+use scryer_interface_media::types::{ExternalWorkItemResult, Long, OperationsLimits};
 
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::mappers::from_job_run;
@@ -21,13 +21,54 @@ enum ExternalWorkUnit {
 #[derive(Enum, Clone, Copy, Eq, PartialEq)]
 enum ExternalWorkCommand {
     /// Keep running or resume if paused.
-    None,
+    Continue,
     /// Pause work and keep reporting.
     Pause,
-    /// Resume paused work. Reports currently return NONE for this state.
-    Resume,
     /// Stop work and report the final outcome.
     Stop,
+}
+
+/// Reason the producer must stay paused.
+#[derive(Enum, Clone, Copy, Eq, PartialEq)]
+enum ExternalWorkPauseReason {
+    /// A manual pause is still in effect.
+    Operator,
+    /// A weekly pause window applies to this run.
+    Schedule,
+    /// The daily Drive quota has been reached.
+    DriveQuota,
+}
+
+/// Instructions to apply idempotently after each progress report.
+#[derive(SimpleObject)]
+struct ExternalWorkDecision {
+    /// Desired state of the producer.
+    command: ExternalWorkCommand,
+    /// Stable pause reason, null for CONTINUE and STOP.
+    reason: Option<ExternalWorkPauseReason>,
+    /// Maximum megabits per second for this server, or null for unlimited.
+    bandwidth_mbps: Option<i32>,
+    /// Whether this upload is at or beyond the quota, including in WARN mode.
+    quota_reached: bool,
+}
+
+/// A complete sample from an external server.
+#[derive(InputObject)]
+struct ReportExternalServerInput {
+    /// Stable identifier, up to 128 characters, used as the server of each run.
+    id: String,
+    /// Display name, up to 80 characters.
+    name: String,
+    /// Free disk bytes, between zero and the total.
+    disk_free_bytes: Long,
+    /// Positive disk capacity in bytes.
+    disk_total_bytes: Long,
+    /// CPU utilization from 0 to 100.
+    cpu_percent: f64,
+    /// Memory utilization from 0 to 100.
+    memory_percent: f64,
+    /// Current nonnegative traffic in megabits per second.
+    bandwidth_mbps: f64,
 }
 
 /// Request to change the state of an external run.
@@ -63,7 +104,7 @@ struct StartExternalWorkInput {
     name: String,
     /// SCREAMING_SNAKE identifier, up to 40 characters.
     kind: String,
-    /// Name of the server running the work, up to 128 characters.
+    /// Stable identifier of the server running the work, up to 128 characters.
     server: Option<String>,
     /// Unit for progress counts and rate.
     unit: ExternalWorkUnit,
@@ -91,6 +132,8 @@ struct ExternalWorkItemInput {
 /// Current progress snapshot for an external run.
 #[derive(InputObject)]
 struct ReportExternalWorkInput {
+    /// Cumulative Drive bytes for this run. Send zero before uploading. Omission keeps the previous count.
+    drive_bytes: Option<Long>,
     /// Units processed so far.
     done: Long,
     /// Omission keeps the previous total.
@@ -112,6 +155,46 @@ pub struct JobMutations;
 
 #[Object]
 impl JobMutations {
+    /// Record health for one of up to 64 external servers. Returns true on acceptance. Requires system settings management.
+    async fn report_external_server(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Server identity and current resource readings.")]
+        input: ReportExternalServerInput,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.report_external_server(
+            &actor,
+            work::ServerHealth {
+                id: input.id,
+                name: input.name,
+                disk_free_bytes: input.disk_free_bytes.0,
+                disk_total_bytes: input.disk_total_bytes.0,
+                cpu_percent: input.cpu_percent,
+                memory_percent: input.memory_percent,
+                bandwidth_mbps: input.bandwidth_mbps,
+            },
+        )
+        .await
+        .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Replace all limits on external work. Requires system settings management.
+    async fn set_operations_limits(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Complete replacement settings.")] input: OperationsLimits,
+    ) -> GqlResult<OperationsLimits> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.set_operations_limits(&actor, input.into())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
     /// Register external work or recover its run by replay key. Requires system settings management.
     /// If the run for `key` has ended, this returns that finished run. Use a new `key` to run it again.
     async fn start_external_work(
@@ -141,7 +224,7 @@ impl JobMutations {
     }
 
     /// Report a snapshot. Every response repeats the desired state. Apply it idempotently:
-    /// PAUSE means stay paused, STOP means stop, and NONE means run or resume.
+    /// PAUSE means stay paused, STOP means stop, and CONTINUE means run or resume.
     /// Keep reporting while paused. Requires system settings management.
     async fn report_external_work(
         &self,
@@ -149,10 +232,11 @@ impl JobMutations {
         #[graphql(desc = "Id of the external run to update.")] id: ID,
         #[graphql(desc = "Current progress and recent item results.")]
         input: ReportExternalWorkInput,
-    ) -> GqlResult<ExternalWorkCommand> {
+    ) -> GqlResult<ExternalWorkDecision> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let report = work::Report {
+            drive_bytes: input.drive_bytes.map(|n| n.0),
             done: input.done.0,
             total: input.total.map(|n| n.0),
             failed: input.failed.0,
@@ -177,18 +261,24 @@ impl JobMutations {
                 })
                 .collect(),
         };
-        Ok(
-            match app
-                .report_external_work(&actor, id.as_str(), report)
-                .await
-                .map_err(to_gql_error)?
-            {
-                None => ExternalWorkCommand::None,
-                Some(work::Command::Pause) => ExternalWorkCommand::Pause,
-                Some(work::Command::Resume) => ExternalWorkCommand::Resume,
-                Some(work::Command::Stop) => ExternalWorkCommand::Stop,
+        let decision = app
+            .report_external_work(&actor, id.as_str(), report)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(ExternalWorkDecision {
+            command: match decision.command {
+                work::Directive::Continue => ExternalWorkCommand::Continue,
+                work::Directive::Pause => ExternalWorkCommand::Pause,
+                work::Directive::Stop => ExternalWorkCommand::Stop,
             },
-        )
+            reason: decision.reason.map(|reason| match reason {
+                work::PauseReason::Operator => ExternalWorkPauseReason::Operator,
+                work::PauseReason::Schedule => ExternalWorkPauseReason::Schedule,
+                work::PauseReason::DriveQuota => ExternalWorkPauseReason::DriveQuota,
+            }),
+            bandwidth_mbps: decision.bandwidth_mbps,
+            quota_reached: decision.quota_reached,
+        })
     }
 
     /// End external work with the producer's outcome, even after a STOP request.

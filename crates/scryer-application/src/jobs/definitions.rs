@@ -1349,6 +1349,7 @@ struct JobRunTrackerState {
 
 #[derive(Clone)]
 pub struct JobRunTracker {
+    pub(super) operations: Arc<super::external_work::Operations>,
     pub(super) external: Arc<super::external_work::Checkpoints>,
     state: Arc<Mutex<JobRunTrackerState>>,
     broadcast: broadcast::Sender<JobRun>,
@@ -1364,6 +1365,7 @@ impl JobRunTracker {
     pub fn new() -> Self {
         let (broadcast, _) = broadcast::channel(256);
         Self {
+            operations: Default::default(),
             external: Default::default(),
             state: Arc::new(Mutex::new(JobRunTrackerState::default())),
             broadcast,
@@ -1440,6 +1442,32 @@ impl JobRunTracker {
         });
 
         rx
+    }
+
+    pub(super) async fn retain_active_external_counters(
+        &self,
+        counters: &mut HashMap<String, i64>,
+    ) {
+        let state = self.state.lock().await;
+        counters.retain(|id, _| state.active_runs.contains_key(id));
+    }
+
+    pub(super) async fn external_runs_by_server(&self) -> HashMap<String, Vec<JobRun>> {
+        let mut jobs = HashMap::<String, Vec<JobRun>>::new();
+        {
+            let state = self.state.lock().await;
+            for run in state.active_runs.values() {
+                if run.job_key == JobKey::ExternalWork
+                    && let Some(id) = run.activity.runs_on.worker()
+                {
+                    jobs.entry(id.to_owned()).or_default().push(run.clone());
+                }
+            }
+        }
+        for runs in jobs.values_mut() {
+            runs.sort_by(|a, b| (a.started_at, &a.id).cmp(&(b.started_at, &b.id)));
+        }
+        jobs
     }
 
     pub async fn list_active(&self) -> Vec<JobRun> {

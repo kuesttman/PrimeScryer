@@ -8,8 +8,22 @@ use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::{Mutex, OnceCell};
 
+mod drive;
+mod limits;
 pub mod refusal;
+mod servers;
 mod validation;
+
+pub use drive::{DriveCheckpoint, DriveUsage};
+pub use limits::*;
+pub use servers::{MAX_SERVERS, ServerHealth, ServerSnapshot, ServerView};
+
+#[derive(Default)]
+pub(super) struct Operations {
+    servers: OnceCell<servers::Servers>,
+    limits: OnceCell<Mutex<OperationsLimits>>,
+    drive: Mutex<Option<drive::Ledger>>,
+}
 
 pub(super) const ID_PREFIX: &str = "external-work-";
 pub(crate) const MAX_ACTIVE: usize = 256;
@@ -57,6 +71,7 @@ pub struct Item {
 
 #[derive(Clone, Debug, Default)]
 pub struct Report {
+    pub drive_bytes: Option<i64>,
     pub done: i64,
     pub total: Option<i64>,
     pub failed: i64,
@@ -274,6 +289,9 @@ impl AppUseCase {
         for id in retired {
             active.remove(&id);
         }
+        if !stale.is_empty() {
+            self.flush_drive_usage().await?;
+        }
         self.fail_orphans(&mut stale, now).await?;
         // Retire the slots before any further await, even if the request
         // is cancelled while publishing the terminal events.
@@ -402,13 +420,14 @@ impl AppUseCase {
         actor: &User,
         id: &str,
         report: Report,
-    ) -> AppResult<Option<Command>> {
+    ) -> AppResult<Decision> {
         let mut saved = self.external_record(actor, id).await?;
         let tracker = &self.runtime.jobs.job_run_tracker;
         let mut run = tracker.active_run(id).await.ok_or_else(not_active)?;
         let mut details = run.external_work().ok_or_else(invalid_record)?;
         let total = report.total.or(run.activity.progress.total);
         report.validate(total)?;
+        let limits = self.current_limits().await?;
         let now = self.runtime.environment.now();
         let progress = JobRunProgress {
             done: Some(report.done),
@@ -430,6 +449,9 @@ impl AppUseCase {
         details.last_report_at = now;
         run.activity.progress = progress;
         run.progress_json = Some(serde_json::json!(details).to_string());
+        let used = self
+            .record_drive_bytes(id, &details.kind, report.drive_bytes, now)
+            .await?;
         if due && dirty {
             let mut next = saved.clone();
             next.progress_json = run.progress_json.clone();
@@ -437,12 +459,10 @@ impl AppUseCase {
             next.summary_json = None;
             *saved = self.services.events.job_runs.update_job_run(&next).await?;
         }
+        run.status = saved.status;
+        let decision = limits.lock().await.decide(&run, &details.kind, now, used);
         tracker.upsert_active_run(run).await;
-        Ok(match saved.status {
-            JobRunStatus::Paused => Some(Command::Pause),
-            JobRunStatus::Cancelling => Some(Command::Stop),
-            _ => None,
-        })
+        Ok(decision)
     }
 
     pub async fn control_external_work(
@@ -515,6 +535,7 @@ impl AppUseCase {
         let app = self.clone();
         let actor = DomainEventActor::user(actor);
         tokio::spawn(async move {
+            app.flush_drive_usage().await?;
             let ended = app
                 .finish_job_run_record(final_record, actor, None, None, None, Some(status))
                 .await?;
