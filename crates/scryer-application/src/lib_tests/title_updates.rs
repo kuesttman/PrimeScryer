@@ -607,6 +607,7 @@ async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files(
         .await
         .expect("insert polluted out-of-folder file");
 
+    let mut published = app.subscribe_domain_event_sequences(&user).await.unwrap();
     app.set_primary_movie_file(&user, &title.id, &new_primary_id, None)
         .await
         .expect("promote primary movie file");
@@ -629,9 +630,30 @@ async fn set_primary_movie_file_promotes_selected_and_demotes_same_folder_files(
     assert_eq!(role_for(&old_primary_id), MediaFileRole::Additional);
     assert_eq!(role_for(&out_of_folder_id), MediaFileRole::Primary);
 
-    let events = title_updated_events(&app, &title.id).await;
+    let events = app
+        .services
+        .events
+        .domain_events
+        .list(&DomainEventFilter {
+            title_id: Some(title.id.clone()),
+            event_types: Some(vec![
+                DomainEventType::PrimaryFileChanged,
+                DomainEventType::TitleUpdated,
+            ]),
+            limit: 2,
+            ..Default::default()
+        })
+        .await
+        .expect("load the movie role change");
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].actor_user_id.as_deref(), Some(user.id.as_str()));
+    let DomainEventPayload::PrimaryFileChanged(change) = &events[0].payload else {
+        panic!("expected a primary file change");
+    };
+    assert_eq!(change.file_id, new_primary_id);
+    assert_eq!(change.previous_file_ids, [old_primary_id]);
+    assert!(change.manual && change.episode_ids.is_empty());
+    assert_eq!(published.try_recv().unwrap(), events[0].sequence);
 }
 
 #[tokio::test]

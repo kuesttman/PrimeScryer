@@ -8574,10 +8574,15 @@ mod tests {
             !plan_text.contains("SCAN e"),
             "the per-title missing-episode query must not scan all episodes; plan was:\n{plan_text}"
         );
+        // Both indexes bound the search to this title. The preview index
+        // also returns its episodes in id order.
         assert!(
-            plan_text.contains("SEARCH e USING INDEX idx_episodes_title"),
-            "the per-title missing-episode query should drive off idx_episodes_title; \
-             plan was:\n{plan_text}"
+            plan_text.lines().any(|step| matches!(
+                step,
+                "SEARCH e USING INDEX idx_episodes_title (title_id=?)"
+                    | "SEARCH e USING INDEX ps_idx_primary_preview_episodes (title_id=?)"
+            )),
+            "the missing-episode query must search by title_id; plan was:\n{plan_text}"
         );
         assert!(
             !plan_text.contains("SCAN fem") && !plan_text.contains("SCAN mf"),

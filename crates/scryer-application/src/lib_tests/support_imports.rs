@@ -305,6 +305,7 @@ type PrimaryScope = (String, String, scryer_domain::ProfileSlot);
 #[derive(Default, Clone)]
 pub(crate) struct MockMediaFileRepo {
     pub(super) manual_primaries: Arc<Mutex<HashMap<PrimaryScope, String>>>,
+    pub(super) manual_primary_events: Arc<MockDomainEventRepo>,
     pub(super) segment_protection: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
     pub(super) segment_lookup_fails: Arc<AtomicBool>,
     /// PrimeScryer: reads of kept release data for titles.
@@ -1725,9 +1726,7 @@ impl MediaFileRepository for MockMediaFileRepo {
         }
         let old = files
             .iter()
-            .filter(|f| {
-                f.profile_slot == file.profile_slot && f.role.is_primary() && f.id != file.id
-            })
+            .filter(|f| f.profile_slot == file.profile_slot && f.role.is_primary())
             .filter(|f| match &scope {
                 crate::primary_files::Coverage::Movie => true,
                 crate::primary_files::Coverage::SeriesMovie(id) => {
@@ -1737,7 +1736,16 @@ impl MediaFileRepository for MockMediaFileRepo {
             })
             .map(|f| (f.id.clone(), f.file_path.clone()))
             .collect();
-        let old = req.previous_files(&file.file_path, old)?;
+        let previous = req.previous_files(&file.file_path, old)?;
+        if previous.as_slice() == std::slice::from_ref(&file.id) {
+            pins.insert(key, file.id.clone());
+            return Ok(None);
+        }
+        let old = previous
+            .iter()
+            .filter(|id| *id != &file.id)
+            .cloned()
+            .collect::<Vec<_>>();
         if let Some(ep) = scope.episode() {
             self.set_media_file_roles_for_episode(&req.title.id, ep, &file.id, &old)
                 .await?;
@@ -1746,7 +1754,10 @@ impl MediaFileRepository for MockMediaFileRepo {
                 .await?;
         }
         pins.insert(key, file.id.clone());
-        Ok(None)
+        self.manual_primary_events
+            .append(req.event(&scope, previous))
+            .await
+            .map(Some)
     }
 
     async fn manual_primary_files(

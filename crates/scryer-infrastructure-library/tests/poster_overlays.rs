@@ -4700,12 +4700,20 @@ async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes()
             "{plan:?}"
         );
         if sql.contains("file_episode_map") {
-            for index in ["idx_episodes_title", "idx_file_episode_map_episode "] {
-                assert!(
-                    plan.iter().any(|step| step.contains(index)),
-                    "{index}: {plan:?}"
-                );
-            }
+            // The preview index covers both episode columns these reads need.
+            assert!(
+                plan.iter().any(|step| matches!(
+                    step.as_str(),
+                    "SEARCH e USING INDEX idx_episodes_title (title_id=?)"
+                        | "SEARCH e USING COVERING INDEX ps_idx_primary_preview_episodes (title_id=?)"
+                )),
+                "{plan:?}"
+            );
+            assert!(
+                plan.iter()
+                    .any(|step| step.contains("idx_file_episode_map_episode ")),
+                "{plan:?}"
+            );
         }
     }
 }
