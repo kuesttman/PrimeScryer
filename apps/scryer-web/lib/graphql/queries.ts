@@ -3466,10 +3466,19 @@ export const rootFoldersQuery = `query RootFolders($facet: MediaFacetValue!) {
   rootFolders(facet: $facet) { path isDefault }
 }`;
 
+export const previewLibraryPrimaryFilesQuery = `query PreviewLibraryPrimaryFiles($libraryId: ID!, $after: String, $first: Boolean!) {
+  previewLibraryPrimaryFiles(libraryId: $libraryId, after: $after, limit: 10) {
+    total @include(if: $first)
+    nextCursor
+    items { titleName previousPath selectedPath }
+  }
+}`;
+
 export const mediaSettingsInitQuery = `query MediaSettingsInit($scope: ContentScopeValue!) {
   qualityProfileSettings {${qualityProfileSettingsFieldSelection}
   }
   mediaSettings(scope: $scope) {${mediaSettingsFieldSelection}
+    automaticPrimary
   }
   runtimeInfo {
     runtimePathStyle
@@ -5652,6 +5661,7 @@ export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilter
       qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       id
       titleId
+      libraryId
       titleName
       facet
       posterUrl

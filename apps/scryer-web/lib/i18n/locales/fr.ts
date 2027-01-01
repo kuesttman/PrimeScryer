@@ -9786,6 +9786,18 @@ const fr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossible d'actualiser les scores. Vérifiez votre sélection et vos permissions.",
   "mediaFile.primary": "Principal",
+  "settings.automaticPrimary": "Choisir automatiquement le fichier principal",
+  "settings.automaticPrimaryHelp":
+    "Dans toutes les bibliothèques, choisir le fichier le mieux noté à chaque modification des fichiers ou en fin d’analyse. Les choix manuels sont conservés.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Réévaluer les fichiers principaux",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Choisir les meilleurs fichiers dans toute cette bibliothèque. Les choix manuels et les fichiers sur disque sont conservés.",
+  "settings.primaryChanges": "Changements prévus : {{count}}",
+  "history.automaticPrimary": "Fichier principal modifié automatiquement",
+  "history.undoAutomaticPrimary":
+    "Sélectionner manuellement cet ancien fichier ? Il remplacera la sélection actuelle.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Le choix automatique du fichier principal est désactivé.",
   "mediaFile.manualPrimary": "Principal (manuel)",
   "mediaFile.clearManualPrimary": "Revenir au choix automatique",
   "mediaFile.additional": "Supplémentaire",

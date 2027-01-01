@@ -9486,6 +9486,18 @@ const en: LocaleDictionary = {
   "scoring.refreshFailed":
     "Could not refresh scores. Check your selection and permissions.",
   "mediaFile.primary": "Primary",
+  "settings.automaticPrimary": "Choose the primary file automatically",
+  "settings.automaticPrimaryHelp":
+    "In all libraries, select the highest-scoring file when files change or analysis finishes. Manual choices stay in place.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Review primary files",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Select the best files across this library. Manual choices stay in place and files stay on disk.",
+  "settings.primaryChanges": "Expected changes: {{count}}",
+  "history.automaticPrimary": "Primary file changed automatically",
+  "history.undoAutomaticPrimary":
+    "Set this previous file as the manual choice? It will replace the current selection.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatic primary file selection is off.",
   "mediaFile.manualPrimary": "Primary (manual)",
   "mediaFile.clearManualPrimary": "Back to automatic",
   "mediaFile.additional": "Additional",

@@ -6487,6 +6487,18 @@ const cs: LocaleDictionary = {
   "scoring.refreshFailed":
     "Skóre se nepodařilo obnovit. Zkontrolujte výběr a oprávnění.",
   "mediaFile.primary": "Primární",
+  "settings.automaticPrimary": "Automaticky vybrat primární soubor",
+  "settings.automaticPrimaryHelp":
+    "Po změně souborů nebo dokončení analýzy vybrat ve všech knihovnách soubor s nejvyšším skóre. Ruční výběr zůstane zachován.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Přehodnotit primární soubory",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Vybrat nejlepší soubory v celé této knihovně. Ruční výběr i soubory na disku zůstanou zachovány.",
+  "settings.primaryChanges": "Očekávané změny: {{count}}",
+  "history.automaticPrimary": "Primární soubor byl změněn automaticky",
+  "history.undoAutomaticPrimary":
+    "Nastavit tento předchozí soubor jako ruční volbu? Nahradí aktuální výběr.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatický výběr primárního souboru je vypnutý.",
   "mediaFile.manualPrimary": "Primární (ručně)",
   "mediaFile.clearManualPrimary": "Zpět na automatický výběr",
   "mediaFile.additional": "Doplňkové",

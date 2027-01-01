@@ -9757,6 +9757,18 @@ const pl: LocaleDictionary = {
   "scoring.refreshFailed":
     "Nie udało się odświeżyć wyników. Sprawdź zaznaczenie i uprawnienia.",
   "mediaFile.primary": "Główny",
+  "settings.automaticPrimary": "Automatycznie wybieraj plik główny",
+  "settings.automaticPrimaryHelp":
+    "We wszystkich bibliotekach po zmianie plików lub zakończeniu analizy wybierz plik z najwyższą oceną. Ręczne wybory zostaną zachowane.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Oceń ponownie pliki główne",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Wybierz najlepsze pliki w całej tej bibliotece. Ręczne wybory i pliki na dysku zostaną zachowane.",
+  "settings.primaryChanges": "Przewidywane zmiany: {{count}}",
+  "history.automaticPrimary": "Plik główny zmieniono automatycznie",
+  "history.undoAutomaticPrimary":
+    "Wybrać ręcznie ten poprzedni plik? Zastąpi on bieżący wybór.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatyczny wybór pliku głównego jest wyłączony.",
   "mediaFile.manualPrimary": "Główny (wybrany ręcznie)",
   "mediaFile.clearManualPrimary": "Wróć do automatycznego wyboru",
   "mediaFile.additional": "Dodatkowy",

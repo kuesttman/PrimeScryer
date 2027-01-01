@@ -3704,6 +3704,18 @@ const ru: LocaleDictionary = {
   "mediaFile.pendingScan": "Ожидает сканирования",
   "mediaFile.scanFailed": "Ошибка сканирования",
   "mediaFile.primary": "Основной",
+  "settings.automaticPrimary": "Автоматически выбирать основной файл",
+  "settings.automaticPrimaryHelp":
+    "Во всех библиотеках при изменении файлов или завершении анализа выбирать файл с наивысшей оценкой. Ручной выбор сохраняется.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Пересмотреть основные файлы",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Выбрать лучшие файлы во всей библиотеке. Ручной выбор и файлы на диске сохраняются.",
+  "settings.primaryChanges": "Ожидаемые изменения: {{count}}",
+  "history.automaticPrimary": "Основной файл изменён автоматически",
+  "history.undoAutomaticPrimary":
+    "Выбрать этот прежний файл вручную? Он заменит текущий выбор.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Автоматический выбор основного файла отключён.",
   "mediaFile.manualPrimary": "Основной (вручную)",
   "mediaFile.clearManualPrimary": "Вернуть автоматический выбор",
   "mediaFile.additional": "Дополнительный",

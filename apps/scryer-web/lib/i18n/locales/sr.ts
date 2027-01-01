@@ -9651,6 +9651,18 @@ const sr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Бодови нису могли да се освеже. Проверите избор и дозволе.",
   "mediaFile.primary": "Главна",
+  "settings.automaticPrimary": "Аутоматски изабери главну датотеку",
+  "settings.automaticPrimaryHelp":
+    "У свим библиотекама изабери датотеку са највише бодова када се датотеке промене или се анализа заврши. Ручни избори се задржавају.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Поново процени главне датотеке",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Изабери најбоље датотеке у целој библиотеци. Ручни избори и датотеке на диску се задржавају.",
+  "settings.primaryChanges": "Очекиване промене: {{count}}",
+  "history.automaticPrimary": "Главна датотека је аутоматски промењена",
+  "history.undoAutomaticPrimary":
+    "Ручно изабрати ову претходну датотеку? Замениће тренутни избор.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Аутоматски избор главне датотеке је искључен.",
   "mediaFile.manualPrimary": "Главна (ручно)",
   "mediaFile.clearManualPrimary": "Врати аутоматски избор",
   "mediaFile.additional": "Додатна",

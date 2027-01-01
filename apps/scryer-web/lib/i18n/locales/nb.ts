@@ -9678,6 +9678,18 @@ const nb: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kunne ikke oppdatere poengsummer. Sjekk utvalget og tillatelsene dine.",
   "mediaFile.primary": "Primær",
+  "settings.automaticPrimary": "Velg primærfil automatisk",
+  "settings.automaticPrimaryHelp":
+    "Velg filen med høyest poengsum i alle biblioteker når filer endres eller analysen er ferdig. Manuelle valg beholdes.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Gå gjennom primærfiler",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Velg de beste filene i hele dette biblioteket. Manuelle valg og filer på disken beholdes.",
+  "settings.primaryChanges": "Forventede endringer: {{count}}",
+  "history.automaticPrimary": "Primærfil endret automatisk",
+  "history.undoAutomaticPrimary":
+    "Velge denne tidligere filen manuelt? Den erstatter det nåværende valget.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatisk valg av primærfil er slått av.",
   "mediaFile.manualPrimary": "Primær (manuelt valgt)",
   "mediaFile.clearManualPrimary": "Tilbake til automatisk valg",
   "mediaFile.additional": "Tillegg",

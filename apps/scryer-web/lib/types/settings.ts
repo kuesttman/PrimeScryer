@@ -590,6 +590,7 @@ export type AudioLanguagePreferences = {
 export type ColonReplacement = "REMOVE" | "SMART_DASH" | "DASH";
 
 export type MediaSettings = {
+  automaticPrimary?: boolean;
   scope: "MOVIE" | "SERIES" | "ANIME";
   libraryPath: string;
   rootFolders: { path: string; isDefault: boolean }[];

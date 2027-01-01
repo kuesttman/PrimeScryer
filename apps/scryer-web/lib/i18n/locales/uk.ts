@@ -9663,6 +9663,18 @@ const uk: LocaleDictionary = {
   "scoring.refreshFailed":
     "Не вдалося оновити оцінки. Перевірте вибір і дозволи.",
   "mediaFile.primary": "Основний",
+  "settings.automaticPrimary": "Автоматично вибирати основний файл",
+  "settings.automaticPrimaryHelp":
+    "У всіх бібліотеках після зміни файлів або завершення аналізу вибирати файл із найвищою оцінкою. Ручний вибір зберігається.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Переглянути основні файли",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Вибрати найкращі файли в усій бібліотеці. Ручний вибір і файли на диску зберігаються.",
+  "settings.primaryChanges": "Очікувані зміни: {{count}}",
+  "history.automaticPrimary": "Основний файл змінено автоматично",
+  "history.undoAutomaticPrimary":
+    "Вибрати цей попередній файл вручну? Він замінить поточний вибір.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Автоматичний вибір основного файлу вимкнено.",
   "mediaFile.manualPrimary": "Основний (вручну)",
   "mediaFile.clearManualPrimary": "Повернути автоматичний вибір",
   "mediaFile.additional": "Додатковий",

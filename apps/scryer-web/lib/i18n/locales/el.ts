@@ -9871,6 +9871,18 @@ const el: LocaleDictionary = {
   "scoring.refreshFailed":
     "Δεν ήταν δυνατή η ανανέωση των βαθμολογιών. Ελέγξτε την επιλογή και τα δικαιώματά σας.",
   "mediaFile.primary": "Κύριο",
+  "settings.automaticPrimary": "Αυτόματη επιλογή κύριου αρχείου",
+  "settings.automaticPrimaryHelp":
+    "Σε όλες τις βιβλιοθήκες, επιλέγεται το αρχείο με την υψηλότερη βαθμολογία όταν αλλάζουν τα αρχεία ή ολοκληρώνεται η ανάλυση. Οι χειροκίνητες επιλογές διατηρούνται.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Επανεξέταση κύριων αρχείων",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Επιλέγονται τα καλύτερα αρχεία σε όλη αυτή τη βιβλιοθήκη. Οι χειροκίνητες επιλογές και τα αρχεία στον δίσκο διατηρούνται.",
+  "settings.primaryChanges": "Αναμενόμενες αλλαγές: {{count}}",
+  "history.automaticPrimary": "Το κύριο αρχείο άλλαξε αυτόματα",
+  "history.undoAutomaticPrimary":
+    "Να επιλεγεί χειροκίνητα αυτό το προηγούμενο αρχείο; Θα αντικαταστήσει την τρέχουσα επιλογή.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Η αυτόματη επιλογή κύριου αρχείου είναι απενεργοποιημένη.",
   "mediaFile.manualPrimary": "Κύριο (χειροκίνητα)",
   "mediaFile.clearManualPrimary": "Επιστροφή στην αυτόματη επιλογή",
   "mediaFile.additional": "Πρόσθετο",

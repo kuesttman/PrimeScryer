@@ -9394,6 +9394,18 @@ const ko: LocaleDictionary = {
   "scoring.refreshFailed":
     "점수를 새로 고칠 수 없습니다. 선택 항목과 권한을 확인하세요.",
   "mediaFile.primary": "기본",
+  "settings.automaticPrimary": "기본 파일 자동 선택",
+  "settings.automaticPrimaryHelp":
+    "모든 라이브러리에서 파일이 변경되거나 분석이 끝나면 점수가 가장 높은 파일을 선택합니다. 수동 선택은 유지됩니다.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "기본 파일 다시 검토",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "이 라이브러리 전체에서 가장 적합한 파일을 선택합니다. 수동 선택과 디스크의 파일은 그대로 유지됩니다.",
+  "settings.primaryChanges": "예상 변경 건수: {{count}}",
+  "history.automaticPrimary": "기본 파일이 자동으로 변경됨",
+  "history.undoAutomaticPrimary":
+    "이전 파일을 수동으로 선택하시겠습니까? 현재 선택이 대체됩니다.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "기본 파일 자동 선택이 꺼져 있습니다.",
   "mediaFile.manualPrimary": "기본 (수동)",
   "mediaFile.clearManualPrimary": "자동 선택으로 돌아가기",
   "mediaFile.additional": "추가",

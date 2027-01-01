@@ -9726,6 +9726,18 @@ const it: LocaleDictionary = {
   "scoring.refreshFailed":
     "Impossibile aggiornare i punteggi. Controlla la selezione e i permessi.",
   "mediaFile.primary": "Principale",
+  "settings.automaticPrimary": "Scegli automaticamente il file principale",
+  "settings.automaticPrimaryHelp":
+    "In tutte le librerie, scegli il file con il punteggio più alto quando cambiano i file o termina l’analisi. Le scelte manuali vengono mantenute.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Riesamina i file principali",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Scegli i file migliori in tutta la libreria. Le scelte manuali e i file sul disco vengono mantenuti.",
+  "settings.primaryChanges": "Modifiche previste: {{count}}",
+  "history.automaticPrimary": "File principale cambiato automaticamente",
+  "history.undoAutomaticPrimary":
+    "Scegliere manualmente questo file precedente? Sostituirà la selezione attuale.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "La selezione automatica del file principale è disattivata.",
   "mediaFile.manualPrimary": "Principale (manuale)",
   "mediaFile.clearManualPrimary": "Torna alla selezione automatica",
   "mediaFile.additional": "Aggiuntivo",

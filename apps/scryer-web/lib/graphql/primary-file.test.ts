@@ -5,6 +5,8 @@ import { buildSchema, graphql, parse, validate } from "graphql";
 import * as mutations from "./mutations.ts";
 import {
   episodeSidePanelDetailQuery,
+  mediaSettingsInitQuery,
+  previewLibraryPrimaryFilesQuery,
   movieEntityDetailQuery,
   movieSidePanelOverviewQuery,
   movieSidePanelTitleQuery,
@@ -127,4 +129,69 @@ test("primary refusals are translated by reason even if the sentence changes", (
       pt["error.reason." + reason],
     );
   }
+});
+
+test("library preview counts once, passes the page cursor and starts a job for the same library", async () => {
+  for (const document of [
+    mediaSettingsInitQuery,
+    mutations.updateMediaSettingsMutation,
+  ]) {
+    assert.deepEqual(validate(schema, parse(document)), []);
+    assert.match(document, /\bautomaticPrimary\b/);
+  }
+
+  const libraryId = "sample";
+  let counts = 0;
+  const seen: unknown[] = [];
+  for (const after of [null, "cursor"]) {
+    const result = await graphql({
+      schema,
+      source: previewLibraryPrimaryFilesQuery,
+      variableValues: { libraryId, after, first: after === null },
+      rootValue: {
+        previewLibraryPrimaryFiles(args: Record<string, unknown>) {
+          seen.push({ ...args });
+          return {
+            total: () => ++counts,
+            nextCursor: after ? null : "cursor",
+            items: [
+              {
+                titleName: "Example",
+                previousPath: null,
+                selectedPath: "best.mkv",
+              },
+            ],
+          };
+        },
+      },
+    });
+    assert.equal(result.errors, undefined);
+  }
+  assert.equal(counts, 1);
+  assert.deepEqual(seen, [
+    { libraryId, after: null, limit: 10 },
+    { libraryId, after: "cursor", limit: 10 },
+  ]);
+  const job = await graphql({
+    schema,
+    source: mutations.selectLibraryPrimaryFilesMutation,
+    variableValues: { libraryId },
+    rootValue: {
+      selectLibraryPrimaryFiles(args: Record<string, unknown>) {
+        assert.deepEqual({ ...args }, { libraryId });
+        return {
+          id: "job",
+          jobKey: "LIBRARY_PRIMARY_FILES",
+          displayName: "Select primary files",
+          category: "LIBRARY",
+          section: "PRIMARY",
+          status: "QUEUED",
+          triggerSource: "MANUAL",
+          startedAt: "2027-01-01T12:00:00Z",
+        };
+      },
+    },
+  });
+  assert.equal(job.errors, undefined);
+  assert.ok(job.data?.selectLibraryPrimaryFiles);
 });

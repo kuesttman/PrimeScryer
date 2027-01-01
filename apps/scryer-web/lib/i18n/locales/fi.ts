@@ -9632,6 +9632,18 @@ const fi: LocaleDictionary = {
   "scoring.refreshFailed":
     "Pisteitä ei voitu päivittää. Tarkista valintasi ja oikeutesi.",
   "mediaFile.primary": "Ensisijainen",
+  "settings.automaticPrimary": "Valitse ensisijainen tiedosto automaattisesti",
+  "settings.automaticPrimaryHelp":
+    "Valitse kaikissa kirjastoissa eniten pisteitä saanut tiedosto, kun tiedostot muuttuvat tai analyysi päättyy. Käsin tehdyt valinnat säilyvät.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Tarkista ensisijaiset tiedostot",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Valitse parhaat tiedostot koko tästä kirjastosta. Käsin tehdyt valinnat ja levyllä olevat tiedostot säilyvät.",
+  "settings.primaryChanges": "Odotetut muutokset: {{count}}",
+  "history.automaticPrimary": "Ensisijainen tiedosto vaihtui automaattisesti",
+  "history.undoAutomaticPrimary":
+    "Valitaanko tämä aiempi tiedosto käsin? Se korvaa nykyisen valinnan.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Ensisijaisen tiedoston automaattinen valinta on pois käytöstä.",
   "mediaFile.manualPrimary": "Ensisijainen (käsin valittu)",
   "mediaFile.clearManualPrimary": "Palaa automaattiseen valintaan",
   "mediaFile.additional": "Lisätiedosto",

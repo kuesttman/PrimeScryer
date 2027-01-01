@@ -9623,6 +9623,18 @@ const ja: LocaleDictionary = {
   "scoring.refreshFailed":
     "スコアを更新できませんでした。選択内容と権限を確認してください。",
   "mediaFile.primary": "プライマリ",
+  "settings.automaticPrimary": "プライマリファイルを自動選択",
+  "settings.automaticPrimaryHelp":
+    "すべてのライブラリで、ファイルの変更時または分析の完了時に最高スコアのファイルを選びます。手動での選択は維持されます。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "プライマリファイルを再評価",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "このライブラリ全体で最適なファイルを選びます。手動での選択とディスク上のファイルは維持されます。",
+  "settings.primaryChanges": "変更予定件数：{{count}}",
+  "history.automaticPrimary": "プライマリファイルを自動変更",
+  "history.undoAutomaticPrimary":
+    "この以前のファイルを手動で選択しますか？現在の選択が置き換わります。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "プライマリファイルの自動選択はオフです。",
   "mediaFile.manualPrimary": "プライマリ（手動）",
   "mediaFile.clearManualPrimary": "自動選択に戻す",
   "mediaFile.additional": "追加",

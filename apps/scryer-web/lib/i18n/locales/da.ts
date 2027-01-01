@@ -9664,6 +9664,18 @@ const da: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kunne ikke opdatere point. Kontrollér dit valg og dine tilladelser.",
   "mediaFile.primary": "Primær",
+  "settings.automaticPrimary": "Vælg automatisk den primære fil",
+  "settings.automaticPrimaryHelp":
+    "Vælg filen med flest point i alle biblioteker, når filer ændres, eller analysen afsluttes. Manuelle valg bevares.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Gennemgå primære filer",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Vælg de bedste filer i hele dette bibliotek. Manuelle valg og filer på disken bevares.",
+  "settings.primaryChanges": "Forventede ændringer: {{count}}",
+  "history.automaticPrimary": "Primær fil ændret automatisk",
+  "history.undoAutomaticPrimary":
+    "Vælg denne tidligere fil manuelt? Den erstatter det aktuelle valg.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatisk valg af primær fil er slået fra.",
   "mediaFile.manualPrimary": "Primær (manuelt valgt)",
   "mediaFile.clearManualPrimary": "Tilbage til automatisk valg",
   "mediaFile.additional": "Ekstra",

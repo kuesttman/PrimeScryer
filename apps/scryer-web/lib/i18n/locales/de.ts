@@ -9714,6 +9714,18 @@ const de: LocaleDictionary = {
   "scoring.refreshFailed":
     "Punktzahlen konnten nicht aktualisiert werden. Prüfe deine Auswahl und Berechtigungen.",
   "mediaFile.primary": "Primär",
+  "settings.automaticPrimary": "Primärdatei automatisch auswählen",
+  "settings.automaticPrimaryHelp":
+    "In allen Bibliotheken bei Dateiänderungen oder nach der Analyse die Datei mit der höchsten Punktzahl auswählen. Manuelle Auswahlen bleiben erhalten.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Primärdateien überprüfen",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Die besten Dateien in dieser gesamten Bibliothek auswählen. Manuelle Auswahlen und Dateien auf dem Datenträger bleiben erhalten.",
+  "settings.primaryChanges": "Erwartete Änderungen: {{count}}",
+  "history.automaticPrimary": "Primärdatei automatisch geändert",
+  "history.undoAutomaticPrimary":
+    "Diese frühere Datei manuell auswählen? Sie ersetzt die aktuelle Auswahl.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Die automatische Auswahl der Primärdatei ist deaktiviert.",
   "mediaFile.manualPrimary": "Primär (manuell)",
   "mediaFile.clearManualPrimary": "Zurück zur automatischen Auswahl",
   "mediaFile.additional": "Zusätzlich",

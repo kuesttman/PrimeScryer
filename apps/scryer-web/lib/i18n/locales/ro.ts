@@ -9842,6 +9842,18 @@ const ro: LocaleDictionary = {
   "scoring.refreshFailed":
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
+  "settings.automaticPrimary": "Alege automat fișierul principal",
+  "settings.automaticPrimaryHelp":
+    "În toate bibliotecile, alege fișierul cu punctajul cel mai mare când se schimbă fișierele sau se încheie analiza. Se păstrează alegerile manuale.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Reevaluează fișierele principale",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Alege cele mai bune fișiere din întreaga bibliotecă. Se păstrează alegerile manuale și fișierele de pe disc.",
+  "settings.primaryChanges": "Modificări estimate: {{count}}",
+  "history.automaticPrimary": "Fișier principal schimbat automat",
+  "history.undoAutomaticPrimary":
+    "Alegi manual acest fișier anterior? Va înlocui selecția curentă.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Alegerea automată a fișierului principal este dezactivată.",
   "mediaFile.manualPrimary": "Principal (manual)",
   "mediaFile.clearManualPrimary": "Revino la selecția automată",
   "mediaFile.additional": "Suplimentar",

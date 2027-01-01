@@ -9498,6 +9498,19 @@ const tr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Puanlar yenilenemedi. Seçiminizi ve izinlerinizi denetleyin.",
   "mediaFile.primary": "Birincil",
+  "settings.automaticPrimary": "Birincil dosyayı otomatik seç",
+  "settings.automaticPrimaryHelp":
+    "Tüm kitaplıklarda dosyalar değiştiğinde veya analiz tamamlandığında en yüksek puanlı dosyayı seç. Elle yapılan seçimler korunur.",
+  "jobs.builtin.LibraryPrimaryFiles.name":
+    "Birincil dosyaları yeniden değerlendir",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Bu kitaplığın tamamında en iyi dosyaları seç. Elle yapılan seçimler ve diskteki dosyalar korunur.",
+  "settings.primaryChanges": "Beklenen değişiklikler: {{count}}",
+  "history.automaticPrimary": "Birincil dosya otomatik değiştirildi",
+  "history.undoAutomaticPrimary":
+    "Bu önceki dosya elle seçilsin mi? Geçerli seçimin yerini alacak.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Otomatik birincil dosya seçimi kapalı.",
   "mediaFile.manualPrimary": "Birincil (elle seçildi)",
   "mediaFile.clearManualPrimary": "Otomatik seçime dön",
   "mediaFile.additional": "Ek",

@@ -6030,6 +6030,17 @@ const zh_TW: LocaleDictionary = {
   "scoring.refreshSelected": "重新整理分數",
   "scoring.refreshFailed": "無法重新整理分數。請檢查您的選取項目與權限。",
   "mediaFile.primary": "主要",
+  "settings.automaticPrimary": "自動選擇主要檔案",
+  "settings.automaticPrimaryHelp":
+    "在所有媒體庫中，檔案變更或分析完成時，選擇評分最高的檔案。保留手動選擇。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "重新評估主要檔案",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "為整個媒體庫選擇最佳檔案。保留手動選擇和磁碟上的檔案。",
+  "settings.primaryChanges": "預計變更數量：{{count}}",
+  "history.automaticPrimary": "已自動變更主要檔案",
+  "history.undoAutomaticPrimary":
+    "要手動選擇先前的這個檔案嗎？這會取代目前的選擇。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED": "已停用主要檔案自動選擇功能。",
   "mediaFile.manualPrimary": "主要（手動）",
   "mediaFile.clearManualPrimary": "恢復自動選取",
   "mediaFile.additional": "附加",

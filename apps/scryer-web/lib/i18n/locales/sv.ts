@@ -9677,6 +9677,18 @@ const sv: LocaleDictionary = {
   "scoring.refreshFailed":
     "Det gick inte att uppdatera poängen. Kontrollera ditt urval och dina behörigheter.",
   "mediaFile.primary": "Primär",
+  "settings.automaticPrimary": "Välj primärfil automatiskt",
+  "settings.automaticPrimaryHelp":
+    "Välj filen med högst poäng i alla bibliotek när filer ändras eller analysen är klar. Manuella val behålls.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Granska primärfiler",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Välj de bästa filerna i hela det här biblioteket. Manuella val och filer på disken behålls.",
+  "settings.primaryChanges": "Förväntade ändringar: {{count}}",
+  "history.automaticPrimary": "Primärfilen ändrades automatiskt",
+  "history.undoAutomaticPrimary":
+    "Välj den tidigare filen manuellt? Den ersätter det nuvarande valet.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatiskt val av primärfil är avstängt.",
   "mediaFile.manualPrimary": "Primär (manuellt vald)",
   "mediaFile.clearManualPrimary": "Återgå till automatiskt val",
   "mediaFile.additional": "Ytterligare",

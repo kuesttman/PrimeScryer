@@ -1737,6 +1737,7 @@ export const updateIndexerRoutingMutation = `mutation UpdateIndexerRouting($inpu
 
 export const updateMediaSettingsMutation = `mutation UpdateMediaSettings($input: UpdateMediaSettingsInput!) {
   updateMediaSettings(input: $input) {${mediaSettingsFieldSelection}
+    automaticPrimary
   }
 }`;
 
@@ -2149,6 +2150,13 @@ export const applyTitleFolderChangeMutation = `mutation ApplyTitleFolderChange($
       previousFolderPath
       repairReasonCode
     }
+  }
+}`;
+
+export const selectLibraryPrimaryFilesMutation = `mutation SelectLibraryPrimaryFiles($libraryId: ID!) {
+  selectLibraryPrimaryFiles(libraryId: $libraryId) {
+    id jobKey displayName category section status triggerSource
+    startedAt completedAt summaryJson summaryText errorText progressJson
   }
 }`;
 
