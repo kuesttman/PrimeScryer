@@ -769,6 +769,7 @@ pub use jobs::definitions::{
     LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
     LONG_RUNNING_JOB_KEYS, LibraryProbeSignature,
 };
+pub use jobs::external_work;
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{

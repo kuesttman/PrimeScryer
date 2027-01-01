@@ -505,10 +505,13 @@ pub enum JobKey {
     /// apart by its operation type, `custom_job:<script id>`; it is never in
     /// [`ALL_JOB_KEYS`] because its definitions come from the scripts table.
     CustomJob,
+    /// A program outside Scryer owns and reports this run.
+    ExternalWork,
 }
 
 /// Every job key [`JobKey::is_long_running`] is true for.
-pub const LONG_RUNNING_JOB_KEYS: [JobKey; 14] = [
+pub const LONG_RUNNING_JOB_KEYS: [JobKey; 15] = [
+    JobKey::ExternalWork,
     JobKey::LibraryScanMovies,
     JobKey::LibraryScanSeries,
     JobKey::LibraryScanAnime,
@@ -577,6 +580,7 @@ impl JobKey {
             Self::ListSync => "list_sync",
             Self::CatalogSourceSync => "catalog_source_sync",
             Self::LocationOperation => "location_operation",
+            Self::ExternalWork => "external_work",
             Self::CustomJob => "custom_job",
             Self::SourceImport => "source_import",
             Self::ExternalRuleImport => "external_rule_import",
@@ -629,6 +633,7 @@ impl JobKey {
             "list_sync" => Some(Self::ListSync),
             "catalog_source_sync" => Some(Self::CatalogSourceSync),
             "location_operation" => Some(Self::LocationOperation),
+            "external_work" => Some(Self::ExternalWork),
             "custom_job" => Some(Self::CustomJob),
             "source_import" => Some(Self::SourceImport),
             "external_rule_import" => Some(Self::ExternalRuleImport),
@@ -682,6 +687,7 @@ impl JobKey {
             Self::ListSync => "List Sync",
             Self::CatalogSourceSync => "Catalog Source Sync",
             Self::LocationOperation => "Location Operation",
+            Self::ExternalWork => "External Work",
             Self::CustomJob => "Custom Job",
             Self::SourceImport => "Source Import",
             Self::ExternalRuleImport => "External Rule Import",
@@ -770,6 +776,7 @@ impl JobKey {
             Self::LocationOperation => {
                 "Move title content and catalog placement between roots or libraries."
             }
+            Self::ExternalWork => "Work reported by an external program.",
             Self::CustomJob => "Run a user-defined script on its own schedule.",
             Self::SourceImport => "Import selected indexers and download clients.",
             Self::ExternalRuleImport => {
@@ -829,6 +836,7 @@ impl JobKey {
             | Self::SourceImport
             | Self::ExternalRuleImport
             | Self::BackupRestore
+            | Self::ExternalWork
             | Self::ExternalImportWarmup => JobCategory::System,
             Self::Transcode => JobCategory::Library,
             Self::DownloadImport
@@ -904,6 +912,7 @@ impl JobKey {
             | Self::BackupRestore
             | Self::InteractiveReleaseSearch
             | Self::ExternalImportWarmup
+            | Self::ExternalWork
             | Self::Transcode => JobScheduleKind::Manual,
         }
     }
@@ -959,6 +968,7 @@ impl JobKey {
             Self::ExternalImportWarmup => {
                 "When an import from Sonarr, Radarr or Prowlarr is prepared"
             }
+            Self::ExternalWork => "When an external program starts work",
             Self::Transcode => "When a transcode is queued",
         }
     }
@@ -1024,6 +1034,7 @@ impl JobKey {
                 | Self::BackupRestore
                 | Self::InteractiveReleaseSearch
                 | Self::ExternalImportWarmup
+                | Self::ExternalWork
                 | Self::Transcode
         )
     }
@@ -1264,14 +1275,19 @@ impl JobRun {
             operation_type: record.operation_type.clone(),
             actor_user_id: record.actor_user_id.clone(),
             job_key: record.job_key,
-            display_name: record.job_key.display_name().to_string(),
+            display_name: super::external_work::display_name(record),
             category: record.job_key.category(),
             section: record.job_key.section(),
             status,
             trigger_source: record.trigger_source,
             started_at: record.started_at,
             completed_at: record.completed_at,
-            summary_json: record.summary_json.clone(),
+            // Status carries the requested state. Hide legacy commands in active summaries.
+            summary_json: if record.job_key == JobKey::ExternalWork && !status.is_terminal() {
+                None
+            } else {
+                record.summary_json.clone()
+            },
             summary_text: record.summary_text.clone(),
             error_text: record.error_text.clone(),
             // Conflict task progress is also its private recovery journal.
@@ -1284,7 +1300,14 @@ impl JobRun {
             },
             library_scan_progress,
             activity: record.activity.clone(),
-            controls: JobRunControls::default(),
+            controls: if record.job_key == JobKey::ExternalWork && !status.is_terminal() {
+                JobRunControls {
+                    cancellable: true,
+                    pausable: true,
+                }
+            } else {
+                JobRunControls::default()
+            },
         }
     }
 }
@@ -1314,6 +1337,7 @@ struct JobRunTrackerState {
 
 #[derive(Clone)]
 pub struct JobRunTracker {
+    pub(super) external: Arc<super::external_work::Checkpoints>,
     state: Arc<Mutex<JobRunTrackerState>>,
     broadcast: broadcast::Sender<JobRun>,
 }
@@ -1328,6 +1352,7 @@ impl JobRunTracker {
     pub fn new() -> Self {
         let (broadcast, _) = broadcast::channel(256);
         Self {
+            external: Default::default(),
             state: Arc::new(Mutex::new(JobRunTrackerState::default())),
             broadcast,
         }
@@ -1474,7 +1499,9 @@ impl JobRunTracker {
                 }
             } else {
                 let entry = state.controls.get(&run.id);
-                run.controls = entry.map(|entry| entry.controls).unwrap_or_default();
+                if run.job_key != JobKey::ExternalWork {
+                    run.controls = entry.map(|entry| entry.controls).unwrap_or_default();
+                }
                 // A cancel asked for holds `Cancelling` over whatever the
                 // work reports, the same rule as `set_control_status`.
                 if entry.is_some_and(JobRunControlEntry::is_cancel_requested) {
@@ -1484,7 +1511,11 @@ impl JobRunTracker {
                     // A pause or a cancel request holds until a control
                     // changes it or the run ends; the work's own updates
                     // still say "running".
-                    if existing.status.is_control_held() && !run.status.is_control_held() {
+                    // External reports and controls are serialized per run, including resume.
+                    if run.job_key != JobKey::ExternalWork
+                        && existing.status.is_control_held()
+                        && !run.status.is_control_held()
+                    {
                         run.status = existing.status;
                     }
                     if run.activity.progress.is_empty() {
@@ -1714,6 +1745,7 @@ fn should_coalesce_job_run_event(run: &JobRun) -> bool {
             run.status,
             JobRunStatus::Discovering | JobRunStatus::Running
         )
+        || (run.job_key == JobKey::ExternalWork && !run.status.is_terminal())
 }
 
 fn flush_pending_job_run_events(

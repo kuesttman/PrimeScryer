@@ -2,6 +2,7 @@ pub(crate) use crate::*;
 
 mod control;
 pub(crate) mod definitions;
+pub mod external_work;
 pub(crate) mod handle;
 pub(crate) mod housekeeping;
 pub(crate) mod image_runs;
