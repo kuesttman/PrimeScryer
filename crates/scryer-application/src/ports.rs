@@ -9717,6 +9717,51 @@ pub enum LifecycleSearchJobRunCreation {
 
 #[async_trait]
 pub trait JobRunRepository: Send + Sync {
+    async fn operations_limits(&self) -> AppResult<crate::external_work::OperationsLimits> {
+        Ok(Default::default())
+    }
+
+    async fn save_operations_limits(
+        &self,
+        _limits: &crate::external_work::OperationsLimits,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "operations limits storage is not configured".into(),
+        ))
+    }
+
+    async fn external_servers(&self) -> AppResult<Vec<crate::external_work::ServerSnapshot>> {
+        Ok(Vec::new())
+    }
+
+    async fn save_external_server(
+        &self,
+        _snapshot: &crate::external_work::ServerSnapshot,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "external server storage is not configured".into(),
+        ))
+    }
+
+    async fn drive_checkpoint(
+        &self,
+        _day: chrono::NaiveDate,
+    ) -> AppResult<crate::external_work::DriveCheckpoint> {
+        Ok(Default::default())
+    }
+
+    /// Replace the daily breakdown and active upload counters atomically.
+    async fn save_drive_checkpoint(
+        &self,
+        _day: chrono::NaiveDate,
+        _checkpoint: &crate::external_work::DriveCheckpoint,
+        _prune: bool,
+    ) -> AppResult<()> {
+        Err(AppError::Repository(
+            "drive usage storage is not configured".into(),
+        ))
+    }
+
     async fn create_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
     /// Create many runs in one write, each keeping the id it names. Returned

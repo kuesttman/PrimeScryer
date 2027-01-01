@@ -71,3 +71,54 @@ export const operationsCatalogSourcesQuery = `query OperationsCenterCatalogSourc
     }
   }
 }`;
+
+// Operations uses Activity's job stream with a narrower projection. The
+// external item list is bounded by the reporting contract (20 per run).
+const operationFields = `
+  id jobKey displayName status
+  runsOn { worker }
+  summaryText errorText
+`;
+const workDetails = `
+  failed message
+  items { name result before after errorCode }
+`;
+const activeFields = `
+  ${operationFields}
+  controls { cancellable pausable }
+  progress { done total unit rate estimatedFinishAt phase }
+  externalWork { ${workDetails} noSignal lastReportAt timeoutMinutes }
+`;
+
+export const activeOperationsQuery = `query ActiveOperations {
+  activeJobRuns { ${activeFields} }
+}`;
+export const operationEventsSubscription = `subscription OperationEvents {
+  jobRunEvents { ${activeFields} }
+}`;
+
+export const operationHistoryQuery = `query OperationHistory($limit:Int!, $filter:JobRunHistoryFilterInput!, $before:JobRunCursorInput) {
+  recentJobRuns(limit:$limit, filter:$filter, before:$before) {
+    ${operationFields}
+    startedAt completedAt longRunning
+    outcomeReason outcomeFacts { key value values }
+    progress { done total unit }
+    externalWork { ${workDetails} }
+  }
+}`;
+
+export const externalWorkControlMutation = `mutation ControlExternalWork($id:ID!, $command:ExternalWorkControl!) {
+  run: controlExternalWork(id:$id, command:$command) { status controls { cancellable pausable } }
+}`;
+
+export const operationControlMutations = {
+  pause: `mutation PauseOperation($id:ID!) {
+    run: pauseJobRun(id:$id) { status controls { cancellable pausable } }
+  }`,
+  resume: `mutation ResumeOperation($id:ID!) {
+    run: resumeJobRun(id:$id) { status controls { cancellable pausable } }
+  }`,
+  cancel: `mutation StopOperation($id:ID!) {
+    run: cancelJobRun(id:$id) { status controls { cancellable pausable } }
+  }`,
+};

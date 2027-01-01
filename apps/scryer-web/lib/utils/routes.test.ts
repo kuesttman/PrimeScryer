@@ -167,3 +167,9 @@ test("the Google Drive page asks for system settings access", () => {
     false,
   );
 });
+
+test("signed-in users see their active runs, only managers see run history", () => {
+  assert.equal(canAccessSystemSection("operations", false, false), true);
+  assert.equal(canAccessSystemSection("operationResults", false, true), false);
+  assert.equal(canAccessSystemSection("operationResults", true, false), true);
+});

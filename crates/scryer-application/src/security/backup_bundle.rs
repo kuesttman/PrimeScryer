@@ -603,6 +603,22 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "ps_operations_limits",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_external_servers",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_external_drive_daily",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_external_drive_counters",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
         table: "ps_telegram_account",
         classification: BackupTableClassification::ResetOnRestore,
     },
@@ -2582,6 +2598,26 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_agent_actions",
         references: &["ps_agent_conversations"],
         instants: &["created_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_operations_limits",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_external_servers",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_external_drive_daily",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_external_drive_counters",
+        references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_telegram_account",
