@@ -220,6 +220,38 @@ fn different(a: &str, b: &str) -> bool {
     !a.is_empty() && !b.is_empty() && title_lookup_form(a) != title_lookup_form(b)
 }
 
+// Combine only compatible evidence. Equivalent spellings need a stable
+// representative too, since the parsed release is persisted and compared.
+fn merge_album(album: &mut Caption, incoming: Caption) -> bool {
+    fn merge<T: Eq>(field: &mut Option<T>, incoming: Option<T>) -> bool {
+        match (field.as_ref(), incoming) {
+            (Some(a), Some(b)) => *a == b,
+            (None, value) => {
+                *field = value;
+                true
+            }
+            (_, None) => true,
+        }
+    }
+    if different(&album.title, &incoming.title) || different(&album.original, &incoming.original) {
+        return false;
+    }
+    if album.title.is_empty() || incoming.title < album.title {
+        album.title = incoming.title;
+    }
+    if album.original.is_empty()
+        || (!incoming.original.is_empty() && incoming.original < album.original)
+    {
+        album.original = incoming.original;
+    }
+    album.series |= incoming.series;
+    merge(&mut album.season, incoming.season)
+        && merge(&mut album.year, incoming.year)
+        && merge(&mut album.quality, incoming.quality)
+        && merge(&mut album.audio, incoming.audio)
+        && merge(&mut album.language, incoming.language)
+}
+
 // One pass per channel page. Only a shared title, season and release facts
 // may cross message boundaries. An episode belongs to its own message.
 pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
@@ -237,13 +269,8 @@ pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
             } else {
                 caption.clone()
             };
-            if !shared.title.is_empty() {
-                let first: &Caption = albums.entry(id).or_insert_with(|| shared.clone());
-                if different(&first.title, &shared.title)
-                    || first.season.zip(shared.season).is_some_and(|(a, b)| a != b)
-                {
-                    conflicts.insert(id);
-                }
+            if !shared.title.is_empty() && !merge_album(albums.entry(id).or_default(), shared) {
+                conflicts.insert(id);
             }
         }
         captions.push(caption);
@@ -254,7 +281,9 @@ pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
         .map(|(file, mut caption)| {
             let mut source = IdentificationSource::Caption;
             if let Some(id) = file.grouped_id {
-                if let Some(album) = albums.get(&id)
+                if conflicts.contains(&id) {
+                    source = IdentificationSource::Conflict;
+                } else if let Some(album) = albums.get(&id)
                     && caption.title.is_empty()
                 {
                     caption.title.clone_from(&album.title);
@@ -265,11 +294,7 @@ pub fn analyze_files(files: Vec<MessageFile>) -> Vec<HistoryFile> {
                     caption.quality = caption.quality.or_else(|| album.quality.clone());
                     caption.audio = caption.audio.or_else(|| album.audio.clone());
                     caption.language = caption.language.or_else(|| album.language.clone());
-                    source = if conflicts.contains(&id) {
-                        IdentificationSource::Conflict
-                    } else {
-                        IdentificationSource::Album
-                    };
+                    source = IdentificationSource::Album;
                 }
             } else if file.caption.trim().is_empty()
                 && let Some(photo) = &file.photo_caption
@@ -716,6 +741,60 @@ mod tests {
         assert_eq!(r.identification_source, Some(IdentificationSource::Both));
         assert_eq!(r.audio.as_deref(), Some("DUBBED"));
         assert_eq!(r.resolution.as_deref(), Some("720p"));
+    }
+
+    #[test]
+    fn album_conflicts_block_even_members_with_their_own_title() {
+        use super::super::{ComparisonInput, comparison_reason};
+        for (left, right) in [
+            ("Série: Órbita Azul T01E05", "Filme: Bruma Rubra"),
+            ("Órbita Azul T01E05", "Órbita Azul T02E06"),
+            ("Órbita Azul 2023", "Órbita Azul 2024"),
+            ("Órbita Azul 720p", "Órbita Azul 1080p"),
+            ("Órbita Azul Dual", "Órbita Azul Dublado"),
+            ("Órbita Azul Português", "Órbita Azul Inglês"),
+        ] {
+            let mut files = vec![message("E05.mp4"), message("video.mp4"), message("E07.mp4")];
+            for (i, file) in files.iter_mut().enumerate() {
+                file.grouped_id = Some(51);
+                file.id = 9 + i as i32;
+                file.caption = [left, right, ""][i].into();
+            }
+            for order in [files.clone(), files.into_iter().rev().collect()] {
+                for row in analyze_files(order) {
+                    let input = ComparisonInput::new(row.parsed, COMPLETE.into());
+                    assert!(input.offers().is_empty(), "{left} / {right}");
+                    let result = input.decide(&[]).unwrap();
+                    assert_eq!(result.situation, "AMBIGUOUS");
+                    assert_eq!(result.reason, comparison_reason::CONFLICT);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn album_merges_complementary_facts_independently_of_message_order() {
+        let mut files = vec![message("E07.mp4"), message("E05.mp4"), message("E06.mp4")];
+        for (i, file) in files.iter_mut().enumerate() {
+            file.grouped_id = Some(52);
+            file.id = 9 + i as i32;
+        }
+        files[1].caption = "Série: Órbita Azul T02E05\nDual".into();
+        files[2].caption = "Série: ÓRBITA AZUL T02E06\n720p".into();
+        let first = analyze_files(files.clone());
+        files.reverse();
+        let second = analyze_files(files);
+        for (a, b) in first.iter().zip(second.iter().rev()) {
+            assert_eq!(a.media.id, b.media.id);
+            assert_eq!(
+                serde_json::to_string(&a.parsed).unwrap(),
+                serde_json::to_string(&b.parsed).unwrap()
+            );
+        }
+        let inherited = &first[0].parsed;
+        assert_eq!(inherited.audio.as_deref(), Some("DUAL"));
+        assert_eq!(inherited.resolution.as_deref(), Some("720p"));
+        assert_eq!((inherited.season, inherited.episode), (Some(2), Some(7)));
     }
 
     #[test]

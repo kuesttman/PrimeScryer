@@ -17,6 +17,33 @@ const EVENT_PAGE: usize = 128;
 const FIELDS: &str = "f.channel_id, f.message_id, f.revision, f.parsed, f.parts, f.part_number,
     f.part_total, f.status";
 
+// There is no operator-confirmation field in the Telegram schema. Only
+// replace a saved link when it carries a catalog watermark and one of the
+// exact linked outcomes produced by ComparisonInput::decide. Preserve any
+// other provenance, including legacy links, across every automatic pass.
+pub(super) const REPLACEABLE: &str = "(
+    (f.matched_title_id IS NULL AND COALESCE(f.episode_ids, '[]') = '[]')
+    OR (f.checked_sequence IS NOT NULL AND (
+        (f.situation = 'OWNED' AND f.match_reason = 'TELEGRAM_LINKED_FILE')
+        OR (f.situation = 'MISSING' AND f.match_reason = 'TELEGRAM_NO_LINKED_FILE')
+        OR (f.situation = 'BETTER' AND f.match_reason = 'TELEGRAM_HIGHER_RESOLUTION')
+    )))";
+
+// All expressions are internal SQL fragments. Evaluate the guard against
+// the row being written, including when another writer won the race.
+pub(super) fn invalidate(changed: &str, state: &str, reason: &str) -> String {
+    let reset = format!("({changed}) AND {REPLACEABLE}");
+    format!(
+        "revision = f.revision + CASE WHEN {changed} THEN 1 ELSE 0 END,
+        checked_sequence = CASE WHEN {reset} THEN NULL ELSE f.checked_sequence END,
+        matched_title_id = CASE WHEN {reset} THEN NULL ELSE f.matched_title_id END,
+        episode_ids = CASE WHEN {reset} THEN NULL ELSE f.episode_ids END,
+        file_kind = CASE WHEN {reset} THEN 'UNKNOWN' ELSE f.file_kind END,
+        situation = CASE WHEN {reset} THEN {state} ELSE f.situation END,
+        match_reason = CASE WHEN {reset} THEN {reason} ELSE f.match_reason END"
+    )
+}
+
 fn mask(disabled: &[MediaFacet]) -> i64 {
     disabled.iter().fold(0, |mask, facet| {
         mask | match facet {
@@ -31,6 +58,7 @@ pub(super) fn pending_query() -> String {
     format!(
         "SELECT {FIELDS} FROM ps_telegram_files f
         WHERE f.account_id = {{}} AND f.status <> 'PART' AND f.checked_sequence IS NULL
+        AND {REPLACEABLE}
         ORDER BY f.channel_id, f.message_id LIMIT {COMPARISON_PAGE}"
     )
 }
@@ -80,6 +108,7 @@ pub(super) async fn compare_page(
         let sql = format!(
             "SELECT {FIELDS} FROM ps_telegram_files f
             WHERE f.account_id = {{}} AND f.status = 'COMPLETE'
+            AND {REPLACEABLE}
             AND f.facet_mask IN ({{}},{{}},{{}},{{}},{{}},{{}},{{}})
             ORDER BY f.facet_mask, f.channel_id, f.message_id LIMIT {COMPARISON_PAGE}"
         );
@@ -142,12 +171,12 @@ pub(super) async fn compare_page(
                 CROSS JOIN ps_telegram_candidates c CROSS JOIN ps_telegram_files f
                 WHERE c.account_id = {{}} AND c.title_id = e.tid AND c.checked_sequence < e.seq
                   AND f.account_id = c.account_id AND f.channel_id = c.channel_id AND f.message_id = c.message_id
-                  AND f.status = 'COMPLETE' AND f.revision = c.revision
+                  AND f.status = 'COMPLETE' AND f.revision = c.revision AND {REPLACEABLE}
                 UNION ALL SELECT {FIELDS} FROM ({changed}) e
                 CROSS JOIN title_search_terms s CROSS JOIN ps_telegram_files f
                 WHERE s.title_id = e.tid AND s.term_kind IN ('name','alias','tagged_alias')
                   AND f.account_id = {{}} AND f.status = 'COMPLETE' AND f.lookup_form IN (s.match_term, s.literal_term)
-                  AND f.checked_sequence < e.seq LIMIT {COMPARISON_PAGE}");
+                  AND f.checked_sequence < e.seq AND {REPLACEABLE} LIMIT {COMPARISON_PAGE}");
             let mut args = Vec::new();
             for (id, seq) in ids {
                 args.extend([Text(id), I64(seq)]);
@@ -245,11 +274,11 @@ async fn apply(
         CAST({} AS TEXT) AS tid, CAST({} AS TEXT) AS episodes, CAST({} AS TEXT) AS form"; page_len].join(" UNION ALL ");
     args.push(I64(owner));
     let sql = format!(
-        "UPDATE ps_telegram_files SET checked_sequence = {{}}, facet_mask = {{}},
+        "UPDATE ps_telegram_files AS f SET checked_sequence = {{}}, facet_mask = {{}},
         revision = revision + 1, situation = batch.state, match_reason = batch.reason, file_kind = batch.kind,
         matched_title_id = batch.tid, episode_ids = batch.episodes, lookup_form = batch.form
         FROM ({values}) AS batch WHERE account_id = {{}} AND channel_id = batch.cid
-        AND message_id = batch.mid AND revision = batch.rev AND status <> 'PART'
+        AND message_id = batch.mid AND revision = batch.rev AND status <> 'PART' AND {REPLACEABLE}
         RETURNING channel_id, message_id, revision, item_id"
     );
     SqlRuntime::run_in_transaction(db, "telegram_comparison", move |tx| {
@@ -359,14 +388,18 @@ async fn upgrade_saved_page(db: &StoreDatastore, owner: i64) -> AppResult<bool> 
         ]);
     }
     args.extend([I64(owner), I64(channel)]);
+    // A key-only upgrade keeps the existing comparison and candidate revision.
+    let reset = invalidate(
+        "f.item_id IS NULL OR f.parsed <> batch.parsed_release OR f.part_key IS NOT NULL OR batch.group_key IS NOT NULL",
+        "CASE WHEN f.status = 'DELETED' THEN 'DELETED' ELSE 'UNKNOWN' END",
+        "CASE WHEN f.status = 'DELETED' THEN 'TELEGRAM_DELETED' ELSE 'TELEGRAM_PENDING' END",
+    );
     let sql = format!(
-        "UPDATE ps_telegram_files SET item_id = batch.item_key, parsed = batch.parsed_release,
+        "UPDATE ps_telegram_files AS f SET item_id = batch.item_key, parsed = batch.parsed_release,
         part_key = batch.group_key, part_number = batch.num, part_total = batch.expected,
         status = CASE WHEN status = 'DELETED' THEN 'DELETED'
                       WHEN batch.group_key IS NULL THEN 'COMPLETE' ELSE 'PART' END,
-        checked_sequence = NULL, revision = revision + 1, matched_title_id = NULL, episode_ids = NULL,
-        situation = CASE WHEN status = 'DELETED' THEN 'DELETED' ELSE 'UNKNOWN' END,
-        match_reason = CASE WHEN status = 'DELETED' THEN 'TELEGRAM_DELETED' ELSE 'TELEGRAM_PENDING' END
+        {reset}
         FROM ({values}) AS batch WHERE account_id = {{}} AND channel_id = {{}}
         AND message_id = batch.mid AND (item_id IS NULL OR item_id = batch.legacy) RETURNING item_id"
     );

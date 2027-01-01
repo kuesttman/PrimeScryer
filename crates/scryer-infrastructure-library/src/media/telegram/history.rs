@@ -1,4 +1,5 @@
 use super::{
+    comparison::{REPLACEABLE, invalidate},
     store::{OWNER, Store},
     terms,
 };
@@ -327,14 +328,14 @@ impl HistoryRepository for Store {
                     }
                     terms::remove_terms(tx, &retired).await?;
                 }
-                SqlRuntime::execute_batch_insert(tx, "INSERT INTO ps_telegram_files
+                let reset = invalidate("TRUE", "'UNKNOWN'", "'TELEGRAM_PENDING'");
+                SqlRuntime::execute_batch_insert(tx, "INSERT INTO ps_telegram_files AS f
                     (account_id, channel_id, message_id, item_id, media, parsed, part_key, part_number, part_total, parts, status)",
-                    11, rows, "ON CONFLICT(account_id, channel_id, message_id) DO UPDATE SET
+                    11, rows, &format!("ON CONFLICT(account_id, channel_id, message_id) DO UPDATE SET
                     media = excluded.media, parsed = excluded.parsed, part_key = excluded.part_key,
                     part_number = excluded.part_number, part_total = excluded.part_total,
                     parts = excluded.parts, status = excluded.status, item_id = excluded.item_id,
-                    revision = ps_telegram_files.revision + 1, checked_sequence = NULL, total_size = NULL,
-                    matched_title_id = NULL, episode_ids = NULL, situation = 'UNKNOWN', file_kind = 'UNKNOWN', match_reason = 'TELEGRAM_PENDING'").await?;
+                    total_size = NULL, {reset}")).await?;
                 if !deleted.is_empty() {
                     let sql = format!("UPDATE ps_telegram_files SET status = 'DELETED', parts = 1,
                         situation = 'DELETED', match_reason = 'TELEGRAM_DELETED', matched_title_id = NULL, episode_ids = NULL,
@@ -386,10 +387,10 @@ pub(super) async fn regroup(
     args.extend(keys.into_iter().map(Text));
     // Previously visible parts can lose their title even outside this
     // page. Each batch leaves the indexed set before the next lookup.
+    let invalidate = invalidate("TRUE", "'UNKNOWN'", "'TELEGRAM_PENDING'");
     let reset = format!(
-        "UPDATE ps_telegram_files SET status = 'PART', revision = revision + 1,
-         total_size = NULL, parts = 1, matched_title_id = NULL, episode_ids = NULL, checked_sequence = NULL,
-         situation = 'UNKNOWN', match_reason = 'TELEGRAM_PENDING'
+        "UPDATE ps_telegram_files AS f SET status = 'PART',
+         total_size = NULL, parts = 1, {invalidate}
          WHERE (account_id, channel_id, message_id) IN (
              SELECT account_id, channel_id, message_id FROM ps_telegram_files
              WHERE {scope} AND status IN ('COMPLETE', 'INCOMPLETE') LIMIT 100
@@ -478,10 +479,12 @@ pub(super) async fn regroup(
             args.len()/4
         ].join(" UNION ALL ");
         args.extend([I64(owner), I64(channel)]);
-        tx.execute(&format!("UPDATE ps_telegram_files SET status = groupset.state, parts = groupset.n,
+        tx.execute(&format!("UPDATE ps_telegram_files AS f SET status = groupset.state, parts = groupset.n,
             total_size = groupset.bytes,
-            situation = CASE WHEN groupset.state = 'INCOMPLETE' THEN 'INCOMPLETE' ELSE 'UNKNOWN' END,
-            match_reason = CASE WHEN groupset.state = 'INCOMPLETE' THEN 'TELEGRAM_INCOMPLETE' ELSE 'TELEGRAM_PENDING' END
+            situation = CASE WHEN NOT {REPLACEABLE} THEN f.situation
+                WHEN groupset.state = 'INCOMPLETE' THEN 'INCOMPLETE' ELSE 'UNKNOWN' END,
+            match_reason = CASE WHEN NOT {REPLACEABLE} THEN f.match_reason
+                WHEN groupset.state = 'INCOMPLETE' THEN 'TELEGRAM_INCOMPLETE' ELSE 'TELEGRAM_PENDING' END
             FROM ({values}) AS groupset WHERE account_id = {{}} AND channel_id = {{}} AND message_id = groupset.mid"), &args).await?;
     }
     Ok(())
@@ -650,11 +653,19 @@ pub(super) async fn refresh_albums(
         term_ids.push(Text(key.clone()));
         args.extend([Text(key), Text(parsed)]);
     }
-    tx.execute(&format!("WITH batch(k, data) AS (VALUES {values})
-        UPDATE ps_telegram_files SET parsed = batch.data, checked_sequence = NULL, revision = revision + 1,
-        matched_title_id = NULL, episode_ids = NULL,
-        situation = CASE WHEN status = 'INCOMPLETE' THEN status ELSE 'UNKNOWN' END,
-        match_reason = CASE WHEN status = 'INCOMPLETE' THEN 'TELEGRAM_INCOMPLETE' ELSE 'TELEGRAM_PENDING' END
-        FROM batch WHERE item_id = batch.k"), &args).await?;
+    let reset = invalidate(
+        "TRUE",
+        "CASE WHEN f.status = 'INCOMPLETE' THEN f.status ELSE 'UNKNOWN' END",
+        "CASE WHEN f.status = 'INCOMPLETE' THEN 'TELEGRAM_INCOMPLETE' ELSE 'TELEGRAM_PENDING' END",
+    );
+    tx.execute(
+        &format!(
+            "WITH batch(k, data) AS (VALUES {values})
+        UPDATE ps_telegram_files AS f SET parsed = batch.data, {reset}
+        FROM batch WHERE item_id = batch.k"
+        ),
+        &args,
+    )
+    .await?;
     Ok(())
 }

@@ -1644,6 +1644,120 @@ async fn history_scenario(h: &Harness) {
     );
 }
 
+async fn album_reprojection(h: &Harness) {
+    use crate::queries::sql_runtime::SqlArg::Text;
+    let store = super::Store::new(h.datastore.clone());
+    h.exec(
+        "INSERT INTO ps_telegram_account
+        (id, revision, api_encrypted, session_encrypted, account_id, state, updated_at)
+        VALUES (1, 1, 'fixture', 'fixture', 17, 'CONNECTED', CURRENT_TIMESTAMP)",
+        vec![],
+    )
+    .await;
+    h.exec("INSERT INTO ps_telegram_channels
+        (account_id, id, kind, name, sort_name, level, content, reasons, generation, seen_at, enabled)
+        VALUES (17, 1, 'CHANNEL', 'Nimbo', 'nimbo', 'NONE', 'MIXED', '[]', 'fixture', CURRENT_TIMESTAMP, 1)", vec![]).await;
+    let target = store
+        .history_targets(Some(1), None)
+        .await
+        .unwrap()
+        .remove(0);
+    let mut left = message(10, "E05.mp4");
+    left.caption = "Série: Órbita Azul T01E05\n720p".into();
+    let mut right = message(11, "E06.mp4");
+    right.caption = "Série: Órbita Azul T01E06\n1080p".into();
+    let other = message(9, "E07.mp4");
+    let whole = analyze_files(vec![right.clone(), left.clone(), other.clone()]);
+    // The first legacy projection is unchanged, the second needs reparsing.
+    // There is no confirmation mutation. Seed links with non-automatic provenance.
+    let legacy = analyze_files(vec![left.clone(), other]);
+    for file in legacy {
+        let id = file.media.id;
+        let parsed = if id == 10 {
+            serde_json::to_string(&file.parsed).unwrap()
+        } else {
+            "null".into()
+        };
+        h.exec("INSERT INTO ps_telegram_files (account_id, channel_id, message_id, item_id, media, parsed,
+            parts, status, checked_sequence, facet_mask, matched_title_id, episode_ids, situation, match_reason, file_kind)
+            VALUES (17, 1, {}, {}, {}, {}, 1, 'COMPLETE', 0, 1, 'nimbo', '[\"n5\"]', 'OWNED', 'FIXTURE_CONFIRMED', 'SERIES')",
+            vec![crate::queries::sql_runtime::SqlArg::I64(id.into()), Text(format!("17:1:{id}")),
+                 Text(serde_json::to_string(&file.media).unwrap()), Text(parsed)]).await;
+    }
+    let mut cursor = ComparisonCursor::default();
+    assert!(store.compare_page(&mut cursor, &[]).await.unwrap());
+    let check_links = || {
+        h.rows("SELECT message_id, item_id, matched_title_id, episode_ids, situation, match_reason, file_kind
+        FROM ps_telegram_files WHERE account_id = 17 AND channel_id = 1 AND message_id IN (9,10) ORDER BY message_id", &[])
+    };
+    let assert_links = |rows: Vec<crate::queries::sql_runtime::SqlRow>| {
+        assert_eq!(rows.len(), 2);
+        for row in rows {
+            assert_eq!(
+                row.text("item_id").unwrap(),
+                format!("v2:17:1:42:{}", row.i64("message_id").unwrap())
+            );
+            assert_eq!(row.text("matched_title_id").unwrap(), "nimbo");
+            assert_eq!(row.text("episode_ids").unwrap(), r#"["n5"]"#);
+            assert_eq!(row.text("situation").unwrap(), "OWNED");
+            assert_eq!(row.text("match_reason").unwrap(), "FIXTURE_CONFIRMED");
+            assert_eq!(row.text("file_kind").unwrap(), "SERIES");
+        }
+    };
+    assert_links(check_links().await);
+    // A later page changes the parse of both previous rows. A repeated
+    // message must not remove the saved link through the upsert either.
+    for page in [vec![right], vec![left]] {
+        store
+            .save_history(1, target.clone(), analyze_files(page), vec![], Utc::now())
+            .await
+            .unwrap();
+        assert_links(check_links().await);
+    }
+    assert!(store.compare_page(&mut cursor, &[]).await.unwrap());
+    assert!(!store.compare_page(&mut cursor, &[]).await.unwrap());
+    assert_links(check_links().await);
+    let rows = h
+        .rows(
+            "SELECT parsed, situation, message_id FROM ps_telegram_files
+        WHERE account_id = 17 AND channel_id = 1 ORDER BY message_id DESC",
+            &[],
+        )
+        .await;
+    assert_eq!(rows.len(), whole.len());
+    assert_eq!(rows[0].text("situation").unwrap(), "AMBIGUOUS");
+    for (row, expected) in rows.iter().zip(whole) {
+        assert_eq!(row.i64("message_id").unwrap(), i64::from(expected.media.id));
+        assert_eq!(
+            row.text("parsed").unwrap(),
+            serde_json::to_string(&expected.parsed).unwrap()
+        );
+    }
+}
+
+#[tokio::test]
+async fn telegram_album_reprojection_sqlite() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        album_reprojection(&Harness::sqlite_with_catalog().await).await;
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+async fn telegram_album_reprojection_postgres() {
+    tokio::time::timeout(std::time::Duration::from_secs(90), async {
+        let h = Harness::postgres_with_catalog("telegram_album")
+            .await
+            .expect("isolated database");
+        album_reprojection(&h).await;
+        h.finish().await;
+    })
+    .await
+    .unwrap();
+}
+
 async fn history_target_plans(h: &Harness) {
     use crate::queries::sql_runtime::{SqlRuntime, StoreDatastore};
     // A sparse monitored subset at inventory scale, with room for two pages.
