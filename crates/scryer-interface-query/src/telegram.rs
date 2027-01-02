@@ -1,6 +1,6 @@
 use async_graphql::{Context, ID, Object, Result as GqlResult, SimpleObject};
 use chrono::{DateTime, Utc};
-use scryer_application::telegram::{FileFilter, Filter, LoginPhase, refusal};
+use scryer_application::telegram::{FileFilter, Filter, LeaveStatus, LoginPhase, refusal};
 use scryer_domain::AppPermission;
 use scryer_interface_core::{
     app_from_ctx, require_app_permission, require_config_app_permission, to_gql_error,
@@ -48,6 +48,32 @@ struct TelegramDiscovery {
     wait_until: Option<DateTime<Utc>>,
     /// Stable failure or cancellation code, if any.
     error: Option<String>,
+}
+
+/// The latest request to leave dialogs in this server process.
+#[derive(SimpleObject)]
+struct TelegramDepartures {
+    /// Whether dialogs are still being left, including a rate limit pause.
+    running: bool,
+    /// Start of the request, which also identifies it. Empty when there was none.
+    started_at: Option<DateTime<Utc>>,
+    /// Every requested dialog, in the requested order.
+    channels: Vec<TelegramDeparture>,
+}
+
+/// The outcome for one dialog.
+#[derive(SimpleObject)]
+struct TelegramDeparture {
+    /// Dialog identifier.
+    id: ID,
+    /// Name confirmed by the operator.
+    name: String,
+    /// PENDING, LEFT, ALREADY_ABSENT, REFUSED or POSTPONED.
+    status: String,
+    /// Stable code for REFUSED and POSTPONED.
+    code: Option<String>,
+    /// Seconds Telegram asked to wait before trying again, for POSTPONED.
+    wait_seconds: Option<i32>,
 }
 
 /// One piece of evidence for a suggestion.
@@ -312,6 +338,39 @@ impl TelegramQueries {
             processed: state.processed,
             wait_until: state.wait_until,
             error: state.error.map(str::to_owned),
+        })
+    }
+
+    /// Outcome of each dialog in the latest request to leave.
+    async fn telegram_departures(&self, ctx: &Context<'_>) -> GqlResult<TelegramDepartures> {
+        require_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
+        let batch = app_from_ctx(ctx)?
+            .telegram()
+            .map_err(to_gql_error)?
+            .departures();
+        Ok(TelegramDepartures {
+            running: batch.running,
+            started_at: batch.started_at,
+            channels: batch
+                .items
+                .into_iter()
+                .map(|item| TelegramDeparture {
+                    id: ID(item.id.to_string()),
+                    name: item.name,
+                    status: match item.status {
+                        LeaveStatus::Pending => "PENDING",
+                        LeaveStatus::Left => "LEFT",
+                        LeaveStatus::AlreadyAbsent => "ALREADY_ABSENT",
+                        LeaveStatus::Refused => "REFUSED",
+                        LeaveStatus::Postponed => "POSTPONED",
+                    }
+                    .into(),
+                    code: item.code.map(str::to_owned),
+                    wait_seconds: item
+                        .wait_seconds
+                        .map(|seconds| i32::try_from(seconds).unwrap_or(i32::MAX)),
+                })
+                .collect(),
         })
     }
 

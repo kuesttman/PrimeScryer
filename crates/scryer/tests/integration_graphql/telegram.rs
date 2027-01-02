@@ -53,6 +53,9 @@ async fn telegram_checks_each_permission_and_never_echoes_credentials() {
             ("mutation { cancelTelegramLogin }", ManageSystemSettings),
             ("mutation { logoutTelegram }", ManageSystemSettings),
             ("{ telegramLogin { phase } }", ManageSystemSettings),
+            ("mutation { leaveTelegramChannels(channels: [{ id: 1, name: \"x\" }], confirmed: true) }", ManageSystemSettings),
+            ("mutation { cancelTelegramDepartures }", ManageSystemSettings),
+            ("{ telegramDepartures { running startedAt channels { id name status code waitSeconds } } }", ManageSystemSettings),
             (state, ManageCatalogSettings),
             ("{ telegramChannels(archived: true) { id archived missing history { reading filesRead stopReason } } }", ManageCatalogSettings),
             (r#"{ telegramFiles(situation: "MISSING", kind: "MOVIE", search: "Orbit") { channelId channelName totalSize kind situation matchedTitle matchedTitleId episodeIds reason } }"#, ManageCatalogSettings),
@@ -98,6 +101,21 @@ async fn telegram_checks_each_permission_and_never_echoes_credentials() {
             }
         }
 
+        for (channels, confirmed, reason) in [
+            ("[{ id: 1, name: \"x\" }]", false, "TELEGRAM_LEAVE_UNCONFIRMED"),
+            ("[]", true, "TELEGRAM_INVALID_REQUEST"),
+            ("[{ id: 1, name: \"x\" }, { id: 1, name: \"x\" }]", true, "TELEGRAM_INVALID_REQUEST"),
+            ("[{ id: \"x\", name: \"x\" }]", true, "TELEGRAM_INVALID_REQUEST"),
+            ("[{ id: 1, name: \"x\" }]", true, "TELEGRAM_INVALID_STATE"),
+        ] {
+            let query = format!(
+                "mutation {{ leaveTelegramChannels(channels: {channels}, confirmed: {confirmed}) }}"
+            );
+            let response = schema.execute(request(&query, AppPermissionMask::ALL, 42)).await;
+            let body = serde_json::to_value(response).unwrap();
+            assert_eq!(body["errors"][0]["extensions"]["reason"], reason, "{query}");
+        }
+
         // An unreadable sealed value must be opaque even when opening it fails.
         sqlx::query("UPDATE ps_telegram_account SET state = 'CONNECTED', account_id = 17, session_encrypted = ? WHERE id = 1")
             .bind("synthetic-unreadable-session")
@@ -131,7 +149,8 @@ async fn telegram_checks_each_permission_and_never_echoes_credentials() {
             "system", "auth.mfa.require_config_step_up", None, "true", "test", None,
         ).await.unwrap();
         ctx.auth_runtime.apply_saved_security_settings(true, true);
-        for op in ["mutation { startTelegramDiscovery }", "mutation { cancelTelegramDiscovery }"] {
+        for op in ["mutation { startTelegramDiscovery }", "mutation { cancelTelegramDiscovery }",
+            "mutation { leaveTelegramChannels(channels: [{ id: 1, name: \"x\" }], confirmed: true) }"] {
             let req = Request::new(op).data(actor.clone()).data(InteractiveSession);
             let body = serde_json::to_value(schema.execute(req).await).unwrap();
             assert_eq!(body["errors"][0]["extensions"]["code"], "TOTP_ENROLLMENT_REQUIRED");
