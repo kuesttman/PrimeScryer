@@ -108,10 +108,111 @@ impl TrackedDownloadWorkDrain {
     }
 }
 
+/// Which queue rows a poll leaves standing because it could not read them.
+#[derive(Debug, Default)]
+enum KeptQueueRows {
+    #[default]
+    None,
+    /// Rows of these clients.
+    OfClients(HashSet<String>),
+    /// Rows of every client but these, when the configured clients could not
+    /// be listed to tell a silent client from a removed one.
+    OfAllExcept(HashSet<String>),
+}
+
+/// How the last poll found each download client. Held in memory only.
+#[derive(Debug, Default)]
+struct DownloadClientReachability {
+    last_answered_at: HashMap<String, chrono::DateTime<chrono::Utc>>,
+    unresponsive: HashMap<String, crate::types::UnresponsiveDownloadClient>,
+    kept_rows: KeptQueueRows,
+    /// No client answered the last poll.
+    poll_failed: bool,
+}
+
+impl DownloadClientReachability {
+    /// Take in one poll. `clients` are the enabled clients the poll covers,
+    /// or `None` when they could not be listed. A client that was not asked,
+    /// because it waits out a backoff, stays as it was. A client that was
+    /// removed, disabled or taken over by a realtime bridge is forgotten, and
+    /// its rows with it.
+    fn note_poll(
+        &mut self,
+        clients: Option<&[scryer_domain::DownloadClientConfig]>,
+        answered: &HashSet<String>,
+        failed: &HashSet<String>,
+        poll_failed: bool,
+        now: chrono::DateTime<chrono::Utc>,
+    ) {
+        self.poll_failed = poll_failed;
+        for client_id in answered {
+            self.last_answered_at.insert(client_id.clone(), now);
+            self.unresponsive.remove(client_id);
+        }
+        let Some(clients) = clients else {
+            self.kept_rows = KeptQueueRows::OfAllExcept(answered.clone());
+            return;
+        };
+        let silent = clients
+            .iter()
+            .filter(|client| !answered.contains(&client.id))
+            .collect::<Vec<_>>();
+        self.unresponsive = silent
+            .iter()
+            .filter(|client| {
+                failed.contains(&client.id) || self.unresponsive.contains_key(&client.id)
+            })
+            .map(|client| {
+                (
+                    client.id.clone(),
+                    crate::types::UnresponsiveDownloadClient {
+                        client_id: client.id.clone(),
+                        client_name: client.name.clone(),
+                        client_type: client.client_type.clone(),
+                        last_answered_at: self.last_answered_at.get(&client.id).copied(),
+                    },
+                )
+            })
+            .collect();
+        let configured = clients
+            .iter()
+            .map(|client| client.id.as_str())
+            .collect::<HashSet<_>>();
+        self.last_answered_at
+            .retain(|client_id, _| configured.contains(client_id.as_str()));
+        self.kept_rows = KeptQueueRows::OfClients(if poll_failed {
+            silent.iter().map(|client| client.id.clone()).collect()
+        } else {
+            self.unresponsive.keys().cloned().collect()
+        });
+    }
+
+    fn keeps_rows_of(&self, client_id: &str) -> bool {
+        match &self.kept_rows {
+            KeptQueueRows::None => false,
+            KeptQueueRows::OfClients(clients) => clients.contains(client_id),
+            KeptQueueRows::OfAllExcept(answered) => !answered.contains(client_id),
+        }
+    }
+
+    /// The unresponsive clients in a stable order, so an unchanged set
+    /// compares equal.
+    fn unresponsive_clients(&self) -> Vec<crate::types::UnresponsiveDownloadClient> {
+        let mut clients = self.unresponsive.values().cloned().collect::<Vec<_>>();
+        clients.sort_by(|left, right| {
+            left.client_name
+                .cmp(&right.client_name)
+                .then_with(|| left.client_id.cmp(&right.client_id))
+        });
+        clients
+    }
+}
+
 struct TrackedDownloadRuntimeState {
     tracker: crate::tracked_downloads::TrackedDownloadService,
     previous_items_by_projection:
         HashMap<DownloadQueueProjectionSource, HashMap<String, DownloadQueueItem>>,
+    client_reachability: DownloadClientReachability,
     tracked_work_in_flight: HashSet<String>,
     deferred_work_results: Vec<TrackedDownloadBackgroundWorkResult>,
     reconciled_registry_generation: Option<u64>,
@@ -132,6 +233,7 @@ impl TrackedDownloadRuntimeState {
         Self {
             tracker: crate::tracked_downloads::TrackedDownloadService::new(),
             previous_items_by_projection: HashMap::new(),
+            client_reachability: DownloadClientReachability::default(),
             tracked_work_in_flight: HashSet::new(),
             deferred_work_results: Vec::new(),
             reconciled_registry_generation: None,
@@ -220,11 +322,34 @@ async fn publish_download_queue_source_projection(
     items: &[DownloadQueueItem],
 ) {
     let authoritative_refresh = matches!(&source, DownloadQueueProjectionSource::Poller);
-    let next_items = items
+    let mut next_items = items
         .iter()
         .cloned()
         .map(|item| (download_queue_projection_key(&item), item))
         .collect::<HashMap<_, _>>();
+    // A client that did not answer says nothing about its downloads, so the
+    // queue goes on showing the last rows it reported. Only the display keeps
+    // them: tracking, pruning and imports see what was read.
+    if authoritative_refresh
+        && let Some(previous) = runtime.previous_items_by_projection.remove(&source)
+    {
+        let unread = previous
+            .into_iter()
+            .filter(|(key, item)| {
+                !next_items.contains_key(key)
+                    && runtime.client_reachability.keeps_rows_of(&item.client_id)
+            })
+            .collect::<Vec<_>>();
+        if !unread.is_empty() {
+            next_items.extend(
+                app.runtime
+                    .acquisition
+                    .download_queue_snapshot
+                    .still_shown(unread)
+                    .await,
+            );
+        }
+    }
     runtime
         .previous_items_by_projection
         .insert(source, next_items);
@@ -236,7 +361,8 @@ async fn publish_download_queue_source_projection(
             .flat_map(|projection| projection.values().cloned())
             .collect(),
     );
-    if authoritative_refresh {
+    // A poll no client answered refreshed nothing: its error stands.
+    if authoritative_refresh && !runtime.client_reachability.poll_failed {
         app.runtime
             .acquisition
             .download_queue_snapshot
@@ -264,12 +390,31 @@ fn remove_ended_bridge_projections(
         .iter()
         .map(|value| value.trim().to_ascii_lowercase())
         .collect::<HashSet<_>>();
-    runtime.previous_items_by_projection.retain(|source, _| {
-        let DownloadQueueProjectionSource::AuthoritativeBridge { client_type, .. } = source else {
-            return true;
-        };
-        active.contains(client_type) || permanently_external.contains(client_type)
-    });
+    // The poller takes the client over with the rows the bridge last showed,
+    // and keeps them only while that client does not answer.
+    let mut handed_over = HashMap::new();
+    runtime
+        .previous_items_by_projection
+        .retain(|source, items| {
+            let DownloadQueueProjectionSource::AuthoritativeBridge { client_type, .. } = source
+            else {
+                return true;
+            };
+            let kept = active.contains(client_type) || permanently_external.contains(client_type);
+            if !kept {
+                handed_over.extend(std::mem::take(items));
+            }
+            kept
+        });
+    if !handed_over.is_empty() {
+        let polled = runtime
+            .previous_items_by_projection
+            .entry(DownloadQueueProjectionSource::Poller)
+            .or_default();
+        for (key, item) in handed_over {
+            polled.entry(key).or_insert(item);
+        }
+    }
 }
 
 fn apply_tracked_download_queue_metadata(
@@ -487,7 +632,10 @@ fn carry_stored_import_result(staged: &DownloadQueueItem, item: &mut DownloadQue
     item.imported_at.clone_from(&staged.imported_at);
     if staged.import_error_message.is_some() {
         item.import_error_code = staged.import_error_code;
-        item.import_error_message.clone_from(&staged.import_error_message);
+        item.import_error_message
+            .clone_from(&staged.import_error_message);
+        item.import_refusal_code
+            .clone_from(&staged.import_refusal_code);
         item.attention_reason.clone_from(&staged.attention_reason);
         item.attention_reason_code.clone_from(&staged.attention_reason_code);
         item.attention_declared_extent.clone_from(&staged.attention_declared_extent);
@@ -1111,6 +1259,35 @@ impl AppUseCase {
             .await?;
         Ok(())
     }
+
+    /// Imports a download although a preference refused it: a download rule,
+    /// a required language, the quality profile, or a file that is not what
+    /// its release announced. Refused with `IMPORT_ANYWAY_NOT_OFFERED` unless
+    /// the queue offers it. The attempt takes the same source permit and the
+    /// same durable claim as any retry, so a second request while it runs, or
+    /// after it finished, imports nothing.
+    pub async fn import_refused_tracked_download(
+        &self,
+        actor: &User,
+        client_id: Option<&str>,
+        client_type: &str,
+        download_client_item_id: &str,
+    ) -> AppResult<()> {
+        self.require_download_item_permission(
+            actor,
+            client_id,
+            Some(client_type),
+            download_client_item_id,
+            scryer_domain::LibraryPermission::ResolveImports,
+        )
+        .await?;
+        let source = ClientJobLocator::new(client_id, client_type, download_client_item_id);
+        let download_id = self.require_refused_import_source(&source).await?;
+        let import_id =
+            crate::import_workflow::latest_import_of_download(self, source, download_id).await?;
+        crate::import_workflow::import_refused_download(self, actor, &import_id).await?;
+        Ok(())
+    }
 }
 impl AppUseCase {
     pub async fn assign_tracked_download_title(
@@ -1567,13 +1744,16 @@ async fn process_tracked_download_snapshot(
 /// feedback backoff — so it is not judged: without this, a client in the
 /// router's short backoff would climb the escalation ladder once per tick
 /// without a single new observation of it.
+///
+/// Returns the enabled clients the poll covers, as read here, or `None` when
+/// they could not be read.
 pub(crate) async fn record_download_client_refresh_outcomes(
     app: &AppUseCase,
     authoritative_client_ids: &std::collections::HashSet<String>,
     failed_client_ids: &std::collections::HashSet<String>,
     excluded_client_types: &[&str],
-) {
-    let configs = match app
+) -> Option<Vec<scryer_domain::DownloadClientConfig>> {
+    let mut configs = match app
         .services
         .integrations
         .download_client_configs
@@ -1586,20 +1766,19 @@ pub(crate) async fn record_download_client_refresh_outcomes(
                 error = %error,
                 "download client configs could not be read; per-client status not recorded"
             );
-            return;
+            return None;
         }
     };
 
     let now = chrono::Utc::now();
     let status = &app.services.integrations.download_client_status;
-    for config in configs.into_iter().filter(|config| config.is_enabled) {
-        if excluded_client_types
-            .iter()
-            .any(|client_type| config.client_type.eq_ignore_ascii_case(client_type.trim()))
-        {
-            continue;
-        }
-
+    configs.retain(|config| {
+        config.is_enabled
+            && !excluded_client_types
+                .iter()
+                .any(|client_type| config.client_type.eq_ignore_ascii_case(client_type.trim()))
+    });
+    for config in &configs {
         let outcome = if authoritative_client_ids.contains(&config.id) {
             status.record_success(&config.id).await
         } else if failed_client_ids.contains(&config.id) {
@@ -1615,6 +1794,7 @@ pub(crate) async fn record_download_client_refresh_outcomes(
             );
         }
     }
+    Some(configs)
 }
 
 /// Drop client rows Scryer never submitted that sit outside the categories
@@ -2330,7 +2510,8 @@ pub async fn start_download_queue_poller_with_options(
                         )
                     }
                 };
-                if !snapshot.any_client_read_succeeded {
+                let poll_failed = !snapshot.any_client_read_succeeded;
+                if poll_failed {
                     let error = collection_error.unwrap_or_else(|| {
                         "all included download clients failed their queue/activity reads".to_string()
                     });
@@ -2368,13 +2549,25 @@ pub async fn start_download_queue_poller_with_options(
                     failed_client_ids,
                     ..
                 } = snapshot;
-                record_download_client_refresh_outcomes(
+                let polled_clients = record_download_client_refresh_outcomes(
                     &app,
                     &authoritative_client_ids,
                     &failed_client_ids,
                     &excluded_client_type_refs,
                 )
                 .await;
+                runtime.client_reachability.note_poll(
+                    polled_clients.as_deref(),
+                    &authoritative_client_ids,
+                    &failed_client_ids,
+                    poll_failed,
+                    chrono::Utc::now(),
+                );
+                app.runtime
+                    .acquisition
+                    .download_queue_snapshot
+                    .set_unresponsive_clients(runtime.client_reachability.unresponsive_clients())
+                    .await;
                 let completed_download_lookup =
                     crate::completed_download_handler::load_completed_download_lookup_for_items_excluding_client_types(
                         &app,

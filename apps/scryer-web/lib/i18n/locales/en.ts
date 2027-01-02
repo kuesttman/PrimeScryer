@@ -1712,6 +1712,18 @@ const en: LocaleDictionary = {
     "This import retry is already running or awaiting reconciliation.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Retry import record was not found.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "No preference is holding this import, so there is nothing to import anyway. Refresh the queue.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "The file has no audio in a required language.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "The file's quality is not what its release announced.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "The title's quality profile refuses this file.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Your download rules refuse this file.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "A download rule could not be evaluated for this file.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatic import retries stopped: repeated attempts made no progress. Retry the import once the cause is fixed.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8000,6 +8012,10 @@ const en: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} selected",
   "activity.importEmpty": "No import items.",
   "activity.activityEmpty": "No active downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} is not answering. Its downloads below may be outdated.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} is not answering. Its downloads are shown as of {{time}}.",
   "activity.queueStale":
     "Queue data is stale; showing the last successful refresh.",
   "queue.title": "Title",
@@ -8045,6 +8061,13 @@ const en: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "The library destination could not be written.",
   "queue.offer.sourceRetained": "Imported. Download kept.",
+  "queue.importAnyway": "Import anyway",
+  "queue.importAnywayConfirmTitle": "Import this download anyway?",
+  "queue.importAnywayConfirmDescription":
+    "Your preferences are set aside for this import only; every other check still applies. If the library already holds this item, its file is not replaced; use manual import for that.",
+  "queue.importAnywayRan": "The import ran. The queue shows its result.",
+  "queue.importAnywayFailed": "Could not import this download anyway.",
+  "queue.clientOutdated": "Outdated: client not answering",
   "queue.retryImportNow": "Retry import now",
   "queue.retryImportNowSuccess": "The import will run shortly.",
   "queue.retryImportNowFailed": "Failed to retry the import.",

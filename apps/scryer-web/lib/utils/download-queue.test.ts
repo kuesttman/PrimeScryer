@@ -158,6 +158,11 @@ test("import blocks translate the code and suppress duplicated server prose", ()
     "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
     "IMPORT_DISC_TITLE_UNCLEAR",
     "IMPORT_DISC_FORMAT_UNSUPPORTED",
+    "IMPORT_PREFERENCE_RULE_BLOCKED",
+    "IMPORT_PREFERENCE_RULE_ERROR",
+    "IMPORT_PREFERENCE_AUDIO_LANGUAGE",
+    "IMPORT_PREFERENCE_PROFILE_REFUSED",
+    "IMPORT_PREFERENCE_NOT_AS_ANNOUNCED",
   ]) {
     const item = queueItem({
       attentionReasonCode: code,
@@ -170,6 +175,35 @@ test("import blocks translate the code and suppress duplicated server prose", ()
       `error.reason.${code}`,
     );
   }
+});
+
+test("the preference that refused an import explains a download kept for review", () => {
+  const item = queueItem({
+    attentionReasonCode: "import_gate_rejected",
+    attentionReason: "changed server wording",
+    importErrorMessage: "changed server wording",
+    importRefusalCode: "IMPORT_PREFERENCE_AUDIO_LANGUAGE",
+    trackedStatusMessages: ["changed server wording"],
+  });
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(item, (key) => key),
+    "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE",
+  );
+  assert.equal(
+    downloadQueue.sameDownloadQueueItem(item, {
+      ...item,
+      importRefusalCode: null,
+    }),
+    false,
+  );
+  // A code this client does not know leaves the server's own explanation.
+  assert.equal(
+    downloadQueue.buildQueueStatusDetail(
+      { ...item, importRefusalCode: "IMPORT_PREFERENCE_FUTURE" },
+      (key) => key,
+    ),
+    "changed server wording",
+  );
 });
 
 test("unknown queue codes preserve explanations and code changes invalidate equality", () => {

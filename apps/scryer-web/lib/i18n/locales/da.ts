@@ -1730,6 +1730,18 @@ const da: LocaleDictionary = {
     "Dette nye importforsøg kører allerede eller venter på afstemning.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importposten til det nye forsøg blev ikke fundet.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ingen præference holder denne import tilbage, så der er intet at importere alligevel. Opdater køen.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Filen har ingen lyd på et påkrævet sprog.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Filens kvalitet er ikke den, udgivelsen angav.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Titlens kvalitetsprofil afviser denne fil.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Dine downloadregler afviser denne fil.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "En downloadregel kunne ikke evalueres for denne fil.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøg er stoppet: gentagne forsøg kom ikke videre. Prøv importen igen, når årsagen er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8133,6 +8145,10 @@ const da: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} valgt",
   "activity.importEmpty": "Ingen importelementer.",
   "activity.activityEmpty": "Ingen aktive downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} svarer ikke. Klientens downloads herunder kan være forældede.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} svarer ikke. Klientens downloads vises, som de var {{time}}.",
   "activity.queueStale":
     "Kødata er forældede; viser den seneste vellykkede opdatering.",
   "queue.title": "Titel",
@@ -8181,6 +8197,13 @@ const da: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Der kunne ikke skrives til bibliotekets destination.",
   "queue.offer.sourceRetained": "Importeret. Download bevaret.",
+  "queue.importAnyway": "Importér alligevel",
+  "queue.importAnywayConfirmTitle": "Importér denne download alligevel?",
+  "queue.importAnywayConfirmDescription":
+    "Dine præferencer tilsidesættes kun for denne import; alle andre kontroller gælder stadig. Hvis biblioteket allerede har dette element, erstattes filen ikke; brug manuel import til det.",
+  "queue.importAnywayRan": "Importen blev kørt. Køen viser resultatet.",
+  "queue.importAnywayFailed": "Kunne ikke importere denne download alligevel.",
+  "queue.clientOutdated": "Forældet: klienten svarer ikke",
   "queue.retryImportNow": "Prøv import igen nu",
   "queue.retryImportNowSuccess": "Importen kører om lidt.",
   "queue.retryImportNowFailed": "Kunne ikke prøve importen igen.",

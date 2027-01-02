@@ -15,6 +15,11 @@ query DownloadQueuePage($limit: Int!, $offset: Int!, $titleId: ID) {
     ready
     stale
     updatedAt
+    unresponsiveClients {
+      clientId
+      clientName
+      lastAnsweredAt
+    }
     items {
       id
       titleId
@@ -38,6 +43,7 @@ query DownloadQueuePage($limit: Int!, $offset: Int!, $titleId: ID) {
       importStatus
       importErrorCode
       importErrorMessage
+      importRefusalCode
       trackedStatusMessages
       queuedAt
       lastUpdatedAt

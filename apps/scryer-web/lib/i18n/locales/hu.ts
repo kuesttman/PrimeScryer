@@ -1746,6 +1746,18 @@ const hu: LocaleDictionary = {
     "Ez az importálási újrapróbálás már fut, vagy egyeztetésre vár.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Az újrapróbálandó importálási rekord nem található.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ezt az importálást nem preferencia tartja vissza, így nincs mit felülbírálni. Frissítse a sort.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "A fájlban nincs hang a kötelező nyelvek egyikén.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "A fájl minősége nem egyezik a kiadásban megadottal.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "A cím minőségi profilja elutasítja ezt a fájlt.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "A letöltési szabályai elutasítják ezt a fájlt.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Egy letöltési szabályt nem sikerült kiértékelni ennél a fájlnál.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Az automatikus importálási újrapróbálások leálltak: az ismételt kísérletek nem jártak eredménnyel. Az ok elhárítása után próbálja újra az importálást.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8168,6 +8180,10 @@ const hu: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} kijelölve",
   "activity.importEmpty": "Nincsenek importálási elemek.",
   "activity.activityEmpty": "Nincs aktív letöltés.",
+  "activity.clientUnresponsive":
+    "A(z) {{client}} nem válaszol. Az alábbi letöltései elavultak lehetnek.",
+  "activity.clientUnresponsiveSince":
+    "A(z) {{client}} nem válaszol. A letöltései a következő időpont szerinti állapotban láthatók: {{time}}.",
   "activity.queueStale":
     "A sor adatai elavultak; a legutóbbi sikeres frissítés látható.",
   "queue.title": "Cím",
@@ -8217,6 +8233,14 @@ const hu: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Nem sikerült írni a médiatár célhelyére.",
   "queue.offer.sourceRetained": "Importálva. A letöltés megmaradt.",
+  "queue.importAnyway": "Importálás mindenképp",
+  "queue.importAnywayConfirmTitle": "Mindenképp importálja ezt a letöltést?",
+  "queue.importAnywayConfirmDescription":
+    "A beállított preferenciák csak ennél az importálásnál maradnak figyelmen kívül; minden más ellenőrzés érvényben marad. Ha a könyvtárban már megvan ez az elem, a fájlja nem cserélődik le; ahhoz használd a kézi importálást.",
+  "queue.importAnywayRan":
+    "Az importálás lefutott. Az eredmény a sorban látható.",
+  "queue.importAnywayFailed": "Ezt a letöltést nem sikerült importálni.",
+  "queue.clientOutdated": "Elavult: a kliens nem válaszol",
   "queue.retryImportNow": "Importálás újrapróbálása most",
   "queue.retryImportNowSuccess": "Az importálás hamarosan lefut.",
   "queue.retryImportNowFailed": "Nem sikerült újrapróbálni az importálást.",

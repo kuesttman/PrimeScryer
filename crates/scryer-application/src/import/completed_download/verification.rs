@@ -1592,6 +1592,7 @@ mod expected_episode_release_title_tests {
                 import_status: None,
                 import_type: None,
                 import_error_code: None,
+                import_refusal_code: None,
                 import_error_message: None,
                 imported_at: None,
                 delete_status: None,
@@ -1642,6 +1643,7 @@ mod expected_episode_release_title_tests {
         let evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
             release_name: Some("Harbor.Pals.S01E01.720p.WEB-DL.AV1.AAC2.0-NTb".to_string()),
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
 
         assert_eq!(
@@ -1659,6 +1661,7 @@ mod expected_episode_release_title_tests {
         let evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
             release_name: Some("Harbor.Pals.S01E01.720p.WEB-DL.AV1.AAC2.0-NTb".to_string()),
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         assert_eq!(
             expected_episode_release_title(&td, Some(&evidence)).as_deref(),
@@ -1671,6 +1674,7 @@ mod expected_episode_release_title_tests {
         let empty_evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
             release_name: None,
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         assert_eq!(
             expected_episode_release_title(&no_evidence, Some(&empty_evidence)),

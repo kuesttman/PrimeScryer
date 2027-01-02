@@ -197,6 +197,7 @@ mod tests {
                     episode_id: "episode-3".to_string(),
                 },
                 profile_slot: scryer_domain::ProfileSlot::main(),
+                preferences_waived: false,
             },
             target_title_id: Some("title-1".to_string()),
         };
@@ -717,6 +718,7 @@ mod tests {
         let main = ReleaseEvidence::DownloaderObservation {
             release_name: Some("Paper.Lantern.2012.1080p.WEB-DL".to_string()),
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         };
         assert_eq!(
             serde_json::to_value(&main).unwrap(),
@@ -783,6 +785,7 @@ mod tests {
             purpose: DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         }
     }
 
@@ -864,6 +867,47 @@ mod tests {
                 if release_name.as_deref() == Some("Client.Release.Name")
         ));
         assert_eq!(selected.target_title_id.as_deref(), Some("title-b"));
+    }
+
+    /// An operator's confirmation is stored so an interrupted attempt can be
+    /// finished, and it frees no later attempt.
+    #[test]
+    fn a_confirmation_over_a_preference_does_not_outlive_its_attempt() {
+        let confirmed =
+            scryer_evidence("title-a", "Old.Grab.Release").with_preferences_waived(true);
+        assert_eq!(
+            confirmed.import_origin(),
+            crate::import_decide::ImportOrigin::OperatorConfirmed
+        );
+        let stored: ReleaseEvidence =
+            serde_json::from_str(&serde_json::to_string(&confirmed).expect("serialize evidence"))
+                .expect("deserialize evidence");
+        assert!(stored.preferences_waived());
+
+        let completed = completed_download_with_parameters(vec![]);
+        let no_row = CompletedDownloadSubmissionResolution::DownloaderObservation;
+        let selected = select(
+            CompletedImportIdentityPolicy::RequireSubmission,
+            Some(&no_row),
+            None,
+            Some(&stored),
+            Some("title-a"),
+            None,
+            &completed,
+        );
+        assert_eq!(selected.source, CompletedImportEvidenceSource::Persisted);
+        assert!(!selected.release_evidence.preferences_waived());
+        assert_eq!(
+            selected.release_evidence.import_origin(),
+            crate::import_decide::ImportOrigin::Automatic
+        );
+
+        // Evidence stored before the field existed reads as not confirmed.
+        let plain = serde_json::to_string(&scryer_evidence("title-a", "Old.Grab.Release"))
+            .expect("serialize evidence");
+        assert!(!plain.contains("preferences_waived"));
+        let plain: ReleaseEvidence = serde_json::from_str(&plain).expect("deserialize evidence");
+        assert!(!plain.preferences_waived());
     }
 
     #[test]

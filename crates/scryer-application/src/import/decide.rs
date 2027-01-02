@@ -79,6 +79,103 @@ pub(crate) enum ImportOrigin {
     /// than settled, because nobody asked Scryer to judge it and a settled
     /// download leaves every surface.
     DownloaderObservation,
+    /// A download whose import a preference rule refused, which a person then
+    /// imported anyway. The choice covers that one import attempt: it is
+    /// never recorded with the submission, so no later pass inherits it.
+    OperatorConfirmed,
+}
+
+/// A refusal that comes from what the operator prefers rather than from what
+/// is wrong with the file: a download rule, a required language, the quality
+/// profile, or a file that is not the quality its release announced.
+///
+/// Everything else the import refuses stays refused whoever asks: an
+/// unreadable, truncated or changed file, a sample, a wrong title or episode,
+/// an unsafe path, missing permission or space, a recorded bad file, and a
+/// disc that needs review.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PreferenceRefusal {
+    RuleBlocked,
+    RuleError,
+    AudioLanguage,
+    ProfileRefused,
+    NotAsAnnounced,
+}
+
+impl PreferenceRefusal {
+    const ALL: [Self; 5] = [
+        Self::RuleBlocked,
+        Self::RuleError,
+        Self::AudioLanguage,
+        Self::ProfileRefused,
+        Self::NotAsAnnounced,
+    ];
+
+    /// The preference behind an import gate's internal code, or `None` when
+    /// the refusal is not a preference.
+    pub(crate) fn from_gate_code(code: &str) -> Option<Self> {
+        use crate::post_download_gate as gate;
+        match code {
+            gate::POST_DOWNLOAD_RULE_BLOCKED_CODE => Some(Self::RuleBlocked),
+            gate::POST_DOWNLOAD_RULE_ERROR_CODE => Some(Self::RuleError),
+            gate::LANGUAGE_MISMATCH_CODE => Some(Self::AudioLanguage),
+            gate::TRUTH_VETOED_CODE => Some(Self::ProfileRefused),
+            gate::QUALITY_MISMATCH_CODE
+            | gate::TRUTH_BLOCKED_CODE
+            | gate::TRUTH_QUALITY_DOWNGRADE_CODE => Some(Self::NotAsAnnounced),
+            _ => None,
+        }
+    }
+
+    /// The preference a stored import result names, by its public reason code
+    /// or by the gate code the result of a catalog offer keeps.
+    pub(crate) fn from_stored_code(code: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|refusal| refusal.reason_code() == code)
+            .or_else(|| Self::from_gate_code(code))
+    }
+
+    /// The reason code a client reads.
+    pub(crate) fn reason_code(self) -> &'static str {
+        use crate::error_reasons::import as reasons;
+        match self {
+            Self::RuleBlocked => reasons::PREFERENCE_RULE_BLOCKED,
+            Self::RuleError => reasons::PREFERENCE_RULE_ERROR,
+            Self::AudioLanguage => reasons::PREFERENCE_AUDIO_LANGUAGE,
+            Self::ProfileRefused => reasons::PREFERENCE_PROFILE_REFUSED,
+            Self::NotAsAnnounced => reasons::PREFERENCE_NOT_AS_ANNOUNCED,
+        }
+    }
+}
+
+/// Which preference refusals an import sets aside.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PreferenceWaiver {
+    /// Every preference binds.
+    #[default]
+    None,
+    /// What the operator could weigh when choosing the release: rules,
+    /// language and profile. A file that is not what its release announced is
+    /// still held, because that is not the release they chose.
+    ChosenRelease,
+    /// Every preference: the operator saw the refusal and imports anyway.
+    Confirmed,
+}
+
+impl PreferenceWaiver {
+    pub(crate) fn covers(self, refusal: PreferenceRefusal) -> bool {
+        match self {
+            Self::None => false,
+            Self::ChosenRelease => refusal != PreferenceRefusal::NotAsAnnounced,
+            Self::Confirmed => true,
+        }
+    }
+
+    /// [`Self::covers`] for an import gate's internal code.
+    pub(crate) fn covers_gate_code(self, code: &str) -> bool {
+        PreferenceRefusal::from_gate_code(code).is_some_and(|refusal| self.covers(refusal))
+    }
 }
 
 impl ImportOrigin {
@@ -104,7 +201,37 @@ impl ImportOrigin {
 
     /// An operator put this download in the client through Scryer.
     pub(crate) fn is_operator_grab(self) -> bool {
-        matches!(self, Self::OperatorQueued | Self::OperatorChosen)
+        matches!(
+            self,
+            Self::OperatorQueued | Self::OperatorChosen | Self::OperatorConfirmed
+        )
+    }
+
+    /// The preferences this origin sets aside.
+    ///
+    /// A release an operator picked fills an empty place in the library
+    /// without being judged by preferences they already overruled. A catalog
+    /// offer is picked from a listing that shows none of this, so only the
+    /// operator's confirmation frees it. Where the library already holds a
+    /// file, nobody sets anything aside, the confirmation included: replacing
+    /// that file over a refusal stays with the manual import, which names it.
+    /// Automatic grabs and downloads Scryer never submitted set nothing aside.
+    pub(crate) fn preference_waiver(
+        self,
+        scope_is_occupied: bool,
+        catalog_offer: bool,
+    ) -> PreferenceWaiver {
+        match self {
+            Self::OperatorConfirmed if !scope_is_occupied => PreferenceWaiver::Confirmed,
+            Self::OperatorQueued | Self::OperatorChosen if !scope_is_occupied && !catalog_offer => {
+                PreferenceWaiver::ChosenRelease
+            }
+            Self::OperatorQueued
+            | Self::OperatorChosen
+            | Self::OperatorConfirmed
+            | Self::Automatic
+            | Self::DownloaderObservation => PreferenceWaiver::None,
+        }
     }
 
     /// A person chose this release for the title, so it wins against the
@@ -118,7 +245,9 @@ impl ImportOrigin {
     fn rejection_disposition(self) -> RejectionDisposition {
         match self {
             Self::Automatic | Self::DownloaderObservation => RejectionDisposition::Blocklist,
-            Self::OperatorQueued | Self::OperatorChosen => RejectionDisposition::Hold,
+            Self::OperatorQueued | Self::OperatorChosen | Self::OperatorConfirmed => {
+                RejectionDisposition::Hold
+            }
         }
     }
 
@@ -159,7 +288,10 @@ impl ImportOrigin {
     ) -> bool {
         let automatic_grab = match self {
             Self::Automatic => true,
-            Self::OperatorQueued | Self::OperatorChosen | Self::DownloaderObservation => false,
+            Self::OperatorQueued
+            | Self::OperatorChosen
+            | Self::OperatorConfirmed
+            | Self::DownloaderObservation => false,
         };
         automatic_grab
             && !operator_intent
@@ -385,7 +517,11 @@ pub(crate) async fn decide_import(
     let scored = score_landed(input, input.landed_size_bytes);
 
     // The verdict is about the release, so it is resolved before admission.
-    // Automatic failures burn; operator-queued failures are held for review.
+    // Automatic failures burn; operator-queued failures are held for review,
+    // unless the operator's choice sets that preference aside.
+    let preference_waiver = input
+        .origin
+        .preference_waiver(!subject.is_unoccupied(), input.retain_offer_files);
     let mut blocklist_after_import = None;
     if !input.operator_intent
         || matches!(
@@ -401,6 +537,16 @@ pub(crate) async fn decide_import(
             input.retain_offer_files,
         ) {
             crate::post_download_gate::TruthVerdictAction::Import => {}
+            crate::post_download_gate::TruthVerdictAction::Hold(rejection)
+            | crate::post_download_gate::TruthVerdictAction::Reject(rejection)
+                if preference_waiver.covers_gate_code(rejection.recycle_reason) =>
+            {
+                tracing::info!(
+                    title_id = %input.title.id,
+                    code = rejection.recycle_reason,
+                    "importing although a preference refused the file: the operator chose it"
+                );
+            }
             crate::post_download_gate::TruthVerdictAction::Hold(rejection) => {
                 return ImportDecisionOutcome::Reject {
                     rejection,
@@ -942,6 +1088,91 @@ mod tests {
             blocking_rule_codes: Vec::new(),
             declared_extent: None,
         }
+    }
+
+    /// What each origin sets aside. Nothing Scryer grabbed by itself, and no
+    /// download it never submitted, sets anything aside.
+    #[test]
+    fn only_a_persons_choice_sets_preferences_aside() {
+        for occupied in [false, true] {
+            for catalog_offer in [false, true] {
+                for origin in [ImportOrigin::Automatic, ImportOrigin::DownloaderObservation] {
+                    assert_eq!(
+                        origin.preference_waiver(occupied, catalog_offer),
+                        PreferenceWaiver::None,
+                        "{origin:?}"
+                    );
+                }
+                for origin in [ImportOrigin::OperatorQueued, ImportOrigin::OperatorChosen] {
+                    let expected = if occupied || catalog_offer {
+                        PreferenceWaiver::None
+                    } else {
+                        PreferenceWaiver::ChosenRelease
+                    };
+                    assert_eq!(
+                        origin.preference_waiver(occupied, catalog_offer),
+                        expected,
+                        "{origin:?} occupied={occupied} offer={catalog_offer}"
+                    );
+                }
+                assert_eq!(
+                    ImportOrigin::OperatorConfirmed.preference_waiver(occupied, catalog_offer),
+                    if occupied {
+                        PreferenceWaiver::None
+                    } else {
+                        PreferenceWaiver::Confirmed
+                    },
+                    "occupied={occupied} offer={catalog_offer}"
+                );
+            }
+        }
+    }
+
+    /// A waiver reaches preferences only, and a chosen release does not cover
+    /// a file that is not that release.
+    #[test]
+    fn a_waiver_never_covers_a_refusal_of_the_file_itself() {
+        use crate::post_download_gate as gate;
+        for refusal in PreferenceRefusal::ALL {
+            assert!(!PreferenceWaiver::None.covers(refusal), "{refusal:?}");
+            assert!(PreferenceWaiver::Confirmed.covers(refusal), "{refusal:?}");
+            assert_eq!(
+                PreferenceWaiver::ChosenRelease.covers(refusal),
+                refusal != PreferenceRefusal::NotAsAnnounced,
+                "{refusal:?}"
+            );
+        }
+        for hard in [
+            "invalid_file",
+            gate::MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE,
+            crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED,
+            crate::error_reasons::media::PROBE_MALFORMED,
+            crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD,
+        ] {
+            assert!(
+                !PreferenceWaiver::Confirmed.covers_gate_code(hard),
+                "{hard}"
+            );
+        }
+    }
+
+    /// Stored results name a preference by its public code; the results of
+    /// catalog offers keep the gate's own.
+    #[test]
+    fn a_stored_code_names_its_preference_in_either_form() {
+        for refusal in PreferenceRefusal::ALL {
+            assert_eq!(
+                PreferenceRefusal::from_stored_code(refusal.reason_code()),
+                Some(refusal)
+            );
+        }
+        assert_eq!(
+            PreferenceRefusal::from_stored_code(
+                crate::post_download_gate::POST_DOWNLOAD_RULE_BLOCKED_CODE
+            ),
+            Some(PreferenceRefusal::RuleBlocked)
+        );
+        assert_eq!(PreferenceRefusal::from_stored_code("no_video_files"), None);
     }
 
     #[test]

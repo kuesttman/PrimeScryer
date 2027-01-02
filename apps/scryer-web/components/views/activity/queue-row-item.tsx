@@ -5,6 +5,7 @@ import {
   EyeOff,
   Eye,
   CircleOff,
+  FileCheck2,
   Link2,
   ListX,
   PackageOpen,
@@ -55,6 +56,8 @@ export type QueueRowItemProps = {
   isExpanded: boolean;
   isImportSelected: boolean;
   rowActionVisualClass: string;
+  /** The download's client does not answer, so the row is its last report. */
+  isClientUnresponsive: boolean;
   t: TranslateFn;
   onToggleImportSelected: () => void;
   onToggleExpanded: () => void;
@@ -62,6 +65,7 @@ export type QueueRowItemProps = {
   onResume: () => void;
   onManualImport: () => void;
   onRetryImportNow: () => void;
+  onImportAnyway: () => void;
   onAssignTitle: () => void;
   onIgnore: () => void;
   onSetImportDismissed: () => void;
@@ -85,6 +89,7 @@ export const QueueRowItem = memo(function QueueRowItem({
   isExpanded,
   isImportSelected,
   rowActionVisualClass,
+  isClientUnresponsive,
   t,
   onToggleImportSelected,
   onToggleExpanded,
@@ -92,6 +97,7 @@ export const QueueRowItem = memo(function QueueRowItem({
   onResume,
   onManualImport,
   onRetryImportNow,
+  onImportAnyway,
   onAssignTitle,
   onIgnore,
   onSetImportDismissed,
@@ -140,6 +146,11 @@ export const QueueRowItem = memo(function QueueRowItem({
                 >{` • ${queueItem.sourceProvider}`}</span>
               ) : null}
             </p>
+            {isClientUnresponsive ? (
+              <p className="text-xs text-[var(--scry-warning-text)]">
+                {t("queue.clientOutdated")}
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="shrink-0">
@@ -286,6 +297,30 @@ export const QueueRowItem = memo(function QueueRowItem({
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             <span>{t("queue.retryImportNow")}</span>
+          </Button>
+        )}
+        {row.canImportAnyway && (
+          <Button
+            id={selectorId(
+              "activity",
+              activeTab,
+              "import-anyway",
+              rowSelectorKey,
+            )}
+            type="button"
+            size="sm"
+            variant="secondary"
+            className={`flex-1 ${rowActionVisualClass}`}
+            disabled={isRowFullyBusy}
+            onClick={() => {
+              if (isActionLoading || isRowBlocked) {
+                return;
+              }
+              onImportAnyway();
+            }}
+          >
+            <FileCheck2 className="h-4 w-4" aria-hidden="true" />
+            <span>{t("queue.importAnyway")}</span>
           </Button>
         )}
         {row.canAssignTitle && (

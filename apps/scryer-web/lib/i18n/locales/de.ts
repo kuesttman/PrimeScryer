@@ -1212,6 +1212,18 @@ const de: LocaleDictionary = {
     "Diese Importwiederholung läuft bereits oder wartet auf den Abgleich.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Der Importeintrag für die Wiederholung wurde nicht gefunden.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Keine Präferenz hält diesen Import zurück, es gibt also nichts trotzdem zu importieren. Aktualisiere die Warteschlange.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Die Datei hat keinen Ton in einer erforderlichen Sprache.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Die Qualität der Datei entspricht nicht der Angabe des Releases.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Das Qualitätsprofil des Titels lehnt diese Datei ab.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Deine Downloadregeln lehnen diese Datei ab.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Eine Downloadregel konnte für diese Datei nicht ausgewertet werden.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische Importwiederholungen wurden eingestellt: Wiederholte Versuche brachten keinen Fortschritt. Wiederhole den Import, sobald die Ursache behoben ist.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8501,6 +8513,10 @@ const de: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} ausgewählt",
   "activity.importEmpty": "Keine Importelemente.",
   "activity.activityEmpty": "Keine aktiven Downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} antwortet nicht. Die Downloads dieses Clients unten sind möglicherweise veraltet.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} antwortet nicht. Die Downloads dieses Clients werden mit Stand {{time}} angezeigt.",
   "activity.queueStale":
     "Die Warteschlangendaten sind veraltet; die letzte erfolgreiche Aktualisierung wird angezeigt.",
   "queue.title": "Titel",
@@ -8550,6 +8566,15 @@ const de: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "In das Bibliotheksziel konnte nicht geschrieben werden.",
   "queue.offer.sourceRetained": "Importiert. Download beibehalten.",
+  "queue.importAnyway": "Trotzdem importieren",
+  "queue.importAnywayConfirmTitle": "Diesen Download trotzdem importieren?",
+  "queue.importAnywayConfirmDescription":
+    "Deine Präferenzen werden nur für diesen Import außer Acht gelassen; alle anderen Prüfungen gelten weiterhin. Wenn die Bibliothek diesen Eintrag bereits enthält, wird diese Datei nicht ersetzt; verwende dafür den manuellen Import.",
+  "queue.importAnywayRan":
+    "Der Import wurde ausgeführt. Das Ergebnis steht in der Warteschlange.",
+  "queue.importAnywayFailed":
+    "Dieser Download konnte nicht trotzdem importiert werden.",
+  "queue.clientOutdated": "Veraltet: Client antwortet nicht",
   "queue.retryImportNow": "Import jetzt erneut versuchen",
   "queue.retryImportNowSuccess": "Der Import startet in Kürze.",
   "queue.retryImportNowFailed": "Import konnte nicht erneut versucht werden.",

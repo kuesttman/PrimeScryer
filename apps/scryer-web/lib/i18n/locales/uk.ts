@@ -1734,6 +1734,18 @@ const uk: LocaleDictionary = {
     "Цей повтор імпорту вже виконується або очікує узгодження.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис імпорту для повтору не знайдено.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Жодне вподобання не затримує цей імпорт, тож обходити нічого. Оновіть чергу.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "У файлі немає звуку обов’язковою мовою.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Якість файлу не відповідає заявленій у релізі.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Профіль якості тайтлу відхиляє цей файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Ваші правила завантаження відхиляють цей файл.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Не вдалося оцінити правило завантаження для цього файлу.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Автоматичні повтори імпорту зупинено: повторні спроби не дали результату. Повторіть імпорт, коли причину буде усунено.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8146,6 +8158,10 @@ const uk: LocaleDictionary = {
   "activity.selectedImportCount": "Вибрано: {{count}}",
   "activity.importEmpty": "Немає елементів імпорту.",
   "activity.activityEmpty": "Немає активних завантажень.",
+  "activity.clientUnresponsive":
+    "{{client}} не відповідає. Відомості про його завантаження нижче могли застаріти.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} не відповідає. Його завантаження показано станом на {{time}}.",
   "activity.queueStale":
     "Дані черги застаріли; показано останнє успішне оновлення.",
   "queue.title": "Тайтл",
@@ -8194,6 +8210,13 @@ const uk: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Не вдалося записати файл до місця призначення в бібліотеці.",
   "queue.offer.sourceRetained": "Імпортовано. Завантажений файл збережено.",
+  "queue.importAnyway": "Імпортувати все одно",
+  "queue.importAnywayConfirmTitle": "Імпортувати це завантаження все одно?",
+  "queue.importAnywayConfirmDescription":
+    "Ваші вподобання не враховуються лише для цього імпорту; усі інші перевірки й далі діють. Якщо в бібліотеці вже є цей елемент, його файл не замінюється; для цього скористайтеся ручним імпортом.",
+  "queue.importAnywayRan": "Імпорт виконано. Результат показано в черзі.",
+  "queue.importAnywayFailed": "Не вдалося імпортувати це завантаження.",
+  "queue.clientOutdated": "Застаріло: клієнт не відповідає",
   "queue.retryImportNow": "Повторити імпорт зараз",
   "queue.retryImportNowSuccess": "Імпорт незабаром виконається.",
   "queue.retryImportNowFailed": "Не вдалося повторити імпорт.",

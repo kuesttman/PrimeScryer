@@ -335,6 +335,15 @@ pub struct ImportRecordResultOverlay {
 }
 
 impl ImportRecordResultOverlay {
+    /// The reason code of the preference that refused the import, when that
+    /// is what stopped it.
+    pub(crate) fn preference_refusal_code(&self) -> Option<String> {
+        let refusal = crate::import_decide::PreferenceRefusal::from_stored_code(
+            self.reason_code.as_deref()?,
+        )?;
+        Some(refusal.reason_code().to_string())
+    }
+
     /// The import skipped its file because the library already holds it. The
     /// download is imported, so the note explaining the skip is not a problem
     /// for a queue row to report.
@@ -435,7 +444,15 @@ pub fn import_record_result_overlay(record: &ImportRecord) -> ImportRecordResult
     let Ok(result) = serde_json::from_str::<scryer_domain::ImportResult>(result_json) else {
         return ImportRecordResultOverlay::default();
     };
-    let reason_code = known_import_reason_code(result.reason_code.as_deref());
+    // A preference refusal is named by its public code, also for a catalog
+    // offer, whose result keeps the import gate's own code.
+    let reason_code = result
+        .reason_code
+        .as_deref()
+        .filter(|_| result.decision != scryer_domain::ImportDecision::Imported)
+        .and_then(crate::import_decide::PreferenceRefusal::from_stored_code)
+        .map(|refusal| refusal.reason_code().to_string())
+        .or_else(|| known_import_reason_code(result.reason_code.as_deref()));
     let already_imported_note = reason_code.as_deref()
         == Some(crate::error_reasons::import::INCUMBENT_PLACED_BY_THIS_DOWNLOAD)
         && serde_json::from_str::<serde_json::Value>(&record.payload_json)
@@ -463,6 +480,7 @@ fn apply_import_record_to_queue_item(item: &mut DownloadQueueItem, record: &Impo
     let error_code = error_message.as_ref().and(overlay.error_code);
     item.import_error_code = error_code;
     item.import_error_message = error_message.clone();
+    item.import_refusal_code = overlay.preference_refusal_code();
     // A stored result can supply detail but must not overwrite the tracked
     // refusal that keeps this unimported torrent visible after a restart.
     if retained_import_refusal(item) {
@@ -1294,6 +1312,7 @@ fn password_retry_recovery_queue_item(submission: DownloadSubmission) -> Downloa
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -1530,7 +1549,7 @@ impl AppUseCase {
 
         let limit = limit.clamp(1, 200);
         let (snapshot, model) = self.current_download_queue_read_model().await?;
-        let stale = snapshot.stale_at(Utc::now());
+        let stale = snapshot.stale_at(Utc::now()) || !snapshot.unresponsive_clients.is_empty();
         // Not a cache hit/miss — `ready` only says whether a snapshot has ever
         // been committed. The real read-model cache metric is
         // `scryer_download_queue_read_model_total`.
@@ -1595,6 +1614,18 @@ impl AppUseCase {
             }
             total_count = total_count.saturating_add(1);
         }
+        // A client is named to a viewer who sees an item of it. One with no
+        // item to show is named only to an administrator, and not on the page
+        // of a single title, which it may have nothing to do with.
+        let unresponsive_clients = snapshot
+            .unresponsive_clients
+            .iter()
+            .filter(|client| {
+                available_clients_by_id.contains_key(&client.client_id)
+                    || (can_view_operational_history && title_id.is_none())
+            })
+            .cloned()
+            .collect();
         let mut available_clients = available_clients_by_id.into_values().collect::<Vec<_>>();
         available_clients.sort_by(|left, right| {
             compare_case_insensitive(&left.client_name, &right.client_name)
@@ -1616,6 +1647,7 @@ impl AppUseCase {
             updated_at: snapshot.updated_at,
             ready: snapshot.ready,
             stale,
+            unresponsive_clients,
         })
     }
 
@@ -1869,6 +1901,31 @@ impl AppUseCase {
             crate::error_reasons::integration::TRACKED_DOWNLOAD_NOT_WAITING_FOR_IMPORT_RETRY,
             "this download's import is not waiting to be retried".to_string(),
         ))
+    }
+
+    /// Refuse an import over a preference refusal unless the queue offers it
+    /// for this download. Returns the download's canonical id.
+    pub(crate) async fn require_refused_import_source(
+        &self,
+        identity: &ClientJobLocator,
+    ) -> AppResult<scryer_domain::download_identity::DownloadId> {
+        let (_, model) = self.current_download_queue_read_model().await?;
+        model
+            .items
+            .iter()
+            .find(|item| {
+                download_queue_item_source_identity(item) == *identity
+                    && download_queue_item_allows_import_anyway(item)
+            })
+            .and_then(|item| item.download_id.as_deref())
+            .and_then(scryer_domain::download_identity::DownloadId::from_wire)
+            .ok_or_else(|| {
+                AppError::validation_refused(
+                    crate::error_reasons::import::ANYWAY_NOT_OFFERED,
+                    "no preference refused this download's import, or it is already being imported"
+                        .to_string(),
+                )
+            })
     }
 
     /// Resolve a local password retry only when the latest attempt still belongs
@@ -2357,6 +2414,7 @@ fn merge_download_queue_item(existing: &mut DownloadQueueItem, incoming: Downloa
     }
     if incoming.import_error_message.is_some() {
         existing.import_error_message = incoming.import_error_message.clone();
+        existing.import_refusal_code = incoming.import_refusal_code.clone();
     }
     if incoming.imported_at.is_some() {
         existing.imported_at = incoming.imported_at.clone();
@@ -2428,6 +2486,7 @@ mod queue_query_unit_tests {
             import_status: None,
             import_type: None,
             import_error_code: None,
+            import_refusal_code: None,
             import_error_message: None,
             imported_at: None,
             delete_status: None,

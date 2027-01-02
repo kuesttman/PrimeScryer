@@ -5239,6 +5239,10 @@ const cs: LocaleDictionary = {
   "activity.selectedImportCount": "Vybráno: {{count}}",
   "activity.importEmpty": "Žádné položky importu.",
   "activity.activityEmpty": "Žádná aktivní stahování.",
+  "activity.clientUnresponsive":
+    "Klient {{client}} neodpovídá. Jeho stahování níže mohou být zastaralá.",
+  "activity.clientUnresponsiveSince":
+    "Klient {{client}} neodpovídá. Jeho stahování jsou zobrazena podle stavu z {{time}}.",
   "activity.queueStale":
     "Data fronty jsou zastaralá; zobrazuje se poslední úspěšné obnovení.",
   "queue.title": "Titul",
@@ -5287,6 +5291,13 @@ const cs: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Do cíle v knihovně se nepodařilo zapsat.",
   "queue.offer.sourceRetained": "Importováno. Stažený soubor zachován.",
+  "queue.importAnyway": "Přesto importovat",
+  "queue.importAnywayConfirmTitle": "Přesto importovat toto stahování?",
+  "queue.importAnywayConfirmDescription":
+    "Vaše preference se neuplatní jen u tohoto importu; všechny ostatní kontroly platí dál. Pokud už knihovna tuto položku obsahuje, její soubor zůstane na místě; k jeho nahrazení použijte ruční import.",
+  "queue.importAnywayRan": "Import proběhl. Výsledek je vidět ve frontě.",
+  "queue.importAnywayFailed": "Toto stahování se přesto nepodařilo importovat.",
+  "queue.clientOutdated": "Zastaralé: klient neodpovídá",
   "queue.retryImportNow": "Opakovat import nyní",
   "queue.retryImportNowSuccess": "Import se brzy spustí.",
   "queue.retryImportNowFailed": "Opakování importu se nezdařilo.",
@@ -12746,6 +12757,18 @@ const cs: LocaleDictionary = {
     "Toto opakování importu už běží nebo čeká na sladění.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Záznam opakovaného importu nebyl nalezen.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Tento import nezadržuje žádná preference, takže není co přesto importovat. Obnovte frontu.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Soubor nemá zvuk v požadovaném jazyce.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Kvalita souboru neodpovídá tomu, co vydání uvádělo.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Profil kvality titulu tento soubor odmítá.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Vaše pravidla stahování tento soubor odmítají.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Pravidlo stahování se pro tento soubor nepodařilo vyhodnotit.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatické opakování importu bylo zastaveno: opakované pokusy nepřinesly žádný pokrok. Po odstranění příčiny import zopakujte.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

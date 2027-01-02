@@ -433,7 +433,15 @@ async fn carry_out_import_rejection(
         completed_at: Utc::now(),
         upgrade: false,
         upgrade_previous_path: None,
-        reason_code: retain.then(|| rejection.recycle_reason.to_string()),
+        // A preference refusal names itself, so the queue can explain it and
+        // offer to import the file anyway.
+        reason_code: retain
+            .then_some(rejection.recycle_reason)
+            .or_else(|| {
+                crate::import_decide::PreferenceRefusal::from_gate_code(rejection.recycle_reason)
+                    .map(crate::import_decide::PreferenceRefusal::reason_code)
+            })
+            .map(str::to_string),
         needs_reconciliation: false,
         disc_copy_end: None,
         source_cleanup_failed: false,
@@ -1886,6 +1894,10 @@ async fn hold_replacement_for_manual_resolution(
         // hold with its facts rather than only the sentence.
         reason_code: crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed))
             .then_some(code)
+            .or_else(|| {
+                crate::import_decide::PreferenceRefusal::from_gate_code(code)
+                    .map(crate::import_decide::PreferenceRefusal::reason_code)
+            })
             .or(detail)
             .or((code == crate::error_reasons::media::PROBE_CONTAINER_TRUNCATED).then_some(code))
             .map(str::to_owned),
@@ -2708,7 +2720,8 @@ async fn import_movie_download(
             .filter(|runtime_minutes| *runtime_minutes > 0)
             .map(|runtime_minutes| runtime_minutes.saturating_mul(60)),
         manual_replacement,
-    );
+    )
+    .with_preference_waiver(origin.preference_waiver(!existing_files.is_empty(), retain));
     let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&title.id);
     let prepared = match crate::post_download_gate::prepare_import_candidate_with_disc_selection(
         app,
@@ -2819,7 +2832,10 @@ async fn import_movie_download(
                 completed_at: Utc::now(),
                 upgrade: false,
                 upgrade_previous_path: None,
-                reason_code: None,
+                reason_code: crate::import_decide::PreferenceRefusal::from_gate_code(
+                    rejection.recycle_reason,
+                )
+                .map(|refusal| refusal.reason_code().to_string()),
                 needs_reconciliation: false,
                 disc_copy_end: None,
                 source_cleanup_failed: false,
@@ -3886,7 +3902,11 @@ async fn import_series_movie_download(
             .filter(|runtime_minutes| *runtime_minutes > 0)
             .map(|runtime_minutes| runtime_minutes.saturating_mul(60)),
         manual_replacement,
-    );
+    )
+    .with_preference_waiver(origin.preference_waiver(
+        !series_movie_link_files.is_empty(),
+        crate::catalog_sources::offer_downloads::retain_offer_files(Some(completed)),
+    ));
     let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&title.id);
     let prepared = match crate::post_download_gate::prepare_import_candidate(
         app,
@@ -3997,7 +4017,10 @@ async fn import_series_movie_download(
                 completed_at: Utc::now(),
                 upgrade: false,
                 upgrade_previous_path: None,
-                reason_code: None,
+                reason_code: crate::import_decide::PreferenceRefusal::from_gate_code(
+                    rejection.recycle_reason,
+                )
+                .map(|refusal| refusal.reason_code().to_string()),
                 needs_reconciliation: false,
                 disc_copy_end: None,
                 source_cleanup_failed: false,

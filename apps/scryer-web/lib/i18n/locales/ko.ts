@@ -1188,6 +1188,18 @@ const ko: LocaleDictionary = {
     "이 가져오기 재시도가 이미 실행 중이거나 조정을 기다리고 있습니다.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "재시도할 가져오기 기록을 찾을 수 없습니다.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "이 가져오기를 막는 기본 설정 조건이 없으므로 예외로 가져올 항목이 없습니다. 대기열을 새로 고치세요.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "파일에 필수 언어의 오디오가 없습니다.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "파일의 품질이 릴리스에 표시된 것과 다릅니다.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "타이틀의 품질 프로필이 이 파일을 거부합니다.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "다운로드 규칙이 이 파일을 거부합니다.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "이 파일에 대해 다운로드 규칙을 평가할 수 없습니다.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "반복된 시도에 진척이 없어 자동 가져오기 재시도를 중단했습니다. 원인을 해결한 뒤 가져오기를 다시 시도하세요.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8255,6 +8267,10 @@ const ko: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}}개 선택됨",
   "activity.importEmpty": "가져오기 항목이 없습니다.",
   "activity.activityEmpty": "진행 중인 다운로드가 없습니다.",
+  "activity.clientUnresponsive":
+    "{{client}}이(가) 응답하지 않습니다. 아래 다운로드 정보가 오래되었을 수 있습니다.",
+  "activity.clientUnresponsiveSince":
+    "{{client}}이(가) 응답하지 않습니다. 다운로드는 {{time}} 기준으로 표시됩니다.",
   "activity.queueStale":
     "대기열 데이터가 오래되었습니다. 마지막으로 성공한 새로 고침 결과를 표시합니다.",
   "queue.title": "제목",
@@ -8300,6 +8316,14 @@ const ko: LocaleDictionary = {
     "이 대상에는 이미 라이브러리 파일이 있습니다. 두 파일을 모두 보존했습니다.",
   "queue.offer.destinationUnwritable": "라이브러리 대상에 쓸 수 없습니다.",
   "queue.offer.sourceRetained": "가져오기 완료. 다운로드 보존.",
+  "queue.importAnyway": "그래도 가져오기",
+  "queue.importAnywayConfirmTitle": "이 다운로드를 그래도 가져올까요?",
+  "queue.importAnywayConfirmDescription":
+    "이번 가져오기에만 기본 설정 조건을 적용하지 않으며, 다른 모든 검사는 그대로 적용됩니다. 라이브러리에 이 항목이 이미 있으면 기존 파일을 대체하지 않습니다. 대체하려면 수동 가져오기를 사용하세요.",
+  "queue.importAnywayRan":
+    "가져오기를 실행했습니다. 결과는 대기열에 표시됩니다.",
+  "queue.importAnywayFailed": "이 다운로드를 가져오지 못했습니다.",
+  "queue.clientOutdated": "오래된 정보: 클라이언트 응답 없음",
   "queue.retryImportNow": "지금 가져오기 재시도",
   "queue.retryImportNowSuccess": "곧 가져오기가 실행됩니다.",
   "queue.retryImportNowFailed": "가져오기를 재시도하지 못했습니다.",

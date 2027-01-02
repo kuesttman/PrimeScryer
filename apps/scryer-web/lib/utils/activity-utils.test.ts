@@ -17,6 +17,7 @@ type QueueRowResult = {
   canDirectManualImport: boolean;
   canResumeImportTracking: boolean;
   canRetryImportNow: boolean;
+  canImportAnyway: boolean;
   canPause: boolean;
   canResume: boolean;
 };
@@ -434,4 +435,40 @@ test("retry now is offered only when the server offers it", () => {
     translate,
   );
   assert.equal(waiting.canRetryImportNow, true);
+});
+
+test("import anyway is offered only when the server offers it, with its reason", () => {
+  const actions = {
+    manualImportInteractive: false,
+    manualImportDirect: true,
+    assignTitle: true,
+    ignore: true,
+    markFailed: true,
+  };
+  const hard = deriveQueueRowPresentation(
+    blockedItem({
+      attentionReasonCode: "MEDIA_PROBE_MALFORMED",
+      importActions: { ...actions, importAnyway: false },
+    }),
+    translate,
+  );
+  assert.equal(hard.canImportAnyway, false);
+
+  // A refused automatic grab waits as pending and still says why.
+  const retained = deriveQueueRowPresentation(
+    blockedItem({
+      displayState: "IMPORT_PENDING",
+      trackedState: "FAILED",
+      attentionReasonCode: "import_gate_rejected",
+      importRefusalCode: "IMPORT_PREFERENCE_RULE_BLOCKED",
+      importActions: { ...actions, importAnyway: true },
+    }),
+    (key) => key,
+  );
+  assert.equal(retained.canImportAnyway, true);
+  assert.equal(retained.hasExpandableDetails, true);
+  assert.equal(
+    retained.failureReason,
+    "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED",
+  );
 });

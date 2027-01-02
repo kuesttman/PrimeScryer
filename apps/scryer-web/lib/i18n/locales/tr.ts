@@ -1701,6 +1701,18 @@ const tr: LocaleDictionary = {
     "Bu içe aktarma yeniden denemesi zaten çalışıyor veya uzlaştırma bekliyor.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Yeniden deneme içe aktarma kaydı bulunamadı.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Bu içe aktarmayı bekleten bir tercih yok, bu yüzden yine de içe aktarılacak bir şey yok. Kuyruğu yenileyin.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Dosyada gerekli dillerden birinde ses yok.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Dosyanın kalitesi, sürümünün bildirdiği kalite değil.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Yapımın kalite profili bu dosyayı reddediyor.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "İndirme kurallarınız bu dosyayı reddediyor.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Bir indirme kuralı bu dosya için değerlendirilemedi.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Otomatik içe aktarma yeniden denemeleri durdu: tekrarlanan denemeler ilerleme sağlamadı. Neden giderildiğinde içe aktarmayı yeniden deneyin.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -7998,6 +8010,10 @@ const tr: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} seçili",
   "activity.importEmpty": "İçe aktarma öğesi yok.",
   "activity.activityEmpty": "Etkin indirme yok.",
+  "activity.clientUnresponsive":
+    "{{client}} yanıt vermiyor. Aşağıdaki indirmeleri güncel olmayabilir.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} yanıt vermiyor. İndirmeleri {{time}} itibarıyla gösteriliyor.",
   "activity.queueStale":
     "Kuyruk verisi eski; son başarılı yenileme gösteriliyor.",
   "queue.title": "Yapım",
@@ -8044,6 +8060,13 @@ const tr: LocaleDictionary = {
     "Bu hedef için arşivde zaten bir dosya var. İki dosya da korundu.",
   "queue.offer.destinationUnwritable": "Arşivdeki hedefe yazılamadı.",
   "queue.offer.sourceRetained": "İçe aktarıldı. İndirilen dosya korundu.",
+  "queue.importAnyway": "Yine de içe aktar",
+  "queue.importAnywayConfirmTitle": "Bu indirme yine de içe aktarılsın mı?",
+  "queue.importAnywayConfirmDescription":
+    "Tercihleriniz yalnızca bu içe aktarma için göz ardı edilir; diğer tüm denetimler geçerliliğini korur. Kütüphanede bu öğe zaten varsa dosyası değiştirilmez; bunun için elle içe aktarmayı kullanın.",
+  "queue.importAnywayRan": "İçe aktarma çalıştı. Sonuç kuyrukta gösteriliyor.",
+  "queue.importAnywayFailed": "Bu indirme içe aktarılamadı.",
+  "queue.clientOutdated": "Eski: istemci yanıt vermiyor",
   "queue.retryImportNow": "İçe aktarmayı şimdi yeniden dene",
   "queue.retryImportNowSuccess": "İçe aktarma kısa süre içinde çalışacak.",
   "queue.retryImportNowFailed": "İçe aktarma yeniden denenemedi.",

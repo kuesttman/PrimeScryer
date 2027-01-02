@@ -4913,6 +4913,10 @@ const zh_HK: LocaleDictionary = {
   "activity.selectedImportCount": "已選取 {{count}} 個",
   "activity.importEmpty": "沒有導入項目。",
   "activity.activityEmpty": "沒有進行中的下載。",
+  "activity.clientUnresponsive":
+    "{{client}} 沒有回應。下方該用戶端的下載資料可能已過期。",
+  "activity.clientUnresponsiveSince":
+    "{{client}} 沒有回應。該用戶端的下載顯示的是 {{time}} 的狀態。",
   "activity.queueStale": "隊列資料已過期；顯示上次成功重新整理的結果。",
   "queue.title": "標題",
   "queue.client": "客戶端",
@@ -4955,6 +4959,13 @@ const zh_HK: LocaleDictionary = {
     "媒體庫已有此目標的檔案，兩個檔案均已保留。",
   "queue.offer.destinationUnwritable": "無法寫入媒體庫的目的地。",
   "queue.offer.sourceRetained": "已導入，下載檔案已保留。",
+  "queue.importAnyway": "仍然導入",
+  "queue.importAnywayConfirmTitle": "仍然導入此下載？",
+  "queue.importAnywayConfirmDescription":
+    "僅在今次導入中忽略您的偏好設定；其他所有檢查仍然有效。如果媒體庫中已有此項目，其檔案不會被取代；如需取代，請使用手動導入。",
+  "queue.importAnywayRan": "導入已執行。隊列中會顯示結果。",
+  "queue.importAnywayFailed": "無法導入此下載。",
+  "queue.clientOutdated": "已過期：用戶端沒有回應",
   "queue.retryImportNow": "立即重試導入",
   "queue.retryImportNowSuccess": "導入即將開始。",
   "queue.retryImportNowFailed": "無法重試導入。",
@@ -11342,6 +11353,15 @@ const zh_HK: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此導入重試已在執行中或正在等待核對。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重試導入紀錄。",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "沒有偏好設定阻止此導入，因此沒有可破例導入的內容。請重新整理隊列。",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE": "檔案中沒有必需語言的音訊。",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "檔案的質素與其發佈資源所標示的不符。",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "此作品的質素設定檔拒絕該檔案。",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED": "您的下載規則拒絕該檔案。",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR": "無法對該檔案評估某條下載規則。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自動導入重試：多次嘗試都沒有進展。修正原因後請重試導入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

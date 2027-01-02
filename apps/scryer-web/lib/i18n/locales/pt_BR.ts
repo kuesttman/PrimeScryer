@@ -1210,6 +1210,18 @@ const pt_BR: LocaleDictionary = {
     "Esta nova tentativa de importação já está em andamento ou aguardando reconciliação.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "O registro de importação a repetir não foi encontrado.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Nenhuma preferência está segurando esta importação, então não há o que importar mesmo assim. Atualize a fila.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "O arquivo não tem áudio em um idioma exigido.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "A qualidade do arquivo não é a que o lançamento anunciava.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "O perfil de qualidade do título recusa este arquivo.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Suas regras de download recusam este arquivo.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Não foi possível avaliar uma regra de download para este arquivo.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "As novas tentativas automáticas de importação pararam: as tentativas repetidas não avançaram. Tente a importação novamente depois de corrigir a causa.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8495,6 +8507,10 @@ const pt_BR: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} selecionados",
   "activity.importEmpty": "Nenhum item de importação.",
   "activity.activityEmpty": "Nenhum download ativo.",
+  "activity.clientUnresponsive":
+    "{{client}} não está respondendo. Os downloads dele abaixo podem estar desatualizados.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} não está respondendo. Os downloads dele aparecem como estavam em {{time}}.",
   "activity.queueStale":
     "Os dados da fila estão desatualizados; mostrando a última atualização bem-sucedida.",
   "queue.title": "Título",
@@ -8543,6 +8559,15 @@ const pt_BR: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Não foi possível gravar no destino da biblioteca.",
   "queue.offer.sourceRetained": "Importado. Download preservado.",
+  "queue.importAnyway": "Importar mesmo assim",
+  "queue.importAnywayConfirmTitle": "Importar este download mesmo assim?",
+  "queue.importAnywayConfirmDescription":
+    "Suas preferências são ignoradas somente nesta importação; todas as outras verificações continuam valendo. Se a biblioteca já tiver este item, o arquivo dela não é substituído; para isso, use a importação manual.",
+  "queue.importAnywayRan":
+    "A importação foi executada. A fila mostra o resultado.",
+  "queue.importAnywayFailed":
+    "Não foi possível importar este download mesmo assim.",
+  "queue.clientOutdated": "Desatualizado: o cliente não responde",
   "queue.retryImportNow": "Tentar importação novamente agora",
   "queue.retryImportNowSuccess": "A importação será executada em instantes.",
   "queue.retryImportNowFailed": "Falha ao tentar a importação novamente.",

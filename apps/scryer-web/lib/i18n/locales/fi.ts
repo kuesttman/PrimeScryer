@@ -1722,6 +1722,18 @@ const fi: LocaleDictionary = {
     "Tämän tuonnin uudelleenyritys on jo käynnissä tai odottaa täsmäytystä.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Uudelleen yritettävää tuontimerkintää ei löytynyt.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Mikään asetus ei estä tätä tuontia, joten ohitettavaa ei ole. Päivitä jono.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Tiedostossa ei ole ääntä vaaditulla kielellä.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Tiedoston laatu ei ole se, jonka julkaisu ilmoitti.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Nimikkeen laatuprofiili hylkää tämän tiedoston.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Lataussääntösi hylkäävät tämän tiedoston.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Lataussääntöä ei voitu arvioida tälle tiedostolle.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automaattiset tuonnin uudelleenyritykset lopetettiin: toistuvat yritykset eivät edistyneet. Yritä tuontia uudelleen, kun syy on korjattu.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -8111,6 +8123,10 @@ const fi: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} valittu",
   "activity.importEmpty": "Ei tuontikohteita.",
   "activity.activityEmpty": "Ei aktiivisia latauksia.",
+  "activity.clientUnresponsive":
+    "{{client}} ei vastaa. Sen lataukset alla voivat olla vanhentuneita.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} ei vastaa. Sen lataukset näytetään sellaisina kuin ne olivat {{time}}.",
   "activity.queueStale":
     "Jonon tiedot ovat vanhentuneita; näytetään viimeisin onnistunut päivitys.",
   "queue.title": "Nimike",
@@ -8159,6 +8175,13 @@ const fi: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Kirjaston kohteeseen ei voitu kirjoittaa.",
   "queue.offer.sourceRetained": "Tuotu. Ladattu tiedosto säilytettiin.",
+  "queue.importAnyway": "Tuo silti",
+  "queue.importAnywayConfirmTitle": "Tuodaanko tämä lataus silti?",
+  "queue.importAnywayConfirmDescription":
+    "Asetuksesi ohitetaan vain tässä tuonnissa; kaikki muut tarkistukset ovat yhä voimassa. Jos kirjastossa on jo tämä kohde, sen tiedostoa ei korvata; käytä siihen manuaalista tuontia.",
+  "queue.importAnywayRan": "Tuonti suoritettiin. Tulos näkyy jonossa.",
+  "queue.importAnywayFailed": "Tätä latausta ei voitu tuoda.",
+  "queue.clientOutdated": "Vanhentunut: asiakasohjelma ei vastaa",
   "queue.retryImportNow": "Yritä tuontia uudelleen nyt",
   "queue.retryImportNowSuccess": "Tuonti suoritetaan pian.",
   "queue.retryImportNowFailed": "Tuonnin uudelleenyritys epäonnistui.",

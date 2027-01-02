@@ -1204,6 +1204,18 @@ const nl: LocaleDictionary = {
     "Deze nieuwe importpoging loopt al of wacht op afstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Het importrecord voor de nieuwe poging is niet gevonden.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Geen enkele voorkeur houdt deze import tegen, dus er is niets om toch te importeren. Ververs de wachtrij.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Het bestand heeft geen audio in een vereiste taal.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "De kwaliteit van het bestand is niet wat de release aankondigde.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Het kwaliteitsprofiel van de titel weigert dit bestand.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Je downloadregels weigeren dit bestand.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Een downloadregel kon niet worden beoordeeld voor dit bestand.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische nieuwe importpogingen zijn gestopt: herhaalde pogingen boekten geen vooruitgang. Probeer de import opnieuw zodra de oorzaak is verholpen.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -8371,6 +8383,10 @@ const nl: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} geselecteerd",
   "activity.importEmpty": "Geen importitems.",
   "activity.activityEmpty": "Geen actieve downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} reageert niet. De downloads van deze client hieronder kunnen verouderd zijn.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} reageert niet. De downloads van deze client worden getoond zoals ze waren op {{time}}.",
   "activity.queueStale":
     "Wachtrijgegevens zijn verouderd; laatste succesvolle verversing getoond.",
   "queue.title": "Titel",
@@ -8420,6 +8436,15 @@ const nl: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Er kon niet naar de doelmap in de bibliotheek worden geschreven.",
   "queue.offer.sourceRetained": "Geïmporteerd. Download behouden.",
+  "queue.importAnyway": "Toch importeren",
+  "queue.importAnywayConfirmTitle": "Deze download toch importeren?",
+  "queue.importAnywayConfirmDescription":
+    "Je voorkeuren worden alleen voor deze import genegeerd; alle andere controles blijven gelden. Als de bibliotheek dit item al bevat, wordt dat bestand niet vervangen; gebruik daarvoor handmatige import.",
+  "queue.importAnywayRan":
+    "De import is uitgevoerd. De wachtrij toont het resultaat.",
+  "queue.importAnywayFailed":
+    "Deze download kon niet alsnog worden geïmporteerd.",
+  "queue.clientOutdated": "Verouderd: client reageert niet",
   "queue.retryImportNow": "Import nu opnieuw proberen",
   "queue.retryImportNowSuccess": "De import start binnenkort.",
   "queue.retryImportNowFailed": "Import opnieuw proberen mislukt.",
