@@ -183,6 +183,13 @@ async fn sync_series_movie_links(
                 .movie_tvdb_id
                 .and_then(|tvdb_id| movie_metadata.get(&tvdb_id))
             {
+                // The movie's own record may name it where the series' list
+                // of movies only has the original script.
+                movie_entity.title = scryer_domain::title_naming::shown_name(
+                    &movie_entity.title,
+                    [Some(metadata.name.as_str())],
+                )
+                .to_owned();
                 movie_entity.ratings = Some(metadata.ratings.clone());
                 movie_entity.credits = Some(metadata.credits.clone());
             }
@@ -710,15 +717,18 @@ impl AppUseCase {
                 anime_media_type,
             );
 
+            let provider_title = (!ep.name.trim().is_empty()).then(|| ep.name.clone());
+
             // An existing episode follows upstream on every refresh: text, ids,
             // air date and numbering are rewritten, clearing included, when
-            // they differ. Nothing is renamed or moved on disk.
+            // they differ. Only a readable title outlives a blank one. Nothing
+            // is renamed or moved on disk.
             if let Some(existing) = existing_episode_lookup
                 .get(&(season_number_key.clone(), episode_number_key.clone()))
                 .cloned()
             {
                 refreshed_episode_ids.insert(existing.id.clone());
-                let new_title = (!ep.name.trim().is_empty()).then(|| ep.name.clone());
+                let new_title = provider_title.or_else(|| readable_stored_title(&existing, ep));
                 let new_overview = (!ep.overview.trim().is_empty()).then(|| ep.overview.clone());
                 let new_tvdb_id = (ep.tvdb_id > 0).then(|| ep.tvdb_id.to_string());
                 // A TMDB-primary series' episodes carry TMDB ids instead.
@@ -830,8 +840,8 @@ impl AppUseCase {
                 episode_type,
                 episode_number: Some(episode_number_key.clone()),
                 season_number: Some(season_number_key.clone()),
-                episode_label: Some(ep.name.clone()),
-                title: Some(ep.name.clone()),
+                episode_label: provider_title.clone(),
+                title: provider_title,
                 air_date,
                 duration_seconds: if ep.runtime_minutes > 0 {
                     Some(i64::from(ep.runtime_minutes) * 60)
@@ -2955,6 +2965,16 @@ mod calendar_episode_visibility_tests {
         assert!(calendar_episode_is_visible(Some("1"), false));
         assert!(calendar_episode_is_visible(None, false));
     }
+}
+
+/// The stored title to keep when the provider names an episode with a blank,
+/// which means it knows no name in Latin letters. `None` when the stored one
+/// is unreadable too, or when the row now takes another episode.
+fn readable_stored_title(existing: &Episode, named: &EpisodeMetadata) -> Option<String> {
+    stored_episode_text(existing.title.as_deref())
+        .filter(|title| has_only_latin_letters(title))
+        .filter(|_| !episode_identity::is_another_episode(existing, named))
+        .map(str::to_owned)
 }
 
 /// A stored empty string and an absent value mean the same thing to an episode

@@ -5302,10 +5302,11 @@ fn parse_facet(raw: &str) -> MediaFacet {
     MediaFacet::parse(raw).unwrap_or_default()
 }
 
-fn apply_title_metadata_update(title: &mut Title, metadata: TitleMetadataUpdate) -> AppResult<()> {
-    if let Some((language, name)) = metadata.automatic_naming_candidate {
-        title.pin_automatic_naming(&language, &name);
-    }
+fn apply_title_metadata_update(
+    title: &mut Title,
+    mut metadata: TitleMetadataUpdate,
+) -> AppResult<()> {
+    metadata.settle_shown_name(title);
     if let Some(name) = metadata.name.filter(|value| !value.is_empty()) {
         title.name = name;
     }
@@ -9127,6 +9128,8 @@ mod naming_names;
 mod catalog_order_tests;
 #[cfg(test)]
 mod catalog_sort_scope_tests;
+#[cfg(test)]
+mod latin_name_tests;
 #[cfg(test)]
 mod release_day_tests;
 #[cfg(test)]

@@ -25,6 +25,31 @@ pub fn has_only_latin_letters(name: &str) -> bool {
     !NON_LATIN_LETTER.is_match(name)
 }
 
+/// The name to show when a provider offers `incoming`: the first in Latin
+/// letters among it and the fallbacks, else the first one. Blank names count
+/// as missing.
+pub fn shown_name<'a>(
+    incoming: &'a str,
+    fallbacks: impl IntoIterator<Item = Option<&'a str>>,
+) -> &'a str {
+    let mut first = None;
+    for name in std::iter::once(incoming).chain(fallbacks.into_iter().flatten()) {
+        if name.trim().is_empty() {
+            continue;
+        }
+        if has_only_latin_letters(name) {
+            return name;
+        }
+        first.get_or_insert(name);
+    }
+    first.unwrap_or(incoming)
+}
+
+/// Drop a sort title in another script than the Latin name it sorts.
+pub fn shown_sort_title(name: &str, sort_title: Option<String>) -> Option<String> {
+    sort_title.filter(|sort| has_only_latin_letters(sort) || !has_only_latin_letters(name))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AutomaticNaming {
     Pending,
@@ -241,6 +266,41 @@ fn title_initial_character(title: &str, group_digits: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shown_name_prefers_latin_letters() {
+        for (incoming, fallbacks, expected) in [
+            ("Harbor Kiln", [Some("Older Name"), None], "Harbor Kiln"),
+            ("灯の旅", [None, Some("Viagem da Luz")], "Viagem da Luz"),
+            ("Огни гавани", [Some("항구의 등불"), Some("Luzes")], "Luzes"),
+            ("बंदरगाह", [Some(" "), None], "बंदरगाह"),
+            // A provider with no readable name sends a blank one.
+            ("", [None, Some("Viagem da Luz")], "Viagem da Luz"),
+            (
+                " ",
+                [Some("灯の旅"), Some("Viagem da Luz")],
+                "Viagem da Luz",
+            ),
+            ("", [Some("灯の旅"), None], "灯の旅"),
+            ("", [Some(" "), None], ""),
+        ] {
+            assert_eq!(shown_name(incoming, fallbacks), expected);
+        }
+    }
+
+    #[test]
+    fn shown_sort_title_follows_the_script_of_the_name() {
+        for (name, sort, expected) in [
+            ("Viagem da Luz", "ともしびのたび", None),
+            ("Viagem da Luz", "Viagem", Some("Viagem")),
+            ("灯の旅", "ともしびのたび", Some("ともしびのたび")),
+        ] {
+            assert_eq!(
+                shown_sort_title(name, Some(sort.into())).as_deref(),
+                expected
+            );
+        }
+    }
 
     #[test]
     fn latin_title_names_accept_modifier_apostrophes() {

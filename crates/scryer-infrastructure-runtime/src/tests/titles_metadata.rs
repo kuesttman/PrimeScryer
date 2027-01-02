@@ -577,7 +577,7 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
         &catalog,
         &title.id,
         TitleMetadataUpdate {
-            name: Some("鋼の錬金術師".to_string()),
+            name: Some("Il Faro".to_string()),
             automatic_naming_candidate: None,
             year: None,
             overview: None,
@@ -597,7 +597,7 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
             country: None,
             aliases: vec![],
             tagged_aliases: vec![],
-            metadata_language: Some("jpn".to_string()),
+            metadata_language: Some("ita".to_string()),
             metadata_fetched_at: Some(Utc::now().to_rfc3339()),
             digital_release_date: None,
             min_availability: None,
@@ -614,7 +614,7 @@ async fn title_writes_generate_and_refresh_catalog_sort_key_sqlite() {
     )
     .await
     .expect("hydrated metadata update should succeed");
-    let expected_hydrated_key = scryer_domain::title_catalog_sort_key("鋼の錬金術師", Some("jpn"));
+    let expected_hydrated_key = scryer_domain::title_catalog_sort_key("Il Faro", Some("ita"));
     assert_eq!(hydrated.catalog_sort_key, expected_hydrated_key);
     assert_eq!(
         stored_catalog_sort_key(&services, &title.id).await,

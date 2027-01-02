@@ -617,9 +617,10 @@ jobs:
     env:
       SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@localhost:5432/scryer?sslmode=disable
       RUSTFLAGS: -C link-arg=-fuse-ld=mold
-      # The application unit-test binary compiles beside other large crates here.
-      # Two jobs already leave under 1 GB free on this runner; the default loses it.
-      CARGO_BUILD_JOBS: "2"
+      # Compiling the application unit-test binary nearly fills this runner by
+      # itself (see the swap step), so nothing else builds beside it. Two jobs
+      # suit the rest.
+      CARGO_BUILD_JOBS: ${{ contains(format(' {0} ', needs.changes.outputs.test_packages), ' scryer-application ') && '1' || '2' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -666,6 +667,18 @@ jobs:
           echo "postgres before: max_locks_per_transaction=$locks"
           [ "$locks" = "1024" ]
           echo "PSC_PG_INSERTED_BEFORE=$inserted" >> "$GITHUB_ENV"
+      # One rustc peaks at about 18 GB on the application unit tests. The
+      # runner has 16 GB and 3 GB of swap; past that it dies and takes the job
+      # log with it.
+      - name: Add swap for the application unit tests
+        if: contains(format(' {0} ', needs.changes.outputs.test_packages), ' scryer-application ')
+        run: |
+          set -euo pipefail
+          sudo fallocate -l 10G /nextest-swap
+          sudo chmod 600 /nextest-swap
+          sudo mkswap /nextest-swap
+          sudo swapon /nextest-swap
+          free -m
       - name: Run nextest
         env:
           PACKAGES: ${{ needs.changes.outputs.test_packages }}
@@ -681,6 +694,12 @@ jobs:
           if [ -n "$PACKAGES" ]; then
             args=()
             for package in $PACKAGES; do args+=(-p "$package"); done
+            # The server always builds the application with its runtime
+            # features. Without the server in the selection they stay off:
+            # their tests are left out and their helpers count as dead code.
+            case " $PACKAGES " in
+              *" scryer-application "*) args+=(--features scryer-application/runtime) ;;
+            esac
             cargo nextest run --locked --no-fail-fast "${tool[@]}" "${args[@]}" || status=1
             if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-focused.xml; fi
           fi

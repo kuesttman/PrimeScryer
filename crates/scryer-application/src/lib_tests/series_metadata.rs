@@ -1732,6 +1732,23 @@ async fn anime_series_movie_refresh_updates_localized_movie_entity_metadata() {
     )
     .await;
 
+    // The movie's own record names it in Latin letters.
+    app.create_series_seasons_and_episodes_with_movie_metadata(
+        &title,
+        &seasons,
+        &episodes,
+        &anime_mappings,
+        std::slice::from_ref(&japanese_movie),
+        &HashMap::from([(149_921, make_movie_metadata(149_921, "Academia Aurora"))]),
+    )
+    .await;
+    let links = app
+        .list_series_movie_links(&user, &title.id)
+        .await
+        .expect("list series movie links");
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0].movie.title, "Academia Aurora");
+
     let english_movie = AnimeMovie {
         name: "Vanguard Academy: Twin Sentinels".into(),
         overview: "English overview".into(),

@@ -11,6 +11,7 @@ use scryer_application::{
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
     CollectionType, Episode, EpisodeType, Id, MovieEntity, SeriesMovieLink,
+    title_naming::{shown_name, shown_sort_title},
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
@@ -1606,10 +1607,12 @@ async fn upsert_series_movie_link_tx(
     tx: &mut SqlTx<'_>,
     mut link: SeriesMovieLink,
 ) -> AppResult<SeriesMovieLink> {
-    let movie_id = find_existing_movie_entity_id_tx(tx, &link.movie)
-        .await?
-        .unwrap_or_else(|| link.movie.id.clone());
-    link.movie.id = movie_id.clone();
+    if let Some((id, title)) = find_existing_movie_entity_tx(tx, &link.movie).await? {
+        link.movie.id = id;
+        link.movie.title = shown_name(&link.movie.title, [Some(title.as_str())]).to_owned();
+    }
+    link.movie.sort_title = shown_sort_title(&link.movie.title, link.movie.sort_title.take());
+    let movie_id = link.movie.id.clone();
     upsert_movie_entity_tx(tx, &link.movie).await?;
 
     if let Some(existing_link_id) =
@@ -1755,10 +1758,11 @@ async fn upsert_movie_entity_tx(tx: &mut SqlTx<'_>, movie: &MovieEntity) -> AppR
     Ok(())
 }
 
-async fn find_existing_movie_entity_id_tx(
+/// The stored row for this movie, as its id and title.
+async fn find_existing_movie_entity_tx(
     tx: &mut SqlTx<'_>,
     movie: &MovieEntity,
-) -> AppResult<Option<String>> {
+) -> AppResult<Option<(String, String)>> {
     for (column, value) in [
         ("tvdb_id", movie.tvdb_id.as_deref()),
         ("tmdb_id", movie.tmdb_id.as_deref()),
@@ -1769,12 +1773,12 @@ async fn find_existing_movie_entity_id_tx(
         let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
             continue;
         };
-        let sql = format!("SELECT id FROM movie_entities WHERE {column} = {{}} LIMIT 1");
+        let sql = format!("SELECT id, title FROM movie_entities WHERE {column} = {{}} LIMIT 1");
         if let Some(row) =
             SqlRuntime::fetch_optional(SqlExec::Tx(tx), &sql, &[SqlArg::Text(value.to_string())])
                 .await?
         {
-            return row.opt_text("id");
+            return Ok(Some((row.text("id")?, row.text("title")?)));
         }
     }
 
@@ -1784,17 +1788,19 @@ async fn find_existing_movie_entity_id_tx(
     }
     let (sql, args) = if let Some(year) = movie.year {
         (
-            "SELECT id FROM movie_entities WHERE lower(title) = lower({}) AND year = {} LIMIT 1",
+            "SELECT id, title FROM movie_entities WHERE lower(title) = lower({}) AND year = {} LIMIT 1",
             vec![SqlArg::Text(title.to_string()), SqlArg::I32(year)],
         )
     } else {
         (
-            "SELECT id FROM movie_entities WHERE lower(title) = lower({}) AND year IS NULL LIMIT 1",
+            "SELECT id, title FROM movie_entities WHERE lower(title) = lower({}) AND year IS NULL LIMIT 1",
             vec![SqlArg::Text(title.to_string())],
         )
     };
     let row = SqlRuntime::fetch_optional(SqlExec::Tx(tx), sql, &args).await?;
-    row.as_ref().map(|row| row.text("id")).transpose()
+    row.as_ref()
+        .map(|row| Ok((row.text("id")?, row.text("title")?)))
+        .transpose()
 }
 
 async fn find_existing_series_movie_link_id_tx(

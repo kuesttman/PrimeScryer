@@ -315,6 +315,40 @@ pub fn untagged_name_language(value: &str, country: Option<&str>) -> Option<&'st
     }
 }
 
+/// The language of a provider's native-script name for a work whose original
+/// language is `original`, or `None` when the script does not fit it (a
+/// Russian name for an English work). A script only one language writes
+/// settles it by itself.
+pub fn native_name_language(value: &str, original: Option<&str>) -> Option<String> {
+    let fits = |language: &str| match name_script(value) {
+        Some(NameScript::Latin) => false,
+        Some(script) => language_writes(language, script),
+        // Scripts `name_script` does not know, mostly South and Southeast Asian.
+        None => matches!(
+            language,
+            "amh"
+                | "ben"
+                | "guj"
+                | "hin"
+                | "kan"
+                | "khm"
+                | "lao"
+                | "mal"
+                | "mar"
+                | "mya"
+                | "nep"
+                | "pan"
+                | "sin"
+                | "tam"
+                | "tel"
+        ),
+    };
+    original
+        .filter(|language| fits(language))
+        .or_else(|| untagged_name_language(value, None))
+        .map(str::to_owned)
+}
+
 /// Preserve diacritics and native letters; normalize only representation and
 /// word separators. Remaining combining marks belong to the preceding letter.
 pub fn normalize_title_spelling(value: &str) -> String {
@@ -1854,6 +1888,27 @@ mod tests {
             "2024",
         ] {
             assert_eq!(untagged_name_language(name, None), None, "{name:?}");
+        }
+    }
+
+    #[test]
+    fn native_name_language_needs_a_script_the_original_language_writes() {
+        for (name, original, expected) in [
+            ("星空彼方", Some("jpn"), Some("jpn")),
+            ("星空彼方", Some("zho"), Some("zho")),
+            ("星空彼方", None, None),
+            ("Фонарь гавани", Some("rus"), Some("rus")),
+            ("Фонарь гавани", Some("eng"), None),
+            ("항구의 등불", Some("jpn"), Some("kor")),
+            ("बंदरगाह", Some("hin"), Some("hin")),
+            ("बंदरगाह", Some("eng"), None),
+            ("Harbor Lantern", Some("jpn"), None),
+        ] {
+            assert_eq!(
+                native_name_language(name, original).as_deref(),
+                expected,
+                "{name} / {original:?}"
+            );
         }
     }
 

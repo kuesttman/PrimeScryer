@@ -1736,16 +1736,14 @@ impl TitleRepository for MockTitleRepo {
     async fn update_title_hydrated_metadata(
         &self,
         id: &str,
-        metadata: TitleMetadataUpdate,
+        mut metadata: TitleMetadataUpdate,
     ) -> AppResult<Title> {
         let mut list = self.store.lock().await;
         let title = list
             .iter_mut()
             .find(|entry| entry.id == id)
             .ok_or_else(|| AppError::NotFound(format!("title {}", id)))?;
-        if let Some((language, name)) = metadata.automatic_naming_candidate {
-            title.pin_automatic_naming(&language, &name);
-        }
+        metadata.settle_shown_name(title);
         title.name = metadata.name.unwrap_or(title.name.clone());
         title.year = metadata.year;
         title.overview = metadata.overview;
@@ -1765,8 +1763,13 @@ impl TitleRepository for MockTitleRepo {
         title.network = metadata.network;
         title.studio = metadata.studio;
         title.country = metadata.country;
-        title.aliases = metadata.aliases;
-        title.tagged_aliases = metadata.tagged_aliases;
+        // As in the store, an empty list keeps the stored names.
+        if !metadata.aliases.is_empty() {
+            title.aliases = metadata.aliases;
+        }
+        if !metadata.tagged_aliases.is_empty() {
+            title.tagged_aliases = metadata.tagged_aliases;
+        }
         title.metadata_language = metadata.metadata_language;
         title.metadata_fetched_at = Some(chrono::Utc::now());
         self.metadata_hydration_due.lock().await.remove(id);

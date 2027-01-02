@@ -12592,7 +12592,7 @@ async fn nested_title_pending_import_rejects_boundary_rows_on_the_server() {
 }
 
 #[tokio::test]
-async fn hydrate_titles_bulk_updates_title_name_for_selected_metadata_language() {
+async fn hydrate_titles_bulk_keeps_a_latin_name_when_the_metadata_language_has_none() {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
         .set_value(SETTINGS_SCOPE_SYSTEM, METADATA_LANGUAGE_KEY, "jpn")
@@ -12677,7 +12677,11 @@ async fn hydrate_titles_bulk_updates_title_name_for_selected_metadata_language()
         .hydrated_titles
         .remove(&created_title.id)
         .expect("hydrated title should be returned");
-    assert_eq!(hydrated.name, "サンドライン");
+    assert_eq!(hydrated.name, "Glass Harbor");
+    assert_eq!(hydrated.sort_title, None);
+    assert_eq!(hydrated.tagged_aliases.len(), 1);
+    assert_eq!(hydrated.tagged_aliases[0].name, "サンドライン");
+    assert_eq!(hydrated.tagged_aliases[0].language, "jpn");
     assert_eq!(hydrated.metadata_language.as_deref(), Some("jpn"));
     assert_eq!(hydrated.overview.as_deref(), Some("日本語概要"));
 
@@ -12685,7 +12689,7 @@ async fn hydrate_titles_bulk_updates_title_name_for_selected_metadata_language()
         .list_titles_unpaged(&user, Some(MediaFacet::Movie), None, None)
         .await
         .expect("list titles");
-    assert_eq!(persisted[0].name, "サンドライン");
+    assert_eq!(persisted[0].name, "Glass Harbor");
     assert_eq!(persisted[0].metadata_language.as_deref(), Some("jpn"));
 }
 

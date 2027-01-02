@@ -75,13 +75,13 @@ async fn an_unchanged_refresh_sends_no_episode_update() {
 }
 
 /// Upstream is authoritative on refresh: a field it stops sending is cleared,
-/// in exactly one write, and the next identical refresh writes nothing.
+/// in exactly one write, and the next identical refresh writes nothing. The
+/// title is the exception, tested below.
 #[tokio::test]
 async fn a_field_upstream_stops_sending_is_cleared_once() {
     type Drop = fn(&mut EpisodeMetadata);
     type Stored = fn(&Episode) -> Option<String>;
-    let cases: [(&str, Drop, Stored); 6] = [
-        ("title", |ep| ep.name.clear(), |ep| ep.title.clone()),
+    let cases: [(&str, Drop, Stored); 5] = [
         (
             "overview",
             |ep| ep.overview.clear(),
@@ -133,10 +133,81 @@ async fn a_field_upstream_stops_sending_is_cleared_once() {
     }
 }
 
+/// A blank name means the provider knows none in Latin letters, so a readable
+/// stored title stays while the row is still the same episode.
+#[tokio::test]
+async fn a_blank_episode_name_keeps_a_readable_title() {
+    type Change = fn(&mut EpisodeMetadata);
+    let cases: [(&str, &str, Change, Option<&str>); 4] = [
+        (
+            "same episode",
+            "The Lantern Wakes",
+            |_| {},
+            Some("The Lantern Wakes"),
+        ),
+        (
+            "one id still agrees",
+            "The Lantern Wakes",
+            |ep| ep.tmdb_id = Some(990_199),
+            Some("The Lantern Wakes"),
+        ),
+        (
+            "another episode took the number",
+            "The Lantern Wakes",
+            |ep| (ep.tvdb_id, ep.tmdb_id) = (880_199, Some(990_199)),
+            None,
+        ),
+        ("unreadable title", "灯がともる", |_| {}, None),
+    ];
+    for (case, stored_name, change, expected) in cases {
+        let (app, shows, title) = refresh_fixture(MediaFacet::Anime, vec![]).await;
+        let mut episodes = vec![EpisodeMetadata {
+            name: stored_name.into(),
+            ..full_episode()
+        }];
+        app.create_series_seasons_and_episodes(&title, &season_one(), &episodes, &[], &[])
+            .await;
+
+        episodes[0].name = " ".into();
+        change(&mut episodes[0]);
+        app.create_series_seasons_and_episodes(&title, &season_one(), &episodes, &[], &[])
+            .await;
+        let stored = stored_episode(&shows).await;
+        assert_eq!(stored.title.as_deref(), expected, "{case}");
+        assert_eq!(stored.episode_label.as_deref(), expected, "{case}: label");
+
+        shows.episode_updates.lock().await.clear();
+        app.create_series_seasons_and_episodes(&title, &season_one(), &episodes, &[], &[])
+            .await;
+        assert!(
+            shows.episode_updates.lock().await.is_empty(),
+            "{case}: an identical refresh writes nothing"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_new_episode_without_a_name_has_no_title() {
+    let (app, shows, title) = refresh_fixture(MediaFacet::Anime, vec![]).await;
+    let episodes = vec![EpisodeMetadata {
+        name: String::new(),
+        ..full_episode()
+    }];
+    app.create_series_seasons_and_episodes(&title, &season_one(), &episodes, &[], &[])
+        .await;
+
+    let stored = stored_episode(&shows).await;
+    assert_eq!(stored.title, None);
+    assert_eq!(stored.episode_label, None);
+}
+
 #[tokio::test]
 async fn a_cleared_title_also_clears_the_episode_label() {
     let (app, shows, title) = refresh_fixture(MediaFacet::Series, vec![]).await;
-    let mut episodes = vec![full_episode()];
+    let mut episodes = vec![EpisodeMetadata {
+        name: "灯がともる".into(),
+        ..full_episode()
+    }];
     app.create_series_seasons_and_episodes(&title, &season_one(), &episodes, &[], &[])
         .await;
 
