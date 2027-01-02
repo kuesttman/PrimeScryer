@@ -96,7 +96,37 @@ export type TelegramStatus = {
     waitUntil: string | null;
     error: string | null;
   };
+  telegramDepartures?: Departures;
 };
+export type Departure = {
+  id: string;
+  name: string;
+  status: "PENDING" | "LEFT" | "ALREADY_ABSENT" | "REFUSED" | "POSTPONED";
+  code: string | null;
+  waitSeconds: number | null;
+};
+export type Departures = {
+  running: boolean;
+  startedAt: string | null;
+  channels: Departure[];
+};
+
+// A short batch can start and end between two reads of the status.
+export function departuresEnded(previous?: Departures, next?: Departures) {
+  return (
+    !!previous &&
+    !!next &&
+    !next.running &&
+    (previous.running || previous.startedAt !== next.startedAt)
+  );
+}
+
+// Monitored dialogs take part only when the operator included them.
+export function leaveRequest(channels: Channel[], includeSources: boolean) {
+  return channels
+    .filter((channel) => includeSources || !channel.enabled)
+    .map(({ id, name, enabled }) => ({ id, name, sourceConfirmed: enabled }));
+}
 export function remaining(deadline: string | null, now: number) {
   return deadline
     ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000)) || 0
