@@ -17660,6 +17660,48 @@ const ko: LocaleDictionary = {
     "이 계정은 선택한 폴더를 모두 열 수 없습니다.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "그사이에 Drive 연결이 변경되었습니다. 다시 시도하세요.",
+  "libraryRules.title": "라이브러리 규칙",
+  "libraryRules.help":
+    "저장하면 규칙만 보관됩니다. 파일은 변경, 이동 또는 삭제되지 않습니다.",
+  "libraryRules.types": "유형",
+  "libraryRules.formats": "형식",
+  "libraryRules.containers": "컨테이너",
+  "libraryRules.preferred": "선호 컨테이너",
+  "libraryRules.season": "시즌 컨테이너",
+  "libraryRules.season.majority": "시즌에서 가장 많은 컨테이너",
+  "libraryRules.season.any": "허용된 모든 컨테이너",
+  "libraryRules.tie": "동률일 때의 컨테이너",
+  "libraryRules.own": "여기서 설정",
+  "libraryRules.inherited": "상속: {{scope}}",
+  "libraryRules.default": "시스템 기본값",
+  "libraryRules.inherit": "다시 상속",
+  "libraryRules.reset": "시스템 기본값 사용",
+  "libraryRules.resetPending": "저장하면 시스템 기본값이 적용됩니다.",
+  "libraryRules.empty": "하나 이상 선택하세요.",
+  "libraryRules.notAccepted": "{{value}}은(는) 허용된 컨테이너가 아닙니다.",
+  "libraryRules.changedElsewhere": "다른 곳에서 변경됨",
+  "libraryRules.savedNow": "현재 저장된 값: {{value}}",
+  "libraryRules.conflict":
+    "이 규칙이 다른 곳에서 변경되었습니다. 편집한 내용은 유지됩니다. 저장하기 전에 다시 불러와 비교하세요.",
+  "libraryRules.reload": "다시 불러와 비교",
+  "libraryRules.compare":
+    "규칙을 다시 불러왔습니다. 표시된 항목은 다른 곳에서 변경되었으며, 저장하지 않은 편집 내용은 유지되었습니다.",
+  "libraryRules.discardHelp": "이 규칙의 저장하지 않은 변경 사항이 사라집니다.",
+  "libraryRules.revision": "리비전 {{id}}",
+  "libraryRules.related": "관련 설정",
+  "libraryRules.naming": "이름 및 폴더",
+  "libraryRules.drives": "드라이브: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer가 인식하지 못하는 코덱입니다: {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}}은(는) 동영상 컨테이너가 아닙니다.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}}은(는) 다음 범위에서 허용되지 않습니다: {{scope}}.",
+  "libraryRules.refusal.limit": "최대 {{maximum}}개까지 선택하세요.",
+  "libraryRules.refusal.scopeNotFound":
+    "이 라이브러리는 더 이상 존재하지 않습니다.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "유형과 라이브러리 중 하나만 선택하세요.",
 };
 
 export default ko;

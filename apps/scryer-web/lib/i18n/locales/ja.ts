@@ -18112,6 +18112,48 @@ const ja: LocaleDictionary = {
     "このアカウントは選択済みのすべてのフォルダを開けません。",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "その間にドライブの接続が変更されました。もう一度お試しください。",
+  "libraryRules.title": "ライブラリのルール",
+  "libraryRules.help":
+    "保存するのはルールだけです。ファイルの変更、移動、削除は行いません。",
+  "libraryRules.types": "種類",
+  "libraryRules.formats": "形式",
+  "libraryRules.containers": "コンテナ",
+  "libraryRules.preferred": "優先するコンテナ",
+  "libraryRules.season": "シーズンのコンテナ",
+  "libraryRules.season.majority": "シーズン内で最も多いもの",
+  "libraryRules.season.any": "許可されたコンテナならどれでも",
+  "libraryRules.tie": "同数の場合のコンテナ",
+  "libraryRules.own": "ここで設定",
+  "libraryRules.inherited": "継承元: {{scope}}",
+  "libraryRules.default": "システムの既定値",
+  "libraryRules.inherit": "再び継承する",
+  "libraryRules.reset": "システムの既定値に戻す",
+  "libraryRules.resetPending": "保存するとシステムの既定値が適用されます。",
+  "libraryRules.empty": "1つ以上選択してください。",
+  "libraryRules.notAccepted":
+    "{{value}} は許可されたコンテナに含まれていません。",
+  "libraryRules.changedElsewhere": "別の場所で変更",
+  "libraryRules.savedNow": "現在の保存値: {{value}}",
+  "libraryRules.conflict":
+    "これらのルールは別の場所で変更されました。編集内容は保持されています。保存する前に再読み込みして比較してください。",
+  "libraryRules.reload": "再読み込みして比較",
+  "libraryRules.compare":
+    "ルールを再読み込みしました。印の付いた項目は別の場所で変更されています。未保存の編集内容は保持されています。",
+  "libraryRules.discardHelp": "このルールの未保存の変更は失われます。",
+  "libraryRules.revision": "リビジョン {{id}}",
+  "libraryRules.related": "関連する設定",
+  "libraryRules.naming": "名前とフォルダー",
+  "libraryRules.drives": "ドライブ: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer は {{value}} というコーデックを認識できません。",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} は動画のコンテナではありません。",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} は次の範囲では許可されません: {{scope}}。",
+  "libraryRules.refusal.limit": "選択できるのは最大 {{maximum}} 個です。",
+  "libraryRules.refusal.scopeNotFound": "このライブラリはもう存在しません。",
+  "libraryRules.refusal.scopeAmbiguous":
+    "種類かライブラリのどちらか一方を選択してください。",
 };
 
 export default ja;

@@ -18496,6 +18496,50 @@ const fr: LocaleDictionary = {
     "Ce compte ne peut pas ouvrir tous les dossiers choisis.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Les connexions Drive ont changé entre-temps. Réessayez.",
+  "libraryRules.title": "Règles de la bibliothèque",
+  "libraryRules.help":
+    "L’enregistrement ne fait que conserver les règles. Aucun fichier n’est modifié, déplacé ni supprimé.",
+  "libraryRules.types": "Types",
+  "libraryRules.formats": "Formats",
+  "libraryRules.containers": "Conteneurs",
+  "libraryRules.preferred": "Conteneur préféré",
+  "libraryRules.season": "Conteneur de la saison",
+  "libraryRules.season.majority": "Le plus courant de la saison",
+  "libraryRules.season.any": "N’importe quel conteneur accepté",
+  "libraryRules.tie": "Conteneur en cas d’égalité",
+  "libraryRules.own": "Défini ici",
+  "libraryRules.inherited": "Hérité : {{scope}}",
+  "libraryRules.default": "Valeur intégrée",
+  "libraryRules.inherit": "Hériter à nouveau",
+  "libraryRules.reset": "Revenir à la valeur intégrée",
+  "libraryRules.resetPending":
+    "La valeur intégrée s’appliquera après l’enregistrement.",
+  "libraryRules.empty": "Choisissez-en au moins un.",
+  "libraryRules.notAccepted":
+    "{{value}} ne fait pas partie des conteneurs acceptés.",
+  "libraryRules.changedElsewhere": "Modifié ailleurs",
+  "libraryRules.savedNow": "Enregistré actuellement : {{value}}",
+  "libraryRules.conflict":
+    "Ces règles ont été modifiées ailleurs. Vos modifications sont conservées. Rechargez pour comparer avant d’enregistrer.",
+  "libraryRules.reload": "Recharger et comparer",
+  "libraryRules.compare":
+    "Règles rechargées. Les champs signalés ont été modifiés ailleurs ; vos modifications non enregistrées ont été conservées.",
+  "libraryRules.discardHelp":
+    "Vos modifications non enregistrées de ces règles seront perdues.",
+  "libraryRules.revision": "Révision {{id}}",
+  "libraryRules.related": "Paramètres associés",
+  "libraryRules.naming": "Noms et dossiers",
+  "libraryRules.drives": "Drives : {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer ne reconnaît pas le codec {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} n’est pas un conteneur vidéo.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} ne serait pas accepté dans : {{scope}}.",
+  "libraryRules.refusal.limit": "Choisissez-en {{maximum}} au maximum.",
+  "libraryRules.refusal.scopeNotFound": "Cette bibliothèque n’existe plus.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Choisissez un type ou une bibliothèque, pas les deux.",
 };
 
 export default fr;

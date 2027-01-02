@@ -18389,6 +18389,49 @@ const de: LocaleDictionary = {
     "Dieses Konto kann nicht alle gewählten Ordner öffnen.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Die Drive-Verbindungen haben sich inzwischen geändert. Versuchen Sie es erneut.",
+  "libraryRules.title": "Bibliotheksregeln",
+  "libraryRules.help":
+    "Beim Speichern werden nur die Regeln abgelegt. Keine Datei wird geändert, verschoben oder gelöscht.",
+  "libraryRules.types": "Typen",
+  "libraryRules.formats": "Formate",
+  "libraryRules.containers": "Container",
+  "libraryRules.preferred": "Bevorzugter Container",
+  "libraryRules.season": "Container der Staffel",
+  "libraryRules.season.majority": "Häufigster in der Staffel",
+  "libraryRules.season.any": "Jeder zulässige Container",
+  "libraryRules.tie": "Container bei Gleichstand",
+  "libraryRules.own": "Hier festgelegt",
+  "libraryRules.inherited": "Übernommen: {{scope}}",
+  "libraryRules.default": "Systemstandard",
+  "libraryRules.inherit": "Wieder übernehmen",
+  "libraryRules.reset": "Systemstandard verwenden",
+  "libraryRules.resetPending": "Der Systemstandard gilt nach dem Speichern.",
+  "libraryRules.empty": "Wähle mindestens einen Eintrag.",
+  "libraryRules.notAccepted":
+    "{{value}} gehört nicht zu den zulässigen Containern.",
+  "libraryRules.changedElsewhere": "Anderswo geändert",
+  "libraryRules.savedNow": "Jetzt gespeichert: {{value}}",
+  "libraryRules.conflict":
+    "Diese Regeln wurden anderswo geändert. Deine Änderungen bleiben erhalten. Lade neu, um vor dem Speichern zu vergleichen.",
+  "libraryRules.reload": "Neu laden und vergleichen",
+  "libraryRules.compare":
+    "Regeln neu geladen. Markierte Felder wurden anderswo geändert; deine ungespeicherten Änderungen sind erhalten.",
+  "libraryRules.discardHelp":
+    "Deine ungespeicherten Änderungen an diesen Regeln gehen verloren.",
+  "libraryRules.revision": "Revision {{id}}",
+  "libraryRules.related": "Zugehörige Einstellungen",
+  "libraryRules.naming": "Namen und Ordner",
+  "libraryRules.drives": "Laufwerke: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer kennt den Codec {{value}} nicht.",
+  "libraryRules.refusal.invalidContainer": "{{value}} ist kein Videocontainer.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} wäre hier nicht zulässig: {{scope}}.",
+  "libraryRules.refusal.limit": "Wähle höchstens {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound":
+    "Diese Bibliothek existiert nicht mehr.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Wähle einen Typ oder eine Bibliothek, nicht beides.",
 };
 
 export default de;

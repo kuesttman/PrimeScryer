@@ -18269,6 +18269,48 @@ const ru: LocaleDictionary = {
     "Этот аккаунт не может открыть все выбранные папки.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Подключения Диска тем временем изменились. Повторите попытку.",
+  "libraryRules.title": "Правила библиотеки",
+  "libraryRules.help":
+    "При сохранении записываются только правила. Файлы не изменяются, не перемещаются и не удаляются.",
+  "libraryRules.types": "Типы",
+  "libraryRules.formats": "Форматы",
+  "libraryRules.containers": "Контейнеры",
+  "libraryRules.preferred": "Предпочитаемый контейнер",
+  "libraryRules.season": "Контейнер сезона",
+  "libraryRules.season.majority": "Самый частый в сезоне",
+  "libraryRules.season.any": "Любой разрешённый контейнер",
+  "libraryRules.tie": "Контейнер при равенстве",
+  "libraryRules.own": "Задано здесь",
+  "libraryRules.inherited": "Унаследовано: {{scope}}",
+  "libraryRules.default": "Системное значение",
+  "libraryRules.inherit": "Снова наследовать",
+  "libraryRules.reset": "Вернуть системное значение",
+  "libraryRules.resetPending":
+    "Системное значение вступит в силу после сохранения.",
+  "libraryRules.empty": "Выберите хотя бы один вариант.",
+  "libraryRules.notAccepted": "{{value}} нет среди разрешённых контейнеров.",
+  "libraryRules.changedElsewhere": "Изменено в другом месте",
+  "libraryRules.savedNow": "Сейчас сохранено: {{value}}",
+  "libraryRules.conflict":
+    "Эти правила изменены в другом месте. Ваши правки сохранены на странице. Перезагрузите правила и сравните перед сохранением.",
+  "libraryRules.reload": "Перезагрузить и сравнить",
+  "libraryRules.compare":
+    "Правила перезагружены. Отмеченные поля изменены в другом месте; ваши несохранённые правки остались.",
+  "libraryRules.discardHelp":
+    "Несохранённые правки этих правил будут потеряны.",
+  "libraryRules.revision": "Ревизия {{id}}",
+  "libraryRules.related": "Связанные настройки",
+  "libraryRules.naming": "Имена и папки",
+  "libraryRules.drives": "Диски: {{count}}",
+  "libraryRules.refusal.unknownCodec": "Scryer не распознаёт кодек {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} не является видеоконтейнером.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} не будет разрешён здесь: {{scope}}.",
+  "libraryRules.refusal.limit": "Выберите не более {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Этой библиотеки больше нет.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Выберите тип или библиотеку, но не оба варианта.",
 };
 
 export default ru;

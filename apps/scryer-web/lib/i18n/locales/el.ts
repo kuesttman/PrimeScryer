@@ -18527,6 +18527,50 @@ const el: LocaleDictionary = {
     "Ο λογαριασμός δεν μπορεί να ανοίξει όλους τους επιλεγμένους φακέλους.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Οι συνδέσεις Drive άλλαξαν στο μεταξύ. Δοκιμάστε ξανά.",
+  "libraryRules.title": "Κανόνες βιβλιοθήκης",
+  "libraryRules.help":
+    "Η αποθήκευση κρατά μόνο τους κανόνες. Κανένα αρχείο δεν αλλάζει, δεν μετακινείται και δεν διαγράφεται.",
+  "libraryRules.types": "Τύποι",
+  "libraryRules.formats": "Μορφές",
+  "libraryRules.containers": "Περιέκτες",
+  "libraryRules.preferred": "Προτιμώμενος περιέκτης",
+  "libraryRules.season": "Περιέκτης σεζόν",
+  "libraryRules.season.majority": "Ο πιο συχνός στη σεζόν",
+  "libraryRules.season.any": "Οποιοσδήποτε επιτρεπόμενος περιέκτης",
+  "libraryRules.tie": "Περιέκτης σε ισοψηφία",
+  "libraryRules.own": "Ορίστηκε εδώ",
+  "libraryRules.inherited": "Κληρονομήθηκε: {{scope}}",
+  "libraryRules.default": "Προεπιλογή συστήματος",
+  "libraryRules.inherit": "Εκ νέου κληρονόμηση",
+  "libraryRules.reset": "Χρήση προεπιλογής συστήματος",
+  "libraryRules.resetPending":
+    "Η προεπιλογή συστήματος ισχύει μετά την αποθήκευση.",
+  "libraryRules.empty": "Επιλέξτε τουλάχιστον ένα.",
+  "libraryRules.notAccepted":
+    "Το {{value}} δεν είναι στους επιτρεπόμενους περιέκτες.",
+  "libraryRules.changedElsewhere": "Άλλαξε αλλού",
+  "libraryRules.savedNow": "Αποθηκευμένο τώρα: {{value}}",
+  "libraryRules.conflict":
+    "Οι κανόνες άλλαξαν αλλού. Οι αλλαγές σας διατηρήθηκαν. Επαναφορτώστε για σύγκριση πριν από την αποθήκευση.",
+  "libraryRules.reload": "Επαναφόρτωση και σύγκριση",
+  "libraryRules.compare":
+    "Οι κανόνες επαναφορτώθηκαν. Τα σημειωμένα πεδία άλλαξαν αλλού· οι μη αποθηκευμένες αλλαγές σας διατηρήθηκαν.",
+  "libraryRules.discardHelp":
+    "Οι μη αποθηκευμένες αλλαγές σας σε αυτούς τους κανόνες θα χαθούν.",
+  "libraryRules.revision": "Αναθεώρηση {{id}}",
+  "libraryRules.related": "Σχετικές ρυθμίσεις",
+  "libraryRules.naming": "Ονόματα και φάκελοι",
+  "libraryRules.drives": "Μονάδες Drive: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Το Scryer δεν αναγνωρίζει τον κωδικοποιητή {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "Το {{value}} δεν είναι περιέκτης βίντεο.",
+  "libraryRules.refusal.containerNotAllowed":
+    "Το {{value}} δεν θα ήταν αποδεκτό σε: {{scope}}.",
+  "libraryRules.refusal.limit": "Επιλέξτε το πολύ {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Αυτή η βιβλιοθήκη δεν υπάρχει πλέον.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Επιλέξτε τύπο ή βιβλιοθήκη, όχι και τα δύο.",
 };
 
 export default el;

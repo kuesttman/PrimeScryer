@@ -16297,6 +16297,44 @@ const zh_TW: LocaleDictionary = {
   "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE": "此帳戶無法開啟所有已選資料夾。",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "雲端硬碟連線在此期間已變更。請再試一次。",
+  "libraryRules.title": "媒體庫規則",
+  "libraryRules.help": "儲存時只會保留規則，不會變更、移動或刪除任何檔案。",
+  "libraryRules.types": "類型",
+  "libraryRules.formats": "格式",
+  "libraryRules.containers": "容器格式",
+  "libraryRules.preferred": "偏好的容器格式",
+  "libraryRules.season": "整季容器格式",
+  "libraryRules.season.majority": "本季中最常見的",
+  "libraryRules.season.any": "任何允許的容器格式",
+  "libraryRules.tie": "數量相同時的容器格式",
+  "libraryRules.own": "在此設定",
+  "libraryRules.inherited": "繼承自：{{scope}}",
+  "libraryRules.default": "系統預設值",
+  "libraryRules.inherit": "恢復繼承",
+  "libraryRules.reset": "使用系統預設值",
+  "libraryRules.resetPending": "儲存後將套用系統預設值。",
+  "libraryRules.empty": "請至少選擇一項。",
+  "libraryRules.notAccepted": "{{value}} 不在允許的容器格式之中。",
+  "libraryRules.changedElsewhere": "已在其他地方變更",
+  "libraryRules.savedNow": "目前已儲存：{{value}}",
+  "libraryRules.conflict":
+    "這些規則已在其他地方變更。你的修改已保留，請重新載入並比較後再儲存。",
+  "libraryRules.reload": "重新載入並比較",
+  "libraryRules.compare":
+    "規則已重新載入。有標記的欄位已在其他地方變更；你尚未儲存的修改已保留。",
+  "libraryRules.discardHelp": "對這些規則尚未儲存的修改將會遺失。",
+  "libraryRules.revision": "修訂版本 {{id}}",
+  "libraryRules.related": "相關設定",
+  "libraryRules.naming": "名稱與資料夾",
+  "libraryRules.drives": "雲端硬碟：{{count}}",
+  "libraryRules.refusal.unknownCodec": "Scryer 無法辨識編解碼器 {{value}}。",
+  "libraryRules.refusal.invalidContainer": "{{value}} 不是影片容器格式。",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} 在以下範圍不被允許：{{scope}}。",
+  "libraryRules.refusal.limit": "最多選擇 {{maximum}} 項。",
+  "libraryRules.refusal.scopeNotFound": "此媒體庫已不存在。",
+  "libraryRules.refusal.scopeAmbiguous":
+    "請選擇類型或媒體庫，不可同時選擇兩者。",
 };
 
 export default zh_TW;

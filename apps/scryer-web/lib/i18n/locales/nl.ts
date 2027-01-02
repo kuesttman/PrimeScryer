@@ -18211,6 +18211,48 @@ const nl: LocaleDictionary = {
     "Dit account kan niet alle gekozen mappen openen.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "De Drive-koppelingen zijn intussen gewijzigd. Probeer het opnieuw.",
+  "libraryRules.title": "Bibliotheekregels",
+  "libraryRules.help":
+    "Opslaan bewaart alleen de regels. Er wordt geen bestand gewijzigd, verplaatst of verwijderd.",
+  "libraryRules.types": "Typen",
+  "libraryRules.formats": "Formaten",
+  "libraryRules.containers": "Containers",
+  "libraryRules.preferred": "Voorkeurscontainer",
+  "libraryRules.season": "Container van het seizoen",
+  "libraryRules.season.majority": "Meest voorkomende in het seizoen",
+  "libraryRules.season.any": "Elke toegestane container",
+  "libraryRules.tie": "Container bij gelijke stand",
+  "libraryRules.own": "Hier ingesteld",
+  "libraryRules.inherited": "Overgenomen: {{scope}}",
+  "libraryRules.default": "Systeemstandaard",
+  "libraryRules.inherit": "Weer overnemen",
+  "libraryRules.reset": "Systeemstandaard gebruiken",
+  "libraryRules.resetPending": "De systeemstandaard geldt na het opslaan.",
+  "libraryRules.empty": "Kies er minstens één.",
+  "libraryRules.notAccepted":
+    "{{value}} hoort niet bij de toegestane containers.",
+  "libraryRules.changedElsewhere": "Elders gewijzigd",
+  "libraryRules.savedNow": "Nu opgeslagen: {{value}}",
+  "libraryRules.conflict":
+    "Deze regels zijn elders gewijzigd. Je wijzigingen blijven behouden. Laad opnieuw om te vergelijken voordat je opslaat.",
+  "libraryRules.reload": "Opnieuw laden en vergelijken",
+  "libraryRules.compare":
+    "Regels opnieuw geladen. Gemarkeerde velden zijn elders gewijzigd; je niet-opgeslagen wijzigingen zijn behouden.",
+  "libraryRules.discardHelp":
+    "Je niet-opgeslagen wijzigingen in deze regels gaan verloren.",
+  "libraryRules.revision": "Revisie {{id}}",
+  "libraryRules.related": "Gerelateerde instellingen",
+  "libraryRules.naming": "Namen en mappen",
+  "libraryRules.drives": "Drives: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer herkent de codec {{value}} niet.",
+  "libraryRules.refusal.invalidContainer": "{{value}} is geen videocontainer.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} zou hier niet worden toegestaan: {{scope}}.",
+  "libraryRules.refusal.limit": "Kies er hoogstens {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Deze bibliotheek bestaat niet meer.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Kies een type of een bibliotheek, niet allebei.",
 };
 
 export default nl;
