@@ -28119,6 +28119,10 @@ type MissingLibraryEpisode {
 	Editorial priority of this episode.
 	"""
 	priority: MissingInventoryPriority!
+	"""
+	Best source of the episode. Null when no usable source has it.
+	"""
+	offer: MissingLibraryOffer
 }
 
 """
@@ -28320,6 +28324,56 @@ type MissingLibraryImprovementTotal {
 }
 
 """
+The best source of a missing item, as external programs listed it.
+"""
+type MissingLibraryOffer {
+	"""
+	Name of the source.
+	"""
+	sourceName: String!
+	"""
+	Kind of the source.
+	"""
+	sourceKind: MissingOfferSourceKind!
+	"""
+	Why this may be another item. Null when the program is certain.
+	"""
+	doubt: MissingOfferDoubt
+	"""
+	What the program is doing with the item, through this source or another.
+	"""
+	state: MissingOfferState!
+	"""
+	Height of the picture in pixels, when known.
+	"""
+	height: Int
+	"""
+	Overall bitrate in kilobits per second, when known.
+	"""
+	bitrateKbps: Int
+	"""
+	Video codec as the program names it, when known.
+	"""
+	videoCodec: String
+	"""
+	File container as the program names it, when known.
+	"""
+	container: String
+	"""
+	Audio and subtitle language, when known.
+	"""
+	language: MissingOfferLanguage
+	"""
+	Size in bytes, when the source tells it.
+	"""
+	sizeBytes: Long
+	"""
+	File name at the source, without its folder.
+	"""
+	fileName: String!
+}
+
+"""
 A library the caller may include in the inventory.
 """
 type MissingLibraryOption {
@@ -28431,6 +28485,10 @@ type MissingLibraryTitle {
 	Gaps in this title that match the inventory filter.
 	"""
 	counts: MissingLibraryCounts!
+	"""
+	Best source of a missing movie. Null for series and when no usable source has it.
+	"""
+	offer: MissingLibraryOffer
 }
 
 """
@@ -28521,6 +28579,124 @@ enum MissingMovieFileReviewReason {
 	The copy is a cinema recording and does not count toward movie presence.
 	"""
 	CAM_REJECTED
+}
+
+"""
+Why an offer may not be the item it is listed for.
+"""
+enum MissingOfferDoubt {
+	"""
+	The source may number the episodes in another way.
+	"""
+	NUMBERING
+	"""
+	Only the name points to the title.
+	"""
+	IDENTITY
+	"""
+	The running time does not match.
+	"""
+	DURATION
+	"""
+	The program is not certain for another reason.
+	"""
+	OTHER
+}
+
+"""
+The last complete list of offers external programs sent.
+"""
+type MissingOfferIndex {
+	"""
+	When the program built the list.
+	"""
+	builtAt: DateTime!
+	"""
+	When the list was last received.
+	"""
+	receivedAt: DateTime!
+	"""
+	Offers listed for items of the catalog.
+	"""
+	offers: Int!
+	"""
+	Offers left out because their item is not in the catalog.
+	"""
+	unmatched: Int!
+}
+
+"""
+Language of an offer, relative to the operator's own.
+"""
+enum MissingOfferLanguage {
+	"""
+	Original and translated audio.
+	"""
+	DUAL
+	"""
+	Translated audio only.
+	"""
+	DUBBED
+	"""
+	Original audio with translated subtitles.
+	"""
+	SUBTITLED
+	"""
+	Neither translated audio nor translated subtitles.
+	"""
+	ORIGINAL
+}
+
+"""
+Kind of source an external program can fetch from.
+"""
+enum MissingOfferSourceKind {
+	"""
+	A shared drive.
+	"""
+	DRIVE
+	"""
+	A playlist account.
+	"""
+	PLAYLIST
+	"""
+	A private indexer, or one of unknown privacy.
+	"""
+	INDEXER
+	"""
+	Telegram channels and groups.
+	"""
+	TELEGRAM
+	"""
+	A download service.
+	"""
+	DOWNLOAD_SERVICE
+	"""
+	Anything else an external program fetches from.
+	"""
+	PROGRAM
+	"""
+	A public indexer.
+	"""
+	PUBLIC_INDEXER
+}
+
+"""
+What the external program is doing with an item.
+"""
+enum MissingOfferState {
+	"""
+	Nothing yet.
+	"""
+	NONE
+	"""
+	The item waits in the program's own queue.
+	"""
+	QUEUED
+	"""
+	The program sent the file, and the library has not read it yet.
+	"""
+	DELIVERED
 }
 
 """
@@ -41178,6 +41354,10 @@ type QueryRoot {
 		"""
 		after: String
 	): MissingLibraryEpisodePage!
+	"""
+	Describe the last list of offers external programs sent. Null before the first one.
+	"""
+	missingOfferIndex: MissingOfferIndex
 	"""
 	List current copy decisions, including removed CAM copies while the movie is missing.
 	A confirmed cut is listed only while the copy is live in the catalog.

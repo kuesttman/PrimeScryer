@@ -1,6 +1,6 @@
 //! Editorial inventory from the library catalog.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, NaiveDate, Utc};
@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::authorization::privileged_library_access;
 use crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED;
+use crate::missing_offers::{MissingOffer, OfferIndex, OfferItem};
 use crate::{AppError, AppResult, AppUseCase, SETTINGS_SCOPE_SYSTEM};
 
 pub const MEDIUM_PROFILE_KEY: &str = "catalog.missing_inventory_medium_profile";
@@ -208,6 +209,8 @@ pub struct MissingTitle {
     pub name: String,
     pub facet: MediaFacet,
     pub counts: Counts,
+    /// Where a missing movie could come from, when asked for.
+    pub offer: Option<MissingOffer>,
 }
 
 pub struct MissingSeason {
@@ -226,6 +229,8 @@ pub struct MissingEpisode {
     pub label: Option<String>,
     pub name: Option<String>,
     pub episode_type: EpisodeType,
+    /// Where the episode could come from, when asked for.
+    pub offer: Option<MissingOffer>,
 }
 
 pub struct Page<T> {
@@ -246,6 +251,7 @@ pub struct TitleSelection {
     pub counts: bool,
     pub totals: bool,
     pub libraries: bool,
+    pub offers: bool,
 }
 
 pub struct TitleQuery<'a> {
@@ -715,6 +721,7 @@ impl AppUseCase {
         } else {
             Vec::new()
         };
+        let offers = selection.offers;
         let (items, totals) = if selection.page || selection.totals {
             self.services
                 .catalog
@@ -729,8 +736,21 @@ impl AppUseCase {
         } else {
             (Vec::new(), None)
         };
+        let mut page = window.page(items, |item| item.key.clone())?;
+        if offers {
+            let movies: Vec<_> = page
+                .items
+                .iter()
+                .filter(|item| item.facet == MediaFacet::Movie)
+                .map(|item| OfferItem::movie(&item.key.id))
+                .collect();
+            let mut best = self.best_missing_offers(&movies).await?;
+            for item in &mut page.items {
+                item.offer = best.remove(&OfferItem::movie(&item.key.id).scope_key);
+            }
+        }
         Ok(TitlePage {
-            page: window.page(items, |item| item.key.clone())?,
+            page,
             totals,
             libraries,
         })
@@ -830,6 +850,25 @@ impl AppUseCase {
             .await
     }
 
+    /// The last complete list of offers, for anyone who may read missing items.
+    pub async fn missing_offer_index(&self, actor: &User) -> AppResult<Option<OfferIndex>> {
+        self.missing_inventory_libraries(actor).await?;
+        match &self.services.missing_offers {
+            Some(offers) => offers.index().await,
+            None => Ok(None),
+        }
+    }
+
+    async fn best_missing_offers(
+        &self,
+        items: &[OfferItem],
+    ) -> AppResult<HashMap<String, MissingOffer>> {
+        match &self.services.missing_offers {
+            Some(offers) => offers.best(items, self.runtime.environment.now()).await,
+            None => Ok(HashMap::new()),
+        }
+    }
+
     async fn missing_inventory_libraries(&self, actor: &User) -> AppResult<Vec<Library>> {
         let authorization = self.authorization_for_actor(actor).await?;
         let allowed: Vec<_> = self
@@ -901,6 +940,7 @@ impl AppUseCase {
         collection_id: &str,
         facets: Vec<MediaFacet>,
         paging: Paging,
+        offers: bool,
     ) -> AppResult<Page<MissingEpisode>> {
         let library_id = self.missing_inventory_library(actor, title_id).await?.id;
         let mut filter = Filter {
@@ -931,7 +971,19 @@ impl AppUseCase {
             .missing_inventory_episodes(&query, collection_id)
             .await?
             .ok_or_else(scope_not_found)?;
-        window.page(items, |item| item.key.clone())
+        let mut page = window.page(items, |item| item.key.clone())?;
+        if offers {
+            let episodes: Vec<_> = page
+                .items
+                .iter()
+                .map(|item| OfferItem::episode(title_id, &item.key.id))
+                .collect();
+            let mut best = self.best_missing_offers(&episodes).await?;
+            for (item, episode) in page.items.iter_mut().zip(episodes) {
+                item.offer = best.remove(&episode.scope_key);
+            }
+        }
+        Ok(page)
     }
 }
 
