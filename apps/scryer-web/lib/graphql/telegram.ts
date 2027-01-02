@@ -7,6 +7,9 @@ export const statusQuery = `
     }
     telegramLogin @include(if: $canManageSystemSettings) { phase qrUrl qrExpiresAt expiresAt }
     telegramDiscovery { running processed waitUntil error }
+    telegramDepartures @include(if: $canManageSystemSettings) {
+      running startedAt channels { id name status code waitSeconds }
+    }
   }
 `;
 
@@ -55,6 +58,12 @@ export const enableMutation = `
     setTelegramChannelEnabled(id: $id, enabled: $enabled)
   }
 `;
+export const leaveMutation = `
+  mutation TelegramLeave($channels: [TelegramLeaveInput!]!, $confirmed: Boolean!) {
+    leaveTelegramChannels(channels: $channels, confirmed: $confirmed)
+  }
+`;
+export const stopLeavingMutation = `mutation TelegramStopLeaving { cancelTelegramDepartures }`;
 export const suggestionsMutation = `
   mutation TelegramSuggestions($ids: [ID!]!) {
     enableSuggestedTelegramChannels(ids: $ids)

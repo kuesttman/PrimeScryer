@@ -17945,6 +17945,31 @@ const el: LocaleDictionary = {
   "telegram.archivedChannels": "Αρχειοθετημένα",
   "telegram.absent": "Δεν ανήκει πλέον σε αυτόν τον λογαριασμό",
   "telegram.restricted": "Περιορισμένη προώθηση",
+  "telegram.leave.select": "Επιλογή συνομιλιών για αποχώρηση",
+  "telegram.leave.all": "Επιλογή όλων σε αυτήν τη σελίδα",
+  "telegram.leave.pick": "Επιλογή: {{name}}",
+  "telegram.leave.action": "Αποχώρηση από τις επιλεγμένες",
+  "telegram.leave.title": "Αποχώρηση από τις επιλεγμένες συνομιλίες;",
+  "telegram.leave.warning":
+    "Ο λογαριασμός θα αποχωρήσει από τις παρακάτω συνομιλίες. Μια ιδιωτική ομάδα ίσως να μην τον δεχτεί ξανά. Δεν διαγράφονται μηνύματα ή αρχεία.",
+  "telegram.leave.total": "Επιλεγμένες: {{count}}",
+  "telegram.leave.sources":
+    "Υπό παρακολούθηση: {{count}}. Τα νέα αρχεία τους δεν θα εντοπίζονται πλέον.",
+  "telegram.leave.count": "Συνομιλίες για αποχώρηση: {{count}}",
+  "telegram.leave.stays": "Παραμένει",
+  "telegram.leave.source": "Υπό παρακολούθηση",
+  "telegram.leave.include":
+    "Αποχώρηση και από τις συνομιλίες υπό παρακολούθηση",
+  "telegram.leave.confirm": "Αποχώρηση",
+  "telegram.leave.results": "Αποχώρηση από συνομιλίες",
+  "telegram.leave.progress": "Ολοκληρώθηκαν: {{done}} από {{total}}",
+  "telegram.leave.pending": "Σε αναμονή",
+  "telegram.leave.left": "Αποχώρησε",
+  "telegram.leave.already": "Είχε ήδη αποχωρήσει",
+  "telegram.leave.refused": "Δεν αποχώρησε",
+  "telegram.leave.postponed": "Αναβλήθηκε",
+  "telegram.leave.unsaved": "Αποχώρησε, η λίστα δεν ενημερώθηκε",
+  "telegram.leave.unknown": "Άγνωστο αποτέλεσμα",
   "telegram.reason.content": "Λέξεις-κλειδιά πολυμέσων",
   "telegram.reason.format": "Μορφή ή ανάλυση",
   "telegram.reason.language": "Μεταγλώττιση ή υπότιτλοι",
@@ -18006,6 +18031,16 @@ const el: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Αποθηκεύστε πρώτα τα διαπιστευτήρια API.",
   "telegram.refusal.store":
     "Δεν ήταν δυνατή η αποθήκευση των αλλαγών στο Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Επιβεβαιώστε πριν από την αποχώρηση από συνομιλίες.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Αυτή η συνομιλία παρακολουθείται και δεν συμπεριλήφθηκε στην επιβεβαίωση.",
+  "telegram.refusal.channelOwned":
+    "Αυτός ο λογαριασμός δημιούργησε τη συνομιλία.",
+  "telegram.refusal.channelChanged":
+    "Αυτή η συνομιλία άλλαξε. Ανανεώστε τη λίστα και ελέγξτε την ξανά.",
+  "telegram.refusal.channelUnknown":
+    "Αυτή η συνομιλία δεν υπάρχει στην αποθηκευμένη λίστα.",
   "settings.catalogSources": "Πηγές καταλόγου",
   "catalogSources.hideUrl": "Απόκρυψη URL",
   "catalogSources.showUrl": "Εμφάνιση URL",

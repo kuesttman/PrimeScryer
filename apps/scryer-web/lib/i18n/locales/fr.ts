@@ -17915,6 +17915,30 @@ const fr: LocaleDictionary = {
   "telegram.archivedChannels": "Archivés",
   "telegram.absent": "Ne figure plus dans ce compte",
   "telegram.restricted": "Transfert restreint",
+  "telegram.leave.select": "Sélectionner des discussions à quitter",
+  "telegram.leave.all": "Tout sélectionner sur cette page",
+  "telegram.leave.pick": "Sélectionner {{name}}",
+  "telegram.leave.action": "Quitter la sélection",
+  "telegram.leave.title": "Quitter les discussions sélectionnées ?",
+  "telegram.leave.warning":
+    "Le compte quittera les discussions ci-dessous. Un groupe privé pourrait ne pas le laisser revenir. Aucun message ni fichier n’est supprimé.",
+  "telegram.leave.total": "Sélection : {{count}}",
+  "telegram.leave.sources":
+    "Surveillées : {{count}}. Leurs nouveaux fichiers ne seront plus trouvés.",
+  "telegram.leave.count": "Discussions à quitter : {{count}}",
+  "telegram.leave.stays": "Conservée",
+  "telegram.leave.source": "Surveillée",
+  "telegram.leave.include": "Quitter aussi les discussions surveillées",
+  "telegram.leave.confirm": "Quitter",
+  "telegram.leave.results": "Départ des discussions",
+  "telegram.leave.progress": "Traitées : {{done}} sur {{total}}",
+  "telegram.leave.pending": "En attente",
+  "telegram.leave.left": "Quittée",
+  "telegram.leave.already": "Déjà quittée",
+  "telegram.leave.refused": "Non quittée",
+  "telegram.leave.postponed": "Reportée",
+  "telegram.leave.unsaved": "Quittée, liste non mise à jour",
+  "telegram.leave.unknown": "Résultat inconnu",
   "telegram.reason.content": "Mots-clés multimédias",
   "telegram.reason.format": "Format ou résolution",
   "telegram.reason.language": "Doublage ou sous-titres",
@@ -17976,6 +18000,15 @@ const fr: LocaleDictionary = {
     "Enregistrez d’abord vos identifiants de l’API.",
   "telegram.refusal.store":
     "Impossible d’enregistrer les modifications de Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirmez avant de quitter des discussions.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Cette discussion est surveillée et n’était pas incluse dans la confirmation.",
+  "telegram.refusal.channelOwned": "Ce compte a créé la discussion.",
+  "telegram.refusal.channelChanged":
+    "Cette discussion a changé. Actualisez la liste et vérifiez-la de nouveau.",
+  "telegram.refusal.channelUnknown":
+    "Cette discussion ne figure pas dans la liste enregistrée.",
   "settings.catalogSources": "Sources de catalogue",
   "catalogSources.hideUrl": "Masquer l’URL",
   "catalogSources.showUrl": "Afficher l’URL",

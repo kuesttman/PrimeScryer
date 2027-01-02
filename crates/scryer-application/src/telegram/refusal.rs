@@ -67,8 +67,23 @@ pub const CHANNEL_ABSENT: &str = "TELEGRAM_CHANNEL_ABSENT";
 pub const HISTORY_WITHHELD: &str = "TELEGRAM_HISTORY_WITHHELD";
 /// The automatic read in progress already includes this dialog.
 pub const HISTORY_IN_PROGRESS: &str = "TELEGRAM_HISTORY_IN_PROGRESS";
+/// The operator did not confirm leaving these dialogs.
+pub const LEAVE_UNCONFIRMED: &str = "TELEGRAM_LEAVE_UNCONFIRMED";
+/// The dialog is a monitored source and its removal was not confirmed.
+pub const LEAVE_SOURCE_UNCONFIRMED: &str = "TELEGRAM_LEAVE_SOURCE_UNCONFIRMED";
+/// This account created the dialog, so it does not leave it.
+pub const CHANNEL_OWNED: &str = "TELEGRAM_CHANNEL_OWNED";
+/// The dialog no longer has the name the operator confirmed.
+pub const CHANNEL_CHANGED: &str = "TELEGRAM_CHANNEL_CHANGED";
+/// The identifier is not a channel or group in the saved inventory.
+pub const CHANNEL_UNKNOWN: &str = "TELEGRAM_CHANNEL_UNKNOWN";
 
 pub const ALL: &[&str] = &[
+    LEAVE_UNCONFIRMED,
+    LEAVE_SOURCE_UNCONFIRMED,
+    CHANNEL_OWNED,
+    CHANNEL_CHANGED,
+    CHANNEL_UNKNOWN,
     CHANNEL_INACCESSIBLE,
     CHANNEL_DISABLED,
     CHANNEL_ABSENT,
@@ -140,6 +155,11 @@ pub fn refused(code: &'static str) -> crate::AppError {
         CHANNEL_ABSENT => "This dialog is no longer available.",
         HISTORY_WITHHELD => "Telegram counts files in this dialog but returned none of them.",
         HISTORY_IN_PROGRESS => "The read in progress already includes this dialog.",
+        LEAVE_UNCONFIRMED => "Confirm that the account should leave these chats.",
+        LEAVE_SOURCE_UNCONFIRMED => "This chat is a monitored source. Confirm it explicitly.",
+        CHANNEL_OWNED => "This account created the chat and does not leave it.",
+        CHANNEL_CHANGED => "The chat changed since it was listed. Refresh the list.",
+        CHANNEL_UNKNOWN => "The chat is not in the saved list of channels and groups.",
         STORE => "The Telegram changes could not be saved.",
         _ => "Telegram is unavailable.",
     };
