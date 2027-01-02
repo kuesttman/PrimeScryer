@@ -682,6 +682,12 @@ jobs:
           if [ -n "$PACKAGES" ]; then
             args=()
             for package in $PACKAGES; do args+=(-p "$package"); done
+            # The server always builds the application with its runtime
+            # features. Without the server in the selection they stay off:
+            # their tests are left out and their helpers count as dead code.
+            case " $PACKAGES " in
+              *" scryer-application "*) args+=(--features scryer-application/runtime) ;;
+            esac
             cargo nextest run --locked --no-fail-fast "${tool[@]}" "${args[@]}" || status=1
             if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-focused.xml; fi
           fi
