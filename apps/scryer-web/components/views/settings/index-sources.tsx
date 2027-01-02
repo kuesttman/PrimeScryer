@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { KeyRound, Pencil, Trash2 } from "lucide-react";
 
 import { DecisionTag } from "@/components/common/decision-tag";
@@ -293,6 +293,7 @@ export function IndexSourceDialog(
 ) {
   const t = useTranslate();
   const { source, busy, onCancel } = props;
+  const trigger = useRef<HTMLElement | null>(null);
   return (
     <Dialog
       open
@@ -304,6 +305,17 @@ export function IndexSourceDialog(
         className="max-h-[calc(100dvh-2rem)] min-w-0 overflow-y-auto p-4 sm:p-6"
         aria-describedby={undefined}
         showCloseButton={!busy}
+        onOpenAutoFocus={() => {
+          trigger.current =
+            document.activeElement instanceof HTMLElement
+              ? document.activeElement
+              : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          if (!trigger.current?.isConnected) return;
+          event.preventDefault();
+          trigger.current.focus();
+        }}
       >
         <DialogHeader className="pe-6">
           <DialogTitle>
