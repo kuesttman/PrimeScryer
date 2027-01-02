@@ -9703,7 +9703,13 @@ const nl: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "Label bestanden als een geselecteerd audiospoor een niet-toegestane codec gebruikt.",
   "fileTags.legacyContainer": "Verouderd formaat",
-  "fileTags.legacyContainerDetail": "Zoek een betere versie in MKV of MP4",
+  "fileTags.legacyContainerDetail":
+    "Zoek een betere versie in een toegestane container",
+  "fileTags.formatSource": "Geaccepteerde formaten",
+  "fileTags.libraryRules": "Bibliotheekregels",
+  "fileTags.ownList": "Eigen lijst",
+  "fileTags.libraryRulesHelp":
+    "Gebruikt de formaten die elke bibliotheek accepteert. Een wijziging van de bibliotheekregels geldt vanaf de volgende evaluatie van deze regel.",
   "fileTags.allowedContainers": "Toegestane containers",
   "fileTags.legacyContainerRuleDescription":
     "Label bestanden als de bij de analyse gevonden container niet op de lijst met toegestane containers staat.",

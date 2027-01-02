@@ -64,9 +64,12 @@ a mark. DDP and EAC3 Atmos count as EAC3. These actions only tag files.
 The three allowlist measures (container, video codec and audio codec) also
 accept the threshold `"LIBRARY_RULES"`. Scryer then compares each file with
 what its library accepts (`libraryRules`), including the audio tracks to
-check, and records that list as the evidence's `threshold`. Saving library rules
-evaluates nothing: tags change at the rule's next evaluation. A rule that
-spells out its own list ignores the library rules. To make it follow them, replace the list with
+check, and records that list as the evidence's `threshold`. The Legacy format template pairs it with
+`LEGACY_CONTAINER`, the Video codec template with `UNSUPPORTED_VIDEO_CODEC`
+and the Audio codec template with `UNSUPPORTED_AUDIO_CODEC`. Saving library
+rules evaluates nothing: tags change at the rule's next evaluation. A rule
+that spells out its own list, including one saved from an older template,
+ignores the library rules. To make it follow them, replace the list with
 `"LIBRARY_RULES"` and save.
 
 `missing_medium` matches the subject's existing files when none of its

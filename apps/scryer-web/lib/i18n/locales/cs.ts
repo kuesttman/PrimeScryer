@@ -6559,7 +6559,12 @@ const cs: LocaleDictionary = {
     "Označit soubory, pokud vybraná zvuková stopa používá nepovolený kodek.",
   "fileTags.legacyContainer": "Zastaralý formát",
   "fileTags.legacyContainerDetail":
-    "Vyhledat lepší verzi ve formátu MKV nebo MP4",
+    "Vyhledat lepší verzi v povoleném kontejneru",
+  "fileTags.formatSource": "Přijímané formáty",
+  "fileTags.libraryRules": "Pravidla knihovny",
+  "fileTags.ownList": "Vlastní seznam",
+  "fileTags.libraryRulesHelp":
+    "Použijí se formáty, které přijímá každá knihovna. Změna pravidel knihovny se projeví při příštím vyhodnocení tohoto pravidla.",
   "fileTags.allowedContainers": "Povolené kontejnery",
   "fileTags.legacyContainerRuleDescription":
     "Označit soubory, u kterých analýza zjistila kontejner mimo seznam povolených.",

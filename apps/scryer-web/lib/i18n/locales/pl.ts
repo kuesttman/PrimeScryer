@@ -9829,7 +9829,12 @@ const pl: LocaleDictionary = {
     "Oznacz pliki, jeśli wybrana ścieżka audio używa niedozwolonego kodeka.",
   "fileTags.legacyContainer": "Przestarzały format",
   "fileTags.legacyContainerDetail":
-    "Wyszukaj lepszą wersję w formacie MKV lub MP4",
+    "Wyszukaj lepszą wersję w dozwolonym kontenerze",
+  "fileTags.formatSource": "Akceptowane formaty",
+  "fileTags.libraryRules": "Reguły biblioteki",
+  "fileTags.ownList": "Własna lista",
+  "fileTags.libraryRulesHelp":
+    "Używa formatów akceptowanych przez każdą bibliotekę. Zmiana reguł biblioteki zacznie obowiązywać przy następnej ocenie tej reguły.",
   "fileTags.allowedContainers": "Dozwolone kontenery",
   "fileTags.legacyContainerRuleDescription":
     "Oznacz pliki, których kontenera wykrytego podczas analizy nie ma na liście dozwolonych.",

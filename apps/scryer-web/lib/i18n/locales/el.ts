@@ -9945,7 +9945,13 @@ const el: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "Προσθήκη ετικέτας αν ένα επιλεγμένο κομμάτι ήχου χρησιμοποιεί μη επιτρεπόμενο codec.",
   "fileTags.legacyContainer": "Παλιότερη μορφή",
-  "fileTags.legacyContainerDetail": "Αναζήτηση καλύτερης έκδοσης σε MKV ή MP4",
+  "fileTags.legacyContainerDetail":
+    "Αναζήτηση καλύτερης έκδοσης σε επιτρεπόμενο περιέκτη",
+  "fileTags.formatSource": "Αποδεκτές μορφές",
+  "fileTags.libraryRules": "Κανόνες βιβλιοθήκης",
+  "fileTags.ownList": "Δική του λίστα",
+  "fileTags.libraryRulesHelp":
+    "Χρησιμοποιεί τις μορφές που δέχεται κάθε βιβλιοθήκη. Μια αλλαγή στους κανόνες βιβλιοθήκης ισχύει από την επόμενη αξιολόγηση αυτού του κανόνα.",
   "fileTags.allowedContainers": "Επιτρεπόμενοι περιέκτες",
   "fileTags.legacyContainerRuleDescription":
     "Προσθήκη ετικέτας σε αρχεία όταν η ανάλυση εντοπίζει περιέκτη εκτός της λίστας επιτρεπόμενων περιεκτών.",

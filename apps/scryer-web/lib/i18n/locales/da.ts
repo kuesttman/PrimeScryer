@@ -9736,7 +9736,13 @@ const da: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "Mærk filer, når et valgt lydspor bruger et codec, der ikke er tilladt.",
   "fileTags.legacyContainer": "Ældre format",
-  "fileTags.legacyContainerDetail": "Find en bedre version i MKV eller MP4",
+  "fileTags.legacyContainerDetail":
+    "Find en bedre version i en tilladt container",
+  "fileTags.formatSource": "Accepterede formater",
+  "fileTags.libraryRules": "Biblioteksregler",
+  "fileTags.ownList": "Egen liste",
+  "fileTags.libraryRulesHelp":
+    "Bruger de formater, som hvert bibliotek accepterer. En ændring af biblioteksreglerne slår igennem, næste gang denne regel evalueres.",
   "fileTags.allowedContainers": "Tilladte containere",
   "fileTags.legacyContainerRuleDescription":
     "Mærk filer, hvor analysen viser en container, der ikke er på listen over tilladte containere.",

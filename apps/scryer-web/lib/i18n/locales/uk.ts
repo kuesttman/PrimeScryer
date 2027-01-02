@@ -9734,7 +9734,13 @@ const uk: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "Позначити файли, якщо вибрана аудіодоріжка використовує недозволений кодек.",
   "fileTags.legacyContainer": "Застарілий формат",
-  "fileTags.legacyContainerDetail": "Знайти кращу версію у форматі MKV або MP4",
+  "fileTags.legacyContainerDetail":
+    "Знайти кращу версію в дозволеному контейнері",
+  "fileTags.formatSource": "Прийнятні формати",
+  "fileTags.libraryRules": "Правила бібліотеки",
+  "fileTags.ownList": "Власний список",
+  "fileTags.libraryRulesHelp":
+    "Використовуються формати, які приймає кожна бібліотека. Зміна правил бібліотеки набуде чинності під час наступного оцінювання цього правила.",
   "fileTags.allowedContainers": "Дозволені контейнери",
   "fileTags.legacyContainerRuleDescription":
     "Позначити файли, якщо виявленого під час аналізу контейнера немає в списку дозволених.",

@@ -8636,7 +8636,12 @@ const zh_CN: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "如果所选音轨中有任何一条使用了允许列表之外的编码，则为文件添加标签。",
   "fileTags.legacyContainer": "旧格式",
-  "fileTags.legacyContainerDetail": "查找更好的 MKV 或 MP4 版本",
+  "fileTags.legacyContainerDetail": "查找采用允许封装格式的更好版本",
+  "fileTags.formatSource": "接受的格式",
+  "fileTags.libraryRules": "媒体库规则",
+  "fileTags.ownList": "自定义列表",
+  "fileTags.libraryRulesHelp":
+    "使用各媒体库接受的格式。媒体库规则的更改将在此规则下次评估时生效。",
   "fileTags.allowedContainers": "允许的封装格式",
   "fileTags.legacyContainerRuleDescription":
     "为分析检测出的封装格式不在允许列表中的文件添加标签。",

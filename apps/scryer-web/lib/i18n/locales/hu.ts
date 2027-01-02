@@ -9771,7 +9771,12 @@ const hu: LocaleDictionary = {
     "A fájlok címkézése, ha egy kiválasztott hangsáv nem engedélyezett kodeket használ.",
   "fileTags.legacyContainer": "Elavult formátum",
   "fileTags.legacyContainerDetail":
-    "Jobb verzió keresése MKV vagy MP4 formátumban",
+    "Jobb verzió keresése engedélyezett konténerben",
+  "fileTags.formatSource": "Elfogadott formátumok",
+  "fileTags.libraryRules": "Könyvtári szabályok",
+  "fileTags.ownList": "Saját lista",
+  "fileTags.libraryRulesHelp":
+    "Az egyes könyvtárak által elfogadott formátumokat használja. A könyvtári szabályok módosítása a szabály következő kiértékelésekor lép érvénybe.",
   "fileTags.allowedContainers": "Engedélyezett konténerek",
   "fileTags.legacyContainerRuleDescription":
     "Azon fájlok címkézése, amelyeknél az elemzés az engedélyezett listán nem szereplő konténert észlelt.",

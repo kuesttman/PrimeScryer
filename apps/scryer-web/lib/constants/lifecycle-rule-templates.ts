@@ -1,5 +1,6 @@
 import {
   fileTagTemplateSource,
+  LIBRARY_RULES_TEMPLATES,
   type FileTagTemplateParameters,
 } from "../utils/lifecycle-file-tag-templates.ts";
 
@@ -68,19 +69,21 @@ export const LIFECYCLE_RULE_TEMPLATES: LifecycleRuleTemplate[] = [
     kind: "NONSTANDARD_CODEC",
     codecs: ["H.264", "H.265", "AV1"],
   }),
-  fileTagTemplate("legacy-container", "fileTags.legacyContainer", {
-    kind: "LEGACY_CONTAINER",
-    containers: ["MKV", "MP4"],
-  }),
-  fileTagTemplate("unsupported-video-codec", "fileTags.unsupportedVideoCodec", {
-    kind: "UNSUPPORTED_VIDEO_CODEC",
-    codecs: ["H.264", "H.265"],
-  }),
-  fileTagTemplate("unsupported-audio-codec", "fileTags.unsupportedAudioCodec", {
-    kind: "UNSUPPORTED_AUDIO_CODEC",
-    codecs: ["AAC", "AC3", "EAC3", "FLAC", "MP3", "OPUS"],
-    tracks: "PRIMARY",
-  }),
+  fileTagTemplate(
+    "legacy-container",
+    "fileTags.legacyContainer",
+    LIBRARY_RULES_TEMPLATES.LEGACY_CONTAINER,
+  ),
+  fileTagTemplate(
+    "unsupported-video-codec",
+    "fileTags.unsupportedVideoCodec",
+    LIBRARY_RULES_TEMPLATES.UNSUPPORTED_VIDEO_CODEC,
+  ),
+  fileTagTemplate(
+    "unsupported-audio-codec",
+    "fileTags.unsupportedAudioCodec",
+    LIBRARY_RULES_TEMPLATES.UNSUPPORTED_AUDIO_CODEC,
+  ),
   fileTagTemplate("missing-medium", "fileTags.missingMedium", {
     kind: "MISSING_MEDIUM",
     minResolution: "1080",

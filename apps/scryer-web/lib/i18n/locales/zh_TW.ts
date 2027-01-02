@@ -6096,7 +6096,12 @@ const zh_TW: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "如果選取的任一音軌使用允許清單以外的編碼，則為檔案加上標籤。",
   "fileTags.legacyContainer": "舊版格式",
-  "fileTags.legacyContainerDetail": "尋找品質更好的 MKV 或 MP4 版本",
+  "fileTags.legacyContainerDetail": "尋找採用允許容器格式的更好版本",
+  "fileTags.formatSource": "接受的格式",
+  "fileTags.libraryRules": "媒體庫規則",
+  "fileTags.ownList": "自訂清單",
+  "fileTags.libraryRulesHelp":
+    "使用各媒體庫接受的格式。媒體庫規則的變更會在此規則下次評估時生效。",
   "fileTags.allowedContainers": "允許的容器格式",
   "fileTags.legacyContainerRuleDescription":
     "若分析偵測到的容器格式不在允許清單中，便為檔案加上標籤。",
