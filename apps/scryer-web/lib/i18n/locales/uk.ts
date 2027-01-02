@@ -18229,6 +18229,46 @@ const uk: LocaleDictionary = {
     "Цей обліковий запис не може відкрити всі вибрані теки.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Підключення Диска тим часом змінилися. Спробуйте ще раз.",
+  "libraryRules.title": "Правила бібліотеки",
+  "libraryRules.help":
+    "Під час збереження записуються лише правила. Жоден файл не змінюється, не переміщується й не видаляється.",
+  "libraryRules.types": "Типи",
+  "libraryRules.formats": "Формати",
+  "libraryRules.containers": "Контейнери",
+  "libraryRules.preferred": "Бажаний контейнер",
+  "libraryRules.season": "Контейнер сезону",
+  "libraryRules.season.majority": "Найчастіший у сезоні",
+  "libraryRules.season.any": "Будь-який дозволений контейнер",
+  "libraryRules.tie": "Контейнер за рівної кількості",
+  "libraryRules.own": "Задано тут",
+  "libraryRules.inherited": "Успадковано: {{scope}}",
+  "libraryRules.default": "Системне значення",
+  "libraryRules.inherit": "Успадкувати знову",
+  "libraryRules.reset": "Повернути системне значення",
+  "libraryRules.resetPending":
+    "Системне значення почне діяти після збереження.",
+  "libraryRules.empty": "Виберіть принаймні один варіант.",
+  "libraryRules.notAccepted": "{{value}} немає серед дозволених контейнерів.",
+  "libraryRules.changedElsewhere": "Змінено в іншому місці",
+  "libraryRules.savedNow": "Зараз збережено: {{value}}",
+  "libraryRules.conflict":
+    "Ці правила змінено в іншому місці. Ваші правки збережено на сторінці. Перезавантажте правила й порівняйте перед збереженням.",
+  "libraryRules.reload": "Перезавантажити й порівняти",
+  "libraryRules.compare":
+    "Правила перезавантажено. Позначені поля змінено в іншому місці; ваші незбережені правки залишилися.",
+  "libraryRules.discardHelp": "Незбережені правки цих правил буде втрачено.",
+  "libraryRules.revision": "Ревізія {{id}}",
+  "libraryRules.related": "Пов’язані налаштування",
+  "libraryRules.naming": "Назви й теки",
+  "libraryRules.drives": "Диски: {{count}}",
+  "libraryRules.refusal.unknownCodec": "Scryer не розпізнає кодек {{value}}.",
+  "libraryRules.refusal.invalidContainer": "{{value}} не є відеоконтейнером.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} не буде дозволено тут: {{scope}}.",
+  "libraryRules.refusal.limit": "Виберіть не більше {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Цієї бібліотеки більше немає.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Виберіть тип або бібліотеку, але не обидва варіанти.",
 };
 
 export default uk;

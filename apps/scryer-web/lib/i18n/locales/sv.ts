@@ -18249,6 +18249,50 @@ const sv: LocaleDictionary = {
     "Kontot kan inte öppna alla valda mappar.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Drive-anslutningarna ändrades under tiden. Försök igen.",
+  "libraryRules.title": "Biblioteksregler",
+  "libraryRules.help":
+    "När du sparar lagras bara reglerna. Ingen fil ändras, flyttas eller tas bort.",
+  "libraryRules.types": "Typer",
+  "libraryRules.formats": "Format",
+  "libraryRules.containers": "Behållare",
+  "libraryRules.preferred": "Föredragen behållare",
+  "libraryRules.season": "Säsongens behållare",
+  "libraryRules.season.majority": "Den vanligaste i säsongen",
+  "libraryRules.season.any": "Valfri tillåten behållare",
+  "libraryRules.tie": "Behållare vid lika antal",
+  "libraryRules.own": "Angivet här",
+  "libraryRules.inherited": "Ärvt: {{scope}}",
+  "libraryRules.default": "Systemets standard",
+  "libraryRules.inherit": "Ärv igen",
+  "libraryRules.reset": "Använd systemets standard",
+  "libraryRules.resetPending": "Systemets standard gäller när du har sparat.",
+  "libraryRules.empty": "Välj minst en.",
+  "libraryRules.notAccepted":
+    "{{value}} finns inte bland de tillåtna behållarna.",
+  "libraryRules.changedElsewhere": "Ändrat på annat håll",
+  "libraryRules.savedNow": "Sparat nu: {{value}}",
+  "libraryRules.conflict":
+    "Reglerna har ändrats på annat håll. Dina ändringar finns kvar. Läs in igen och jämför innan du sparar.",
+  "libraryRules.reload": "Läs in igen och jämför",
+  "libraryRules.compare":
+    "Reglerna har lästs in igen. Markerade fält har ändrats på annat håll; dina osparade ändringar finns kvar.",
+  "libraryRules.discardHelp":
+    "Dina osparade ändringar av reglerna går förlorade.",
+  "libraryRules.revision": "Revision {{id}}",
+  "libraryRules.related": "Relaterade inställningar",
+  "libraryRules.naming": "Namn och mappar",
+  "libraryRules.drives": "Enheter: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer känner inte igen kodeken {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} är inte en videobehållare.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} skulle inte tillåtas i: {{scope}}.",
+  "libraryRules.refusal.limit": "Välj högst {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound":
+    "Det här biblioteket finns inte längre.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Välj en typ eller ett bibliotek, inte båda.",
 };
 
 export default sv;

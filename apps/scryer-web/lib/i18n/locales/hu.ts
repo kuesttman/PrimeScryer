@@ -18241,6 +18241,49 @@ const hu: LocaleDictionary = {
     "Ez a fiók nem tudja megnyitni az összes kiválasztott mappát.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "A Drive-kapcsolatok közben megváltoztak. Próbálja újra.",
+  "libraryRules.title": "Könyvtári szabályok",
+  "libraryRules.help":
+    "A mentés csak a szabályokat tárolja. Egyetlen fájl sem módosul, nem kerül át máshová és nem törlődik.",
+  "libraryRules.types": "Típusok",
+  "libraryRules.formats": "Formátumok",
+  "libraryRules.containers": "Konténerek",
+  "libraryRules.preferred": "Előnyben részesített konténer",
+  "libraryRules.season": "Az évad konténere",
+  "libraryRules.season.majority": "Az évadban leggyakoribb",
+  "libraryRules.season.any": "Bármely engedélyezett konténer",
+  "libraryRules.tie": "Konténer egyenlőség esetén",
+  "libraryRules.own": "Itt beállítva",
+  "libraryRules.inherited": "Örökölt: {{scope}}",
+  "libraryRules.default": "Rendszer alapértéke",
+  "libraryRules.inherit": "Öröklés újra",
+  "libraryRules.reset": "A rendszer alapértékének használata",
+  "libraryRules.resetPending":
+    "Mentés után a rendszer alapértéke lép érvénybe.",
+  "libraryRules.empty": "Válassz legalább egyet.",
+  "libraryRules.notAccepted":
+    "A(z) {{value}} nem szerepel az engedélyezett konténerek között.",
+  "libraryRules.changedElsewhere": "Máshol módosítva",
+  "libraryRules.savedNow": "Jelenleg mentve: {{value}}",
+  "libraryRules.conflict":
+    "Ezeket a szabályokat máshol módosították. A változtatásaid megmaradtak. Mentés előtt töltsd újra, és hasonlítsd össze őket.",
+  "libraryRules.reload": "Újratöltés és összehasonlítás",
+  "libraryRules.compare":
+    "A szabályok újratöltve. A megjelölt mezők máshol módosultak; a nem mentett változtatásaid megmaradtak.",
+  "libraryRules.discardHelp":
+    "A szabályok nem mentett változtatásai elvesznek.",
+  "libraryRules.revision": "Revízió: {{id}}",
+  "libraryRules.related": "Kapcsolódó beállítások",
+  "libraryRules.naming": "Nevek és mappák",
+  "libraryRules.drives": "Meghajtók: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "A Scryer nem ismeri ezt a kodeket: {{value}}.",
+  "libraryRules.refusal.invalidContainer": "A(z) {{value}} nem videokonténer.",
+  "libraryRules.refusal.containerNotAllowed":
+    "A(z) {{value}} itt nem lenne engedélyezett: {{scope}}.",
+  "libraryRules.refusal.limit": "Legfeljebb {{maximum}} választható.",
+  "libraryRules.refusal.scopeNotFound": "Ez a könyvtár már nem létezik.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Típust vagy könyvtárat válassz, ne mindkettőt.",
 };
 
 export default hu;

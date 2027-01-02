@@ -645,9 +645,10 @@ function MainContent({
     return <ViewLoadingFallback />;
   }
   if (view === "settings") {
-    // This page displays its own permission state for direct links.
+    // These pages display their own permission state for direct links.
     const resolvedSettingsSection =
       settingsSection === "acquisitionSources" ||
+      settingsSection === "libraryRules" ||
       canAccessSettingsSection(
         settingsSection,
         canManageUserAccounts,
@@ -1816,7 +1817,8 @@ function AuthenticatedHomePage({
     if (
       !routeIsCanonical ||
       view !== "settings" ||
-      settingsSection === "acquisitionSources"
+      settingsSection === "acquisitionSources" ||
+      settingsSection === "libraryRules"
     ) {
       return;
     }

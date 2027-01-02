@@ -320,3 +320,5 @@ written in the rule.
 The Rules page’s lifecycle pane, `/automation/rules/lifecycle`, with its
 `/try`, `/candidates` (exclusions too) and `/history` panes. The instance
 switches head every pane.
+
+Library rules are in **Settings → Library rules**, `/settings/library-rules`.

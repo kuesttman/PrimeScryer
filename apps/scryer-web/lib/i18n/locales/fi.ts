@@ -18148,6 +18148,50 @@ const fi: LocaleDictionary = {
     "Tili ei pysty avaamaan kaikkia valittuja kansioita.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Drive-yhteydet muuttuivat sillä välin. Yritä uudelleen.",
+  "libraryRules.title": "Kirjaston säännöt",
+  "libraryRules.help":
+    "Tallennus säilyttää vain säännöt. Yhtään tiedostoa ei muuteta, siirretä eikä poisteta.",
+  "libraryRules.types": "Tyypit",
+  "libraryRules.formats": "Muodot",
+  "libraryRules.containers": "Säiliömuodot",
+  "libraryRules.preferred": "Ensisijainen säiliömuoto",
+  "libraryRules.season": "Kauden säiliömuoto",
+  "libraryRules.season.majority": "Kauden yleisin",
+  "libraryRules.season.any": "Mikä tahansa sallittu säiliömuoto",
+  "libraryRules.tie": "Säiliömuoto tasatilanteessa",
+  "libraryRules.own": "Asetettu tässä",
+  "libraryRules.inherited": "Peritty: {{scope}}",
+  "libraryRules.default": "Järjestelmän oletus",
+  "libraryRules.inherit": "Peri uudelleen",
+  "libraryRules.reset": "Käytä järjestelmän oletusta",
+  "libraryRules.resetPending":
+    "Järjestelmän oletus tulee voimaan tallennuksen jälkeen.",
+  "libraryRules.empty": "Valitse vähintään yksi.",
+  "libraryRules.notAccepted":
+    "{{value}} ei ole sallittujen säiliömuotojen joukossa.",
+  "libraryRules.changedElsewhere": "Muutettu muualla",
+  "libraryRules.savedNow": "Tallennettu nyt: {{value}}",
+  "libraryRules.conflict":
+    "Näitä sääntöjä on muutettu muualla. Muutoksesi säilyivät. Lataa uudelleen ja vertaa ennen tallennusta.",
+  "libraryRules.reload": "Lataa uudelleen ja vertaa",
+  "libraryRules.compare":
+    "Säännöt ladattiin uudelleen. Merkittyjä kenttiä on muutettu muualla; tallentamattomat muutoksesi säilyivät.",
+  "libraryRules.discardHelp":
+    "Tallentamattomat muutoksesi näihin sääntöihin menetetään.",
+  "libraryRules.revision": "Revisio {{id}}",
+  "libraryRules.related": "Aiheeseen liittyvät asetukset",
+  "libraryRules.naming": "Nimet ja kansiot",
+  "libraryRules.drives": "Drive-asemat: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer ei tunnista koodekkia {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} ei ole videon säiliömuoto.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} ei olisi sallittu kohteessa: {{scope}}.",
+  "libraryRules.refusal.limit": "Valitse enintään {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Tätä kirjastoa ei enää ole.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Valitse tyyppi tai kirjasto, ei molempia.",
 };
 
 export default fi;

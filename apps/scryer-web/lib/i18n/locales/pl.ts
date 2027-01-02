@@ -18351,6 +18351,48 @@ const pl: LocaleDictionary = {
     "To konto nie może otworzyć wszystkich wybranych folderów.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Połączenia z Dyskiem zmieniły się w międzyczasie. Spróbuj ponownie.",
+  "libraryRules.title": "Reguły biblioteki",
+  "libraryRules.help":
+    "Zapis przechowuje tylko reguły. Żaden plik nie zostanie zmieniony, przeniesiony ani usunięty.",
+  "libraryRules.types": "Typy",
+  "libraryRules.formats": "Formaty",
+  "libraryRules.containers": "Kontenery",
+  "libraryRules.preferred": "Preferowany kontener",
+  "libraryRules.season": "Kontener sezonu",
+  "libraryRules.season.majority": "Najczęstszy w sezonie",
+  "libraryRules.season.any": "Dowolny dozwolony kontener",
+  "libraryRules.tie": "Kontener przy remisie",
+  "libraryRules.own": "Ustawione tutaj",
+  "libraryRules.inherited": "Odziedziczone: {{scope}}",
+  "libraryRules.default": "Wartość systemowa",
+  "libraryRules.inherit": "Dziedzicz ponownie",
+  "libraryRules.reset": "Użyj wartości systemowej",
+  "libraryRules.resetPending":
+    "Wartość systemowa zacznie obowiązywać po zapisaniu.",
+  "libraryRules.empty": "Wybierz co najmniej jedną pozycję.",
+  "libraryRules.notAccepted": "{{value}} nie należy do dozwolonych kontenerów.",
+  "libraryRules.changedElsewhere": "Zmienione gdzie indziej",
+  "libraryRules.savedNow": "Zapisane teraz: {{value}}",
+  "libraryRules.conflict":
+    "Te reguły zmieniono gdzie indziej. Twoje zmiany zostały zachowane. Wczytaj ponownie, aby porównać przed zapisaniem.",
+  "libraryRules.reload": "Wczytaj ponownie i porównaj",
+  "libraryRules.compare":
+    "Reguły wczytano ponownie. Oznaczone pola zmieniono gdzie indziej; Twoje niezapisane zmiany zostały zachowane.",
+  "libraryRules.discardHelp": "Niezapisane zmiany tych reguł zostaną utracone.",
+  "libraryRules.revision": "Rewizja {{id}}",
+  "libraryRules.related": "Powiązane ustawienia",
+  "libraryRules.naming": "Nazwy i foldery",
+  "libraryRules.drives": "Dyski: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer nie rozpoznaje kodeka {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} nie jest kontenerem wideo.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} nie byłby dozwolony w: {{scope}}.",
+  "libraryRules.refusal.limit": "Wybierz najwyżej {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Ta biblioteka już nie istnieje.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Wybierz typ albo bibliotekę, nie oba naraz.",
 };
 
 export default pl;

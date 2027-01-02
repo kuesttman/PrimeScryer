@@ -18182,6 +18182,48 @@ const da: LocaleDictionary = {
     "Kontoen kan ikke åbne alle de valgte mapper.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Drive-forbindelserne blev ændret imens. Prøv igen.",
+  "libraryRules.title": "Biblioteksregler",
+  "libraryRules.help":
+    "Når du gemmer, lagres kun reglerne. Ingen fil ændres, flyttes eller slettes.",
+  "libraryRules.types": "Typer",
+  "libraryRules.formats": "Formater",
+  "libraryRules.containers": "Containere",
+  "libraryRules.preferred": "Foretrukken container",
+  "libraryRules.season": "Sæsonens container",
+  "libraryRules.season.majority": "Den mest almindelige i sæsonen",
+  "libraryRules.season.any": "Enhver tilladt container",
+  "libraryRules.tie": "Container ved lighed",
+  "libraryRules.own": "Angivet her",
+  "libraryRules.inherited": "Arvet: {{scope}}",
+  "libraryRules.default": "Systemets standard",
+  "libraryRules.inherit": "Arv igen",
+  "libraryRules.reset": "Brug systemets standard",
+  "libraryRules.resetPending": "Systemets standard gælder, når du har gemt.",
+  "libraryRules.empty": "Vælg mindst én.",
+  "libraryRules.notAccepted":
+    "{{value}} er ikke blandt de tilladte containere.",
+  "libraryRules.changedElsewhere": "Ændret et andet sted",
+  "libraryRules.savedNow": "Gemt nu: {{value}}",
+  "libraryRules.conflict":
+    "Reglerne er ændret et andet sted. Dine ændringer er bevaret. Genindlæs for at sammenligne, før du gemmer.",
+  "libraryRules.reload": "Genindlæs og sammenlign",
+  "libraryRules.compare":
+    "Reglerne er genindlæst. Markerede felter er ændret et andet sted; dine ikke-gemte ændringer er bevaret.",
+  "libraryRules.discardHelp": "Dine ikke-gemte ændringer af reglerne går tabt.",
+  "libraryRules.revision": "Revision {{id}}",
+  "libraryRules.related": "Relaterede indstillinger",
+  "libraryRules.naming": "Navne og mapper",
+  "libraryRules.drives": "Drev: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer genkender ikke codec'et {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} er ikke en videocontainer.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} ville ikke være tilladt i: {{scope}}.",
+  "libraryRules.refusal.limit": "Vælg højst {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Dette bibliotek findes ikke længere.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Vælg en type eller et bibliotek, ikke begge.",
 };
 
 export default da;

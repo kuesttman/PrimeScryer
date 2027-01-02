@@ -17907,6 +17907,49 @@ const tr: LocaleDictionary = {
     "Bu hesap seçilen tüm klasörleri açamıyor.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Drive bağlantıları bu arada değişti. Yeniden deneyin.",
+  "libraryRules.title": "Kitaplık kuralları",
+  "libraryRules.help":
+    "Kaydetmek yalnızca kuralları saklar. Hiçbir dosya değiştirilmez, taşınmaz veya silinmez.",
+  "libraryRules.types": "Türler",
+  "libraryRules.formats": "Biçimler",
+  "libraryRules.containers": "Kapsayıcılar",
+  "libraryRules.preferred": "Tercih edilen kapsayıcı",
+  "libraryRules.season": "Sezonun kapsayıcısı",
+  "libraryRules.season.majority": "Sezonda en yaygın olan",
+  "libraryRules.season.any": "İzin verilen herhangi bir kapsayıcı",
+  "libraryRules.tie": "Eşitlik durumunda kapsayıcı",
+  "libraryRules.own": "Burada ayarlandı",
+  "libraryRules.inherited": "Devralındı: {{scope}}",
+  "libraryRules.default": "Sistem varsayılanı",
+  "libraryRules.inherit": "Yeniden devral",
+  "libraryRules.reset": "Sistem varsayılanını kullan",
+  "libraryRules.resetPending":
+    "Kaydettikten sonra sistem varsayılanı geçerli olur.",
+  "libraryRules.empty": "En az birini seçin.",
+  "libraryRules.notAccepted":
+    "{{value}}, izin verilen kapsayıcılar arasında değil.",
+  "libraryRules.changedElsewhere": "Başka yerde değiştirildi",
+  "libraryRules.savedNow": "Şu an kayıtlı: {{value}}",
+  "libraryRules.conflict":
+    "Bu kurallar başka yerde değiştirildi. Düzenlemeleriniz korunuyor. Kaydetmeden önce yeniden yükleyip karşılaştırın.",
+  "libraryRules.reload": "Yeniden yükle ve karşılaştır",
+  "libraryRules.compare":
+    "Kurallar yeniden yüklendi. İşaretli alanlar başka yerde değiştirildi; kaydedilmemiş düzenlemeleriniz korundu.",
+  "libraryRules.discardHelp":
+    "Bu kurallardaki kaydedilmemiş düzenlemeleriniz kaybolacak.",
+  "libraryRules.revision": "Revizyon {{id}}",
+  "libraryRules.related": "İlgili ayarlar",
+  "libraryRules.naming": "Adlar ve klasörler",
+  "libraryRules.drives": "Sürücüler: {{count}}",
+  "libraryRules.refusal.unknownCodec": "Scryer {{value}} codec'ini tanımıyor.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} bir video kapsayıcısı değil.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} şurada kabul edilmez: {{scope}}.",
+  "libraryRules.refusal.limit": "En fazla {{maximum}} tane seçin.",
+  "libraryRules.refusal.scopeNotFound": "Bu kitaplık artık yok.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Bir tür veya bir kitaplık seçin, ikisini birden değil.",
 };
 
 export default tr;

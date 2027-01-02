@@ -18465,6 +18465,49 @@ const it: LocaleDictionary = {
     "Questo account non può aprire tutte le cartelle scelte.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Le connessioni Drive sono cambiate nel frattempo. Riprova.",
+  "libraryRules.title": "Regole della libreria",
+  "libraryRules.help":
+    "Il salvataggio memorizza solo le regole. Nessun file viene modificato, spostato o eliminato.",
+  "libraryRules.types": "Tipi",
+  "libraryRules.formats": "Formati",
+  "libraryRules.containers": "Contenitori",
+  "libraryRules.preferred": "Contenitore preferito",
+  "libraryRules.season": "Contenitore della stagione",
+  "libraryRules.season.majority": "Il più comune nella stagione",
+  "libraryRules.season.any": "Qualsiasi contenitore accettato",
+  "libraryRules.tie": "Contenitore in caso di parità",
+  "libraryRules.own": "Impostato qui",
+  "libraryRules.inherited": "Ereditato: {{scope}}",
+  "libraryRules.default": "Valore di sistema",
+  "libraryRules.inherit": "Eredita di nuovo",
+  "libraryRules.reset": "Usa il valore di sistema",
+  "libraryRules.resetPending":
+    "Il valore di sistema si applicherà dopo il salvataggio.",
+  "libraryRules.empty": "Scegline almeno uno.",
+  "libraryRules.notAccepted": "{{value}} non è tra i contenitori accettati.",
+  "libraryRules.changedElsewhere": "Modificato altrove",
+  "libraryRules.savedNow": "Salvato ora: {{value}}",
+  "libraryRules.conflict":
+    "Queste regole sono state modificate altrove. Le tue modifiche sono conservate. Ricarica per confrontare prima di salvare.",
+  "libraryRules.reload": "Ricarica e confronta",
+  "libraryRules.compare":
+    "Regole ricaricate. I campi contrassegnati sono stati modificati altrove; le tue modifiche non salvate sono state conservate.",
+  "libraryRules.discardHelp":
+    "Le modifiche non salvate a queste regole andranno perse.",
+  "libraryRules.revision": "Revisione {{id}}",
+  "libraryRules.related": "Impostazioni correlate",
+  "libraryRules.naming": "Nomi e cartelle",
+  "libraryRules.drives": "Drive: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer non riconosce il codec {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} non è un contenitore video.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} non sarebbe accettato in: {{scope}}.",
+  "libraryRules.refusal.limit": "Scegline al massimo {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Questa libreria non esiste più.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Scegli un tipo o una libreria, non entrambi.",
 };
 
 export default it;
