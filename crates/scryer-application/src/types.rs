@@ -136,7 +136,9 @@ pub struct TitleAward {
 #[derive(Clone, Debug, Default)]
 pub struct TitleMetadataUpdate {
     pub name: Option<String>,
-    /// Language and spelling to pin only while the title is awaiting its first disk name.
+    /// The best Latin name the provider offers, with its language. Pinned as
+    /// the disk name only while the title awaits its first one; also the name
+    /// shown when nothing better is known and `name` is in another script.
     pub automatic_naming_candidate: Option<(String, String)>,
     pub year: Option<i32>,
     pub overview: Option<String>,

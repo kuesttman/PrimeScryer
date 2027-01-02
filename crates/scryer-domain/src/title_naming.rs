@@ -25,6 +25,27 @@ pub fn has_only_latin_letters(name: &str) -> bool {
     !NON_LATIN_LETTER.is_match(name)
 }
 
+/// The name to show when a provider offers `incoming`: itself when it is in
+/// Latin letters, else the first usable Latin fallback, else itself.
+pub fn shown_name<'a>(
+    incoming: &'a str,
+    fallbacks: impl IntoIterator<Item = Option<&'a str>>,
+) -> &'a str {
+    if has_only_latin_letters(incoming) {
+        return incoming;
+    }
+    fallbacks
+        .into_iter()
+        .flatten()
+        .find(|name| !name.trim().is_empty() && has_only_latin_letters(name))
+        .unwrap_or(incoming)
+}
+
+/// Drop a sort title in another script than the Latin name it sorts.
+pub fn shown_sort_title(name: &str, sort_title: Option<String>) -> Option<String> {
+    sort_title.filter(|sort| has_only_latin_letters(sort) || !has_only_latin_letters(name))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AutomaticNaming {
     Pending,
@@ -241,6 +262,32 @@ fn title_initial_character(title: &str, group_digits: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shown_name_prefers_latin_letters() {
+        for (incoming, fallbacks, expected) in [
+            ("Harbor Kiln", [Some("Older Name"), None], "Harbor Kiln"),
+            ("灯の旅", [None, Some("Viagem da Luz")], "Viagem da Luz"),
+            ("Огни гавани", [Some("항구의 등불"), Some("Luzes")], "Luzes"),
+            ("बंदरगाह", [Some(" "), None], "बंदरगाह"),
+        ] {
+            assert_eq!(shown_name(incoming, fallbacks), expected);
+        }
+    }
+
+    #[test]
+    fn shown_sort_title_follows_the_script_of_the_name() {
+        for (name, sort, expected) in [
+            ("Viagem da Luz", "ともしびのたび", None),
+            ("Viagem da Luz", "Viagem", Some("Viagem")),
+            ("灯の旅", "ともしびのたび", Some("ともしびのたび")),
+        ] {
+            assert_eq!(
+                shown_sort_title(name, Some(sort.into())).as_deref(),
+                expected
+            );
+        }
+    }
 
     #[test]
     fn latin_title_names_accept_modifier_apostrophes() {

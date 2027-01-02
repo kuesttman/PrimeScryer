@@ -6,7 +6,9 @@ use std::{
 
 use chrono::Utc;
 use scryer_domain::{
-    LibraryPermission, MediaFacet, Title, User, title_naming::has_only_latin_letters,
+    LibraryPermission, MediaFacet, TaggedAlias, Title, User,
+    title_naming::{has_only_latin_letters, shown_name, shown_sort_title},
+    title_spelling::native_name_language,
 };
 
 use crate::{
@@ -125,6 +127,90 @@ pub(crate) fn automatic_name_from_metadata(
             .unwrap_or_default(),
         chosen.name.to_owned(),
     ))
+}
+
+/// Whether the title lost its match and waits for the metadata of another
+/// work, so its name may belong to the old one. A new title is pending
+/// instead, and its name was chosen for the work being fetched.
+fn awaits_rematched_metadata(title: &Title) -> bool {
+    !title.awaits_automatic_naming()
+        && title.metadata_fetched_at.is_none()
+        && title.metadata_language.is_none()
+}
+
+impl crate::TitleMetadataUpdate {
+    /// Settle the names of this update against the title it is written to,
+    /// before its other fields are applied: pin the automatic disk name and
+    /// keep the shown name in Latin letters.
+    ///
+    /// A provider name in another script is shown only when no Latin name is
+    /// known: the title's current one (which an operator may have written),
+    /// its pinned disk name, or the provider's best alternative. A refused
+    /// name stays as an alias, so releases and searches still find the title.
+    pub fn settle_shown_name(&mut self, title: &mut Title) {
+        let candidate = self.automatic_naming_candidate.take();
+        let rematched = awaits_rematched_metadata(title);
+        if let Some((language, name)) = &candidate {
+            title.pin_automatic_naming(language, name);
+        }
+
+        if let Some(incoming) = self.name.take().filter(|name| !name.is_empty()) {
+            let own = (!rematched).then_some(&*title);
+            let shown = shown_name(
+                &incoming,
+                [
+                    own.map(|title| title.name.as_str()),
+                    own.and_then(|title| title.chosen_name()),
+                    candidate.as_ref().map(|(_, name)| name.as_str()),
+                ],
+            )
+            .to_owned();
+            if shown != incoming {
+                self.keep_refused_name(title, incoming);
+            }
+            self.name = Some(shown);
+        }
+
+        let shown = self.name.as_deref().unwrap_or(&title.name);
+        self.sort_title = shown_sort_title(shown, self.sort_title.take());
+        title.sort_title = shown_sort_title(shown, title.sort_title.take());
+    }
+
+    fn keep_refused_name(&mut self, title: &Title, name: String) {
+        // An empty list leaves the stored one in place, so the name is added
+        // to whichever list the title ends up with.
+        let aliases = if self.aliases.is_empty() {
+            &title.aliases
+        } else {
+            &self.aliases
+        };
+        let tagged_aliases = if self.tagged_aliases.is_empty() {
+            &title.tagged_aliases
+        } else {
+            &self.tagged_aliases
+        };
+        if aliases.contains(&name) || tagged_aliases.iter().any(|alias| alias.name == name) {
+            return;
+        }
+        let original = match &self.language {
+            crate::MetadataFieldUpdate::Set(language) => Some(language.as_str()),
+            crate::MetadataFieldUpdate::Unchanged => title.language.as_deref(),
+            crate::MetadataFieldUpdate::Clear => None,
+        };
+        if let Some(language) = native_name_language(&name, original) {
+            let mut tagged_aliases = tagged_aliases.clone();
+            tagged_aliases.push(TaggedAlias {
+                name,
+                language,
+                country: None,
+            });
+            self.tagged_aliases = tagged_aliases;
+        } else {
+            let mut aliases = aliases.clone();
+            aliases.push(name);
+            self.aliases = aliases;
+        }
+    }
 }
 
 pub(crate) fn validate_automatic_name(value: &str) -> Option<&str> {
@@ -475,6 +561,7 @@ impl AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use scryer_domain::title_naming::AutomaticNaming;
 
     #[test]
     fn automatic_naming_falls_back_to_latin_primary_in_any_language() {
@@ -523,6 +610,174 @@ mod tests {
         assert_eq!(select(&update), Some(("".into(), "Lichtreise".into())));
         update.aliases.clear();
         assert_eq!(select(&update), None);
+    }
+
+    fn named_title(name: &str, naming: Option<AutomaticNaming>) -> Title {
+        Title {
+            id: "title-1".to_string(),
+            library_id: scryer_domain::default_library_id_for_facet(&MediaFacet::Anime),
+            name: name.to_owned(),
+            facet: MediaFacet::Anime,
+            monitored: true,
+            tags: vec![],
+            external_ids: vec![],
+            root_folder_id: String::new(),
+            created_by: None,
+            created_at: Utc::now(),
+            year: None,
+            overview: None,
+            poster_url: None,
+            poster_source_url: None,
+            background_url: None,
+            background_source_url: None,
+            sort_title: None,
+            catalog_sort_key: String::new(),
+            slug: None,
+            imdb_id: None,
+            runtime_minutes: None,
+            popularity: None,
+            canonical_tags: vec![],
+            content_status: None,
+            language: None,
+            first_aired: None,
+            network: None,
+            studio: None,
+            country: None,
+            aliases: vec![],
+            tagged_aliases: vec![],
+            metadata_language: Some("por".into()),
+            metadata_fetched_at: None,
+            min_availability: None,
+            digital_release_date: None,
+            automatic_naming: naming,
+            movie_release_dates: None,
+            folder_path: None,
+        }
+    }
+
+    fn pinned(name: &str) -> Option<AutomaticNaming> {
+        Some(AutomaticNaming::Pinned {
+            language: "eng".into(),
+            name: name.into(),
+        })
+    }
+
+    fn settled(
+        title: &mut Title,
+        name: &str,
+        candidate: Option<&str>,
+    ) -> crate::TitleMetadataUpdate {
+        let mut update = crate::TitleMetadataUpdate {
+            name: Some(name.into()),
+            automatic_naming_candidate: candidate.map(|name| ("por".into(), name.into())),
+            ..Default::default()
+        };
+        update.settle_shown_name(title);
+        update
+    }
+
+    #[test]
+    fn shown_name_order_is_current_then_pinned_then_provider_candidate() {
+        for (current, naming, incoming, candidate, expected) in [
+            (
+                "Nome Corrigido",
+                pinned("Disk Name"),
+                "灯の旅",
+                Some("Viagem"),
+                "Nome Corrigido",
+            ),
+            (
+                "灯の旅",
+                pinned("Disk Name"),
+                "灯の旅",
+                Some("Viagem"),
+                "Disk Name",
+            ),
+            ("灯の旅", None, "灯の旅", Some("Viagem"), "Viagem"),
+            ("灯の旅", None, "Огни гавани", None, "Огни гавани"),
+            (
+                "Nome Corrigido",
+                None,
+                "New Provider Name",
+                None,
+                "New Provider Name",
+            ),
+        ] {
+            let mut title = named_title(current, naming.clone());
+            let update = settled(&mut title, incoming, candidate);
+            assert_eq!(
+                update.name.as_deref(),
+                Some(expected),
+                "{current} / {incoming}"
+            );
+            assert_eq!(title.automatic_naming, naming, "the disk name never moves");
+        }
+    }
+
+    #[test]
+    fn a_pending_title_pins_and_shows_the_provider_candidate() {
+        let mut title = named_title("灯の旅", Some(AutomaticNaming::Pending));
+        let update = settled(&mut title, "灯の旅", Some("Viagem"));
+        assert_eq!(update.name.as_deref(), Some("Viagem"));
+        assert_eq!(title.automatic_naming(), Some(("por", "Viagem")));
+    }
+
+    #[test]
+    fn a_rematched_title_takes_the_name_of_its_new_work() {
+        for (candidate, expected) in [(Some("Viagem"), "Viagem"), (None, "灯の旅")] {
+            let mut title = named_title("Old Work", pinned("Old Work"));
+            title.metadata_language = None;
+            let update = settled(&mut title, "灯の旅", candidate);
+            assert_eq!(update.name.as_deref(), Some(expected));
+        }
+        // A new title was named for the work being fetched.
+        let mut title = named_title("New Work", Some(AutomaticNaming::Pending));
+        title.metadata_language = None;
+        let update = settled(&mut title, "灯の旅", Some("Viagem"));
+        assert_eq!(update.name.as_deref(), Some("New Work"));
+    }
+
+    #[test]
+    fn a_refused_name_joins_the_aliases_once() {
+        let tagged = |name: &str, language: &str| TaggedAlias {
+            name: name.into(),
+            language: language.into(),
+            country: None,
+        };
+        // The stored lists are kept when the provider sends none.
+        let mut title = named_title("Viagem", None);
+        title.language = Some("jpn".into());
+        title.tagged_aliases = vec![tagged("Light Trip", "eng")];
+        let update = settled(&mut title, "灯の旅", None);
+        assert_eq!(
+            update.tagged_aliases,
+            [tagged("Light Trip", "eng"), tagged("灯の旅", "jpn")]
+        );
+        assert!(update.aliases.is_empty());
+
+        title.tagged_aliases = update.tagged_aliases;
+        assert!(
+            settled(&mut title, "灯の旅", None)
+                .tagged_aliases
+                .is_empty()
+        );
+
+        // A script the original language does not write gets no language tag.
+        let mut title = named_title("Viagem", None);
+        title.language = Some("eng".into());
+        title.aliases = vec!["Light Trip".into()];
+        let update = settled(&mut title, "Огни гавани", None);
+        assert_eq!(update.aliases, ["Light Trip", "Огни гавани"]);
+        assert!(update.tagged_aliases.is_empty());
+    }
+
+    #[test]
+    fn a_partial_update_leaves_the_name_alone() {
+        let mut title = named_title("灯の旅", pinned("Disk Name"));
+        let mut update = crate::TitleMetadataUpdate::default();
+        update.settle_shown_name(&mut title);
+        assert_eq!(update.name, None);
+        assert_eq!(title.name, "灯の旅");
     }
 
     #[test]

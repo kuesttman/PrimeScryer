@@ -2,7 +2,9 @@ use crate::library::naming_names::{
     DEFAULT_NAMING_LANGUAGE_ORDER, automatic_name_from_metadata, naming_language_order,
     validate_automatic_name,
 };
-use scryer_domain::title_naming::{AutomaticNaming, is_automatic_naming_tag};
+use scryer_domain::title_naming::{
+    AutomaticNaming, has_only_latin_letters, is_automatic_naming_tag, shown_sort_title,
+};
 
 pub(crate) const HYDRATION_BULK_BATCH_SIZE: usize = 20;
 pub(crate) const TITLE_MORE_LIKE_THIS_HYDRATION_LIMIT: usize = 24;
@@ -400,7 +402,7 @@ mod location_lock_tests {
                 )
                 .await
                 .unwrap();
-            assert_eq!(title.name, "灯の旅");
+            assert_eq!(title.name, "The Lantern Trip");
             let naming = app.title_for_naming(&title).await.unwrap();
             let folder_tokens = crate::library::rename::build_title_folder_tokens(&naming, None);
             assert_eq!(folder_tokens["title"], "The Lantern Trip");
@@ -415,7 +417,13 @@ mod location_lock_tests {
                 )
                 .await
                 .unwrap();
-            assert_eq!(title.name, "灯の別の旅");
+            assert_eq!(title.name, "The Lantern Trip");
+            assert!(
+                title
+                    .tagged_aliases
+                    .contains(&alias("灯の別の旅", "jpn")),
+                "the refused name stays searchable",
+            );
             let naming = app.title_for_naming(&title).await.unwrap();
             assert_eq!(naming.naming_name(), "The Lantern Trip");
             let file_tokens = crate::import_workflow::episode_import_rename_tokens(
@@ -461,6 +469,55 @@ mod location_lock_tests {
             );
         })
         .await;
+    }
+
+    /// A title from before automatic naming gets a readable name from the
+    /// provider's other names, and still no automatic disk name.
+    #[tokio::test]
+    async fn a_title_without_automatic_naming_shows_a_latin_name() {
+        let (app, user) = crate::lib_tests::bootstrap();
+        let mut title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: "Harbor Kiln".into(),
+                    sort_title: Some("灯の旅".into()),
+                    facet: MediaFacet::Anime,
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(title.sort_title, None);
+        title.id = Id::new().0;
+        title.name = "灯の旅".into();
+        title.automatic_naming = None;
+        title.metadata_language = Some("jpn".into());
+        let title = app.services.catalog.titles.create(title).await.unwrap();
+        let title = app
+            .apply_hydration_result(
+                title,
+                crate::series_to_hydration_result(
+                    crate::SeriesMetadata {
+                        name: "灯の旅".into(),
+                        original_language: Some("ja".into()),
+                        aliases: vec!["Lichtreise".into()],
+                        tagged_aliases: vec![scryer_domain::TaggedAlias {
+                            name: "Viagem da Luz".into(),
+                            language: "pt-BR".into(),
+                            country: None,
+                        }],
+                        ..Default::default()
+                    },
+                    "jpn",
+                ),
+                HydrationSource::Interactive,
+                DEFAULT_NAMING_LANGUAGE_ORDER,
+            )
+            .await
+            .unwrap();
+        assert_eq!(title.name, "Viagem da Luz");
+        assert_eq!(title.automatic_naming, None);
     }
 
     #[tokio::test]
@@ -752,6 +809,7 @@ impl AppUseCase {
             .await?;
 
         let name = request.name.trim().to_string();
+        let sort_title = shown_sort_title(&name, request.sort_title);
         let mut tags = normalize_tags(&request.tags);
         self.canonicalize_title_quality_profile_tags(&mut tags)
             .await?;
@@ -775,7 +833,7 @@ impl AppUseCase {
             poster_source_url: None,
             background_url: None,
             background_source_url: None,
-            sort_title: request.sort_title,
+            sort_title,
             // Recomputed by the title store on every write from (name, metadata_language); left
             // empty here because metadata_language is not yet known at creation, and the store —
             // not this struct field — is the source of truth for the persisted key.
@@ -2272,7 +2330,12 @@ impl AppUseCase {
         }
 
         let mut metadata_update = result.metadata_update;
-        if title.awaits_automatic_naming() {
+        if title.awaits_automatic_naming()
+            || metadata_update
+                .name
+                .as_deref()
+                .is_some_and(|name| !has_only_latin_letters(name))
+        {
             metadata_update.automatic_naming_candidate = automatic_name_from_metadata(
                 &metadata_update,
                 Some(&result.primary_name_language),
