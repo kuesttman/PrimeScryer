@@ -530,6 +530,16 @@ async fn measure_a_full_list() {
     // episodes.
     let (titles, per_title, count) = (1_450, 310, 45_000);
     seed(&harness, titles, per_title).await;
+    // Seasons of 31 episodes, one of them in the list.
+    harness
+        .exec(
+            "UPDATE episodes
+             SET season_number = CAST((CAST(episode_number AS INTEGER) - 1) / 31 + 1 AS TEXT),
+                 episode_number = CAST((CAST(episode_number AS INTEGER) - 1) % 31 + 1 AS TEXT)
+             WHERE id LIKE 's%-%' AND title_id <> 'second'",
+            vec![],
+        )
+        .await;
     for table in ["titles", "title_external_ids", "episodes"] {
         harness.exec(&format!("ANALYZE {table}"), vec![]).await;
     }
@@ -553,19 +563,23 @@ async fn measure_a_full_list() {
             bytes.clone()
         };
         let started = std::time::Instant::now();
-        let summary = send_at(&offers, &bytes, false, now()).await.unwrap();
-        eprintln!("{step}: {:?} {summary:?}", started.elapsed());
+        let mut send = offers.begin(now()).unwrap();
+        send.push(&bytes).unwrap();
+        let parsed = started.elapsed();
+        let summary = send.finish(false).await.unwrap();
+        let stored = started.elapsed() - parsed;
+        eprintln!("{step}: {parsed:?} to parse, {stored:?} to store, {summary:?}");
     }
     harness.exec("ANALYZE ps_missing_offers", vec![]).await;
     let items: Vec<_> = (1..=100)
-        .map(|n| OfferItem::episode("s7", &format!("s7-{n}")))
+        .map(|n| OfferItem::episode(&format!("s{n}"), &format!("s{n}-1")))
         .collect();
     let mut times = Vec::new();
     for _ in 0..50 {
         let started = std::time::Instant::now();
         let found = offers.best(&items, now()).await.unwrap();
         times.push(started.elapsed());
-        assert!(!found.is_empty());
+        assert_eq!(found.len(), 100);
     }
     times.sort_unstable();
     eprintln!(
