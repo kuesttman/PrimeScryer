@@ -1,6 +1,55 @@
 import type { LocaleDictionary } from "../types";
 
 const el: LocaleDictionary = {
+  "indexSources.title": "Ιστότοποι ευρετηρίου",
+  "indexSources.description":
+    "Ιστότοποι φακέλων που έχετε καταχωρίσει. Η δοκιμή διαβάζει μία σελίδα και δεν κατεβάζει τίποτα.",
+  "indexSources.empty": "Δεν έχει καταχωριστεί ιστότοπος ευρετηρίου.",
+  "indexSources.add": "Προσθήκη ιστότοπου",
+  "indexSources.edit": "Επεξεργασία ιστότοπου",
+  "indexSources.address": "Διεύθυνση φακέλου",
+  "indexSources.addressHelp":
+    "Εισαγάγετε τη διεύθυνση ενός φακέλου, όπως {{example}}",
+  "indexSources.http":
+    "Η διεύθυνση δεν είναι κρυπτογραφημένη, οπότε ο κωδικός θα στελνόταν ως απλό κείμενο.",
+  "indexSources.password": "Κωδικός φακέλου",
+  "indexSources.passwordHelp":
+    "Προαιρετικός. Αποθηκεύεται κρυπτογραφημένος και δεν εμφανίζεται ξανά.",
+  "indexSources.passwordKeep":
+    "Αφήστε το κενό για να διατηρηθεί ο αποθηκευμένος κωδικός.",
+  "indexSources.removePassword": "Κατάργηση του αποθηκευμένου κωδικού",
+  "indexSources.hasPassword": "Ο κωδικός αποθηκεύτηκε",
+  "indexSources.items": "Στοιχεία στην πρώτη σελίδα: {{count}}",
+  "indexSources.remove": "Κατάργηση αυτού του ιστότοπου;",
+  "indexSources.removeHelp":
+    "Καταργείται μόνο η καταχώριση. Τίποτα δεν αλλάζει στον ιστότοπο.",
+  "indexSources.result.read": "Ο φάκελος διαβάστηκε",
+  "indexSources.result.privateAddress": "Ιδιωτική ή τοπική διεύθυνση",
+  "indexSources.result.robots": "Αποκλεισμός από το robots.txt",
+  "indexSources.result.challenge": "Ζητά επαλήθευση από άνθρωπο",
+  "indexSources.result.login": "Ζητά σύνδεση",
+  "indexSources.result.password": "Ο κωδικός λείπει ή είναι λάθος",
+  "indexSources.result.notFound": "Ο φάκελος δεν βρέθηκε",
+  "indexSources.result.siteError": "Σφάλμα ιστότοπου",
+  "indexSources.result.format":
+    "Δεν υπάρχει λίστα αρχείων σε αυτήν τη διεύθυνση",
+  "indexSources.refusal.name": "Εισαγάγετε όνομα έως 120 χαρακτήρες.",
+  "indexSources.refusal.address":
+    "Εισαγάγετε διεύθυνση HTTP ή HTTPS χωρίς όνομα χρήστη, κωδικό ή παραμέτρους.",
+  "indexSources.refusal.passwordInvalid":
+    "Ο κωδικός είναι πολύ μεγάλος ή περιέχει μη έγκυρους χαρακτήρες.",
+  "indexSources.refusal.passwordReenter":
+    "Εισαγάγετε ξανά τον κωδικό για τη νέα διεύθυνση ή καταργήστε τον.",
+  "indexSources.refusal.duplicate":
+    "Άλλος ιστότοπος χρησιμοποιεί ήδη αυτό το όνομα ή τη διεύθυνση.",
+  "indexSources.refusal.limit":
+    "Η λίστα είναι πλήρης. Καταργήστε έναν ιστότοπο πριν προσθέσετε άλλον.",
+  "indexSources.refusal.missing":
+    "Ο ιστότοπος δεν είναι πλέον καταχωρισμένος. Φορτώστε ξανά τη σελίδα.",
+  "indexSources.refusal.conflict":
+    "Ο ιστότοπος άλλαξε στο μεταξύ. Φορτώστε ξανά τη σελίδα και δοκιμάστε πάλι.",
+  "indexSources.refusal.busy":
+    "Εκτελούνται άλλες δοκιμές. Δοκιμάστε ξανά σε λίγο.",
   "downloadService.title": "Υπηρεσία λήψης",
   "downloadService.category": "Συλλογή περιεχομένου από ιστότοπο",
   "downloadService.commands":

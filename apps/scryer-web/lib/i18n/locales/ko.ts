@@ -1,6 +1,52 @@
 import type { LocaleDictionary } from "../types";
 
 const ko: LocaleDictionary = {
+  "indexSources.title": "인덱스 사이트",
+  "indexSources.description":
+    "등록한 폴더 사이트입니다. 테스트는 한 페이지만 읽고 아무것도 다운로드하지 않습니다.",
+  "indexSources.empty": "등록된 인덱스 사이트가 없습니다.",
+  "indexSources.add": "사이트 추가",
+  "indexSources.edit": "사이트 편집",
+  "indexSources.address": "폴더 주소",
+  "indexSources.addressHelp": "폴더 주소를 입력하세요. 예: {{example}}",
+  "indexSources.http":
+    "이 주소는 암호화되지 않아 비밀번호가 일반 텍스트로 전송됩니다.",
+  "indexSources.password": "폴더 비밀번호",
+  "indexSources.passwordHelp":
+    "선택 사항입니다. 암호화하여 저장하며 다시 표시하지 않습니다.",
+  "indexSources.passwordKeep": "저장된 비밀번호를 유지하려면 비워 두세요.",
+  "indexSources.removePassword": "저장된 비밀번호 제거",
+  "indexSources.hasPassword": "비밀번호 저장됨",
+  "indexSources.items": "첫 페이지 항목 수: {{count}}",
+  "indexSources.remove": "이 사이트를 제거할까요?",
+  "indexSources.removeHelp":
+    "등록 정보만 제거됩니다. 사이트에는 아무 변화가 없습니다.",
+  "indexSources.result.read": "폴더를 읽음",
+  "indexSources.result.privateAddress": "비공개 또는 로컬 주소",
+  "indexSources.result.robots": "robots.txt에서 차단됨",
+  "indexSources.result.challenge": "사람 확인을 요구함",
+  "indexSources.result.login": "로그인을 요구함",
+  "indexSources.result.password": "비밀번호가 없거나 잘못됨",
+  "indexSources.result.notFound": "폴더를 찾을 수 없음",
+  "indexSources.result.siteError": "사이트 오류",
+  "indexSources.result.format": "이 주소에 파일 목록이 없음",
+  "indexSources.refusal.name": "120자 이하의 이름을 입력하세요.",
+  "indexSources.refusal.address":
+    "사용자 이름, 비밀번호, 쿼리가 없는 HTTP 또는 HTTPS 주소를 입력하세요.",
+  "indexSources.refusal.passwordInvalid":
+    "비밀번호가 너무 길거나 잘못된 문자가 있습니다.",
+  "indexSources.refusal.passwordReenter":
+    "새 주소에 사용할 비밀번호를 다시 입력하거나 제거하세요.",
+  "indexSources.refusal.duplicate":
+    "다른 사이트에서 이미 이 이름이나 주소를 사용하고 있습니다.",
+  "indexSources.refusal.limit":
+    "목록이 가득 찼습니다. 추가하기 전에 사이트를 하나 제거하세요.",
+  "indexSources.refusal.missing":
+    "더 이상 등록되어 있지 않은 사이트입니다. 페이지를 새로 고치세요.",
+  "indexSources.refusal.conflict":
+    "그사이 사이트가 변경되었습니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "indexSources.refusal.busy":
+    "다른 테스트가 실행 중입니다. 잠시 후 다시 시도하세요.",
   "downloadService.title": "다운로드 서비스",
   "downloadService.category": "사이트 콘텐츠 수집",
   "downloadService.commands": "다음 서비스 버전에서 명령을 사용할 수 있습니다",

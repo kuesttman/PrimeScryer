@@ -1243,6 +1243,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "downloadServiceScans",
         "downloadServiceDownloads",
         "downloadServiceLogs",
+        "indexSources",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
@@ -1271,7 +1272,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     assert_eq!(
-        query_field_count, 333,
+        query_field_count, 334,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1745,8 +1746,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing external work mutation {name}"
         );
     }
+    for name in [
+        "createIndexSource",
+        "updateIndexSource",
+        "removeIndexSource",
+        "testIndexSource",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing index site mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 477,
+        mutation_field_count, 481,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -2775,7 +2787,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // External work adds two payloads, three inputs and five enums.
         // Manual episode assignment and clearing a manual choice.
         // Servers and limits add seven objects, four inputs and two enums.
-        1639,
+        1641,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2972,7 +2984,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["TelegramFile", "TelegramFileCounts", "TelegramHistory"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 893);
+    assert_eq!(kind_count("OBJECT"), 894);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -3026,7 +3038,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds one input: 326->327.
     // Tagged media files add one input: 327->328.
     // Intake identification: 328->331.
-    assert_eq!(kind_count("INPUT_OBJECT"), 356);
+    assert_eq!(kind_count("INPUT_OBJECT"), 357);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule

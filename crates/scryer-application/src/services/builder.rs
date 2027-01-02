@@ -832,6 +832,11 @@ impl AppServicesBuilder {
         self
     }
 
+    pub fn with_index_sources(mut self, service: Arc<crate::index_source::Service>) -> Self {
+        self.services.index_sources = Some(service);
+        self
+    }
+
     /// Not a required service: an assembly without it has no Drive screen.
     pub fn with_drive_connections(
         mut self,

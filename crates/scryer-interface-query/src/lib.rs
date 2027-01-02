@@ -25,6 +25,7 @@ mod download_service;
 mod download_service_types;
 mod drive_connections;
 mod duration;
+mod index_sources;
 mod lists;
 mod missing_inventory;
 mod overlays;
@@ -1116,6 +1117,7 @@ pub struct QueryRoot(
     IndexerErrorQueries,
     lists::ListQueries,
     download_service::DownloadServiceQueries,
+    index_sources::IndexSourceQueries,
     catalog_sources::CatalogSourceQueries,
     telegram::TelegramQueries,
     drive_connections::DriveConnectionQueries,

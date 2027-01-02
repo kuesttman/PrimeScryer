@@ -5,6 +5,7 @@ mod config;
 mod download_service;
 mod drive_connections;
 mod filesystem;
+mod index_sources;
 mod interactive_search;
 mod library;
 mod lifecycle_rules;
@@ -68,6 +69,7 @@ pub struct MutationRoot(
     scryer_interface_settings::TranscodeExecutorMutations,
     lists::ListMutations,
     download_service::DownloadServiceMutations,
+    index_sources::IndexSourceMutations,
     catalog_sources::CatalogSourceMutations,
     telegram::TelegramMutations,
     drive_connections::DriveConnectionMutations,

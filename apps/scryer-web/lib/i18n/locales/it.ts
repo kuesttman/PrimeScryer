@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const it: LocaleDictionary = {
+  "indexSources.title": "Siti indice",
+  "indexSources.description":
+    "Siti di cartelle che hai registrato. Il test legge una pagina e non scarica nulla.",
+  "indexSources.empty": "Nessun sito indice registrato.",
+  "indexSources.add": "Aggiungi sito",
+  "indexSources.edit": "Modifica sito",
+  "indexSources.address": "Indirizzo della cartella",
+  "indexSources.addressHelp":
+    "Inserisci l’indirizzo di una cartella, ad esempio {{example}}",
+  "indexSources.http":
+    "Questo indirizzo non è cifrato, quindi la password verrebbe inviata in chiaro.",
+  "indexSources.password": "Password della cartella",
+  "indexSources.passwordHelp":
+    "Facoltativa. Viene salvata cifrata e non è più mostrata.",
+  "indexSources.passwordKeep":
+    "Lascia vuoto per mantenere la password salvata.",
+  "indexSources.removePassword": "Rimuovi la password salvata",
+  "indexSources.hasPassword": "Password salvata",
+  "indexSources.items": "Elementi nella prima pagina: {{count}}",
+  "indexSources.remove": "Rimuovere questo sito?",
+  "indexSources.removeHelp":
+    "Viene rimossa solo la registrazione. Nel sito non cambia nulla.",
+  "indexSources.result.read": "Cartella letta",
+  "indexSources.result.privateAddress": "Indirizzo privato o locale",
+  "indexSources.result.robots": "Bloccato da robots.txt",
+  "indexSources.result.challenge": "Richiede una verifica umana",
+  "indexSources.result.login": "Richiede l’accesso",
+  "indexSources.result.password": "Password mancante o errata",
+  "indexSources.result.notFound": "Cartella non trovata",
+  "indexSources.result.siteError": "Errore del sito",
+  "indexSources.result.format": "Nessun elenco di file a questo indirizzo",
+  "indexSources.refusal.name": "Inserisci un nome di massimo 120 caratteri.",
+  "indexSources.refusal.address":
+    "Inserisci un indirizzo HTTP o HTTPS senza nome utente, password o parametri.",
+  "indexSources.refusal.passwordInvalid":
+    "La password è troppo lunga o contiene caratteri non validi.",
+  "indexSources.refusal.passwordReenter":
+    "Inserisci di nuovo la password per il nuovo indirizzo oppure rimuovila.",
+  "indexSources.refusal.duplicate":
+    "Un altro sito usa già questo nome o indirizzo.",
+  "indexSources.refusal.limit":
+    "L’elenco è pieno. Rimuovi un sito prima di aggiungerne un altro.",
+  "indexSources.refusal.missing":
+    "Questo sito non è più registrato. Ricarica la pagina.",
+  "indexSources.refusal.conflict":
+    "Questo sito è cambiato nel frattempo. Ricarica la pagina e riprova.",
+  "indexSources.refusal.busy": "Sono in corso altri test. Riprova tra poco.",
   "downloadService.title": "Servizio di download",
   "downloadService.category": "Raccolta da un sito di contenuti",
   "downloadService.commands":

@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const fi: LocaleDictionary = {
+  "indexSources.title": "Hakemistosivustot",
+  "indexSources.description":
+    "Lisäämäsi kansiosivustot. Testi lukee yhden sivun eikä lataa mitään.",
+  "indexSources.empty": "Hakemistosivustoja ei ole lisätty.",
+  "indexSources.add": "Lisää sivusto",
+  "indexSources.edit": "Muokkaa sivustoa",
+  "indexSources.address": "Kansion osoite",
+  "indexSources.addressHelp": "Anna kansion osoite, esimerkiksi {{example}}",
+  "indexSources.http":
+    "Osoitetta ei ole salattu, joten salasana lähetettäisiin selväkielisenä.",
+  "indexSources.password": "Kansion salasana",
+  "indexSources.passwordHelp":
+    "Valinnainen. Se tallennetaan salattuna, eikä sitä näytetä uudelleen.",
+  "indexSources.passwordKeep":
+    "Jätä tyhjäksi, jos haluat säilyttää tallennetun salasanan.",
+  "indexSources.removePassword": "Poista tallennettu salasana",
+  "indexSources.hasPassword": "Salasana tallennettu",
+  "indexSources.items": "Kohteita ensimmäisellä sivulla: {{count}}",
+  "indexSources.remove": "Poistetaanko tämä sivusto?",
+  "indexSources.removeHelp":
+    "Vain lisäys poistetaan. Itse sivustolla mikään ei muutu.",
+  "indexSources.result.read": "Kansio luettu",
+  "indexSources.result.privateAddress": "Yksityinen tai paikallinen osoite",
+  "indexSources.result.robots": "Estetty robots.txt-tiedostossa",
+  "indexSources.result.challenge": "Vaatii ihmisen vahvistuksen",
+  "indexSources.result.login": "Vaatii kirjautumisen",
+  "indexSources.result.password": "Salasana puuttuu tai on väärä",
+  "indexSources.result.notFound": "Kansiota ei löytynyt",
+  "indexSources.result.siteError": "Sivuston virhe",
+  "indexSources.result.format": "Osoitteessa ei ole tiedostoluetteloa",
+  "indexSources.refusal.name": "Anna enintään 120 merkin nimi.",
+  "indexSources.refusal.address":
+    "Anna HTTP- tai HTTPS-osoite ilman käyttäjänimeä, salasanaa tai parametreja.",
+  "indexSources.refusal.passwordInvalid":
+    "Salasana on liian pitkä tai sisältää virheellisiä merkkejä.",
+  "indexSources.refusal.passwordReenter":
+    "Anna salasana uudelleen uutta osoitetta varten tai poista se.",
+  "indexSources.refusal.duplicate":
+    "Toinen sivusto käyttää jo tätä nimeä tai osoitetta.",
+  "indexSources.refusal.limit":
+    "Luettelo on täynnä. Poista sivusto ennen uuden lisäämistä.",
+  "indexSources.refusal.missing":
+    "Sivustoa ei enää ole luettelossa. Lataa näkymä uudelleen.",
+  "indexSources.refusal.conflict":
+    "Sivusto on muuttunut sillä välin. Lataa näkymä uudelleen ja yritä sitten uudestaan.",
+  "indexSources.refusal.busy":
+    "Muita testejä on käynnissä. Yritä hetken kuluttua uudelleen.",
   "downloadService.title": "Latauspalvelu",
   "downloadService.category": "Sisällön keruu sivustolta",
   "downloadService.commands": "Komennot tulevat palvelun seuraavaan versioon",

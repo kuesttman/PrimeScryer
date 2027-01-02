@@ -86,6 +86,7 @@ mod comparison;
 mod comparison_services;
 mod decisions;
 mod download_service;
+mod index_source;
 mod prune;
 mod reads;
 mod review_reads;

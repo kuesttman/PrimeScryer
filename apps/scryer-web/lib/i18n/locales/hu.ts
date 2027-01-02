@@ -1,6 +1,52 @@
 import type { LocaleDictionary } from "../types";
 
 const hu: LocaleDictionary = {
+  "indexSources.title": "Indexoldalak",
+  "indexSources.description":
+    "Az Ön által felvett mappaoldalak. A teszt egyetlen oldalt olvas be, és semmit sem tölt le.",
+  "indexSources.empty": "Nincs felvett indexoldal.",
+  "indexSources.add": "Oldal hozzáadása",
+  "indexSources.edit": "Oldal szerkesztése",
+  "indexSources.address": "Mappa címe",
+  "indexSources.addressHelp": "Adja meg egy mappa címét, például: {{example}}",
+  "indexSources.http":
+    "Ez a cím nem titkosított, ezért a jelszó olvasható szövegként kerülne elküldésre.",
+  "indexSources.password": "Mappa jelszava",
+  "indexSources.passwordHelp":
+    "Nem kötelező. Titkosítva tároljuk, és többé nem jelenik meg.",
+  "indexSources.passwordKeep": "Hagyja üresen a mentett jelszó megtartásához.",
+  "indexSources.removePassword": "Mentett jelszó eltávolítása",
+  "indexSources.hasPassword": "Jelszó mentve",
+  "indexSources.items": "Elemek az első oldalon: {{count}}",
+  "indexSources.remove": "Eltávolítja ezt az oldalt?",
+  "indexSources.removeHelp":
+    "Csak a bejegyzés törlődik. Magán az oldalon semmi sem változik.",
+  "indexSources.result.read": "Mappa beolvasva",
+  "indexSources.result.privateAddress": "Privát vagy helyi cím",
+  "indexSources.result.robots": "A robots.txt tiltja",
+  "indexSources.result.challenge": "Emberi ellenőrzést kér",
+  "indexSources.result.login": "Bejelentkezést kér",
+  "indexSources.result.password": "Hiányzó vagy hibás jelszó",
+  "indexSources.result.notFound": "A mappa nem található",
+  "indexSources.result.siteError": "Az oldal hibát jelzett",
+  "indexSources.result.format": "Ezen a címen nincs fájllista",
+  "indexSources.refusal.name": "Adjon meg egy legfeljebb 120 karakteres nevet.",
+  "indexSources.refusal.address":
+    "Adjon meg egy HTTP- vagy HTTPS-címet felhasználónév, jelszó és paraméterek nélkül.",
+  "indexSources.refusal.passwordInvalid":
+    "A jelszó túl hosszú, vagy érvénytelen karaktereket tartalmaz.",
+  "indexSources.refusal.passwordReenter":
+    "Adja meg újra a jelszót az új címhez, vagy távolítsa el.",
+  "indexSources.refusal.duplicate":
+    "Ezt a nevet vagy címet már egy másik oldal használja.",
+  "indexSources.refusal.limit":
+    "A lista megtelt. Új oldal hozzáadása előtt távolítson el egyet.",
+  "indexSources.refusal.missing":
+    "Ez az oldal már nincs felvéve. Töltse újra a nézetet.",
+  "indexSources.refusal.conflict":
+    "Ez az oldal időközben megváltozott. Töltse újra a nézetet, és próbálja újra.",
+  "indexSources.refusal.busy":
+    "Más tesztek futnak. Próbálja újra kis idő múlva.",
   "downloadService.title": "Letöltési szolgáltatás",
   "downloadService.category": "Webhely tartalmának gyűjtése",
   "downloadService.commands":

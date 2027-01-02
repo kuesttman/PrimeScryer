@@ -71,6 +71,11 @@ pub fn strip_nonportable_backup_fields(table: &str, object: &mut JsonMap<String,
         object.remove("checked_at");
         object.remove("result_code");
         object.insert("enabled".into(), JsonValue::from(0));
+    } else if table == "ps_index_sources" {
+        object.remove("password_encrypted");
+        object.remove("checked_at");
+        object.remove("result_code");
+        object.remove("item_count");
     }
 }
 
@@ -872,6 +877,14 @@ mod tests {
             "checked_at":"2026-01-01T00:00:00Z","result_code":"SERVICE_OK"});
         strip_nonportable_backup_fields("ps_download_services", row.as_object_mut().unwrap());
         assert_eq!(row, json!({"name":"Fixture","enabled":0}));
+    }
+
+    #[test]
+    fn index_source_backup_has_no_password_and_no_result() {
+        let mut row = json!({"name":"Fixture","password_encrypted":"sealed","item_count":2,
+            "checked_at":"2026-01-01T00:00:00Z","result_code":"INDEX_SOURCE_READ"});
+        strip_nonportable_backup_fields("ps_index_sources", row.as_object_mut().unwrap());
+        assert_eq!(row, json!({"name":"Fixture"}));
     }
 
     #[test]

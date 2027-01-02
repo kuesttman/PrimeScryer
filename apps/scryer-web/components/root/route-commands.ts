@@ -741,6 +741,15 @@ export function buildRouteCommands({
             onSelect: buildNavigate(onNavigate, "settings", "downloadService"),
           } satisfies RouteCommand,
           {
+            id: "settings-index-sources",
+            label: `${settingsGroupLabel} / ${t("indexSources.title")}`,
+            description: t("indexSources.title"),
+            groupLabel: settingsGroupLabel,
+            keywords: ["settings", "index", "drive", "folder", "sources"],
+            icon: Settings,
+            onSelect: buildNavigate(onNavigate, "settings", "indexSources"),
+          } satisfies RouteCommand,
+          {
             id: "settings-catalog-sources",
             label: `${settingsGroupLabel} / ${t("settings.catalogSources")}`,
             description: t("settings.catalogSources"),

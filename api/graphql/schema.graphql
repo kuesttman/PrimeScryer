@@ -13908,6 +13908,63 @@ enum ImportTypeValue {
 }
 
 """
+An index site the operator registered.
+"""
+type IndexSource {
+	"""
+	Identifier of the site.
+	"""
+	id: ID!
+	"""
+	Display name.
+	"""
+	name: String!
+	"""
+	Address of the folder, always ending in a slash.
+	"""
+	baseUrl: String!
+	"""
+	Whether the instance holds a folder password.
+	"""
+	hasPassword: Boolean!
+	"""
+	When the folder was last read.
+	"""
+	checkedAt: DateTime
+	"""
+	Result code of the last read, INDEX_SOURCE_READ when it worked.
+	"""
+	resultCode: String
+	"""
+	Entries on the first page of the folder in the last read.
+	"""
+	itemCount: Int
+}
+
+"""
+Settings of an index site.
+"""
+input IndexSourceInput {
+	"""
+	Display name, unique among the sites.
+	"""
+	name: String!
+	"""
+	Public HTTP or HTTPS address of the folder, without credentials or a
+	query.
+	"""
+	baseUrl: String!
+	"""
+	New folder password. Omit to keep the current one at the same address.
+	"""
+	password: String
+	"""
+	Forget the saved password. Ignored when a new one is supplied.
+	"""
+	removePassword: Boolean! = false
+}
+
+"""
 API key override for a masked or conflicting indexer candidate.
 """
 input IndexerApiKeyOverrideInput {
@@ -32815,6 +32872,47 @@ type MutationRoot {
 	"""
 	testDownloadService: String!
 	"""
+	Register an index site. The site is not contacted.
+	"""
+	createIndexSource(
+		"""
+		Settings of the new site.
+		"""
+		input: IndexSourceInput!
+	): IndexSource!
+	"""
+	Edit an index site. A new address needs the password again.
+	"""
+	updateIndexSource(
+		"""
+		Site to edit.
+		"""
+		id: ID!,
+		"""
+		Replacement settings.
+		"""
+		input: IndexSourceInput!
+	): IndexSource!
+	"""
+	Forget an index site. Nothing on the site changes.
+	"""
+	removeIndexSource(
+		"""
+		Site to forget.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Read the first page of the folder and store the result. A site that
+	refuses the read is reported in the result code, not as an error.
+	"""
+	testIndexSource(
+		"""
+		Site to read.
+		"""
+		id: ID!
+	): IndexSource!
+	"""
 	Requests explicit downloads from active offers, with results in input order.
 	"""
 	downloadCatalogOffers(
@@ -40401,6 +40499,10 @@ type QueryRoot {
 		"""
 		limit: Int
 	): DownloadServiceLogs!
+	"""
+	Registered index sites by name, at most 50, without their passwords.
+	"""
+	indexSources: [IndexSource!]!
 	"""
 	Catalog sources by name. Archived sources are left out unless asked for.
 	"""

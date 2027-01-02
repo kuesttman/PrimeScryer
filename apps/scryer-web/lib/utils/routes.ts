@@ -92,6 +92,7 @@ export function canAccessSettingsSection(
     case "catalogSources":
     case "telegram":
     case "downloadService":
+    case "indexSources":
     case "rules":
     case "requestRules":
     case "post-processing":

@@ -27,6 +27,7 @@ import {
   Download,
   FolderCog,
   Inbox,
+  FolderTree,
   Link2,
   ListOrdered,
   Puzzle,
@@ -164,6 +165,9 @@ const SettingsAcquisitionSourcesContainer = lazy(async () => ({
 }));
 const SettingsDownloadService = lazy(
   () => import("@/components/containers/settings/settings-download-service"),
+);
+const SettingsIndexSources = lazy(
+  () => import("@/components/containers/settings/settings-index-sources"),
 );
 const SettingsCatalogSourcesContainer = lazy(async () => ({
   default: (
@@ -588,6 +592,12 @@ export const SettingsContainer = memo(function SettingsContainer({
       visible: canManageCatalogSettings,
     },
     {
+      section: "indexSources" as const,
+      label: t("indexSources.title"),
+      icon: FolderTree,
+      visible: canManageCatalogSettings,
+    },
+    {
       section: "catalogSources" as const,
       label: t("settings.catalogSources"),
       icon: Link2,
@@ -688,9 +698,11 @@ export const SettingsContainer = memo(function SettingsContainer({
       ? t("settings.sources")
       : settingsSection === "downloadService"
         ? t("downloadService.title")
-        : settingsSection === "libraryRules"
-          ? t("libraryRules.title")
-          : settingsSectionLabel;
+        : settingsSection === "indexSources"
+          ? t("indexSources.title")
+          : settingsSection === "libraryRules"
+            ? t("libraryRules.title")
+            : settingsSectionLabel;
   const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
@@ -797,6 +809,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "titleTags" &&
                   settingsSection !== "libraryRules" &&
                   settingsSection !== "downloadService" &&
+                  settingsSection !== "indexSources" &&
                   settingsSection !== "catalogSources" &&
                   settingsSection !== "telegram" &&
                   settingsSection !== "acquisitionSources" &&
@@ -993,6 +1006,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     <SettingsDownloadService
                       canEdit={canManageSystemSettings}
                     />
+                  ) : settingsSection === "indexSources" ? (
+                    <SettingsIndexSources canEdit={canManageSystemSettings} />
                   ) : settingsSection === "catalogSources" ? (
                     <SettingsCatalogSourcesContainer />
                   ) : settingsSection === "telegram" ? (

@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const sv: LocaleDictionary = {
+  "indexSources.title": "Indexsidor",
+  "indexSources.description":
+    "Mappsidor som du har registrerat. Ett test läser en sida och laddar inte ned något.",
+  "indexSources.empty": "Ingen indexsida är registrerad.",
+  "indexSources.add": "Lägg till sida",
+  "indexSources.edit": "Redigera sida",
+  "indexSources.address": "Mappadress",
+  "indexSources.addressHelp":
+    "Ange adressen till en mapp, till exempel {{example}}",
+  "indexSources.http":
+    "Adressen är inte krypterad, så lösenordet skulle skickas i klartext.",
+  "indexSources.password": "Mapplösenord",
+  "indexSources.passwordHelp":
+    "Valfritt. Det sparas krypterat och visas inte igen.",
+  "indexSources.passwordKeep":
+    "Lämna tomt för att behålla det sparade lösenordet.",
+  "indexSources.removePassword": "Ta bort det sparade lösenordet",
+  "indexSources.hasPassword": "Lösenord sparat",
+  "indexSources.items": "Objekt på första sidan: {{count}}",
+  "indexSources.remove": "Ta bort den här sidan?",
+  "indexSources.removeHelp":
+    "Bara registreringen tas bort. Inget ändras på själva sidan.",
+  "indexSources.result.read": "Mapp läst",
+  "indexSources.result.privateAddress": "Privat eller lokal adress",
+  "indexSources.result.robots": "Blockerad av robots.txt",
+  "indexSources.result.challenge": "Kräver mänsklig kontroll",
+  "indexSources.result.login": "Kräver inloggning",
+  "indexSources.result.password": "Lösenord saknas eller är fel",
+  "indexSources.result.notFound": "Mappen hittades inte",
+  "indexSources.result.siteError": "Fel på sidan",
+  "indexSources.result.format": "Ingen fillista på den här adressen",
+  "indexSources.refusal.name": "Ange ett namn på högst 120 tecken.",
+  "indexSources.refusal.address":
+    "Ange en HTTP- eller HTTPS-adress utan användarnamn, lösenord eller parametrar.",
+  "indexSources.refusal.passwordInvalid":
+    "Lösenordet är för långt eller innehåller ogiltiga tecken.",
+  "indexSources.refusal.passwordReenter":
+    "Ange lösenordet igen för den nya adressen, eller ta bort det.",
+  "indexSources.refusal.duplicate":
+    "En annan sida använder redan det här namnet eller den här adressen.",
+  "indexSources.refusal.limit":
+    "Listan är full. Ta bort en sida innan du lägger till en ny.",
+  "indexSources.refusal.missing":
+    "Sidan är inte längre registrerad. Läs in vyn igen.",
+  "indexSources.refusal.conflict":
+    "Sidan har ändrats under tiden. Läs in vyn igen och försök på nytt.",
+  "indexSources.refusal.busy": "Andra tester pågår. Försök igen om en stund.",
   "downloadService.title": "Nedladdningstjänst",
   "downloadService.category": "Insamling från en innehållswebbplats",
   "downloadService.commands": "Kommandon kommer i nästa version av tjänsten",

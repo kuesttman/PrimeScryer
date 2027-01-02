@@ -1,6 +1,52 @@
 import type { LocaleDictionary } from "../types";
 
 const en: LocaleDictionary = {
+  "indexSources.title": "Index sites",
+  "indexSources.description":
+    "Folder sites you registered. A test reads one page and downloads nothing.",
+  "indexSources.empty": "No index site registered.",
+  "indexSources.add": "Add site",
+  "indexSources.edit": "Edit site",
+  "indexSources.address": "Folder address",
+  "indexSources.addressHelp":
+    "Enter the address of a folder, such as {{example}}",
+  "indexSources.http":
+    "This address is not encrypted, so the password would be sent in plain text.",
+  "indexSources.password": "Folder password",
+  "indexSources.passwordHelp":
+    "Optional. It is stored encrypted and never shown again.",
+  "indexSources.passwordKeep": "Leave empty to keep the saved password.",
+  "indexSources.removePassword": "Remove the saved password",
+  "indexSources.hasPassword": "Password saved",
+  "indexSources.items": "Items on the first page: {{count}}",
+  "indexSources.remove": "Remove this site?",
+  "indexSources.removeHelp":
+    "Only the registration is removed. Nothing changes on the site.",
+  "indexSources.result.read": "Folder read",
+  "indexSources.result.privateAddress": "Private or local address",
+  "indexSources.result.robots": "Blocked by robots.txt",
+  "indexSources.result.challenge": "Asks for a human check",
+  "indexSources.result.login": "Asks for sign-in",
+  "indexSources.result.password": "Password missing or wrong",
+  "indexSources.result.notFound": "Folder not found",
+  "indexSources.result.siteError": "Site error",
+  "indexSources.result.format": "No file list at this address",
+  "indexSources.refusal.name": "Enter a name of up to 120 characters.",
+  "indexSources.refusal.address":
+    "Enter an HTTP or HTTPS address without a user name, password or query.",
+  "indexSources.refusal.passwordInvalid":
+    "The password is too long or has invalid characters.",
+  "indexSources.refusal.passwordReenter":
+    "Enter the password again for the new address, or remove it.",
+  "indexSources.refusal.duplicate":
+    "Another site already uses this name or address.",
+  "indexSources.refusal.limit":
+    "The list is full. Remove a site before adding another.",
+  "indexSources.refusal.missing":
+    "This site is no longer registered. Reload the page.",
+  "indexSources.refusal.conflict":
+    "This site changed meanwhile. Reload the page and try again.",
+  "indexSources.refusal.busy": "Other tests are running. Try again shortly.",
   "downloadService.title": "Download service",
   "downloadService.category": "Content site collection",
   "downloadService.commands": "Commands are coming in the next service version",

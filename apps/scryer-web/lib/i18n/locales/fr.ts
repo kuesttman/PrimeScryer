@@ -1,6 +1,54 @@
 import type { LocaleDictionary } from "../types";
 
 const fr: LocaleDictionary = {
+  "indexSources.title": "Sites d’index",
+  "indexSources.description":
+    "Sites de dossiers que vous avez enregistrés. Le test lit une page et ne télécharge rien.",
+  "indexSources.empty": "Aucun site d’index enregistré.",
+  "indexSources.add": "Ajouter un site",
+  "indexSources.edit": "Modifier le site",
+  "indexSources.address": "Adresse du dossier",
+  "indexSources.addressHelp":
+    "Saisissez l’adresse d’un dossier, par exemple {{example}}",
+  "indexSources.http":
+    "Cette adresse n’est pas chiffrée : le mot de passe serait envoyé en clair.",
+  "indexSources.password": "Mot de passe du dossier",
+  "indexSources.passwordHelp":
+    "Facultatif. Il est stocké chiffré et n’est plus jamais affiché.",
+  "indexSources.passwordKeep":
+    "Laissez vide pour conserver le mot de passe enregistré.",
+  "indexSources.removePassword": "Supprimer le mot de passe enregistré",
+  "indexSources.hasPassword": "Mot de passe enregistré",
+  "indexSources.items": "Éléments sur la première page : {{count}}",
+  "indexSources.remove": "Supprimer ce site ?",
+  "indexSources.removeHelp":
+    "Seul l’enregistrement est supprimé. Rien ne change sur le site.",
+  "indexSources.result.read": "Dossier lu",
+  "indexSources.result.privateAddress": "Adresse privée ou locale",
+  "indexSources.result.robots": "Bloqué par robots.txt",
+  "indexSources.result.challenge": "Demande une vérification humaine",
+  "indexSources.result.login": "Demande une connexion",
+  "indexSources.result.password": "Mot de passe absent ou incorrect",
+  "indexSources.result.notFound": "Dossier introuvable",
+  "indexSources.result.siteError": "Erreur du site",
+  "indexSources.result.format": "Aucune liste de fichiers à cette adresse",
+  "indexSources.refusal.name": "Saisissez un nom de 120 caractères maximum.",
+  "indexSources.refusal.address":
+    "Saisissez une adresse HTTP ou HTTPS sans identifiant, mot de passe ni paramètres.",
+  "indexSources.refusal.passwordInvalid":
+    "Le mot de passe est trop long ou contient des caractères non valides.",
+  "indexSources.refusal.passwordReenter":
+    "Saisissez à nouveau le mot de passe pour la nouvelle adresse, ou supprimez-le.",
+  "indexSources.refusal.duplicate":
+    "Un autre site utilise déjà ce nom ou cette adresse.",
+  "indexSources.refusal.limit":
+    "La liste est pleine. Supprimez un site avant d’en ajouter un autre.",
+  "indexSources.refusal.missing":
+    "Ce site n’est plus enregistré. Rechargez la page.",
+  "indexSources.refusal.conflict":
+    "Ce site a changé entre-temps. Rechargez la page et réessayez.",
+  "indexSources.refusal.busy":
+    "D’autres tests sont en cours. Réessayez dans un instant.",
   "downloadService.title": "Service de téléchargement",
   "downloadService.category": "Collecte sur un site de contenus",
   "downloadService.commands":

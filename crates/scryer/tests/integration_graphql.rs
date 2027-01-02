@@ -47,6 +47,8 @@ mod external_import_sources;
 mod external_rule_import;
 #[path = "integration_graphql/folder_match.rs"]
 mod folder_match;
+#[path = "integration_graphql/index_sources.rs"]
+mod index_sources;
 #[path = "integration_graphql/indexer_configs.rs"]
 mod indexer_configs;
 #[path = "integration_graphql/library_graph.rs"]

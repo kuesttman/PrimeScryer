@@ -17,6 +17,7 @@ pub mod diagnostics;
 pub mod download_service;
 pub mod drive_connections;
 pub mod identify;
+pub mod index_source;
 pub mod intake;
 /// Read a media file's analysis with the probe Scryer analyses files with.
 #[cfg(feature = "runtime-media-analysis")]

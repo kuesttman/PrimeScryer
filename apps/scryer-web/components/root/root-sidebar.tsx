@@ -55,6 +55,7 @@ import {
   History,
   Inbox,
   LayoutGrid,
+  FolderTree,
   Link2,
   ListOrdered,
   ListChecks,
@@ -485,6 +486,12 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
+    id: "indexSources",
+    label: (t) => t("indexSources.title"),
+    icon: FolderTree,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
     id: "catalogSources",
     label: (t) => t("settings.catalogSources"),
     icon: Link2,
@@ -615,6 +622,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       "catalogSources",
       "telegram",
       "downloadService",
+      "indexSources",
       "googleDrive",
       "plugins",
       "scripts",
