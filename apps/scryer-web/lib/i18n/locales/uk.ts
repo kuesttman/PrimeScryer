@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const uk: LocaleDictionary = {
+  "indexSources.title": "Індексні сайти",
+  "indexSources.description":
+    "Сайти з теками, які ви додали. Перевірка читає одну сторінку й нічого не завантажує.",
+  "indexSources.empty": "Індексних сайтів не додано.",
+  "indexSources.add": "Додати сайт",
+  "indexSources.edit": "Змінити сайт",
+  "indexSources.address": "Адреса теки",
+  "indexSources.addressHelp": "Вкажіть адресу теки, наприклад {{example}}",
+  "indexSources.http":
+    "Ця адреса не зашифрована, тому пароль було б надіслано відкритим текстом.",
+  "indexSources.password": "Пароль теки",
+  "indexSources.passwordHelp":
+    "Необов’язково. Зберігається зашифрованим і більше не показується.",
+  "indexSources.passwordKeep":
+    "Залиште порожнім, щоб зберегти поточний пароль.",
+  "indexSources.removePassword": "Вилучити збережений пароль",
+  "indexSources.hasPassword": "Пароль збережено",
+  "indexSources.items": "Елементів на першій сторінці: {{count}}",
+  "indexSources.remove": "Вилучити цей сайт?",
+  "indexSources.removeHelp":
+    "Вилучається лише запис. На самому сайті нічого не зміниться.",
+  "indexSources.result.read": "Теку прочитано",
+  "indexSources.result.privateAddress": "Приватна або локальна адреса",
+  "indexSources.result.robots": "Заборонено в robots.txt",
+  "indexSources.result.challenge": "Потрібна перевірка людиною",
+  "indexSources.result.login": "Потрібен вхід",
+  "indexSources.result.password": "Пароль відсутній або неправильний",
+  "indexSources.result.notFound": "Теку не знайдено",
+  "indexSources.result.siteError": "Помилка сайту",
+  "indexSources.result.format": "За цією адресою немає списку файлів",
+  "indexSources.refusal.name": "Вкажіть назву довжиною до 120 символів.",
+  "indexSources.refusal.address":
+    "Вкажіть адресу HTTP або HTTPS без імені користувача, пароля й параметрів.",
+  "indexSources.refusal.passwordInvalid":
+    "Пароль задовгий або містить неприпустимі символи.",
+  "indexSources.refusal.passwordReenter":
+    "Введіть пароль ще раз для нової адреси або вилучіть його.",
+  "indexSources.refusal.duplicate":
+    "Цю назву або адресу вже використовує інший сайт.",
+  "indexSources.refusal.limit":
+    "Список заповнено. Вилучіть один сайт, перш ніж додати інший.",
+  "indexSources.refusal.missing":
+    "Цей сайт більше не додано. Оновіть сторінку.",
+  "indexSources.refusal.conflict":
+    "Цей сайт тим часом змінився. Оновіть сторінку й спробуйте ще раз.",
+  "indexSources.refusal.busy":
+    "Виконуються інші перевірки. Спробуйте трохи згодом.",
   "downloadService.title": "Служба завантаження",
   "downloadService.category": "Збирання вмісту сайту",
   "downloadService.commands": "Команди з’являться в наступній версії служби",

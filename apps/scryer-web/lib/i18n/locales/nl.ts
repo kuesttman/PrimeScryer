@@ -1,6 +1,54 @@
 import type { LocaleDictionary } from "../types";
 
 const nl: LocaleDictionary = {
+  "indexSources.title": "Indexsites",
+  "indexSources.description":
+    "Mapsites die je hebt geregistreerd. Een test leest één pagina en downloadt niets.",
+  "indexSources.empty": "Geen indexsite geregistreerd.",
+  "indexSources.add": "Site toevoegen",
+  "indexSources.edit": "Site bewerken",
+  "indexSources.address": "Mapadres",
+  "indexSources.addressHelp":
+    "Voer het adres van een map in, zoals {{example}}",
+  "indexSources.http":
+    "Dit adres is niet versleuteld, dus het wachtwoord zou als leesbare tekst worden verzonden.",
+  "indexSources.password": "Mapwachtwoord",
+  "indexSources.passwordHelp":
+    "Optioneel. Het wordt versleuteld opgeslagen en niet meer getoond.",
+  "indexSources.passwordKeep":
+    "Laat leeg om het opgeslagen wachtwoord te behouden.",
+  "indexSources.removePassword": "Opgeslagen wachtwoord verwijderen",
+  "indexSources.hasPassword": "Wachtwoord opgeslagen",
+  "indexSources.items": "Items op de eerste pagina: {{count}}",
+  "indexSources.remove": "Deze site verwijderen?",
+  "indexSources.removeHelp":
+    "Alleen de registratie wordt verwijderd. Op de site verandert niets.",
+  "indexSources.result.read": "Map gelezen",
+  "indexSources.result.privateAddress": "Privé- of lokaal adres",
+  "indexSources.result.robots": "Geblokkeerd door robots.txt",
+  "indexSources.result.challenge": "Vraagt om een menselijke controle",
+  "indexSources.result.login": "Vraagt om aanmelding",
+  "indexSources.result.password": "Wachtwoord ontbreekt of is onjuist",
+  "indexSources.result.notFound": "Map niet gevonden",
+  "indexSources.result.siteError": "Fout van de site",
+  "indexSources.result.format": "Geen bestandslijst op dit adres",
+  "indexSources.refusal.name": "Voer een naam van maximaal 120 tekens in.",
+  "indexSources.refusal.address":
+    "Voer een HTTP- of HTTPS-adres in zonder gebruikersnaam, wachtwoord of parameters.",
+  "indexSources.refusal.passwordInvalid":
+    "Het wachtwoord is te lang of bevat ongeldige tekens.",
+  "indexSources.refusal.passwordReenter":
+    "Voer het wachtwoord opnieuw in voor het nieuwe adres of verwijder het.",
+  "indexSources.refusal.duplicate":
+    "Een andere site gebruikt deze naam of dit adres al.",
+  "indexSources.refusal.limit":
+    "De lijst is vol. Verwijder een site voordat je er een toevoegt.",
+  "indexSources.refusal.missing":
+    "Deze site is niet meer geregistreerd. Laad de pagina opnieuw.",
+  "indexSources.refusal.conflict":
+    "Deze site is intussen gewijzigd. Laad de pagina opnieuw en probeer het nog eens.",
+  "indexSources.refusal.busy":
+    "Er lopen andere tests. Probeer het zo meteen opnieuw.",
   "downloadService.title": "Downloadservice",
   "downloadService.category": "Inhoud van een website verzamelen",
   "downloadService.commands":

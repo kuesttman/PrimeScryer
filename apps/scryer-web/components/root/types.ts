@@ -47,6 +47,7 @@ export type SettingsSection =
   | "catalogSources"
   | "telegram"
   | "downloadService"
+  | "indexSources"
   | "googleDrive"
   | "acquisition"
   | "rules"

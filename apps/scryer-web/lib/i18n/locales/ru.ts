@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const ru: LocaleDictionary = {
+  "indexSources.title": "Индексные сайты",
+  "indexSources.description":
+    "Сайты с папками, которые вы добавили. Проверка читает одну страницу и ничего не скачивает.",
+  "indexSources.empty": "Индексные сайты не добавлены.",
+  "indexSources.add": "Добавить сайт",
+  "indexSources.edit": "Изменить сайт",
+  "indexSources.address": "Адрес папки",
+  "indexSources.addressHelp": "Укажите адрес папки, например {{example}}",
+  "indexSources.http":
+    "Этот адрес не зашифрован, поэтому пароль будет отправлен открытым текстом.",
+  "indexSources.password": "Пароль папки",
+  "indexSources.passwordHelp":
+    "Необязательно. Хранится в зашифрованном виде и больше не показывается.",
+  "indexSources.passwordKeep":
+    "Оставьте поле пустым, чтобы сохранить текущий пароль.",
+  "indexSources.removePassword": "Удалить сохранённый пароль",
+  "indexSources.hasPassword": "Пароль сохранён",
+  "indexSources.items": "Элементов на первой странице: {{count}}",
+  "indexSources.remove": "Удалить этот сайт?",
+  "indexSources.removeHelp":
+    "Удаляется только запись. На самом сайте ничего не изменится.",
+  "indexSources.result.read": "Папка прочитана",
+  "indexSources.result.privateAddress": "Частный или локальный адрес",
+  "indexSources.result.robots": "Запрещено в robots.txt",
+  "indexSources.result.challenge": "Требуется проверка человеком",
+  "indexSources.result.login": "Требуется вход",
+  "indexSources.result.password": "Пароль не указан или неверен",
+  "indexSources.result.notFound": "Папка не найдена",
+  "indexSources.result.siteError": "Ошибка сайта",
+  "indexSources.result.format": "По этому адресу нет списка файлов",
+  "indexSources.refusal.name": "Укажите название длиной до 120 символов.",
+  "indexSources.refusal.address":
+    "Укажите адрес HTTP или HTTPS без имени пользователя, пароля и параметров.",
+  "indexSources.refusal.passwordInvalid":
+    "Пароль слишком длинный или содержит недопустимые символы.",
+  "indexSources.refusal.passwordReenter":
+    "Введите пароль ещё раз для нового адреса или удалите его.",
+  "indexSources.refusal.duplicate":
+    "Это название или адрес уже использует другой сайт.",
+  "indexSources.refusal.limit":
+    "Список заполнен. Удалите один сайт, прежде чем добавить другой.",
+  "indexSources.refusal.missing":
+    "Этот сайт больше не добавлен. Обновите страницу.",
+  "indexSources.refusal.conflict":
+    "Этот сайт тем временем изменился. Обновите страницу и повторите попытку.",
+  "indexSources.refusal.busy":
+    "Выполняются другие проверки. Повторите попытку чуть позже.",
   "downloadService.title": "Служба загрузки",
   "downloadService.category": "Сбор содержимого сайта",
   "downloadService.commands": "Команды появятся в следующей версии службы",

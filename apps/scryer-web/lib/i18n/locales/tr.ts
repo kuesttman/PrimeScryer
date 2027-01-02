@@ -1,6 +1,52 @@
 import type { LocaleDictionary } from "../types";
 
 const tr: LocaleDictionary = {
+  "indexSources.title": "Dizin siteleri",
+  "indexSources.description":
+    "Kaydettiğiniz klasör siteleri. Test tek bir sayfa okur ve hiçbir şey indirmez.",
+  "indexSources.empty": "Kayıtlı dizin sitesi yok.",
+  "indexSources.add": "Site ekle",
+  "indexSources.edit": "Siteyi düzenle",
+  "indexSources.address": "Klasör adresi",
+  "indexSources.addressHelp": "Bir klasör adresi girin, örneğin {{example}}",
+  "indexSources.http":
+    "Bu adres şifreli değil; parola düz metin olarak gönderilir.",
+  "indexSources.password": "Klasör parolası",
+  "indexSources.passwordHelp":
+    "İsteğe bağlı. Şifrelenerek saklanır ve bir daha gösterilmez.",
+  "indexSources.passwordKeep": "Kayıtlı parolayı korumak için boş bırakın.",
+  "indexSources.removePassword": "Kayıtlı parolayı kaldır",
+  "indexSources.hasPassword": "Parola kayıtlı",
+  "indexSources.items": "İlk sayfadaki öğeler: {{count}}",
+  "indexSources.remove": "Bu site kaldırılsın mı?",
+  "indexSources.removeHelp":
+    "Yalnızca kayıt kaldırılır. Sitede hiçbir şey değişmez.",
+  "indexSources.result.read": "Klasör okundu",
+  "indexSources.result.privateAddress": "Özel veya yerel adres",
+  "indexSources.result.robots": "robots.txt tarafından engellendi",
+  "indexSources.result.challenge": "İnsan doğrulaması istiyor",
+  "indexSources.result.login": "Oturum açma istiyor",
+  "indexSources.result.password": "Parola eksik veya yanlış",
+  "indexSources.result.notFound": "Klasör bulunamadı",
+  "indexSources.result.siteError": "Site hatası",
+  "indexSources.result.format": "Bu adreste dosya listesi yok",
+  "indexSources.refusal.name": "En fazla 120 karakterlik bir ad girin.",
+  "indexSources.refusal.address":
+    "Kullanıcı adı, parola veya parametre içermeyen bir HTTP ya da HTTPS adresi girin.",
+  "indexSources.refusal.passwordInvalid":
+    "Parola çok uzun veya geçersiz karakterler içeriyor.",
+  "indexSources.refusal.passwordReenter":
+    "Yeni adres için parolayı yeniden girin ya da kaldırın.",
+  "indexSources.refusal.duplicate":
+    "Başka bir site bu adı veya adresi zaten kullanıyor.",
+  "indexSources.refusal.limit":
+    "Liste dolu. Yeni bir site eklemeden önce birini kaldırın.",
+  "indexSources.refusal.missing":
+    "Bu site artık kayıtlı değil. Sayfayı yenileyin.",
+  "indexSources.refusal.conflict":
+    "Bu site bu arada değişti. Sayfayı yenileyip tekrar deneyin.",
+  "indexSources.refusal.busy":
+    "Başka testler sürüyor. Birazdan tekrar deneyin.",
   "downloadService.title": "İndirme hizmeti",
   "downloadService.category": "Siteden içerik toplama",
   "downloadService.commands": "Komutlar hizmetin sonraki sürümünde gelecek",

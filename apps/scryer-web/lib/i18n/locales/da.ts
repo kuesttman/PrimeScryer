@@ -1,6 +1,52 @@
 import type { LocaleDictionary } from "../types";
 
 const da: LocaleDictionary = {
+  "indexSources.title": "Indekssider",
+  "indexSources.description":
+    "Mappesider, du har registreret. En test læser én side og henter intet.",
+  "indexSources.empty": "Ingen indeksside registreret.",
+  "indexSources.add": "Tilføj side",
+  "indexSources.edit": "Rediger side",
+  "indexSources.address": "Mappeadresse",
+  "indexSources.addressHelp": "Angiv adressen på en mappe, f.eks. {{example}}",
+  "indexSources.http":
+    "Adressen er ikke krypteret, så adgangskoden ville blive sendt som klartekst.",
+  "indexSources.password": "Mappens adgangskode",
+  "indexSources.passwordHelp":
+    "Valgfri. Den gemmes krypteret og vises ikke igen.",
+  "indexSources.passwordKeep":
+    "Lad feltet stå tomt for at beholde den gemte adgangskode.",
+  "indexSources.removePassword": "Fjern den gemte adgangskode",
+  "indexSources.hasPassword": "Adgangskode gemt",
+  "indexSources.items": "Elementer på første side: {{count}}",
+  "indexSources.remove": "Fjern denne side?",
+  "indexSources.removeHelp":
+    "Kun registreringen fjernes. Intet ændres på selve siden.",
+  "indexSources.result.read": "Mappe læst",
+  "indexSources.result.privateAddress": "Privat eller lokal adresse",
+  "indexSources.result.robots": "Blokeret af robots.txt",
+  "indexSources.result.challenge": "Kræver menneskelig bekræftelse",
+  "indexSources.result.login": "Kræver login",
+  "indexSources.result.password": "Adgangskode mangler eller er forkert",
+  "indexSources.result.notFound": "Mappen blev ikke fundet",
+  "indexSources.result.siteError": "Fejl på siden",
+  "indexSources.result.format": "Ingen filliste på denne adresse",
+  "indexSources.refusal.name": "Angiv et navn på højst 120 tegn.",
+  "indexSources.refusal.address":
+    "Angiv en HTTP- eller HTTPS-adresse uden brugernavn, adgangskode eller parametre.",
+  "indexSources.refusal.passwordInvalid":
+    "Adgangskoden er for lang eller indeholder ugyldige tegn.",
+  "indexSources.refusal.passwordReenter":
+    "Angiv adgangskoden igen til den nye adresse, eller fjern den.",
+  "indexSources.refusal.duplicate":
+    "En anden side bruger allerede dette navn eller denne adresse.",
+  "indexSources.refusal.limit":
+    "Listen er fuld. Fjern en side, før du tilføjer en ny.",
+  "indexSources.refusal.missing":
+    "Siden er ikke længere registreret. Genindlæs visningen.",
+  "indexSources.refusal.conflict":
+    "Siden er blevet ændret i mellemtiden. Genindlæs visningen, og prøv igen.",
+  "indexSources.refusal.busy": "Andre test er i gang. Prøv igen om lidt.",
   "downloadService.title": "Downloadtjeneste",
   "downloadService.category": "Indsamling af indhold fra et websted",
   "downloadService.commands": "Kommandoer kommer i næste version af tjenesten",

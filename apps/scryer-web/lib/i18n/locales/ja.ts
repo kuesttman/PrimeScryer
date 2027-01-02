@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const ja: LocaleDictionary = {
+  "indexSources.title": "インデックスサイト",
+  "indexSources.description":
+    "登録したフォルダー公開サイトです。テストは1ページだけ読み取り、何もダウンロードしません。",
+  "indexSources.empty": "登録されたインデックスサイトはありません。",
+  "indexSources.add": "サイトを追加",
+  "indexSources.edit": "サイトを編集",
+  "indexSources.address": "フォルダーのアドレス",
+  "indexSources.addressHelp":
+    "フォルダーのアドレスを入力してください（例: {{example}}）",
+  "indexSources.http":
+    "このアドレスは暗号化されていないため、パスワードが平文で送信されます。",
+  "indexSources.password": "フォルダーのパスワード",
+  "indexSources.passwordHelp": "任意。暗号化して保存され、再表示されません。",
+  "indexSources.passwordKeep":
+    "保存済みのパスワードを残す場合は空欄にしてください。",
+  "indexSources.removePassword": "保存済みのパスワードを削除",
+  "indexSources.hasPassword": "パスワード保存済み",
+  "indexSources.items": "最初のページの項目数: {{count}}",
+  "indexSources.remove": "このサイトを削除しますか？",
+  "indexSources.removeHelp":
+    "登録だけを削除します。サイト側は何も変わりません。",
+  "indexSources.result.read": "フォルダーを読み取りました",
+  "indexSources.result.privateAddress": "プライベートまたはローカルのアドレス",
+  "indexSources.result.robots": "robots.txt によりブロック",
+  "indexSources.result.challenge": "人による確認が必要",
+  "indexSources.result.login": "サインインが必要",
+  "indexSources.result.password": "パスワードがないか正しくありません",
+  "indexSources.result.notFound": "フォルダーが見つかりません",
+  "indexSources.result.siteError": "サイトのエラー",
+  "indexSources.result.format": "このアドレスにファイル一覧がありません",
+  "indexSources.refusal.name": "120文字以内の名前を入力してください。",
+  "indexSources.refusal.address":
+    "ユーザー名、パスワード、クエリを含まない HTTP または HTTPS のアドレスを入力してください。",
+  "indexSources.refusal.passwordInvalid":
+    "パスワードが長すぎるか、無効な文字が含まれています。",
+  "indexSources.refusal.passwordReenter":
+    "新しいアドレス用にパスワードを再入力するか、削除してください。",
+  "indexSources.refusal.duplicate":
+    "この名前またはアドレスは別のサイトで使われています。",
+  "indexSources.refusal.limit":
+    "一覧がいっぱいです。追加する前にサイトを1件削除してください。",
+  "indexSources.refusal.missing":
+    "このサイトは登録されていません。ページを再読み込みしてください。",
+  "indexSources.refusal.conflict":
+    "このサイトは変更されています。ページを再読み込みして、もう一度お試しください。",
+  "indexSources.refusal.busy":
+    "ほかのテストを実行中です。しばらくしてからもう一度お試しください。",
   "downloadService.title": "ダウンロードサービス",
   "downloadService.category": "サイトからコンテンツを収集",
   "downloadService.commands": "コマンドは次のサービスバージョンで利用できます",

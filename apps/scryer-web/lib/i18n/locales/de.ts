@@ -1,6 +1,54 @@
 import type { LocaleDictionary } from "../types";
 
 const de: LocaleDictionary = {
+  "indexSources.title": "Index-Seiten",
+  "indexSources.description":
+    "Von dir eingetragene Ordnerseiten. Ein Test liest eine Seite und lädt nichts herunter.",
+  "indexSources.empty": "Keine Index-Seite eingetragen.",
+  "indexSources.add": "Seite hinzufügen",
+  "indexSources.edit": "Seite bearbeiten",
+  "indexSources.address": "Ordneradresse",
+  "indexSources.addressHelp":
+    "Gib die Adresse eines Ordners ein, zum Beispiel {{example}}",
+  "indexSources.http":
+    "Diese Adresse ist nicht verschlüsselt. Das Passwort würde im Klartext gesendet.",
+  "indexSources.password": "Ordnerpasswort",
+  "indexSources.passwordHelp":
+    "Optional. Es wird verschlüsselt gespeichert und nicht wieder angezeigt.",
+  "indexSources.passwordKeep":
+    "Leer lassen, um das gespeicherte Passwort zu behalten.",
+  "indexSources.removePassword": "Gespeichertes Passwort entfernen",
+  "indexSources.hasPassword": "Passwort gespeichert",
+  "indexSources.items": "Einträge auf der ersten Seite: {{count}}",
+  "indexSources.remove": "Diese Seite entfernen?",
+  "indexSources.removeHelp":
+    "Nur der Eintrag wird entfernt. Auf der Seite selbst ändert sich nichts.",
+  "indexSources.result.read": "Ordner gelesen",
+  "indexSources.result.privateAddress": "Private oder lokale Adresse",
+  "indexSources.result.robots": "Durch robots.txt gesperrt",
+  "indexSources.result.challenge": "Verlangt eine menschliche Prüfung",
+  "indexSources.result.login": "Verlangt eine Anmeldung",
+  "indexSources.result.password": "Passwort fehlt oder ist falsch",
+  "indexSources.result.notFound": "Ordner nicht gefunden",
+  "indexSources.result.siteError": "Fehler der Seite",
+  "indexSources.result.format": "Keine Dateiliste unter dieser Adresse",
+  "indexSources.refusal.name": "Gib einen Namen mit höchstens 120 Zeichen ein.",
+  "indexSources.refusal.address":
+    "Gib eine HTTP- oder HTTPS-Adresse ohne Benutzernamen, Passwort oder Parameter ein.",
+  "indexSources.refusal.passwordInvalid":
+    "Das Passwort ist zu lang oder enthält ungültige Zeichen.",
+  "indexSources.refusal.passwordReenter":
+    "Gib das Passwort für die neue Adresse erneut ein oder entferne es.",
+  "indexSources.refusal.duplicate":
+    "Eine andere Seite verwendet diesen Namen oder diese Adresse bereits.",
+  "indexSources.refusal.limit":
+    "Die Liste ist voll. Entferne eine Seite, bevor du eine weitere hinzufügst.",
+  "indexSources.refusal.missing":
+    "Diese Seite ist nicht mehr eingetragen. Lade die Ansicht neu.",
+  "indexSources.refusal.conflict":
+    "Diese Seite wurde inzwischen geändert. Lade die Ansicht neu und versuche es erneut.",
+  "indexSources.refusal.busy":
+    "Andere Tests laufen gerade. Versuche es gleich noch einmal.",
   "downloadService.title": "Download-Dienst",
   "downloadService.category": "Inhalte einer Website erfassen",
   "downloadService.commands":

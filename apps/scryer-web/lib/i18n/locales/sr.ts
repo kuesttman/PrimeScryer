@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const sr: LocaleDictionary = {
+  "indexSources.title": "Индексни сајтови",
+  "indexSources.description":
+    "Сајтови са фасциклама које сте додали. Тест чита једну страницу и ништа не преузима.",
+  "indexSources.empty": "Није додат ниједан индексни сајт.",
+  "indexSources.add": "Додај сајт",
+  "indexSources.edit": "Измени сајт",
+  "indexSources.address": "Адреса фасцикле",
+  "indexSources.addressHelp": "Унесите адресу фасцикле, на пример {{example}}",
+  "indexSources.http":
+    "Ова адреса није шифрована, па би лозинка била послата као обичан текст.",
+  "indexSources.password": "Лозинка фасцикле",
+  "indexSources.passwordHelp":
+    "Није обавезна. Чува се шифрована и више се не приказује.",
+  "indexSources.passwordKeep":
+    "Оставите празно да бисте задржали сачувану лозинку.",
+  "indexSources.removePassword": "Уклони сачувану лозинку",
+  "indexSources.hasPassword": "Лозинка је сачувана",
+  "indexSources.items": "Ставки на првој страници: {{count}}",
+  "indexSources.remove": "Уклонити овај сајт?",
+  "indexSources.removeHelp":
+    "Уклања се само унос. На самом сајту се ништа не мења.",
+  "indexSources.result.read": "Фасцикла је прочитана",
+  "indexSources.result.privateAddress": "Приватна или локална адреса",
+  "indexSources.result.robots": "Блокирано у robots.txt",
+  "indexSources.result.challenge": "Тражи проверу да сте човек",
+  "indexSources.result.login": "Тражи пријаву",
+  "indexSources.result.password": "Лозинка недостаје или је погрешна",
+  "indexSources.result.notFound": "Фасцикла није пронађена",
+  "indexSources.result.siteError": "Грешка сајта",
+  "indexSources.result.format": "На овој адреси нема списка датотека",
+  "indexSources.refusal.name": "Унесите назив од највише 120 знакова.",
+  "indexSources.refusal.address":
+    "Унесите HTTP или HTTPS адресу без корисничког имена, лозинке и параметара.",
+  "indexSources.refusal.passwordInvalid":
+    "Лозинка је предугачка или садржи неважеће знакове.",
+  "indexSources.refusal.passwordReenter":
+    "Поново унесите лозинку за нову адресу или је уклоните.",
+  "indexSources.refusal.duplicate":
+    "Други сајт већ користи овај назив или адресу.",
+  "indexSources.refusal.limit":
+    "Списак је пун. Уклоните један сајт пре додавања новог.",
+  "indexSources.refusal.missing":
+    "Овај сајт више није додат. Поново учитајте страницу.",
+  "indexSources.refusal.conflict":
+    "Овај сајт се у међувремену променио. Поново учитајте страницу и покушајте опет.",
+  "indexSources.refusal.busy":
+    "Други тестови су у току. Покушајте поново ускоро.",
   "downloadService.title": "Услуга преузимања",
   "downloadService.category": "Прикупљање садржаја са сајта",
   "downloadService.commands": "Команде стижу у следећој верзији услуге",

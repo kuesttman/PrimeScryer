@@ -1,6 +1,51 @@
 import type { LocaleDictionary } from "../types";
 
 const pl: LocaleDictionary = {
+  "indexSources.title": "Witryny indeksów",
+  "indexSources.description":
+    "Zarejestrowane przez Ciebie witryny z folderami. Test odczytuje jedną stronę i niczego nie pobiera.",
+  "indexSources.empty": "Brak zarejestrowanych witryn indeksów.",
+  "indexSources.add": "Dodaj witrynę",
+  "indexSources.edit": "Edytuj witrynę",
+  "indexSources.address": "Adres folderu",
+  "indexSources.addressHelp": "Podaj adres folderu, na przykład {{example}}",
+  "indexSources.http":
+    "Ten adres nie jest szyfrowany, więc hasło zostałoby wysłane jawnym tekstem.",
+  "indexSources.password": "Hasło folderu",
+  "indexSources.passwordHelp":
+    "Opcjonalne. Jest przechowywane w postaci zaszyfrowanej i nie jest ponownie wyświetlane.",
+  "indexSources.passwordKeep": "Pozostaw puste, aby zachować zapisane hasło.",
+  "indexSources.removePassword": "Usuń zapisane hasło",
+  "indexSources.hasPassword": "Hasło zapisane",
+  "indexSources.items": "Elementy na pierwszej stronie: {{count}}",
+  "indexSources.remove": "Usunąć tę witrynę?",
+  "indexSources.removeHelp":
+    "Usuwany jest tylko wpis. Na samej witrynie nic się nie zmieni.",
+  "indexSources.result.read": "Folder odczytany",
+  "indexSources.result.privateAddress": "Adres prywatny lub lokalny",
+  "indexSources.result.robots": "Zablokowane przez robots.txt",
+  "indexSources.result.challenge": "Wymaga weryfikacji przez człowieka",
+  "indexSources.result.login": "Wymaga logowania",
+  "indexSources.result.password": "Brak hasła lub błędne hasło",
+  "indexSources.result.notFound": "Nie znaleziono folderu",
+  "indexSources.result.siteError": "Błąd witryny",
+  "indexSources.result.format": "Brak listy plików pod tym adresem",
+  "indexSources.refusal.name": "Podaj nazwę o długości do 120 znaków.",
+  "indexSources.refusal.address":
+    "Podaj adres HTTP lub HTTPS bez nazwy użytkownika, hasła i parametrów.",
+  "indexSources.refusal.passwordInvalid":
+    "Hasło jest za długie lub zawiera niedozwolone znaki.",
+  "indexSources.refusal.passwordReenter":
+    "Podaj hasło ponownie dla nowego adresu albo je usuń.",
+  "indexSources.refusal.duplicate":
+    "Inna witryna używa już tej nazwy lub tego adresu.",
+  "indexSources.refusal.limit":
+    "Lista jest pełna. Usuń witrynę, zanim dodasz kolejną.",
+  "indexSources.refusal.missing":
+    "Ta witryna nie jest już zarejestrowana. Odśwież stronę.",
+  "indexSources.refusal.conflict":
+    "Ta witryna zmieniła się w międzyczasie. Odśwież stronę i spróbuj ponownie.",
+  "indexSources.refusal.busy": "Trwają inne testy. Spróbuj ponownie za chwilę.",
   "downloadService.title": "Usługa pobierania",
   "downloadService.category": "Zbieranie treści z witryny",
   "downloadService.commands": "Polecenia pojawią się w kolejnej wersji usługi",

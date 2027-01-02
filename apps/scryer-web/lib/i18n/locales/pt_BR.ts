@@ -1,6 +1,51 @@
 import type { LocaleDictionary } from "../types";
 
 const pt_BR: LocaleDictionary = {
+  "indexSources.title": "Sites com index",
+  "indexSources.description":
+    "Sites de pastas que você cadastrou. O teste lê uma página e não baixa nada.",
+  "indexSources.empty": "Nenhum site com index cadastrado.",
+  "indexSources.add": "Adicionar site",
+  "indexSources.edit": "Editar site",
+  "indexSources.address": "Endereço da pasta",
+  "indexSources.addressHelp":
+    "Informe o endereço de uma pasta, como {{example}}",
+  "indexSources.http":
+    "Este endereço não é criptografado, e a senha seria enviada em texto aberto.",
+  "indexSources.password": "Senha da pasta",
+  "indexSources.passwordHelp":
+    "Opcional. Ela é guardada criptografada e não aparece de novo.",
+  "indexSources.passwordKeep": "Deixe em branco para manter a senha salva.",
+  "indexSources.removePassword": "Remover a senha salva",
+  "indexSources.hasPassword": "Senha salva",
+  "indexSources.items": "Itens na primeira página: {{count}}",
+  "indexSources.remove": "Remover este site?",
+  "indexSources.removeHelp": "Só o cadastro é removido. Nada muda no site.",
+  "indexSources.result.read": "Pasta lida",
+  "indexSources.result.privateAddress": "Endereço privado ou local",
+  "indexSources.result.robots": "Bloqueado pelo robots.txt",
+  "indexSources.result.challenge": "Pede verificação humana",
+  "indexSources.result.login": "Pede login",
+  "indexSources.result.password": "Senha ausente ou incorreta",
+  "indexSources.result.notFound": "Pasta não encontrada",
+  "indexSources.result.siteError": "Erro no site",
+  "indexSources.result.format": "Sem lista de arquivos neste endereço",
+  "indexSources.refusal.name": "Informe um nome de até 120 caracteres.",
+  "indexSources.refusal.address":
+    "Informe um endereço HTTP ou HTTPS sem usuário, senha ou parâmetros.",
+  "indexSources.refusal.passwordInvalid":
+    "A senha é longa demais ou tem caracteres inválidos.",
+  "indexSources.refusal.passwordReenter":
+    "Digite a senha de novo para o novo endereço ou remova-a.",
+  "indexSources.refusal.duplicate": "Outro site já usa este nome ou endereço.",
+  "indexSources.refusal.limit":
+    "A lista está cheia. Remova um site antes de adicionar outro.",
+  "indexSources.refusal.missing":
+    "Este site não está mais cadastrado. Recarregue a página.",
+  "indexSources.refusal.conflict":
+    "Este site mudou nesse meio-tempo. Recarregue a página e tente de novo.",
+  "indexSources.refusal.busy":
+    "Há outros testes em andamento. Tente de novo em instantes.",
   "downloadService.title": "Serviço de download",
   "downloadService.category": "Coleta de site com conteúdos",
   "downloadService.commands": "Os comandos chegam na próxima versão do serviço",

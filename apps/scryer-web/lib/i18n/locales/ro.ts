@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const ro: LocaleDictionary = {
+  "indexSources.title": "Site-uri index",
+  "indexSources.description":
+    "Site-uri cu dosare pe care le-ai înregistrat. Testul citește o pagină și nu descarcă nimic.",
+  "indexSources.empty": "Niciun site index înregistrat.",
+  "indexSources.add": "Adaugă site",
+  "indexSources.edit": "Editează site-ul",
+  "indexSources.address": "Adresa dosarului",
+  "indexSources.addressHelp":
+    "Introdu adresa unui dosar, de exemplu {{example}}",
+  "indexSources.http":
+    "Această adresă nu este criptată, iar parola ar fi trimisă în text clar.",
+  "indexSources.password": "Parola dosarului",
+  "indexSources.passwordHelp":
+    "Opțională. Este păstrată criptat și nu mai este afișată.",
+  "indexSources.passwordKeep": "Lasă gol pentru a păstra parola salvată.",
+  "indexSources.removePassword": "Elimină parola salvată",
+  "indexSources.hasPassword": "Parolă salvată",
+  "indexSources.items": "Elemente pe prima pagină: {{count}}",
+  "indexSources.remove": "Elimini acest site?",
+  "indexSources.removeHelp":
+    "Se elimină doar înregistrarea. Pe site nu se schimbă nimic.",
+  "indexSources.result.read": "Dosar citit",
+  "indexSources.result.privateAddress": "Adresă privată sau locală",
+  "indexSources.result.robots": "Blocat de robots.txt",
+  "indexSources.result.challenge": "Cere o verificare umană",
+  "indexSources.result.login": "Cere autentificare",
+  "indexSources.result.password": "Parolă lipsă sau greșită",
+  "indexSources.result.notFound": "Dosarul nu a fost găsit",
+  "indexSources.result.siteError": "Eroare a site-ului",
+  "indexSources.result.format": "Nicio listă de fișiere la această adresă",
+  "indexSources.refusal.name": "Introdu un nume de cel mult 120 de caractere.",
+  "indexSources.refusal.address":
+    "Introdu o adresă HTTP sau HTTPS fără nume de utilizator, parolă sau parametri.",
+  "indexSources.refusal.passwordInvalid":
+    "Parola este prea lungă sau conține caractere nevalide.",
+  "indexSources.refusal.passwordReenter":
+    "Introdu din nou parola pentru noua adresă sau elimin-o.",
+  "indexSources.refusal.duplicate":
+    "Alt site folosește deja acest nume sau această adresă.",
+  "indexSources.refusal.limit":
+    "Lista este plină. Elimină un site înainte de a adăuga altul.",
+  "indexSources.refusal.missing":
+    "Acest site nu mai este înregistrat. Reîncarcă pagina.",
+  "indexSources.refusal.conflict":
+    "Acest site s-a schimbat între timp. Reîncarcă pagina și încearcă din nou.",
+  "indexSources.refusal.busy":
+    "Alte teste sunt în curs. Încearcă din nou în scurt timp.",
   "downloadService.title": "Serviciu de descărcare",
   "downloadService.category": "Colectare de conținut de pe un site",
   "downloadService.commands":

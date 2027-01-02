@@ -1,6 +1,53 @@
 import type { LocaleDictionary } from "../types";
 
 const cs: LocaleDictionary = {
+  "indexSources.title": "Indexové weby",
+  "indexSources.description":
+    "Weby se složkami, které jste zaregistrovali. Test přečte jednu stránku a nic nestahuje.",
+  "indexSources.empty": "Není zaregistrován žádný indexový web.",
+  "indexSources.add": "Přidat web",
+  "indexSources.edit": "Upravit web",
+  "indexSources.address": "Adresa složky",
+  "indexSources.addressHelp": "Zadejte adresu složky, například {{example}}",
+  "indexSources.http":
+    "Tato adresa není šifrovaná, heslo by se odeslalo jako prostý text.",
+  "indexSources.password": "Heslo složky",
+  "indexSources.passwordHelp":
+    "Nepovinné. Uloží se šifrovaně a už se nezobrazí.",
+  "indexSources.passwordKeep":
+    "Ponechte prázdné, chcete-li zachovat uložené heslo.",
+  "indexSources.removePassword": "Odebrat uložené heslo",
+  "indexSources.hasPassword": "Heslo uloženo",
+  "indexSources.items": "Položek na první stránce: {{count}}",
+  "indexSources.remove": "Odebrat tento web?",
+  "indexSources.removeHelp":
+    "Odebere se jen registrace. Na webu se nic nezmění.",
+  "indexSources.result.read": "Složka přečtena",
+  "indexSources.result.privateAddress": "Soukromá nebo místní adresa",
+  "indexSources.result.robots": "Blokováno souborem robots.txt",
+  "indexSources.result.challenge": "Vyžaduje ověření člověkem",
+  "indexSources.result.login": "Vyžaduje přihlášení",
+  "indexSources.result.password": "Heslo chybí nebo je nesprávné",
+  "indexSources.result.notFound": "Složka nenalezena",
+  "indexSources.result.siteError": "Chyba webu",
+  "indexSources.result.format": "Na této adrese není seznam souborů",
+  "indexSources.refusal.name": "Zadejte název o délce nejvýše 120 znaků.",
+  "indexSources.refusal.address":
+    "Zadejte adresu HTTP nebo HTTPS bez uživatelského jména, hesla a parametrů.",
+  "indexSources.refusal.passwordInvalid":
+    "Heslo je příliš dlouhé nebo obsahuje neplatné znaky.",
+  "indexSources.refusal.passwordReenter":
+    "Zadejte heslo znovu pro novou adresu, nebo ho odeberte.",
+  "indexSources.refusal.duplicate":
+    "Tento název nebo adresu už používá jiný web.",
+  "indexSources.refusal.limit":
+    "Seznam je plný. Před přidáním dalšího webu nějaký odeberte.",
+  "indexSources.refusal.missing":
+    "Tento web už není zaregistrován. Načtěte stránku znovu.",
+  "indexSources.refusal.conflict":
+    "Tento web se mezitím změnil. Načtěte stránku znovu a zkuste to ještě jednou.",
+  "indexSources.refusal.busy":
+    "Probíhají jiné testy. Zkuste to za chvíli znovu.",
   "downloadService.title": "Služba stahování",
   "downloadService.category": "Sběr obsahu z webu",
   "downloadService.commands": "Příkazy budou dostupné v příští verzi služby",
