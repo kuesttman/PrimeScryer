@@ -92,6 +92,41 @@ const cs: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "Indexer zůstane nastavený.",
   "acquisitionSources.moved":
     "Položka {{name}} byla přesunuta na pozici {{position}}.",
+  "sourceList.all": "Všechny zdroje",
+  "sourceList.linked": "Limity a testy indexerů",
+  "sourceList.linkedNote":
+    "Zde jsou jen připojené indexery. Jejich pořadí je nezávislé na seznamu všech zdrojů.",
+  "sourceList.orderNote":
+    "Toto pořadí je zatím jen informativní: vyhledávání ani stahování se jím ještě neřídí. Indexery a klienti pro stahování si ponechávají prioritu ze svých stránek.",
+  "sourceList.hiddenKinds":
+    "Playlisty, Telegram a služba stahování se nezobrazují, protože váš účet nemůže spravovat nastavení katalogu.",
+  "sourceList.truncated":
+    "Zobrazuje se jen prvních {{limit}} zdrojů každého typu.",
+  "sourceList.empty": "Zatím nejsou zaregistrovány žádné zdroje.",
+  "sourceList.playlist": "Playlist M3U",
+  "sourceList.program": "Externí program",
+  "sourceList.noProgram": "Bez programu",
+  "sourceList.error": "S chybou",
+  "sourceList.open": "Otevřít záznam",
+  "sourceList.addProgram": "Přidat externí program",
+  "sourceList.editProgram": "Upravit externí program",
+  "sourceList.removeProgram": "Odebrat externí program",
+  "sourceList.removeProgramConfirm":
+    "{{name}} zmizí z tohoto seznamu. Co už stáhl, zůstane beze změny.",
+  "sourceList.programRemoved": "Externí program byl odebrán ze seznamu.",
+  "sourceList.programNote":
+    "Ukládá se zde jen název, platnost a server. Hesla a klíče zůstávají v programu.",
+  "sourceList.server": "Server v Operacích (nepovinné)",
+  "sourceList.hint.unused": "Zaregistrováno, ale zatím se z něj nic nestahuje.",
+  "sourceList.hint.silent":
+    "Jeho server za posledních 5 minut neposlal do Operací žádný signál.",
+  "sourceList.hint.noServer": "Vyberte jeho server, abyste viděli, zda běží.",
+  "sourceList.ready": "Připraveno",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Tento zdroj už není zaregistrovaný.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Zadejte název do 120 znaků, bez adresy.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Seznam už obsahuje nejvyšší počet 50 externích programů.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Zdroj pro získávání nebyl nalezen.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

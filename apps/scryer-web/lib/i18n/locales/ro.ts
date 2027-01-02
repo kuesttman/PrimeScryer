@@ -94,6 +94,44 @@ const ro: LocaleDictionary = {
   "acquisitionSources.unlink": "Elimină asocierea",
   "acquisitionSources.unlinkConfirm": "Indexatorul va rămâne configurat.",
   "acquisitionSources.moved": "{{name}} a fost mutat la poziția {{position}}.",
+  "sourceList.all": "Toate sursele",
+  "sourceList.linked": "Limite și teste pentru indexatori",
+  "sourceList.linkedNote":
+    "Aici apar doar indexatorii asociați. Ordinea lor este separată de lista tuturor surselor.",
+  "sourceList.orderNote":
+    "Deocamdată, această ordine este doar informativă: căutările și descărcările nu o urmează încă. Indexatorii și clienții de descărcare păstrează prioritatea setată în paginile lor.",
+  "sourceList.hiddenKinds":
+    "Playlisturile, Telegram și serviciul de descărcare nu sunt afișate, deoarece contul tău nu poate administra setările catalogului.",
+  "sourceList.truncated":
+    "Sunt afișate doar primele {{limit}} surse de fiecare tip.",
+  "sourceList.empty": "Nicio sursă înregistrată încă.",
+  "sourceList.playlist": "Playlist M3U",
+  "sourceList.program": "Program extern",
+  "sourceList.noProgram": "Fără program",
+  "sourceList.error": "Cu eroare",
+  "sourceList.open": "Deschide fișa",
+  "sourceList.addProgram": "Adaugă program extern",
+  "sourceList.editProgram": "Editează programul extern",
+  "sourceList.removeProgram": "Elimină programul extern",
+  "sourceList.removeProgramConfirm":
+    "{{name}} iese din această listă. Nimic din ce a descărcat nu este modificat.",
+  "sourceList.programRemoved": "Programul extern a fost eliminat din listă.",
+  "sourceList.programNote":
+    "Aici se salvează doar numele, expirarea și serverul. Parolele și cheile rămân în program.",
+  "sourceList.server": "Server în Operațiuni (opțional)",
+  "sourceList.hint.unused":
+    "Înregistrată, dar încă nu se descarcă nimic din ea.",
+  "sourceList.hint.silent":
+    "Serverul său nu a trimis semnal către Operațiuni în ultimele 5 minute.",
+  "sourceList.hint.noServer":
+    "Alege serverul său ca să vezi dacă funcționează.",
+  "sourceList.ready": "Pregătită",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Această sursă nu mai este înregistrată.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Introdu un nume de cel mult 120 de caractere, fără adresă.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Lista are deja numărul maxim de 50 de programe externe.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Sursa de achiziție nu a fost găsită.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

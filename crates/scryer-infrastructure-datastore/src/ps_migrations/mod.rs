@@ -464,6 +464,12 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
         sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0040_agent.sql"),
         postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0040_agent.sql"),
     },
+    PsMigration {
+        version: 41,
+        description: "source_list",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0041_source_list.sql"),
+        postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0041_source_list.sql"),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

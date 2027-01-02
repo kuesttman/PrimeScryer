@@ -92,6 +92,44 @@ const ru: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "Индексатор останется в настройках.",
   "acquisitionSources.moved":
     "Новая позиция источника «{{name}}» — {{position}}.",
+  "sourceList.all": "Все источники",
+  "sourceList.linked": "Лимиты и проверка индексаторов",
+  "sourceList.linkedNote":
+    "Здесь показаны только привязанные индексаторы. Их порядок не зависит от списка всех источников.",
+  "sourceList.orderNote":
+    "Пока этот порядок носит справочный характер: поиск и загрузка его ещё не учитывают. Индексаторы и клиенты загрузки сохраняют приоритет, заданный на их страницах.",
+  "sourceList.hiddenKinds":
+    "Плейлисты, Telegram и служба загрузки не показаны, так как ваша учётная запись не может управлять настройками каталога.",
+  "sourceList.truncated":
+    "Показаны только первые {{limit}} источников каждого типа.",
+  "sourceList.empty": "Источники ещё не зарегистрированы.",
+  "sourceList.playlist": "Плейлист M3U",
+  "sourceList.program": "Внешняя программа",
+  "sourceList.noProgram": "Нет программы",
+  "sourceList.error": "С ошибкой",
+  "sourceList.open": "Открыть карточку",
+  "sourceList.addProgram": "Добавить внешнюю программу",
+  "sourceList.editProgram": "Изменить внешнюю программу",
+  "sourceList.removeProgram": "Убрать внешнюю программу",
+  "sourceList.removeProgramConfirm":
+    "{{name}} исчезнет из этого списка. Всё, что уже загружено, останется без изменений.",
+  "sourceList.programRemoved": "Внешняя программа убрана из списка.",
+  "sourceList.programNote":
+    "Здесь хранятся только название, срок действия и сервер. Пароли и ключи остаются в самой программе.",
+  "sourceList.server": "Сервер в «Операциях» (необязательно)",
+  "sourceList.hint.unused":
+    "Зарегистрирован, но из него пока ничего не загружается.",
+  "sourceList.hint.silent":
+    "Её сервер не отправлял сигнал в «Операции» последние 5 минут.",
+  "sourceList.hint.noServer":
+    "Выберите её сервер, чтобы видеть, работает ли она.",
+  "sourceList.ready": "Готов",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Этот источник больше не зарегистрирован.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Введите название до 120 символов, без адреса.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "В списке уже максимальное число внешних программ: 50.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Источник получения не найден.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Связанный индексатор недоступен.",

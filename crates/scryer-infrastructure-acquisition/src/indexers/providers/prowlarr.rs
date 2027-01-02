@@ -610,6 +610,10 @@ struct ManagedChildMetadata {
     download_client_id: i64,
     enable_rss: bool,
     enable_automatic_search: bool,
+    /// Prowlarr says the tracker is public. Left out otherwise, so the list of
+    /// sources can tell those apart; no search reads it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    is_public: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     caps_snapshot: Option<ProwlarrCapsSnapshot>,
     /// Seed criteria the operator already configured in Prowlarr for this
@@ -1697,6 +1701,10 @@ fn build_managed_child_plan(
     });
     let caps_snapshot_json =
         serialize_caps_snapshot(caps_snapshot.as_ref(), &indexer.capabilities.categories);
+    let is_public = indexer
+        .privacy
+        .as_str()
+        .is_some_and(|privacy| privacy.eq_ignore_ascii_case("public"));
     let managed_metadata_json = serde_json::to_string(&ManagedChildMetadata {
         indexer_id: indexer.id,
         protocol: indexer.protocol.clone(),
@@ -1705,6 +1713,7 @@ fn build_managed_child_plan(
         download_client_id: indexer.download_client_id,
         enable_rss,
         enable_automatic_search,
+        is_public,
         caps_snapshot,
         // Usenet indexers have no seeding obligation, so their fields are not
         // read even if Prowlarr happens to carry them.
@@ -1736,10 +1745,7 @@ fn build_managed_child_plan(
         provider_type: provider_type.to_string(),
         config_json: serde_json::to_string(&config_json).ok()?,
         is_enabled: indexer.enable,
-        is_public: indexer
-            .privacy
-            .as_str()
-            .is_some_and(|privacy| privacy.eq_ignore_ascii_case("public")),
+        is_public,
         enable_interactive_search,
         enable_auto_search: enable_rss || enable_automatic_search,
         managed_metadata_json,
@@ -2396,7 +2402,7 @@ mod tests {
                 .decode_indexers(raw.as_bytes())
                 .unwrap()
                 .remove(0);
-            build_managed_child_plan(
+            let child = build_managed_child_plan(
                 ProwlarrApiGeneration::ApiV1,
                 &ProwlarrConfig {
                     base_url: "https://prowlarr.example".to_string(),
@@ -2406,8 +2412,16 @@ mod tests {
                 &HashMap::new(),
                 None,
             )
-            .expect("child plan")
-            .is_public
+            .expect("child plan");
+            // The list of sources looks for this exact text.
+            assert_eq!(
+                child
+                    .managed_metadata_json
+                    .unwrap()
+                    .contains(r#""is_public":true"#),
+                child.is_public
+            );
+            child.is_public
         };
         assert!(is_public(r#","privacy":"public""#));
         for privacy in [

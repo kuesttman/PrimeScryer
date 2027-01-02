@@ -90,6 +90,42 @@ const ko: LocaleDictionary = {
   "acquisitionSources.unlink": "연결 해제",
   "acquisitionSources.unlinkConfirm": "인덱서는 등록된 상태로 유지됩니다.",
   "acquisitionSources.moved": "{{name}} 항목을 {{position}}번째로 옮겼습니다.",
+  "sourceList.all": "모든 소스",
+  "sourceList.linked": "인덱서 제한 및 테스트",
+  "sourceList.linkedNote":
+    "여기에는 연결된 인덱서만 표시됩니다. 이 순서는 모든 소스 목록과 별개입니다.",
+  "sourceList.orderNote":
+    "지금은 이 순서가 참고용입니다. 검색과 다운로드에는 아직 적용되지 않습니다. 인덱서와 다운로드 클라이언트는 각 페이지에서 설정한 우선순위를 유지합니다.",
+  "sourceList.hiddenKinds":
+    "이 계정은 카탈로그 설정을 관리할 수 없어 재생목록, Telegram, 다운로드 서비스가 표시되지 않습니다.",
+  "sourceList.truncated": "유형마다 처음 {{limit}}개의 소스만 표시됩니다.",
+  "sourceList.empty": "아직 등록된 소스가 없습니다.",
+  "sourceList.playlist": "M3U 재생목록",
+  "sourceList.program": "외부 프로그램",
+  "sourceList.noProgram": "프로그램 없음",
+  "sourceList.error": "오류 있음",
+  "sourceList.open": "등록 정보 열기",
+  "sourceList.addProgram": "외부 프로그램 추가",
+  "sourceList.editProgram": "외부 프로그램 편집",
+  "sourceList.removeProgram": "외부 프로그램 제거",
+  "sourceList.removeProgramConfirm":
+    "{{name}} 항목이 이 목록에서 빠집니다. 이미 다운로드한 항목은 그대로 유지됩니다.",
+  "sourceList.programRemoved": "외부 프로그램을 목록에서 제거했습니다.",
+  "sourceList.programNote":
+    "여기에는 이름, 만료일, 서버만 저장됩니다. 비밀번호와 키는 프로그램에 그대로 있습니다.",
+  "sourceList.server": "작업 화면의 서버(선택 사항)",
+  "sourceList.hint.unused":
+    "등록되었지만 아직 여기서 다운로드하는 항목이 없습니다.",
+  "sourceList.hint.silent":
+    "최근 5분 동안 이 프로그램의 서버가 작업 화면에 신호를 보내지 않았습니다.",
+  "sourceList.hint.noServer": "실행 중인지 확인하려면 서버를 선택하세요.",
+  "sourceList.ready": "준비됨",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "이 소스는 더 이상 등록되어 있지 않습니다.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "주소 없이 120자 이내의 이름을 입력하세요.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "외부 프로그램이 이미 최대 개수인 50개입니다.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "획득 소스를 찾을 수 없습니다.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "연결된 인덱서를 사용할 수 없습니다.",

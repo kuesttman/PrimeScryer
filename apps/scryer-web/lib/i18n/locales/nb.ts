@@ -93,6 +93,42 @@ const nb: LocaleDictionary = {
   "acquisitionSources.unlink": "Koble fra",
   "acquisitionSources.unlinkConfirm": "Indekseren forblir konfigurert.",
   "acquisitionSources.moved": "{{name}} ble flyttet til plass {{position}}.",
+  "sourceList.all": "Alle kilder",
+  "sourceList.linked": "Grenser og tester for indeksere",
+  "sourceList.linkedNote":
+    "Her vises bare tilkoblede indeksere. Rekkefølgen deres er atskilt fra listen over alle kilder.",
+  "sourceList.orderNote":
+    "Rekkefølgen er foreløpig bare til informasjon: søk og nedlastinger følger den ikke ennå. Indeksere og nedlastingsklienter beholder prioriteten fra sine egne sider.",
+  "sourceList.hiddenKinds":
+    "Spillelister, Telegram og nedlastingstjenesten vises ikke fordi kontoen din ikke kan administrere kataloginnstillinger.",
+  "sourceList.truncated":
+    "Bare de første {{limit}} kildene av hver type vises.",
+  "sourceList.empty": "Ingen kilder er registrert ennå.",
+  "sourceList.playlist": "M3U-spilleliste",
+  "sourceList.program": "Eksternt program",
+  "sourceList.noProgram": "Uten program",
+  "sourceList.error": "Har feil",
+  "sourceList.open": "Åpne registreringen",
+  "sourceList.addProgram": "Legg til eksternt program",
+  "sourceList.editProgram": "Rediger eksternt program",
+  "sourceList.removeProgram": "Fjern eksternt program",
+  "sourceList.removeProgramConfirm":
+    "{{name}} fjernes fra listen. Det programmet har lastet ned, endres ikke.",
+  "sourceList.programRemoved": "Det eksterne programmet er fjernet fra listen.",
+  "sourceList.programNote":
+    "Bare navn, utløp og server lagres her. Passord og nøkler blir i programmet.",
+  "sourceList.server": "Server i Operasjoner (valgfritt)",
+  "sourceList.hint.unused": "Registrert, men ingenting lastes ned herfra ennå.",
+  "sourceList.hint.silent":
+    "Serveren har ikke sendt signal til Operasjoner de siste 5 minuttene.",
+  "sourceList.hint.noServer": "Velg serveren for å se om programmet kjører.",
+  "sourceList.ready": "Klar",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Denne kilden er ikke lenger registrert.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Skriv inn et navn på høyst 120 tegn, uten adresse.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Listen har allerede maksimalt antall på 50 eksterne programmer.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Innhentingskilden ble ikke funnet.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

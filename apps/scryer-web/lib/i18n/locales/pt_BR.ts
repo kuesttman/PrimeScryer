@@ -93,6 +93,42 @@ const pt_BR: LocaleDictionary = {
   "acquisitionSources.unlink": "Desvincular",
   "acquisitionSources.unlinkConfirm": "O indexador continua cadastrado.",
   "acquisitionSources.moved": "{{name}} foi para a posição {{position}}.",
+  "sourceList.all": "Todas as fontes",
+  "sourceList.linked": "Limites e testes dos indexadores",
+  "sourceList.linkedNote":
+    "Aqui aparecem só os indexadores vinculados. A ordem deles é separada da lista de todas as fontes.",
+  "sourceList.orderNote":
+    "Por enquanto, esta ordem é só informativa: buscas e downloads ainda não a seguem. Indexadores e clientes de download mantêm a prioridade definida nas telas deles.",
+  "sourceList.hiddenKinds":
+    "Playlists, Telegram e o serviço de download não aparecem porque sua conta não pode gerenciar as configurações do catálogo.",
+  "sourceList.truncated":
+    "Aparecem só as primeiras {{limit}} fontes de cada tipo.",
+  "sourceList.empty": "Nenhuma fonte cadastrada ainda.",
+  "sourceList.playlist": "Playlist M3U",
+  "sourceList.program": "Programa externo",
+  "sourceList.noProgram": "Sem programa",
+  "sourceList.error": "Com erro",
+  "sourceList.open": "Abrir cadastro",
+  "sourceList.addProgram": "Adicionar programa externo",
+  "sourceList.editProgram": "Editar programa externo",
+  "sourceList.removeProgram": "Remover programa externo",
+  "sourceList.removeProgramConfirm":
+    "{{name}} sai desta lista. Nada do que ele baixou é alterado.",
+  "sourceList.programRemoved": "Programa externo removido da lista.",
+  "sourceList.programNote":
+    "Aqui ficam só o nome, a validade e o servidor. Senhas e chaves continuam com o programa.",
+  "sourceList.server": "Servidor em Operações (opcional)",
+  "sourceList.hint.unused": "Cadastrada, mas nada baixa dela ainda.",
+  "sourceList.hint.silent":
+    "O servidor dele não enviou sinal a Operações nos últimos 5 minutos.",
+  "sourceList.hint.noServer":
+    "Escolha o servidor dele para saber se está funcionando.",
+  "sourceList.ready": "Pronta",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Esta fonte não está mais cadastrada.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Informe um nome de até 120 caracteres, sem endereço.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "A lista já tem o máximo de 50 programas externos.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "A fonte de aquisição não foi encontrada.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

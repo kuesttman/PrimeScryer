@@ -345,6 +345,28 @@ type AcquisitionSourcePayload {
 }
 
 """
+An external program. Its credentials stay with the program.
+"""
+input AcquisitionSourceProgramInput {
+	"""
+	Name of up to 120 characters, without an address.
+	"""
+	name: String!
+	"""
+	Whether the program is in use.
+	"""
+	enabled: Boolean!
+	"""
+	End of the validity. Omit for none.
+	"""
+	validUntil: DateTime
+	"""
+	Server it runs on, as it reports to Operations. Omit when unknown.
+	"""
+	serverId: ID
+}
+
+"""
 Source identity and revision observed before reordering.
 """
 input AcquisitionSourceRevisionInput {
@@ -33940,6 +33962,51 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
+	Give a source the place of another one on the unified list. Priorities set on the screens
+	of indexers and download clients stay as they are.
+	"""
+	moveUnifiedAcquisitionSource(
+		"""
+		ID of the source to move.
+		"""
+		id: ID!,
+		"""
+		ID of the source whose place it takes.
+		"""
+		targetId: ID!
+	): Boolean!
+	"""
+	Add an external program to the list of sources. Returns its ID on the list.
+	"""
+	createAcquisitionSourceProgram(
+		"""
+		Name and validity of the program.
+		"""
+		input: AcquisitionSourceProgramInput!
+	): ID!
+	"""
+	Replace the settings of an external program.
+	"""
+	updateAcquisitionSourceProgram(
+		"""
+		ID of the program on the list.
+		"""
+		id: ID!,
+		"""
+		Name and validity of the program.
+		"""
+		input: AcquisitionSourceProgramInput!
+	): Boolean!
+	"""
+	Take an external program off the list. Nothing it fetched is touched.
+	"""
+	deleteAcquisitionSourceProgram(
+		"""
+		ID of the program on the list.
+		"""
+		id: ID!
+	): Boolean!
+	"""
 	Save library rules for one scope. Only stores the rules: no file is evaluated, moved or removed.
 	"""
 	setLibraryRules(
@@ -41246,6 +41313,11 @@ type QueryRoot {
 		"""
 		offset: Int! = 0
 	): AcquisitionSourcePagePayload!
+	"""
+	List every source of content in the operator's order. The order is informational: no
+	search or download uses it.
+	"""
+	unifiedAcquisitionSources: UnifiedAcquisitionSourceListPayload!
 	"""
 	Library rules in effect for the instance, a facet or a library. Requires MANAGE_CATALOG_SETTINGS.
 	"""
@@ -55016,6 +55088,122 @@ type UndoEpisodeMergePayload {
 	Number of pairs restored in one transaction.
 	"""
 	pairsUndone: Int!
+}
+
+"""
+Where a source is registered.
+"""
+enum UnifiedAcquisitionSourceKind {
+	"""
+	Shared drive with a chosen folder.
+	"""
+	DRIVE
+	"""
+	Download service.
+	"""
+	DOWNLOAD_SERVICE
+	"""
+	Account of a playlist, or a playlist without accounts.
+	"""
+	PLAYLIST
+	"""
+	Telegram account of this instance.
+	"""
+	TELEGRAM
+	"""
+	Program that runs outside this instance.
+	"""
+	PROGRAM
+	"""
+	Indexer.
+	"""
+	INDEXER
+	"""
+	Download client.
+	"""
+	DOWNLOAD_CLIENT
+}
+
+"""
+Every source of content in the operator's order.
+"""
+type UnifiedAcquisitionSourceListPayload {
+	"""
+	Sources in order. Kinds the caller may not manage are left out.
+	"""
+	nodes: [UnifiedAcquisitionSourcePayload!]!
+	"""
+	Whether a kind has more sources than the 200 listed.
+	"""
+	truncated: Boolean!
+}
+
+"""
+One source of content, whatever its kind. Holds no address, login or key.
+"""
+type UnifiedAcquisitionSourcePayload {
+	"""
+	Opaque ID on this list.
+	"""
+	id: ID!
+	"""
+	Where the source is registered.
+	"""
+	kind: UnifiedAcquisitionSourceKind!
+	"""
+	Name the operator gave it. Null for a kind without a name of its own.
+	"""
+	name: String
+	"""
+	Account label, when the name alone does not tell the source apart.
+	"""
+	account: String
+	"""
+	Whether the source is switched on where it is registered.
+	"""
+	enabled: Boolean!
+	"""
+	Current situation.
+	"""
+	state: UnifiedAcquisitionSourceState!
+	"""
+	End of the validity, if one is on record.
+	"""
+	validUntil: DateTime
+	"""
+	Days until the validity ends, rounded up. Zero once it ended.
+	"""
+	daysLeft: Int
+	"""
+	Server an external program runs on, as it reports to Operations.
+	"""
+	serverId: ID
+}
+
+"""
+Situation of a source, derived from what its own screen has on record.
+"""
+enum UnifiedAcquisitionSourceState {
+	"""
+	Nothing on record stops it.
+	"""
+	READY
+	"""
+	Its validity ends within three days.
+	"""
+	EXPIRING
+	"""
+	Its validity ended.
+	"""
+	EXPIRED
+	"""
+	It is registered, but nothing fetches from it.
+	"""
+	NO_PROGRAM
+	"""
+	Its last attempt failed or its settings are incomplete.
+	"""
+	ERROR
 }
 
 """

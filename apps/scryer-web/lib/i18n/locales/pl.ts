@@ -92,6 +92,42 @@ const pl: LocaleDictionary = {
   "acquisitionSources.unlink": "Usuń powiązanie",
   "acquisitionSources.unlinkConfirm": "Indeksator pozostanie skonfigurowany.",
   "acquisitionSources.moved": "Przeniesiono {{name}} na pozycję {{position}}.",
+  "sourceList.all": "Wszystkie źródła",
+  "sourceList.linked": "Limity i testy indekserów",
+  "sourceList.linkedNote":
+    "Tutaj widać tylko powiązane indeksery. Ich kolejność jest niezależna od listy wszystkich źródeł.",
+  "sourceList.orderNote":
+    "Na razie ta kolejność ma charakter informacyjny: wyszukiwanie i pobieranie jeszcze jej nie uwzględniają. Indeksery i klienci pobierania zachowują priorytet ustawiony na swoich stronach.",
+  "sourceList.hiddenKinds":
+    "Playlisty, Telegram i usługa pobierania nie są widoczne, ponieważ Twoje konto nie może zarządzać ustawieniami katalogu.",
+  "sourceList.truncated": "Widać tylko pierwsze {{limit}} źródeł każdego typu.",
+  "sourceList.empty": "Nie zarejestrowano jeszcze żadnych źródeł.",
+  "sourceList.playlist": "Playlista M3U",
+  "sourceList.program": "Program zewnętrzny",
+  "sourceList.noProgram": "Brak programu",
+  "sourceList.error": "Z błędem",
+  "sourceList.open": "Otwórz wpis",
+  "sourceList.addProgram": "Dodaj program zewnętrzny",
+  "sourceList.editProgram": "Edytuj program zewnętrzny",
+  "sourceList.removeProgram": "Usuń program zewnętrzny",
+  "sourceList.removeProgramConfirm":
+    "{{name}} zniknie z tej listy. Pobrane przez niego pliki pozostaną bez zmian.",
+  "sourceList.programRemoved": "Program zewnętrzny usunięto z listy.",
+  "sourceList.programNote":
+    "Zapisujemy tu tylko nazwę, termin ważności i serwer. Hasła i klucze zostają w programie.",
+  "sourceList.server": "Serwer w Operacjach (opcjonalny)",
+  "sourceList.hint.unused":
+    "Zarejestrowane, ale nic jeszcze z niego nie pobiera.",
+  "sourceList.hint.silent":
+    "Jego serwer nie wysłał sygnału do Operacji w ciągu ostatnich 5 minut.",
+  "sourceList.hint.noServer": "Wybierz jego serwer, aby sprawdzić, czy działa.",
+  "sourceList.ready": "Gotowe",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "To źródło nie jest już zarejestrowane.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Podaj nazwę do 120 znaków, bez adresu.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Lista zawiera już maksymalną liczbę 50 programów zewnętrznych.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Nie znaleziono źródła pozyskiwania.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

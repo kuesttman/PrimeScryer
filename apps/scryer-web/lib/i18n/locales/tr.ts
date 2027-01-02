@@ -91,6 +91,43 @@ const tr: LocaleDictionary = {
   "acquisitionSources.unlink": "Bağlantıyı kaldır",
   "acquisitionSources.unlinkConfirm": "İndeksleyici kayıtlı kalır.",
   "acquisitionSources.moved": "{{name}}, {{position}}. sıraya taşındı.",
+  "sourceList.all": "Tüm kaynaklar",
+  "sourceList.linked": "İndeksleyici sınırları ve testleri",
+  "sourceList.linkedNote":
+    "Burada yalnızca bağlı indeksleyiciler görünür. Sıraları, tüm kaynaklar listesinden bağımsızdır.",
+  "sourceList.orderNote":
+    "Bu sıra şimdilik yalnızca bilgi amaçlıdır: aramalar ve indirmeler henüz bu sırayı izlemez. İndeksleyiciler ve indirme istemcileri kendi sayfalarındaki önceliği korur.",
+  "sourceList.hiddenKinds":
+    "Hesabınız katalog ayarlarını yönetemediği için oynatma listeleri, Telegram ve indirme hizmeti gösterilmiyor.",
+  "sourceList.truncated":
+    "Her türden yalnızca ilk {{limit}} kaynak listelenir.",
+  "sourceList.empty": "Henüz kayıtlı kaynak yok.",
+  "sourceList.playlist": "M3U oynatma listesi",
+  "sourceList.program": "Harici program",
+  "sourceList.noProgram": "Program yok",
+  "sourceList.error": "Hatalı",
+  "sourceList.open": "Kaydı aç",
+  "sourceList.addProgram": "Harici program ekle",
+  "sourceList.editProgram": "Harici programı düzenle",
+  "sourceList.removeProgram": "Harici programı kaldır",
+  "sourceList.removeProgramConfirm":
+    "{{name}} bu listeden çıkar. İndirdiği hiçbir şey değiştirilmez.",
+  "sourceList.programRemoved": "Harici program listeden kaldırıldı.",
+  "sourceList.programNote":
+    "Burada yalnızca ad, bitiş zamanı ve sunucu saklanır. Parolalar ve anahtarlar programda kalır.",
+  "sourceList.server": "İşlemler’deki sunucu (isteğe bağlı)",
+  "sourceList.hint.unused":
+    "Kayıtlı, ancak henüz buradan bir şey indirilmiyor.",
+  "sourceList.hint.silent":
+    "Sunucusu son 5 dakikada İşlemler’e sinyal göndermedi.",
+  "sourceList.hint.noServer":
+    "Çalışıp çalışmadığını görmek için sunucusunu seçin.",
+  "sourceList.ready": "Hazır",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Bu kaynak artık kayıtlı değil.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Adres içermeyen, en fazla 120 karakterlik bir ad girin.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Listede zaten en fazla sayıda, 50 harici program var.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Edinme kaynağı bulunamadı.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Bağlı dizin oluşturucu kullanılamıyor.",

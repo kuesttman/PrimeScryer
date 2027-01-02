@@ -157,10 +157,10 @@ const SettingsLibraryRulesContainer = lazy(async () => ({
     await import("@/components/containers/settings/settings-library-rules-container")
   ).SettingsLibraryRulesContainer,
 }));
-const SettingsAcquisitionSourcesContainer = lazy(async () => ({
+const SettingsSourcesContainer = lazy(async () => ({
   default: (
-    await import("@/components/containers/settings/settings-acquisition-sources-container")
-  ).SettingsAcquisitionSourcesContainer,
+    await import("@/components/containers/settings/settings-sources-container")
+  ).SettingsSourcesContainer,
 }));
 const SettingsDownloadService = lazy(
   () => import("@/components/containers/settings/settings-download-service"),
@@ -978,8 +978,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     />
                   ) : settingsSection === "acquisitionSources" ? (
                     canManageSystemSettings ? (
-                      <SettingsAcquisitionSourcesContainer
-                        canCreate={canManageCatalogSettings}
+                      <SettingsSourcesContainer
+                        canManageCatalogSettings={canManageCatalogSettings}
                       />
                     ) : (
                       <p
