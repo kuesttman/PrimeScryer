@@ -37,7 +37,7 @@ pub(crate) struct Options {
 
 enum Encoding {
     Plain,
-    Gzip(GzDecoder<Vec<u8>>),
+    Gzip(Box<GzDecoder<Vec<u8>>>),
 }
 
 impl Encoding {
@@ -47,7 +47,7 @@ impl Encoding {
             .map(HeaderValue::as_bytes)
         {
             None | Some(b"identity") => Some(Self::Plain),
-            Some(b"gzip") => Some(Self::Gzip(GzDecoder::new(Vec::new()))),
+            Some(b"gzip") => Some(Self::Gzip(Box::new(GzDecoder::new(Vec::new())))),
             Some(_) => None,
         }
     }
