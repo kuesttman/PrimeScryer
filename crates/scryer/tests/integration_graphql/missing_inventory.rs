@@ -965,6 +965,163 @@ async fn missing_inventory_review_expires_when_a_scan_changes_the_size_at_the_sa
     assert_review_expires_on_size_change(&ctx.schema, &ctx.app, &admin, ctx.db.datastore()).await;
 }
 
+/// A send of one offer of every kind the list can hold for the catalog above.
+fn offer_list() -> Vec<u8> {
+    let film = json!({"kind": "movie", "tmdb": 7});
+    let episode =
+        |number: u32| json!({"kind": "episode", "tmdb": 8, "season": 1, "episode": number});
+    let offer = |source: &str, reference: &str, target: Value, rank: u32| {
+        json!({
+            "type": "offer", "source": source, "offer": reference, "target": target,
+            "intent": "MISSING", "certain": true, "rank": rank,
+            "fileName": format!("{reference}.mkv")
+        })
+    };
+    let mut doubtful = offer("list", "film-list", film.clone(), 0);
+    doubtful["certain"] = json!(false);
+    doubtful["doubt"] = json!("DURATION");
+    doubtful["state"] = json!("QUEUED");
+    let mut detailed = offer("drive", "film-drive", film, 3);
+    for (key, value) in [
+        ("height", json!(1080)),
+        ("bitrateKbps", json!(8000)),
+        ("videoCodec", json!("h264")),
+        ("container", json!("mkv")),
+        ("language", json!("DUAL")),
+        ("sizeBytes", json!(6_000_000_000u64)),
+    ] {
+        detailed[key] = value;
+    }
+    let lines = [
+        json!({
+            "type": "header", "format": 1, "builtAt": "2020-01-02T03:04:05Z",
+            "sources": [
+                {"key": "drive", "kind": "DRIVE", "name": "Fonte A", "enabled": true},
+                {"key": "list", "kind": "PLAYLIST", "name": "Fonte B", "enabled": true}
+            ]
+        }),
+        doubtful,
+        detailed,
+        // `e1` is present, and the movie with this id is not in the catalog.
+        offer("drive", "present", episode(1), 0),
+        offer("drive", "missing", episode(2), 0),
+        offer("drive", "elsewhere", json!({"kind": "movie", "tmdb": 8}), 0),
+    ];
+    let mut bytes = Vec::new();
+    for line in &lines {
+        bytes.extend(line.to_string().into_bytes());
+        bytes.push(b'\n');
+    }
+    let digest = scryer_application::plugin_wasm_blake3_digest(&bytes);
+    let end = json!({
+        "type": "end", "count": lines.len() - 1, "blake3": digest.split_once(':').unwrap().1
+    });
+    bytes.extend(end.to_string().into_bytes());
+    bytes
+}
+
+#[tokio::test]
+async fn missing_inventory_shows_the_best_source_of_what_is_still_missing() {
+    let ctx = TestContext::new().await;
+    let admin = ctx.app.find_or_create_default_user().await.unwrap();
+    let db = ctx.db.pool();
+    sqlx::raw_sql(CATALOG).execute(db).await.unwrap();
+    sqlx::raw_sql(
+        "UPDATE episodes SET season_number = '1' WHERE collection_id = 's1';
+         INSERT INTO title_external_ids (id, title_id, library_id, source, external_kind,
+                                         external_id, external_key, created_at, updated_at)
+         VALUES ('film-tmdb', 'film', 'movie_default_library', 'tmdb', '', '7', 'tmdb:7',
+                 '2020-01-01', '2020-01-01'),
+                ('show-tmdb', 'show', 'series_default_library', 'tmdb', '', '8', 'tmdb:8',
+                 '2020-01-01', '2020-01-01');",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+    let query = "{
+        missingOfferIndex { builtAt offers unmatched }
+        missingLibraryTitles { items { id offer {
+            sourceName sourceKind doubt state height bitrateKbps videoCodec container language
+            sizeBytes fileName
+        } } }
+        missingLibraryEpisodes(titleId: \"show\", collectionId: \"s1\") {
+            items { id offer { sourceName state doubt } }
+        }
+    }";
+    let before = inventory_query(&ctx.schema, &admin, query, json!({})).await;
+    assert_no_errors(&before);
+    assert!(before["data"]["missingOfferIndex"].is_null());
+    assert!(before["data"]["missingLibraryEpisodes"]["items"][0]["offer"].is_null());
+
+    let mut send = ctx.app.begin_missing_offer_send(&admin).await.unwrap();
+    send.push(&offer_list()).unwrap();
+    let summary = send.finish(false).await.unwrap();
+    assert_eq!((summary.accepted, summary.unmatched), (4, 1));
+
+    let body = inventory_query(&ctx.schema, &admin, query, json!({})).await;
+    assert_no_errors(&body);
+    let data = &body["data"];
+    assert_eq!(
+        data["missingOfferIndex"],
+        json!({"builtAt": "2020-01-02T03:04:05+00:00", "offers": 4, "unmatched": 1})
+    );
+    assert_eq!(
+        data["missingLibraryTitles"]["items"],
+        json!([
+            {"id": "anime", "offer": null},
+            {"id": "film", "offer": {
+                "sourceName": "Fonte A", "sourceKind": "DRIVE", "doubt": null, "state": "QUEUED",
+                "height": 1080, "bitrateKbps": 8000, "videoCodec": "h264", "container": "mkv",
+                "language": "DUAL", "sizeBytes": 6_000_000_000u64, "fileName": "film-drive.mkv"
+            }},
+            {"id": "show", "offer": null}
+        ])
+    );
+    assert_eq!(
+        data["missingLibraryEpisodes"]["items"],
+        json!([{"id": "e2", "offer": {"sourceName": "Fonte A", "state": "NONE", "doubt": null}}])
+    );
+
+    // The movie and the episode arrive, and no new list is sent.
+    sqlx::raw_sql(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, role, scan_status, created_at)
+         VALUES ('film-new', 'film', '/synthetic/film.mkv', 1, 'primary', 'imported', '2020-01-01'),
+                ('e2-new', 'show', '/synthetic/e2.mkv', 1, 'primary', 'imported', '2020-01-01');
+         INSERT INTO file_episode_map (file_id, episode_id) VALUES ('e2-new', 'e2');",
+    )
+    .execute(db)
+    .await
+    .unwrap();
+    let arrived = inventory_query(&ctx.schema, &admin, query, json!({})).await;
+    assert_no_errors(&arrived);
+    assert_eq!(
+        arrived["data"]["missingOfferIndex"],
+        data["missingOfferIndex"]
+    );
+    assert_eq!(
+        arrived["data"]["missingLibraryEpisodes"]["items"],
+        json!([])
+    );
+    let titles = arrived["data"]["missingLibraryTitles"]["items"]
+        .as_array()
+        .unwrap();
+    assert!(titles.iter().all(|title| title["id"] != "film"));
+
+    // A page that does not ask for the source never reads the list.
+    sqlx::raw_sql("DROP TABLE ps_missing_offers; DROP TABLE ps_missing_offer_index;")
+        .execute(db)
+        .await
+        .unwrap();
+    let plain = inventory_query(
+        &ctx.schema,
+        &admin,
+        "{ missingLibraryTitles { items { id } } }",
+        json!({}),
+    )
+    .await;
+    assert_no_errors(&plain);
+}
+
 async fn assert_review_expires_on_size_change(
     schema: &scryer_interface::ApiSchema,
     app: &AppUseCase,

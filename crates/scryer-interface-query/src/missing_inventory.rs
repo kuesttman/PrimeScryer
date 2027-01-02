@@ -1,8 +1,13 @@
+use chrono::{DateTime, Utc};
+
 use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_application::missing_inventory::{
     Counts, Filter, Gap, ImprovementEpisode, ImprovementReason, ImprovementTitle, MissingEpisode,
     MissingLibrary, MissingSeason, MissingTitle, MovieFileReview, Page, Paging, TitleSelection,
     Totals,
+};
+use scryer_application::missing_offers::{
+    Language, MissingOffer, OfferDoubt, OfferIndex, OfferSourceKind, ProducerState,
 };
 use scryer_domain::CollectionType;
 use scryer_interface_core::missing_inventory::{
@@ -113,6 +118,139 @@ impl From<Totals> for MissingLibraryTotals {
     }
 }
 
+/// Kind of source an external program can fetch from.
+#[derive(Clone, Copy, Eq, PartialEq, Enum)]
+#[graphql(remote = "OfferSourceKind")]
+enum MissingOfferSourceKind {
+    /// A shared drive.
+    Drive,
+    /// A playlist account.
+    Playlist,
+    /// A private indexer, or one of unknown privacy.
+    Indexer,
+    /// Telegram channels and groups.
+    Telegram,
+    /// A download service.
+    DownloadService,
+    /// Anything else an external program fetches from.
+    Program,
+    /// A public indexer.
+    PublicIndexer,
+}
+
+/// Why an offer may not be the item it is listed for.
+#[derive(Clone, Copy, Eq, PartialEq, Enum)]
+#[graphql(remote = "OfferDoubt")]
+enum MissingOfferDoubt {
+    /// The source may number the episodes in another way.
+    Numbering,
+    /// Only the name points to the title.
+    Identity,
+    /// The running time does not match.
+    Duration,
+    /// The program is not certain for another reason.
+    Other,
+}
+
+/// Language of an offer, relative to the operator's own.
+#[derive(Clone, Copy, Eq, PartialEq, Enum)]
+#[graphql(remote = "Language")]
+enum MissingOfferLanguage {
+    /// Original and translated audio.
+    Dual,
+    /// Translated audio only.
+    Dubbed,
+    /// Original audio with translated subtitles.
+    Subtitled,
+    /// Neither translated audio nor translated subtitles.
+    Original,
+}
+
+/// What the external program is doing with an item.
+#[derive(Clone, Copy, Eq, PartialEq, Enum)]
+#[graphql(remote = "ProducerState")]
+enum MissingOfferState {
+    /// Nothing yet.
+    None,
+    /// The item waits in the program's own queue.
+    Queued,
+    /// The program sent the file, and the library has not read it yet.
+    Delivered,
+}
+
+/// The best source of a missing item, as external programs listed it.
+#[derive(SimpleObject)]
+struct MissingLibraryOffer {
+    /// Name of the source.
+    source_name: String,
+    /// Kind of the source.
+    source_kind: MissingOfferSourceKind,
+    /// Why this may be another item. Null when the program is certain.
+    doubt: Option<MissingOfferDoubt>,
+    /// What the program is doing with the item, through this source or another.
+    state: MissingOfferState,
+    /// Height of the picture in pixels, when known.
+    height: Option<u32>,
+    /// Overall bitrate in kilobits per second, when known.
+    bitrate_kbps: Option<u32>,
+    /// Video codec as the program names it, when known.
+    video_codec: Option<String>,
+    /// File container as the program names it, when known.
+    container: Option<String>,
+    /// Audio and subtitle language, when known.
+    language: Option<MissingOfferLanguage>,
+    /// Size in bytes, when the source tells it.
+    size_bytes: Option<Long>,
+    /// File name at the source, without its folder.
+    file_name: String,
+}
+
+impl From<MissingOffer> for MissingLibraryOffer {
+    fn from(offer: MissingOffer) -> Self {
+        let details = offer.details;
+        Self {
+            source_name: offer.source.name,
+            source_kind: offer.source.kind.into(),
+            doubt: details.doubt.map(Into::into),
+            state: offer.item_state.into(),
+            height: details.height,
+            bitrate_kbps: details.bitrate_kbps,
+            video_codec: details.video_codec,
+            container: details.container,
+            language: details.language.map(Into::into),
+            size_bytes: details
+                .size_bytes
+                .and_then(|size| i64::try_from(size).ok())
+                .map(Long::from),
+            file_name: details.file_name,
+        }
+    }
+}
+
+/// The last complete list of offers external programs sent.
+#[derive(SimpleObject)]
+struct MissingOfferIndex {
+    /// When the program built the list.
+    built_at: DateTime<Utc>,
+    /// When the list was last received.
+    received_at: DateTime<Utc>,
+    /// Offers listed for items of the catalog.
+    offers: i64,
+    /// Offers left out because their item is not in the catalog.
+    unmatched: i64,
+}
+
+impl From<OfferIndex> for MissingOfferIndex {
+    fn from(index: OfferIndex) -> Self {
+        Self {
+            built_at: index.built_at,
+            received_at: index.received_at,
+            offers: index.accepted,
+            unmatched: index.unmatched,
+        }
+    }
+}
+
 /// A catalog title with something missing.
 #[derive(SimpleObject)]
 struct MissingLibraryTitle {
@@ -130,6 +268,8 @@ struct MissingLibraryTitle {
     priority: MissingInventoryPriority,
     /// Gaps in this title that match the inventory filter.
     counts: MissingLibraryCounts,
+    /// Best source of a missing movie. Null for series and when no usable source has it.
+    offer: Option<MissingLibraryOffer>,
 }
 
 impl From<MissingTitle> for MissingLibraryTitle {
@@ -142,6 +282,7 @@ impl From<MissingTitle> for MissingLibraryTitle {
             facet: MediaFacetValue::from_domain(item.facet),
             priority: MissingInventoryPriority::from_high(item.key.high_priority),
             counts: item.counts.into(),
+            offer: item.offer.map(Into::into),
         }
     }
 }
@@ -197,6 +338,8 @@ struct MissingLibraryEpisode {
     episode_type: EpisodeTypeValue,
     /// Editorial priority of this episode.
     priority: MissingInventoryPriority,
+    /// Best source of the episode. Null when no usable source has it.
+    offer: Option<MissingLibraryOffer>,
 }
 
 impl From<MissingEpisode> for MissingLibraryEpisode {
@@ -209,6 +352,7 @@ impl From<MissingEpisode> for MissingLibraryEpisode {
             label: item.label,
             name: item.name,
             episode_type: item.episode_type.into(),
+            offer: item.offer.map(Into::into),
         }
     }
 }
@@ -508,6 +652,7 @@ impl MissingInventoryQueries {
                     counts: selected.field("counts").exists(),
                     totals: fields.field("totals").exists(),
                     libraries: fields.field("libraries").exists(),
+                    offers: selected.field("offer").exists(),
                 },
             )
             .await
@@ -577,11 +722,21 @@ impl MissingInventoryQueries {
                     .map(MediaFacetValue::into_domain)
                     .collect(),
                 Paging { first, after },
+                ctx.look_ahead().field("items").field("offer").exists(),
             )
             .await
             .map_err(to_gql_error)?;
         let (items, page_info) = payload(page);
         Ok(MissingLibraryEpisodePage { items, page_info })
+    }
+
+    /// Describe the last list of offers external programs sent. Null before the first one.
+    async fn missing_offer_index(&self, ctx: &Context<'_>) -> GqlResult<Option<MissingOfferIndex>> {
+        app_from_ctx(ctx)?
+            .missing_offer_index(&actor_from_ctx(ctx)?)
+            .await
+            .map(|index| index.map(Into::into))
+            .map_err(to_gql_error)
     }
 
     /// List current copy decisions, including removed CAM copies while the movie is missing.
