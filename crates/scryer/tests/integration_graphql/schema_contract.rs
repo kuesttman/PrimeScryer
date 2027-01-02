@@ -2984,7 +2984,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["TelegramFile", "TelegramFileCounts", "TelegramHistory"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 893);
+    assert_eq!(kind_count("OBJECT"), 894);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -3038,7 +3038,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds one input: 326->327.
     // Tagged media files add one input: 327->328.
     // Intake identification: 328->331.
-    assert_eq!(kind_count("INPUT_OBJECT"), 356);
+    assert_eq!(kind_count("INPUT_OBJECT"), 357);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
