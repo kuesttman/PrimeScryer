@@ -20,8 +20,30 @@ fn source(valid_until: Option<DateTime<Utc>>, health: SourceHealth) -> Registere
         valid_until,
         ended: false,
         health,
+        public_indexer: false,
         server_id: None,
     }
+}
+
+#[test]
+fn sources_start_in_the_order_the_operator_chose() {
+    let place = |kind, public_indexer| {
+        let mut source = source(None, SourceHealth::Ready);
+        source.key.kind = kind;
+        source.public_indexer = public_indexer;
+        source.initial_place()
+    };
+    let places = [
+        place(SourceListKind::Drive, false),
+        place(SourceListKind::Playlist, false),
+        place(SourceListKind::Indexer, false),
+        place(SourceListKind::Telegram, false),
+        place(SourceListKind::DownloadService, false),
+        place(SourceListKind::Program, false),
+        place(SourceListKind::Indexer, true),
+        place(SourceListKind::DownloadClient, false),
+    ];
+    assert!(places.is_sorted_by(|a, b| a < b), "{places:?}");
 }
 
 #[test]

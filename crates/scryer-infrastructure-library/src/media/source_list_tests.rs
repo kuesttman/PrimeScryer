@@ -33,11 +33,11 @@ async fn seed(harness: &Harness) {
     let statements = [
         format!(
             "INSERT INTO indexers (id, name, provider_type, base_url, created_at, updated_at,
-                                   last_error_at, disabled_until, managed_parent_config_id)
-             VALUES ('ix-b', 'Indexador B', 'torznab', 'https://b.example.invalid', {today}, {today}, NULL, {past}, NULL),
-                    ('ix-a', 'Indexador A', 'newznab', 'https://a.example.invalid', {today}, {today}, {past}, NULL, NULL),
-                    ('manager', 'Gerente', 'torznab', 'https://m.example.invalid', {today}, {today}, NULL, NULL, NULL),
-                    ('child', 'Indexador C', 'torznab', 'https://m.example.invalid', {today}, {today}, NULL, {soon}, 'manager')"
+                                   last_error_at, disabled_until, managed_parent_config_id, managed_metadata_json)
+             VALUES ('ix-b', 'Indexador B', 'torznab', 'https://b.example.invalid', {today}, {today}, NULL, {past}, NULL, NULL),
+                    ('ix-a', 'Indexador A', 'newznab', 'https://a.example.invalid', {today}, {today}, {past}, NULL, NULL, NULL),
+                    ('manager', 'Gerente', 'torznab', 'https://m.example.invalid', {today}, {today}, NULL, NULL, NULL, NULL),
+                    ('child', 'Indexador C', 'torznab', 'https://m.example.invalid', {today}, {today}, NULL, {soon}, 'manager', '{{\"indexer_id\":7,\"is_public\":true}}')"
         ),
         "INSERT INTO ps_acquisition_sources (id, kind, native_ref, position)
          VALUES ('linked', 'torznab', 'ix-b', 3)"
@@ -106,14 +106,6 @@ async fn every_kind_is_read_once_with_its_state(harness: &Harness) {
         // No account opens the drive.
         ("DRIVE:drive", Some("Drive A"), None, true, Error, None),
         (
-            "DOWNLOAD_SERVICE:default",
-            Some("Serviço A"),
-            None,
-            false,
-            Ready,
-            None,
-        ),
-        (
             "PLAYLIST:ended",
             Some("Lista A"),
             Some("Conta 1"),
@@ -146,7 +138,18 @@ async fn every_kind_is_read_once_with_its_state(harness: &Harness) {
             Error,
             None,
         ),
+        // The linked indexer keeps its place ahead of the others.
+        ("INDEXER:ix-b", Some("Indexador B"), None, true, Ready, None),
+        ("INDEXER:ix-a", Some("Indexador A"), None, true, Error, None),
         ("TELEGRAM:1", None, None, true, NoProgram, None),
+        (
+            "DOWNLOAD_SERVICE:default",
+            Some("Serviço A"),
+            None,
+            false,
+            Ready,
+            None,
+        ),
         (
             "PROGRAM:program",
             Some("Programa A"),
@@ -155,9 +158,7 @@ async fn every_kind_is_read_once_with_its_state(harness: &Harness) {
             NoProgram,
             Some(40),
         ),
-        // The linked indexer keeps its place ahead of the others.
-        ("INDEXER:ix-b", Some("Indexador B"), None, true, Ready, None),
-        ("INDEXER:ix-a", Some("Indexador A"), None, true, Error, None),
+        // Its manager says it is public.
         (
             "INDEXER:child",
             Some("Indexador C"),

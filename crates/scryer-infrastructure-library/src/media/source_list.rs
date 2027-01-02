@@ -47,8 +47,11 @@ impl SourceListStore {
 fn select(kind: SourceListKind) -> &'static str {
     match kind {
         // A parent that only manages other indexers searches nothing itself.
+        // The metadata is compact JSON written by the sync. Only its mark is
+        // wanted, and the document may hold a whole capability snapshot.
         SourceListKind::Indexer => {
-            "SELECT i.id, i.name, i.is_enabled, i.last_error_at, i.disabled_until
+            "SELECT i.id, i.name, i.is_enabled, i.last_error_at, i.disabled_until,
+                    CASE WHEN i.managed_metadata_json LIKE '%\"is_public\":true%' THEN 1 ELSE 0 END AS is_public
              FROM indexers i
              LEFT JOIN ps_acquisition_sources s ON s.kind = i.provider_type AND s.native_ref = i.id
              WHERE NOT EXISTS (SELECT 1 FROM indexers child WHERE child.managed_parent_config_id = i.id)
@@ -116,6 +119,7 @@ fn decode(kind: SourceListKind, row: &SqlRow, now: DateTime<Utc>) -> AppResult<R
         valid_until: None,
         ended: false,
         health: SourceHealth::Ready,
+        public_indexer: false,
         server_id: None,
     };
     if kind != SourceListKind::Telegram {
@@ -124,6 +128,7 @@ fn decode(kind: SourceListKind, row: &SqlRow, now: DateTime<Utc>) -> AppResult<R
     match kind {
         SourceListKind::Indexer => {
             source.enabled = row.bool("is_enabled")?;
+            source.public_indexer = row.i64("is_public")? != 0;
             // A later success clears the error.
             source.health = failing(row.opt_timestamp("last_error_at")?.is_some() || paused()?);
         }
@@ -220,6 +225,8 @@ impl SourceListRepository for SourceListStore {
                 listed.sources.push(decode(kind, row, now)?);
             }
         }
+        // Stable: sources that start together keep the order of their screen.
+        listed.sources.sort_by_key(RegisteredSource::initial_place);
         Ok(listed)
     }
 

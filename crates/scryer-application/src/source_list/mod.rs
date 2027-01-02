@@ -29,26 +29,25 @@ pub const EXPIRING_DAYS: i32 = 3;
 /// the servers screen.
 const SERVER_SILENCE_MINUTES: i32 = 5;
 
-/// Declared in the order the kinds start in, before anything is moved.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SourceListKind {
     Drive,
-    DownloadService,
     Playlist,
-    Telegram,
-    Program,
     Indexer,
+    Telegram,
+    DownloadService,
+    Program,
     DownloadClient,
 }
 
 impl SourceListKind {
     pub const ALL: [Self; 7] = [
         Self::Drive,
-        Self::DownloadService,
         Self::Playlist,
-        Self::Telegram,
-        Self::Program,
         Self::Indexer,
+        Self::Telegram,
+        Self::DownloadService,
+        Self::Program,
         Self::DownloadClient,
     ];
 
@@ -128,6 +127,8 @@ pub struct RegisteredSource {
     /// The provider says the account ended, whatever date is on record.
     pub ended: bool,
     pub health: SourceHealth,
+    /// An indexer its manager says is public. One of unknown privacy is not.
+    pub public_indexer: bool,
     /// The server an external program runs on.
     pub server_id: Option<String>,
 }
@@ -142,6 +143,22 @@ pub enum SourceState {
 }
 
 impl RegisteredSource {
+    /// Where the source starts, before anything is moved: what the operator
+    /// already holds or pays for first, public indexers after every other
+    /// source. Download clients only carry out what the others find.
+    pub fn initial_place(&self) -> u8 {
+        match self.key.kind {
+            SourceListKind::Drive => 0,
+            SourceListKind::Playlist => 1,
+            SourceListKind::Indexer if !self.public_indexer => 2,
+            SourceListKind::Telegram => 3,
+            SourceListKind::DownloadService => 4,
+            SourceListKind::Program => 5,
+            SourceListKind::Indexer => 6,
+            SourceListKind::DownloadClient => 7,
+        }
+    }
+
     /// Days until the validity ends, rounded up. Zero once it has ended.
     pub fn days_left(&self, now: DateTime<Utc>) -> Option<i32> {
         if self.ended {
@@ -165,7 +182,8 @@ impl RegisteredSource {
     }
 }
 
-/// Sources of the requested kinds, each kind in the order of its own screen.
+/// Sources of the requested kinds by [`RegisteredSource::initial_place`], and
+/// in the order of their own screen within it.
 #[derive(Debug, Default)]
 pub struct RegisteredSources {
     pub sources: Vec<RegisteredSource>,
