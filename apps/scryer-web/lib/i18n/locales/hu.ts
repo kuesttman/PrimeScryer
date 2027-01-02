@@ -17626,6 +17626,30 @@ const hu: LocaleDictionary = {
   "telegram.archivedChannels": "Archiváltak",
   "telegram.absent": "Már nem tartozik ehhez a fiókhoz",
   "telegram.restricted": "A továbbítás korlátozott",
+  "telegram.leave.select": "Elhagyandó csevegések kijelölése",
+  "telegram.leave.all": "Az oldalon lévő összes kijelölése",
+  "telegram.leave.pick": "{{name}} kijelölése",
+  "telegram.leave.action": "Kijelöltek elhagyása",
+  "telegram.leave.title": "Elhagyja a kijelölt csevegéseket?",
+  "telegram.leave.warning":
+    "A fiók kilép az alábbi csevegésekből. Előfordulhat, hogy egy privát csoport nem engedi vissza. Üzenetek és fájlok nem törlődnek.",
+  "telegram.leave.total": "Kijelölve: {{count}}",
+  "telegram.leave.sources":
+    "Figyelt: {{count}}. Az ezekben megjelenő új fájlokat a rendszer többé nem találja meg.",
+  "telegram.leave.count": "Elhagyandó csevegések: {{count}}",
+  "telegram.leave.stays": "Marad",
+  "telegram.leave.source": "Figyelt",
+  "telegram.leave.include": "A figyelt csevegések elhagyása is",
+  "telegram.leave.confirm": "Elhagyás",
+  "telegram.leave.results": "Csevegések elhagyása",
+  "telegram.leave.progress": "Feldolgozva: {{done}} / {{total}}",
+  "telegram.leave.pending": "Várakozik",
+  "telegram.leave.left": "Elhagyva",
+  "telegram.leave.already": "Már nem volt tag",
+  "telegram.leave.refused": "Nem hagyta el",
+  "telegram.leave.postponed": "Elhalasztva",
+  "telegram.leave.unsaved": "Elhagyva, a lista nem frissült",
+  "telegram.leave.unknown": "Ismeretlen eredmény",
   "telegram.reason.content": "Médiával kapcsolatos kulcsszavak",
   "telegram.reason.format": "Formátum vagy felbontás",
   "telegram.reason.language": "Szinkron vagy felirat",
@@ -17683,6 +17707,15 @@ const hu: LocaleDictionary = {
   "telegram.refusal.notConfigured":
     "Először mentse az API-hitelesítő adatokat.",
   "telegram.refusal.store": "Nem sikerült menteni a Telegram módosításait.",
+  "telegram.refusal.leaveUnconfirmed":
+    "A csevegések elhagyása előtt erősítse meg a műveletet.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Ez a csevegés figyelt, és nem szerepelt a megerősítésben.",
+  "telegram.refusal.channelOwned": "Ezt a csevegést ez a fiók hozta létre.",
+  "telegram.refusal.channelChanged":
+    "Ez a csevegés megváltozott. Frissítse a listát, és ellenőrizze újra.",
+  "telegram.refusal.channelUnknown":
+    "Ez a csevegés nem szerepel a mentett listában.",
   "settings.catalogSources": "Katalógusforrások",
   "catalogSources.hideUrl": "URL-cím elrejtése",
   "catalogSources.showUrl": "URL-cím megjelenítése",

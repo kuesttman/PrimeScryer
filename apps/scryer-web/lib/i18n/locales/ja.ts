@@ -17593,6 +17593,30 @@ const ja: LocaleDictionary = {
   "telegram.archivedChannels": "アーカイブ済み",
   "telegram.absent": "このアカウントでは参加していません",
   "telegram.restricted": "転送制限あり",
+  "telegram.leave.select": "退出するチャットを選択",
+  "telegram.leave.all": "このページをすべて選択",
+  "telegram.leave.pick": "{{name}} を選択",
+  "telegram.leave.action": "選択したチャットから退出",
+  "telegram.leave.title": "選択したチャットから退出しますか？",
+  "telegram.leave.warning":
+    "アカウントは以下のチャットから退出します。非公開グループには再参加できない場合があります。メッセージやファイルは削除されません。",
+  "telegram.leave.total": "選択中: {{count}} 件",
+  "telegram.leave.sources":
+    "監視対象: {{count}} 件。これらの新しいファイルは検出されなくなります。",
+  "telegram.leave.count": "退出するチャット: {{count}} 件",
+  "telegram.leave.stays": "参加を継続",
+  "telegram.leave.source": "監視対象",
+  "telegram.leave.include": "監視対象のチャットからも退出する",
+  "telegram.leave.confirm": "退出",
+  "telegram.leave.results": "チャットからの退出",
+  "telegram.leave.progress": "処理済み: {{done}} / {{total}}",
+  "telegram.leave.pending": "待機中",
+  "telegram.leave.left": "退出済み",
+  "telegram.leave.already": "すでに不参加",
+  "telegram.leave.refused": "退出していません",
+  "telegram.leave.postponed": "延期",
+  "telegram.leave.unsaved": "退出済み、一覧は未更新",
+  "telegram.leave.unknown": "結果不明",
   "telegram.reason.content": "メディア関連のキーワード",
   "telegram.reason.format": "形式または解像度",
   "telegram.reason.language": "吹き替えまたは字幕",
@@ -17649,6 +17673,16 @@ const ja: LocaleDictionary = {
     "チャンネル、ライブラリ、フィルターを確認してください。",
   "telegram.refusal.notConfigured": "先に API 認証情報を保存してください。",
   "telegram.refusal.store": "Telegram の変更を保存できませんでした。",
+  "telegram.refusal.leaveUnconfirmed":
+    "チャットから退出する前に確認してください。",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "このチャットは監視対象で、確認に含まれていません。",
+  "telegram.refusal.channelOwned":
+    "このチャットはこのアカウントが作成しました。",
+  "telegram.refusal.channelChanged":
+    "このチャットは変更されています。一覧を更新して、もう一度確認してください。",
+  "telegram.refusal.channelUnknown":
+    "このチャットは保存済みの一覧にありません。",
   "settings.catalogSources": "カタログソース",
   "catalogSources.hideUrl": "URL を隠す",
   "catalogSources.showUrl": "URL を表示",

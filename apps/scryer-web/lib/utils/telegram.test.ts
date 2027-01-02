@@ -21,6 +21,8 @@ import {
   qrPath,
   shouldPoll,
   selectedSuggestions,
+  departuresEnded,
+  leaveRequest,
   channelPage,
   type Channel,
   type Login,
@@ -93,7 +95,7 @@ test("the settings page has a translated channels tab", () => {
 });
 
 test("Telegram GraphQL documents validate and send secrets as variables", () => {
-  assert.equal(Object.keys(operations).length, 19);
+  assert.equal(Object.keys(operations).length, 21);
   for (const [name, source] of Object.entries(operations)) {
     const doc = parse(source);
     assert.deepEqual(
@@ -105,9 +107,10 @@ test("Telegram GraphQL documents validate and send secrets as variables", () => 
   }
 });
 
-test("catalog-only status never resolves login or credential fields", () => {
+test("catalog-only status never resolves login, credential or departure fields", () => {
   for (const canManageSystemSettings of [false, true]) {
     let logins = 0;
+    let departures = 0;
     const result = executeSync({
       schema,
       document: parse(operations.statusQuery),
@@ -123,10 +126,15 @@ test("catalog-only status never resolves login or credential fields", () => {
           logins++;
           return { phase: "IDLE" };
         },
+        telegramDepartures() {
+          departures++;
+          return { running: false, channels: [] };
+        },
       },
     });
     assert.equal(result.errors, undefined);
     assert.equal(logins, Number(canManageSystemSettings));
+    assert.equal(departures, Number(canManageSystemSettings));
     const account = result.data?.telegramConnection as Record<string, unknown>;
     assert.equal(account.revocationPending, true);
     assert.equal("configured" in account, canManageSystemSettings);
@@ -316,6 +324,41 @@ test("batch activation is limited to checked, eligible suggestions on this page"
   assert.deepEqual(selectedSuggestions(rows, new Set(["5", "previous"])), [
     row.id,
   ]);
+});
+
+test("leaving sends the names shown and adds sources only when included", () => {
+  const rows = [
+    { ...row, id: "1", name: "Alpha", enabled: false },
+    { ...row, id: "2", name: "Beta", enabled: true },
+  ];
+  const alpha = { id: "1", name: "Alpha", sourceConfirmed: false };
+  assert.deepEqual(leaveRequest(rows, false), [alpha]);
+  assert.deepEqual(leaveRequest(rows, true), [
+    alpha,
+    { id: "2", name: "Beta", sourceConfirmed: true },
+  ]);
+  assert.deepEqual(leaveRequest([rows[1]], false), []);
+});
+
+test("the inventory refreshes once per batch, even if no read saw it running", () => {
+  const batch = (running: boolean, startedAt: string | null) => ({
+    running,
+    startedAt,
+    channels: [],
+  });
+  const none = batch(false, null);
+  const first = batch(true, "2026-01-01T00:00:00Z");
+  const ended = { ...first, running: false };
+  assert.equal(departuresEnded(undefined, ended), false);
+  assert.equal(departuresEnded(none, first), false);
+  assert.equal(departuresEnded(first, first), false);
+  assert.equal(departuresEnded(first, ended), true);
+  assert.equal(departuresEnded(ended, ended), false);
+  assert.equal(departuresEnded(none, ended), true);
+  assert.equal(
+    departuresEnded(ended, batch(false, "2026-01-01T00:05:00Z")),
+    true,
+  );
 });
 
 test("archive filters never offer an empty next page based on unfiltered totals", async () => {

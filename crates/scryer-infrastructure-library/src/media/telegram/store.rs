@@ -1,11 +1,14 @@
 //! Both dialects share the same bounded inventory and page transaction.
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
+use crate::workflow::stores::append_domain_event_tx;
 use SqlArg::{I64, OptI64, OptText, OptTimestamp, Text, Timestamp};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
 use scryer_application::drive_connections::SealedSecret;
 use scryer_application::telegram::{refusal::*, *};
+use scryer_domain::NewDomainEvent;
+use std::collections::HashMap;
 
 pub(super) struct Store(pub(super) StoreDatastore);
 
@@ -505,6 +508,61 @@ impl Repository for Store {
                 );
                 if tx.execute(&sql, &[OptText(library), I64(id)]).await? != 1 {
                     return Err(refused(INVALID_REQUEST));
+                }
+                Ok(())
+            })
+        })
+        .await
+    }
+
+    async fn leave_targets(&self, ids: &[i64]) -> AppResult<HashMap<i64, LeaveTarget>> {
+        if ids.is_empty() || ids.len() > MAX_LEAVE {
+            return Err(refused(INVALID_REQUEST));
+        }
+        let slots = vec!["{}"; ids.len()].join(", ");
+        let sql = format!(
+            "SELECT id, present, enabled, resume_enabled FROM ps_telegram_channels
+             WHERE {OWNER} AND id IN ({slots})"
+        );
+        let args: Vec<_> = ids.iter().copied().map(I64).collect();
+        SqlRuntime::fetch_all(self.0.read_exec(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| {
+                let target = LeaveTarget {
+                    present: row.i64("present")? != 0,
+                    monitored: row.i64("enabled")? != 0 || row.i64("resume_enabled")? != 0,
+                };
+                Ok((row.i64("id")?, target))
+            })
+            .collect()
+    }
+
+    async fn mark_left(
+        &self,
+        revision: i64,
+        id: i64,
+        event: Option<NewDomainEvent>,
+    ) -> AppResult<()> {
+        SqlRuntime::run_in_transaction(&self.0, "telegram_left", move |tx| {
+            let event = event.clone();
+            Box::pin(async move {
+                // Files and history stay, as for any dialog that disappears.
+                // Unlike those, this one must not resume if it comes back.
+                let changed = tx
+                    .execute(
+                        "UPDATE ps_telegram_channels
+                         SET present = 0, enabled = 0, resume_enabled = 0
+                         WHERE id = {} AND account_id = (SELECT account_id FROM ps_telegram_account
+                           WHERE id = 1 AND state = 'CONNECTED' AND revision = {})",
+                        &[I64(id), I64(revision)],
+                    )
+                    .await?;
+                if changed != 1 {
+                    return Err(refused(INVALID_STATE));
+                }
+                if let Some(event) = event {
+                    append_domain_event_tx(tx, event).await?;
                 }
                 Ok(())
             })

@@ -208,9 +208,10 @@ impl TelegramService {
                 }
                 let (counts, media, files) = match assessment {
                     Ok((counts, media, files)) => (Some(counts), Some(media), files),
-                    Err(REJECTED | CHANNEL_INACCESSIBLE | INVALID_RESPONSE | TIMEOUT) => {
-                        (None, None, Vec::new())
-                    }
+                    Err(
+                        REJECTED | CHANNEL_INACCESSIBLE | CHANNEL_ABSENT | INVALID_RESPONSE
+                        | TIMEOUT,
+                    ) => (None, None, Vec::new()),
                     Err(code) => return Err(refused(code)),
                 };
                 // Up to 30 long captions and release parses per dialog.

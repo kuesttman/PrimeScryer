@@ -14,6 +14,8 @@ use std::sync::{
 use tokio::sync::{Notify, watch};
 use tokio_util::sync::CancellationToken;
 
+mod leave;
+
 struct Clock(
     watch::Sender<DateTime<Utc>>,
     watch::Sender<Option<DateTime<Utc>>>,
@@ -247,6 +249,14 @@ impl Client for Fake {
                 Err(Failure::new(refusal::CANCELLED))
             }
         }
+    }
+
+    async fn membership(&mut self, _: i64, _: &CancellationToken) -> Remote<Membership> {
+        unreachable!("covered by the departure tests")
+    }
+
+    async fn leave(&mut self, _: i64) -> Remote<()> {
+        unreachable!("covered by the departure tests")
     }
 
     async fn counts(&mut self, id: i64, _: &CancellationToken) -> Remote<Counts> {

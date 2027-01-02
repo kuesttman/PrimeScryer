@@ -17765,6 +17765,30 @@ const pt_BR: LocaleDictionary = {
   "telegram.archivedChannels": "Arquivados",
   "telegram.absent": "Saiu da conta",
   "telegram.restricted": "Encaminhamento restrito",
+  "telegram.leave.select": "Selecionar para sair",
+  "telegram.leave.all": "Selecionar tudo nesta página",
+  "telegram.leave.pick": "Selecionar {{name}}",
+  "telegram.leave.action": "Sair dos selecionados",
+  "telegram.leave.title": "Sair dos canais e grupos selecionados?",
+  "telegram.leave.warning":
+    "A conta vai sair dos canais e grupos abaixo. Um grupo privado pode não aceitar a sua volta. Nenhuma mensagem ou arquivo é apagado.",
+  "telegram.leave.total": "Selecionados: {{count}}",
+  "telegram.leave.sources":
+    "Monitorados: {{count}}. Os arquivos novos deles deixarão de ser encontrados.",
+  "telegram.leave.count": "Vai sair de: {{count}}",
+  "telegram.leave.stays": "Continua na conta",
+  "telegram.leave.source": "Monitorado",
+  "telegram.leave.include": "Sair também dos monitorados",
+  "telegram.leave.confirm": "Sair",
+  "telegram.leave.results": "Saída de canais e grupos",
+  "telegram.leave.progress": "Processados: {{done}} de {{total}}",
+  "telegram.leave.pending": "Aguardando",
+  "telegram.leave.left": "Saiu",
+  "telegram.leave.already": "Já não participava",
+  "telegram.leave.refused": "Não saiu",
+  "telegram.leave.postponed": "Adiado",
+  "telegram.leave.unsaved": "Saiu, falta atualizar a lista",
+  "telegram.leave.unknown": "Resultado desconhecido",
   "telegram.reason.content": "Termos de mídia",
   "telegram.reason.format": "Formato ou resolução",
   "telegram.reason.language": "Dublagem ou legendas",
@@ -17823,6 +17847,16 @@ const pt_BR: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Guarde as credenciais da API primeiro.",
   "telegram.refusal.store":
     "Não foi possível salvar as alterações do Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirme antes de sair de canais e grupos.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Este canal ou grupo é monitorado e não foi incluído na confirmação.",
+  "telegram.refusal.channelOwned":
+    "Este canal ou grupo foi criado por esta conta.",
+  "telegram.refusal.channelChanged":
+    "Este canal ou grupo mudou. Atualize a lista e confira de novo.",
+  "telegram.refusal.channelUnknown":
+    "Este canal ou grupo não está na lista salva.",
   "settings.catalogSources": "Fontes de catálogo",
   "catalogSources.hideUrl": "Ocultar URL",
   "catalogSources.showUrl": "Mostrar URL",
