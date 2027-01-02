@@ -10711,6 +10711,27 @@ const de: LocaleDictionary = {
   "wanted.decSize": "Größe",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Aufschlüsselung der Bewertung",
+  "missingOffer.index":
+    "Quellenliste vom {{date}} · Aufgeführte Dateien: {{count}}",
+  "missingOffer.unmatched": "Nicht in der Bibliothek: {{count}}",
+  "missingOffer.stale":
+    "Diese Liste ist älter als 48 Stunden. Die Quellen können sich geändert haben.",
+  "missingOffer.never":
+    "Es wurde noch keine Quellenliste empfangen. Ein externes Programm sendet sie über die API.",
+  "missingOffer.certain": "Sicher",
+  "missingOffer.check": "Prüfen",
+  "missingOffer.queued": "In Warteschlange",
+  "missingOffer.delivered": "Geliefert",
+  "missingOffer.noSource": "Keine Quelle",
+  "missingOffer.numbering":
+    "Die Quelle nummeriert die Folgen möglicherweise anders",
+  "missingOffer.identity": "Nur der Name weist auf diesen Titel hin",
+  "missingOffer.duration": "Die Laufzeit stimmt nicht überein",
+  "missingOffer.other": "Das Programm ist sich nicht sicher",
+  "missingOffer.dual": "Zwei Tonspuren",
+  "missingOffer.dubbed": "Synchronisiert",
+  "missingOffer.subtitled": "Mit Untertiteln",
+  "missingOffer.original": "Originalsprache",
   "missingInventory.title": "Fehlende Inhalte",
   "missingInventory.anyGap": "Alle Lücken",
   "missingInventory.wholeSeasons": "Ganze Staffeln fehlen",

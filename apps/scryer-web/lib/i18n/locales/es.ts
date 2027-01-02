@@ -10761,6 +10761,27 @@ const es: LocaleDictionary = {
   "wanted.decSize": "Tamaño",
   "wanted.decDate": "Fecha",
   "wanted.scoreBreakdown": "Desglose de la puntuación",
+  "missingOffer.index":
+    "Lista de fuentes del {{date}} · Archivos en la lista: {{count}}",
+  "missingOffer.unmatched": "Fuera de la biblioteca: {{count}}",
+  "missingOffer.stale":
+    "Esta lista tiene más de 48 horas. Las fuentes pueden haber cambiado.",
+  "missingOffer.never":
+    "Aún no se ha recibido ninguna lista de fuentes. Un programa externo la envía por la API.",
+  "missingOffer.certain": "Seguro",
+  "missingOffer.check": "Revisar",
+  "missingOffer.queued": "En cola",
+  "missingOffer.delivered": "Entregado",
+  "missingOffer.noSource": "Sin fuente",
+  "missingOffer.numbering":
+    "La fuente puede numerar los episodios de otra forma",
+  "missingOffer.identity": "Solo el nombre apunta a este título",
+  "missingOffer.duration": "La duración no coincide",
+  "missingOffer.other": "El programa no está seguro",
+  "missingOffer.dual": "Audio dual",
+  "missingOffer.dubbed": "Doblado",
+  "missingOffer.subtitled": "Subtitulado",
+  "missingOffer.original": "Idioma original",
   "missingInventory.title": "Contenido faltante",
   "missingInventory.anyGap": "Cualquier ausencia",
   "missingInventory.wholeSeasons": "Temporadas completas faltantes",
