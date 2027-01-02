@@ -318,7 +318,7 @@ impl AppUseCase {
     }
 
     pub async fn start_external_work(&self, actor: &User, start: Start) -> AppResult<JobRun> {
-        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+        self.require_app_permission(actor, AppPermission::RunExternalWork)
             .await?;
         start.validate()?;
         let id = run_id(actor, start.key.as_deref());
@@ -407,13 +407,35 @@ impl AppUseCase {
         .map_err(write_task_failed)?
     }
 
-    async fn external_record(
+    /// The active run a producer reports on. A program acts on the runs its
+    /// own account started. A system settings manager acts on any run, and is
+    /// the only one who can act on a run stored without an owner.
+    async fn producer_record(
         &self,
         actor: &User,
         id: &str,
     ) -> AppResult<tokio::sync::OwnedMutexGuard<JobRunRecord>> {
-        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+        self.require_app_permission(actor, AppPermission::RunExternalWork)
             .await?;
+        let record = self.external_record(id).await?;
+        if record.actor_user_id.as_deref() != Some(actor.id.as_str())
+            && !self
+                .has_app_permission(actor, AppPermission::ManageSystemSettings)
+                .await?
+        {
+            return Err(AppError::unauthorized_reason(
+                refusal::NOT_OWNER,
+                "External work belongs to another account",
+            ));
+        }
+        Ok(record)
+    }
+
+    /// Lock an active external run. Callers check permissions first.
+    async fn external_record(
+        &self,
+        id: &str,
+    ) -> AppResult<tokio::sync::OwnedMutexGuard<JobRunRecord>> {
         validation::text(id, 128)?;
         let slot = self
             .external_checkpoints()
@@ -436,7 +458,7 @@ impl AppUseCase {
         id: &str,
         report: Report,
     ) -> AppResult<Decision> {
-        let mut saved = self.external_record(actor, id).await?;
+        let mut saved = self.producer_record(actor, id).await?;
         let tracker = &self.runtime.jobs.job_run_tracker;
         let mut run = tracker.active_run(id).await.ok_or_else(not_active)?;
         let mut details = run.external_work().ok_or_else(invalid_record)?;
@@ -486,13 +508,18 @@ impl AppUseCase {
         Ok(decision)
     }
 
+    /// Set the state the producer is told to reach. This is the operator's
+    /// side of the run, so a program may not use it, not even on its own runs:
+    /// it could undo the pause it was given.
     pub async fn control_external_work(
         &self,
         actor: &User,
         id: &str,
         command: Command,
     ) -> AppResult<JobRun> {
-        let mut saved = self.external_record(actor, id).await?;
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await?;
+        let mut saved = self.external_record(id).await?;
         let tracker = &self.runtime.jobs.job_run_tracker;
         let mut run = tracker.active_run(id).await.ok_or_else(not_active)?;
         let status = match command {
@@ -532,7 +559,7 @@ impl AppUseCase {
         id: &str,
         outcome: Outcome,
     ) -> AppResult<JobRun> {
-        let mut saved = self.external_record(actor, id).await?;
+        let mut saved = self.producer_record(actor, id).await?;
         let run = self
             .runtime
             .jobs

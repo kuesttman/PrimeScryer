@@ -146,6 +146,10 @@ pub enum AppPermissionValue {
     ManageLists,
     /// Allows using the panel agent under the current account.
     UseAgent,
+    /// Allows a program outside Scryer to register, report and finish its own external work, report
+    /// its server and read `externalLibraryRules`. Grants nothing else. MANAGE_SYSTEM_SETTINGS
+    /// includes it.
+    RunExternalWork,
 }
 
 /// Account origin used for login and authorization behavior.
@@ -178,6 +182,7 @@ impl AppPermissionValue {
             Self::ManageCatalogSettings => AppPermission::ManageCatalogSettings,
             Self::ManageLists => AppPermission::ManageLists,
             Self::UseAgent => AppPermission::UseAgent,
+            Self::RunExternalWork => AppPermission::RunExternalWork,
         }
     }
 
@@ -189,6 +194,7 @@ impl AppPermissionValue {
             AppPermission::ManageCatalogSettings => Self::ManageCatalogSettings,
             AppPermission::ManageLists => Self::ManageLists,
             AppPermission::UseAgent => Self::UseAgent,
+            AppPermission::RunExternalWork => Self::RunExternalWork,
         }
     }
 }

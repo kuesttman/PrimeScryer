@@ -82,7 +82,7 @@ impl AppUseCase {
         actor: &User,
         health: ServerHealth,
     ) -> AppResult<ServerSnapshot> {
-        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+        self.require_app_permission(actor, AppPermission::RunExternalWork)
             .await?;
         health.validate()?;
         let app = self.clone();
