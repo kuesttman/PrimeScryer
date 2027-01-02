@@ -93,6 +93,41 @@ const uk: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "Індексатор залишиться в налаштуваннях.",
   "acquisitionSources.moved":
     "Джерело «{{name}}» переміщено на позицію {{position}}.",
+  "sourceList.all": "Усі джерела",
+  "sourceList.linked": "Ліміти й перевірка індексаторів",
+  "sourceList.linkedNote":
+    "Тут показано лише прив’язані індексатори. Їхній порядок не залежить від списку всіх джерел.",
+  "sourceList.orderNote":
+    "Поки що цей порядок лише довідковий: пошук і завантаження його ще не враховують. Індексатори та клієнти завантаження зберігають пріоритет, заданий на їхніх сторінках.",
+  "sourceList.hiddenKinds":
+    "Плейлисти, Telegram і службу завантаження не показано, бо ваш обліковий запис не може керувати налаштуваннями каталогу.",
+  "sourceList.truncated": "Показано лише перші {{limit}} джерел кожного типу.",
+  "sourceList.empty": "Ще не зареєстровано жодного джерела.",
+  "sourceList.playlist": "Плейлист M3U",
+  "sourceList.program": "Зовнішня програма",
+  "sourceList.noProgram": "Немає програми",
+  "sourceList.error": "З помилкою",
+  "sourceList.open": "Відкрити картку",
+  "sourceList.addProgram": "Додати зовнішню програму",
+  "sourceList.editProgram": "Редагувати зовнішню програму",
+  "sourceList.removeProgram": "Прибрати зовнішню програму",
+  "sourceList.removeProgramConfirm":
+    "{{name}} зникне із цього списку. Усе, що вже завантажено, залишиться без змін.",
+  "sourceList.programRemoved": "Зовнішню програму прибрано зі списку.",
+  "sourceList.programNote":
+    "Тут зберігаються лише назва, строк дії та сервер. Паролі й ключі залишаються в самій програмі.",
+  "sourceList.server": "Сервер в «Операціях» (необов’язково)",
+  "sourceList.hint.unused":
+    "Зареєстровано, але з нього поки нічого не завантажується.",
+  "sourceList.hint.silent":
+    "Її сервер не надсилав сигнал до «Операцій» останні 5 хвилин.",
+  "sourceList.hint.noServer": "Виберіть її сервер, щоб бачити, чи вона працює.",
+  "sourceList.ready": "Готове",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Це джерело більше не зареєстроване.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Введіть назву до 120 символів, без адреси.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "У списку вже максимальна кількість зовнішніх програм: 50.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Джерело отримання не знайдено.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Пов’язаний індексатор недоступний.",
@@ -10676,6 +10711,25 @@ const uk: LocaleDictionary = {
   "wanted.decSize": "Розмір",
   "wanted.decDate": "Дата",
   "wanted.scoreBreakdown": "Розбивка оцінки",
+  "missingOffer.index":
+    "Список джерел від {{date}} · Файлів у списку: {{count}}",
+  "missingOffer.unmatched": "Немає в бібліотеці: {{count}}",
+  "missingOffer.stale": "Цьому списку понад 48 годин. Джерела могли змінитися.",
+  "missingOffer.never":
+    "Список джерел ще не отримано. Його надсилає зовнішня програма через API.",
+  "missingOffer.certain": "Точно",
+  "missingOffer.check": "Перевірити",
+  "missingOffer.queued": "У черзі",
+  "missingOffer.delivered": "Доставлено",
+  "missingOffer.noSource": "Немає джерела",
+  "missingOffer.numbering": "Джерело може інакше нумерувати епізоди",
+  "missingOffer.identity": "На цю назву вказує лише ім’я",
+  "missingOffer.duration": "Тривалість не збігається",
+  "missingOffer.other": "Програма не впевнена",
+  "missingOffer.dual": "Дві звукові доріжки",
+  "missingOffer.dubbed": "Дубльовано",
+  "missingOffer.subtitled": "Із субтитрами",
+  "missingOffer.original": "Мова оригіналу",
   "missingInventory.title": "Відсутній вміст",
   "missingInventory.anyGap": "Усі пропуски",
   "missingInventory.wholeSeasons": "Відсутні цілі сезони",
@@ -15536,7 +15590,7 @@ const uk: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Звітування про зовнішні завдання (для програм)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Для облікового запису, який використовують зовнішні програми. Він запускає, оновлює та завершує власні завдання в розділі «{{operations}}», повідомляє про стан свого сервера й читає правила бібліотек. Він не бачить творів, не змінює налаштувань і не чіпає завдань іншого облікового запису. «{{settings}}» уже містить цей дозвіл.",
+    "Для облікового запису, який використовують зовнішні програми. Він запускає, оновлює та завершує власні завдання в розділі «{{operations}}», повідомляє про стан свого сервера й читає правила бібліотек. Він не бачить творів, не змінює налаштувань і не чіпає завдань іншого облікового запису. «{{settings}}» уже містить цей дозвіл. Він також надсилає список джерел для відсутнього вмісту.",
   "permissions.VIEW": "Перегляд",
   "permissions.MANAGE_TITLES": "Керування тайтлами",
   "permissions.RESOLVE_IMPORTS": "Розв'язання імпортів",

@@ -91,6 +91,41 @@ const en: LocaleDictionary = {
   "acquisitionSources.unlink": "Unlink",
   "acquisitionSources.unlinkConfirm": "The indexer will remain configured.",
   "acquisitionSources.moved": "{{name}} moved to position {{position}}.",
+  "sourceList.all": "All sources",
+  "sourceList.linked": "Indexer limits and tests",
+  "sourceList.linkedNote":
+    "Only linked indexers appear here. Their order is separate from the list of all sources.",
+  "sourceList.orderNote":
+    "For now, this order is only for reference: searches and downloads do not follow it yet. Indexers and download clients keep the priority set on their own pages.",
+  "sourceList.hiddenKinds":
+    "Playlists, Telegram and the download service are not shown because your account cannot manage catalog settings.",
+  "sourceList.truncated":
+    "Only the first {{limit}} sources of each type are listed.",
+  "sourceList.empty": "No sources registered yet.",
+  "sourceList.playlist": "M3U playlist",
+  "sourceList.program": "External program",
+  "sourceList.noProgram": "No program",
+  "sourceList.error": "Has an error",
+  "sourceList.open": "Open registration",
+  "sourceList.addProgram": "Add external program",
+  "sourceList.editProgram": "Edit external program",
+  "sourceList.removeProgram": "Remove external program",
+  "sourceList.removeProgramConfirm":
+    "{{name}} leaves this list. Nothing it downloaded is touched.",
+  "sourceList.programRemoved": "External program removed from the list.",
+  "sourceList.programNote":
+    "Only the name, expiration and server are saved here. Passwords and keys stay with the program.",
+  "sourceList.server": "Server in Operations (optional)",
+  "sourceList.hint.unused": "Registered, but nothing downloads from it yet.",
+  "sourceList.hint.silent":
+    "Its server has sent no signal to Operations in the last 5 minutes.",
+  "sourceList.hint.noServer": "Choose its server to see whether it is running.",
+  "sourceList.ready": "Ready",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "This source is no longer registered.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Enter a name of up to 120 characters, without an address.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "The list already has the maximum of 50 external programs.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Acquisition source was not found.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10476,6 +10511,25 @@ const en: LocaleDictionary = {
   "wanted.decSize": "Size",
   "wanted.decDate": "Date",
   "wanted.scoreBreakdown": "Scoring breakdown",
+  "missingOffer.index": "Source list of {{date}} · Files listed: {{count}}",
+  "missingOffer.unmatched": "Not in the library: {{count}}",
+  "missingOffer.stale":
+    "This list is more than 48 hours old. The sources may have changed.",
+  "missingOffer.never":
+    "No list of sources has been received yet. An external program sends it through the API.",
+  "missingOffer.certain": "Certain",
+  "missingOffer.check": "Check",
+  "missingOffer.queued": "Queued",
+  "missingOffer.delivered": "Delivered",
+  "missingOffer.noSource": "No source",
+  "missingOffer.numbering": "The source may number the episodes in another way",
+  "missingOffer.identity": "Only the name points to this title",
+  "missingOffer.duration": "The running time does not match",
+  "missingOffer.other": "The program is not certain",
+  "missingOffer.dual": "Dual audio",
+  "missingOffer.dubbed": "Dubbed",
+  "missingOffer.subtitled": "Subtitled",
+  "missingOffer.original": "Original language",
   "missingInventory.title": "Missing Inventory",
   "missingInventory.anyGap": "Any gap",
   "missingInventory.wholeSeasons": "Entire seasons missing",
@@ -15204,7 +15258,7 @@ const en: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Manage Lists",
   "permissions.RUN_EXTERNAL_WORK": "Report External Jobs (for programs)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "For an account used by external programs. It starts, updates, and finishes its own jobs in “{{operations}}”, reports its server, and reads the library rules. It cannot see titles, change settings, or touch another account's jobs. “{{settings}}” already includes it.",
+    "For an account used by external programs. It starts, updates, and finishes its own jobs in “{{operations}}”, reports its server, and reads the library rules. It cannot see titles, change settings, or touch another account's jobs. “{{settings}}” already includes it. It also sends the list of where missing items can come from.",
   "permissions.VIEW": "View",
   "permissions.MANAGE_TITLES": "Manage Titles",
   "permissions.RESOLVE_IMPORTS": "Resolve Imports",

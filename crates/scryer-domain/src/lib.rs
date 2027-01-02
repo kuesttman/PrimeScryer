@@ -464,8 +464,9 @@ app_permissions! {
     ManageLists,
     /// Allows using the panel agent under the current account.
     UseAgent,
-    /// Allows a program outside Scryer to report its own work and read the
-    /// library rules, and nothing else. Managing system settings includes it.
+    /// Allows a program outside Scryer to report its own work, read the
+    /// library rules and send the sources of missing items, and nothing else.
+    /// Managing system settings includes it.
     RunExternalWork,
 }
 

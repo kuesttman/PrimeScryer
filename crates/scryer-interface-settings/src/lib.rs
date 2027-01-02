@@ -2,6 +2,7 @@ mod acquisition_sources;
 mod indexer_clients;
 mod library_rules;
 mod mutation;
+mod source_list;
 mod transcode_executors;
 mod transcode_jobs;
 mod transcode_profiles;
@@ -33,6 +34,7 @@ pub use acquisition_sources::{AcquisitionSourceMutations, AcquisitionSourceQueri
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
 pub use library_rules::{LibraryRulesMutations, LibraryRulesQueries};
 pub use mutation::SettingsMutations;
+pub use source_list::{SourceListMutations, SourceListQueries};
 pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};
 pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};
 pub use transcode_profiles::{TranscodeProfileMutations, TranscodeProfileQueries};

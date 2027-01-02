@@ -34,6 +34,7 @@ permission check only.
 | External work: run and report (own runs only) | `startExternalWork`, `reportExternalWork`, `finishExternalWork`, `reportExternalServer` | `RUN_EXTERNAL_WORK`; `MANAGE_SYSTEM_SETTINGS` includes it and reaches every run | no |
 | External work: pause, resume, cancel | `controlExternalWork`; `pauseJobRun`, `resumeJobRun`, `cancelJobRun` on an external run | `MANAGE_SYSTEM_SETTINGS` | no |
 | Library rules (read) | `externalLibraryRules` | `MANAGE_CATALOG_SETTINGS` or `RUN_EXTERNAL_WORK`; `discards` also needs `MANAGE_SYSTEM_SETTINGS` | no |
+| Sources of missing items: send the list | `POST /api/missing-offers/publish` (REST) | `RUN_EXTERNAL_WORK` or `MANAGE_SYSTEM_SETTINGS` | no |
 | Users, permissions, lists | user and list operations | `MANAGE_USERS`, `MANAGE_PERMISSIONS`, `MANAGE_LISTS` | varies |
 
 Library-scoped reads (titles, scans) respect per-library grants: an account

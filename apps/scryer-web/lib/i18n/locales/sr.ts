@@ -91,6 +91,42 @@ const sr: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "Индексер остаје подешен.",
   "acquisitionSources.moved":
     "Извор {{name}} је премештен на позицију {{position}}.",
+  "sourceList.all": "Сви извори",
+  "sourceList.linked": "Ограничења и тестови индексера",
+  "sourceList.linkedNote":
+    "Овде су само повезани индексери. Њихов редослед је одвојен од списка свих извора.",
+  "sourceList.orderNote":
+    "За сада је овај редослед само информативан: претраге и преузимања га још не прате. Индексери и клијенти за преузимање задржавају приоритет подешен на својим страницама.",
+  "sourceList.hiddenKinds":
+    "Плејлисте, Telegram и услуга преузимања нису приказани јер ваш налог не може да управља подешавањима каталога.",
+  "sourceList.truncated":
+    "Приказано је само првих {{limit}} извора сваке врсте.",
+  "sourceList.empty": "Још нема пријављених извора.",
+  "sourceList.playlist": "M3U плејлиста",
+  "sourceList.program": "Спољни програм",
+  "sourceList.noProgram": "Нема програма",
+  "sourceList.error": "Са грешком",
+  "sourceList.open": "Отвори унос",
+  "sourceList.addProgram": "Додај спољни програм",
+  "sourceList.editProgram": "Измени спољни програм",
+  "sourceList.removeProgram": "Уклони спољни програм",
+  "sourceList.removeProgramConfirm":
+    "{{name}} нестаје са овог списка. Оно што је преузео остаје непромењено.",
+  "sourceList.programRemoved": "Спољни програм је уклоњен са списка.",
+  "sourceList.programNote":
+    "Овде се чувају само назив, истек и сервер. Лозинке и кључеви остају у програму.",
+  "sourceList.server": "Сервер у Операцијама (опционо)",
+  "sourceList.hint.unused": "Пријављено, али се са њега још ништа не преузима.",
+  "sourceList.hint.silent":
+    "Његов сервер није послао сигнал Операцијама у последњих 5 минута.",
+  "sourceList.hint.noServer":
+    "Изаберите његов сервер да бисте видели да ли ради.",
+  "sourceList.ready": "Спреман",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Овај извор више није пријављен.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Унесите назив до 120 знакова, без адресе.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Списак већ има највише дозвољених 50 спољних програма.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Извор за набавку није пронађен.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10654,6 +10690,26 @@ const sr: LocaleDictionary = {
   "wanted.decSize": "Величина",
   "wanted.decDate": "Датум",
   "wanted.scoreBreakdown": "Расподела бодова",
+  "missingOffer.index":
+    "Lista izvora od {{date}} · Datoteke na listi: {{count}}",
+  "missingOffer.unmatched": "Nije u biblioteci: {{count}}",
+  "missingOffer.stale":
+    "Ova lista je starija od 48 sati. Izvori su se možda promenili.",
+  "missingOffer.never":
+    "Još nije primljena nijedna lista izvora. Šalje je spoljni program preko API-ja.",
+  "missingOffer.certain": "Sigurno",
+  "missingOffer.check": "Proveriti",
+  "missingOffer.queued": "U redu čekanja",
+  "missingOffer.delivered": "Isporučeno",
+  "missingOffer.noSource": "Nema izvora",
+  "missingOffer.numbering": "Izvor možda drugačije numeriše epizode",
+  "missingOffer.identity": "Samo ime upućuje na ovaj naslov",
+  "missingOffer.duration": "Trajanje se ne poklapa",
+  "missingOffer.other": "Program nije siguran",
+  "missingOffer.dual": "Dvostruki zvuk",
+  "missingOffer.dubbed": "Sinhronizovano",
+  "missingOffer.subtitled": "Sa titlovima",
+  "missingOffer.original": "Originalni jezik",
   "missingInventory.title": "Sadržaj koji nedostaje",
   "missingInventory.anyGap": "Svi nedostaci",
   "missingInventory.wholeSeasons": "Nedostaju cele sezone",
@@ -15521,7 +15577,7 @@ const sr: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Пријављивање спољних задатака (за програме)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "За налог који користе спољни програми. Покреће, ажурира и завршава сопствене задатке на страници „{{operations}}“, пријављује стање свог сервера и чита правила библиотека. Не види наслове, не мења подешавања и не дира задатке другог налога. „{{settings}}“ то већ обухвата.",
+    "За налог који користе спољни програми. Покреће, ажурира и завршава сопствене задатке на страници „{{operations}}“, пријављује стање свог сервера и чита правила библиотека. Не види наслове, не мења подешавања и не дира задатке другог налога. „{{settings}}“ то већ обухвата. Шаље и листу извора за садржај који недостаје.",
   "permissions.VIEW": "Преглед",
   "permissions.MANAGE_TITLES": "Управљање насловима",
   "permissions.RESOLVE_IMPORTS": "Решавање увоза",

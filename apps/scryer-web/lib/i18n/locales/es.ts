@@ -95,6 +95,43 @@ const es: LocaleDictionary = {
   "acquisitionSources.unlink": "Desvincular",
   "acquisitionSources.unlinkConfirm": "El indexador seguirá configurado.",
   "acquisitionSources.moved": "{{name}} se movió a la posición {{position}}.",
+  "sourceList.all": "Todas las fuentes",
+  "sourceList.linked": "Límites y pruebas de indexadores",
+  "sourceList.linkedNote":
+    "Aquí solo aparecen los indexadores vinculados. Su orden es independiente de la lista de todas las fuentes.",
+  "sourceList.orderNote":
+    "Por ahora, este orden es solo informativo: las búsquedas y descargas todavía no lo siguen. Los indexadores y clientes de descarga conservan la prioridad definida en sus páginas.",
+  "sourceList.hiddenKinds":
+    "Las listas, Telegram y el servicio de descarga no se muestran porque tu cuenta no puede gestionar la configuración del catálogo.",
+  "sourceList.truncated":
+    "Solo se muestran las primeras {{limit}} fuentes de cada tipo.",
+  "sourceList.empty": "Aún no hay fuentes registradas.",
+  "sourceList.playlist": "Lista M3U",
+  "sourceList.program": "Programa externo",
+  "sourceList.noProgram": "Sin programa",
+  "sourceList.error": "Con error",
+  "sourceList.open": "Abrir registro",
+  "sourceList.addProgram": "Añadir programa externo",
+  "sourceList.editProgram": "Editar programa externo",
+  "sourceList.removeProgram": "Quitar programa externo",
+  "sourceList.removeProgramConfirm":
+    "{{name}} sale de esta lista. No se modifica nada de lo que descargó.",
+  "sourceList.programRemoved": "Programa externo quitado de la lista.",
+  "sourceList.programNote":
+    "Aquí solo se guardan el nombre, la caducidad y el servidor. Las contraseñas y claves se quedan en el programa.",
+  "sourceList.server": "Servidor en Operaciones (opcional)",
+  "sourceList.hint.unused":
+    "Registrada, pero todavía no se descarga nada de ella.",
+  "sourceList.hint.silent":
+    "Su servidor no ha enviado ninguna señal a Operaciones en los últimos 5 minutos.",
+  "sourceList.hint.noServer":
+    "Elige su servidor para saber si está funcionando.",
+  "sourceList.ready": "Lista",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Esta fuente ya no está registrada.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Introduce un nombre de hasta 120 caracteres, sin direcciones.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "La lista ya tiene el máximo de 50 programas externos.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "No se encontró la fuente de adquisición.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10727,6 +10764,27 @@ const es: LocaleDictionary = {
   "wanted.decSize": "Tamaño",
   "wanted.decDate": "Fecha",
   "wanted.scoreBreakdown": "Desglose de la puntuación",
+  "missingOffer.index":
+    "Lista de fuentes del {{date}} · Archivos en la lista: {{count}}",
+  "missingOffer.unmatched": "Fuera de la biblioteca: {{count}}",
+  "missingOffer.stale":
+    "Esta lista tiene más de 48 horas. Las fuentes pueden haber cambiado.",
+  "missingOffer.never":
+    "Aún no se ha recibido ninguna lista de fuentes. Un programa externo la envía por la API.",
+  "missingOffer.certain": "Seguro",
+  "missingOffer.check": "Revisar",
+  "missingOffer.queued": "En cola",
+  "missingOffer.delivered": "Entregado",
+  "missingOffer.noSource": "Sin fuente",
+  "missingOffer.numbering":
+    "La fuente puede numerar los episodios de otra forma",
+  "missingOffer.identity": "Solo el nombre apunta a este título",
+  "missingOffer.duration": "La duración no coincide",
+  "missingOffer.other": "El programa no está seguro",
+  "missingOffer.dual": "Audio dual",
+  "missingOffer.dubbed": "Doblado",
+  "missingOffer.subtitled": "Subtitulado",
+  "missingOffer.original": "Idioma original",
   "missingInventory.title": "Contenido faltante",
   "missingInventory.anyGap": "Cualquier ausencia",
   "missingInventory.wholeSeasons": "Temporadas completas faltantes",
@@ -15408,7 +15466,7 @@ const es: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Informar de tareas externas (para programas)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Para una cuenta que usan programas externos. Inicia, actualiza y finaliza sus propias tareas en «{{operations}}», informa del estado de su servidor y lee las reglas de las bibliotecas. No ve títulos, no cambia ajustes ni toca las tareas de otra cuenta. «{{settings}}» ya lo incluye.",
+    "Para una cuenta que usan programas externos. Inicia, actualiza y finaliza sus propias tareas en «{{operations}}», informa del estado de su servidor y lee las reglas de las bibliotecas. No ve títulos, no cambia ajustes ni toca las tareas de otra cuenta. «{{settings}}» ya lo incluye. También envía la lista de fuentes del contenido faltante.",
   "permissions.VIEW": "Ver",
   "permissions.MANAGE_TITLES": "Gestionar títulos",
   "permissions.RESOLVE_IMPORTS": "Resolver importaciones",

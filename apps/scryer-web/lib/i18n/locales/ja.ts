@@ -91,6 +91,44 @@ const ja: LocaleDictionary = {
   "acquisitionSources.unlink": "関連付けを解除",
   "acquisitionSources.unlinkConfirm": "インデクサーの登録は残ります。",
   "acquisitionSources.moved": "{{name}} を {{position}} 番目に移動しました。",
+  "sourceList.all": "すべての取得元",
+  "sourceList.linked": "インデクサーの制限とテスト",
+  "sourceList.linkedNote":
+    "ここには関連付けたインデクサーだけが表示されます。並び順は「すべての取得元」とは別です。",
+  "sourceList.orderNote":
+    "現在、この並び順は参考用です。検索やダウンロードにはまだ反映されません。インデクサーとダウンロードクライアントの優先度は、それぞれの画面の設定のままです。",
+  "sourceList.hiddenKinds":
+    "このアカウントにはカタログ設定の管理権限がないため、プレイリスト、Telegram、ダウンロードサービスは表示されません。",
+  "sourceList.truncated":
+    "種類ごとに最初の {{limit}} 件の取得元だけを表示しています。",
+  "sourceList.empty": "取得元はまだ登録されていません。",
+  "sourceList.playlist": "M3U プレイリスト",
+  "sourceList.program": "外部プログラム",
+  "sourceList.noProgram": "プログラムなし",
+  "sourceList.error": "エラーあり",
+  "sourceList.open": "登録内容を開く",
+  "sourceList.addProgram": "外部プログラムを追加",
+  "sourceList.editProgram": "外部プログラムを編集",
+  "sourceList.removeProgram": "外部プログラムを削除",
+  "sourceList.removeProgramConfirm":
+    "{{name}} をこの一覧から外します。ダウンロード済みのものには影響しません。",
+  "sourceList.programRemoved": "外部プログラムを一覧から外しました。",
+  "sourceList.programNote":
+    "ここに保存されるのは名前、有効期限、サーバーだけです。パスワードやキーはプログラム側に残ります。",
+  "sourceList.server": "「操作」のサーバー（任意）",
+  "sourceList.hint.unused":
+    "登録済みですが、ここからのダウンロードはまだ行われません。",
+  "sourceList.hint.silent":
+    "過去 5 分間、サーバーから「操作」への報告がありません。",
+  "sourceList.hint.noServer":
+    "サーバーを選ぶと、動作中かどうかを確認できます。",
+  "sourceList.ready": "準備完了",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "この取得元はすでに登録されていません。",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "アドレスを含まない 120 文字以内の名前を入力してください。",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "外部プログラムはすでに上限の 50 件に達しています。",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "取得元が見つかりません。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "リンクされたインデクサーは利用できません。",
@@ -10576,6 +10614,26 @@ const ja: LocaleDictionary = {
   "wanted.decSize": "サイズ",
   "wanted.decDate": "日付",
   "wanted.scoreBreakdown": "スコアの内訳",
+  "missingOffer.index": "取得元リスト {{date}} · 掲載ファイル: {{count}}",
+  "missingOffer.unmatched": "ライブラリにないもの: {{count}}",
+  "missingOffer.stale":
+    "このリストは 48 時間以上前のものです。取得元が変わっている可能性があります。",
+  "missingOffer.never":
+    "取得元リストはまだ届いていません。外部プログラムが API で送信します。",
+  "missingOffer.certain": "確実",
+  "missingOffer.check": "要確認",
+  "missingOffer.queued": "待機中",
+  "missingOffer.delivered": "配信済み",
+  "missingOffer.noSource": "取得元なし",
+  "missingOffer.numbering":
+    "取得元のエピソード番号の付け方が異なる可能性があります",
+  "missingOffer.identity": "名前だけがこのタイトルと一致しています",
+  "missingOffer.duration": "再生時間が一致しません",
+  "missingOffer.other": "プログラムが確信を持てていません",
+  "missingOffer.dual": "デュアル音声",
+  "missingOffer.dubbed": "吹き替え",
+  "missingOffer.subtitled": "字幕付き",
+  "missingOffer.original": "原語",
   "missingInventory.title": "不足コンテンツ",
   "missingInventory.anyGap": "すべての不足",
   "missingInventory.wholeSeasons": "シーズン全体が不足",
@@ -15136,7 +15194,7 @@ const ja: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "リストの管理",
   "permissions.RUN_EXTERNAL_WORK": "外部タスクの報告（プログラム用）",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "外部プログラムが使うアカウント向けです。「{{operations}}」で自分のタスクを開始、更新、終了し、サーバーの状態を報告し、ライブラリのルールを読み取ります。タイトルの閲覧、設定の変更、他のアカウントのタスクの操作はできません。「{{settings}}」にはこの権限が含まれています。",
+    "外部プログラムが使うアカウント向けです。「{{operations}}」で自分のタスクを開始、更新、終了し、サーバーの状態を報告し、ライブラリのルールを読み取ります。タイトルの閲覧、設定の変更、他のアカウントのタスクの操作はできません。「{{settings}}」にはこの権限が含まれています。不足コンテンツの取得元リストも送信します。",
   "permissions.VIEW": "閲覧",
   "permissions.MANAGE_TITLES": "タイトルの管理",
   "permissions.RESOLVE_IMPORTS": "インポートの解決",

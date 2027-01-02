@@ -85,6 +85,8 @@ mod schema_contract;
 mod schema_core_queue_import;
 #[path = "integration_graphql/security_settings.rs"]
 mod security_settings;
+#[path = "integration_graphql/source_list.rs"]
+mod source_list;
 #[path = "integration_graphql/telegram.rs"]
 mod telegram;
 #[path = "integration_graphql/title_catalog.rs"]

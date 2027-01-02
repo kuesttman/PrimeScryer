@@ -147,8 +147,8 @@ pub enum AppPermissionValue {
     /// Allows using the panel agent under the current account.
     UseAgent,
     /// Allows a program outside Scryer to register, report and finish its own external work, report
-    /// its server and read `externalLibraryRules`. Grants nothing else. MANAGE_SYSTEM_SETTINGS
-    /// includes it.
+    /// its server, read `externalLibraryRules` and send the sources of missing items. Grants nothing
+    /// else. MANAGE_SYSTEM_SETTINGS includes it.
     RunExternalWork,
 }
 

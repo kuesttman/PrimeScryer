@@ -1446,6 +1446,9 @@ impl AppUseCase {
                 )
                 .await?;
         }
+        if let Some(offers) = &self.services.missing_offers {
+            offers.prune(self.runtime.environment.now()).await?;
+        }
         // PrimeScryer: rows of files a deleted title took with it.
         if let Err(error) = self
             .services

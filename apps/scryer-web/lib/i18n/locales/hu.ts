@@ -95,6 +95,41 @@ const hu: LocaleDictionary = {
   "acquisitionSources.unlink": "Társítás megszüntetése",
   "acquisitionSources.unlinkConfirm": "Az indexelő beállítása megmarad.",
   "acquisitionSources.moved": "A(z) {{name}} új helye: {{position}}.",
+  "sourceList.all": "Minden forrás",
+  "sourceList.linked": "Indexelők korlátai és tesztjei",
+  "sourceList.linkedNote":
+    "Itt csak a társított indexelők láthatók. A sorrendjük független az összes forrás listájától.",
+  "sourceList.orderNote":
+    "Ez a sorrend egyelőre csak tájékoztató jellegű: a keresések és letöltések még nem követik. Az indexelők és letöltőkliensek megtartják a saját oldalukon beállított prioritást.",
+  "sourceList.hiddenKinds":
+    "A lejátszási listák, a Telegram és a letöltési szolgáltatás nem látható, mert a fiókod nem kezelheti a katalógusbeállításokat.",
+  "sourceList.truncated": "Típusonként csak az első {{limit}} forrás látható.",
+  "sourceList.empty": "Még nincs felvett forrás.",
+  "sourceList.playlist": "M3U lejátszási lista",
+  "sourceList.program": "Külső program",
+  "sourceList.noProgram": "Nincs program",
+  "sourceList.error": "Hibás",
+  "sourceList.open": "Adatlap megnyitása",
+  "sourceList.addProgram": "Külső program hozzáadása",
+  "sourceList.editProgram": "Külső program szerkesztése",
+  "sourceList.removeProgram": "Külső program eltávolítása",
+  "sourceList.removeProgramConfirm":
+    "{{name}} lekerül erről a listáról. A letöltött tartalmai nem változnak.",
+  "sourceList.programRemoved": "A külső program lekerült a listáról.",
+  "sourceList.programNote":
+    "Itt csak a név, a lejárat és a kiszolgáló tárolódik. A jelszavak és kulcsok a programnál maradnak.",
+  "sourceList.server": "Kiszolgáló a Műveletekben (nem kötelező)",
+  "sourceList.hint.unused": "Fel van véve, de még semmi sem tölt le róla.",
+  "sourceList.hint.silent":
+    "A kiszolgálója az elmúlt 5 percben nem küldött jelet a Műveleteknek.",
+  "sourceList.hint.noServer":
+    "Válaszd ki a kiszolgálóját, hogy lásd, működik-e.",
+  "sourceList.ready": "Kész",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Ez a forrás már nincs felvéve.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Adj meg egy legfeljebb 120 karakteres nevet, cím nélkül.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "A listán már a megengedett legtöbb, 50 külső program szerepel.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "A beszerzési forrás nem található.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10710,6 +10745,25 @@ const hu: LocaleDictionary = {
   "wanted.decSize": "Méret",
   "wanted.decDate": "Dátum",
   "wanted.scoreBreakdown": "Pontozás részletezése",
+  "missingOffer.index": "Forráslista: {{date}} · Felsorolt fájlok: {{count}}",
+  "missingOffer.unmatched": "Nincs a könyvtárban: {{count}}",
+  "missingOffer.stale":
+    "Ez a lista több mint 48 órás. A források azóta változhattak.",
+  "missingOffer.never":
+    "Még nem érkezett forráslista. Egy külső program küldi el az API-n keresztül.",
+  "missingOffer.certain": "Biztos",
+  "missingOffer.check": "Ellenőrizendő",
+  "missingOffer.queued": "Várólistán",
+  "missingOffer.delivered": "Kézbesítve",
+  "missingOffer.noSource": "Nincs forrás",
+  "missingOffer.numbering": "A forrás másként számozhatja az epizódokat",
+  "missingOffer.identity": "Csak a név utal erre a címre",
+  "missingOffer.duration": "A játékidő nem egyezik",
+  "missingOffer.other": "A program nem biztos benne",
+  "missingOffer.dual": "Két hangsáv",
+  "missingOffer.dubbed": "Szinkronizált",
+  "missingOffer.subtitled": "Feliratos",
+  "missingOffer.original": "Eredeti nyelv",
   "missingInventory.title": "Hiányzó tartalmak",
   "missingInventory.anyGap": "Minden hiány",
   "missingInventory.wholeSeasons": "Teljes évadok hiányoznak",
@@ -15519,7 +15573,7 @@ const hu: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Listák kezelése",
   "permissions.RUN_EXTERNAL_WORK": "Külső feladatok jelentése (programoknak)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Külső programok által használt fiókhoz. Elindítja, frissíti és lezárja a saját feladatait a(z) „{{operations}}” oldalon, jelenti a kiszolgálója állapotát, és olvassa a könyvtárszabályokat. Nem látja a címeket, nem módosít beállításokat, és nem nyúl más fiók feladataihoz. A(z) „{{settings}}” jogosultság ezt már tartalmazza.",
+    "Külső programok által használt fiókhoz. Elindítja, frissíti és lezárja a saját feladatait a(z) „{{operations}}” oldalon, jelenti a kiszolgálója állapotát, és olvassa a könyvtárszabályokat. Nem látja a címeket, nem módosít beállításokat, és nem nyúl más fiók feladataihoz. A(z) „{{settings}}” jogosultság ezt már tartalmazza. Elküldi a hiányzó tartalmak forráslistáját is.",
   "permissions.VIEW": "Megtekintés",
   "permissions.MANAGE_TITLES": "Címek kezelése",
   "permissions.RESOLVE_IMPORTS": "Importálások megoldása",

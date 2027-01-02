@@ -421,6 +421,14 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
+        table: "ps_source_positions",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_source_programs",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "ps_download_services",
         classification: BackupTableClassification::Export,
     },
@@ -465,6 +473,15 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     BackupTableCatalogEntry {
         table: "ps_missing_movie_file_reviews",
         classification: BackupTableClassification::Export,
+    },
+    // The next send of the external programs fills both again.
+    BackupTableCatalogEntry {
+        table: "ps_missing_offer_index",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_missing_offers",
+        classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
         table: "ps_file_batches",
@@ -2355,6 +2372,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         instants: &[],
     },
     PrimeScryerBackupTable {
+        table: "ps_source_positions",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_source_programs",
+        references: &[],
+        instants: &["expires_at"],
+    },
+    PrimeScryerBackupTable {
         table: "ps_download_services",
         references: &[],
         instants: &["checked_at"],
@@ -2428,6 +2455,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_missing_movie_file_reviews",
         references: &[],
         instants: &["recorded_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_missing_offer_index",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_missing_offers",
+        references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_file_batches",

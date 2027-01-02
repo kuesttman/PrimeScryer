@@ -99,6 +99,43 @@ const de: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "Der Indexer bleibt eingerichtet.",
   "acquisitionSources.moved":
     "{{name}} wurde auf Position {{position}} verschoben.",
+  "sourceList.all": "Alle Quellen",
+  "sourceList.linked": "Indexer-Limits und -Tests",
+  "sourceList.linkedNote":
+    "Hier erscheinen nur verknüpfte Indexer. Ihre Reihenfolge ist unabhängig von der Liste aller Quellen.",
+  "sourceList.orderNote":
+    "Diese Reihenfolge dient vorerst nur zur Übersicht: Suchen und Downloads richten sich noch nicht danach. Indexer und Download-Clients behalten die Priorität von ihren eigenen Seiten.",
+  "sourceList.hiddenKinds":
+    "Playlists, Telegram und der Download-Dienst werden nicht angezeigt, weil dein Konto die Katalogeinstellungen nicht verwalten darf.",
+  "sourceList.truncated":
+    "Es werden nur die ersten {{limit}} Quellen jeder Art angezeigt.",
+  "sourceList.empty": "Noch keine Quellen eingetragen.",
+  "sourceList.playlist": "M3U-Playlist",
+  "sourceList.program": "Externes Programm",
+  "sourceList.noProgram": "Kein Programm",
+  "sourceList.error": "Fehlerhaft",
+  "sourceList.open": "Eintrag öffnen",
+  "sourceList.addProgram": "Externes Programm hinzufügen",
+  "sourceList.editProgram": "Externes Programm bearbeiten",
+  "sourceList.removeProgram": "Externes Programm entfernen",
+  "sourceList.removeProgramConfirm":
+    "{{name}} wird aus dieser Liste entfernt. Bereits Heruntergeladenes bleibt unverändert.",
+  "sourceList.programRemoved": "Externes Programm aus der Liste entfernt.",
+  "sourceList.programNote":
+    "Hier werden nur Name, Ablauf und Server gespeichert. Passwörter und Schlüssel bleiben beim Programm.",
+  "sourceList.server": "Server unter „Vorgänge“ (optional)",
+  "sourceList.hint.unused":
+    "Eingetragen, aber noch lädt nichts von hier herunter.",
+  "sourceList.hint.silent":
+    "Sein Server hat sich in den letzten 5 Minuten nicht unter „Vorgänge“ gemeldet.",
+  "sourceList.hint.noServer": "Wähle seinen Server, um zu sehen, ob es läuft.",
+  "sourceList.ready": "Bereit",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Diese Quelle ist nicht mehr eingetragen.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Gib einen Namen mit höchstens 120 Zeichen und ohne Adresse ein.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Die Liste enthält bereits die Höchstzahl von 50 externen Programmen.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Die Bezugsquelle wurde nicht gefunden.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10678,6 +10715,27 @@ const de: LocaleDictionary = {
   "wanted.decSize": "Größe",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Aufschlüsselung der Bewertung",
+  "missingOffer.index":
+    "Quellenliste vom {{date}} · Aufgeführte Dateien: {{count}}",
+  "missingOffer.unmatched": "Nicht in der Bibliothek: {{count}}",
+  "missingOffer.stale":
+    "Diese Liste ist älter als 48 Stunden. Die Quellen können sich geändert haben.",
+  "missingOffer.never":
+    "Es wurde noch keine Quellenliste empfangen. Ein externes Programm sendet sie über die API.",
+  "missingOffer.certain": "Sicher",
+  "missingOffer.check": "Prüfen",
+  "missingOffer.queued": "In Warteschlange",
+  "missingOffer.delivered": "Geliefert",
+  "missingOffer.noSource": "Keine Quelle",
+  "missingOffer.numbering":
+    "Die Quelle nummeriert die Folgen möglicherweise anders",
+  "missingOffer.identity": "Nur der Name weist auf diesen Titel hin",
+  "missingOffer.duration": "Die Laufzeit stimmt nicht überein",
+  "missingOffer.other": "Das Programm ist sich nicht sicher",
+  "missingOffer.dual": "Zwei Tonspuren",
+  "missingOffer.dubbed": "Synchronisiert",
+  "missingOffer.subtitled": "Mit Untertiteln",
+  "missingOffer.original": "Originalsprache",
   "missingInventory.title": "Fehlende Inhalte",
   "missingInventory.anyGap": "Alle Lücken",
   "missingInventory.wholeSeasons": "Ganze Staffeln fehlen",
@@ -15352,7 +15410,7 @@ const de: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Listen verwalten",
   "permissions.RUN_EXTERNAL_WORK": "Externe Aufgaben melden (für Programme)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Für ein Konto, das externe Programme verwenden. Es startet, aktualisiert und beendet seine eigenen Aufgaben unter „{{operations}}“, meldet seinen Server und liest die Bibliotheksregeln. Es sieht keine Titel, ändert keine Einstellungen und greift nicht in Aufgaben anderer Konten ein. „{{settings}}“ schließt es bereits ein.",
+    "Für ein Konto, das externe Programme verwenden. Es startet, aktualisiert und beendet seine eigenen Aufgaben unter „{{operations}}“, meldet seinen Server und liest die Bibliotheksregeln. Es sieht keine Titel, ändert keine Einstellungen und greift nicht in Aufgaben anderer Konten ein. „{{settings}}“ schließt es bereits ein. Es sendet auch die Liste der Quellen für fehlende Inhalte.",
   "permissions.VIEW": "Ansehen",
   "permissions.MANAGE_TITLES": "Titel verwalten",
   "permissions.RESOLVE_IMPORTS": "Importe auflösen",

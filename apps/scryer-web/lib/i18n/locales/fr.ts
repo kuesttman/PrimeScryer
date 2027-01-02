@@ -96,6 +96,43 @@ const fr: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "L’indexeur restera configuré.",
   "acquisitionSources.moved":
     "{{name}} a été déplacé vers la position {{position}}.",
+  "sourceList.all": "Toutes les sources",
+  "sourceList.linked": "Limites et tests des indexeurs",
+  "sourceList.linkedNote":
+    "Seuls les indexeurs associés apparaissent ici. Leur ordre est distinct de la liste de toutes les sources.",
+  "sourceList.orderNote":
+    "Pour l’instant, cet ordre est purement indicatif : les recherches et les téléchargements ne le suivent pas encore. Les indexeurs et les clients de téléchargement gardent la priorité définie sur leurs pages.",
+  "sourceList.hiddenKinds":
+    "Les playlists, Telegram et le service de téléchargement ne sont pas affichés, car votre compte ne peut pas gérer les paramètres du catalogue.",
+  "sourceList.truncated":
+    "Seules les {{limit}} premières sources de chaque type sont affichées.",
+  "sourceList.empty": "Aucune source enregistrée pour le moment.",
+  "sourceList.playlist": "Playlist M3U",
+  "sourceList.program": "Programme externe",
+  "sourceList.noProgram": "Sans programme",
+  "sourceList.error": "En erreur",
+  "sourceList.open": "Ouvrir la fiche",
+  "sourceList.addProgram": "Ajouter un programme externe",
+  "sourceList.editProgram": "Modifier le programme externe",
+  "sourceList.removeProgram": "Retirer le programme externe",
+  "sourceList.removeProgramConfirm":
+    "{{name}} quitte cette liste. Rien de ce qu’il a téléchargé n’est modifié.",
+  "sourceList.programRemoved": "Programme externe retiré de la liste.",
+  "sourceList.programNote":
+    "Seuls le nom, l’expiration et le serveur sont enregistrés ici. Les mots de passe et les clés restent dans le programme.",
+  "sourceList.server": "Serveur dans Opérations (facultatif)",
+  "sourceList.hint.unused":
+    "Enregistrée, mais rien n’est encore téléchargé depuis cette source.",
+  "sourceList.hint.silent":
+    "Son serveur n’a envoyé aucun signal à Opérations depuis 5 minutes.",
+  "sourceList.hint.noServer":
+    "Choisissez son serveur pour savoir s’il fonctionne.",
+  "sourceList.ready": "Prête",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Cette source n’est plus enregistrée.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Saisissez un nom de 120 caractères maximum, sans adresse.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "La liste contient déjà le maximum de 50 programmes externes.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "La source d’acquisition est introuvable.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10763,6 +10800,26 @@ const fr: LocaleDictionary = {
   "wanted.decSize": "Taille",
   "wanted.decDate": "Date",
   "wanted.scoreBreakdown": "Détail du score",
+  "missingOffer.index":
+    "Liste des sources du {{date}} · Fichiers listés : {{count}}",
+  "missingOffer.unmatched": "Absents de la bibliothèque : {{count}}",
+  "missingOffer.stale":
+    "Cette liste a plus de 48 heures. Les sources ont pu changer.",
+  "missingOffer.never":
+    "Aucune liste de sources n’a encore été reçue. Un programme externe l’envoie par l’API.",
+  "missingOffer.certain": "Certain",
+  "missingOffer.check": "À vérifier",
+  "missingOffer.queued": "En file d’attente",
+  "missingOffer.delivered": "Livré",
+  "missingOffer.noSource": "Aucune source",
+  "missingOffer.numbering": "La source peut numéroter les épisodes autrement",
+  "missingOffer.identity": "Seul le nom désigne ce titre",
+  "missingOffer.duration": "La durée ne correspond pas",
+  "missingOffer.other": "Le programme n’est pas certain",
+  "missingOffer.dual": "Audio double",
+  "missingOffer.dubbed": "Doublé",
+  "missingOffer.subtitled": "Sous-titré",
+  "missingOffer.original": "Langue originale",
   "missingInventory.title": "Contenus manquants",
   "missingInventory.anyGap": "Tous les manques",
   "missingInventory.wholeSeasons": "Saisons entières manquantes",
@@ -15458,7 +15515,7 @@ const fr: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Signaler des tâches externes (pour les programmes)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Pour un compte utilisé par des programmes externes. Il démarre, met à jour et termine ses propres tâches dans « {{operations}} », transmet l’état de son serveur et lit les règles des bibliothèques. Il ne voit pas les titres, ne modifie pas les paramètres et ne touche pas aux tâches d’un autre compte. « {{settings}} » l’inclut déjà.",
+    "Pour un compte utilisé par des programmes externes. Il démarre, met à jour et termine ses propres tâches dans « {{operations}} », transmet l’état de son serveur et lit les règles des bibliothèques. Il ne voit pas les titres, ne modifie pas les paramètres et ne touche pas aux tâches d’un autre compte. « {{settings}} » l’inclut déjà. Il envoie aussi la liste des sources des contenus manquants.",
   "permissions.VIEW": "Consulter",
   "permissions.MANAGE_TITLES": "Gérer les titres",
   "permissions.RESOLVE_IMPORTS": "Résoudre les importations",

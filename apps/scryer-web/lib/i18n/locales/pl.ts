@@ -92,6 +92,42 @@ const pl: LocaleDictionary = {
   "acquisitionSources.unlink": "Usuń powiązanie",
   "acquisitionSources.unlinkConfirm": "Indeksator pozostanie skonfigurowany.",
   "acquisitionSources.moved": "Przeniesiono {{name}} na pozycję {{position}}.",
+  "sourceList.all": "Wszystkie źródła",
+  "sourceList.linked": "Limity i testy indekserów",
+  "sourceList.linkedNote":
+    "Tutaj widać tylko powiązane indeksery. Ich kolejność jest niezależna od listy wszystkich źródeł.",
+  "sourceList.orderNote":
+    "Na razie ta kolejność ma charakter informacyjny: wyszukiwanie i pobieranie jeszcze jej nie uwzględniają. Indeksery i klienci pobierania zachowują priorytet ustawiony na swoich stronach.",
+  "sourceList.hiddenKinds":
+    "Playlisty, Telegram i usługa pobierania nie są widoczne, ponieważ Twoje konto nie może zarządzać ustawieniami katalogu.",
+  "sourceList.truncated": "Widać tylko pierwsze {{limit}} źródeł każdego typu.",
+  "sourceList.empty": "Nie zarejestrowano jeszcze żadnych źródeł.",
+  "sourceList.playlist": "Playlista M3U",
+  "sourceList.program": "Program zewnętrzny",
+  "sourceList.noProgram": "Brak programu",
+  "sourceList.error": "Z błędem",
+  "sourceList.open": "Otwórz wpis",
+  "sourceList.addProgram": "Dodaj program zewnętrzny",
+  "sourceList.editProgram": "Edytuj program zewnętrzny",
+  "sourceList.removeProgram": "Usuń program zewnętrzny",
+  "sourceList.removeProgramConfirm":
+    "{{name}} zniknie z tej listy. Pobrane przez niego pliki pozostaną bez zmian.",
+  "sourceList.programRemoved": "Program zewnętrzny usunięto z listy.",
+  "sourceList.programNote":
+    "Zapisujemy tu tylko nazwę, termin ważności i serwer. Hasła i klucze zostają w programie.",
+  "sourceList.server": "Serwer w Operacjach (opcjonalny)",
+  "sourceList.hint.unused":
+    "Zarejestrowane, ale nic jeszcze z niego nie pobiera.",
+  "sourceList.hint.silent":
+    "Jego serwer nie wysłał sygnału do Operacji w ciągu ostatnich 5 minut.",
+  "sourceList.hint.noServer": "Wybierz jego serwer, aby sprawdzić, czy działa.",
+  "sourceList.ready": "Gotowe",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "To źródło nie jest już zarejestrowane.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Podaj nazwę do 120 znaków, bez adresu.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Lista zawiera już maksymalną liczbę 50 programów zewnętrznych.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Nie znaleziono źródła pozyskiwania.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10772,6 +10808,25 @@ const pl: LocaleDictionary = {
   "wanted.decSize": "Rozmiar",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Rozbicie punktacji",
+  "missingOffer.index": "Lista źródeł z {{date}} · Pliki na liście: {{count}}",
+  "missingOffer.unmatched": "Brak w bibliotece: {{count}}",
+  "missingOffer.stale":
+    "Ta lista ma ponad 48 godzin. Źródła mogły się zmienić.",
+  "missingOffer.never":
+    "Nie otrzymano jeszcze listy źródeł. Wysyła ją program zewnętrzny przez API.",
+  "missingOffer.certain": "Pewne",
+  "missingOffer.check": "Do sprawdzenia",
+  "missingOffer.queued": "W kolejce",
+  "missingOffer.delivered": "Dostarczono",
+  "missingOffer.noSource": "Brak źródła",
+  "missingOffer.numbering": "Źródło może inaczej numerować odcinki",
+  "missingOffer.identity": "Tylko nazwa wskazuje na ten tytuł",
+  "missingOffer.duration": "Czas trwania się nie zgadza",
+  "missingOffer.other": "Program nie ma pewności",
+  "missingOffer.dual": "Dwie ścieżki audio",
+  "missingOffer.dubbed": "Dubbing",
+  "missingOffer.subtitled": "Z napisami",
+  "missingOffer.original": "Język oryginalny",
   "missingInventory.title": "Brakujące pozycje",
   "missingInventory.anyGap": "Wszystkie braki",
   "missingInventory.wholeSeasons": "Brakuje całych sezonów",
@@ -15636,7 +15691,7 @@ const pl: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Zgłaszanie zadań zewnętrznych (dla programów)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Dla konta używanego przez programy zewnętrzne. Uruchamia, aktualizuje i kończy własne zadania na stronie „{{operations}}”, zgłasza stan swojego serwera i odczytuje reguły bibliotek. Nie widzi tytułów, nie zmienia ustawień i nie rusza zadań innego konta. Uprawnienie „{{settings}}” już je obejmuje.",
+    "Dla konta używanego przez programy zewnętrzne. Uruchamia, aktualizuje i kończy własne zadania na stronie „{{operations}}”, zgłasza stan swojego serwera i odczytuje reguły bibliotek. Nie widzi tytułów, nie zmienia ustawień i nie rusza zadań innego konta. Uprawnienie „{{settings}}” już je obejmuje. Wysyła też listę źródeł brakujących pozycji.",
   "permissions.VIEW": "Podgląd",
   "permissions.MANAGE_TITLES": "Zarządzanie tytułami",
   "permissions.RESOLVE_IMPORTS": "Rozwiązywanie importów",

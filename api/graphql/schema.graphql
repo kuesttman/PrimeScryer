@@ -345,6 +345,28 @@ type AcquisitionSourcePayload {
 }
 
 """
+An external program. Its credentials stay with the program.
+"""
+input AcquisitionSourceProgramInput {
+	"""
+	Name of up to 120 characters, without an address.
+	"""
+	name: String!
+	"""
+	Whether the program is in use.
+	"""
+	enabled: Boolean!
+	"""
+	End of the validity. Omit for none.
+	"""
+	validUntil: DateTime
+	"""
+	Server it runs on, as it reports to Operations. Omit when unknown.
+	"""
+	serverId: ID
+}
+
+"""
 Source identity and revision observed before reordering.
 """
 input AcquisitionSourceRevisionInput {
@@ -1462,8 +1484,8 @@ enum AppPermissionValue {
 	USE_AGENT
 	"""
 	Allows a program outside Scryer to register, report and finish its own external work, report
-	its server and read `externalLibraryRules`. Grants nothing else. MANAGE_SYSTEM_SETTINGS
-	includes it.
+	its server, read `externalLibraryRules` and send the sources of missing items. Grants nothing
+	else. MANAGE_SYSTEM_SETTINGS includes it.
 	"""
 	RUN_EXTERNAL_WORK
 }
@@ -28103,6 +28125,10 @@ type MissingLibraryEpisode {
 	Editorial priority of this episode.
 	"""
 	priority: MissingInventoryPriority!
+	"""
+	Best source of the episode. Null when no usable source has it.
+	"""
+	offer: MissingLibraryOffer
 }
 
 """
@@ -28304,6 +28330,56 @@ type MissingLibraryImprovementTotal {
 }
 
 """
+The best source of a missing item, as external programs listed it.
+"""
+type MissingLibraryOffer {
+	"""
+	Name of the source.
+	"""
+	sourceName: String!
+	"""
+	Kind of the source.
+	"""
+	sourceKind: MissingOfferSourceKind!
+	"""
+	Why this may be another item. Null when the program is certain.
+	"""
+	doubt: MissingOfferDoubt
+	"""
+	What the program is doing with the item, through this source or another.
+	"""
+	state: MissingOfferState!
+	"""
+	Height of the picture in pixels, when known.
+	"""
+	height: Int
+	"""
+	Overall bitrate in kilobits per second, when known.
+	"""
+	bitrateKbps: Int
+	"""
+	Video codec as the program names it, when known.
+	"""
+	videoCodec: String
+	"""
+	File container as the program names it, when known.
+	"""
+	container: String
+	"""
+	Audio and subtitle language, when known.
+	"""
+	language: MissingOfferLanguage
+	"""
+	Size in bytes, when the source tells it.
+	"""
+	sizeBytes: Long
+	"""
+	File name at the source, without its folder.
+	"""
+	fileName: String!
+}
+
+"""
 A library the caller may include in the inventory.
 """
 type MissingLibraryOption {
@@ -28415,6 +28491,10 @@ type MissingLibraryTitle {
 	Gaps in this title that match the inventory filter.
 	"""
 	counts: MissingLibraryCounts!
+	"""
+	Best source of a missing movie. Null for series and when no usable source has it.
+	"""
+	offer: MissingLibraryOffer
 }
 
 """
@@ -28505,6 +28585,124 @@ enum MissingMovieFileReviewReason {
 	The copy is a cinema recording and does not count toward movie presence.
 	"""
 	CAM_REJECTED
+}
+
+"""
+Why an offer may not be the item it is listed for.
+"""
+enum MissingOfferDoubt {
+	"""
+	The source may number the episodes in another way.
+	"""
+	NUMBERING
+	"""
+	Only the name points to the title.
+	"""
+	IDENTITY
+	"""
+	The running time does not match.
+	"""
+	DURATION
+	"""
+	The program is not certain for another reason.
+	"""
+	OTHER
+}
+
+"""
+The last complete list of offers external programs sent.
+"""
+type MissingOfferIndex {
+	"""
+	When the program built the list.
+	"""
+	builtAt: DateTime!
+	"""
+	When the list was last received.
+	"""
+	receivedAt: DateTime!
+	"""
+	Offers listed for items of the catalog.
+	"""
+	offers: Int!
+	"""
+	Offers left out because their item is not in the catalog.
+	"""
+	unmatched: Int!
+}
+
+"""
+Language of an offer, relative to the operator's own.
+"""
+enum MissingOfferLanguage {
+	"""
+	Original and translated audio.
+	"""
+	DUAL
+	"""
+	Translated audio only.
+	"""
+	DUBBED
+	"""
+	Original audio with translated subtitles.
+	"""
+	SUBTITLED
+	"""
+	Neither translated audio nor translated subtitles.
+	"""
+	ORIGINAL
+}
+
+"""
+Kind of source an external program can fetch from.
+"""
+enum MissingOfferSourceKind {
+	"""
+	A shared drive.
+	"""
+	DRIVE
+	"""
+	A playlist account.
+	"""
+	PLAYLIST
+	"""
+	A private indexer, or one of unknown privacy.
+	"""
+	INDEXER
+	"""
+	Telegram channels and groups.
+	"""
+	TELEGRAM
+	"""
+	A download service.
+	"""
+	DOWNLOAD_SERVICE
+	"""
+	Anything else an external program fetches from.
+	"""
+	PROGRAM
+	"""
+	A public indexer.
+	"""
+	PUBLIC_INDEXER
+}
+
+"""
+What the external program is doing with an item.
+"""
+enum MissingOfferState {
+	"""
+	Nothing yet.
+	"""
+	NONE
+	"""
+	The item waits in the program's own queue.
+	"""
+	QUEUED
+	"""
+	The program sent the file, and the library has not read it yet.
+	"""
+	DELIVERED
 }
 
 """
@@ -33936,6 +34134,51 @@ type MutationRoot {
 	unlinkAcquisitionSource(
 		"""
 		ID of the source to unlink.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Give a source the place of another one on the unified list. Priorities set on the screens
+	of indexers and download clients stay as they are.
+	"""
+	moveUnifiedAcquisitionSource(
+		"""
+		ID of the source to move.
+		"""
+		id: ID!,
+		"""
+		ID of the source whose place it takes.
+		"""
+		targetId: ID!
+	): Boolean!
+	"""
+	Add an external program to the list of sources. Returns its ID on the list.
+	"""
+	createAcquisitionSourceProgram(
+		"""
+		Name and validity of the program.
+		"""
+		input: AcquisitionSourceProgramInput!
+	): ID!
+	"""
+	Replace the settings of an external program.
+	"""
+	updateAcquisitionSourceProgram(
+		"""
+		ID of the program on the list.
+		"""
+		id: ID!,
+		"""
+		Name and validity of the program.
+		"""
+		input: AcquisitionSourceProgramInput!
+	): Boolean!
+	"""
+	Take an external program off the list. Nothing it fetched is touched.
+	"""
+	deleteAcquisitionSourceProgram(
+		"""
+		ID of the program on the list.
 		"""
 		id: ID!
 	): Boolean!
@@ -41140,6 +41383,10 @@ type QueryRoot {
 		after: String
 	): MissingLibraryEpisodePage!
 	"""
+	Describe the last list of offers external programs sent. Null before the first one.
+	"""
+	missingOfferIndex: MissingOfferIndex
+	"""
 	List current copy decisions, including removed CAM copies while the movie is missing.
 	A confirmed cut is listed only while the copy is live in the catalog.
 	"""
@@ -41246,6 +41493,11 @@ type QueryRoot {
 		"""
 		offset: Int! = 0
 	): AcquisitionSourcePagePayload!
+	"""
+	List every source of content in the operator's order. The order is informational: no
+	search or download uses it.
+	"""
+	unifiedAcquisitionSources: UnifiedAcquisitionSourceListPayload!
 	"""
 	Library rules in effect for the instance, a facet or a library. Requires MANAGE_CATALOG_SETTINGS.
 	"""
@@ -55016,6 +55268,122 @@ type UndoEpisodeMergePayload {
 	Number of pairs restored in one transaction.
 	"""
 	pairsUndone: Int!
+}
+
+"""
+Where a source is registered.
+"""
+enum UnifiedAcquisitionSourceKind {
+	"""
+	Shared drive with a chosen folder.
+	"""
+	DRIVE
+	"""
+	Download service.
+	"""
+	DOWNLOAD_SERVICE
+	"""
+	Account of a playlist, or a playlist without accounts.
+	"""
+	PLAYLIST
+	"""
+	Telegram account of this instance.
+	"""
+	TELEGRAM
+	"""
+	Program that runs outside this instance.
+	"""
+	PROGRAM
+	"""
+	Indexer.
+	"""
+	INDEXER
+	"""
+	Download client.
+	"""
+	DOWNLOAD_CLIENT
+}
+
+"""
+Every source of content in the operator's order.
+"""
+type UnifiedAcquisitionSourceListPayload {
+	"""
+	Sources in order. Kinds the caller may not manage are left out.
+	"""
+	nodes: [UnifiedAcquisitionSourcePayload!]!
+	"""
+	Whether a kind has more sources than the 200 listed.
+	"""
+	truncated: Boolean!
+}
+
+"""
+One source of content, whatever its kind. Holds no address, login or key.
+"""
+type UnifiedAcquisitionSourcePayload {
+	"""
+	Opaque ID on this list.
+	"""
+	id: ID!
+	"""
+	Where the source is registered.
+	"""
+	kind: UnifiedAcquisitionSourceKind!
+	"""
+	Name the operator gave it. Null for a kind without a name of its own.
+	"""
+	name: String
+	"""
+	Account label, when the name alone does not tell the source apart.
+	"""
+	account: String
+	"""
+	Whether the source is switched on where it is registered.
+	"""
+	enabled: Boolean!
+	"""
+	Current situation.
+	"""
+	state: UnifiedAcquisitionSourceState!
+	"""
+	End of the validity, if one is on record.
+	"""
+	validUntil: DateTime
+	"""
+	Days until the validity ends, rounded up. Zero once it ended.
+	"""
+	daysLeft: Int
+	"""
+	Server an external program runs on, as it reports to Operations.
+	"""
+	serverId: ID
+}
+
+"""
+Situation of a source, derived from what its own screen has on record.
+"""
+enum UnifiedAcquisitionSourceState {
+	"""
+	Nothing on record stops it.
+	"""
+	READY
+	"""
+	Its validity ends within three days.
+	"""
+	EXPIRING
+	"""
+	Its validity ended.
+	"""
+	EXPIRED
+	"""
+	It is registered, but nothing fetches from it.
+	"""
+	NO_PROGRAM
+	"""
+	Its last attempt failed or its settings are incomplete.
+	"""
+	ERROR
 }
 
 """

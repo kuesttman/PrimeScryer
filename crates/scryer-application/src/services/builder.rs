@@ -832,6 +832,23 @@ impl AppServicesBuilder {
         self
     }
 
+    pub fn with_source_list(
+        mut self,
+        store: Arc<dyn crate::source_list::SourceListRepository>,
+    ) -> Self {
+        self.services.source_list = Some(store);
+        self
+    }
+
+    pub fn with_missing_offers(
+        mut self,
+        store: Arc<dyn crate::missing_offers::MissingOfferRepository>,
+    ) -> Self {
+        self.services.missing_offers =
+            Some(Arc::new(crate::missing_offers::MissingOffers::new(store)));
+        self
+    }
+
     /// Not a required service: an assembly without it has no Drive screen.
     pub fn with_drive_connections(
         mut self,

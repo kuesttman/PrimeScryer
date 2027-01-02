@@ -96,6 +96,45 @@ const el: LocaleDictionary = {
     "Το ευρετήριο θα παραμείνει καταχωρισμένο.",
   "acquisitionSources.moved":
     "Το στοιχείο {{name}} μετακινήθηκε στη θέση {{position}}.",
+  "sourceList.all": "Όλες οι πηγές",
+  "sourceList.linked": "Όρια και δοκιμές ευρετηρίων",
+  "sourceList.linkedNote":
+    "Εδώ εμφανίζονται μόνο τα συνδεδεμένα ευρετήρια. Η σειρά τους είναι ανεξάρτητη από τη λίστα με όλες τις πηγές.",
+  "sourceList.orderNote":
+    "Προς το παρόν, αυτή η σειρά είναι μόνο ενημερωτική: οι αναζητήσεις και οι λήψεις δεν την ακολουθούν ακόμη. Τα ευρετήρια και τα προγράμματα λήψης διατηρούν την προτεραιότητα που ορίζεται στις σελίδες τους.",
+  "sourceList.hiddenKinds":
+    "Οι λίστες αναπαραγωγής, το Telegram και η υπηρεσία λήψης δεν εμφανίζονται, επειδή ο λογαριασμός σας δεν μπορεί να διαχειριστεί τις ρυθμίσεις καταλόγου.",
+  "sourceList.truncated":
+    "Εμφανίζονται μόνο οι πρώτες {{limit}} πηγές κάθε τύπου.",
+  "sourceList.empty": "Δεν έχουν καταχωριστεί ακόμη πηγές.",
+  "sourceList.playlist": "Λίστα αναπαραγωγής M3U",
+  "sourceList.program": "Εξωτερικό πρόγραμμα",
+  "sourceList.noProgram": "Χωρίς πρόγραμμα",
+  "sourceList.error": "Με σφάλμα",
+  "sourceList.open": "Άνοιγμα καταχώρισης",
+  "sourceList.addProgram": "Προσθήκη εξωτερικού προγράμματος",
+  "sourceList.editProgram": "Επεξεργασία εξωτερικού προγράμματος",
+  "sourceList.removeProgram": "Αφαίρεση εξωτερικού προγράμματος",
+  "sourceList.removeProgramConfirm":
+    "Το «{{name}}» φεύγει από αυτή τη λίστα. Ό,τι έχει κατεβάσει δεν αλλάζει.",
+  "sourceList.programRemoved":
+    "Το εξωτερικό πρόγραμμα αφαιρέθηκε από τη λίστα.",
+  "sourceList.programNote":
+    "Εδώ αποθηκεύονται μόνο το όνομα, η λήξη και ο διακομιστής. Οι κωδικοί και τα κλειδιά μένουν στο πρόγραμμα.",
+  "sourceList.server": "Διακομιστής στις Εργασίες (προαιρετικός)",
+  "sourceList.hint.unused":
+    "Έχει καταχωριστεί, αλλά δεν γίνεται ακόμη λήψη από αυτήν.",
+  "sourceList.hint.silent":
+    "Ο διακομιστής του δεν έχει στείλει σήμα στις Εργασίες τα τελευταία 5 λεπτά.",
+  "sourceList.hint.noServer":
+    "Επιλέξτε τον διακομιστή του για να δείτε αν λειτουργεί.",
+  "sourceList.ready": "Έτοιμη",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Αυτή η πηγή δεν είναι πλέον καταχωρισμένη.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Πληκτρολογήστε όνομα έως 120 χαρακτήρες, χωρίς διεύθυνση.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Η λίστα έχει ήδη το μέγιστο πλήθος των 50 εξωτερικών προγραμμάτων.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Η πηγή απόκτησης δεν βρέθηκε.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Ο συνδεδεμένος ευρετηριαστής δεν είναι διαθέσιμος.",
@@ -10909,6 +10948,26 @@ const el: LocaleDictionary = {
   "wanted.decSize": "Μέγεθος",
   "wanted.decDate": "Ημερομηνία",
   "wanted.scoreBreakdown": "Ανάλυση βαθμολογίας",
+  "missingOffer.index":
+    "Λίστα πηγών της {{date}} · Αρχεία στη λίστα: {{count}}",
+  "missingOffer.unmatched": "Δεν υπάρχουν στη βιβλιοθήκη: {{count}}",
+  "missingOffer.stale":
+    "Αυτή η λίστα είναι παλαιότερη από 48 ώρες. Οι πηγές μπορεί να έχουν αλλάξει.",
+  "missingOffer.never":
+    "Δεν έχει ληφθεί ακόμη λίστα πηγών. Τη στέλνει ένα εξωτερικό πρόγραμμα μέσω του API.",
+  "missingOffer.certain": "Βέβαιο",
+  "missingOffer.check": "Έλεγχος",
+  "missingOffer.queued": "Σε ουρά",
+  "missingOffer.delivered": "Παραδόθηκε",
+  "missingOffer.noSource": "Χωρίς πηγή",
+  "missingOffer.numbering": "Η πηγή μπορεί να αριθμεί διαφορετικά τα επεισόδια",
+  "missingOffer.identity": "Μόνο το όνομα παραπέμπει σε αυτόν τον τίτλο",
+  "missingOffer.duration": "Η διάρκεια δεν ταιριάζει",
+  "missingOffer.other": "Το πρόγραμμα δεν είναι βέβαιο",
+  "missingOffer.dual": "Διπλός ήχος",
+  "missingOffer.dubbed": "Μεταγλωττισμένο",
+  "missingOffer.subtitled": "Με υπότιτλους",
+  "missingOffer.original": "Αρχική γλώσσα",
   "missingInventory.title": "Περιεχόμενο που λείπει",
   "missingInventory.anyGap": "Οποιαδήποτε έλλειψη",
   "missingInventory.wholeSeasons": "Λείπουν ολόκληρες σεζόν",
@@ -15850,7 +15909,7 @@ const el: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Αναφορά εξωτερικών εργασιών (για προγράμματα)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Για λογαριασμό που χρησιμοποιούν εξωτερικά προγράμματα. Ξεκινά, ενημερώνει και ολοκληρώνει τις δικές του εργασίες στη σελίδα «{{operations}}», αναφέρει τον διακομιστή του και διαβάζει τους κανόνες των βιβλιοθηκών. Δεν βλέπει τίτλους, δεν αλλάζει ρυθμίσεις και δεν επεμβαίνει σε εργασίες άλλου λογαριασμού. Η άδεια «{{settings}}» την περιλαμβάνει ήδη.",
+    "Για λογαριασμό που χρησιμοποιούν εξωτερικά προγράμματα. Ξεκινά, ενημερώνει και ολοκληρώνει τις δικές του εργασίες στη σελίδα «{{operations}}», αναφέρει τον διακομιστή του και διαβάζει τους κανόνες των βιβλιοθηκών. Δεν βλέπει τίτλους, δεν αλλάζει ρυθμίσεις και δεν επεμβαίνει σε εργασίες άλλου λογαριασμού. Η άδεια «{{settings}}» την περιλαμβάνει ήδη. Στέλνει επίσης τη λίστα με τις πηγές για το περιεχόμενο που λείπει.",
   "permissions.VIEW": "Προβολή",
   "permissions.MANAGE_TITLES": "Διαχείριση τίτλων",
   "permissions.RESOLVE_IMPORTS": "Επίλυση εισαγωγών",

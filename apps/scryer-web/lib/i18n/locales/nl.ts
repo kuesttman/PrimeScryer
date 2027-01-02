@@ -97,6 +97,43 @@ const nl: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "De indexer blijft ingesteld.",
   "acquisitionSources.moved":
     "{{name}} is verplaatst naar positie {{position}}.",
+  "sourceList.all": "Alle bronnen",
+  "sourceList.linked": "Limieten en tests van indexers",
+  "sourceList.linkedNote":
+    "Hier staan alleen gekoppelde indexers. Hun volgorde staat los van de lijst met alle bronnen.",
+  "sourceList.orderNote":
+    "Deze volgorde is voorlopig alleen ter informatie: zoekopdrachten en downloads volgen haar nog niet. Indexers en downloadclients houden de prioriteit van hun eigen pagina.",
+  "sourceList.hiddenKinds":
+    "Playlists, Telegram en de downloadservice worden niet getoond omdat je account de catalogusinstellingen niet mag beheren.",
+  "sourceList.truncated":
+    "Alleen de eerste {{limit}} bronnen van elk type worden getoond.",
+  "sourceList.empty": "Nog geen bronnen geregistreerd.",
+  "sourceList.playlist": "M3U-playlist",
+  "sourceList.program": "Extern programma",
+  "sourceList.noProgram": "Geen programma",
+  "sourceList.error": "Met fout",
+  "sourceList.open": "Registratie openen",
+  "sourceList.addProgram": "Extern programma toevoegen",
+  "sourceList.editProgram": "Extern programma bewerken",
+  "sourceList.removeProgram": "Extern programma verwijderen",
+  "sourceList.removeProgramConfirm":
+    "{{name}} verdwijnt uit deze lijst. Wat het heeft gedownload blijft ongewijzigd.",
+  "sourceList.programRemoved": "Extern programma uit de lijst verwijderd.",
+  "sourceList.programNote":
+    "Hier worden alleen de naam, vervaldatum en server bewaard. Wachtwoorden en sleutels blijven bij het programma.",
+  "sourceList.server": "Server in Bewerkingen (optioneel)",
+  "sourceList.hint.unused":
+    "Geregistreerd, maar er wordt nog niets van gedownload.",
+  "sourceList.hint.silent":
+    "De server heeft de afgelopen 5 minuten geen signaal naar Bewerkingen gestuurd.",
+  "sourceList.hint.noServer":
+    "Kies de server om te zien of het programma werkt.",
+  "sourceList.ready": "Gereed",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Deze bron is niet meer geregistreerd.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Voer een naam van maximaal 120 tekens in, zonder adres.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "De lijst bevat al het maximum van 50 externe programma's.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "De verwervingsbron is niet gevonden.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10636,6 +10673,26 @@ const nl: LocaleDictionary = {
   "wanted.decSize": "Grootte",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Score-overzicht",
+  "missingOffer.index":
+    "Bronnenlijst van {{date}} · Vermelde bestanden: {{count}}",
+  "missingOffer.unmatched": "Niet in de bibliotheek: {{count}}",
+  "missingOffer.stale":
+    "Deze lijst is meer dan 48 uur oud. De bronnen kunnen veranderd zijn.",
+  "missingOffer.never":
+    "Er is nog geen bronnenlijst ontvangen. Een extern programma stuurt die via de API.",
+  "missingOffer.certain": "Zeker",
+  "missingOffer.check": "Controleren",
+  "missingOffer.queued": "In de wachtrij",
+  "missingOffer.delivered": "Geleverd",
+  "missingOffer.noSource": "Geen bron",
+  "missingOffer.numbering": "De bron nummert de afleveringen mogelijk anders",
+  "missingOffer.identity": "Alleen de naam verwijst naar deze titel",
+  "missingOffer.duration": "De speelduur komt niet overeen",
+  "missingOffer.other": "Het programma is niet zeker",
+  "missingOffer.dual": "Dubbele audio",
+  "missingOffer.dubbed": "Nagesynchroniseerd",
+  "missingOffer.subtitled": "Ondertiteld",
+  "missingOffer.original": "Oorspronkelijke taal",
   "missingInventory.title": "Ontbrekende inhoud",
   "missingInventory.anyGap": "Alle ontbrekende inhoud",
   "missingInventory.wholeSeasons": "Volledige seizoenen ontbreken",
@@ -15178,7 +15235,7 @@ const nl: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Lijsten beheren",
   "permissions.RUN_EXTERNAL_WORK": "Externe taken melden (voor programma's)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Voor een account dat externe programma's gebruiken. Het start, actualiseert en voltooit zijn eigen taken in ‘{{operations}}’, meldt de status van zijn server en leest de bibliotheekregels. Het ziet geen titels, wijzigt geen instellingen en raakt taken van een ander account niet aan. ‘{{settings}}’ omvat dit al.",
+    "Voor een account dat externe programma's gebruiken. Het start, actualiseert en voltooit zijn eigen taken in ‘{{operations}}’, meldt de status van zijn server en leest de bibliotheekregels. Het ziet geen titels, wijzigt geen instellingen en raakt taken van een ander account niet aan. ‘{{settings}}’ omvat dit al. Het stuurt ook de lijst met bronnen voor ontbrekende inhoud.",
   "permissions.VIEW": "Bekijken",
   "permissions.MANAGE_TITLES": "Titels beheren",
   "permissions.RESOLVE_IMPORTS": "Imports afhandelen",

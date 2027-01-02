@@ -91,6 +91,43 @@ const tr: LocaleDictionary = {
   "acquisitionSources.unlink": "Bağlantıyı kaldır",
   "acquisitionSources.unlinkConfirm": "İndeksleyici kayıtlı kalır.",
   "acquisitionSources.moved": "{{name}}, {{position}}. sıraya taşındı.",
+  "sourceList.all": "Tüm kaynaklar",
+  "sourceList.linked": "İndeksleyici sınırları ve testleri",
+  "sourceList.linkedNote":
+    "Burada yalnızca bağlı indeksleyiciler görünür. Sıraları, tüm kaynaklar listesinden bağımsızdır.",
+  "sourceList.orderNote":
+    "Bu sıra şimdilik yalnızca bilgi amaçlıdır: aramalar ve indirmeler henüz bu sırayı izlemez. İndeksleyiciler ve indirme istemcileri kendi sayfalarındaki önceliği korur.",
+  "sourceList.hiddenKinds":
+    "Hesabınız katalog ayarlarını yönetemediği için oynatma listeleri, Telegram ve indirme hizmeti gösterilmiyor.",
+  "sourceList.truncated":
+    "Her türden yalnızca ilk {{limit}} kaynak listelenir.",
+  "sourceList.empty": "Henüz kayıtlı kaynak yok.",
+  "sourceList.playlist": "M3U oynatma listesi",
+  "sourceList.program": "Harici program",
+  "sourceList.noProgram": "Program yok",
+  "sourceList.error": "Hatalı",
+  "sourceList.open": "Kaydı aç",
+  "sourceList.addProgram": "Harici program ekle",
+  "sourceList.editProgram": "Harici programı düzenle",
+  "sourceList.removeProgram": "Harici programı kaldır",
+  "sourceList.removeProgramConfirm":
+    "{{name}} bu listeden çıkar. İndirdiği hiçbir şey değiştirilmez.",
+  "sourceList.programRemoved": "Harici program listeden kaldırıldı.",
+  "sourceList.programNote":
+    "Burada yalnızca ad, bitiş zamanı ve sunucu saklanır. Parolalar ve anahtarlar programda kalır.",
+  "sourceList.server": "İşlemler’deki sunucu (isteğe bağlı)",
+  "sourceList.hint.unused":
+    "Kayıtlı, ancak henüz buradan bir şey indirilmiyor.",
+  "sourceList.hint.silent":
+    "Sunucusu son 5 dakikada İşlemler’e sinyal göndermedi.",
+  "sourceList.hint.noServer":
+    "Çalışıp çalışmadığını görmek için sunucusunu seçin.",
+  "sourceList.ready": "Hazır",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Bu kaynak artık kayıtlı değil.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Adres içermeyen, en fazla 120 karakterlik bir ad girin.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Listede zaten en fazla sayıda, 50 harici program var.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Edinme kaynağı bulunamadı.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Bağlı dizin oluşturucu kullanılamıyor.",
@@ -10498,6 +10535,27 @@ const tr: LocaleDictionary = {
   "wanted.decSize": "Boyut",
   "wanted.decDate": "Tarih",
   "wanted.scoreBreakdown": "Puanlama dökümü",
+  "missingOffer.index":
+    "{{date}} tarihli kaynak listesi · Listedeki dosyalar: {{count}}",
+  "missingOffer.unmatched": "Kitaplıkta yok: {{count}}",
+  "missingOffer.stale":
+    "Bu liste 48 saatten eski. Kaynaklar değişmiş olabilir.",
+  "missingOffer.never":
+    "Henüz bir kaynak listesi alınmadı. Listeyi harici bir program API üzerinden gönderir.",
+  "missingOffer.certain": "Kesin",
+  "missingOffer.check": "Kontrol et",
+  "missingOffer.queued": "Sırada",
+  "missingOffer.delivered": "Teslim edildi",
+  "missingOffer.noSource": "Kaynak yok",
+  "missingOffer.numbering":
+    "Kaynak, bölümleri farklı numaralandırıyor olabilir",
+  "missingOffer.identity": "Bu başlığa yalnızca ad işaret ediyor",
+  "missingOffer.duration": "Süre uyuşmuyor",
+  "missingOffer.other": "Program emin değil",
+  "missingOffer.dual": "Çift ses",
+  "missingOffer.dubbed": "Dublajlı",
+  "missingOffer.subtitled": "Altyazılı",
+  "missingOffer.original": "Orijinal dil",
   "missingInventory.title": "Eksik içerikler",
   "missingInventory.anyGap": "Tüm eksikler",
   "missingInventory.wholeSeasons": "Sezonun tamamı eksik",
@@ -15249,7 +15307,7 @@ const tr: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Listeleri yönet",
   "permissions.RUN_EXTERNAL_WORK": "Harici görevleri bildir (programlar için)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Harici programların kullandığı bir hesap içindir. “{{operations}}” sayfasında kendi görevlerini başlatır, günceller ve bitirir, sunucusunun durumunu bildirir ve kitaplık kurallarını okur. Başlıkları göremez, ayarları değiştiremez ve başka bir hesabın görevlerine dokunamaz. “{{settings}}” bunu zaten içerir.",
+    "Harici programların kullandığı bir hesap içindir. “{{operations}}” sayfasında kendi görevlerini başlatır, günceller ve bitirir, sunucusunun durumunu bildirir ve kitaplık kurallarını okur. Başlıkları göremez, ayarları değiştiremez ve başka bir hesabın görevlerine dokunamaz. “{{settings}}” bunu zaten içerir. Ayrıca eksik içeriklerin kaynak listesini gönderir.",
   "permissions.VIEW": "Görüntüle",
   "permissions.MANAGE_TITLES": "Yapımları yönet",
   "permissions.RESOLVE_IMPORTS": "İçe aktarmaları çöz",

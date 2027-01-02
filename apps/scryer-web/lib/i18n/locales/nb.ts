@@ -93,6 +93,42 @@ const nb: LocaleDictionary = {
   "acquisitionSources.unlink": "Koble fra",
   "acquisitionSources.unlinkConfirm": "Indekseren forblir konfigurert.",
   "acquisitionSources.moved": "{{name}} ble flyttet til plass {{position}}.",
+  "sourceList.all": "Alle kilder",
+  "sourceList.linked": "Grenser og tester for indeksere",
+  "sourceList.linkedNote":
+    "Her vises bare tilkoblede indeksere. Rekkefølgen deres er atskilt fra listen over alle kilder.",
+  "sourceList.orderNote":
+    "Rekkefølgen er foreløpig bare til informasjon: søk og nedlastinger følger den ikke ennå. Indeksere og nedlastingsklienter beholder prioriteten fra sine egne sider.",
+  "sourceList.hiddenKinds":
+    "Spillelister, Telegram og nedlastingstjenesten vises ikke fordi kontoen din ikke kan administrere kataloginnstillinger.",
+  "sourceList.truncated":
+    "Bare de første {{limit}} kildene av hver type vises.",
+  "sourceList.empty": "Ingen kilder er registrert ennå.",
+  "sourceList.playlist": "M3U-spilleliste",
+  "sourceList.program": "Eksternt program",
+  "sourceList.noProgram": "Uten program",
+  "sourceList.error": "Har feil",
+  "sourceList.open": "Åpne registreringen",
+  "sourceList.addProgram": "Legg til eksternt program",
+  "sourceList.editProgram": "Rediger eksternt program",
+  "sourceList.removeProgram": "Fjern eksternt program",
+  "sourceList.removeProgramConfirm":
+    "{{name}} fjernes fra listen. Det programmet har lastet ned, endres ikke.",
+  "sourceList.programRemoved": "Det eksterne programmet er fjernet fra listen.",
+  "sourceList.programNote":
+    "Bare navn, utløp og server lagres her. Passord og nøkler blir i programmet.",
+  "sourceList.server": "Server i Operasjoner (valgfritt)",
+  "sourceList.hint.unused": "Registrert, men ingenting lastes ned herfra ennå.",
+  "sourceList.hint.silent":
+    "Serveren har ikke sendt signal til Operasjoner de siste 5 minuttene.",
+  "sourceList.hint.noServer": "Velg serveren for å se om programmet kjører.",
+  "sourceList.ready": "Klar",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Denne kilden er ikke lenger registrert.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Skriv inn et navn på høyst 120 tegn, uten adresse.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Listen har allerede maksimalt antall på 50 eksterne programmer.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Innhentingskilden ble ikke funnet.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10699,6 +10735,25 @@ const nb: LocaleDictionary = {
   "wanted.decSize": "Størrelse",
   "wanted.decDate": "Dato",
   "wanted.scoreBreakdown": "Poengfordeling",
+  "missingOffer.index": "Kildeliste fra {{date}} · Filer på listen: {{count}}",
+  "missingOffer.unmatched": "Ikke i biblioteket: {{count}}",
+  "missingOffer.stale":
+    "Listen er mer enn 48 timer gammel. Kildene kan ha endret seg.",
+  "missingOffer.never":
+    "Ingen kildeliste er mottatt ennå. Et eksternt program sender den via API-et.",
+  "missingOffer.certain": "Sikker",
+  "missingOffer.check": "Sjekk",
+  "missingOffer.queued": "I kø",
+  "missingOffer.delivered": "Levert",
+  "missingOffer.noSource": "Ingen kilde",
+  "missingOffer.numbering": "Kilden kan nummerere episodene annerledes",
+  "missingOffer.identity": "Bare navnet peker på denne tittelen",
+  "missingOffer.duration": "Spilletiden stemmer ikke",
+  "missingOffer.other": "Programmet er ikke sikkert",
+  "missingOffer.dual": "To lydspor",
+  "missingOffer.dubbed": "Dubbet",
+  "missingOffer.subtitled": "Med undertekster",
+  "missingOffer.original": "Originalspråk",
   "missingInventory.title": "Manglende innhold",
   "missingInventory.anyGap": "Alle mangler",
   "missingInventory.wholeSeasons": "Hele sesonger mangler",
@@ -15533,7 +15588,7 @@ const nb: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Rapportere eksterne oppgaver (for programmer)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "For en konto som eksterne programmer bruker. Den starter, oppdaterer og avslutter sine egne oppgaver i «{{operations}}», rapporterer serveren sin og leser bibliotekreglene. Den kan ikke se titler, endre innstillinger eller røre oppgavene til en annen konto. «{{settings}}» omfatter den allerede.",
+    "For en konto som eksterne programmer bruker. Den starter, oppdaterer og avslutter sine egne oppgaver i «{{operations}}», rapporterer serveren sin og leser bibliotekreglene. Den kan ikke se titler, endre innstillinger eller røre oppgavene til en annen konto. «{{settings}}» omfatter den allerede. Den sender også listen over hvor manglende innhold kan hentes.",
   "permissions.VIEW": "Vis",
   "permissions.MANAGE_TITLES": "Administrer titler",
   "permissions.RESOLVE_IMPORTS": "Løs importer",

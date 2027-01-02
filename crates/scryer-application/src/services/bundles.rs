@@ -342,6 +342,8 @@ pub struct AppServices {
     pub(crate) telegram: Option<Arc<crate::telegram::TelegramService>>,
     pub(crate) download_service: Option<Arc<crate::download_service::Service>>,
     pub(crate) drive_connections: Option<Arc<crate::drive_connections::DriveConnections>>,
+    pub(crate) source_list: Option<Arc<dyn crate::source_list::SourceListRepository>>,
+    pub(crate) missing_offers: Option<Arc<crate::missing_offers::MissingOffers>>,
     pub(crate) poster_overlays: Option<crate::overlays::AppPosterOverlayServices>,
 }
 
@@ -588,6 +590,8 @@ impl AppServices {
             telegram: None,
             download_service: None,
             drive_connections: None,
+            source_list: None,
+            missing_offers: None,
             poster_overlays: None,
         }
     }

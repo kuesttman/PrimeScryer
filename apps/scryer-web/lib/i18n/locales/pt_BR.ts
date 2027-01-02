@@ -93,6 +93,42 @@ const pt_BR: LocaleDictionary = {
   "acquisitionSources.unlink": "Desvincular",
   "acquisitionSources.unlinkConfirm": "O indexador continua cadastrado.",
   "acquisitionSources.moved": "{{name}} foi para a posição {{position}}.",
+  "sourceList.all": "Todas as fontes",
+  "sourceList.linked": "Limites e testes dos indexadores",
+  "sourceList.linkedNote":
+    "Aqui aparecem só os indexadores vinculados. A ordem deles é separada da lista de todas as fontes.",
+  "sourceList.orderNote":
+    "Por enquanto, esta ordem é só informativa: buscas e downloads ainda não a seguem. Indexadores e clientes de download mantêm a prioridade definida nas telas deles.",
+  "sourceList.hiddenKinds":
+    "Playlists, Telegram e o serviço de download não aparecem porque sua conta não pode gerenciar as configurações do catálogo.",
+  "sourceList.truncated":
+    "Aparecem só as primeiras {{limit}} fontes de cada tipo.",
+  "sourceList.empty": "Nenhuma fonte cadastrada ainda.",
+  "sourceList.playlist": "Playlist M3U",
+  "sourceList.program": "Programa externo",
+  "sourceList.noProgram": "Sem programa",
+  "sourceList.error": "Com erro",
+  "sourceList.open": "Abrir cadastro",
+  "sourceList.addProgram": "Adicionar programa externo",
+  "sourceList.editProgram": "Editar programa externo",
+  "sourceList.removeProgram": "Remover programa externo",
+  "sourceList.removeProgramConfirm":
+    "{{name}} sai desta lista. Nada do que ele baixou é alterado.",
+  "sourceList.programRemoved": "Programa externo removido da lista.",
+  "sourceList.programNote":
+    "Aqui ficam só o nome, a validade e o servidor. Senhas e chaves continuam com o programa.",
+  "sourceList.server": "Servidor em Operações (opcional)",
+  "sourceList.hint.unused": "Cadastrada, mas nada baixa dela ainda.",
+  "sourceList.hint.silent":
+    "O servidor dele não enviou sinal a Operações nos últimos 5 minutos.",
+  "sourceList.hint.noServer":
+    "Escolha o servidor dele para saber se está funcionando.",
+  "sourceList.ready": "Pronta",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Esta fonte não está mais cadastrada.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Informe um nome de até 120 caracteres, sem endereço.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "A lista já tem o máximo de 50 programas externos.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "A fonte de aquisição não foi encontrada.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10654,6 +10690,26 @@ const pt_BR: LocaleDictionary = {
   "wanted.decSize": "Tamanho",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Detalhamento da pontuação",
+  "missingOffer.index":
+    "Lista de fontes de {{date}} · Arquivos na lista: {{count}}",
+  "missingOffer.unmatched": "Fora da biblioteca: {{count}}",
+  "missingOffer.stale":
+    "Esta lista tem mais de 48 horas. As fontes podem ter mudado.",
+  "missingOffer.never":
+    "Nenhuma lista de fontes recebida ainda. Um programa externo a envia pela API.",
+  "missingOffer.certain": "Certo",
+  "missingOffer.check": "Conferir",
+  "missingOffer.queued": "Na fila",
+  "missingOffer.delivered": "Entregue",
+  "missingOffer.noSource": "Sem fonte",
+  "missingOffer.numbering": "A fonte pode numerar os episódios de outra forma",
+  "missingOffer.identity": "Só o nome aponta para este título",
+  "missingOffer.duration": "A duração não bate",
+  "missingOffer.other": "O programa não tem certeza",
+  "missingOffer.dual": "DUAL",
+  "missingOffer.dubbed": "Dublado",
+  "missingOffer.subtitled": "Legendado",
+  "missingOffer.original": "Idioma original",
   "missingInventory.title": "Faltantes",
   "missingInventory.anyGap": "Qualquer falta",
   "missingInventory.wholeSeasons": "Temporadas inteiras faltantes",
@@ -15296,7 +15352,7 @@ const pt_BR: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Gerenciar listas",
   "permissions.RUN_EXTERNAL_WORK": "Relatar tarefas externas (para programas)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Para uma conta usada por programas externos. Ela inicia, atualiza e encerra as próprias tarefas em “{{operations}}”, informa o estado do servidor e lê as regras das bibliotecas. Não vê títulos, não muda configurações e não mexe em tarefas de outra conta. “{{settings}}” já inclui esta permissão.",
+    "Para uma conta usada por programas externos. Ela inicia, atualiza e encerra as próprias tarefas em “{{operations}}”, informa o estado do servidor e lê as regras das bibliotecas. Não vê títulos, não muda configurações e não mexe em tarefas de outra conta. “{{settings}}” já inclui esta permissão. Ela também envia a lista de fontes dos itens faltantes.",
   "permissions.VIEW": "Visualizar",
   "permissions.MANAGE_TITLES": "Gerenciar títulos",
   "permissions.RESOLVE_IMPORTS": "Resolver importações",

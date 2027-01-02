@@ -92,6 +92,42 @@ const sv: LocaleDictionary = {
   "acquisitionSources.unlink": "Koppla bort",
   "acquisitionSources.unlinkConfirm": "Indexeraren förblir konfigurerad.",
   "acquisitionSources.moved": "{{name}} flyttades till plats {{position}}.",
+  "sourceList.all": "Alla källor",
+  "sourceList.linked": "Gränser och tester för indexerare",
+  "sourceList.linkedNote":
+    "Här visas bara kopplade indexerare. Deras ordning är skild från listan över alla källor.",
+  "sourceList.orderNote":
+    "Ordningen är än så länge bara till för information: sökningar och nedladdningar följer den inte ännu. Indexerare och nedladdningsklienter behåller prioriteten från sina egna sidor.",
+  "sourceList.hiddenKinds":
+    "Spellistor, Telegram och nedladdningstjänsten visas inte eftersom ditt konto inte får hantera kataloginställningar.",
+  "sourceList.truncated":
+    "Endast de första {{limit}} källorna av varje typ visas.",
+  "sourceList.empty": "Inga källor har registrerats ännu.",
+  "sourceList.playlist": "M3U-spellista",
+  "sourceList.program": "Externt program",
+  "sourceList.noProgram": "Inget program",
+  "sourceList.error": "Har fel",
+  "sourceList.open": "Öppna registreringen",
+  "sourceList.addProgram": "Lägg till externt program",
+  "sourceList.editProgram": "Redigera externt program",
+  "sourceList.removeProgram": "Ta bort externt program",
+  "sourceList.removeProgramConfirm":
+    "{{name}} tas bort från listan. Det som programmet har laddat ned ändras inte.",
+  "sourceList.programRemoved":
+    "Det externa programmet har tagits bort från listan.",
+  "sourceList.programNote":
+    "Här sparas bara namn, förfallotid och server. Lösenord och nycklar stannar i programmet.",
+  "sourceList.server": "Server i Åtgärder (valfritt)",
+  "sourceList.hint.unused": "Registrerad, men inget laddas ned härifrån ännu.",
+  "sourceList.hint.silent":
+    "Servern har inte skickat någon signal till Åtgärder de senaste 5 minuterna.",
+  "sourceList.hint.noServer": "Välj programmets server för att se om det körs.",
+  "sourceList.ready": "Klar",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Källan är inte längre registrerad.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Ange ett namn på högst 120 tecken, utan adress.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Listan har redan det högsta antalet på 50 externa program.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Anskaffningskällan hittades inte.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10710,6 +10746,25 @@ const sv: LocaleDictionary = {
   "wanted.decSize": "Storlek",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Poängfördelning",
+  "missingOffer.index": "Källista från {{date}} · Filer i listan: {{count}}",
+  "missingOffer.unmatched": "Finns inte i biblioteket: {{count}}",
+  "missingOffer.stale":
+    "Listan är mer än 48 timmar gammal. Källorna kan ha ändrats.",
+  "missingOffer.never":
+    "Ingen källista har tagits emot ännu. Ett externt program skickar den via API:et.",
+  "missingOffer.certain": "Säker",
+  "missingOffer.check": "Kontrollera",
+  "missingOffer.queued": "I kö",
+  "missingOffer.delivered": "Levererad",
+  "missingOffer.noSource": "Ingen källa",
+  "missingOffer.numbering": "Källan kan numrera avsnitten på ett annat sätt",
+  "missingOffer.identity": "Bara namnet pekar på den här titeln",
+  "missingOffer.duration": "Speltiden stämmer inte",
+  "missingOffer.other": "Programmet är inte säkert",
+  "missingOffer.dual": "Dubbla ljudspår",
+  "missingOffer.dubbed": "Dubbad",
+  "missingOffer.subtitled": "Textad",
+  "missingOffer.original": "Originalspråk",
   "missingInventory.title": "Saknat innehåll",
   "missingInventory.anyGap": "Alla luckor",
   "missingInventory.wholeSeasons": "Hela säsonger saknas",
@@ -15556,7 +15611,7 @@ const sv: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Hantera listor",
   "permissions.RUN_EXTERNAL_WORK": "Rapportera externa uppgifter (för program)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "För ett konto som externa program använder. Det startar, uppdaterar och avslutar sina egna uppgifter i ”{{operations}}”, rapporterar sin server och läser biblioteksreglerna. Det kan inte se titlar, ändra inställningar eller röra ett annat kontos uppgifter. ”{{settings}}” omfattar det redan.",
+    "För ett konto som externa program använder. Det startar, uppdaterar och avslutar sina egna uppgifter i ”{{operations}}”, rapporterar sin server och läser biblioteksreglerna. Det kan inte se titlar, ändra inställningar eller röra ett annat kontos uppgifter. ”{{settings}}” omfattar det redan. Det skickar också listan över källor för saknat innehåll.",
   "permissions.VIEW": "Visa",
   "permissions.MANAGE_TITLES": "Hantera titlar",
   "permissions.RESOLVE_IMPORTS": "Lösa importer",

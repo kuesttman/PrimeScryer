@@ -95,6 +95,43 @@ const it: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "L’indicizzatore resterà configurato.",
   "acquisitionSources.moved":
     "{{name}} è stato spostato alla posizione {{position}}.",
+  "sourceList.all": "Tutte le fonti",
+  "sourceList.linked": "Limiti e test degli indexer",
+  "sourceList.linkedNote":
+    "Qui compaiono solo gli indexer collegati. Il loro ordine è separato dall’elenco di tutte le fonti.",
+  "sourceList.orderNote":
+    "Per ora questo ordine è solo indicativo: ricerche e download non lo seguono ancora. Gli indexer e i client di download mantengono la priorità impostata nelle loro pagine.",
+  "sourceList.hiddenKinds":
+    "Le playlist, Telegram e il servizio di download non sono mostrati perché il tuo account non può gestire le impostazioni del catalogo.",
+  "sourceList.truncated":
+    "Sono elencate solo le prime {{limit}} fonti di ogni tipo.",
+  "sourceList.empty": "Nessuna fonte registrata.",
+  "sourceList.playlist": "Playlist M3U",
+  "sourceList.program": "Programma esterno",
+  "sourceList.noProgram": "Senza programma",
+  "sourceList.error": "Con errore",
+  "sourceList.open": "Apri la scheda",
+  "sourceList.addProgram": "Aggiungi programma esterno",
+  "sourceList.editProgram": "Modifica programma esterno",
+  "sourceList.removeProgram": "Rimuovi programma esterno",
+  "sourceList.removeProgramConfirm":
+    "{{name}} esce da questo elenco. Nulla di ciò che ha scaricato viene modificato.",
+  "sourceList.programRemoved": "Programma esterno rimosso dall’elenco.",
+  "sourceList.programNote":
+    "Qui si salvano solo il nome, la scadenza e il server. Password e chiavi restano nel programma.",
+  "sourceList.server": "Server in Operazioni (facoltativo)",
+  "sourceList.hint.unused":
+    "Registrata, ma per ora nulla viene scaricato da questa fonte.",
+  "sourceList.hint.silent":
+    "Il suo server non ha inviato segnali a Operazioni negli ultimi 5 minuti.",
+  "sourceList.hint.noServer":
+    "Scegli il suo server per sapere se è in funzione.",
+  "sourceList.ready": "Pronta",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Questa fonte non è più registrata.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Inserisci un nome di massimo 120 caratteri, senza indirizzi.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "L’elenco contiene già il massimo di 50 programmi esterni.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Fonte di acquisizione non trovata.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
@@ -10687,6 +10724,26 @@ const it: LocaleDictionary = {
   "wanted.decSize": "Dimensione",
   "wanted.decDate": "Data",
   "wanted.scoreBreakdown": "Dettaglio del punteggio",
+  "missingOffer.index":
+    "Elenco delle fonti del {{date}} · File elencati: {{count}}",
+  "missingOffer.unmatched": "Non presenti nella libreria: {{count}}",
+  "missingOffer.stale":
+    "Questo elenco ha più di 48 ore. Le fonti potrebbero essere cambiate.",
+  "missingOffer.never":
+    "Non è ancora stato ricevuto alcun elenco di fonti. Lo invia un programma esterno tramite l’API.",
+  "missingOffer.certain": "Certo",
+  "missingOffer.check": "Da verificare",
+  "missingOffer.queued": "In coda",
+  "missingOffer.delivered": "Consegnato",
+  "missingOffer.noSource": "Nessuna fonte",
+  "missingOffer.numbering": "La fonte può numerare gli episodi in modo diverso",
+  "missingOffer.identity": "Solo il nome rimanda a questo titolo",
+  "missingOffer.duration": "La durata non corrisponde",
+  "missingOffer.other": "Il programma non è certo",
+  "missingOffer.dual": "Audio doppio",
+  "missingOffer.dubbed": "Doppiato",
+  "missingOffer.subtitled": "Sottotitolato",
+  "missingOffer.original": "Lingua originale",
   "missingInventory.title": "Contenuti mancanti",
   "missingInventory.anyGap": "Qualsiasi assenza",
   "missingInventory.wholeSeasons": "Intere stagioni mancanti",
@@ -15345,7 +15402,7 @@ const it: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Segnalare attività esterne (per i programmi)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Per un account usato da programmi esterni. Avvia, aggiorna e conclude le proprie attività in «{{operations}}», comunica lo stato del proprio server e legge le regole delle librerie. Non vede i titoli, non modifica le impostazioni e non tocca le attività di un altro account. «{{settings}}» lo include già.",
+    "Per un account usato da programmi esterni. Avvia, aggiorna e conclude le proprie attività in «{{operations}}», comunica lo stato del proprio server e legge le regole delle librerie. Non vede i titoli, non modifica le impostazioni e non tocca le attività di un altro account. «{{settings}}» lo include già. Invia anche l’elenco delle fonti dei contenuti mancanti.",
   "permissions.VIEW": "Visualizzare",
   "permissions.MANAGE_TITLES": "Gestire i titoli",
   "permissions.RESOLVE_IMPORTS": "Risolvere le importazioni",

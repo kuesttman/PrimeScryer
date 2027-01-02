@@ -91,6 +91,43 @@ const fi: LocaleDictionary = {
   "acquisitionSources.unlink": "Poista liitos",
   "acquisitionSources.unlinkConfirm": "Indeksoijan asetukset säilyvät.",
   "acquisitionSources.moved": "{{name}} siirrettiin sijalle {{position}}.",
+  "sourceList.all": "Kaikki lähteet",
+  "sourceList.linked": "Hakupalvelujen rajat ja testit",
+  "sourceList.linkedNote":
+    "Tässä näkyvät vain liitetyt hakupalvelut. Niiden järjestys on erillinen kaikkien lähteiden luettelosta.",
+  "sourceList.orderNote":
+    "Järjestys on toistaiseksi vain tiedoksi: haut ja lataukset eivät vielä noudata sitä. Hakupalvelut ja latauspalvelut säilyttävät omilla sivuillaan asetetun tärkeysjärjestyksen.",
+  "sourceList.hiddenKinds":
+    "Soittolistoja, Telegramia ja latauspalvelua ei näytetä, koska tililläsi ei ole oikeutta hallita luettelon asetuksia.",
+  "sourceList.truncated":
+    "Kustakin tyypistä näytetään vain ensimmäiset {{limit}} lähdettä.",
+  "sourceList.empty": "Lähteitä ei ole vielä rekisteröity.",
+  "sourceList.playlist": "M3U-soittolista",
+  "sourceList.program": "Ulkoinen ohjelma",
+  "sourceList.noProgram": "Ei ohjelmaa",
+  "sourceList.error": "Virhetilassa",
+  "sourceList.open": "Avaa tiedot",
+  "sourceList.addProgram": "Lisää ulkoinen ohjelma",
+  "sourceList.editProgram": "Muokkaa ulkoista ohjelmaa",
+  "sourceList.removeProgram": "Poista ulkoinen ohjelma",
+  "sourceList.removeProgramConfirm":
+    "{{name}} poistuu tästä luettelosta. Sen lataamiin tiedostoihin ei kosketa.",
+  "sourceList.programRemoved": "Ulkoinen ohjelma poistettiin luettelosta.",
+  "sourceList.programNote":
+    "Tänne tallennetaan vain nimi, vanhenemisaika ja palvelin. Salasanat ja avaimet pysyvät ohjelmassa.",
+  "sourceList.server": "Palvelin Toiminnoissa (valinnainen)",
+  "sourceList.hint.unused": "Rekisteröity, mutta siitä ei vielä ladata mitään.",
+  "sourceList.hint.silent":
+    "Sen palvelin ei ole lähettänyt tietoja Toimintoihin viimeisten 5 minuutin aikana.",
+  "sourceList.hint.noServer":
+    "Valitse ohjelman palvelin, niin näet, onko se käynnissä.",
+  "sourceList.ready": "Käyttövalmis",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Tätä lähdettä ei ole enää rekisteröity.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Anna enintään 120 merkin nimi ilman osoitetta.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Luettelossa on jo enimmäismäärä eli 50 ulkoista ohjelmaa.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "Hankintalähdettä ei löytynyt.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
     "Linkitetty indeksoija ei ole käytettävissä.",
@@ -10642,6 +10679,26 @@ const fi: LocaleDictionary = {
   "wanted.decSize": "Koko",
   "wanted.decDate": "Päivämäärä",
   "wanted.scoreBreakdown": "Pisteiden erittely",
+  "missingOffer.index":
+    "Lähdeluettelo {{date}} · Luettelossa tiedostoja: {{count}}",
+  "missingOffer.unmatched": "Ei kirjastossa: {{count}}",
+  "missingOffer.stale":
+    "Luettelo on yli 48 tuntia vanha. Lähteet ovat voineet muuttua.",
+  "missingOffer.never":
+    "Lähdeluetteloa ei ole vielä vastaanotettu. Ulkoinen ohjelma lähettää sen API:n kautta.",
+  "missingOffer.certain": "Varma",
+  "missingOffer.check": "Tarkista",
+  "missingOffer.queued": "Jonossa",
+  "missingOffer.delivered": "Toimitettu",
+  "missingOffer.noSource": "Ei lähdettä",
+  "missingOffer.numbering": "Lähde voi numeroida jaksot eri tavalla",
+  "missingOffer.identity": "Vain nimi viittaa tähän nimikkeeseen",
+  "missingOffer.duration": "Kesto ei täsmää",
+  "missingOffer.other": "Ohjelma ei ole varma",
+  "missingOffer.dual": "Kaksi ääniraitaa",
+  "missingOffer.dubbed": "Jälkiäänitetty",
+  "missingOffer.subtitled": "Tekstitetty",
+  "missingOffer.original": "Alkuperäiskieli",
   "missingInventory.title": "Puuttuva sisältö",
   "missingInventory.anyGap": "Kaikki puutteet",
   "missingInventory.wholeSeasons": "Kokonaisia kausia puuttuu",
@@ -15449,7 +15506,7 @@ const fi: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Hallitse listoja",
   "permissions.RUN_EXTERNAL_WORK": "Raportoi ulkoisia tehtäviä (ohjelmille)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Tilille, jota ulkoiset ohjelmat käyttävät. Se käynnistää, päivittää ja päättää omat tehtävänsä sivulla ”{{operations}}”, raportoi palvelimensa tilan ja lukee kirjastosäännöt. Se ei näe nimikkeitä, muuta asetuksia eikä koske toisen tilin tehtäviin. ”{{settings}}” sisältää sen jo.",
+    "Tilille, jota ulkoiset ohjelmat käyttävät. Se käynnistää, päivittää ja päättää omat tehtävänsä sivulla ”{{operations}}”, raportoi palvelimensa tilan ja lukee kirjastosäännöt. Se ei näe nimikkeitä, muuta asetuksia eikä koske toisen tilin tehtäviin. ”{{settings}}” sisältää sen jo. Se lähettää myös luettelon lähteistä, joista puuttuvan sisällön voi saada.",
   "permissions.VIEW": "Näytä",
   "permissions.MANAGE_TITLES": "Hallitse nimikkeitä",
   "permissions.RESOLVE_IMPORTS": "Ratkaise tuonnit",
