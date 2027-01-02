@@ -1,7 +1,10 @@
 const PAGE_INFO = "pageInfo { endCursor hasNextPage }";
+const OFFER = `offer {
+      sourceName doubt state height bitrateKbps videoCodec container language sizeBytes fileName
+    }`;
 export const missingInventoryTitlesQuery = `query MissingInventoryTitles($filter: MissingLibraryFilter, $after: String) {
   page: missingLibraryTitles(filter: $filter, after: $after) {
-    items { id libraryId name year facet counts { movies episodes wholeSeasons } }
+    items { id libraryId name year facet counts { movies episodes wholeSeasons } ${OFFER} }
     ${PAGE_INFO}
   }
 }`;
@@ -16,10 +19,12 @@ export const missingInventorySeasonsQuery = `query MissingInventorySeasons($titl
 }`;
 export const missingInventoryEpisodesQuery = `query MissingInventoryEpisodes($titleId: ID!, $collectionId: ID!, $facets: [MediaFacetValue!], $after: String) {
   page: missingLibraryEpisodes(titleId: $titleId, collectionId: $collectionId, facets: $facets, after: $after) {
-    items { id number absoluteNumber label name }
+    items { id number absoluteNumber label name ${OFFER} }
     ${PAGE_INFO}
   }
 }`;
+export const missingOfferIndexQuery =
+  "query MissingOfferIndex { missingOfferIndex { builtAt offers unmatched } }";
 export const missingInventoryLibrariesQuery =
   "query MissingInventoryLibraries { missingLibraryTitles { libraries { id name facet } } }";
 
