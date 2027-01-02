@@ -17287,6 +17287,8 @@ const tr: LocaleDictionary = {
   "telegram.leave.already": "Zaten üye değildi",
   "telegram.leave.refused": "Ayrılmadı",
   "telegram.leave.postponed": "Ertelendi",
+  "telegram.leave.unsaved": "Ayrıldı, liste güncellenmedi",
+  "telegram.leave.unknown": "Sonuç bilinmiyor",
   "telegram.reason.content": "Medya anahtar sözcükleri",
   "telegram.reason.format": "Biçim veya çözünürlük",
   "telegram.reason.language": "Dublaj veya altyazı",

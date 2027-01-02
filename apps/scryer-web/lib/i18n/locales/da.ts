@@ -17549,6 +17549,8 @@ const da: LocaleDictionary = {
   "telegram.leave.already": "Var allerede ude",
   "telegram.leave.refused": "Ikke forladt",
   "telegram.leave.postponed": "Udskudt",
+  "telegram.leave.unsaved": "Forladt, listen er ikke opdateret",
+  "telegram.leave.unknown": "Ukendt resultat",
   "telegram.reason.content": "Nøgleord om medier",
   "telegram.reason.format": "Format eller opløsning",
   "telegram.reason.language": "Dubbing eller undertekster",

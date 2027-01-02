@@ -17512,6 +17512,8 @@ const fi: LocaleDictionary = {
   "telegram.leave.already": "Ei ollut enää mukana",
   "telegram.leave.refused": "Ei poistuttu",
   "telegram.leave.postponed": "Lykätty",
+  "telegram.leave.unsaved": "Poistuttu, luetteloa ei päivitetty",
+  "telegram.leave.unknown": "Tulos ei tiedossa",
   "telegram.reason.content": "Mediaan liittyvät avainsanat",
   "telegram.reason.format": "Muoto tai tarkkuus",
   "telegram.reason.language": "Dubbaus tai tekstitys",

@@ -68,11 +68,11 @@ struct TelegramDeparture {
     id: ID,
     /// Name confirmed by the operator.
     name: String,
-    /// PENDING, LEFT, ALREADY_ABSENT, REFUSED or POSTPONED.
+    /// PENDING, LEFT, LEFT_UNSAVED, ALREADY_ABSENT, REFUSED, UNKNOWN or POSTPONED. LEFT_UNSAVED is out of the dialog while the saved list still shows it. UNKNOWN lost the reply from Telegram.
     status: String,
-    /// Stable code for REFUSED and POSTPONED.
+    /// Stable code for LEFT_UNSAVED, REFUSED, UNKNOWN and POSTPONED.
     code: Option<String>,
-    /// Seconds Telegram asked to wait before trying again, for POSTPONED.
+    /// Seconds Telegram asked to wait before trying again, for UNKNOWN and POSTPONED.
     wait_seconds: Option<i32>,
 }
 
@@ -360,8 +360,10 @@ impl TelegramQueries {
                     status: match item.status {
                         LeaveStatus::Pending => "PENDING",
                         LeaveStatus::Left => "LEFT",
+                        LeaveStatus::LeftUnsaved => "LEFT_UNSAVED",
                         LeaveStatus::AlreadyAbsent => "ALREADY_ABSENT",
                         LeaveStatus::Refused => "REFUSED",
+                        LeaveStatus::Unknown => "UNKNOWN",
                         LeaveStatus::Postponed => "POSTPONED",
                     }
                     .into(),

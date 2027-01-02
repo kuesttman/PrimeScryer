@@ -17962,6 +17962,8 @@ const el: LocaleDictionary = {
   "telegram.leave.already": "Είχε ήδη αποχωρήσει",
   "telegram.leave.refused": "Δεν αποχώρησε",
   "telegram.leave.postponed": "Αναβλήθηκε",
+  "telegram.leave.unsaved": "Αποχώρησε, η λίστα δεν ενημερώθηκε",
+  "telegram.leave.unknown": "Άγνωστο αποτέλεσμα",
   "telegram.reason.content": "Λέξεις-κλειδιά πολυμέσων",
   "telegram.reason.format": "Μορφή ή ανάλυση",
   "telegram.reason.language": "Μεταγλώττιση ή υπότιτλοι",

@@ -163,7 +163,7 @@ impl TelegramMutations {
         Ok(true)
     }
 
-    /// Stop leaving. Dialogs already left are not joined again.
+    /// Stop before the next dialog. The one being left is still settled, so read the outcome from telegramDepartures. Dialogs already left are not joined again.
     async fn cancel_telegram_departures(&self, ctx: &Context<'_>) -> GqlResult<bool> {
         let (app, _) = settings(ctx, AppPermission::ManageSystemSettings).await?;
         app.cancel_leave().await.map_err(to_gql_error)?;

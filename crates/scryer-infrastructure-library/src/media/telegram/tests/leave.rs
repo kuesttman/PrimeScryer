@@ -21,8 +21,13 @@ enum Call {
 
 enum Reply {
     Fail(Failure),
+    Pass,
     /// Carried out, but the answer never arrived.
     Lost,
+    /// Carried out once the test resumes it.
+    Wait,
+    /// The same, with a lost answer.
+    WaitLost,
     /// Block until the batch is cancelled.
     Hold,
 }
@@ -34,6 +39,7 @@ struct World {
     replies: Mutex<Vec<(Call, Reply)>>,
     calls: Mutex<Vec<Call>>,
     held: Notify,
+    resume: Notify,
     truncated: AtomicBool,
 }
 
@@ -186,6 +192,9 @@ impl Client for Member {
 
     async fn membership(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Membership> {
         assert!(self.has_peer(id));
+        if cancel.is_cancelled() {
+            return Err(Failure::new(refusal::CANCELLED));
+        }
         match self.0.reply(Call::Ask(id)) {
             Some(Reply::Fail(failure)) => return Err(failure),
             Some(Reply::Hold) => {
@@ -193,8 +202,8 @@ impl Client for Member {
                 cancel.cancelled().await;
                 return Err(Failure::new(refusal::CANCELLED));
             }
-            Some(Reply::Lost) => unreachable!("asking changes nothing"),
-            None => {}
+            Some(Reply::Pass) | None => {}
+            Some(_) => unreachable!("asking changes nothing"),
         }
         let member = |name: &str, owned| Membership::Member {
             name: name.into(),
@@ -214,10 +223,14 @@ impl Client for Member {
         if let Some(Reply::Fail(failure)) = reply {
             return Err(failure);
         }
+        if let Some(Reply::Wait | Reply::WaitLost) = reply {
+            self.0.held.notify_one();
+            self.0.resume.notified().await;
+        }
         self.0.dialogs.lock().unwrap().remove(&id);
         match reply {
-            Some(_) => Err(Failure::new(refusal::TIMEOUT)),
-            None => Ok(()),
+            Some(Reply::Lost | Reply::WaitLost) => Err(Failure::new(refusal::TIMEOUT)),
+            _ => Ok(()),
         }
     }
 }
@@ -328,9 +341,8 @@ fn flood(seconds: u32) -> Reply {
     Reply::Fail(Failure::flood(seconds))
 }
 
-async fn scenario(h: &Harness) {
-    use Call::{Ask, Leave, List};
-    use LeaveStatus::{AlreadyAbsent, Postponed};
+/// A connected account that belongs to every dialog.
+async fn connected(h: &Harness) -> Fixture<'_> {
     let world = Arc::new(World::default());
     let clock = Arc::new(Jump {
         now: watch::channel("2026-01-01T00:00:00Z".parse().unwrap()).0,
@@ -365,6 +377,14 @@ async fn scenario(h: &Harness) {
         .unwrap();
     clock.running.store(true, Ordering::SeqCst);
     f.rejoin().await;
+    f
+}
+
+async fn batches(h: &Harness) {
+    use Call::{Ask, Leave, List};
+    use LeaveStatus::{AlreadyAbsent, Postponed};
+    let f = connected(h).await;
+    let (world, clock, app) = (&f.world, &f.clock, &f.app);
 
     // The whole request is refused before anything reaches Telegram.
     assert_eq!(
@@ -424,12 +444,6 @@ async fn scenario(h: &Harness) {
     assert_eq!(f.audited().await, 2);
     let kept = "SELECT COUNT(*) AS n FROM ps_telegram_files WHERE channel_id = 1";
     assert_eq!(h.count(kept, &[]).await, 1);
-    // Already saved as absent, so Telegram is not asked again.
-    assert_eq!(
-        f.leave(requests([1])).await,
-        [(1, AlreadyAbsent, None, None)]
-    );
-    assert!(world.take_calls().is_empty());
     // The next discovery agrees, and a new membership starts disabled.
     f.discover().await;
     assert_eq!(f.saved(1).await, (false, false));
@@ -586,25 +600,165 @@ async fn scenario(h: &Harness) {
     assert!(!app.connection().await.unwrap().connected);
 }
 
-#[tokio::test]
-async fn telegram_leave_sqlite() {
-    tokio::time::timeout(std::time::Duration::from_secs(90), async {
-        scenario(&Harness::sqlite_with_catalog().await).await;
-    })
-    .await
-    .unwrap();
+/// The saved list can be older than the account, so it never proves absence.
+async fn saved_absence(h: &Harness) {
+    use Call::{Ask, Leave, List};
+    use LeaveStatus::AlreadyAbsent;
+    let f = connected(h).await;
+    let join = |id: i64, name| {
+        let mut dialogs = f.world.dialogs.lock().unwrap();
+        dialogs.insert(id, Standing::In(name));
+    };
+    f.app.enable(1, true).await.unwrap();
+    for id in [1, 2, 3] {
+        f.world.dialogs.lock().unwrap().remove(&id);
+    }
+    f.discover().await;
+    assert_eq!(f.saved(1).await, (false, true));
+    assert_eq!(f.saved(2).await, (false, false));
+    // Two are joined again behind the saved list, the third is really gone.
+    join(1, "Alpha");
+    join(2, "Beta");
+    assert_eq!(
+        f.leave(requests([1, 2, 3])).await,
+        [
+            // An absent source is read again as soon as it comes back.
+            refused(1, refusal::LEAVE_SOURCE_UNCONFIRMED),
+            left(2),
+            (3, AlreadyAbsent, None, None),
+        ]
+    );
+    assert_eq!(f.world.take_calls(), [List, Ask(1), Ask(2), Leave(2)]);
+    assert_eq!(f.audited().await, 1);
+    f.discover().await;
+    assert_eq!(f.saved(1).await, (true, true));
+    assert_eq!(f.saved(2).await, (false, false));
 }
 
-#[tokio::test]
-#[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
-async fn telegram_leave_postgres() {
-    tokio::time::timeout(std::time::Duration::from_secs(90), async {
-        let h = Harness::postgres_with_catalog("telegram_leave")
+/// What could not be saved is never reported as done.
+async fn unsaved(h: &Harness) {
+    use LeaveStatus::{AlreadyAbsent, LeftUnsaved, Postponed};
+    let f = connected(h).await;
+    let revise = async |by: i64| {
+        let sql = format!("UPDATE ps_telegram_account SET revision = revision + {by}");
+        h.exec(&sql, vec![]).await;
+    };
+    f.world.on(Call::Leave(1), [Reply::Wait]);
+    f.app.leave(OPERATOR, requests([1, 3]), true).await.unwrap();
+    f.world.held.notified().await;
+    revise(1).await;
+    f.world.resume.notify_one();
+    assert_eq!(
+        f.settled().await,
+        [
+            (1, LeftUnsaved, Some(refusal::STORE), None),
+            (3, Postponed, Some(refusal::STORE), None),
+        ]
+    );
+    revise(-1).await;
+    assert_eq!(f.saved(1).await, (true, false));
+    assert_eq!(f.audited().await, 0);
+    // Asking again brings the saved list up to date.
+    assert_eq!(
+        f.leave(requests([1])).await,
+        [(1, AlreadyAbsent, None, None)]
+    );
+    assert_eq!(f.saved(1).await, (false, false));
+}
+
+/// A lost answer is settled by asking, and stays unknown when that fails.
+async fn lost_answer(h: &Harness) {
+    use Call::{Ask, Leave};
+    use LeaveStatus::{Postponed, Unknown};
+    let f = connected(h).await;
+    let world = &f.world;
+    world.on(Leave(1), [Reply::Lost]);
+    world.on(Ask(1), [Reply::Pass, flood(60)]);
+    assert_eq!(f.leave(requests([1, 2])).await, [left(1), left(2)]);
+    assert_eq!(
+        world.take_calls(),
+        [Ask(1), Leave(1), Ask(1), Ask(1), Ask(2), Leave(2)]
+    );
+    assert_eq!(std::mem::take(&mut *f.clock.waits.lock().unwrap()), [60, 3]);
+    assert_eq!(f.saved(1).await, (false, false));
+
+    // Cancelling stops the batch, not the check of what already happened.
+    world.on(Leave(3), [Reply::WaitLost]);
+    world.on(Ask(3), [Reply::Pass, flood(60)]);
+    f.app.leave(OPERATOR, requests([3, 4]), true).await.unwrap();
+    world.held.notified().await;
+    let (cancelled, ()) = tokio::join!(f.app.cancel_leave(), async {
+        world.resume.notify_one();
+    });
+    cancelled.unwrap();
+    assert_eq!(
+        f.settled().await,
+        [left(3), (4, Postponed, Some(refusal::CANCELLED), None)]
+    );
+    assert_eq!(f.saved(3).await, (false, false));
+    world.take_calls();
+
+    for (reply, code, seconds) in [
+        (fail(refusal::UNAVAILABLE), refusal::TIMEOUT, None),
+        (flood(121), refusal::FLOOD_WAIT, Some(121)),
+    ] {
+        f.rejoin().await;
+        world.on(Leave(4), [Reply::Lost]);
+        world.on(Ask(4), [Reply::Pass, reply]);
+        assert_eq!(
+            f.leave(requests([4, 5])).await,
+            [
+                (4, Unknown, Some(code), seconds),
+                (5, Postponed, Some(code), seconds),
+            ]
+        );
+        assert_eq!(world.take_calls(), [Ask(4), Leave(4), Ask(4)]);
+        assert_eq!(f.saved(4).await, (true, false));
+    }
+    f.clock
+        .now
+        .send_modify(|at| *at += chrono::Duration::seconds(121));
+
+    // Signing out does not wait for the check.
+    f.rejoin().await;
+    world.on(Leave(5), [Reply::Lost]);
+    world.on(Ask(5), [Reply::Pass, Reply::Hold]);
+    f.app.leave(OPERATOR, requests([5]), true).await.unwrap();
+    world.held.notified().await;
+    f.app.logout(false).await.unwrap();
+    assert!(!f.app.departures().running);
+}
+
+macro_rules! scenarios {
+    ($($name:ident: $sqlite:ident, $postgres:ident;)*) => {$(
+        #[tokio::test]
+        async fn $sqlite() {
+            tokio::time::timeout(std::time::Duration::from_secs(90), async {
+                $name(&Harness::sqlite_with_catalog().await).await;
+            })
             .await
-            .expect("isolated database");
-        scenario(&h).await;
-        h.finish().await;
-    })
-    .await
-    .unwrap();
+            .unwrap();
+        }
+
+        #[tokio::test]
+        #[ignore = "requires SCRYER_TEST_POSTGRES_URL pointing to an isolated PostgreSQL test database"]
+        async fn $postgres() {
+            tokio::time::timeout(std::time::Duration::from_secs(90), async {
+                let h = Harness::postgres_with_catalog(stringify!($postgres))
+                    .await
+                    .expect("isolated database");
+                $name(&h).await;
+                h.finish().await;
+            })
+            .await
+            .unwrap();
+        }
+    )*};
+}
+
+scenarios! {
+    batches: telegram_leave_sqlite, telegram_leave_postgres;
+    saved_absence: telegram_leave_absence_sqlite, telegram_leave_absence_postgres;
+    unsaved: telegram_leave_unsaved_sqlite, telegram_leave_unsaved_postgres;
+    lost_answer: telegram_leave_lost_sqlite, telegram_leave_lost_postgres;
 }

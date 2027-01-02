@@ -33099,7 +33099,7 @@ type MutationRoot {
 		confirmed: Boolean!
 	): Boolean!
 	"""
-	Stop leaving. Dialogs already left are not joined again.
+	Stop before the next dialog. The one being left is still settled, so read the outcome from telegramDepartures. Dialogs already left are not joined again.
 	"""
 	cancelTelegramDepartures: Boolean!
 	"""
@@ -47733,15 +47733,15 @@ type TelegramDeparture {
 	"""
 	name: String!
 	"""
-	PENDING, LEFT, ALREADY_ABSENT, REFUSED or POSTPONED.
+	PENDING, LEFT, LEFT_UNSAVED, ALREADY_ABSENT, REFUSED, UNKNOWN or POSTPONED. LEFT_UNSAVED is out of the dialog while the saved list still shows it. UNKNOWN lost the reply from Telegram.
 	"""
 	status: String!
 	"""
-	Stable code for REFUSED and POSTPONED.
+	Stable code for LEFT_UNSAVED, REFUSED, UNKNOWN and POSTPONED.
 	"""
 	code: String
 	"""
-	Seconds Telegram asked to wait before trying again, for POSTPONED.
+	Seconds Telegram asked to wait before trying again, for UNKNOWN and POSTPONED.
 	"""
 	waitSeconds: Int
 }

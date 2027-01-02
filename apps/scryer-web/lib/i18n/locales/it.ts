@@ -17803,6 +17803,8 @@ const it: LocaleDictionary = {
   "telegram.leave.already": "Già abbandonata",
   "telegram.leave.refused": "Non abbandonata",
   "telegram.leave.postponed": "Rimandata",
+  "telegram.leave.unsaved": "Abbandonata, elenco non aggiornato",
+  "telegram.leave.unknown": "Esito sconosciuto",
   "telegram.reason.content": "Parole chiave multimediali",
   "telegram.reason.format": "Formato o risoluzione",
   "telegram.reason.language": "Doppiaggio o sottotitoli",

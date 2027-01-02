@@ -17238,6 +17238,8 @@ const en: LocaleDictionary = {
   "telegram.leave.already": "Already out",
   "telegram.leave.refused": "Not left",
   "telegram.leave.postponed": "Postponed",
+  "telegram.leave.unsaved": "Left, list not updated",
+  "telegram.leave.unknown": "Result unknown",
   "telegram.reason.content": "Media keywords",
   "telegram.reason.format": "Format or resolution",
   "telegram.reason.language": "Dubbing or subtitles",

@@ -15802,6 +15802,8 @@ const zh_CN: LocaleDictionary = {
   "telegram.leave.already": "之前已退出",
   "telegram.leave.refused": "未退出",
   "telegram.leave.postponed": "已推迟",
+  "telegram.leave.unsaved": "已退出，列表未更新",
+  "telegram.leave.unknown": "结果未知",
   "telegram.reason.content": "媒体关键词",
   "telegram.reason.format": "格式或分辨率",
   "telegram.reason.language": "配音或字幕",

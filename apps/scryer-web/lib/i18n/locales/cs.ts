@@ -17347,6 +17347,8 @@ const cs: LocaleDictionary = {
   "telegram.leave.already": "Účet už nebyl členem",
   "telegram.leave.refused": "Neopuštěno",
   "telegram.leave.postponed": "Odloženo",
+  "telegram.leave.unsaved": "Opuštěno, seznam není aktualizován",
+  "telegram.leave.unknown": "Výsledek neznámý",
   "telegram.reason.content": "Klíčová slova médií",
   "telegram.reason.format": "Formát nebo rozlišení",
   "telegram.reason.language": "Dabing nebo titulky",

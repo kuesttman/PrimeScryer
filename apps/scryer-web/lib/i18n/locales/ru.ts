@@ -17732,6 +17732,8 @@ const ru: LocaleDictionary = {
   "telegram.leave.already": "Уже не участвовал",
   "telegram.leave.refused": "Не вышел",
   "telegram.leave.postponed": "Отложено",
+  "telegram.leave.unsaved": "Вышел, список не обновлён",
+  "telegram.leave.unknown": "Результат неизвестен",
   "telegram.reason.content": "Ключевые слова о медиаконтенте",
   "telegram.reason.format": "Формат или разрешение",
   "telegram.reason.language": "Дубляж или субтитры",

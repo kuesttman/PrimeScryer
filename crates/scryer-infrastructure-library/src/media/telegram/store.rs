@@ -521,7 +521,7 @@ impl Repository for Store {
         }
         let slots = vec!["{}"; ids.len()].join(", ");
         let sql = format!(
-            "SELECT id, present, enabled FROM ps_telegram_channels
+            "SELECT id, present, enabled, resume_enabled FROM ps_telegram_channels
              WHERE {OWNER} AND id IN ({slots})"
         );
         let args: Vec<_> = ids.iter().copied().map(I64).collect();
@@ -531,7 +531,7 @@ impl Repository for Store {
             .map(|row| {
                 let target = LeaveTarget {
                     present: row.i64("present")? != 0,
-                    enabled: row.i64("enabled")? != 0,
+                    monitored: row.i64("enabled")? != 0 || row.i64("resume_enabled")? != 0,
                 };
                 Ok((row.i64("id")?, target))
             })

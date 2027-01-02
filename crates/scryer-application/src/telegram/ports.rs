@@ -293,7 +293,7 @@ pub trait Repository: Send + Sync + HistoryRepository {
     async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>>;
     async fn enable(&self, ids: Vec<i64>, enabled: bool, suggested_only: bool) -> AppResult<i32>;
     async fn destination(&self, id: i64, library: Option<String>) -> AppResult<()>;
-    /// Presence and activation of the listed dialogs among `ids`.
+    /// What is saved about the listed dialogs among `ids`.
     async fn leave_targets(
         &self,
         ids: &[i64],
@@ -309,7 +309,8 @@ pub trait Repository: Send + Sync + HistoryRepository {
 
 pub struct LeaveTarget {
     pub present: bool,
-    pub enabled: bool,
+    /// Monitored now, or again as soon as an absent dialog comes back.
+    pub monitored: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -17596,6 +17596,8 @@ const uk: LocaleDictionary = {
   "telegram.leave.already": "Уже не був учасником",
   "telegram.leave.refused": "Не вийшов",
   "telegram.leave.postponed": "Відкладено",
+  "telegram.leave.unsaved": "Вийшов, список не оновлено",
+  "telegram.leave.unknown": "Результат невідомий",
   "telegram.reason.content": "Ключові слова про медіа",
   "telegram.reason.format": "Формат або роздільність",
   "telegram.reason.language": "Дубляж або субтитри",

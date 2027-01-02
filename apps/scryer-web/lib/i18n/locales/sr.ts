@@ -17572,6 +17572,8 @@ const sr: LocaleDictionary = {
   "telegram.leave.already": "Већ није био члан",
   "telegram.leave.refused": "Није напуштено",
   "telegram.leave.postponed": "Одложено",
+  "telegram.leave.unsaved": "Напуштено, листа није ажурирана",
+  "telegram.leave.unknown": "Исход непознат",
   "telegram.reason.content": "Кључне речи за медије",
   "telegram.reason.format": "Формат или резолуција",
   "telegram.reason.language": "Синхронизација или титлови",

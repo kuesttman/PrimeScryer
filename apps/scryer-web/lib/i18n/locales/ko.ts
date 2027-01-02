@@ -17138,6 +17138,8 @@ const ko: LocaleDictionary = {
   "telegram.leave.already": "이미 나간 상태",
   "telegram.leave.refused": "나가지 않음",
   "telegram.leave.postponed": "연기됨",
+  "telegram.leave.unsaved": "나감, 목록은 업데이트되지 않음",
+  "telegram.leave.unknown": "결과 알 수 없음",
   "telegram.reason.content": "미디어 키워드",
   "telegram.reason.format": "형식 또는 해상도",
   "telegram.reason.language": "더빙 또는 자막",

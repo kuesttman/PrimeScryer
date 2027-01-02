@@ -17655,6 +17655,8 @@ const nl: LocaleDictionary = {
   "telegram.leave.already": "Was al vertrokken",
   "telegram.leave.refused": "Niet verlaten",
   "telegram.leave.postponed": "Uitgesteld",
+  "telegram.leave.unsaved": "Verlaten, lijst niet bijgewerkt",
+  "telegram.leave.unknown": "Resultaat onbekend",
   "telegram.reason.content": "Trefwoorden voor media",
   "telegram.reason.format": "Indeling of resolutie",
   "telegram.reason.language": "Nasynchronisatie of ondertiteling",

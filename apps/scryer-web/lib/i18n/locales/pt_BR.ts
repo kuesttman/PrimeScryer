@@ -17736,6 +17736,8 @@ const pt_BR: LocaleDictionary = {
   "telegram.leave.already": "Já não participava",
   "telegram.leave.refused": "Não saiu",
   "telegram.leave.postponed": "Adiado",
+  "telegram.leave.unsaved": "Saiu, falta atualizar a lista",
+  "telegram.leave.unknown": "Resultado desconhecido",
   "telegram.reason.content": "Termos de mídia",
   "telegram.reason.format": "Formato ou resolução",
   "telegram.reason.language": "Dublagem ou legendas",

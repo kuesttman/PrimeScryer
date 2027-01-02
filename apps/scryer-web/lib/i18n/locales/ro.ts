@@ -17897,6 +17897,8 @@ const ro: LocaleDictionary = {
   "telegram.leave.already": "Era deja părăsită",
   "telegram.leave.refused": "Nepărăsită",
   "telegram.leave.postponed": "Amânată",
+  "telegram.leave.unsaved": "Părăsită, lista nu este actualizată",
+  "telegram.leave.unknown": "Rezultat necunoscut",
   "telegram.reason.content": "Cuvinte-cheie media",
   "telegram.reason.format": "Format sau rezoluție",
   "telegram.reason.language": "Dublaj sau subtitrări",

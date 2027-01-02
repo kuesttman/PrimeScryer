@@ -101,7 +101,14 @@ export type TelegramStatus = {
 export type Departure = {
   id: string;
   name: string;
-  status: "PENDING" | "LEFT" | "ALREADY_ABSENT" | "REFUSED" | "POSTPONED";
+  status:
+    | "PENDING"
+    | "LEFT"
+    | "LEFT_UNSAVED"
+    | "ALREADY_ABSENT"
+    | "REFUSED"
+    | "UNKNOWN"
+    | "POSTPONED";
   code: string | null;
   waitSeconds: number | null;
 };

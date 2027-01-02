@@ -17563,6 +17563,8 @@ const ja: LocaleDictionary = {
   "telegram.leave.already": "すでに不参加",
   "telegram.leave.refused": "退出していません",
   "telegram.leave.postponed": "延期",
+  "telegram.leave.unsaved": "退出済み、一覧は未更新",
+  "telegram.leave.unknown": "結果不明",
   "telegram.reason.content": "メディア関連のキーワード",
   "telegram.reason.format": "形式または解像度",
   "telegram.reason.language": "吹き替えまたは字幕",

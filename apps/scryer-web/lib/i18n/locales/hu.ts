@@ -17597,6 +17597,8 @@ const hu: LocaleDictionary = {
   "telegram.leave.already": "Már nem volt tag",
   "telegram.leave.refused": "Nem hagyta el",
   "telegram.leave.postponed": "Elhalasztva",
+  "telegram.leave.unsaved": "Elhagyva, a lista nem frissült",
+  "telegram.leave.unknown": "Ismeretlen eredmény",
   "telegram.reason.content": "Médiával kapcsolatos kulcsszavak",
   "telegram.reason.format": "Formátum vagy felbontás",
   "telegram.reason.language": "Szinkron vagy felirat",

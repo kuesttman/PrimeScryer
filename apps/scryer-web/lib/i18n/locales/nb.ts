@@ -17588,6 +17588,8 @@ const nb: LocaleDictionary = {
   "telegram.leave.already": "Var allerede ute",
   "telegram.leave.refused": "Ikke forlatt",
   "telegram.leave.postponed": "Utsatt",
+  "telegram.leave.unsaved": "Forlatt, listen er ikke oppdatert",
+  "telegram.leave.unknown": "Ukjent resultat",
   "telegram.reason.content": "Nøkkelord om medier",
   "telegram.reason.format": "Format eller oppløsning",
   "telegram.reason.language": "Dubbing eller undertekster",

@@ -17932,6 +17932,8 @@ const fr: LocaleDictionary = {
   "telegram.leave.already": "Déjà quittée",
   "telegram.leave.refused": "Non quittée",
   "telegram.leave.postponed": "Reportée",
+  "telegram.leave.unsaved": "Quittée, liste non mise à jour",
+  "telegram.leave.unknown": "Résultat inconnu",
   "telegram.reason.content": "Mots-clés multimédias",
   "telegram.reason.format": "Format ou résolution",
   "telegram.reason.language": "Doublage ou sous-titres",

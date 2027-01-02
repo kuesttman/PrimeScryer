@@ -17862,6 +17862,8 @@ const es: LocaleDictionary = {
   "telegram.leave.already": "Ya no estaba",
   "telegram.leave.refused": "No ha salido",
   "telegram.leave.postponed": "Aplazado",
+  "telegram.leave.unsaved": "Ha salido, lista sin actualizar",
+  "telegram.leave.unknown": "Resultado desconocido",
   "telegram.reason.content": "Palabras clave multimedia",
   "telegram.reason.format": "Formato o resolución",
   "telegram.reason.language": "Doblaje o subtítulos",

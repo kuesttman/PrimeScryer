@@ -17606,6 +17606,8 @@ const sv: LocaleDictionary = {
   "telegram.leave.already": "Var redan ute",
   "telegram.leave.refused": "Inte lämnad",
   "telegram.leave.postponed": "Uppskjuten",
+  "telegram.leave.unsaved": "Lämnad, listan är inte uppdaterad",
+  "telegram.leave.unknown": "Okänt resultat",
   "telegram.reason.content": "Nyckelord för media",
   "telegram.reason.format": "Format eller upplösning",
   "telegram.reason.language": "Dubbning eller undertexter",

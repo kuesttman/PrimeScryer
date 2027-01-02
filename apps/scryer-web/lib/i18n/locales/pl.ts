@@ -17706,6 +17706,8 @@ const pl: LocaleDictionary = {
   "telegram.leave.already": "Konto już nie należało",
   "telegram.leave.refused": "Nie opuszczono",
   "telegram.leave.postponed": "Odłożono",
+  "telegram.leave.unsaved": "Opuszczono, lista nieaktualna",
+  "telegram.leave.unknown": "Wynik nieznany",
   "telegram.reason.content": "Słowa kluczowe dotyczące multimediów",
   "telegram.reason.format": "Format lub rozdzielczość",
   "telegram.reason.language": "Dubbing lub napisy",

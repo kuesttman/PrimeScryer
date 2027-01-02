@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { Check, Clock, LoaderCircle, Pause, X } from "lucide-react";
+import {
+  Check,
+  CircleHelp,
+  Clock,
+  LoaderCircle,
+  Pause,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -94,8 +102,18 @@ export function LeaveDialog({
 const outcomes = {
   PENDING: { key: "telegram.leave.pending", tone: "neutral", icon: Clock },
   LEFT: { key: "telegram.leave.left", tone: "positive", icon: Check },
+  LEFT_UNSAVED: {
+    key: "telegram.leave.unsaved",
+    tone: "warning",
+    icon: TriangleAlert,
+  },
   ALREADY_ABSENT: { key: "telegram.leave.already", tone: "info", icon: Check },
   REFUSED: { key: "telegram.leave.refused", tone: "warning", icon: X },
+  UNKNOWN: {
+    key: "telegram.leave.unknown",
+    tone: "warning",
+    icon: CircleHelp,
+  },
   POSTPONED: { key: "telegram.leave.postponed", tone: "warning", icon: Pause },
 } as const;
 

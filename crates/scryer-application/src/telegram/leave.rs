@@ -11,7 +11,10 @@ use chrono::{DateTime, Duration, Utc};
 use scryer_domain::{
     ConfigurationChangeAction, ConfigurationChangedEventData, DomainEventPayload, NewDomainEvent,
 };
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 use tokio_util::sync::CancellationToken;
 
 pub const MAX_LEAVE: usize = 100;
@@ -34,8 +37,12 @@ pub struct LeaveRequest {
 pub enum LeaveStatus {
     Pending,
     Left,
+    /// Out of the dialog, but the saved list still shows it.
+    LeftUnsaved,
     AlreadyAbsent,
     Refused,
+    /// The reply was lost and Telegram could not be asked again.
+    Unknown,
     /// Not attempted because the batch stopped first.
     Postponed,
 }
@@ -57,11 +64,22 @@ pub struct Departures {
     pub items: Vec<Departure>,
 }
 
+enum Exit {
+    Left,
+    /// The account was already out of the dialog.
+    Absent,
+    /// The reply was lost and asking again failed.
+    Unknown(Failure),
+}
+
 struct Batch {
     revision: i64,
     actor: String,
     client: Box<dyn Client>,
+    targets: HashMap<i64, LeaveTarget>,
+    confirmed_sources: HashSet<i64>,
     cancel: CancellationToken,
+    check: CancellationToken,
     /// Every dialog seen in the single traversal this batch may need.
     listed: Option<HashSet<i64>>,
     waited: u32,
@@ -113,7 +131,8 @@ impl TelegramService {
             return Err(refused(INVALID_REQUEST));
         }
         let mut work = self.acquire_work(false, None).await?;
-        let cancel = self.history_shutdown.child_token();
+        let check = self.history_shutdown.child_token();
+        let cancel = check.child_token();
         if cancel.is_cancelled() {
             return Err(refused(CANCELLED));
         }
@@ -126,13 +145,21 @@ impl TelegramService {
         }
         let targets = self.store.leave_targets(&ids).await?;
         let client = self.open(&data)?;
+        let confirmed_sources = requests
+            .iter()
+            .filter(|request| request.source_confirmed)
+            .map(|request| request.id)
+            .collect();
         let items = requests
             .into_iter()
             .map(|request| {
                 let (status, code) = match targets.get(&request.id) {
                     None => (LeaveStatus::Refused, Some(CHANNEL_UNKNOWN)),
-                    Some(target) if !target.present => (LeaveStatus::AlreadyAbsent, None),
-                    Some(target) if target.enabled && !request.source_confirmed => {
+                    // An absent one can have been joined again since, so
+                    // that is settled with Telegram.
+                    Some(target)
+                        if target.present && target.monitored && !request.source_confirmed =>
+                    {
                         (LeaveStatus::Refused, Some(LEAVE_SOURCE_UNCONFIRMED))
                     }
                     Some(_) => (LeaveStatus::Pending, None),
@@ -149,6 +176,7 @@ impl TelegramService {
         let done = Completion::default();
         *work = Work::Leave {
             cancel: cancel.clone(),
+            check: check.clone(),
             done: done.clone(),
         };
         self.departures.send_replace(Departures {
@@ -160,7 +188,10 @@ impl TelegramService {
             revision: data.revision,
             actor: actor.to_owned(),
             client,
+            targets,
+            confirmed_sources,
             cancel,
+            check,
             listed: None,
             waited: 0,
         };
@@ -171,7 +202,11 @@ impl TelegramService {
                 Ok(()) => Failure::new(CANCELLED),
                 Err(failure) => {
                     tracing::warn!(code = failure.code, "Telegram departures stopped early");
-                    failure
+                    if batch.cancel.is_cancelled() {
+                        Failure::new(CANCELLED)
+                    } else {
+                        failure
+                    }
                 }
             };
             drop(batch);
@@ -184,16 +219,15 @@ impl TelegramService {
         Ok(())
     }
 
+    /// Stops before the next dialog and returns at once. Settling the current
+    /// one can take a while, so its outcome is read from the batch.
     pub async fn cancel_leave(&self) -> AppResult<()> {
-        let done = {
-            let work = self.work.lock().await;
-            let Work::Leave { cancel, done } = &*work else {
-                return Err(refused(INVALID_STATE));
-            };
-            cancel.cancel();
-            done.clone()
+        let work = self.work.lock().await;
+        let Work::Leave { cancel, .. } = &*work else {
+            return Err(refused(INVALID_STATE));
         };
-        done.wait().await
+        cancel.cancel();
+        Ok(())
     }
 
     /// Close the batch. Whatever was not attempted keeps the reason.
@@ -214,11 +248,12 @@ impl TelegramService {
         });
     }
 
-    fn record_departure(&self, index: usize, status: LeaveStatus, code: Option<&'static str>) {
+    fn record_departure(&self, index: usize, status: LeaveStatus, why: Option<&Failure>) {
         self.departures.send_modify(|batch| {
             let item = &mut batch.items[index];
             item.status = status;
-            item.code = code;
+            item.code = why.map(|failure| failure.code);
+            item.wait_seconds = why.and_then(|failure| failure.seconds);
         });
     }
 
@@ -248,31 +283,42 @@ impl TelegramService {
                 return Err(Failure::new(CANCELLED));
             }
             match self.leave_one(batch, id, &name).await {
-                Ok(left) => {
+                Ok(Exit::Unknown(failure)) => {
+                    self.record_departure(index, LeaveStatus::Unknown, Some(&failure));
+                    return Err(failure);
+                }
+                Ok(exit) => {
+                    batch.client.invalidate_peer(id);
+                    let left = matches!(exit, Exit::Left);
+                    // Each departure is final and seconds apart, so it is
+                    // saved at once instead of waiting for the batch.
+                    if left || batch.targets.get(&id).is_none_or(|target| target.present) {
+                        let event =
+                            left.then(|| departure_event(&batch.actor, id, self.clock.now()));
+                        let saved = self.store.mark_left(batch.revision, id, event).await;
+                        if saved.is_err() {
+                            let failure = Failure::new(STORE);
+                            self.record_departure(index, LeaveStatus::LeftUnsaved, Some(&failure));
+                            return Err(failure);
+                        }
+                    }
                     let status = if left {
                         LeaveStatus::Left
                     } else {
                         LeaveStatus::AlreadyAbsent
                     };
                     self.record_departure(index, status, None);
-                    batch.client.invalidate_peer(id);
-                    // Each departure is final and seconds apart, so it is
-                    // saved at once instead of waiting for the batch.
-                    let event = left.then(|| departure_event(&batch.actor, id, self.clock.now()));
-                    self.store
-                        .mark_left(batch.revision, id, event)
-                        .await
-                        .map_err(|_| Failure::new(STORE))?;
                 }
                 Err(failure) if failure.seconds.is_some() || failure.code == CANCELLED => {
                     return Err(failure);
                 }
                 Err(failure) => {
-                    self.record_departure(index, LeaveStatus::Refused, Some(failure.code));
+                    self.record_departure(index, LeaveStatus::Refused, Some(&failure));
                     if !matches!(
                         failure.code,
                         CHANNEL_OWNED
                             | CHANNEL_CHANGED
+                            | LEAVE_SOURCE_UNCONFIRMED
                             | CHANNEL_INACCESSIBLE
                             | REJECTED
                             | INVALID_RESPONSE
@@ -285,15 +331,14 @@ impl TelegramService {
         Ok(())
     }
 
-    /// `false` means that the account was already out of the dialog.
-    async fn leave_one(&self, batch: &mut Batch, id: i64, name: &str) -> Remote<bool> {
+    async fn leave_one(&self, batch: &mut Batch, id: i64, name: &str) -> Remote<Exit> {
         let membership = loop {
             if batch
                 .listed
                 .as_ref()
                 .is_some_and(|listed| !listed.contains(&id))
             {
-                return Ok(false);
+                return Ok(Exit::Absent);
             }
             match remote!(self, batch, batch.client.membership(id, &batch.cancel)) {
                 // A saved handle can be stale. List once, then believe it.
@@ -305,7 +350,7 @@ impl TelegramService {
             }
         };
         match membership {
-            Membership::Gone => return Ok(false),
+            Membership::Gone => return Ok(Exit::Absent),
             Membership::Migrated => return Err(Failure::new(CHANNEL_CHANGED)),
             Membership::Member { name: current, .. } if current != name => {
                 return Err(Failure::new(CHANNEL_CHANGED));
@@ -313,18 +358,50 @@ impl TelegramService {
             Membership::Member { owned: true, .. } => return Err(Failure::new(CHANNEL_OWNED)),
             Membership::Member { .. } => {}
         }
+        // An absent source that came back is still one.
+        if batch
+            .targets
+            .get(&id)
+            .is_some_and(|target| target.monitored)
+            && !batch.confirmed_sources.contains(&id)
+        {
+            return Err(Failure::new(LEAVE_SOURCE_UNCONFIRMED));
+        }
         match remote!(self, batch, batch.client.leave(id)) {
-            Ok(()) => Ok(true),
-            Err(failure) if failure.code == CHANNEL_ABSENT => Ok(false),
+            Ok(()) => Ok(Exit::Left),
+            Err(failure) if failure.code == CHANNEL_ABSENT => Ok(Exit::Absent),
             // The request may have been carried out before its reply was
             // lost. Ask before reporting a failure.
             Err(failure) if matches!(failure.code, TIMEOUT | UNAVAILABLE | INVALID_RESPONSE) => {
-                match batch.client.membership(id, &batch.cancel).await {
-                    Ok(Membership::Gone) => Ok(true),
-                    _ => Err(failure),
+                match self.check_departure(batch, id).await {
+                    Ok(Membership::Gone) => Ok(Exit::Left),
+                    Ok(Membership::Member { .. }) => Err(failure),
+                    Err(wait) if wait.seconds.is_some() => Ok(Exit::Unknown(wait)),
+                    Ok(Membership::Migrated) | Err(_) => Ok(Exit::Unknown(failure)),
                 }
             }
             Err(failure) => Err(failure),
+        }
+    }
+
+    /// Asks where the account stands after a lost reply. This follows its own
+    /// token, since cancelling the batch does not undo the request. Its waits
+    /// add up to at most `SHORT_WAIT`.
+    async fn check_departure(&self, batch: &mut Batch, id: i64) -> Remote<Membership> {
+        let mut waited = 0u32;
+        loop {
+            match batch.client.membership(id, &batch.check).await {
+                Err(Failure {
+                    seconds: Some(seconds),
+                    ..
+                }) => {
+                    waited = waited.saturating_add(seconds);
+                    batch.waited = batch.waited.saturating_add(seconds);
+                    self.pause(batch.revision, seconds, waited <= SHORT_WAIT, &batch.check)
+                        .await?;
+                }
+                result => return result,
+            }
         }
     }
 
@@ -348,16 +425,29 @@ impl TelegramService {
     }
 
     async fn wait_departure(&self, batch: &mut Batch, seconds: u32) -> Remote<()> {
-        self.flood(batch.revision, seconds)
+        batch.waited = batch.waited.saturating_add(seconds);
+        let short = seconds <= SHORT_WAIT && batch.waited <= WAIT_BUDGET;
+        self.pause(batch.revision, seconds, short, &batch.cancel)
+            .await
+    }
+
+    /// Records what Telegram asked for and waits it out only when `short`.
+    async fn pause(
+        &self,
+        revision: i64,
+        seconds: u32,
+        short: bool,
+        cancel: &CancellationToken,
+    ) -> Remote<()> {
+        self.flood(revision, seconds)
             .await
             .map_err(|_| Failure::new(STORE))?;
-        batch.waited = batch.waited.saturating_add(seconds);
-        if seconds > SHORT_WAIT || batch.waited > WAIT_BUDGET {
+        if !short {
             return Err(Failure::flood(seconds));
         }
         tokio::select! {
             biased;
-            _ = batch.cancel.cancelled() => Err(Failure::new(CANCELLED)),
+            _ = cancel.cancelled() => Err(Failure::new(CANCELLED)),
             _ = self.await_limit() => Ok(()),
         }
     }

@@ -124,6 +124,8 @@ pub(super) enum Work {
     },
     Leave {
         cancel: CancellationToken,
+        /// Outlives `cancel`, to settle a departure already requested.
+        check: CancellationToken,
         done: Completion,
     },
 }
@@ -564,7 +566,11 @@ impl TelegramService {
     pub async fn logout(&self, forget: bool) -> AppResult<()> {
         let mut work = self.work.lock().await;
         if let Work::Discovery { cancel, done }
-        | Work::Leave { cancel, done }
+        | Work::Leave {
+            check: cancel,
+            done,
+            ..
+        }
         | Work::History { cancel, done, .. } = &*work
         {
             let done = done.clone();
