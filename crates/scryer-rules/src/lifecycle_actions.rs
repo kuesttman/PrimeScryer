@@ -418,6 +418,18 @@ pub enum AudioTrackScope {
     Any,
 }
 
+/// The threshold of an allowlist check that takes its list from the library
+/// rules. No list of formats can spell it.
+pub const LIBRARY_RULES_THRESHOLD: &str = "LIBRARY_RULES";
+
+/// A list of accepted formats the library rules hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LibraryRuleList {
+    Containers,
+    VideoCodecs,
+    AudioCodecs,
+}
+
 /// A comparison to perform against the live file or its subject's versions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileTagThreshold {
@@ -428,6 +440,9 @@ pub enum FileTagThreshold {
     VideoCodecAllowlist(Vec<VideoCodec>),
     AudioCodecAllowlist(AudioTrackScope, Vec<AudioCodec>),
     ContainerAllowlist(Vec<String>),
+    /// The list the title's library accepts. The host replaces it with that
+    /// list before it compares a file.
+    LibraryRules(LibraryRuleList),
     MissingMedium(MediumVersionRange),
 }
 
@@ -475,7 +490,16 @@ fn known_resolution_class(value: i32) -> Option<i32> {
 }
 
 impl FileTagThreshold {
-    fn parse(measure: &str, threshold: &str) -> Option<Self> {
+    pub fn parse(measure: &str, threshold: &str) -> Option<Self> {
+        if threshold == LIBRARY_RULES_THRESHOLD {
+            return match measure {
+                "container_allowlist" => Some(LibraryRuleList::Containers),
+                "video_codec_allowlist" => Some(LibraryRuleList::VideoCodecs),
+                "audio_codec_allowlist" => Some(LibraryRuleList::AudioCodecs),
+                _ => None,
+            }
+            .map(Self::LibraryRules);
+        }
         let positive = || threshold.parse::<i32>().ok().filter(|value| *value > 0);
         match measure {
             "video_height" => positive().map(Self::VideoHeight),
@@ -896,6 +920,8 @@ pub struct LifecycleActionScan {
     pub transcode_profiles: Vec<LifecycleActionLiteral>,
     /// File tag definition codes, read from the literal in each check.
     pub file_tag_codes: Vec<LifecycleActionLiteral>,
+    /// Whether a file tag check takes its list from the library rules.
+    pub follows_library_rules: bool,
     /// Conditions that refuse the rule.
     pub errors: Vec<LifecycleActionScanIssue>,
     /// Conditions worth telling the author about that do not refuse the rule.
@@ -1189,7 +1215,7 @@ fn scan_file_tag_check(
         fields.get("file_id")?;
         let tag = fields.get("tag_code")?;
         let code = string_literal(tag)?;
-        FileTagThreshold::parse(
+        let threshold = FileTagThreshold::parse(
             &string_literal(fields.get("measure")?)?,
             &string_literal(fields.get("threshold")?)?,
         )?;
@@ -1197,14 +1223,18 @@ fn scan_file_tag_check(
             return None;
         }
         let (line, column) = source_position(tag);
-        Some(LifecycleActionLiteral {
+        let literal = LifecycleActionLiteral {
             value: code,
             line,
             column,
-        })
+        };
+        Some((literal, threshold))
     })();
     match literal {
-        Some(literal) => scan.file_tag_codes.push(literal),
+        Some((literal, threshold)) => {
+            scan.follows_library_rules |= matches!(threshold, FileTagThreshold::LibraryRules(_));
+            scan.file_tag_codes.push(literal);
+        }
         None => scan.errors.push(issue(
             diagnostic_codes::RULE_ACTION_VALUE_INVALID,
             head.rule_name(),
