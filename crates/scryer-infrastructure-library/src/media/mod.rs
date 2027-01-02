@@ -10,6 +10,7 @@ pub(crate) mod episode_lookup_retry;
 pub(crate) mod id_list_statements;
 pub mod identify_store;
 pub mod images;
+pub mod index_source;
 pub mod libraries;
 pub mod lifecycle_claims;
 pub mod lists;

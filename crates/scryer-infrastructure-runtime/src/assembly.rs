@@ -1327,6 +1327,19 @@ impl DatastoreAssembly {
         ))
     }
 
+    fn index_sources(&self) -> Arc<scryer_application::index_source::Service> {
+        let key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        Arc::new(scryer_application::index_source::Service::new(Arc::new(
+            scryer_infrastructure_library::index_source::IndexSourceStore::new(
+                self.datastore(),
+                key,
+            ),
+        )))
+    }
+
     /// PrimeScryer catalog sources over their store, with the URL sealed by
     /// the configuration-secret key, the local catalog facts read from the
     /// upstream tables, and events published to the domain event stream once
@@ -1986,6 +1999,7 @@ impl DatastoreAssembly {
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
                 .with_download_service(self.download_service())
+                .with_index_sources(self.index_sources())
                 .with_drive_connections(self.drive_connections())
                 .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
@@ -2135,6 +2149,7 @@ impl DatastoreAssembly {
                 .with_list_store(self.list_store())
                 .with_catalog_sources(self.catalog_sources_runtime())
                 .with_download_service(self.download_service())
+                .with_index_sources(self.index_sources())
                 .with_drive_connections(self.drive_connections())
                 .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
