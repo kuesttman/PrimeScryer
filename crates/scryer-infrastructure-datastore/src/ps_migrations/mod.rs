@@ -458,6 +458,12 @@ pub const PS_MIGRATIONS: &[PsMigration] = &[
             "../../../scryer/src/db/primescryer/postgres/0039_operations_limits.sql"
         ),
     },
+    PsMigration {
+        version: 40,
+        description: "agent",
+        sqlite: include_str!("../../../scryer/src/db/primescryer/sqlite/0040_agent.sql"),
+        postgres: include_str!("../../../scryer/src/db/primescryer/postgres/0040_agent.sql"),
+    },
 ];
 
 /// One row of `ps_schema_migrations`.

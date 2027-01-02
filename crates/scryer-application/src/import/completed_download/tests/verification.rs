@@ -178,6 +178,7 @@ fn lantern_cove_release_evidence(
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope,
         profile_slot: scryer_domain::ProfileSlot::main(),
+        preferences_waived: false,
     }
 }
 
@@ -615,6 +616,7 @@ async fn verify_import_keeps_unrecorded_smaller_video_blocking_for_episode_scope
             episode_id: "ep-1".to_string(),
         },
         profile_slot: scryer_domain::ProfileSlot::main(),
+        preferences_waived: false,
     };
 
     assert!(
@@ -1351,6 +1353,7 @@ async fn verify_import_excludes_only_currently_unmonitored_ignored_episodes_from
             episode_ids: vec!["ep-1".to_string(), "ep-2".to_string()],
         },
         profile_slot: scryer_domain::ProfileSlot::main(),
+        preferences_waived: false,
     };
 
     assert!(verify_import_with_release_evidence(&app, &td, 1, &evidence).await);
@@ -1382,6 +1385,7 @@ async fn verify_import_keeps_monitored_ignored_episode_in_wanted_coverage() {
             episode_ids: vec!["ep-1".to_string(), "ep-2".to_string()],
         },
         profile_slot: scryer_domain::ProfileSlot::main(),
+        preferences_waived: false,
     };
 
     assert!(!verify_import_with_release_evidence(&app, &td, 1, &evidence).await);
@@ -1556,6 +1560,7 @@ async fn retry_accepts_a_pack_the_automatic_import_accepts() {
             collection_id: "season-1".to_string(),
         },
         profile_slot: scryer_domain::ProfileSlot::main(),
+        preferences_waived: false,
     };
 
     let (automatic, retry) = verifies_automatic_and_retry(&app, &td, &completed, &evidence).await;

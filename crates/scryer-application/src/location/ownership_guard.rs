@@ -678,6 +678,14 @@ pub const MEDIA_FILE_PRIMARY_ENTRY: GuardedEntry = GuardedEntry {
     constant: "MEDIA_FILE_PRIMARY_ENTRY",
 };
 
+/// Batched automatic role changes for an event or a library job.
+pub const AUTOMATIC_PRIMARY_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::MediaFileMutation,
+    module: "primary_files/automatic.rs",
+    function: "select_primaries",
+    constant: "AUTOMATIC_PRIMARY_ENTRY",
+};
+
 /// Root configuration changes on an existing library.
 pub const LIBRARY_ROOTS_UPDATE_ENTRY: GuardedEntry = GuardedEntry {
     action: GuardedAction::RootConfiguration,
@@ -880,6 +888,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &TITLE_DELETE_ENTRY,
     &MEDIA_FILE_DELETE_ENTRY,
     &MEDIA_FILE_PRIMARY_ENTRY,
+    &AUTOMATIC_PRIMARY_ENTRY,
     &EPISODE_FILE_REASSIGN_ENTRY,
     &EPISODE_LINK_REPAIR_ENTRY,
     &EPISODE_MERGE_ENTRY,
@@ -1635,6 +1644,10 @@ mod tests {
         (
             "lifecycle_rules/action_execution.rs",
             include_str!("../lifecycle_rules/action_execution.rs"),
+        ),
+        (
+            "primary_files/automatic.rs",
+            include_str!("../primary_files/automatic.rs"),
         ),
         (
             "catalog/workflow/metadata.rs",

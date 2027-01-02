@@ -4,6 +4,7 @@ version = "0.23.3"
 edition.workspace = true
 
 [dependencies]
+async-trait = { workspace = true }
 async-graphql = { workspace = true }
 scryer-application = { path = "../scryer-application" }
 scryer-domain = { path = "../scryer-domain" }

@@ -3,6 +3,7 @@ import type { DownloadQueueItem } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
   buildQueueStatusDetail,
+  importRefusalKey,
   normalizeQueueState,
 } from "@/lib/utils/download-queue";
 import { downloadImportActions } from "@/lib/utils/manual-import-actions";
@@ -165,6 +166,7 @@ export type QueueRowPresentation = {
   canDismissImport: boolean;
   canResumeImportTracking: boolean;
   canRetryImportNow: boolean;
+  canImportAnyway: boolean;
   canMarkFailed: boolean;
   canInteractiveManualImport: boolean;
   canDirectManualImport: boolean;
@@ -244,12 +246,18 @@ export function deriveQueueRowPresentation(
                           queueStateLabels[statusBadgeKey.toLowerCase()] ??
                             "queue.state.unknown",
                         );
+  // A refused automatic grab waits in the import queue as pending; it still has
+  // to say which preference refused it.
+  const isRefusedByPreference =
+    displayStateKey === "IMPORT_PENDING" &&
+    importRefusalKey(queueItem) !== null;
   const hasStatusDetails =
     (stateKey === "failed" ||
       stateKey === "warning" ||
       displayStateKey === "REMOVE_FAILED" ||
       displayStateKey === "IMPORT_BLOCKED" ||
-      displayStateKey === "IMPORT_FAILED") &&
+      displayStateKey === "IMPORT_FAILED" ||
+      isRefusedByPreference) &&
     failureReason.length > 0;
   // Every action on this row comes from the server's one answer; the row no
   // longer mixes `displayState` for one button with `trackedState` for the
@@ -262,6 +270,7 @@ export function deriveQueueRowPresentation(
     (displayStateKey === "IMPORT_BLOCKED" ||
       displayStateKey === "IMPORT_FAILED" ||
       displayStateKey === "REMOVE_FAILED" ||
+      isRefusedByPreference ||
       // The client's message is the whole point of a warning: it is what tells
       // the operator which recoverable problem to go and fix.
       displayStateKey === "WARNING") &&
@@ -297,6 +306,7 @@ export function deriveQueueRowPresentation(
     canResumeImportTracking:
       !!queueItem.downloadId && actions.resumeImportTracking === true,
     canRetryImportNow: actions.retryImportNow === true,
+    canImportAnyway: actions.importAnyway === true,
     canMarkFailed: actions.markFailed,
     canInteractiveManualImport: actions.manualImportInteractive,
     canDirectManualImport: actions.manualImportDirect,

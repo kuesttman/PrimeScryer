@@ -594,8 +594,7 @@ fn score_single_release_with_rules(
         ctx,
         rules,
     );
-    let announced_languages = announced_audio_languages(&evidence.parsed, ctx);
-    announced_decision.language = language_rank(&announced_languages, ctx);
+    announced_decision.language = announced_language_rank(&evidence.parsed, listing, ctx);
     let release_score = announced_decision.preference_score;
     // Preserve the acquisition score while comparing only facts measurable for
     // this playback title. Filesystem overhead and other cuts have no title size.
@@ -761,6 +760,71 @@ fn announced_audio_languages(
     crate::release_audio_language_hints_for_title(parsed, None, Some(&title_context), true)
 }
 
+/// Where a release stands on languages as announced, a probable one included.
+///
+/// Portuguese is also read off the indexer's list here: without it, a release
+/// whose indexer confirms Portuguese would rank below one where it is only
+/// probable.
+fn announced_language_rank(
+    parsed: &ParsedReleaseMetadata,
+    listing: Option<&ListingFacts>,
+    ctx: &ScoringContext<'_>,
+) -> crate::AudioLanguageRank {
+    let mut languages = announced_audio_languages(parsed, ctx);
+    if crate::audio_requirements::indexer_reports_audio_language(
+        listing.map(|listing| listing.snapshot.indexer_languages.as_slice()),
+        crate::audio_requirements::PORTUGUESE_AUDIO_LANGUAGE,
+    ) {
+        languages.push(crate::audio_requirements::PORTUGUESE_AUDIO_LANGUAGE.to_string());
+    }
+    let probable = probable_language(parsed, listing, ctx);
+    crate::AudioLanguageRank {
+        required_probable: probable.is_some_and(|language| requires_language(language, ctx)),
+        ..crate::AudioLanguageRank::new(
+            ctx.language_preferences,
+            ctx.language_preferences
+                .evaluate_with_probable(&languages, probable),
+        )
+    }
+}
+
+/// The language this release probably carries without saying so, when the title
+/// requires, prefers or counts it; see
+/// [`crate::audio_requirements::probable_audio_language`]. `None` for a title
+/// that does not ask for it, whose decision must not change.
+fn probable_language(
+    parsed: &ParsedReleaseMetadata,
+    listing: Option<&ListingFacts>,
+    ctx: &ScoringContext<'_>,
+) -> Option<&'static str> {
+    let title_context = crate::title_audio_language_context(
+        ctx.original_language,
+        ctx.original_country,
+        Some(ctx.category),
+        ctx.title_tags,
+    );
+    crate::audio_requirements::probable_audio_language(
+        parsed,
+        listing.map(|listing| listing.snapshot.indexer_languages.as_slice()),
+        Some(&title_context),
+    )
+    .filter(|language| {
+        let preferences = ctx.language_preferences;
+        requires_language(language, ctx)
+            || preferences
+                .preferred
+                .iter()
+                .chain(&preferences.optional)
+                .any(|asked| asked == language)
+    })
+}
+
+fn requires_language(language: &str, ctx: &ScoringContext<'_>) -> bool {
+    ctx.required_audio_languages.iter().any(|required| {
+        crate::normalize_detected_audio_language_code(required).as_deref() == Some(language)
+    })
+}
+
 fn language_rank(languages: &[String], ctx: &ScoringContext<'_>) -> crate::AudioLanguageRank {
     crate::AudioLanguageRank::new(
         ctx.language_preferences,
@@ -825,6 +889,12 @@ fn run_term_pipeline(
     ctx: &ScoringContext<'_>,
     rules: &mut RuleEvaluationBatch,
 ) -> QualityProfileDecision {
+    // Only an announcement can leave a language probable: measured tracks, even
+    // unproven ones, have their own rules below.
+    let probable = file_audio
+        .is_none()
+        .then(|| probable_language(parsed, listing, ctx))
+        .flatten();
     let parsed = &canonical_parse(parsed, listing, ctx);
     let mut resolved_profile = ctx.profile.clone();
     resolved_profile.criteria.required_audio_languages = ctx.required_audio_languages.to_vec();
@@ -832,16 +902,27 @@ fn run_term_pipeline(
     // The announced parse still provides listing facts to rules. Only measured
     // languages can prove a file falls short of the profile's requirement.
     let measured;
-    let requirements_parse =
-        if let Some(audio) = file_audio.filter(|_| !ctx.required_audio_languages.is_empty()) {
-            measured = ParsedReleaseMetadata {
-                languages_audio: audio.languages.clone(),
-                ..parsed.clone()
-            };
-            &measured
-        } else {
-            parsed
+    let requirements_parse = if let Some(audio) =
+        file_audio.filter(|_| !ctx.required_audio_languages.is_empty())
+    {
+        measured = ParsedReleaseMetadata {
+            languages_audio: audio.languages.clone(),
+            ..parsed.clone()
         };
+        &measured
+    } else if let Some(language) = probable.filter(|language| requires_language(language, ctx)) {
+        // The requirement gets the benefit of the doubt. Rules keep reading
+        // `parsed`, so none of them scores the language as present.
+        let mut languages_audio = parsed.languages_audio.clone();
+        languages_audio.push(language.to_string());
+        measured = ParsedReleaseMetadata {
+            languages_audio,
+            ..parsed.clone()
+        };
+        &measured
+    } else {
+        parsed
+    };
     let deferred_audio = file_audio
         .filter(|audio| audio.has_unproven_tracks)
         .map(|_| std::mem::take(&mut resolved_profile.criteria.required_audio_languages));
@@ -854,6 +935,13 @@ fn run_term_pipeline(
         false,
         Some(ctx.category),
     );
+    if probable.is_some() {
+        decision.log_with_source(
+            crate::audio_requirements::AUDIO_LANGUAGE_PROBABLE_CODE,
+            0,
+            ScoringSource::Builtin,
+        );
+    }
     if let Some(requirements) = deferred_audio {
         resolved_profile.criteria.required_audio_languages = requirements;
     }

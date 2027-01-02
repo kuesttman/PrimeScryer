@@ -413,6 +413,7 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
             dismiss_import_warning: actions.dismiss_import_warning,
             resume_import_tracking: actions.resume_import_tracking,
             retry_import_now: actions.retry_import_now,
+            import_anyway: actions.import_anyway,
         },
         seeding_state,
         seed_ratio: seeding.seed_ratio,
@@ -476,6 +477,7 @@ pub fn from_download_queue_item(item: DownloadQueueItem) -> DownloadQueueItemPay
             .import_error_code
             .map(ImportErrorCodeValue::from_domain),
         import_error_message: item.import_error_message,
+        import_refusal_code: item.import_refusal_code,
         imported_at: parse_optional_datetime(item.imported_at, "download queue imported_at"),
         delete_status: item
             .delete_status

@@ -57,6 +57,7 @@ mod library_scan;
 mod lifecycle_action_sequences;
 mod lifecycle_claims;
 mod lifecycle_evaluation;
+mod lifecycle_evaluation_run;
 mod lifecycle_execution;
 mod lifecycle_playback_watch;
 mod lifecycle_profile_evaluations;

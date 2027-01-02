@@ -2,6 +2,16 @@ import { isArchivePasswordFailure } from "@/lib/utils/archive-password-reason";
 import * as React from "react";
 import { Link } from "react-router";
 import { useQuery } from "urql";
+import { useSessionUser } from "@/lib/hooks/use-auth";
+import {
+  hasLibraryPermission,
+  LIBRARY_PERMISSIONS,
+} from "@/lib/utils/permissions";
+import {
+  automaticPrimaryChange,
+  primaryUndoBlocks,
+} from "@/lib/utils/history-primary";
+import { HistoryPrimaryUndo } from "./history-primary-undo";
 import { Link2Off, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { TableDisclosureButton } from "@/components/ui/table-disclosure-button";
@@ -427,6 +437,7 @@ export function HistoryEventTable({
   titleNameMap,
   emptyMessage,
   onRetry,
+  onPrimaryRestored,
   focusEventId,
 }: {
   events: TitleHistoryEvent[];
@@ -435,11 +446,14 @@ export function HistoryEventTable({
   titleNameMap?: Record<string, string>;
   emptyMessage?: string;
   onRetry?: (importId: string, password?: string) => Promise<void>;
+  onPrimaryRestored?: () => void;
   /** Row a link opened: expanded, marked and scrolled to once it loads. */
   focusEventId?: string | null;
 }) {
   const t = useTranslate();
   const dateTimeFormat = useUiDateTimeFormat();
+  const user = useSessionUser();
+  const undoBlocks = React.useMemo(() => primaryUndoBlocks(events), [events]);
   const [expandedRows, setExpandedRows] = React.useState<
     Record<string, boolean>
   >({});
@@ -580,7 +594,10 @@ export function HistoryEventTable({
           {events.map((event) => {
             const meta = getTitleHistoryEventMeta(event.eventType);
             const titleHref = titleHistoryHref(event);
-            const releaseName = primarySourceLabel(event);
+            const primary = automaticPrimaryChange(event);
+            const releaseName = primary
+              ? `${primary.previous ?? t("label.none")} → ${primary.selected}`
+              : primarySourceLabel(event);
             const qualityProfileLabel = qualityProfileRowLabel(
               event.qualityProfile,
               t,
@@ -639,7 +656,9 @@ export function HistoryEventTable({
                     >
                       <HistoryEventIcon eventType={event.eventType} size={14} />
                       <span>
-                        {getTitleHistoryEventLabel(event.eventType, t)}
+                        {primary
+                          ? t("history.automaticPrimary")
+                          : getTitleHistoryEventLabel(event.eventType, t)}
                       </span>
                     </span>
                     {failedLinkPlacements(event.filePlacements).length > 0 ? (
@@ -698,6 +717,22 @@ export function HistoryEventTable({
                         {releaseName}
                       </div>
                     </ActionTooltip>
+                    {primary?.undo &&
+                    primary.previous &&
+                    event.titleId &&
+                    hasLibraryPermission(
+                      user,
+                      event.libraryId,
+                      LIBRARY_PERMISSIONS.manageTitles,
+                    ) ? (
+                      <HistoryPrimaryUndo
+                        titleId={event.titleId}
+                        previous={primary.previous}
+                        change={primary.undo}
+                        blocked={undoBlocks.get(event.id)}
+                        onRestored={onPrimaryRestored}
+                      />
+                    ) : null}
                     {qualityProfileLabel ? (
                       <div className="mt-1 truncate text-xs text-muted-foreground">
                         {qualityProfileLabel}

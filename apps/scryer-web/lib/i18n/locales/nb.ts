@@ -1729,6 +1729,18 @@ const nb: LocaleDictionary = {
     "Dette nye importforsøket kjører allerede eller venter på avstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Importoppføringen for det nye forsøket ble ikke funnet.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ingen preferanse holder denne importen tilbake, så det er ingenting å importere likevel. Oppdater køen.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Filen har ikke lyd på et påkrevd språk.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Filens kvalitet er ikke den utgivelsen oppga.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Tittelens kvalitetsprofil avviser denne filen.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Nedlastingsreglene dine avviser denne filen.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "En nedlastingsregel kunne ikke vurderes for denne filen.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatiske nye importforsøk er stoppet: gjentatte forsøk ga ingen fremgang. Prøv importen på nytt når årsaken er rettet.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -5974,6 +5986,33 @@ const nb: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Dette søket kjører ikke lenger.",
   "jobs.cancelSearchFailed": "Kunne ikke avbryte søket.",
   "jobs.action.runArtworkNow": "Kjør nå (overstyr tidsplan)",
+  "operations.serversTab": "Servere og grenser",
+  "operations.servers": "Servere",
+  "operations.noServers": "Ingen servere har meldt seg ennå.",
+  "operations.disk": "Disk",
+  "operations.lowDisk": "Disken er nesten full",
+  "operations.idle": "Ingen aktive jobber",
+  "operations.bandwidth": "Båndbredde i bruk",
+  "operations.driveToday": "Disk i dag",
+  "operations.quota": "Daglig kvote for Google Disk",
+  "operations.quotaReached": "Kvoten er nådd",
+  "operations.waitingSchedule":
+    "Venter på at den planlagte pausen skal ta slutt.",
+  "operations.waitingQuota": "Venter: Dagens Drive-kvote er nådd.",
+  "operations.pauseUploads": "Sett opplastinger på pause til midnatt",
+  "operations.warnOnly": "Bare varsle",
+  "operations.bandwidthCap": "Båndbreddegrense",
+  "operations.pauses": "Pausetider",
+  "operations.localTime":
+    "Instansens lokale tid. Pauser som går over midnatt, starter på de valgte dagene.",
+  "operations.noPauses": "Ingen planlagte pauser.",
+  "operations.invalidPauseName":
+    "Skriv inn et navn på pausen på maksimalt 80 tegn.",
+  "operations.quotaAction": "Når kvoten er nådd",
+  "operations.invalidQuota": "Angi et positivt helt antall GB.",
+  "operations.invalidBandwidth":
+    "Bruk positive heltall i Mbps for opptil 64 servere.",
+  "operations.invalidWindow": "Velg minst én dag og to ulike klokkeslett.",
   "operations.title": "Operasjoner",
   "operations.now": "Nå",
   "operations.results": "Resultater og feil",
@@ -7680,6 +7719,9 @@ const nb: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits.one": "+{{count}} valgfritt",
   "nzb.audioLanguageHint":
     "Hvordan denne utgivelsen rangeres mot preferansene for lydspråk",
+  "nzb.audioLanguageProbable": "Sannsynligvis portugisisk",
+  "nzb.audioLanguageProbableHint":
+    "Navnet lover mer enn ett lydspor uten å nevne språkene. Sporene i filen kontrolleres etter nedlasting.",
   "nzb.noResultsYet": "Ingen utgivelsestreff ennå.",
   "nzb.currentFile": "Nåværende fil",
   "nzb.searchFailed": "Utgivelsessøket mislyktes.",
@@ -8117,6 +8159,10 @@ const nb: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} valgt",
   "activity.importEmpty": "Ingen importelementer.",
   "activity.activityEmpty": "Ingen aktive nedlastinger.",
+  "activity.clientUnresponsive":
+    "{{client}} svarer ikke. Klientens nedlastinger nedenfor kan være utdaterte.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} svarer ikke. Klientens nedlastinger vises slik de var {{time}}.",
   "activity.queueStale":
     "Kødataene er utdaterte; viser den siste vellykkede oppdateringen.",
   "queue.title": "Tittel",
@@ -8165,6 +8211,14 @@ const nb: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Kunne ikke skrive til målet i biblioteket.",
   "queue.offer.sourceRetained": "Importert. Nedlastingen er beholdt.",
+  "queue.importAnyway": "Importer likevel",
+  "queue.importAnywayConfirmTitle": "Importere denne nedlastingen likevel?",
+  "queue.importAnywayConfirmDescription":
+    "Preferansene dine settes til side bare for denne importen; alle andre kontroller gjelder fortsatt. Hvis biblioteket allerede har dette elementet, erstattes ikke filen; bruk manuell import til det.",
+  "queue.importAnywayRan": "Importen ble kjørt. Køen viser resultatet.",
+  "queue.importAnywayFailed":
+    "Kunne ikke importere denne nedlastingen likevel.",
+  "queue.clientOutdated": "Utdatert: klienten svarer ikke",
   "queue.retryImportNow": "Prøv importen på nytt nå",
   "queue.retryImportNowSuccess": "Importen kjøres snart.",
   "queue.retryImportNowFailed": "Kunne ikke prøve importen på nytt.",
@@ -9718,6 +9772,28 @@ const nb: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kunne ikke oppdatere poengsummer. Sjekk utvalget og tillatelsene dine.",
   "mediaFile.primary": "Primær",
+  "settings.automaticPrimary": "Velg primærfil automatisk",
+  "settings.automaticPrimaryHelp":
+    "Velg filen med høyest poengsum i alle biblioteker når filer endres eller analysen er ferdig. Manuelle valg beholdes.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Gå gjennom primærfiler",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Velg de beste filene i hele dette biblioteket. Manuelle valg og filer på disken beholdes.",
+  "settings.primaryChanges": "Foreslåtte endringer på denne siden · {{count}}",
+  "settings.primaryMore": "Det er mer å sjekke på neste side.",
+  "jobs.primaryChanged": "Utførte endringer · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Primærfilen ble endret under oppdateringen. Prøv igjen.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Valg av primærfil er ikke tilgjengelig.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Du kan ikke angre fordi primærfilen er endret.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Du kan ikke angre fordi den forrige filen ikke lenger er tilgjengelig.",
+  "history.automaticPrimary": "Primærfil endret automatisk",
+  "history.undoAutomaticPrimary":
+    "Velge denne tidligere filen manuelt? Den erstatter det nåværende valget.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatisk valg av primærfil er slått av.",
   "mediaFile.manualPrimary": "Primær (manuelt valgt)",
   "mediaFile.clearManualPrimary": "Tilbake til automatisk valg",
   "mediaFile.additional": "Tillegg",
@@ -10209,6 +10285,8 @@ const nb: LocaleDictionary = {
   "status.indexerUpdated": "Indekseren er oppdatert.",
   "status.indexerSynced":
     "Indekserne som administreres av {{name}}, er synkronisert.",
+  "status.indexerSyncedPublicDisabled":
+    "Indekserne som administreres av {{name}}, er synkronisert. Nye offentlige indeksere som forble slått av: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Elementer for gjenoppretting av avvik lagt i kø: {{count}}.",
   "status.titleScanSuccess":
@@ -11743,6 +11821,24 @@ const nb: LocaleDictionary = {
     "Velg regelen det skal handles på. Regler handler bare for seg selv, så å handle nå krever én regel.",
   "settings.lifecycleRunStarted": "Kjøringen er startet.",
   "settings.lifecycleRunNotStarted": "Ingenting ble startet: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Siste manuelle evaluering",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Den kjører i bakgrunnen: du kan forlate siden og komme tilbake.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} evaluert · {{matched}} treff · {{opened}} åpnet · {{closed}} lukket · {{held}} holdt tilbake · {{errors}} feil",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regler som mislyktes: {{failed}}. Kandidatene deres ble holdt tilbake.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Livssyklusregler er slått av for denne instansen.",
+  "settings.lifecycleRunReason.ruleDisabled": "Denne regelen er deaktivert.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Livssyklushandlinger er satt på pause for denne instansen.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Denne regelen kjører allerede. Prøv igjen når den er ferdig.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Denne evalueringen kjører allerede.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stoppet før evalueringen var ferdig. Kjør den på nytt.",
   "settings.lifecycleEvaluationRunsTitle": "Evalueringskjøringer",
   "settings.lifecycleEvaluationRunsEmpty":
     "Ingen evalueringskjøringer er registrert ennå.",

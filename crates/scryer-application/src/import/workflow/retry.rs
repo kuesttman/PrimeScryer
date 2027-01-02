@@ -134,6 +134,16 @@ pub(crate) async fn retry_tracked_import(
         &tracked.client_type,
         &tracked.client_item.download_client_item_id,
     );
+    let import_id = latest_import_of_download(app, source, tracked.download_id).await?;
+    retry_failed_import(app, actor, &import_id, None).await
+}
+
+/// The newest import attempt of a download, as its client job names it now.
+pub(crate) async fn latest_import_of_download(
+    app: &AppUseCase,
+    source: ClientJobLocator,
+    download_id: scryer_domain::download_identity::DownloadId,
+) -> AppResult<String> {
     let mut records = app
         .services
         .workflow
@@ -148,9 +158,9 @@ pub(crate) async fn retry_tracked_import(
             .imports
             .canonical_download_id_for_import(&record.id)
             .await?
-            == Some(tracked.download_id)
+            == Some(download_id)
         {
-            return retry_failed_import(app, actor, &record.id, None).await;
+            return Ok(record.id);
         }
     }
     Err(AppError::validation_refused(crate::error_reasons::import::NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE, "no completed import attempt is available to retry; use manual import"))

@@ -108,7 +108,7 @@ impl ServerHandler for ScryerMcpServer {
         let result_max_bytes = tools::RESULT_MAX_BYTES;
         let tool_context = ToolContext {
             auth: self.auth.clone(),
-            caller,
+            caller: caller.into_tool_caller(),
             diagnostics: self.diagnostics.clone(),
             cancelled: Arc::new(AtomicBool::new(false)),
             result_max_bytes,
@@ -150,7 +150,7 @@ impl ServerHandler for ScryerMcpServer {
 
 /// Raises the call's cancellation flag when the call ends, however it ends,
 /// so blocking work still running for it stops.
-struct RaiseOnDrop(Arc<AtomicBool>);
+pub(super) struct RaiseOnDrop(pub(super) Arc<AtomicBool>);
 
 impl Drop for RaiseOnDrop {
     fn drop(&mut self) {

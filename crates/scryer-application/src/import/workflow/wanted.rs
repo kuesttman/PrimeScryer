@@ -615,7 +615,10 @@ async fn execute_resolved_episode_import(
                 expected_runtime_seconds,
             )
         }
-    };
+    }
+    .with_preference_waiver(
+        origin.preference_waiver(!primary_files.is_empty(), retain_offer_files),
+    );
     // Only filename checks wait for the probe. The source and season folder
     // are already known, so unpacking and space checks still run first.
     use crate::import_checks::ImportCheckPhase;

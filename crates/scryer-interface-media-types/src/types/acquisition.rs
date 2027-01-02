@@ -331,7 +331,9 @@ pub struct QualityProfileDecisionPayload {
 /// Every field is neutral when no preferences are configured.
 pub struct AudioLanguageRankPayload {
     /// Position of the first preferred language present; 0 is best, and the
-    /// length of the preferred list means none is present.
+    /// length of the preferred list means none is present. A language that is
+    /// only probable is not counted here; the scoring log then has an
+    /// `audio_language_probable` entry.
     pub preferred_rank: i32,
     /// Length of the preferred list; 0 when no preferred language is configured.
     pub preferred_count: i32,
@@ -680,6 +682,8 @@ pub struct IndexerConfigSyncPayload {
     pub parent_config_id: ID,
     /// IDs created by synchronization.
     pub created_ids: Vec<ID>,
+    /// IDs from `createdIds` that belong to public trackers, created turned off until an operator turns them on.
+    pub disabled_public_ids: Vec<ID>,
     /// IDs updated by synchronization.
     pub updated_ids: Vec<ID>,
     /// IDs deleted by synchronization.

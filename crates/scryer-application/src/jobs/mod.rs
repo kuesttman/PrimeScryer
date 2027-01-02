@@ -6,6 +6,7 @@ pub mod external_work;
 pub(crate) mod handle;
 pub(crate) mod housekeeping;
 pub(crate) mod image_runs;
+pub(crate) mod primary_library;
 mod recycle_history;
 #[path = "jobs.rs"]
 pub(crate) mod runtime;

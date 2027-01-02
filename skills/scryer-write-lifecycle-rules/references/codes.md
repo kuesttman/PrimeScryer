@@ -68,6 +68,18 @@ State changes:
 | `LIFECYCLE_RULE_ACTIONS_UNREADABLE` | Saved before rules declared actions; save the source again. |
 | `LIFECYCLE_ACTION_RUN_RULE_REQUIRED` | Acting now needs a rule; this skill never acts now. |
 
+Evaluate now (`reason`, or the run's `outcomeReason`):
+
+| Reason | Meaning |
+| --- | --- |
+| `LIFECYCLE_EVALUATION_GATE_DISABLED` | The instance's lifecycle switch is off; nothing was evaluated. |
+| `LIFECYCLE_RULE_DISABLED` | The rule is `DISABLED`; set it to `DRY_RUN` first. |
+| `LIFECYCLE_RULE_ALREADY_RUNNING` | The rule's own schedule, or a pass over every rule, is working on it. Ask again later. |
+| `LIFECYCLE_EVALUATION_ALREADY_RUNNING` | This evaluation is already running; follow `jobRun`. |
+| `LIFECYCLE_EVALUATION_INTERRUPTED`, `JOB_RUN_ABANDONED` | Scryer stopped before it finished. Start it again after a yes. |
+| `JOB_RUN_CANCELLED` | Someone cancelled it. |
+| `LIFECYCLE_RULE_COMPILE_FAILED`, `LIFECYCLE_RULE_EVALUATION_FAILED` | The rule failed; `errorText` has the detail. |
+
 Rule `loadRefusal`: `LIFECYCLE_RULE_ACTIONS_UNREADABLE`, or
 `LIFECYCLE_RULE_ARMED_WITHOUT_MAX_TITLES_PER_RUN` (enabled, deletes, no cap:
 it evaluates but does not act until a cap is set).

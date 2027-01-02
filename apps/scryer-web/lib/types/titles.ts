@@ -111,6 +111,7 @@ export type TitleCollectionRecord = {
 };
 
 export type PrimaryFileChange = {
+  expectedPrimaryFileId?: string;
   fileId: string;
   action: "set" | "clear";
   episodeId?: string;

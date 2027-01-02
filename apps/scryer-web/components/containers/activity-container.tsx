@@ -198,6 +198,7 @@ export const ActivityContainer = memo(function ActivityContainer({
     queueHasMore,
     queueAvailableClients,
     queueStale,
+    queueUnresponsiveClients,
     lastRefreshedAt: queueLastRefreshedAt,
     refreshQueue,
     loadMoreQueue,
@@ -500,6 +501,34 @@ export const ActivityContainer = memo(function ActivityContainer({
         return;
       }
       setGlobalStatus(t("queue.retryImportNowSuccess"), { level: "SUCCESS" });
+      await refreshVisibleTab();
+    },
+    [executeRetryTrackedDownloadImport, refreshVisibleTab, setGlobalStatus, t],
+  );
+
+  const requestImportAnyway = useCallback(
+    async (item: DownloadQueueItem) => {
+      const result = await executeRetryTrackedDownloadImport({
+        input: {
+          clientId: item.clientId,
+          clientType: item.clientType,
+          downloadClientItemId: item.downloadClientItemId,
+          importAnyway: true,
+        },
+      });
+      if (result.error) {
+        setGlobalStatus(
+          userFacingGraphQlErrorMessage(
+            result.error,
+            t("queue.importAnywayFailed"),
+            t,
+          ),
+          { level: "ERROR" },
+        );
+      } else {
+        setGlobalStatus(t("queue.importAnywayRan"));
+      }
+      // Refused or not, the row may have changed since it was drawn.
       await refreshVisibleTab();
     },
     [executeRetryTrackedDownloadImport, refreshVisibleTab, setGlobalStatus, t],
@@ -852,6 +881,8 @@ export const ActivityContainer = memo(function ActivityContainer({
             activeTab === "activity"
               ? queueStale
               : Boolean(importError && importLastRefreshedAt),
+          queueUnresponsiveClients:
+            activeTab === "activity" ? queueUnresponsiveClients : [],
           activeImportStreams,
           onVisibleQueueOffsetChange:
             activeTab === "activity" ? setVisibleQueueOffset : undefined,
@@ -861,6 +892,7 @@ export const ActivityContainer = memo(function ActivityContainer({
           },
           requestIgnore,
           requestRetryImportNow,
+          requestImportAnyway,
           requestSetImportDismissed,
           requestMarkFailed,
           requestIgnoreItems,

@@ -217,6 +217,16 @@ export function OperationCard({
               {message}
             </p>
           )}
+          {(work?.pauseReason === "SCHEDULE" ||
+            work?.pauseReason === "DRIVE_QUOTA") && (
+            <p className="text-[var(--scry-warning-text)]">
+              {t(
+                work.pauseReason === "SCHEDULE"
+                  ? "operations.waitingSchedule"
+                  : "operations.waitingQuota",
+              )}
+            </p>
+          )}
           {work?.noSignal && work.lastReportAt && (
             <p className="text-[var(--scry-warning-text)]">
               {t("operations.lastSignal", { value: time(work.lastReportAt) })}

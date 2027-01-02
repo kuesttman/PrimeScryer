@@ -363,6 +363,7 @@ impl AppUseCase {
                 base_url,
                 config_json,
                 is_enabled: parent.is_enabled && child.is_enabled,
+                is_public: child.is_public,
                 enable_interactive_search: child.enable_interactive_search,
                 enable_auto_search: child.enable_auto_search,
                 managed_metadata_json,

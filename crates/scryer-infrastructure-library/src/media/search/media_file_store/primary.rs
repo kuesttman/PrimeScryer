@@ -75,9 +75,15 @@ pub(super) async fn change(
         Coverage::Episode(id) => {
             args.push(Text(id.clone()));
             args.push(Text(profile.clone()));
-            "mf.id IN (SELECT e.file_id FROM file_episode_map e WHERE e.episode_id = {}
-                AND e.role = 'primary' AND e.profile_slot = {})"
-                .to_owned()
+            let live_only = if request.expected_primary_file_id.is_some() {
+                format!(" AND {live}")
+            } else {
+                String::new()
+            };
+            format!(
+                "mf.id IN (SELECT e.file_id FROM file_episode_map e WHERE e.episode_id = {{}}
+                AND e.role = 'primary' AND e.profile_slot = {{}}){live_only}"
+            )
         }
         Coverage::SeriesMovie(id) => {
             args.push(Text(id.clone()));

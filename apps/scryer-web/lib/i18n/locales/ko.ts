@@ -1188,6 +1188,18 @@ const ko: LocaleDictionary = {
     "이 가져오기 재시도가 이미 실행 중이거나 조정을 기다리고 있습니다.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "재시도할 가져오기 기록을 찾을 수 없습니다.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "이 가져오기를 막는 기본 설정 조건이 없으므로 예외로 가져올 항목이 없습니다. 대기열을 새로 고치세요.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "파일에 필수 언어의 오디오가 없습니다.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "파일의 품질이 릴리스에 표시된 것과 다릅니다.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "타이틀의 품질 프로필이 이 파일을 거부합니다.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "다운로드 규칙이 이 파일을 거부합니다.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "이 파일에 대해 다운로드 규칙을 평가할 수 없습니다.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "반복된 시도에 진척이 없어 자동 가져오기 재시도를 중단했습니다. 원인을 해결한 뒤 가져오기를 다시 시도하세요.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -5633,6 +5645,33 @@ const ko: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "이 검색은 더 이상 실행 중이 아닙니다.",
   "jobs.cancelSearchFailed": "검색을 취소하지 못했습니다.",
   "jobs.action.runArtworkNow": "지금 실행(일정 무시)",
+  "operations.serversTab": "서버 및 제한",
+  "operations.servers": "서버",
+  "operations.noServers": "아직 신호를 보낸 서버가 없습니다.",
+  "operations.disk": "디스크",
+  "operations.lowDisk": "디스크가 거의 가득 참",
+  "operations.idle": "활성 작업 없음",
+  "operations.bandwidth": "사용 중인 대역폭",
+  "operations.driveToday": "오늘의 드라이브 사용량",
+  "operations.quota": "드라이브 일일 할당량",
+  "operations.quotaReached": "할당량 도달",
+  "operations.waitingSchedule":
+    "예약된 일시 중지가 끝나기를 기다리는 중입니다.",
+  "operations.waitingQuota": "대기 중: Drive 일일 할당량에 도달했습니다.",
+  "operations.pauseUploads": "자정까지 업로드 일시 중지",
+  "operations.warnOnly": "경고만 표시",
+  "operations.bandwidthCap": "대역폭 제한",
+  "operations.pauses": "일시 중지 시간대",
+  "operations.localTime":
+    "인스턴스의 현지 시간입니다. 자정을 넘기는 일시 중지는 선택한 요일에 시작됩니다.",
+  "operations.noPauses": "예약된 일시 중지가 없습니다.",
+  "operations.invalidPauseName": "80자 이내의 일시 정지 이름을 입력하세요.",
+  "operations.quotaAction": "할당량에 도달하면",
+  "operations.invalidQuota": "GB 단위로 양의 정수를 입력하세요.",
+  "operations.invalidBandwidth":
+    "최대 64개 서버에 Mbps 단위로 양의 정수를 입력하세요.",
+  "operations.invalidWindow":
+    "요일을 하나 이상 선택하고 서로 다른 두 시간을 지정하세요.",
   "operations.title": "작업",
   "operations.now": "현재",
   "operations.results": "결과 및 오류",
@@ -7801,6 +7840,9 @@ const ko: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "선호 언어 없음",
   "nzb.audioLanguageOptionalHits": "선택 +{{count}}",
   "nzb.audioLanguageHint": "오디오 언어 선호 설정에 따른 이 릴리스의 순위",
+  "nzb.audioLanguageProbable": "포르투갈어일 가능성 높음",
+  "nzb.audioLanguageProbableHint":
+    "이름에 오디오 트랙이 여러 개라고 되어 있지만 언어는 표시되어 있지 않습니다. 파일의 트랙은 다운로드 후에 확인합니다.",
   "nzb.noResultsYet": "아직 릴리스 매치가 없습니다.",
   "nzb.currentFile": "현재 파일",
   "nzb.searchFailed": "릴리스 검색에 실패했습니다.",
@@ -8228,6 +8270,10 @@ const ko: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}}개 선택됨",
   "activity.importEmpty": "가져오기 항목이 없습니다.",
   "activity.activityEmpty": "진행 중인 다운로드가 없습니다.",
+  "activity.clientUnresponsive":
+    "{{client}}이(가) 응답하지 않습니다. 아래 다운로드 정보가 오래되었을 수 있습니다.",
+  "activity.clientUnresponsiveSince":
+    "{{client}}이(가) 응답하지 않습니다. 다운로드는 {{time}} 기준으로 표시됩니다.",
   "activity.queueStale":
     "대기열 데이터가 오래되었습니다. 마지막으로 성공한 새로 고침 결과를 표시합니다.",
   "queue.title": "제목",
@@ -8273,6 +8319,14 @@ const ko: LocaleDictionary = {
     "이 대상에는 이미 라이브러리 파일이 있습니다. 두 파일을 모두 보존했습니다.",
   "queue.offer.destinationUnwritable": "라이브러리 대상에 쓸 수 없습니다.",
   "queue.offer.sourceRetained": "가져오기 완료. 다운로드 보존.",
+  "queue.importAnyway": "그래도 가져오기",
+  "queue.importAnywayConfirmTitle": "이 다운로드를 그래도 가져올까요?",
+  "queue.importAnywayConfirmDescription":
+    "이번 가져오기에만 기본 설정 조건을 적용하지 않으며, 다른 모든 검사는 그대로 적용됩니다. 라이브러리에 이 항목이 이미 있으면 기존 파일을 대체하지 않습니다. 대체하려면 수동 가져오기를 사용하세요.",
+  "queue.importAnywayRan":
+    "가져오기를 실행했습니다. 결과는 대기열에 표시됩니다.",
+  "queue.importAnywayFailed": "이 다운로드를 가져오지 못했습니다.",
+  "queue.clientOutdated": "오래된 정보: 클라이언트 응답 없음",
   "queue.retryImportNow": "지금 가져오기 재시도",
   "queue.retryImportNowSuccess": "곧 가져오기가 실행됩니다.",
   "queue.retryImportNowFailed": "가져오기를 재시도하지 못했습니다.",
@@ -9433,6 +9487,28 @@ const ko: LocaleDictionary = {
   "scoring.refreshFailed":
     "점수를 새로 고칠 수 없습니다. 선택 항목과 권한을 확인하세요.",
   "mediaFile.primary": "기본",
+  "settings.automaticPrimary": "기본 파일 자동 선택",
+  "settings.automaticPrimaryHelp":
+    "모든 라이브러리에서 파일이 변경되거나 분석이 끝나면 점수가 가장 높은 파일을 선택합니다. 수동 선택은 유지됩니다.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "기본 파일 다시 검토",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "이 라이브러리 전체에서 가장 적합한 파일을 선택합니다. 수동 선택과 디스크의 파일은 그대로 유지됩니다.",
+  "settings.primaryChanges": "이 페이지의 변경 제안 건수 · {{count}}",
+  "settings.primaryMore": "다음 페이지에 확인할 항목이 더 있습니다.",
+  "jobs.primaryChanged": "적용된 변경 건수 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "업데이트 중에 기본 파일이 변경되었습니다. 다시 시도하세요.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "기본 파일을 선택할 수 없습니다.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "기본 파일이 변경되어 실행을 취소할 수 없습니다.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "이전 파일을 더 이상 사용할 수 없어 실행을 취소할 수 없습니다.",
+  "history.automaticPrimary": "기본 파일이 자동으로 변경됨",
+  "history.undoAutomaticPrimary":
+    "이전 파일을 수동으로 선택하시겠습니까? 현재 선택이 대체됩니다.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "기본 파일 자동 선택이 꺼져 있습니다.",
   "mediaFile.manualPrimary": "기본 (수동)",
   "mediaFile.clearManualPrimary": "자동 선택으로 돌아가기",
   "mediaFile.additional": "추가",
@@ -9911,6 +9987,8 @@ const ko: LocaleDictionary = {
   "status.indexerCreated": "인덱서가 저장되었습니다.",
   "status.indexerUpdated": "인덱서가 업데이트되었습니다.",
   "status.indexerSynced": "{{name}}이(가) 관리하는 인덱서를 동기화했습니다.",
+  "status.indexerSyncedPublicDisabled":
+    "{{name}}이(가) 관리하는 인덱서를 동기화했습니다. 꺼진 상태로 추가된 새 공개 인덱서: {{count}}개.",
   "status.mismatchRecoveryQueued":
     "불일치 복구 항목 {{count}}개를 대기열에 추가했습니다.",
   "status.titleScanSuccess":
@@ -11261,6 +11339,25 @@ const ko: LocaleDictionary = {
   "settings.lifecycleRunStarted": "실행을 시작했습니다.",
   "settings.lifecycleRunNotStarted":
     "아무것도 시작되지 않았습니다: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "최근 수동 평가",
+  "settings.lifecycleEvaluationLeaveHint":
+    "백그라운드에서 실행됩니다. 이 페이지를 떠났다가 다시 돌아와도 됩니다.",
+  "settings.lifecycleEvaluationResult":
+    "평가 {{evaluated}} · 일치 {{matched}} · 새로 열림 {{opened}} · 닫힘 {{closed}} · 보류 {{held}} · 오류 {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "실패한 규칙: {{failed}}. 해당 후보는 보류되었습니다.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "이 인스턴스에서 수명 주기 규칙이 꺼져 있습니다.",
+  "settings.lifecycleRunReason.ruleDisabled":
+    "이 규칙은 비활성화되어 있습니다.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "이 인스턴스에서 수명 주기 작업이 일시 중지되었습니다.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "이 규칙은 이미 실행 중입니다. 끝난 후 다시 시도하세요.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "이 평가는 이미 실행 중입니다.",
+  "settings.lifecycleRunReason.interrupted":
+    "평가가 끝나기 전에 PrimeScryer가 중지되었습니다. 다시 실행하세요.",
   "settings.lifecycleEvaluationRunsTitle": "평가 실행",
   "settings.lifecycleEvaluationRunsEmpty": "아직 기록된 평가 실행이 없습니다.",
   "settings.lifecycleActionRunsTitle": "작업 실행",

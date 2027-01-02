@@ -59,7 +59,9 @@ pub(crate) trait PreferenceStep: Sync {
 
     /// The comparator: `Greater` means the candidate is better than what it
     /// is measured against. Must give `Equal` for a side against itself and
-    /// reverse when the sides swap.
+    /// reverse when the sides swap. The one exception is a side whose audio
+    /// language is only probable: a candidate gains nothing by it, a held file
+    /// keeps it; see [`crate::AudioLanguageMatch`].
     fn compare(&self, candidate: &Facts<'_>, held: &Facts<'_>) -> Ordering;
 
     /// The step as an ascending sort key for search results: lower sorts
@@ -69,7 +71,9 @@ pub(crate) trait PreferenceStep: Sync {
     /// Whether [`ordinal`](Self::ordinal) sorts two sides measured on their
     /// own exactly as [`compare`](Self::compare) orders them. Only a step
     /// whose sort key is derived from what the scope already holds, rather
-    /// than from the release alone, says no. The step contract tests read it.
+    /// than from the release alone, says no. Sides with a probable language
+    /// are the exception [`compare`](Self::compare) names. The step contract
+    /// tests read it.
     #[cfg(test)]
     fn ordinal_follows_compare(&self) -> bool {
         true
@@ -307,15 +311,15 @@ impl PreferenceStep for PreferredLanguageStep {
     }
 
     fn compare(&self, candidate: &Facts<'_>, held: &Facts<'_>) -> Ordering {
-        held.side
+        candidate
+            .side
             .language
             .matched
-            .preferred_rank
-            .cmp(&candidate.side.language.matched.preferred_rank)
+            .preferred_over(held.side.language.matched)
     }
 
     fn ordinal(&self, facts: &RankFacts) -> i64 {
-        i64::from(facts.side.language.matched.preferred_rank)
+        facts.side.language.matched.preferred_ordinal()
     }
 
     fn cutoff_escape(&self) -> CutoffEscape {
@@ -397,12 +401,11 @@ impl PreferenceStep for OptionalLanguagesStep {
             .side
             .language
             .matched
-            .optional_hits
-            .cmp(&held.side.language.matched.optional_hits)
+            .optional_over(held.side.language.matched)
     }
 
     fn ordinal(&self, facts: &RankFacts) -> i64 {
-        -i64::from(facts.side.language.matched.optional_hits)
+        facts.side.language.matched.optional_ordinal()
     }
 
     fn cutoff_escape(&self) -> CutoffEscape {

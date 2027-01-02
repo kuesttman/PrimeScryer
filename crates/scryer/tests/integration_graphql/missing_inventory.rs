@@ -196,6 +196,7 @@ impl DriveGateway for UnexpectedIo {
         _: &DriveCredential,
         _: &DriveRoot,
         _: &str,
+        _: &scryer_application::intake::DiscardPaths,
         _: tokio::time::Instant,
     ) -> DriveResult<()> {
         self.drive()

@@ -16,6 +16,7 @@
 //! attach a bearer token it does not hold. A Host allow-list must come back
 //! before any caller other than an API key is admitted here.
 
+pub(crate) mod agent;
 mod catalog;
 mod confirm;
 mod schema_index;

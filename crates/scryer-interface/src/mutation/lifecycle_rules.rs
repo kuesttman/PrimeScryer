@@ -394,10 +394,7 @@ impl LifecycleRuleMutations {
             .await
             .map_err(to_gql_error)?;
 
-        Ok(LifecycleEvaluationTriggerPayload {
-            started: trigger.started,
-            message: trigger.message,
-        })
+        Ok(crate::mappers::from_lifecycle_evaluation_trigger(trigger))
     }
 
     /// Set the instance-wide lifecycle switches. Omitted fields keep their stored value.
@@ -489,10 +486,12 @@ impl LifecycleRuleMutations {
 
     /// Run lifecycle evaluation now.
     ///
-    /// Without a rule, this starts the ordinary scheduled job so the run shows
-    /// up in the system-jobs surface, and returns as soon as it is accepted.
-    /// Scoped to one rule it runs inline instead, because the job seam carries
-    /// no parameters; that path is bounded by the rule's own library scope.
+    /// Starts a background job run over one rule, or over every enabled rule,
+    /// and returns it at once. The run reports the titles evaluated, can be
+    /// cancelled, and stores its counts when it ends; for one rule its
+    /// `triggerRefId` names the rule. It records candidates and never acts on
+    /// them. Asking again while the same evaluation runs starts nothing and
+    /// returns that run.
     async fn run_lifecycle_evaluation_now(
         &self,
         ctx: &Context<'_>,

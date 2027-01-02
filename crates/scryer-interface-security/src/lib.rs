@@ -276,6 +276,9 @@ impl UserMutations {
             auth_runtime_from_ctx(ctx).invalidate_connections();
             user
         };
+        if user_id == actor.id {
+            auth_runtime_from_ctx(ctx).revoke_user_connections(&user.id);
+        }
         let user = app
             .attach_user_authorization(user)
             .await

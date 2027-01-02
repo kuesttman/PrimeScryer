@@ -2246,6 +2246,7 @@ pub fn weaver_item_to_queue_item(job: &WeaverQueueItem) -> DownloadQueueItem {
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,

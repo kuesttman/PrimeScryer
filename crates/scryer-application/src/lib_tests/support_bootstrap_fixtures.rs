@@ -1953,6 +1953,7 @@ pub(super) async fn update_default_library_roots(
 
 pub(super) fn empty_update_media_settings() -> UpdateMediaSettings {
     UpdateMediaSettings {
+        automatic_primary: None,
         required_audio_languages: None,
         preferred_audio_languages: None,
         optional_audio_languages: None,
@@ -2147,6 +2148,7 @@ pub(super) fn queue_history_fixture_item(
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -2310,6 +2312,7 @@ pub(super) fn failed_history_item(
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,

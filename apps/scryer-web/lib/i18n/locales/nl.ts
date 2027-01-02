@@ -1204,6 +1204,18 @@ const nl: LocaleDictionary = {
     "Deze nieuwe importpoging loopt al of wacht op afstemming.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Het importrecord voor de nieuwe poging is niet gevonden.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Geen enkele voorkeur houdt deze import tegen, dus er is niets om toch te importeren. Ververs de wachtrij.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Het bestand heeft geen audio in een vereiste taal.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "De kwaliteit van het bestand is niet wat de release aankondigde.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Het kwaliteitsprofiel van de titel weigert dit bestand.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Je downloadregels weigeren dit bestand.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Een downloadregel kon niet worden beoordeeld voor dit bestand.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische nieuwe importpogingen zijn gestopt: herhaalde pogingen boekten geen vooruitgang. Probeer de import opnieuw zodra de oorzaak is verholpen.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -5706,6 +5718,33 @@ const nl: LocaleDictionary = {
     "Deze zoekopdracht wordt niet meer uitgevoerd.",
   "jobs.cancelSearchFailed": "De zoekopdracht annuleren is mislukt.",
   "jobs.action.runArtworkNow": "Nu uitvoeren (schema overslaan)",
+  "operations.serversTab": "Servers en limieten",
+  "operations.servers": "Servers",
+  "operations.noServers": "Er heeft zich nog geen server gemeld.",
+  "operations.disk": "Schijf",
+  "operations.lowDisk": "Schijf bijna vol",
+  "operations.idle": "Geen actieve taken",
+  "operations.bandwidth": "Gebruikte bandbreedte",
+  "operations.driveToday": "Drive vandaag",
+  "operations.quota": "Dagelijks Drive-quotum",
+  "operations.quotaReached": "Quotum bereikt",
+  "operations.waitingSchedule": "Wacht tot de geplande pauze voorbij is.",
+  "operations.waitingQuota": "Wacht: dagquotum voor Drive bereikt.",
+  "operations.pauseUploads": "Uploads pauzeren tot middernacht",
+  "operations.warnOnly": "Alleen waarschuwen",
+  "operations.bandwidthCap": "Bandbreedtelimiet",
+  "operations.pauses": "Pauzetijden",
+  "operations.localTime":
+    "Lokale tijd van de instantie. Pauzes die na middernacht eindigen, beginnen op de geselecteerde dagen.",
+  "operations.noPauses": "Geen geplande pauzes.",
+  "operations.invalidPauseName":
+    "Voer een naam van maximaal 80 tekens in voor de pauze.",
+  "operations.quotaAction": "Wanneer het quotum is bereikt",
+  "operations.invalidQuota": "Voer een positief geheel aantal GB in.",
+  "operations.invalidBandwidth":
+    "Gebruik positieve gehele getallen in Mbps voor maximaal 64 servers.",
+  "operations.invalidWindow":
+    "Selecteer minstens één dag en twee verschillende tijden.",
   "operations.title": "Bewerkingen",
   "operations.now": "Nu",
   "operations.results": "Resultaten en fouten",
@@ -7905,6 +7944,9 @@ const nl: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} optioneel",
   "nzb.audioLanguageHint":
     "Hoe deze release scoort tegenover de voorkeuren voor audiotaal",
+  "nzb.audioLanguageProbable": "Waarschijnlijk Portugees",
+  "nzb.audioLanguageProbableHint":
+    "De naam belooft meerdere audiosporen zonder de talen te noemen. De sporen van het bestand worden na de download gecontroleerd.",
   "nzb.noResultsYet": "Nog geen release-treffers.",
   "nzb.currentFile": "Huidig bestand",
   "nzb.searchFailed": "Release-zoekopdracht mislukt.",
@@ -8344,6 +8386,10 @@ const nl: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} geselecteerd",
   "activity.importEmpty": "Geen importitems.",
   "activity.activityEmpty": "Geen actieve downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} reageert niet. De downloads van deze client hieronder kunnen verouderd zijn.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} reageert niet. De downloads van deze client worden getoond zoals ze waren op {{time}}.",
   "activity.queueStale":
     "Wachtrijgegevens zijn verouderd; laatste succesvolle verversing getoond.",
   "queue.title": "Titel",
@@ -8393,6 +8439,15 @@ const nl: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Er kon niet naar de doelmap in de bibliotheek worden geschreven.",
   "queue.offer.sourceRetained": "Geïmporteerd. Download behouden.",
+  "queue.importAnyway": "Toch importeren",
+  "queue.importAnywayConfirmTitle": "Deze download toch importeren?",
+  "queue.importAnywayConfirmDescription":
+    "Je voorkeuren worden alleen voor deze import genegeerd; alle andere controles blijven gelden. Als de bibliotheek dit item al bevat, wordt dat bestand niet vervangen; gebruik daarvoor handmatige import.",
+  "queue.importAnywayRan":
+    "De import is uitgevoerd. De wachtrij toont het resultaat.",
+  "queue.importAnywayFailed":
+    "Deze download kon niet alsnog worden geïmporteerd.",
+  "queue.clientOutdated": "Verouderd: client reageert niet",
   "queue.retryImportNow": "Import nu opnieuw proberen",
   "queue.retryImportNowSuccess": "De import start binnenkort.",
   "queue.retryImportNowFailed": "Import opnieuw proberen mislukt.",
@@ -9670,6 +9725,31 @@ const nl: LocaleDictionary = {
   "scoring.refreshFailed":
     "Kan scores niet vernieuwen. Controleer je selectie en rechten.",
   "mediaFile.primary": "Primair",
+  "settings.automaticPrimary": "Automatisch het primaire bestand kiezen",
+  "settings.automaticPrimaryHelp":
+    "Kies in alle bibliotheken het bestand met de hoogste score als bestanden veranderen of de analyse is voltooid. Handmatige keuzes blijven behouden.",
+  "jobs.builtin.LibraryPrimaryFiles.name":
+    "Primaire bestanden opnieuw beoordelen",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Kies de beste bestanden in deze hele bibliotheek. Handmatige keuzes en bestanden op schijf blijven behouden.",
+  "settings.primaryChanges":
+    "Voorgestelde wijzigingen op deze pagina · {{count}}",
+  "settings.primaryMore":
+    "Op de volgende pagina zijn er meer items om te controleren.",
+  "jobs.primaryChanged": "Toegepaste wijzigingen · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Het primaire bestand is tijdens het bijwerken gewijzigd. Probeer het opnieuw.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "De selectie van het primaire bestand is niet beschikbaar.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Ongedaan maken kan niet omdat het primaire bestand is gewijzigd.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Ongedaan maken kan niet omdat het vorige bestand niet meer beschikbaar is.",
+  "history.automaticPrimary": "Primair bestand automatisch gewijzigd",
+  "history.undoAutomaticPrimary":
+    "Dit eerdere bestand handmatig kiezen? Het vervangt de huidige selectie.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatische selectie van het primaire bestand staat uit.",
   "mediaFile.manualPrimary": "Primair (handmatig)",
   "mediaFile.clearManualPrimary": "Terug naar automatische selectie",
   "mediaFile.additional": "Extra",
@@ -10167,6 +10247,8 @@ const nl: LocaleDictionary = {
   "status.indexerCreated": "Indexer opgeslagen.",
   "status.indexerUpdated": "Indexer bijgewerkt.",
   "status.indexerSynced": "Indexers beheerd door {{name}} gesynchroniseerd.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexers beheerd door {{name}} gesynchroniseerd. Nieuwe openbare indexers die uitgeschakeld bleven: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} mismatch recovery item(s) in wachtrij gezet.",
   "status.titleScanSuccess":
@@ -11632,6 +11714,24 @@ const nl: LocaleDictionary = {
     "Kies de regel waarnaar gehandeld moet worden. Regels handelen alleen voor zichzelf, dus nu handelen vereist één regel.",
   "settings.lifecycleRunStarted": "Run gestart.",
   "settings.lifecycleRunNotStarted": "Niets gestart: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Laatste handmatige evaluatie",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Deze draait op de achtergrond: je kunt deze pagina verlaten en later terugkomen.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} geëvalueerd · {{matched}} gematcht · {{opened}} geopend · {{closed}} gesloten · {{held}} aangehouden · {{errors}} fouten",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Mislukte regels: {{failed}}. Hun kandidaten zijn aangehouden.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Levenscyclusregels zijn uitgeschakeld voor deze instantie.",
+  "settings.lifecycleRunReason.ruleDisabled": "Deze regel is uitgeschakeld.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Levenscyclusacties zijn gepauzeerd voor deze instantie.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Deze regel wordt al uitgevoerd. Probeer het opnieuw zodra die klaar is.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Deze evaluatie wordt al uitgevoerd.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stopte voordat de evaluatie klaar was. Voer deze opnieuw uit.",
   "settings.lifecycleEvaluationRunsTitle": "Evaluatieruns",
   "settings.lifecycleEvaluationRunsEmpty": "Nog geen evaluatieruns vastgelegd.",
   "settings.lifecycleActionRunsTitle": "Actieruns",

@@ -605,6 +605,7 @@ pub fn from_media_settings(
 ) -> MediaSettingsPayload {
     MediaSettingsPayload {
         scope,
+        automatic_primary: settings.automatic_primary,
         library_path: settings.library_path,
         root_folders: settings
             .root_folders
@@ -869,6 +870,11 @@ pub fn from_indexer_config_sync_result(
     IndexerConfigSyncPayload {
         parent_config_id: result.parent_config_id.into(),
         created_ids: result.created_ids.into_iter().map(Into::into).collect(),
+        disabled_public_ids: result
+            .disabled_public_ids
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         updated_ids: result.updated_ids.into_iter().map(Into::into).collect(),
         deleted_ids: result.deleted_ids.into_iter().map(Into::into).collect(),
     }

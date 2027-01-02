@@ -174,6 +174,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "anthropic"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54d8cbcce1b727cb8ae735542a34955073bc35cb2ae5f0dd758fd60de349f06f"
+dependencies = [
+ "anthropic-wire-derive",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "hmac",
+ "http",
+ "http-body",
+ "http-body-util",
+ "httpdate",
+ "js-sys",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "sha2 0.11.3",
+ "sync_wrapper",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
+ "web-time",
+]
+
+[[package]]
+name = "anthropic-wire-derive"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b3bb975f2b98e56660868461888d5ca2a848a3513d9cb4099dc6864ed4a62a0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6176,6 +6216,7 @@ dependencies = [
  "reqwest",
  "rmcp",
  "rustls",
+ "scryer-agent",
  "scryer-application",
  "scryer-disk",
  "scryer-domain",
@@ -6219,6 +6260,22 @@ dependencies = [
  "windows",
  "windows-sys 0.61.2",
  "wiremock",
+]
+
+[[package]]
+name = "scryer-agent"
+version = "0.23.3"
+dependencies = [
+ "anthropic",
+ "async-trait",
+ "futures-util",
+ "reqwest",
+ "scryer-outbound-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
@@ -6727,6 +6784,7 @@ name = "scryer-interface-core"
 version = "0.23.3"
 dependencies = [
  "async-graphql",
+ "async-trait",
  "scryer-application",
  "scryer-domain",
  "tokio",

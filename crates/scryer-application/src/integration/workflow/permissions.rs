@@ -319,6 +319,7 @@ fn download_history_item_from_terminal_row(
         import_status,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,

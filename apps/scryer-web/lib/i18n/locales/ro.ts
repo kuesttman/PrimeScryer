@@ -1756,6 +1756,18 @@ const ro: LocaleDictionary = {
     "Această reîncercare de import rulează deja sau așteaptă reconcilierea.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Înregistrarea importului de reîncercat nu a fost găsită.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Nicio preferință nu reține acest import, deci nu este nimic de importat oricum. Reîmprospătați coada.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Fișierul nu are sunet într-o limbă obligatorie.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Calitatea fișierului nu este cea anunțată de lansare.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Profilul de calitate al titlului refuză acest fișier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Regulile dvs. de descărcare refuză acest fișier.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "O regulă de descărcare nu a putut fi evaluată pentru acest fișier.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Reîncercările automate de import s-au oprit: încercările repetate nu au avansat. Reîncercați importul după ce cauza este remediată.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -6074,6 +6086,32 @@ const ro: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Această căutare nu mai rulează.",
   "jobs.cancelSearchFailed": "Căutarea nu a putut fi anulată.",
   "jobs.action.runArtworkNow": "Rulează acum (în afara programului)",
+  "operations.serversTab": "Servere și limite",
+  "operations.servers": "Servere",
+  "operations.noServers": "Niciun server nu a trimis încă semnal.",
+  "operations.disk": "Disc",
+  "operations.lowDisk": "Disc aproape plin",
+  "operations.idle": "Nicio activitate în curs",
+  "operations.bandwidth": "Lățime de bandă utilizată",
+  "operations.driveToday": "Drive astăzi",
+  "operations.quota": "Cotă zilnică pentru Drive",
+  "operations.quotaReached": "Cotă atinsă",
+  "operations.waitingSchedule": "Se așteaptă sfârșitul pauzei programate.",
+  "operations.waitingQuota": "În așteptare: cota zilnică Drive a fost atinsă.",
+  "operations.pauseUploads": "Întrerupe încărcările până la miezul nopții",
+  "operations.warnOnly": "Doar avertizare",
+  "operations.bandwidthCap": "Limită de bandă",
+  "operations.pauses": "Intervale de pauză",
+  "operations.localTime":
+    "Ora locală a instanței. Pauzele care trec de miezul nopții încep în zilele selectate.",
+  "operations.noPauses": "Nicio pauză programată.",
+  "operations.invalidPauseName":
+    "Introduceți un nume pentru pauză de cel mult 80 de caractere.",
+  "operations.quotaAction": "La atingerea cotei",
+  "operations.invalidQuota": "Introdu un număr întreg pozitiv de GB.",
+  "operations.invalidBandwidth":
+    "Folosește valori întregi pozitive în Mbps pentru cel mult 64 de servere.",
+  "operations.invalidWindow": "Selectează cel puțin o zi și două ore diferite.",
   "operations.title": "Operațiuni",
   "operations.now": "Acum",
   "operations.results": "Rezultate și erori",
@@ -7824,6 +7862,9 @@ const ro: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} opționale",
   "nzb.audioLanguageHint":
     "Cum se clasează această lansare față de preferințele de limbă audio",
+  "nzb.audioLanguageProbable": "Probabil portugheză",
+  "nzb.audioLanguageProbableHint":
+    "Numele promite mai multe piste audio fără să precizeze limbile. Pistele fișierului sunt verificate după descărcare.",
   "nzb.noResultsYet": "Încă nicio lansare potrivită.",
   "nzb.currentFile": "Fișierul curent",
   "nzb.searchFailed": "Căutarea lansărilor a eșuat.",
@@ -8263,6 +8304,10 @@ const ro: LocaleDictionary = {
   "activity.selectedImportCount": "Selectate: {{count}}",
   "activity.importEmpty": "Niciun element de import.",
   "activity.activityEmpty": "Nicio descărcare activă.",
+  "activity.clientUnresponsive":
+    "{{client}} nu răspunde. Descărcările sale de mai jos pot fi învechite.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} nu răspunde. Descărcările sale sunt afișate așa cum erau la {{time}}.",
   "activity.queueStale":
     "Datele cozii sunt învechite; se afișează ultima reîmprospătare reușită.",
   "queue.title": "Titlu",
@@ -8312,6 +8357,13 @@ const ro: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Nu s-a putut scrie la destinația din bibliotecă.",
   "queue.offer.sourceRetained": "Importat. Descărcarea a fost păstrată.",
+  "queue.importAnyway": "Importă oricum",
+  "queue.importAnywayConfirmTitle": "Importați oricum această descărcare?",
+  "queue.importAnywayConfirmDescription":
+    "Preferințele sunt ignorate doar pentru acest import; toate celelalte verificări rămân valabile. Dacă biblioteca are deja acest element, fișierul lui nu este înlocuit; pentru asta folosește importul manual.",
+  "queue.importAnywayRan": "Importul a rulat. Coada arată rezultatul.",
+  "queue.importAnywayFailed": "Această descărcare nu a putut fi importată.",
+  "queue.clientOutdated": "Învechit: clientul nu răspunde",
   "queue.retryImportNow": "Reîncearcă importul acum",
   "queue.retryImportNowSuccess": "Importul va rula în curând.",
   "queue.retryImportNowFailed": "Reîncercarea importului a eșuat.",
@@ -9883,6 +9935,28 @@ const ro: LocaleDictionary = {
   "scoring.refreshFailed":
     "Punctajele nu au putut fi reîmprospătate. Verificați selecția și permisiunile.",
   "mediaFile.primary": "Principal",
+  "settings.automaticPrimary": "Alege automat fișierul principal",
+  "settings.automaticPrimaryHelp":
+    "În toate bibliotecile, alege fișierul cu punctajul cel mai mare când se schimbă fișierele sau se încheie analiza. Se păstrează alegerile manuale.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Reevaluează fișierele principale",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Alege cele mai bune fișiere din întreaga bibliotecă. Se păstrează alegerile manuale și fișierele de pe disc.",
+  "settings.primaryChanges": "Modificări propuse pe această pagină · {{count}}",
+  "settings.primaryMore": "Mai sunt elemente de verificat pe pagina următoare.",
+  "jobs.primaryChanged": "Modificări aplicate · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Fișierul principal s-a schimbat în timpul actualizării. Încearcă din nou.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Selectarea fișierului principal nu este disponibilă.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Nu poți anula modificarea deoarece fișierul principal s-a schimbat.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Nu poți anula modificarea deoarece fișierul anterior nu mai este disponibil.",
+  "history.automaticPrimary": "Fișier principal schimbat automat",
+  "history.undoAutomaticPrimary":
+    "Alegi manual acest fișier anterior? Va înlocui selecția curentă.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Alegerea automată a fișierului principal este dezactivată.",
   "mediaFile.manualPrimary": "Principal (manual)",
   "mediaFile.clearManualPrimary": "Revino la selecția automată",
   "mediaFile.additional": "Suplimentar",
@@ -10387,6 +10461,8 @@ const ro: LocaleDictionary = {
   "status.indexerUpdated": "Indexatorul a fost actualizat.",
   "status.indexerSynced":
     "Indexatorii administrați de {{name}} au fost sincronizați.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexatorii administrați de {{name}} au fost sincronizați. Indexatori publici noi lăsați dezactivați: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Elemente de recuperare a nepotrivirilor puse în coadă: {{count}}.",
   "status.titleScanSuccess":
@@ -11948,6 +12024,25 @@ const ro: LocaleDictionary = {
     "Alegeți regula asupra căreia să acționați. Regulile acționează doar pentru ele însele, așa că acțiunea imediată necesită o singură regulă.",
   "settings.lifecycleRunStarted": "Rularea a pornit.",
   "settings.lifecycleRunNotStarted": "Nu a pornit nimic: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Ultima evaluare manuală",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Rulează în fundal: puteți părăsi pagina și reveni.",
+  "settings.lifecycleEvaluationResult":
+    "evaluate {{evaluated}} · potrivite {{matched}} · deschise {{opened}} · închise {{closed}} · reținute {{held}} · erori {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Reguli eșuate: {{failed}}. Candidații lor au fost reținuți.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Regulile de ciclu de viață sunt oprite pentru această instanță.",
+  "settings.lifecycleRunReason.ruleDisabled":
+    "Această regulă este dezactivată.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Acțiunile de ciclu de viață sunt pe pauză pentru această instanță.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Această regulă rulează deja. Încercați din nou după ce se termină.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Această evaluare rulează deja.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer s-a oprit înainte ca evaluarea să se termine. Rulați-o din nou.",
   "settings.lifecycleEvaluationRunsTitle": "Rulări de evaluare",
   "settings.lifecycleEvaluationRunsEmpty":
     "Încă nu sunt înregistrate rulări de evaluare.",

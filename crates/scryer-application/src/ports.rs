@@ -2220,6 +2220,19 @@ pub trait TitleRepository: Send + Sync {
         }
         Ok(counts)
     }
+    /// How many titles each library holds per facet, without hydrating
+    /// catalog records. A pair without titles is absent. SQL stores override
+    /// this.
+    async fn title_counts_by_library_and_facet(&self) -> AppResult<Vec<(String, MediaFacet, u64)>> {
+        let mut counts = std::collections::HashMap::<(String, MediaFacet), u64>::new();
+        for title in self.list(None, None).await? {
+            *counts.entry((title.library_id, title.facet)).or_default() += 1;
+        }
+        Ok(counts
+            .into_iter()
+            .map(|((library_id, facet), count)| (library_id, facet, count))
+            .collect())
+    }
     async fn list(&self, facet: Option<MediaFacet>, query: Option<String>)
     -> AppResult<Vec<Title>>;
     /// Counts titles whose quality-profile structured tag resolves to the
@@ -2390,6 +2403,19 @@ pub trait TitleRepository: Send + Sync {
             }
         }
     }
+    /// A bounded page in (lower(name), id) order for the primary-file action.
+    /// The cursor contains the last stored name and id, folded by the store.
+    async fn primary_titles_after(
+        &self,
+        _library_id: &str,
+        _after: Option<(&str, &str)>,
+        _limit: u32,
+    ) -> AppResult<Vec<Title>> {
+        Err(crate::primary_files::selection_unavailable(
+            "primary title paging unavailable",
+        ))
+    }
+
     /// Ids of the titles in `library_ids`, in list order (`LOWER(name)`, then
     /// id), at most `limit` of them. The same titles in the same order as
     /// [`Self::list_with_projection`] for those libraries; a store reads only
@@ -3173,7 +3199,7 @@ pub trait TitleRepository: Send + Sync {
         Ok(titles)
     }
     /// [`Self::get_by_ids`] with the projection spelled out, for callers that
-    /// read only part of each row. External ids are never loaded. The default
+    /// read only part of each row. External ids follow the projection. The default
     /// ignores the projection: a repository holding whole `Title` values loses
     /// nothing by returning them.
     async fn get_by_ids_with_projection(
@@ -12849,6 +12875,42 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Connect the media writer to the running instance's bounded worker.
+    fn watch_primary_changes(
+        &self,
+        _pending: std::sync::Arc<crate::primary_files::PrimaryNotifications>,
+    ) {
+    }
+
+    /// Resolve only the changed files and the old scopes of removed links.
+    async fn changed_primary_scopes(
+        &self,
+        _changes: crate::primary_files::PrimaryChanges,
+    ) -> AppResult<Vec<(String, Option<String>)>> {
+        Ok(Vec::new())
+    }
+
+    /// Keyset page of (title, episode) pairs within an authorized title page.
+    async fn primary_library_episodes(
+        &self,
+        _titles: &[String],
+        _after: Option<&(String, String)>,
+    ) -> AppResult<Vec<(String, String)>> {
+        Err(crate::primary_files::selection_unavailable(
+            "primary episode paging unavailable",
+        ))
+    }
+
+    /// Compare current roles and manual choices under the title locks.
+    async fn select_primary_files(
+        &self,
+        _batch: crate::primary_files::PrimaryBatch,
+    ) -> AppResult<crate::primary_files::PrimarySelection> {
+        Err(crate::primary_files::selection_unavailable(
+            "automatic primary selection unavailable",
+        ))
+    }
+
     /// The preference, role changes and history share one transaction.
     async fn change_manual_primary(
         &self,
@@ -14604,6 +14666,32 @@ pub struct LifecycleCandidateMatch {
     pub updated_at: DateTime<Utc>,
 }
 
+/// One candidate write an evaluation pass decided, as
+/// [`LifecycleCandidateRepository::apply_candidate_writes`] takes it. Each is
+/// the write the single-row method of the same meaning makes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LifecycleCandidateWrite {
+    /// [`LifecycleCandidateRepository::create_candidate`].
+    Create(Box<scryer_domain::LifecycleCandidate>),
+    /// [`LifecycleCandidateRepository::record_candidate_match`].
+    Match(LifecycleCandidateMatch),
+    /// [`LifecycleCandidateRepository::hold_candidate`].
+    Hold {
+        id: String,
+        held_since: DateTime<Utc>,
+        updated_at: DateTime<Utc>,
+    },
+    /// [`LifecycleCandidateRepository::transition_candidate_state`]. The
+    /// write lands only while the row is in one of the expected states the
+    /// batch names.
+    Transition {
+        id: String,
+        state: scryer_domain::LifecycleCandidateState,
+        state_reason: String,
+        updated_at: DateTime<Utc>,
+    },
+}
+
 /// Durable lifecycle candidates.
 ///
 /// The store, not just the migration's partial unique index, is responsible for
@@ -14651,6 +14739,15 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         subject_id: &str,
     ) -> AppResult<i64>;
 
+    /// [`Self::max_subject_match_generation`] of each listed subject. A
+    /// subject without a candidate is absent. Any number of ids is accepted.
+    async fn max_subject_match_generations(
+        &self,
+        rule_set_id: &str,
+        subject_kind: &str,
+        subject_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, i64>>;
+
     async fn create_candidate(
         &self,
         candidate: &scryer_domain::LifecycleCandidate,
@@ -14668,22 +14765,15 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         updated_at: DateTime<Utc>,
     ) -> AppResult<()>;
 
-    /// [`Self::record_candidate_match`] for each of `matches`, together. A
-    /// store records them in one transaction, so a failure records none of
-    /// them. Each write sets the same values however often it runs, so a
-    /// caller may replay a failed batch row by row.
-    async fn record_candidate_matches(&self, matches: &[LifecycleCandidateMatch]) -> AppResult<()> {
-        for candidate_match in matches {
-            self.record_candidate_match(
-                &candidate_match.id,
-                candidate_match.last_matched_at,
-                &candidate_match.reason_codes,
-                candidate_match.updated_at,
-            )
-            .await?;
-        }
-        Ok(())
-    }
+    /// Make every one of `writes`, in order, in one transaction: a failure
+    /// makes none of them, so a caller may replay a failed batch row by row.
+    /// Returns, per write, whether it landed; only a transition whose row had
+    /// left `expected_states` did not.
+    async fn apply_candidate_writes(
+        &self,
+        writes: &[LifecycleCandidateWrite],
+        expected_states: &[scryer_domain::LifecycleCandidateState],
+    ) -> AppResult<Vec<bool>>;
 
     /// Record an inconclusive evaluation: advance `last_evaluated_at` and stamp
     /// `held_since` if it is not already set. Never advances the clock and
@@ -15246,6 +15336,16 @@ pub trait LifecycleEvaluationRunRepository: Send + Sync {
         &self,
         run: &scryer_domain::LifecycleEvaluationRun,
     ) -> AppResult<()>;
+
+    /// Close the `running` runs no process works on any more: each rule's
+    /// newest run, when it is still `running`, becomes `failed` with
+    /// `finished_at` and `error`. Called only while no evaluation runs, at
+    /// startup. Returns how many were closed.
+    async fn close_interrupted_evaluation_runs(
+        &self,
+        finished_at: DateTime<Utc>,
+        error: &str,
+    ) -> AppResult<u64>;
 
     /// Newest first.
     async fn list_evaluation_runs(
