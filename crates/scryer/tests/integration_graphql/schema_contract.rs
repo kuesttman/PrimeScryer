@@ -2787,7 +2787,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // External work adds two payloads, three inputs and five enums.
         // Manual episode assignment and clearing a manual choice.
         // Servers and limits add seven objects, four inputs and two enums.
-        1639,
+        1641,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
