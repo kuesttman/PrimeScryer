@@ -18234,6 +18234,48 @@ const nb: LocaleDictionary = {
     "Kontoen kan ikke åpne alle de valgte mappene.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Drive-tilkoblingene ble endret i mellomtiden. Prøv igjen.",
+  "libraryRules.title": "Biblioteksregler",
+  "libraryRules.help":
+    "Lagring tar bare vare på reglene. Ingen fil endres, flyttes eller slettes.",
+  "libraryRules.types": "Typer",
+  "libraryRules.formats": "Formater",
+  "libraryRules.containers": "Beholdere",
+  "libraryRules.preferred": "Foretrukket beholder",
+  "libraryRules.season": "Beholder for sesongen",
+  "libraryRules.season.majority": "Den vanligste i sesongen",
+  "libraryRules.season.any": "Enhver tillatt beholder",
+  "libraryRules.tie": "Beholder ved likt antall",
+  "libraryRules.own": "Angitt her",
+  "libraryRules.inherited": "Arvet: {{scope}}",
+  "libraryRules.default": "Systemstandard",
+  "libraryRules.inherit": "Arv igjen",
+  "libraryRules.reset": "Bruk systemstandard",
+  "libraryRules.resetPending": "Systemstandarden gjelder etter lagring.",
+  "libraryRules.empty": "Velg minst én.",
+  "libraryRules.notAccepted": "{{value}} er ikke blant de tillatte beholderne.",
+  "libraryRules.changedElsewhere": "Endret et annet sted",
+  "libraryRules.savedNow": "Lagret nå: {{value}}",
+  "libraryRules.conflict":
+    "Disse reglene er endret et annet sted. Endringene dine er beholdt. Last inn på nytt for å sammenligne før du lagrer.",
+  "libraryRules.reload": "Last inn på nytt og sammenlign",
+  "libraryRules.compare":
+    "Reglene er lastet inn på nytt. Merkede felt er endret et annet sted; de ulagrede endringene dine er beholdt.",
+  "libraryRules.discardHelp":
+    "De ulagrede endringene dine i disse reglene går tapt.",
+  "libraryRules.revision": "Revisjon {{id}}",
+  "libraryRules.related": "Relaterte innstillinger",
+  "libraryRules.naming": "Navn og mapper",
+  "libraryRules.drives": "Disker: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer kjenner ikke igjen kodeken {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} er ikke en videobeholder.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} ville ikke blitt godtatt i: {{scope}}.",
+  "libraryRules.refusal.limit": "Velg høyst {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Dette biblioteket finnes ikke lenger.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Velg en type eller et bibliotek, ikke begge.",
 };
 
 export default nb;

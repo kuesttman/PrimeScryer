@@ -17866,6 +17866,47 @@ const en: LocaleDictionary = {
     "This account cannot open every chosen folder.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "The Drive connections changed in the meantime. Try again.",
+  "libraryRules.title": "Library rules",
+  "libraryRules.help":
+    "Saving only stores the rules. No file is changed, moved or deleted.",
+  "libraryRules.types": "Types",
+  "libraryRules.formats": "Formats",
+  "libraryRules.containers": "Containers",
+  "libraryRules.preferred": "Preferred container",
+  "libraryRules.season": "Season container",
+  "libraryRules.season.majority": "Most common in the season",
+  "libraryRules.season.any": "Any accepted container",
+  "libraryRules.tie": "Container on a tie",
+  "libraryRules.own": "Set here",
+  "libraryRules.inherited": "Inherited: {{scope}}",
+  "libraryRules.default": "Built-in default",
+  "libraryRules.inherit": "Inherit again",
+  "libraryRules.reset": "Use built-in default",
+  "libraryRules.resetPending": "The built-in default applies after saving.",
+  "libraryRules.empty": "Choose at least one.",
+  "libraryRules.notAccepted": "{{value}} is not among the accepted containers.",
+  "libraryRules.changedElsewhere": "Changed elsewhere",
+  "libraryRules.savedNow": "Saved now: {{value}}",
+  "libraryRules.conflict":
+    "These rules were changed elsewhere. Your edits are kept. Reload to compare before saving.",
+  "libraryRules.reload": "Reload and compare",
+  "libraryRules.compare":
+    "Rules reloaded. Marked fields changed elsewhere; your unsaved edits were kept.",
+  "libraryRules.discardHelp": "Your unsaved edits to these rules will be lost.",
+  "libraryRules.revision": "Revision {{id}}",
+  "libraryRules.related": "Related settings",
+  "libraryRules.naming": "Names and folders",
+  "libraryRules.drives": "Drives: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "{{value}} is not a codec Scryer recognizes.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} is not a video container.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} would not be accepted in: {{scope}}.",
+  "libraryRules.refusal.limit": "Choose at most {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "This library no longer exists.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Choose a type or a library, not both.",
 };
 
 export default en;

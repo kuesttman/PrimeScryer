@@ -467,6 +467,12 @@ const settingsEntries: Array<{
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
+    id: "libraryRules",
+    label: (t) => t("libraryRules.title"),
+    icon: ListChecks,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
     id: "acquisitionSources",
     label: (t) => t("settings.sources"),
     icon: ListOrdered,
@@ -605,6 +611,7 @@ const SETTINGS_NAV_GROUPS: Array<{
       "qualityProfiles",
       "delayProfiles",
       "titleTags",
+      "libraryRules",
       "catalogSources",
       "telegram",
       "downloadService",

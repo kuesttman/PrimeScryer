@@ -18391,6 +18391,49 @@ const pt_BR: LocaleDictionary = {
     "Esta conta não consegue abrir todas as pastas escolhidas.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "As conexões do Drive mudaram nesse meio-tempo. Tente de novo.",
+  "libraryRules.title": "Regras do acervo",
+  "libraryRules.help":
+    "Salvar só guarda as regras. Nenhum arquivo é alterado, movido ou apagado.",
+  "libraryRules.types": "Tipos",
+  "libraryRules.formats": "Formatos",
+  "libraryRules.containers": "Contêineres",
+  "libraryRules.preferred": "Contêiner preferido",
+  "libraryRules.season": "Contêiner da temporada",
+  "libraryRules.season.majority": "O da maioria da temporada",
+  "libraryRules.season.any": "Qualquer contêiner aceito",
+  "libraryRules.tie": "Contêiner em caso de empate",
+  "libraryRules.own": "Definido aqui",
+  "libraryRules.inherited": "Herdado: {{scope}}",
+  "libraryRules.default": "Padrão do sistema",
+  "libraryRules.inherit": "Voltar a herdar",
+  "libraryRules.reset": "Voltar ao padrão do sistema",
+  "libraryRules.resetPending": "O padrão do sistema passa a valer ao salvar.",
+  "libraryRules.empty": "Escolha pelo menos um.",
+  "libraryRules.notAccepted":
+    "{{value}} não está entre os contêineres aceitos.",
+  "libraryRules.changedElsewhere": "Mudou em outro lugar",
+  "libraryRules.savedNow": "Salvo agora: {{value}}",
+  "libraryRules.conflict":
+    "Estas regras mudaram em outro lugar. Suas alterações foram mantidas. Recarregue para comparar antes de salvar.",
+  "libraryRules.reload": "Recarregar e comparar",
+  "libraryRules.compare":
+    "Regras recarregadas. Os campos marcados mudaram em outro lugar; suas alterações não salvas foram mantidas.",
+  "libraryRules.discardHelp":
+    "Suas alterações não salvas nestas regras serão perdidas.",
+  "libraryRules.revision": "Revisão {{id}}",
+  "libraryRules.related": "Configurações relacionadas",
+  "libraryRules.naming": "Nomes e pastas",
+  "libraryRules.drives": "Drives: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "O Scryer não reconhece o codec {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} não é um contêiner de vídeo.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} não seria aceito em: {{scope}}.",
+  "libraryRules.refusal.limit": "Escolha no máximo {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Esta biblioteca não existe mais.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Escolha um tipo ou uma biblioteca, não os dois.",
 };
 
 export default pt_BR;

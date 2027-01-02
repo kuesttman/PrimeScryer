@@ -16340,6 +16340,44 @@ const zh_CN: LocaleDictionary = {
   "error.reason.DRIVE_ROOT_NOT_ACCESSIBLE": "此账号无法打开所有已选文件夹。",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "云端硬盘连接在此期间已更改。请重试。",
+  "libraryRules.title": "媒体库规则",
+  "libraryRules.help": "保存时只会存储规则，不会更改、移动或删除任何文件。",
+  "libraryRules.types": "类型",
+  "libraryRules.formats": "格式",
+  "libraryRules.containers": "封装格式",
+  "libraryRules.preferred": "首选封装格式",
+  "libraryRules.season": "整季封装格式",
+  "libraryRules.season.majority": "本季中最常见的",
+  "libraryRules.season.any": "任意允许的封装格式",
+  "libraryRules.tie": "数量相同时的封装格式",
+  "libraryRules.own": "在此设置",
+  "libraryRules.inherited": "继承自：{{scope}}",
+  "libraryRules.default": "系统默认值",
+  "libraryRules.inherit": "恢复继承",
+  "libraryRules.reset": "使用系统默认值",
+  "libraryRules.resetPending": "保存后将使用系统默认值。",
+  "libraryRules.empty": "请至少选择一项。",
+  "libraryRules.notAccepted": "{{value}} 不在允许的封装格式中。",
+  "libraryRules.changedElsewhere": "已在别处更改",
+  "libraryRules.savedNow": "当前已保存：{{value}}",
+  "libraryRules.conflict":
+    "这些规则已在别处更改。你的修改已保留，请重新加载并比较后再保存。",
+  "libraryRules.reload": "重新加载并比较",
+  "libraryRules.compare":
+    "规则已重新加载。带标记的字段已在别处更改；你未保存的修改已保留。",
+  "libraryRules.discardHelp": "对这些规则未保存的修改将会丢失。",
+  "libraryRules.revision": "修订版本 {{id}}",
+  "libraryRules.related": "相关设置",
+  "libraryRules.naming": "名称和文件夹",
+  "libraryRules.drives": "云端硬盘：{{count}}",
+  "libraryRules.refusal.unknownCodec": "Scryer 无法识别编解码器 {{value}}。",
+  "libraryRules.refusal.invalidContainer": "{{value}} 不是视频封装格式。",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} 在以下范围内不被允许：{{scope}}。",
+  "libraryRules.refusal.limit": "最多选择 {{maximum}} 项。",
+  "libraryRules.refusal.scopeNotFound": "此媒体库已不存在。",
+  "libraryRules.refusal.scopeAmbiguous":
+    "请选择类型或媒体库，不能同时选择两者。",
 };
 
 export default zh_CN;

@@ -18554,6 +18554,49 @@ const ro: LocaleDictionary = {
     "Acest cont nu poate deschide toate folderele alese.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Conexiunile Drive s-au schimbat între timp. Încercați din nou.",
+  "libraryRules.title": "Regulile bibliotecii",
+  "libraryRules.help":
+    "Salvarea păstrează doar regulile. Niciun fișier nu este modificat, mutat sau șters.",
+  "libraryRules.types": "Tipuri",
+  "libraryRules.formats": "Formate",
+  "libraryRules.containers": "Containere",
+  "libraryRules.preferred": "Container preferat",
+  "libraryRules.season": "Containerul sezonului",
+  "libraryRules.season.majority": "Cel mai frecvent din sezon",
+  "libraryRules.season.any": "Orice container acceptat",
+  "libraryRules.tie": "Container în caz de egalitate",
+  "libraryRules.own": "Setat aici",
+  "libraryRules.inherited": "Moștenit: {{scope}}",
+  "libraryRules.default": "Valoarea sistemului",
+  "libraryRules.inherit": "Moștenește din nou",
+  "libraryRules.reset": "Folosește valoarea sistemului",
+  "libraryRules.resetPending": "Valoarea sistemului se aplică după salvare.",
+  "libraryRules.empty": "Alege cel puțin unul.",
+  "libraryRules.notAccepted":
+    "{{value}} nu se află printre containerele acceptate.",
+  "libraryRules.changedElsewhere": "Modificat în altă parte",
+  "libraryRules.savedNow": "Salvat acum: {{value}}",
+  "libraryRules.conflict":
+    "Aceste reguli au fost modificate în altă parte. Modificările tale sunt păstrate. Reîncarcă pentru a compara înainte de salvare.",
+  "libraryRules.reload": "Reîncarcă și compară",
+  "libraryRules.compare":
+    "Reguli reîncărcate. Câmpurile marcate au fost modificate în altă parte; modificările tale nesalvate au fost păstrate.",
+  "libraryRules.discardHelp":
+    "Modificările nesalvate ale acestor reguli se vor pierde.",
+  "libraryRules.revision": "Revizia {{id}}",
+  "libraryRules.related": "Setări asociate",
+  "libraryRules.naming": "Nume și dosare",
+  "libraryRules.drives": "Unități: {{count}}",
+  "libraryRules.refusal.unknownCodec":
+    "Scryer nu recunoaște codecul {{value}}.",
+  "libraryRules.refusal.invalidContainer":
+    "{{value}} nu este un container video.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} nu ar fi acceptat în: {{scope}}.",
+  "libraryRules.refusal.limit": "Alege cel mult {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Această bibliotecă nu mai există.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Alege un tip sau o bibliotecă, nu ambele.",
 };
 
 export default ro;

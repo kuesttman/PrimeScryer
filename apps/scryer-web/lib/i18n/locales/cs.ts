@@ -17975,6 +17975,47 @@ const cs: LocaleDictionary = {
     "Tento účet nemůže otevřít všechny vybrané složky.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Připojení k Disku se mezitím změnila. Zkuste to znovu.",
+  "libraryRules.title": "Pravidla knihovny",
+  "libraryRules.help":
+    "Uložením se pouze uchovají pravidla. Žádný soubor se nezmění, nepřesune ani nesmaže.",
+  "libraryRules.types": "Typy",
+  "libraryRules.formats": "Formáty",
+  "libraryRules.containers": "Kontejnery",
+  "libraryRules.preferred": "Preferovaný kontejner",
+  "libraryRules.season": "Kontejner řady",
+  "libraryRules.season.majority": "Nejčastější v řadě",
+  "libraryRules.season.any": "Libovolný povolený kontejner",
+  "libraryRules.tie": "Kontejner při shodě",
+  "libraryRules.own": "Nastaveno zde",
+  "libraryRules.inherited": "Zděděno: {{scope}}",
+  "libraryRules.default": "Výchozí hodnota systému",
+  "libraryRules.inherit": "Znovu zdědit",
+  "libraryRules.reset": "Použít výchozí hodnotu systému",
+  "libraryRules.resetPending":
+    "Výchozí hodnota systému začne platit po uložení.",
+  "libraryRules.empty": "Vyberte alespoň jednu položku.",
+  "libraryRules.notAccepted": "{{value}} nepatří mezi povolené kontejnery.",
+  "libraryRules.changedElsewhere": "Změněno jinde",
+  "libraryRules.savedNow": "Nyní uloženo: {{value}}",
+  "libraryRules.conflict":
+    "Tato pravidla byla změněna jinde. Vaše úpravy zůstaly zachovány. Před uložením je znovu načtěte a porovnejte.",
+  "libraryRules.reload": "Znovu načíst a porovnat",
+  "libraryRules.compare":
+    "Pravidla byla znovu načtena. Označená pole se změnila jinde; vaše neuložené úpravy zůstaly zachovány.",
+  "libraryRules.discardHelp":
+    "Neuložené úpravy těchto pravidel budou ztraceny.",
+  "libraryRules.revision": "Revize {{id}}",
+  "libraryRules.related": "Související nastavení",
+  "libraryRules.naming": "Názvy a složky",
+  "libraryRules.drives": "Disky: {{count}}",
+  "libraryRules.refusal.unknownCodec": "Scryer nezná kodek {{value}}.",
+  "libraryRules.refusal.invalidContainer": "{{value}} není kontejner videa.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} by zde nebyl povolen: {{scope}}.",
+  "libraryRules.refusal.limit": "Vyberte nejvýše {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Tato knihovna už neexistuje.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Vyberte typ, nebo knihovnu, ne obojí.",
 };
 
 export default cs;

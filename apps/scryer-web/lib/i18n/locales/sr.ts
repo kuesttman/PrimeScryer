@@ -18210,6 +18210,45 @@ const sr: LocaleDictionary = {
     "Овај налог не може да отвори све изабране фасцикле.",
   "error.reason.DRIVE_CREDENTIAL_CHANGED":
     "Везе са диском су се у међувремену промениле. Покушајте поново.",
+  "libraryRules.title": "Правила библиотеке",
+  "libraryRules.help":
+    "Чување бележи само правила. Ниједна датотека се не мења, не премешта и не брише.",
+  "libraryRules.types": "Типови",
+  "libraryRules.formats": "Формати",
+  "libraryRules.containers": "Контејнери",
+  "libraryRules.preferred": "Жељени контејнер",
+  "libraryRules.season": "Контејнер сезоне",
+  "libraryRules.season.majority": "Најчешћи у сезони",
+  "libraryRules.season.any": "Било који дозвољени контејнер",
+  "libraryRules.tie": "Контејнер у случају изједначења",
+  "libraryRules.own": "Подешено овде",
+  "libraryRules.inherited": "Наслеђено: {{scope}}",
+  "libraryRules.default": "Системска вредност",
+  "libraryRules.inherit": "Поново наследи",
+  "libraryRules.reset": "Користи системску вредност",
+  "libraryRules.resetPending": "Системска вредност важи након чувања.",
+  "libraryRules.empty": "Изаберите бар једну ставку.",
+  "libraryRules.notAccepted": "{{value}} није међу дозвољеним контејнерима.",
+  "libraryRules.changedElsewhere": "Измењено на другом месту",
+  "libraryRules.savedNow": "Сада сачувано: {{value}}",
+  "libraryRules.conflict":
+    "Ова правила су измењена на другом месту. Ваше измене су задржане. Поново учитајте и упоредите пре чувања.",
+  "libraryRules.reload": "Поново учитај и упореди",
+  "libraryRules.compare":
+    "Правила су поново учитана. Означена поља су измењена на другом месту; ваше несачуване измене су задржане.",
+  "libraryRules.discardHelp": "Несачуване измене ових правила биће изгубљене.",
+  "libraryRules.revision": "Ревизија {{id}}",
+  "libraryRules.related": "Повезана подешавања",
+  "libraryRules.naming": "Називи и фасцикле",
+  "libraryRules.drives": "Дискови: {{count}}",
+  "libraryRules.refusal.unknownCodec": "Scryer не препознаје кодек {{value}}.",
+  "libraryRules.refusal.invalidContainer": "{{value}} није видео контејнер.",
+  "libraryRules.refusal.containerNotAllowed":
+    "{{value}} не би био дозвољен овде: {{scope}}.",
+  "libraryRules.refusal.limit": "Изаберите највише {{maximum}}.",
+  "libraryRules.refusal.scopeNotFound": "Ова библиотека више не постоји.",
+  "libraryRules.refusal.scopeAmbiguous":
+    "Изаберите тип или библиотеку, не обоје.",
 };
 
 export default sr;
