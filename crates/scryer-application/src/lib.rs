@@ -46,6 +46,7 @@ pub mod initial_auth;
 pub mod local_trust;
 pub mod login_challenge_refusal;
 pub mod missing_inventory;
+pub mod missing_offers;
 pub mod network_bind;
 pub mod primary_files;
 pub mod public_url;

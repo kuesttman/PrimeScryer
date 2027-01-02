@@ -1313,6 +1313,14 @@ impl DatastoreAssembly {
         scryer_infrastructure_datastore::agent::AgentStore::new(self.datastore(), key)
     }
 
+    fn missing_offers(
+        &self,
+    ) -> Arc<scryer_infrastructure_library::missing_offers::MissingOfferStore> {
+        Arc::new(
+            scryer_infrastructure_library::missing_offers::MissingOfferStore::new(self.datastore()),
+        )
+    }
+
     fn source_list(&self) -> Arc<scryer_infrastructure_library::source_list::SourceListStore> {
         Arc::new(scryer_infrastructure_library::source_list::SourceListStore::new(self.datastore()))
     }
@@ -1991,6 +1999,7 @@ impl DatastoreAssembly {
                 .with_catalog_sources(self.catalog_sources_runtime())
                 .with_download_service(self.download_service())
                 .with_source_list(self.source_list())
+                .with_missing_offers(self.missing_offers())
                 .with_drive_connections(self.drive_connections())
                 .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
@@ -2141,6 +2150,7 @@ impl DatastoreAssembly {
                 .with_catalog_sources(self.catalog_sources_runtime())
                 .with_download_service(self.download_service())
                 .with_source_list(self.source_list())
+                .with_missing_offers(self.missing_offers())
                 .with_drive_connections(self.drive_connections())
                 .with_telegram(self.telegram())
                 .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(

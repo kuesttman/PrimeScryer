@@ -474,6 +474,15 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "ps_missing_movie_file_reviews",
         classification: BackupTableClassification::Export,
     },
+    // The next send of the external programs fills both again.
+    BackupTableCatalogEntry {
+        table: "ps_missing_offer_index",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "ps_missing_offers",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     BackupTableCatalogEntry {
         table: "ps_file_batches",
         classification: BackupTableClassification::Export,
@@ -2446,6 +2455,16 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
         table: "ps_missing_movie_file_reviews",
         references: &[],
         instants: &["recorded_at"],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_missing_offer_index",
+        references: &[],
+        instants: &[],
+    },
+    PrimeScryerBackupTable {
+        table: "ps_missing_offers",
+        references: &[],
+        instants: &[],
     },
     PrimeScryerBackupTable {
         table: "ps_file_batches",

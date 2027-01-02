@@ -4240,6 +4240,12 @@ impl TitleRepository for TitleStore {
                     &[SqlArg::Text(title.id.clone())],
                 )
                 .await?;
+                // So do the offers: they are files of the old match.
+                tx.execute(
+                    "DELETE FROM ps_missing_offers WHERE title_id = {}",
+                    &[SqlArg::Text(title.id.clone())],
+                )
+                .await?;
                 // Frozen layout seasons belong to the old match's entries.
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
@@ -10803,6 +10809,7 @@ mod tests {
             "CREATE TABLE ps_file_tag_assignments (file_id TEXT PRIMARY KEY)",
             "CREATE TABLE ps_missing_priorities (scope_key TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
             "CREATE TABLE ps_missing_movie_file_reviews (file_id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
+            "CREATE TABLE ps_missing_offers (offer_id TEXT PRIMARY KEY, title_id TEXT NOT NULL)",
         ] {
             sqlx::query(table)
                 .execute(&pool)

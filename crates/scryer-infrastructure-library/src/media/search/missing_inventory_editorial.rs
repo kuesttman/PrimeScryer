@@ -17,7 +17,7 @@ use crate::media::shows::store::{EpisodeLock, lock_episodes_tx};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRuntime, SqlTx, StoreDatastore};
 use crate::workflow::stores::append_domain_event_tx;
 
-/// Purge marks when the existing catalog workflow permanently removes their titles.
+/// Purge marks and listed offers when the existing catalog workflow permanently removes their titles.
 pub(crate) async fn remove_title_editorial(
     tx: &mut SqlTx<'_>,
     title_ids: &[String],
@@ -27,7 +27,11 @@ pub(crate) async fn remove_title_editorial(
     }
     let placeholders = vec!["{}"; title_ids.len()].join(", ");
     let args: Vec<_> = title_ids.iter().cloned().map(SqlArg::Text).collect();
-    for table in ["ps_missing_priorities", "ps_missing_movie_file_reviews"] {
+    for table in [
+        "ps_missing_priorities",
+        "ps_missing_movie_file_reviews",
+        "ps_missing_offers",
+    ] {
         tx.execute(
             &format!("DELETE FROM {table} WHERE title_id IN ({placeholders})"),
             &args,

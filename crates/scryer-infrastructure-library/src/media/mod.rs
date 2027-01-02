@@ -13,6 +13,7 @@ pub mod images;
 pub mod libraries;
 pub mod lifecycle_claims;
 pub mod lists;
+pub mod missing_offers;
 pub(crate) mod monitor_selections;
 pub mod overlays;
 pub mod reference_bundle;
