@@ -1414,6 +1414,47 @@ async fn lifecycle_format_tags_read_the_library_rules_at_the_next_evaluation() {
 }
 
 #[tokio::test]
+async fn lifecycle_manual_format_tags_are_improved_by_what_the_library_accepts() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "manual-film", "Synthetic Movie", true).await;
+    seed_format_file(&ctx, "manual-film", "manual-file", ["avi", "h264", "aac"]).await;
+    seed_format_file(&ctx, "manual-film", "mp4-copy", ["mp4", "h264", "aac"]).await;
+    sqlx::query(
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ('manual-file', 'system:legacy_container', '', '2026-01-01T00:00:00.000Z')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let improvements = || async {
+        let body = gql(
+            &ctx,
+            "{ missingLibraryImprovements { items { id reasons { reason } } }
+               missingLibraryImprovementTotal { count } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"].clone()
+    };
+    let none = json!({
+        "missingLibraryImprovements": {"items": []},
+        "missingLibraryImprovementTotal": {"count": 0},
+    });
+    assert_eq!(improvements().await, none);
+    save_library_formats(&ctx, mkv_only()).await;
+    assert_eq!(
+        improvements().await,
+        json!({
+            "missingLibraryImprovements": {"items": [
+                {"id": "manual-film", "reasons": [{"reason": "LEGACY_CONTAINER"}]},
+            ]},
+            "missingLibraryImprovementTotal": {"count": 1},
+        })
+    );
+}
+
+#[tokio::test]
 async fn lifecycle_format_tag_walk_restarts_when_the_library_rules_change() {
     let ctx = TestContext::new().await;
     seed_file_tag_walk_pages(&ctx).await;

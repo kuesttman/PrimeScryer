@@ -1,6 +1,9 @@
 use super::*;
-use scryer_application::missing_inventory::Paging;
+use scryer_application::missing_inventory::{AcceptedFormats, Paging};
 use scryer_domain::ProfileSlot;
+use scryer_domain::file_tags::{
+    DEFAULT_AUDIO_CODEC_ALLOWLIST, DEFAULT_CONTAINER_ALLOWLIST, DEFAULT_VIDEO_CODEC_ALLOWLIST,
+};
 use scryer_infrastructure_datastore::{MigrationMode, SqliteServices, postgres, ps_migrations};
 
 #[path = "missing_inventory_improvements_reference.rs"]
@@ -89,7 +92,7 @@ fn episode_snapshot(row: &SqlRow) -> (Option<String>, Vec<ImprovementReason>, Op
     )
 }
 
-async fn assert_equivalent(db: &StoreDatastore) {
+async fn assert_equivalent(db: &StoreDatastore, accepted_formats: &[(String, AcceptedFormats)]) {
     let libraries = [MOVIES.into(), SERIES.into()];
     let configured = [
         (
@@ -116,6 +119,7 @@ async fn assert_equivalent(db: &StoreDatastore) {
             library_ids: &libraries,
             filter: &filter,
             medium_profiles,
+            accepted_formats,
             reason: None,
         };
         let reference = rows(db, reference::statement(db, &query)).await;
@@ -391,8 +395,166 @@ const CODEC_CASES: &[CodecCase<'_>] = &[
     ),
 ];
 
+/// One library's rules. An absent list is the built-in one.
+fn library_rules(
+    library: &str,
+    containers: Option<&str>,
+    video_codecs: Option<&str>,
+    audio_codecs: Option<&str>,
+) -> (String, AcceptedFormats) {
+    let accepted = AcceptedFormats {
+        containers: containers.unwrap_or(DEFAULT_CONTAINER_ALLOWLIST).into(),
+        video_codecs: video_codecs.unwrap_or(DEFAULT_VIDEO_CODEC_ALLOWLIST).into(),
+        audio_codecs: audio_codecs.unwrap_or(DEFAULT_AUDIO_CODEC_ALLOWLIST).into(),
+    };
+    (library.into(), accepted)
+}
+
+// The catalog state a case starts from: the last LEGACY_CASES or CODEC_CASES
+// entry applied.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RuleStep {
+    Legacy(usize),
+    Codec(usize),
+    ManualAudio,
+}
+
+// Every audio tag becomes manual, without the list its rule recorded.
+const MANUAL_AUDIO: &str = "
+    UPDATE ps_file_tag_assignments
+    SET rule_id = '', measure = NULL, measured_value = NULL, threshold = NULL
+    WHERE tag_id = 'system:unsupported_audio_codec';";
+
+// (state, library, its containers, video and audio lists, reason, expected).
+// A tag with a list of its own ignores the library's rules, and one library's
+// rules never reach the other.
+type RuleCase<'a> = (
+    RuleStep,
+    &'a str,
+    [Option<&'a str>; 3],
+    ImprovementReason,
+    bool,
+    &'a [&'a str],
+);
+const LIBRARY_RULE_CASES: &[RuleCase<'_>] = {
+    use ImprovementReason::{LegacyContainer, UnsupportedAudioCodec, UnsupportedVideoCodec};
+    use RuleStep::{Codec, Legacy, ManualAudio};
+    &[
+        // The movie's tag is manual and its better copy is an MP4.
+        (
+            Legacy(1),
+            MOVIES,
+            [Some("MKV"), None, None],
+            LegacyContainer,
+            true,
+            &[],
+        ),
+        (
+            Legacy(1),
+            MOVIES,
+            [Some("MP4"), None, None],
+            LegacyContainer,
+            false,
+            &[],
+        ),
+        (
+            Legacy(1),
+            SERIES,
+            [Some("MKV"), None, None],
+            LegacyContainer,
+            false,
+            &[],
+        ),
+        // The pack's rule accepts the MKV copy its library would refuse.
+        (
+            Legacy(1),
+            SERIES,
+            [Some("AVI"), None, None],
+            LegacyContainer,
+            false,
+            &[],
+        ),
+        // The pack's video tag is manual and its audio tag is not.
+        (
+            Codec(2),
+            SERIES,
+            [None, Some("H.265"), None],
+            UnsupportedVideoCodec,
+            false,
+            &["e1", "e2"],
+        ),
+        (
+            Codec(2),
+            MOVIES,
+            [None, Some("H.264"), None],
+            UnsupportedVideoCodec,
+            true,
+            &["e2"],
+        ),
+        (
+            Codec(2),
+            SERIES,
+            [None, None, Some("FLAC")],
+            UnsupportedAudioCodec,
+            false,
+            &["e1", "e2"],
+        ),
+        // A better copy has to be in an accepted container too.
+        (
+            Codec(2),
+            SERIES,
+            [Some("MP4"), None, None],
+            UnsupportedVideoCodec,
+            false,
+            &["e1", "e2"],
+        ),
+        (
+            ManualAudio,
+            MOVIES,
+            [None, None, Some("DTSHD")],
+            UnsupportedAudioCodec,
+            true,
+            &["e1", "e2"],
+        ),
+        (
+            ManualAudio,
+            SERIES,
+            [None, None, Some("DTSHD,FLAC")],
+            UnsupportedAudioCodec,
+            true,
+            &["e2"],
+        ),
+    ]
+};
+
+async fn assert_library_rules(db: &StoreDatastore, step: RuleStep) {
+    let cases = LIBRARY_RULE_CASES.iter().filter(|case| case.0 == step);
+    for &(_, library, [containers, video, audio], reason, movie, episodes) in cases {
+        let accepted = [library_rules(library, containers, video, audio)];
+        assert_upgrade_with(db, &accepted, reason, movie, episodes).await;
+    }
+}
+
+/// The built-in lists give the same rows whether the store falls back to them
+/// or is told about them.
 async fn assert_upgrade(
     db: &StoreDatastore,
+    reason: ImprovementReason,
+    movie: bool,
+    expected_episodes: &[&str],
+) {
+    let spelled_out = [
+        library_rules(MOVIES, None, None, None),
+        library_rules(SERIES, None, None, None),
+    ];
+    for accepted in [&[][..], &spelled_out[..]] {
+        assert_upgrade_with(db, accepted, reason, movie, expected_episodes).await;
+    }
+}
+
+async fn assert_upgrade_with(
+    db: &StoreDatastore,
+    accepted_formats: &[(String, AcceptedFormats)],
     reason: ImprovementReason,
     movie: bool,
     expected_episodes: &[&str],
@@ -406,6 +568,7 @@ async fn assert_upgrade(
         library_ids: &[MOVIES.into(), SERIES.into()],
         filter: &filter,
         medium_profiles: &[],
+        accepted_formats,
         reason: Some(reason),
     };
     let page = Window::new((), Paging::default()).unwrap();
@@ -457,7 +620,7 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
         .execute(services.pool())
         .await
         .unwrap();
-    assert_equivalent(&services.datastore()).await;
+    assert_equivalent(&services.datastore(), &[]).await;
     for spelling in [
         "Sem censura",
         "Sem.censura",
@@ -471,9 +634,9 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
             .execute(services.pool())
             .await
             .unwrap();
-        assert_equivalent(&services.datastore()).await;
+        assert_equivalent(&services.datastore(), &[]).await;
     }
-    for &(sql, movie, episodes) in LEGACY_CASES {
+    for (index, &(sql, movie, episodes)) in LEGACY_CASES.iter().enumerate() {
         sqlx::raw_sql(sql).execute(services.pool()).await.unwrap();
         assert_upgrade(
             &services.datastore(),
@@ -482,8 +645,11 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
             episodes,
         )
         .await;
+        assert_library_rules(&services.datastore(), RuleStep::Legacy(index)).await;
     }
-    for &(sql, video, video_episodes, audio, audio_episodes) in CODEC_CASES {
+    for (index, &(sql, video, video_episodes, audio, audio_episodes)) in
+        CODEC_CASES.iter().enumerate()
+    {
         sqlx::raw_sql(sql).execute(services.pool()).await.unwrap();
         assert_upgrade(
             &services.datastore(),
@@ -499,8 +665,21 @@ async fn missing_inventory_improvements_sqlite_equivalence() {
             audio_episodes,
         )
         .await;
+        assert_library_rules(&services.datastore(), RuleStep::Codec(index)).await;
     }
-    assert_equivalent(&services.datastore()).await;
+    assert_equivalent(&services.datastore(), &[]).await;
+    sqlx::raw_sql(MANUAL_AUDIO)
+        .execute(services.pool())
+        .await
+        .unwrap();
+    assert_library_rules(&services.datastore(), RuleStep::ManualAudio).await;
+    let narrowed = [library_rules(
+        SERIES,
+        Some("MKV"),
+        Some("H.265"),
+        Some("DTSHD"),
+    )];
+    assert_equivalent(&services.datastore(), &narrowed).await;
 }
 
 #[tokio::test]
@@ -534,12 +713,15 @@ async fn missing_inventory_improvements_postgres_equivalence() {
         .unwrap();
     sqlx::raw_sql(FIXTURE).execute(&pool).await.unwrap();
     let db = StoreDatastore::Postgres { pool: pool.clone() };
-    assert_equivalent(&db).await;
-    for &(sql, movie, episodes) in LEGACY_CASES {
+    assert_equivalent(&db, &[]).await;
+    for (index, &(sql, movie, episodes)) in LEGACY_CASES.iter().enumerate() {
         sqlx::raw_sql(sql).execute(&pool).await.unwrap();
         assert_upgrade(&db, ImprovementReason::LegacyContainer, movie, episodes).await;
+        assert_library_rules(&db, RuleStep::Legacy(index)).await;
     }
-    for &(sql, video, video_episodes, audio, audio_episodes) in CODEC_CASES {
+    for (index, &(sql, video, video_episodes, audio, audio_episodes)) in
+        CODEC_CASES.iter().enumerate()
+    {
         sqlx::raw_sql(sql).execute(&pool).await.unwrap();
         assert_upgrade(
             &db,
@@ -555,8 +737,18 @@ async fn missing_inventory_improvements_postgres_equivalence() {
             audio_episodes,
         )
         .await;
+        assert_library_rules(&db, RuleStep::Codec(index)).await;
     }
-    assert_equivalent(&db).await;
+    assert_equivalent(&db, &[]).await;
+    sqlx::raw_sql(MANUAL_AUDIO).execute(&pool).await.unwrap();
+    assert_library_rules(&db, RuleStep::ManualAudio).await;
+    let narrowed = [library_rules(
+        SERIES,
+        Some("MKV"),
+        Some("H.265"),
+        Some("DTSHD"),
+    )];
+    assert_equivalent(&db, &narrowed).await;
     pool.close().await;
     sqlx::raw_sql(sqlx::AssertSqlSafe(format!(
         "DROP SCHEMA {namespace} CASCADE"

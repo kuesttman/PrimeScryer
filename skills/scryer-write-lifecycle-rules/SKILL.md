@@ -293,7 +293,8 @@ from the library, else its facet, else the instance, else the built-in
 default; `source` says which. Other programs can read them too. File tag
 rules whose threshold is `LIBRARY_RULES` compare files with the accepted
 formats (`references/actions.md`); rules with a list of their own do not.
-Saving never evaluates, moves or removes a file, and the
+The improvements list uses the accepted formats for tags set by hand, as soon
+as they are saved. Saving never evaluates, moves or removes a file, and the
 preferred and season containers change nothing in Scryer yet.
 
 - **Read one scope:** `LibraryRules.graphql` with `{scope: {}}` for the
