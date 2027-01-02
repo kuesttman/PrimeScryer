@@ -73,7 +73,7 @@ async fn seed(harness: &Harness) {
              VALUES ('drive', 'Drive A', 'folder', 'Folder', {today}, {today})"
         ),
         format!(
-            "INSERT INTO ps_source_programs (id, name, enabled, valid_until, server_id)
+            "INSERT INTO ps_source_programs (id, name, enabled, expires_at, server_id)
              VALUES ('program', 'Programa A', 1, {later}, 'server')"
         ),
     ];

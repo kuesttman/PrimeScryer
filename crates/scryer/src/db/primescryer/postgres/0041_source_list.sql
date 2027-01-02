@@ -16,6 +16,6 @@ CREATE TABLE ps_source_programs (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     enabled BIGINT NOT NULL CHECK (enabled IN (0, 1)),
-    valid_until TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
     server_id TEXT
 );
