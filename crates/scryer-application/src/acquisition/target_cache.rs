@@ -211,9 +211,11 @@ fn missing_order_key(target: &AcquisitionTarget) -> (u8, &str) {
 
 /// Whether a settings change can move the target set. The walk's own
 /// settings (`acquisition.*`: cadence, intensity, thresholds) decide how the
-/// set is walked, never what is in it; any other key may.
+/// set is walked, never what is in it. Library rules describe files already
+/// held. Any other key may.
 pub(crate) fn settings_keys_may_move_targets(keys: &[String]) -> bool {
-    keys.iter().any(|key| !key.starts_with("acquisition."))
+    keys.iter()
+        .any(|key| !key.starts_with("acquisition.") && key != crate::LIBRARY_RULES_KEY)
 }
 
 /// [`settings_keys_may_move_targets`] for a broadcast receive; a lagged

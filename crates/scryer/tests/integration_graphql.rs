@@ -55,6 +55,8 @@ mod library_graph;
 mod library_layout_detection;
 #[path = "integration_graphql/library_numbering_switch.rs"]
 mod library_numbering_switch;
+#[path = "integration_graphql/library_rules.rs"]
+mod library_rules;
 #[path = "integration_graphql/library_scan.rs"]
 mod library_scan;
 #[path = "integration_graphql/location_conflicts.rs"]

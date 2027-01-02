@@ -1,0 +1,19 @@
+# Save library rules for one scope. Stores them only: no file changes. Side effect: confirm first.
+# Send the revision LibraryRules returned for the same scope. An omitted field stays; null inherits it.
+# Variables: {"input": {"scope": {"facet": "ANIME"}, "expectedRevision": "<revision>", "formats": {"containers": ["MKV", "MP4"]}}}
+mutation SetLibraryRules($input: SetLibraryRulesInput!) {
+  setLibraryRules(input: $input) {
+    facet
+    libraryId
+    revision
+    formats {
+      containers { values source }
+      videoCodecs { values source }
+      audioCodecs { values source }
+      audioScope { value source }
+      preferredContainer { value source }
+      seasonContainer { value source }
+      tieContainer { value source }
+    }
+  }
+}

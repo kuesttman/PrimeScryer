@@ -1,5 +1,6 @@
 mod acquisition_sources;
 mod indexer_clients;
+mod library_rules;
 mod mutation;
 mod transcode_executors;
 mod transcode_jobs;
@@ -30,6 +31,7 @@ use scryer_interface_media::types::*;
 
 pub use acquisition_sources::{AcquisitionSourceMutations, AcquisitionSourceQueries};
 pub use indexer_clients::{IndexerClientMutations, IndexerClientQueries};
+pub use library_rules::{LibraryRulesMutations, LibraryRulesQueries};
 pub use mutation::SettingsMutations;
 pub use transcode_executors::{TranscodeExecutorMutations, TranscodeExecutorQueries};
 pub use transcode_jobs::{TranscodeJobMutations, TranscodeJobQueries};

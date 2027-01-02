@@ -256,6 +256,14 @@ pub(crate) fn service_setting_seeds() -> &'static [ServiceSettingSeed] {
         ServiceSettingSeed {
             category: SETTINGS_CATEGORY_MEDIA,
             scope: SETTINGS_SCOPE_SYSTEM,
+            key_name: scryer_application::LIBRARY_RULES_KEY,
+            data_type: "json",
+            default_value_json: "{}",
+            is_sensitive: false,
+        },
+        ServiceSettingSeed {
+            category: SETTINGS_CATEGORY_MEDIA,
+            scope: SETTINGS_SCOPE_SYSTEM,
             key_name: scryer_application::FULL_HASH_BACKFILL_CURSOR_KEY,
             data_type: "object",
             default_value_json: "{\"after_id\":null}",

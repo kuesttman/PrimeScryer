@@ -128,6 +128,7 @@ pub(super) fn mutation_class(op: &Operation) -> Option<Class> {
         ("ScanLibrary", "scanLibrary") => Class::Confirm,
         ("SetImportedLifecycleRuleDryRun", "setLifecycleRuleState") => Class::Blocked,
         ("SetIndexerDownloadClientMapping", "setIndexerDownloadClientMapping") => Class::Blocked,
+        ("SetLibraryRules", "setLibraryRules") => Class::Blocked,
         ("SetLifecycleRuleState", "setLifecycleRuleState") => Class::Blocked,
         ("SetRequestRuleEnabled", "setRequestRuleEnabled") => Class::Blocked,
         ("SkipExternalImportSource", "skipExternalImportSource") => Class::Blocked,

@@ -198,6 +198,18 @@ impl DriveRepository for Store {
             .retain(|r| r.drive_id != drive_id);
         Ok(())
     }
+
+    async fn list_discard_paths(
+        &self,
+    ) -> AppResult<Vec<(String, crate::intake::archive_scope::DiscardPath)>> {
+        Ok(self
+            .roots
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|root| (root.drive_id.clone(), Default::default()))
+            .collect())
+    }
 }
 
 struct Cipher {

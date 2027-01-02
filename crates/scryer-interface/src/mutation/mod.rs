@@ -76,4 +76,5 @@ pub struct MutationRoot(
     toast_history::ToastHistoryMutations,
     missing_inventory::MissingInventoryMutations,
     scryer_interface_settings::AcquisitionSourceMutations,
+    scryer_interface_settings::LibraryRulesMutations,
 );

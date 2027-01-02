@@ -1123,6 +1123,7 @@ pub struct QueryRoot(
     duration::DurationSuspectQueries,
     missing_inventory::MissingInventoryQueries,
     scryer_interface_settings::AcquisitionSourceQueries,
+    scryer_interface_settings::LibraryRulesQueries,
 );
 
 fn indexer_error_operation_value(
