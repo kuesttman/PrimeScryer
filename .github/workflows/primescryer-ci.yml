@@ -597,7 +597,11 @@ jobs:
     needs: [changes, builtins]
     if: needs.changes.outputs.test_packages != '' || needs.changes.outputs.pg_ignored_packages != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: [atual, separado, troca]
     services:
       postgres:
         image: postgres:18@sha256:768da55bc59463b98ff61568830df30af8bd092a37cd58b96de65ce3ceb8b2a1
@@ -679,6 +683,16 @@ jobs:
           tool=(--tool-config-file "primescryer-ci:$RUNNER_TEMP/primescryer-nextest.toml")
           junit=target/nextest/default/junit.xml
           status=0
+          free -m; swapon --show; nproc
+          if [ "${{ matrix.variante }}" = troca ]; then
+            sudo fallocate -l 10G /psc-swap && sudo chmod 600 /psc-swap && sudo mkswap /psc-swap && sudo swapon /psc-swap; free -m
+          fi
+          echo "+memory" | sudo tee /sys/fs/cgroup/cgroup.subtree_control
+          sudo mkdir /sys/fs/cgroup/medida
+          total=$(awk '/MemTotal/{print $2}' /proc/meminfo)
+          [ "${{ matrix.variante }}" = troca ] || echo "$(( (total - 1572864) * 1024 ))" | sudo tee /sys/fs/cgroup/medida/memory.max
+          ( while sleep 10; do echo "MEM $(free -m | awk '/Mem/{printf "usada=%s disp=%s ",$3,$7} /Swap/{printf "troca=%s",$3}') pico=$(cat /sys/fs/cgroup/medida/memory.peak) | $(ps -eo rss=,args= --sort=-rss | head -2 | cut -c1-150 | tr '\n' ';')"; done ) &
+          echo $$ | sudo tee /sys/fs/cgroup/medida/cgroup.procs
           if [ -n "$PACKAGES" ]; then
             args=()
             for package in $PACKAGES; do args+=(-p "$package"); done
@@ -688,7 +702,12 @@ jobs:
             case " $PACKAGES " in
               *" scryer-application "*) args+=(--features scryer-application/runtime) ;;
             esac
+            if [ "${{ matrix.variante }}" = separado ]; then
+              cargo nextest run --locked --no-fail-fast "${tool[@]}" -p scryer-application --features scryer-application/runtime || status=1
+              args=(); for package in $PACKAGES; do [ "$package" = scryer-application ] || args+=(-p "$package"); done
+            fi
             cargo nextest run --locked --no-fail-fast "${tool[@]}" "${args[@]}" || status=1
+            cat /sys/fs/cgroup/medida/memory.events
             if [ -f "$junit" ]; then mv "$junit" target/nextest/default/junit-focused.xml; fi
           fi
           # Second pass: PostgreSQL parity tests that upstream marks
