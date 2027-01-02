@@ -5232,6 +5232,8 @@ const ja: LocaleDictionary = {
   "settings.securitySkipLocalIps": "ローカル IP はスキップ",
   "settings.securitySkipLocalIpsHelp":
     "有効にすると、10.0.0.0/8、172.16.0.0/12、192.168.0.0/16 からの呼び出し元はサインインせずに PrimeScryer にアクセスできます。",
+  "settings.securityApiKeysRestrictHelp":
+    "API キーを作成または使用できるのは「{{settings}}」権限を持つユーザーだけです。例外は、権限が「{{external}}」だけのアカウントです。既存のキーは保持され、権限を戻すかこの設定を無効にすると再び使えるようになります。",
   "settings.securityMcpEnabled": "MCP サーバーを許可",
   "settings.securityMcpEnabledHelp":
     "コーディングエージェントが API キーを使い、/mcp の MCP 経由で PrimeScryer のスキルを利用できるようにします。オフの場合、MCP リクエストはすべて拒否されますが、API キーは GraphQL API で引き続き使用できます。",
@@ -5839,6 +5841,7 @@ const ja: LocaleDictionary = {
   "operations.refusal.progress": "進捗の値が無効です。",
   "operations.refusal.items": "最近の項目は 20 件まで報告できます。",
   "operations.refusal.record": "外部タスクの記録が無効です。",
+  "operations.refusal.notOwner": "この外部タスクは別のアカウントのものです。",
   "operations.refusal.orphaned": "24 時間以上報告がありません。",
   "operations.refusal.stopping": "すでにタスクを停止しています。",
   "operations.refusal.capacity": "実行中の外部タスクが多すぎます。",
@@ -15169,6 +15172,9 @@ const ja: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "システム設定の管理",
   "permissions.MANAGE_CATALOG_SETTINGS": "カタログ設定の管理",
   "permissions.MANAGE_LISTS": "リストの管理",
+  "permissions.RUN_EXTERNAL_WORK": "外部タスクの報告（プログラム用）",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "外部プログラムが使うアカウント向けです。「{{operations}}」で自分のタスクを開始、更新、終了し、サーバーの状態を報告し、ライブラリのルールを読み取ります。タイトルの閲覧、設定の変更、他のアカウントのタスクの操作はできません。「{{settings}}」にはこの権限が含まれています。",
   "permissions.VIEW": "閲覧",
   "permissions.MANAGE_TITLES": "タイトルの管理",
   "permissions.RESOLVE_IMPORTS": "インポートの解決",
@@ -17584,6 +17590,30 @@ const ja: LocaleDictionary = {
   "telegram.archivedChannels": "アーカイブ済み",
   "telegram.absent": "このアカウントでは参加していません",
   "telegram.restricted": "転送制限あり",
+  "telegram.leave.select": "退出するチャットを選択",
+  "telegram.leave.all": "このページをすべて選択",
+  "telegram.leave.pick": "{{name}} を選択",
+  "telegram.leave.action": "選択したチャットから退出",
+  "telegram.leave.title": "選択したチャットから退出しますか？",
+  "telegram.leave.warning":
+    "アカウントは以下のチャットから退出します。非公開グループには再参加できない場合があります。メッセージやファイルは削除されません。",
+  "telegram.leave.total": "選択中: {{count}} 件",
+  "telegram.leave.sources":
+    "監視対象: {{count}} 件。これらの新しいファイルは検出されなくなります。",
+  "telegram.leave.count": "退出するチャット: {{count}} 件",
+  "telegram.leave.stays": "参加を継続",
+  "telegram.leave.source": "監視対象",
+  "telegram.leave.include": "監視対象のチャットからも退出する",
+  "telegram.leave.confirm": "退出",
+  "telegram.leave.results": "チャットからの退出",
+  "telegram.leave.progress": "処理済み: {{done}} / {{total}}",
+  "telegram.leave.pending": "待機中",
+  "telegram.leave.left": "退出済み",
+  "telegram.leave.already": "すでに不参加",
+  "telegram.leave.refused": "退出していません",
+  "telegram.leave.postponed": "延期",
+  "telegram.leave.unsaved": "退出済み、一覧は未更新",
+  "telegram.leave.unknown": "結果不明",
   "telegram.reason.content": "メディア関連のキーワード",
   "telegram.reason.format": "形式または解像度",
   "telegram.reason.language": "吹き替えまたは字幕",
@@ -17640,6 +17670,16 @@ const ja: LocaleDictionary = {
     "チャンネル、ライブラリ、フィルターを確認してください。",
   "telegram.refusal.notConfigured": "先に API 認証情報を保存してください。",
   "telegram.refusal.store": "Telegram の変更を保存できませんでした。",
+  "telegram.refusal.leaveUnconfirmed":
+    "チャットから退出する前に確認してください。",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "このチャットは監視対象で、確認に含まれていません。",
+  "telegram.refusal.channelOwned":
+    "このチャットはこのアカウントが作成しました。",
+  "telegram.refusal.channelChanged":
+    "このチャットは変更されています。一覧を更新して、もう一度確認してください。",
+  "telegram.refusal.channelUnknown":
+    "このチャットは保存済みの一覧にありません。",
   "settings.catalogSources": "カタログソース",
   "catalogSources.hideUrl": "URL を隠す",
   "catalogSources.showUrl": "URL を表示",

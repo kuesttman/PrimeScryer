@@ -22,6 +22,7 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { LeaveDialog } from "@/components/views/settings/telegram/leave";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useFacets } from "@/lib/facets/use-facets";
 import * as api from "@/lib/graphql/telegram";
@@ -36,6 +37,7 @@ import {
   TELEGRAM_REASON_KEYS,
   type Channel,
   type Cursor,
+  type Departures,
   type Filters,
   type Library,
   type TelegramStatus,
@@ -223,6 +225,8 @@ type Props = {
   client: Client;
   visible: boolean;
   discovery: TelegramStatus["telegramDiscovery"];
+  /** Absent when this operator cannot leave chats. */
+  departures?: Departures;
   version: number;
   run: RunAction;
   busy: boolean;
@@ -236,6 +240,7 @@ export function TelegramChannels({
   client,
   visible,
   discovery,
+  departures,
   version,
   run,
   busy,
@@ -249,6 +254,9 @@ export function TelegramChannels({
   const [filters, setFilters] = useState<Filters>({});
   const [history, setHistory] = useState<Cursor[]>([]);
   const [excluded, setExcluded] = useState(() => new Set<string>());
+  // Undefined outside the selection of chats to leave.
+  const [picked, setPicked] = useState<ReadonlySet<string>>();
+  const [confirming, setConfirming] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const keepListFocus = useCallback(
     (node: HTMLElement | null) => restoreTelegramFocus(node, list),
@@ -257,6 +265,8 @@ export function TelegramChannels({
   const navigating = useRef<HTMLButtonElement | null>(null);
   const navigate = (button: HTMLButtonElement, next: Cursor[]) => {
     navigating.current = button;
+    // Only what is on screen can be picked.
+    setPicked((prev) => prev && new Set());
     setHistory(next);
   };
   const cursor = history.at(-1) ?? null;
@@ -296,9 +306,14 @@ export function TelegramChannels({
     [libraries],
   );
   const rows = page?.rows ?? [];
-  const selected = selectedSuggestions(rows, excluded);
+  const leaving = !!departures?.running;
+  const picking = connected && !!departures && !!picked;
+  const selected = picking ? [] : selectedSuggestions(rows, excluded);
+  const eligible = picking ? rows.filter((row) => row.present) : [];
+  const chosen = eligible.filter((row) => picked?.has(row.id));
   const change = (delta: Filters) => {
     navigating.current = null;
+    setPicked((prev) => prev && new Set());
     setFilters((previous) => ({ ...previous, ...delta }));
     setHistory([]);
   };
@@ -310,7 +325,8 @@ export function TelegramChannels({
   }, [term, filters.search]);
   // Native disabled would blur the active control before the update returns.
   const blocked = busy || refreshing || term !== filters.search || !counts;
-  const refreshDisabled = busy || discovery.running || waiting;
+  const locked = blocked || leaving;
+  const refreshDisabled = busy || discovery.running || leaving || waiting;
   const levelCounts = {
     SUGGESTED: counts?.suggested,
     MAYBE: counts?.maybe,
@@ -358,15 +374,27 @@ export function TelegramChannels({
         }
         actions={
           connected && (
-            <Button
-              size="sm"
-              variant="outline"
-              ref={refreshDisabled ? undefined : restoreTelegramFocus}
-              disabled={refreshDisabled}
-              onClick={() => void run(api.refreshMutation)}
-            >
-              {t("telegram.refresh")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              {departures && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-auto max-w-full whitespace-normal"
+                  onClick={() => setPicked(picking ? undefined : new Set())}
+                >
+                  {t(picking ? "label.cancel" : "telegram.leave.select")}
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                ref={refreshDisabled ? undefined : restoreTelegramFocus}
+                disabled={refreshDisabled}
+                onClick={() => void run(api.refreshMutation)}
+              >
+                {t("telegram.refresh")}
+              </Button>
+            </div>
           )
         }
       >
@@ -476,13 +504,65 @@ export function TelegramChannels({
             {t(!page ? "label.loading" : "status.nothingFound")}
           </p>
         )}
+        {picking && eligible.length > 0 && (
+          <div
+            ref={keepListFocus}
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-3"
+          >
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                aria-disabled={locked}
+                className="aria-disabled:opacity-50"
+                checked={
+                  chosen.length === eligible.length ||
+                  (chosen.length > 0 && "indeterminate")
+                }
+                onCheckedChange={(checked) =>
+                  !locked &&
+                  setPicked(
+                    new Set(checked === true ? eligible.map((r) => r.id) : []),
+                  )
+                }
+              />
+              {t("telegram.leave.all")}
+            </label>
+            <span role="status" className="text-sm tabular-nums">
+              {t("telegram.leave.total", { count: format(chosen.length) })}
+            </span>
+            <Button
+              variant="destructive"
+              className="h-auto max-w-full whitespace-normal aria-disabled:opacity-50"
+              aria-haspopup="dialog"
+              aria-disabled={locked || refreshDisabled || !chosen.length}
+              onClick={() =>
+                !locked &&
+                !refreshDisabled &&
+                chosen.length > 0 &&
+                setConfirming(true)
+              }
+            >
+              {t("telegram.leave.action")}
+            </Button>
+          </div>
+        )}
+        {confirming && chosen.length > 0 && (
+          <LeaveDialog
+            channels={chosen}
+            format={format}
+            onCancel={() => setConfirming(false)}
+            onConfirm={(channels) => {
+              setConfirming(false);
+              void run(api.leaveMutation, { channels, confirmed: true });
+            }}
+          />
+        )}
         {selected.length > 0 && (
           <div ref={keepListFocus} className="px-4 pb-3">
             <Button
               className="h-auto max-w-full whitespace-normal aria-disabled:opacity-50"
-              aria-disabled={blocked}
+              aria-disabled={locked}
               onClick={() =>
-                !blocked && void run(api.suggestionsMutation, { ids: selected })
+                !locked && void run(api.suggestionsMutation, { ids: selected })
               }
             >
               {t("telegram.activate", { count: selected.length })}
@@ -503,9 +583,26 @@ export function TelegramChannels({
               key={channel.id}
               className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t px-4 py-3"
             >
-              {canSuggest(channel) && (
+              {picking && channel.present && (
                 <Checkbox
-                  disabled={blocked}
+                  aria-disabled={locked}
+                  className="aria-disabled:opacity-50"
+                  checked={picked.has(channel.id)}
+                  aria-label={t("telegram.leave.pick", { name: channel.name })}
+                  onCheckedChange={(checked) =>
+                    !locked &&
+                    setPicked((prev) => {
+                      const next = new Set(prev);
+                      if (checked) next.add(channel.id);
+                      else next.delete(channel.id);
+                      return next;
+                    })
+                  }
+                />
+              )}
+              {!picking && canSuggest(channel) && (
+                <Checkbox
+                  disabled={locked}
                   checked={!excluded.has(channel.id)}
                   aria-label={t("telegram.include", { name: channel.name })}
                   onCheckedChange={(checked) =>
@@ -549,7 +646,7 @@ export function TelegramChannels({
               <Destination
                 channel={channel}
                 libraries={libraryMap}
-                disabled={blocked || !libraries}
+                disabled={locked || !libraries}
                 run={run}
               />
               <label className="flex items-center gap-2 text-sm">
@@ -564,10 +661,10 @@ export function TelegramChannels({
                   }
                   disabled={!channel.present && !channel.enabled}
                   aria-disabled={
-                    blocked || (!channel.present && !channel.enabled)
+                    locked || (!channel.present && !channel.enabled)
                   }
                   onCheckedChange={(enabled) =>
-                    !blocked &&
+                    !locked &&
                     void run(api.enableMutation, { id: channel.id, enabled })
                   }
                 />

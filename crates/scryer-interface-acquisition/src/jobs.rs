@@ -146,7 +146,7 @@ pub struct JobMutations;
 
 #[Object]
 impl JobMutations {
-    /// Record health for one of up to 64 external servers. Returns true on acceptance. Requires system settings management.
+    /// Record health for one of up to 64 external servers. Returns true on acceptance. Requires RUN_EXTERNAL_WORK.
     async fn report_external_server(
         &self,
         ctx: &Context<'_>,
@@ -186,7 +186,7 @@ impl JobMutations {
             .map_err(to_gql_error)
     }
 
-    /// Register external work or recover its run by replay key. Requires system settings management.
+    /// Register external work or recover its run by replay key. Requires RUN_EXTERNAL_WORK.
     /// If the run for `key` has ended, this returns that finished run. Use a new `key` to run it again.
     async fn start_external_work(
         &self,
@@ -216,7 +216,8 @@ impl JobMutations {
 
     /// Report a snapshot. Every response repeats the desired state. Apply it idempotently:
     /// PAUSE means stay paused, STOP means stop, and CONTINUE means run or resume.
-    /// Keep reporting while paused. Requires system settings management.
+    /// Keep reporting while paused. Requires RUN_EXTERNAL_WORK for a run this account started, and
+    /// MANAGE_SYSTEM_SETTINGS for any other.
     async fn report_external_work(
         &self,
         ctx: &Context<'_>,
@@ -273,7 +274,7 @@ impl JobMutations {
     }
 
     /// End external work with the producer's outcome, even after a STOP request.
-    /// Requires system settings management.
+    /// Requires RUN_EXTERNAL_WORK for a run this account started, and MANAGE_SYSTEM_SETTINGS for any other.
     async fn finish_external_work(
         &self,
         ctx: &Context<'_>,

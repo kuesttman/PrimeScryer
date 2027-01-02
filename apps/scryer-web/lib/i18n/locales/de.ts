@@ -5260,6 +5260,8 @@ const de: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Für lokale IPs überspringen",
   "settings.securitySkipLocalIpsHelp":
     "Wenn aktiviert, können Aufrufer aus 10.0.0.0/8, 172.16.0.0/12 oder 192.168.0.0/16 ohne Anmeldung auf PrimeScryer zugreifen.",
+  "settings.securityApiKeysRestrictHelp":
+    "Nur Benutzer mit „{{settings}}“ können API-Schlüssel erstellen oder verwenden. Ausgenommen ist ein Konto, dessen einzige Berechtigung „{{external}}“ ist. Vorhandene Schlüssel bleiben erhalten und funktionieren wieder, wenn die Berechtigung wiederhergestellt oder diese Einstellung deaktiviert wird.",
   "settings.securityMcpEnabled": "MCP-Server erlauben",
   "settings.securityMcpEnabledHelp":
     "Erlaubt Coding-Agenten, die Skills von PrimeScryer über MCP unter /mcp mit einem API-Schlüssel zu nutzen. Ist es aus, wird jede MCP-Anfrage abgelehnt; API-Schlüssel funktionieren weiterhin mit der GraphQL-API.",
@@ -5874,6 +5876,8 @@ const de: LocaleDictionary = {
   "operations.refusal.progress": "Ungültige Fortschrittswerte.",
   "operations.refusal.items": "Höchstens 20 aktuelle Elemente melden.",
   "operations.refusal.record": "Ungültiger Datensatz der externen Aufgabe.",
+  "operations.refusal.notOwner":
+    "Diese externe Aufgabe gehört zu einem anderen Konto.",
   "operations.refusal.orphaned": "Seit über 24 Stunden keine Meldung.",
   "operations.refusal.stopping": "Die Aufgabe wird bereits gestoppt.",
   "operations.refusal.capacity": "Zu viele externe Aufgaben sind aktiv.",
@@ -15383,6 +15387,9 @@ const de: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Systemeinstellungen verwalten",
   "permissions.MANAGE_CATALOG_SETTINGS": "Katalogeinstellungen verwalten",
   "permissions.MANAGE_LISTS": "Listen verwalten",
+  "permissions.RUN_EXTERNAL_WORK": "Externe Aufgaben melden (für Programme)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Für ein Konto, das externe Programme verwenden. Es startet, aktualisiert und beendet seine eigenen Aufgaben unter „{{operations}}“, meldet seinen Server und liest die Bibliotheksregeln. Es sieht keine Titel, ändert keine Einstellungen und greift nicht in Aufgaben anderer Konten ein. „{{settings}}“ schließt es bereits ein.",
   "permissions.VIEW": "Ansehen",
   "permissions.MANAGE_TITLES": "Titel verwalten",
   "permissions.RESOLVE_IMPORTS": "Importe auflösen",
@@ -17836,6 +17843,30 @@ const de: LocaleDictionary = {
   "telegram.archivedChannels": "Archiviert",
   "telegram.absent": "Nicht mehr in diesem Konto",
   "telegram.restricted": "Weiterleitung eingeschränkt",
+  "telegram.leave.select": "Chats zum Verlassen auswählen",
+  "telegram.leave.all": "Alle auf dieser Seite auswählen",
+  "telegram.leave.pick": "{{name}} auswählen",
+  "telegram.leave.action": "Ausgewählte verlassen",
+  "telegram.leave.title": "Ausgewählte Chats verlassen?",
+  "telegram.leave.warning":
+    "Das Konto verlässt die folgenden Chats. Eine private Gruppe nimmt es möglicherweise nicht wieder auf. Nachrichten und Dateien werden nicht gelöscht.",
+  "telegram.leave.total": "Ausgewählt: {{count}}",
+  "telegram.leave.sources":
+    "Überwacht: {{count}}. Neue Dateien darin werden nicht mehr gefunden.",
+  "telegram.leave.count": "Zu verlassende Chats: {{count}}",
+  "telegram.leave.stays": "Bleibt",
+  "telegram.leave.source": "Überwacht",
+  "telegram.leave.include": "Auch die überwachten Chats verlassen",
+  "telegram.leave.confirm": "Verlassen",
+  "telegram.leave.results": "Chats verlassen",
+  "telegram.leave.progress": "Bearbeitet: {{done}} von {{total}}",
+  "telegram.leave.pending": "Wartet",
+  "telegram.leave.left": "Verlassen",
+  "telegram.leave.already": "Bereits ausgetreten",
+  "telegram.leave.refused": "Nicht verlassen",
+  "telegram.leave.postponed": "Verschoben",
+  "telegram.leave.unsaved": "Verlassen, Liste nicht aktualisiert",
+  "telegram.leave.unknown": "Ergebnis unbekannt",
   "telegram.reason.content": "Medienbegriffe",
   "telegram.reason.format": "Format oder Auflösung",
   "telegram.reason.language": "Synchronisation oder Untertitel",
@@ -17897,6 +17928,14 @@ const de: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Speichere zuerst deine API-Zugangsdaten.",
   "telegram.refusal.store":
     "Die Telegram-Änderungen konnten nicht gespeichert werden.",
+  "telegram.refusal.leaveUnconfirmed": "Bestätige, bevor du Chats verlässt.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Dieser Chat wird überwacht und war nicht in der Bestätigung enthalten.",
+  "telegram.refusal.channelOwned": "Dieses Konto hat den Chat erstellt.",
+  "telegram.refusal.channelChanged":
+    "Dieser Chat hat sich geändert. Aktualisiere die Liste und prüfe ihn erneut.",
+  "telegram.refusal.channelUnknown":
+    "Dieser Chat steht nicht in der gespeicherten Liste.",
   "settings.catalogSources": "Katalogquellen",
   "catalogSources.hideUrl": "URL ausblenden",
   "catalogSources.showUrl": "URL anzeigen",

@@ -5400,6 +5400,8 @@ const tr: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Yerel IP'ler için atla",
   "settings.securitySkipLocalIpsHelp":
     "Etkinleştirildiğinde 10.0.0.0/8, 172.16.0.0/12 veya 192.168.0.0/16 adreslerinden gelenler oturum açmadan PrimeScryer'a erişebilir.",
+  "settings.securityApiKeysRestrictHelp":
+    "Yalnızca “{{settings}}” iznine sahip kullanıcılar API anahtarı oluşturabilir veya kullanabilir. Tek izni “{{external}}” olan hesap bunun dışındadır. Mevcut anahtarlar korunur; izin geri verilirse veya bu ayar kapatılırsa yeniden çalışır.",
   "settings.securityMcpEnabled": "MCP sunucusuna izin ver",
   "settings.securityMcpEnabledHelp":
     "Kodlama ajanlarının PrimeScryer'ın becerilerini bir API anahtarıyla /mcp adresinde MCP üzerinden kullanmasına izin verir. Kapalıyken her MCP isteği reddedilir; API anahtarları GraphQL API'siyle çalışmaya devam eder.",
@@ -5978,6 +5980,7 @@ const tr: LocaleDictionary = {
   "operations.refusal.progress": "İlerleme değerleri geçersiz.",
   "operations.refusal.items": "En fazla 20 son öğe bildirin.",
   "operations.refusal.record": "Harici görev kaydı geçersiz.",
+  "operations.refusal.notOwner": "Bu harici görev başka bir hesaba ait.",
   "operations.refusal.orphaned": "24 saatten uzun süredir rapor gelmedi.",
   "operations.refusal.stopping": "Görev zaten durduruluyor.",
   "operations.refusal.capacity": "Çok fazla etkin harici görev var.",
@@ -15281,6 +15284,9 @@ const tr: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Sistem ayarlarını yönet",
   "permissions.MANAGE_CATALOG_SETTINGS": "Katalog ayarlarını yönet",
   "permissions.MANAGE_LISTS": "Listeleri yönet",
+  "permissions.RUN_EXTERNAL_WORK": "Harici görevleri bildir (programlar için)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Harici programların kullandığı bir hesap içindir. “{{operations}}” sayfasında kendi görevlerini başlatır, günceller ve bitirir, sunucusunun durumunu bildirir ve kitaplık kurallarını okur. Başlıkları göremez, ayarları değiştiremez ve başka bir hesabın görevlerine dokunamaz. “{{settings}}” bunu zaten içerir.",
   "permissions.VIEW": "Görüntüle",
   "permissions.MANAGE_TITLES": "Yapımları yönet",
   "permissions.RESOLVE_IMPORTS": "İçe aktarmaları çöz",
@@ -17307,6 +17313,30 @@ const tr: LocaleDictionary = {
   "telegram.archivedChannels": "Arşivlenenler",
   "telegram.absent": "Artık bu hesapta yok",
   "telegram.restricted": "İletme kısıtlı",
+  "telegram.leave.select": "Ayrılınacak sohbetleri seç",
+  "telegram.leave.all": "Bu sayfadakilerin tümünü seç",
+  "telegram.leave.pick": "{{name}} sohbetini seç",
+  "telegram.leave.action": "Seçilenlerden ayrıl",
+  "telegram.leave.title": "Seçilen sohbetlerden ayrılınsın mı?",
+  "telegram.leave.warning":
+    "Hesap aşağıdaki sohbetlerden ayrılacak. Özel bir grup hesabı yeniden kabul etmeyebilir. Hiçbir mesaj veya dosya silinmez.",
+  "telegram.leave.total": "Seçilen: {{count}}",
+  "telegram.leave.sources":
+    "Takip edilen: {{count}}. Bunlardaki yeni dosyalar artık bulunmayacak.",
+  "telegram.leave.count": "Ayrılınacak sohbetler: {{count}}",
+  "telegram.leave.stays": "Kalıyor",
+  "telegram.leave.source": "Takip ediliyor",
+  "telegram.leave.include": "Takip edilen sohbetlerden de ayrıl",
+  "telegram.leave.confirm": "Ayrıl",
+  "telegram.leave.results": "Sohbetlerden ayrılma",
+  "telegram.leave.progress": "İşlenen: {{done}}/{{total}}",
+  "telegram.leave.pending": "Bekliyor",
+  "telegram.leave.left": "Ayrıldı",
+  "telegram.leave.already": "Zaten üye değildi",
+  "telegram.leave.refused": "Ayrılmadı",
+  "telegram.leave.postponed": "Ertelendi",
+  "telegram.leave.unsaved": "Ayrıldı, liste güncellenmedi",
+  "telegram.leave.unknown": "Sonuç bilinmiyor",
   "telegram.reason.content": "Medya anahtar sözcükleri",
   "telegram.reason.format": "Biçim veya çözünürlük",
   "telegram.reason.language": "Dublaj veya altyazı",
@@ -17359,6 +17389,14 @@ const tr: LocaleDictionary = {
     "Kanalı, kitaplığı ve filtreleri kontrol edin.",
   "telegram.refusal.notConfigured": "Önce API kimlik bilgilerinizi kaydedin.",
   "telegram.refusal.store": "Telegram değişiklikleri kaydedilemedi.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Sohbetlerden ayrılmadan önce onaylayın.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Bu sohbet takip ediliyor ve onaya dahil edilmedi.",
+  "telegram.refusal.channelOwned": "Bu sohbeti bu hesap oluşturdu.",
+  "telegram.refusal.channelChanged":
+    "Bu sohbet değişti. Listeyi yenileyip yeniden kontrol edin.",
+  "telegram.refusal.channelUnknown": "Bu sohbet kayıtlı listede yok.",
   "settings.catalogSources": "Katalog kaynakları",
   "catalogSources.hideUrl": "URL’yi gizle",
   "catalogSources.showUrl": "URL’yi göster",

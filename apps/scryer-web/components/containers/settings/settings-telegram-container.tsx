@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TelegramConnection } from "@/components/views/settings/telegram/connection";
 import { TelegramFiles } from "@/components/views/settings/telegram/files";
 import { TelegramChannels } from "@/components/views/settings/telegram/channels";
+import { TelegramDepartures } from "@/components/views/settings/telegram/leave";
 import { useTranslate } from "@/lib/context/translate-context";
 import { stopMutation } from "@/lib/graphql/telegram";
 import { useTelegram } from "@/lib/hooks/use-telegram";
@@ -44,6 +45,8 @@ export function SettingsTelegramContainer({
     inventoryVersion,
   } = useTelegram(canManageSystemSettings, canManageCatalogSettings);
   const [now, setNow] = useState(Date.now);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const departures = status?.telegramDepartures;
   const login = status?.telegramLogin;
   const discovery = status?.telegramDiscovery;
   const waiting = remaining(discovery?.waitUntil ?? null, now);
@@ -71,6 +74,7 @@ export function SettingsTelegramContainer({
       client={client}
       visible={visible}
       discovery={status.telegramDiscovery}
+      departures={departures}
       version={inventoryVersion}
       busy={busy}
       run={run}
@@ -142,6 +146,15 @@ export function SettingsTelegramContainer({
             >
               {t("telegram.wait", { time: clock(waiting) })}
             </p>
+          )}
+          {departures?.startedAt && departures.startedAt !== dismissed && (
+            <TelegramDepartures
+              departures={departures}
+              busy={busy}
+              run={run}
+              format={format}
+              onDismiss={() => setDismissed(departures.startedAt)}
+            />
           )}
           {status && !canManageSystemSettings ? (
             <>

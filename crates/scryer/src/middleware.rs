@@ -7564,6 +7564,248 @@ mod tests {
         )
     }
 
+    /// Turn the "API keys only for system settings users" switch on.
+    async fn restrict_api_keys(context: &common::TestContext, admin: &scryer_domain::User) {
+        crate::settings_bootstrap::seed_service_setting_definitions(context.settings_store.clone())
+            .await
+            .expect("seed setting definitions");
+        let current = context
+            .app
+            .security_settings()
+            .await
+            .expect("security settings");
+        let saved = context
+            .app
+            .update_security_settings(
+                admin,
+                scryer_application::UpdateSecuritySettings {
+                    form_login_enabled: current.form_login_enabled,
+                    session_duration_days: None,
+                    password_min_length: current.password_min_length,
+                    skip_login_for_local_ips: current.skip_login_for_local_ips,
+                    api_keys_restrict_to_system_settings_users: Some(true),
+                    mcp_enabled: None,
+                    mfa_require_config_step_up: current.mfa_require_config_step_up,
+                    mfa_require_password_login: current.mfa_require_password_login,
+                    totp_require_jellyfin_login: current.totp_require_jellyfin_login,
+                    totp_require_emby_login: None,
+                    local_trust_allowed_hosts: None,
+                    restrict_local_trust_to_trusted_proxies: None,
+                    request_host: None,
+                },
+            )
+            .await
+            .expect("restrict API keys");
+        assert!(saved.api_keys_restrict_to_system_settings_users);
+    }
+
+    #[tokio::test]
+    async fn a_programs_key_runs_external_work_and_nothing_else() {
+        use serde_json::json;
+        let context = common::TestContext::new().await;
+        let (router, admin_key) = graphql_route_with_admin_key(&context).await;
+        let app = &context.app;
+        let admin = app.find_or_create_default_user().await.expect("admin");
+        restrict_api_keys(&context, &admin).await;
+        let title = app
+            .add_title(
+                &admin,
+                scryer_domain::NewTitle {
+                    name: "Synthetic Movie".into(),
+                    facet: scryer_domain::MediaFacet::Movie,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("title");
+        let programs = app
+            .create_user(
+                &admin,
+                "programs".into(),
+                "password123".into(),
+                AppPermissionMask::RUN_EXTERNAL_WORK,
+                Vec::new(),
+            )
+            .await
+            .expect("programs account");
+        let owner = app
+            .attach_user_authorization(programs.clone())
+            .await
+            .expect("programs authorization");
+        assert!(app.can_create_api_key(&owner).await.expect("eligibility"));
+        let new_key = || scryer_application::CreateApiKey {
+            label: "programs".into(),
+            expiry: scryer_application::ApiKeyExpiryPreset::Never,
+        };
+        let key = app
+            .create_api_key(&owner, new_key())
+            .await
+            .expect("programs key")
+            .raw_key;
+        let call = |key: &str, query: &str| {
+            let (router, key) = (router.clone(), key.to_owned());
+            let body = json!({ "query": query });
+            async move {
+                let (status, response) = post_graphql(&router, &key, &body).await;
+                assert_eq!(status, StatusCode::OK, "{response}");
+                response
+            }
+        };
+        let start = r#"mutation { startExternalWork(input: {
+            key: "batch", name: "Synthetic batch", kind: "COPY", unit: ITEMS, total: 2
+        }) { id } }"#;
+        let run_id = |response: &Value| {
+            response["data"]["startExternalWork"]["id"]
+                .as_str()
+                .unwrap_or_else(|| panic!("no run: {response}"))
+                .to_owned()
+        };
+        let foreign = run_id(&call(&admin_key, start).await);
+        let own = run_id(&call(&key, start).await);
+        let report = |id: &str| {
+            format!(
+                r#"mutation {{ reportExternalWork(id: "{id}", input: {{ done: 1, failed: 0 }}) {{ command }} }}"#
+            )
+        };
+        let finish = |id: &str| {
+            format!(
+                r#"mutation {{ finishExternalWork(id: "{id}", outcome: COMPLETED) {{ status }} }}"#
+            )
+        };
+
+        let reported = call(&key, &report(&own)).await;
+        assert_eq!(
+            reported["data"]["reportExternalWork"]["command"], "CONTINUE",
+            "{reported}"
+        );
+        let server = call(
+            &key,
+            r#"mutation { reportExternalServer(input: {
+                id: "worker", name: "Worker", diskFreeBytes: 5, diskTotalBytes: 10,
+                cpuPercent: 1, memoryPercent: 1, bandwidthMbps: 1 }) }"#,
+        )
+        .await;
+        assert_eq!(server["data"]["reportExternalServer"], true, "{server}");
+        let rules = call(
+            &key,
+            "{ externalLibraryRules { revision libraries { libraryId formats { containers { values } } } } }",
+        )
+        .await;
+        assert!(
+            rules["data"]["externalLibraryRules"]["libraries"]
+                .as_array()
+                .is_some_and(|libraries| !libraries.is_empty()),
+            "{rules}"
+        );
+
+        let listed = call(&key, "{ titles { items { id } totalCount } }").await;
+        assert!(listed["errors"].is_null(), "{listed}");
+        assert_eq!(
+            listed["data"]["titles"],
+            json!({ "items": [], "totalCount": 0 })
+        );
+        let denied = scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED;
+        let not_owner = scryer_application::external_work::refusal::NOT_OWNER;
+        for (query, reason) in [
+            (format!(r#"{{ title(id: "{}") {{ id }} }}"#, title.id), None),
+            (report(&foreign), Some(not_owner)),
+            (finish(&foreign), Some(not_owner)),
+            (
+                format!(
+                    r#"mutation {{ controlExternalWork(id: "{foreign}", command: STOP) {{ id }} }}"#
+                ),
+                Some(denied),
+            ),
+            (
+                format!(r#"mutation {{ pauseJobRun(id: "{foreign}") {{ id }} }}"#),
+                Some(denied),
+            ),
+            (
+                format!(r#"mutation {{ cancelJobRun(id: "{foreign}") {{ id }} }}"#),
+                Some(denied),
+            ),
+            (
+                "mutation { setOperationsLimits(input: { bandwidth: [], pauses: [], quotaAction: WARN }) { quotaAction } }".into(),
+                Some(denied),
+            ),
+            (
+                r#"mutation { setLibraryRules(input: { scope: {}, expectedRevision: "x", formats: {} }) { revision } }"#.into(),
+                None,
+            ),
+            (
+                format!(
+                    r#"mutation {{ setUserAppPermissions(input: {{ userId: "{}", permissions: [MANAGE_SYSTEM_SETTINGS] }}) {{ id }} }}"#,
+                    programs.id
+                ),
+                None,
+            ),
+            (
+                r#"mutation { createUser(input: { username: "second", password: "password123",
+                    appPermissions: [MANAGE_USERS], libraryPermissions: [] }) { id } }"#.into(),
+                None,
+            ),
+            (
+                r#"mutation { createMyApiKey(input: { label: "second" }) { apiKey } }"#.into(),
+                None,
+            ),
+        ] {
+            let response = call(&key, &query).await;
+            let error = &response["errors"][0]["extensions"];
+            assert_eq!(error["code"], "UNAUTHORIZED", "{query}: {response}");
+            assert!(error["reason"].is_string(), "{query}: {response}");
+            if let Some(reason) = reason {
+                assert_eq!(error["reason"], reason, "{query}: {response}");
+            }
+        }
+        let ended = call(&key, &finish(&own)).await;
+        assert_eq!(
+            ended["data"]["finishExternalWork"]["status"], "COMPLETED",
+            "{ended}"
+        );
+        // The administrator's key, and its run, are untouched.
+        assert!(call(&admin_key, &report(&foreign)).await["errors"].is_null());
+
+        // While keys are restricted, the exception covers only an account that
+        // can do nothing else: any other grant takes its key away.
+        app.set_user_app_permissions(
+            &admin,
+            &programs.id,
+            AppPermissionMask::from_permissions([
+                scryer_domain::AppPermission::RunExternalWork,
+                scryer_domain::AppPermission::ManageLists,
+            ]),
+        )
+        .await
+        .expect("widen app permissions");
+        let refusal = || async {
+            app.authenticate_api_key(&key)
+                .await
+                .err()
+                .and_then(|error| error.reason().map(str::to_owned))
+        };
+        let restricted = Some(
+            scryer_application::error_reasons::api_keys::API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS
+                .to_owned(),
+        );
+        assert_eq!(refusal().await, restricted);
+        app.set_user_app_permissions(&admin, &programs.id, AppPermissionMask::RUN_EXTERNAL_WORK)
+            .await
+            .expect("narrow app permissions");
+        assert_eq!(refusal().await, None);
+        app.set_user_library_permissions(
+            &admin,
+            &programs.id,
+            vec![scryer_domain::LibraryGrant {
+                user_id: programs.id.clone(),
+                library_id: title.library_id.clone(),
+                permissions: scryer_domain::LibraryPermissionMask::VIEW,
+            }],
+        )
+        .await
+        .expect("grant a library");
+        assert_eq!(refusal().await, restricted);
+    }
+
     #[tokio::test]
     async fn a_catalog_upload_that_names_no_uploaded_file_is_refused_with_a_code() {
         let context = common::TestContext::new().await;

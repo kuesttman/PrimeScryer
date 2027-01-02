@@ -464,6 +464,7 @@ export const EXTERNAL_WORK_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   EXTERNAL_WORK_ORPHANED: "operations.refusal.orphaned",
   EXTERNAL_WORK_STOPPING: "operations.refusal.stopping",
   EXTERNAL_WORK_CAPACITY: "operations.refusal.capacity",
+  EXTERNAL_WORK_NOT_OWNER: "operations.refusal.notOwner",
 };
 
 export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {

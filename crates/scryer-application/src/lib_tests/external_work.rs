@@ -386,6 +386,153 @@ async fn external_work_checks_management_before_any_change() {
     assert_eq!(store.recorded_runs().await.len(), 1);
 }
 
+fn program(name: &str) -> User {
+    test_user_with_app_permissions(name, AppPermissionMask::RUN_EXTERNAL_WORK)
+}
+
+const DENIED: &str = crate::error_reasons::authorization::ACTION_PERMISSION_DENIED;
+
+#[tokio::test]
+async fn external_work_program_runs_only_what_its_account_started() {
+    within_deadline("program work", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        let (one, other) = (program("one"), program("other"));
+        let admin = test_admin_user();
+
+        let own = app.start_external_work(&one, start()).await.unwrap().id;
+        let foreign = app.start_external_work(&other, start()).await.unwrap().id;
+        let managed = app.start_external_work(&admin, start()).await.unwrap().id;
+        assert_ne!(own, foreign, "a replay key belongs to one account");
+        assert_eq!(
+            app.report_external_work(&one, &own, report(1))
+                .await
+                .unwrap()
+                .command,
+            Directive::Continue
+        );
+        app.report_external_server(&one, server()).await.unwrap();
+
+        for id in [&foreign, &managed] {
+            for refused in [
+                app.report_external_work(&one, id, report(9))
+                    .await
+                    .map(drop),
+                app.finish_external_work(&one, id, Outcome::Failed)
+                    .await
+                    .map(drop),
+            ] {
+                let error = refused.unwrap_err();
+                assert!(matches!(error, AppError::UnauthorizedReason { .. }));
+                assert_eq!(error.reason(), Some(refusal::NOT_OWNER));
+            }
+        }
+        // The operator's commands stay with the operator, own run or not.
+        for id in [&own, &foreign, &managed] {
+            for refused in [
+                app.control_external_work(&one, id, Command::Resume).await,
+                app.cancel_job_run(&one, id).await,
+                app.pause_job_run(&one, id).await,
+                app.resume_job_run(&one, id).await,
+            ] {
+                assert_eq!(refused.unwrap_err().reason(), Some(DENIED));
+            }
+        }
+        for refused in [
+            app.external_servers(&one, true).await.map(drop),
+            app.operations_limits(&one).await.map(drop),
+            app.set_operations_limits(&one, limits()).await.map(drop),
+            app.external_drive_usage(&one, true).await.map(drop),
+        ] {
+            assert_eq!(refused.unwrap_err().reason(), Some(DENIED));
+        }
+        let runs = store.recorded_runs().await;
+        assert_eq!(runs.len(), 3);
+        assert!(runs.iter().all(|run| run.status == JobRunStatus::Running));
+        assert!(
+            runs.iter()
+                .all(|run| run.id == own || run.activity.progress.done == Some(0))
+        );
+
+        let ended = app
+            .finish_external_work(&one, &own, Outcome::Completed)
+            .await
+            .unwrap();
+        assert_eq!(ended.status, JobRunStatus::Completed);
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_system_settings_manager_keeps_every_run() {
+    within_deadline("manager work", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let app = instance(&store);
+        // A mask stored before the permission existed.
+        let manager =
+            test_user_with_app_permissions("manager", AppPermissionMask::MANAGE_SYSTEM_SETTINGS);
+        let own = app.start_external_work(&manager, start()).await.unwrap().id;
+        let foreign = app
+            .start_external_work(&program("one"), start())
+            .await
+            .unwrap()
+            .id;
+        app.report_external_server(&manager, server())
+            .await
+            .unwrap();
+        for id in [&own, &foreign] {
+            app.report_external_work(&manager, id, report(1))
+                .await
+                .unwrap();
+            app.control_external_work(&manager, id, Command::Pause)
+                .await
+                .unwrap();
+            app.finish_external_work(&manager, id, Outcome::Cancelled)
+                .await
+                .unwrap();
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn external_work_without_an_owner_is_left_to_the_manager() {
+    within_deadline("ownerless work", async {
+        let store = Arc::new(RecordingJobRunRepo::default());
+        let one = program("one");
+        let id = instance(&store)
+            .start_external_work(&one, start())
+            .await
+            .unwrap()
+            .id;
+        // A run stored without an account, read back after a restart.
+        store.runs.lock().await[0].actor_user_id = None;
+        let app = instance(&store);
+        for refused in [
+            app.report_external_work(&one, &id, report(1))
+                .await
+                .map(drop),
+            app.finish_external_work(&one, &id, Outcome::Completed)
+                .await
+                .map(drop),
+        ] {
+            assert_eq!(refused.unwrap_err().reason(), Some(refusal::NOT_OWNER));
+        }
+        assert_eq!(store.update_job_run_calls.load(Ordering::SeqCst), 0);
+
+        let admin = test_admin_user();
+        app.report_external_work(&admin, &id, report(1))
+            .await
+            .unwrap();
+        let ended = app
+            .finish_external_work(&admin, &id, Outcome::Completed)
+            .await
+            .unwrap();
+        assert_eq!(ended.status, JobRunStatus::Completed);
+    })
+    .await;
+}
+
 #[tokio::test]
 async fn external_work_rejects_before_delivery_and_can_retry_a_failed_finish() {
     let store = Arc::new(RecordingJobRunRepo::default());

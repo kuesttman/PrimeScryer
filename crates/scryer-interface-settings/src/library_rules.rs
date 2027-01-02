@@ -300,7 +300,7 @@ impl LibraryRulesQueries {
             .map_err(to_gql_error)
     }
 
-    /// Library rules of every library, for programs outside Scryer. Requires MANAGE_CATALOG_SETTINGS.
+    /// Library rules of every library, for programs outside Scryer. Requires RUN_EXTERNAL_WORK or MANAGE_CATALOG_SETTINGS.
     async fn external_library_rules(&self, ctx: &Context<'_>) -> GqlResult<ExternalLibraryRules> {
         let all = app_from_ctx(ctx)?
             .external_library_rules(&actor_from_ctx(ctx)?)

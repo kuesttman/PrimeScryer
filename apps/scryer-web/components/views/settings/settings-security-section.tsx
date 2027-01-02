@@ -250,7 +250,10 @@ export function SettingsSecuritySection({
                       ariaLabel={t(
                         "uiAttr.Restrict_API_keys_to_system_settings_users",
                       )}
-                      text="Only users with Manage System Settings can create or use API keys. Existing keys are preserved and resume if permission is restored or this setting is disabled."
+                      text={t("settings.securityApiKeysRestrictHelp", {
+                        external: t("permissions.RUN_EXTERNAL_WORK"),
+                        settings: t("permissions.MANAGE_SYSTEM_SETTINGS"),
+                      })}
                     />
                   }
                   className="w-full items-center py-3"

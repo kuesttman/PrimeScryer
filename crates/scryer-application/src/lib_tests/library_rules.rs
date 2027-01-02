@@ -468,6 +468,30 @@ async fn library_rules_need_their_permissions() {
     );
     app.external_library_rules(&catalog).await.unwrap();
     denied(app.library_discard_paths(&catalog).await.unwrap_err());
+
+    // A program follows the rules of every library and sees nothing else.
+    let program = test_user_with_app_permissions("program", AppPermissionMask::RUN_EXTERNAL_WORK);
+    assert_eq!(
+        app.external_library_rules(&program).await.unwrap(),
+        app.external_library_rules(&catalog).await.unwrap()
+    );
+    denied(
+        app.library_rules(&program, RulesTarget::default())
+            .await
+            .unwrap_err(),
+    );
+    denied(app.library_discard_paths(&program).await.unwrap_err());
+    denied(
+        app.set_library_rules(
+            &program,
+            RulesTarget::default(),
+            &revision,
+            containers(&["MP4"]),
+        )
+        .await
+        .unwrap_err(),
+    );
+    assert!(settings.write_log().is_empty());
     assert!(app.library_discard_paths(&admin).await.unwrap().is_empty());
 }
 

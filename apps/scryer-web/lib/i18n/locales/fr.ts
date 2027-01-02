@@ -5256,6 +5256,8 @@ const fr: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Ignorer pour les IP locales",
   "settings.securitySkipLocalIpsHelp":
     "Lorsque cette option est activée, les appelants provenant de 10.0.0.0/8, 172.16.0.0/12 ou 192.168.0.0/16 peuvent accéder à PrimeScryer sans se connecter.",
+  "settings.securityApiKeysRestrictHelp":
+    "Seuls les utilisateurs disposant de « {{settings}} » peuvent créer ou utiliser des clés d’API. Seule exception : un compte dont l’unique autorisation est « {{external}} ». Les clés existantes sont conservées et fonctionnent à nouveau si l’autorisation est rétablie ou si ce paramètre est désactivé.",
   "settings.securityMcpEnabled": "Autoriser le serveur MCP",
   "settings.securityMcpEnabledHelp":
     "Permet aux agents de programmation d'utiliser les compétences de PrimeScryer via MCP sur /mcp avec une clé d'API. Lorsque cette option est désactivée, toutes les requêtes MCP sont refusées ; les clés d'API continuent de fonctionner avec l'API GraphQL.",
@@ -5880,6 +5882,8 @@ const fr: LocaleDictionary = {
   "operations.refusal.progress": "Valeurs de progression non valides.",
   "operations.refusal.items": "Indiquez au plus 20 éléments récents.",
   "operations.refusal.record": "Enregistrement de tâche externe non valide.",
+  "operations.refusal.notOwner":
+    "Cette tâche externe appartient à un autre compte.",
   "operations.refusal.orphaned": "Aucun rapport depuis plus de 24 heures.",
   "operations.refusal.stopping": "La tâche est déjà en cours d’arrêt.",
   "operations.refusal.capacity": "Trop de tâches externes actives.",
@@ -15488,6 +15492,10 @@ const fr: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gérer les paramètres système",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gérer les paramètres du catalogue",
   "permissions.MANAGE_LISTS": "Gérer les listes",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Signaler des tâches externes (pour les programmes)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Pour un compte utilisé par des programmes externes. Il démarre, met à jour et termine ses propres tâches dans « {{operations}} », transmet l’état de son serveur et lit les règles des bibliothèques. Il ne voit pas les titres, ne modifie pas les paramètres et ne touche pas aux tâches d’un autre compte. « {{settings}} » l’inclut déjà.",
   "permissions.VIEW": "Consulter",
   "permissions.MANAGE_TITLES": "Gérer les titres",
   "permissions.RESOLVE_IMPORTS": "Résoudre les importations",
@@ -17952,6 +17960,30 @@ const fr: LocaleDictionary = {
   "telegram.archivedChannels": "Archivés",
   "telegram.absent": "Ne figure plus dans ce compte",
   "telegram.restricted": "Transfert restreint",
+  "telegram.leave.select": "Sélectionner des discussions à quitter",
+  "telegram.leave.all": "Tout sélectionner sur cette page",
+  "telegram.leave.pick": "Sélectionner {{name}}",
+  "telegram.leave.action": "Quitter la sélection",
+  "telegram.leave.title": "Quitter les discussions sélectionnées ?",
+  "telegram.leave.warning":
+    "Le compte quittera les discussions ci-dessous. Un groupe privé pourrait ne pas le laisser revenir. Aucun message ni fichier n’est supprimé.",
+  "telegram.leave.total": "Sélection : {{count}}",
+  "telegram.leave.sources":
+    "Surveillées : {{count}}. Leurs nouveaux fichiers ne seront plus trouvés.",
+  "telegram.leave.count": "Discussions à quitter : {{count}}",
+  "telegram.leave.stays": "Conservée",
+  "telegram.leave.source": "Surveillée",
+  "telegram.leave.include": "Quitter aussi les discussions surveillées",
+  "telegram.leave.confirm": "Quitter",
+  "telegram.leave.results": "Départ des discussions",
+  "telegram.leave.progress": "Traitées : {{done}} sur {{total}}",
+  "telegram.leave.pending": "En attente",
+  "telegram.leave.left": "Quittée",
+  "telegram.leave.already": "Déjà quittée",
+  "telegram.leave.refused": "Non quittée",
+  "telegram.leave.postponed": "Reportée",
+  "telegram.leave.unsaved": "Quittée, liste non mise à jour",
+  "telegram.leave.unknown": "Résultat inconnu",
   "telegram.reason.content": "Mots-clés multimédias",
   "telegram.reason.format": "Format ou résolution",
   "telegram.reason.language": "Doublage ou sous-titres",
@@ -18013,6 +18045,15 @@ const fr: LocaleDictionary = {
     "Enregistrez d’abord vos identifiants de l’API.",
   "telegram.refusal.store":
     "Impossible d’enregistrer les modifications de Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirmez avant de quitter des discussions.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Cette discussion est surveillée et n’était pas incluse dans la confirmation.",
+  "telegram.refusal.channelOwned": "Ce compte a créé la discussion.",
+  "telegram.refusal.channelChanged":
+    "Cette discussion a changé. Actualisez la liste et vérifiez-la de nouveau.",
+  "telegram.refusal.channelUnknown":
+    "Cette discussion ne figure pas dans la liste enregistrée.",
   "settings.catalogSources": "Sources de catalogue",
   "catalogSources.hideUrl": "Masquer l’URL",
   "catalogSources.showUrl": "Afficher l’URL",

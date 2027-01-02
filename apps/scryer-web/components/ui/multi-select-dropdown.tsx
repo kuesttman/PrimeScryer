@@ -77,6 +77,8 @@ const MultiSelectOptionRow = React.memo(function MultiSelectOptionRow({
           "block truncate font-normal text-[var(--scry-ink2)]",
           optionLabelClassName,
         )}
+        description={option.description}
+        descriptionClassName="max-w-80 whitespace-normal text-xs leading-4"
         label={option.label}
       />
     </div>

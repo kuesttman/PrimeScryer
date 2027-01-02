@@ -5488,6 +5488,8 @@ const fi: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Ohita paikallisille IP-osoitteille",
   "settings.securitySkipLocalIpsHelp":
     "Kun tämä on käytössä, osoitteista 10.0.0.0/8, 172.16.0.0/12 tai 192.168.0.0/16 tulevat kutsujat voivat käyttää PrimeScryeria kirjautumatta.",
+  "settings.securityApiKeysRestrictHelp":
+    "Vain käyttäjät, joilla on oikeus ”{{settings}}”, voivat luoda tai käyttää API-avaimia. Poikkeus on tili, jonka ainoa oikeus on ”{{external}}”. Nykyiset avaimet säilyvät ja toimivat taas, kun oikeus palautetaan tai tämä asetus poistetaan käytöstä.",
   "settings.securityMcpEnabled": "Salli MCP-palvelin",
   "settings.securityMcpEnabledHelp":
     "Antaa koodausagenttien käyttää PrimeScryerin taitoja MCP:n kautta osoitteessa /mcp API-avaimella. Kun asetus on pois, kaikki MCP-pyynnöt hylätään; API-avaimet toimivat edelleen GraphQL-rajapinnan kanssa.",
@@ -6075,6 +6077,8 @@ const fi: LocaleDictionary = {
   "operations.refusal.progress": "Virheelliset edistymistiedot.",
   "operations.refusal.items": "Ilmoita enintään 20 viimeisintä kohdetta.",
   "operations.refusal.record": "Ulkoisen tehtävän tietue on virheellinen.",
+  "operations.refusal.notOwner":
+    "Tämä ulkoinen tehtävä kuuluu toiselle tilille.",
   "operations.refusal.orphaned": "Ei ilmoituksia yli 24 tuntiin.",
   "operations.refusal.stopping": "Tehtävää pysäytetään jo.",
   "operations.refusal.capacity": "Aktiivisia ulkoisia tehtäviä on liikaa.",
@@ -15480,6 +15484,9 @@ const fi: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Hallitse järjestelmäasetuksia",
   "permissions.MANAGE_CATALOG_SETTINGS": "Hallitse luetteloasetuksia",
   "permissions.MANAGE_LISTS": "Hallitse listoja",
+  "permissions.RUN_EXTERNAL_WORK": "Raportoi ulkoisia tehtäviä (ohjelmille)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Tilille, jota ulkoiset ohjelmat käyttävät. Se käynnistää, päivittää ja päättää omat tehtävänsä sivulla ”{{operations}}”, raportoi palvelimensa tilan ja lukee kirjastosäännöt. Se ei näe nimikkeitä, muuta asetuksia eikä koske toisen tilin tehtäviin. ”{{settings}}” sisältää sen jo.",
   "permissions.VIEW": "Näytä",
   "permissions.MANAGE_TITLES": "Hallitse nimikkeitä",
   "permissions.RESOLVE_IMPORTS": "Ratkaise tuonnit",
@@ -17533,6 +17540,30 @@ const fi: LocaleDictionary = {
   "telegram.archivedChannels": "Arkistoidut",
   "telegram.absent": "Ei enää tällä tilillä",
   "telegram.restricted": "Edelleenlähetystä rajoitettu",
+  "telegram.leave.select": "Valitse keskustelut, joista poistutaan",
+  "telegram.leave.all": "Valitse kaikki tällä sivulla",
+  "telegram.leave.pick": "Valitse {{name}}",
+  "telegram.leave.action": "Poistu valituista",
+  "telegram.leave.title": "Poistutaanko valituista keskusteluista?",
+  "telegram.leave.warning":
+    "Tili poistuu alla olevista keskusteluista. Yksityinen ryhmä ei välttämättä päästä sitä takaisin. Viestejä tai tiedostoja ei poisteta.",
+  "telegram.leave.total": "Valittu: {{count}}",
+  "telegram.leave.sources":
+    "Valvottuja: {{count}}. Niiden uusia tiedostoja ei enää löydetä.",
+  "telegram.leave.count": "Poistutaan keskusteluista: {{count}}",
+  "telegram.leave.stays": "Säilyy",
+  "telegram.leave.source": "Valvottu",
+  "telegram.leave.include": "Poistu myös valvotuista keskusteluista",
+  "telegram.leave.confirm": "Poistu",
+  "telegram.leave.results": "Keskusteluista poistuminen",
+  "telegram.leave.progress": "Käsitelty: {{done}}/{{total}}",
+  "telegram.leave.pending": "Odottaa",
+  "telegram.leave.left": "Poistuttu",
+  "telegram.leave.already": "Ei ollut enää mukana",
+  "telegram.leave.refused": "Ei poistuttu",
+  "telegram.leave.postponed": "Lykätty",
+  "telegram.leave.unsaved": "Poistuttu, luetteloa ei päivitetty",
+  "telegram.leave.unknown": "Tulos ei tiedossa",
   "telegram.reason.content": "Mediaan liittyvät avainsanat",
   "telegram.reason.format": "Muoto tai tarkkuus",
   "telegram.reason.language": "Dubbaus tai tekstitys",
@@ -17590,6 +17621,15 @@ const fi: LocaleDictionary = {
     "Tarkista kanava, kirjasto ja suodattimet.",
   "telegram.refusal.notConfigured": "Tallenna ensin API-tunnuksesi.",
   "telegram.refusal.store": "Telegramin muutosten tallentaminen epäonnistui.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Vahvista ennen keskusteluista poistumista.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Tätä keskustelua valvotaan, eikä se sisältynyt vahvistukseen.",
+  "telegram.refusal.channelOwned": "Tämä tili on luonut keskustelun.",
+  "telegram.refusal.channelChanged":
+    "Tämä keskustelu on muuttunut. Päivitä luettelo ja tarkista se uudelleen.",
+  "telegram.refusal.channelUnknown":
+    "Tämä keskustelu ei ole tallennetussa luettelossa.",
   "settings.catalogSources": "Luettelolähteet",
   "catalogSources.hideUrl": "Piilota URL-osoite",
   "catalogSources.showUrl": "Näytä URL-osoite",
