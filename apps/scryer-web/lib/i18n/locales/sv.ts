@@ -7712,6 +7712,9 @@ const sv: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits.one": "+{{count}} valfritt",
   "nzb.audioLanguageHint":
     "Hur den här utgåvan rankas mot inställningarna för ljudspråk",
+  "nzb.audioLanguageProbable": "Troligen portugisiska",
+  "nzb.audioLanguageProbableHint":
+    "Namnet utlovar mer än ett ljudspår utan att ange språken. Filens spår kontrolleras efter nedladdningen.",
   "nzb.noResultsYet": "Inga matchande utgåvor än.",
   "nzb.currentFile": "Nuvarande fil",
   "nzb.searchFailed": "Sökningen efter utgåvor misslyckades.",
@@ -10286,6 +10289,8 @@ const sv: LocaleDictionary = {
   "status.indexerUpdated": "Indexeraren har uppdaterats.",
   "status.indexerSynced":
     "Indexerare som hanteras av {{name}} har synkroniserats.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexerare som hanteras av {{name}} har synkroniserats. Nya publika indexerare som lämnades avstängda: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} återställningsobjekt för felmatchning har köats.",
   "status.titleScanSuccess":

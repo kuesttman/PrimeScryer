@@ -7862,6 +7862,9 @@ const ro: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} opționale",
   "nzb.audioLanguageHint":
     "Cum se clasează această lansare față de preferințele de limbă audio",
+  "nzb.audioLanguageProbable": "Probabil portugheză",
+  "nzb.audioLanguageProbableHint":
+    "Numele promite mai multe piste audio fără să precizeze limbile. Pistele fișierului sunt verificate după descărcare.",
   "nzb.noResultsYet": "Încă nicio lansare potrivită.",
   "nzb.currentFile": "Fișierul curent",
   "nzb.searchFailed": "Căutarea lansărilor a eșuat.",
@@ -10453,6 +10456,8 @@ const ro: LocaleDictionary = {
   "status.indexerUpdated": "Indexatorul a fost actualizat.",
   "status.indexerSynced":
     "Indexatorii administrați de {{name}} au fost sincronizați.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexatorii administrați de {{name}} au fost sincronizați. Indexatori publici noi lăsați dezactivați: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Elemente de recuperare a nepotrivirilor puse în coadă: {{count}}.",
   "status.titleScanSuccess":

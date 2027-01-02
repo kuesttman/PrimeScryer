@@ -855,6 +855,9 @@ pub struct ManagedIndexerChildPlan {
     pub provider_type: String,
     pub config_json: String,
     pub is_enabled: bool,
+    /// The manager reports a tracker anyone can use. A new one is created
+    /// turned off; semi-private, private and unreported privacy are `false`.
+    pub is_public: bool,
     pub enable_interactive_search: bool,
     pub enable_auto_search: bool,
     pub managed_metadata_json: Option<String>,
@@ -871,6 +874,8 @@ pub struct IndexerSyncPlan {
 pub struct IndexerConfigSyncResult {
     pub parent_config_id: String,
     pub created_ids: Vec<String>,
+    /// The part of `created_ids` that is public and was created turned off.
+    pub disabled_public_ids: Vec<String>,
     pub updated_ids: Vec<String>,
     pub deleted_ids: Vec<String>,
 }

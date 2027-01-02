@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { scoringEntryText } from "@/lib/utils/release-decision-explanation";
 import {
   formatScore,
+  scoreEntryLabelKey,
   scoreEntryTone,
   scoreTone,
   type ScoreLogEntry,
@@ -112,6 +113,8 @@ export function ScoreLogRows({
     <div className={cn("space-y-0.5", className)}>
       {entries.map((entry, index) => {
         const badgeKey = originBadgeKey(entry);
+        const labelKey = scoreEntryLabelKey(entry);
+        const label = entry.label ?? (labelKey ? t(labelKey) : undefined);
         return (
           <div
             key={`${entry.code}-${index}`}
@@ -120,9 +123,9 @@ export function ScoreLogRows({
             <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-muted-foreground">
               <span
                 className="break-all font-[family-name:var(--font-code)]"
-                title={entry.label ? entry.code : undefined}
+                title={label ? entry.code : undefined}
               >
-                {entry.label ?? entry.code}
+                {label ?? entry.code}
               </span>
               {badgeKey ? (
                 <span className="rounded bg-muted px-1 py-0.5 text-[10px] leading-none text-muted-foreground">

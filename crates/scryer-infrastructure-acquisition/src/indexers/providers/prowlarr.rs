@@ -501,6 +501,11 @@ struct ProwlarrIndexerResource {
     name: String,
     #[serde(default, rename = "enable")]
     enable: bool,
+    /// `IndexerPrivacy`: `public`, `semiPrivate` or `private`. Kept as raw JSON
+    /// so a value of another shape reads as unknown instead of failing the
+    /// whole list.
+    #[serde(default)]
+    privacy: serde_json::Value,
     #[serde(default, rename = "appProfileId")]
     app_profile_id: i64,
     #[serde(default)]
@@ -1731,6 +1736,10 @@ fn build_managed_child_plan(
         provider_type: provider_type.to_string(),
         config_json: serde_json::to_string(&config_json).ok()?,
         is_enabled: indexer.enable,
+        is_public: indexer
+            .privacy
+            .as_str()
+            .is_some_and(|privacy| privacy.eq_ignore_ascii_case("public")),
         enable_interactive_search,
         enable_auto_search: enable_rss || enable_automatic_search,
         managed_metadata_json,
@@ -2330,6 +2339,7 @@ mod tests {
             id: 7,
             name: "Indexer Seven".to_string(),
             enable: true,
+            privacy: serde_json::Value::Null,
             app_profile_id: 12,
             protocol: protocol.to_string(),
             capabilities: ProwlarrIndexerCapabilities::default(),
@@ -2372,6 +2382,43 @@ mod tests {
         )
         .expect("child plan");
         serde_json::from_str(child.managed_metadata_json.as_deref().unwrap()).unwrap()
+    }
+
+    /// Only a stated `public` marks the child; any other value, none at all or
+    /// one of an unexpected shape leaves it as an indexer of unknown privacy.
+    #[test]
+    fn only_a_public_privacy_marks_the_child_public() {
+        let is_public = |privacy: &str| {
+            let raw = format!(
+                r#"[{{"id":7,"name":"Synthetic","enable":true,"protocol":"torrent"{privacy}}}]"#
+            );
+            let indexer = ProwlarrApiGeneration::ApiV1
+                .decode_indexers(raw.as_bytes())
+                .unwrap()
+                .remove(0);
+            build_managed_child_plan(
+                ProwlarrApiGeneration::ApiV1,
+                &ProwlarrConfig {
+                    base_url: "https://prowlarr.example".to_string(),
+                    api_key: "secret".to_string(),
+                },
+                indexer,
+                &HashMap::new(),
+                None,
+            )
+            .expect("child plan")
+            .is_public
+        };
+        assert!(is_public(r#","privacy":"public""#));
+        for privacy in [
+            r#","privacy":"semiPrivate""#,
+            r#","privacy":"private""#,
+            r#","privacy":null"#,
+            r#","privacy":0"#,
+            "",
+        ] {
+            assert!(!is_public(privacy), "{privacy}");
+        }
     }
 
     /// Verbatim `/api/v1/indexer` entry from a real Prowlarr container
@@ -2640,6 +2687,7 @@ mod tests {
             id: 7,
             name: "Indexer Seven".to_string(),
             enable: true,
+            privacy: serde_json::Value::Null,
             app_profile_id: 12,
             protocol: "torrent".to_string(),
             capabilities: ProwlarrIndexerCapabilities {
@@ -2721,6 +2769,7 @@ mod tests {
             id: 9,
             name: "Interactive Only".to_string(),
             enable: true,
+            privacy: serde_json::Value::Null,
             app_profile_id: 21,
             protocol: "torrent".to_string(),
             capabilities: ProwlarrIndexerCapabilities::default(),

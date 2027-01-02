@@ -1634,13 +1634,22 @@ export function SettingsIndexersContainer({
       }
       setMutatingIndexerId(indexer.id);
       try {
-        const { error } = await client
+        const { data, error } = await client
           .mutation(syncIndexerConfigMutation, {
             id: indexer.id,
           })
           .toPromise();
         if (error) throw error;
-        setGlobalStatus(t("status.indexerSynced", { name: indexer.name }));
+        const disabledPublic: number =
+          data?.syncIndexerConfig?.disabledPublicIds?.length ?? 0;
+        setGlobalStatus(
+          disabledPublic > 0
+            ? t("status.indexerSyncedPublicDisabled", {
+                name: indexer.name,
+                count: disabledPublic,
+              })
+            : t("status.indexerSynced", { name: indexer.name }),
+        );
         await refreshIndexers();
       } catch (error) {
         setGlobalStatus(

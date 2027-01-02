@@ -6,6 +6,7 @@ struct PreparedManagedIndexerChild {
     base_url: String,
     config_json: String,
     is_enabled: bool,
+    is_public: bool,
     enable_interactive_search: bool,
     enable_auto_search: bool,
     managed_metadata_json: Option<String>,
@@ -34,7 +35,7 @@ fn managed_child_is_locally_disabled(metadata: Option<&str>, child_key: &str) ->
 
 fn with_managed_child_local_disable(
     metadata: Option<&str>,
-    child_key: &str,
+    child_keys: &[&str],
     locally_disabled: bool,
 ) -> AppResult<Option<String>> {
     let mut value = match metadata.map(str::trim).filter(|raw| !raw.is_empty()) {
@@ -56,11 +57,13 @@ fn with_managed_child_local_disable(
                 .collect::<Vec<_>>()
         });
     if locally_disabled {
-        if !disabled_children.iter().any(|key| key == child_key) {
-            disabled_children.push(child_key.to_string());
+        for child_key in child_keys {
+            if !disabled_children.iter().any(|key| key == child_key) {
+                disabled_children.push((*child_key).to_string());
+            }
         }
     } else {
-        disabled_children.retain(|key| key != child_key);
+        disabled_children.retain(|key| !child_keys.contains(&key.as_str()));
     }
     if disabled_children.is_empty() {
         object.remove(MANAGED_CHILD_LOCAL_DISABLES_KEY);
@@ -1764,6 +1767,34 @@ impl AppUseCase {
                     .map(|child_key| (child_key, candidate))
             })
             .collect::<HashMap<_, _>>();
+        // A public tracker Scryer has not seen before waits for the operator to
+        // turn it on. It joins the list the operator's own switch writes, so
+        // later syncs keep it off and turning it on is final.
+        let new_public_keys = desired_children
+            .iter()
+            .filter(|child| child.is_public && !existing_by_key.contains_key(&child.child_key))
+            .map(|child| child.child_key.as_str())
+            .collect::<Vec<_>>();
+        let parent = if new_public_keys.is_empty() {
+            parent
+        } else {
+            let metadata = try_sync_step!(with_managed_child_local_disable(
+                parent.managed_metadata_json.as_deref(),
+                &new_public_keys,
+                true,
+            ));
+            try_sync_step!(
+                self.services
+                    .integrations
+                    .indexer_configs
+                    .update(IndexerConfigUpdate {
+                        id: parent.id.clone(),
+                        managed_metadata_json: Some(metadata),
+                        ..Default::default()
+                    })
+                    .await
+            )
+        };
         let mut routing_by_scope = try_sync_step!(self.load_indexer_routing_by_scope(actor).await);
         let previous_routing_by_scope = routing_by_scope.clone();
         let mut result = IndexerConfigSyncResult {
@@ -1920,6 +1951,9 @@ impl AppUseCase {
                     &created.id,
                     &desired.routing_by_scope,
                 );
+                if desired.is_public {
+                    result.disabled_public_ids.push(created.id.clone());
+                }
                 result.created_ids.push(created.id);
             }
         }
@@ -2048,7 +2082,7 @@ impl AppUseCase {
                 })?;
             let metadata = with_managed_child_local_disable(
                 parent.managed_metadata_json.as_deref(),
-                child_key,
+                &[child_key],
                 locally_disabled,
             )?;
             self.services

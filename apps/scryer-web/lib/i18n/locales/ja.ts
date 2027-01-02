@@ -8001,6 +8001,9 @@ const ja: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "優先言語なし",
   "nzb.audioLanguageOptionalHits": "任意 +{{count}}",
   "nzb.audioLanguageHint": "オーディオ言語の優先設定に対するこのリリースの順位",
+  "nzb.audioLanguageProbable": "ポルトガル語の可能性あり",
+  "nzb.audioLanguageProbableHint":
+    "名前は複数の音声トラックを示していますが、言語は書かれていません。ファイルのトラックはダウンロード後に確認されます。",
   "nzb.noResultsYet": "リリースマッチはまだありません。",
   "nzb.currentFile": "現在のファイル",
   "nzb.searchFailed": "リリース検索に失敗しました。",
@@ -10225,6 +10228,8 @@ const ja: LocaleDictionary = {
   "status.indexerCreated": "インデクサーを保存しました。",
   "status.indexerUpdated": "インデクサーを更新しました。",
   "status.indexerSynced": "{{name}} が管理するインデクサーを同期しました。",
+  "status.indexerSyncedPublicDisabled":
+    "{{name}} が管理するインデクサーを同期しました。オフのまま追加された新しい公開インデクサー: {{count}} 件。",
   "status.mismatchRecoveryQueued":
     "不一致回復アイテムを {{count}} 件キューに追加しました。",
   "status.titleScanSuccess":

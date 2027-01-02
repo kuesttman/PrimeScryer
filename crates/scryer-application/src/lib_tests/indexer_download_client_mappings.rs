@@ -337,6 +337,7 @@ async fn managed_child_mapping_survives_sync_and_foreign_client_id_stays_opaque(
                     })
                     .to_string(),
                     is_enabled: true,
+                    is_public: false,
                     enable_interactive_search: true,
                     enable_auto_search: true,
                     managed_metadata_json: Some(
@@ -404,6 +405,7 @@ async fn managed_child_routing_categories_survive_sync_without_rewriting_setting
                 })
                 .to_string(),
                 is_enabled: true,
+                is_public: false,
                 enable_interactive_search: true,
                 enable_auto_search: true,
                 managed_metadata_json: None,
@@ -486,6 +488,7 @@ fn managed_child_fixture() -> (
                     })
                     .to_string(),
                     is_enabled: true,
+                    is_public: false,
                     enable_interactive_search: true,
                     enable_auto_search: true,
                     managed_metadata_json: None,

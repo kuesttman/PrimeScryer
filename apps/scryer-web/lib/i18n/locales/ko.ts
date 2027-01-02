@@ -7840,6 +7840,9 @@ const ko: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "선호 언어 없음",
   "nzb.audioLanguageOptionalHits": "선택 +{{count}}",
   "nzb.audioLanguageHint": "오디오 언어 선호 설정에 따른 이 릴리스의 순위",
+  "nzb.audioLanguageProbable": "포르투갈어일 가능성 높음",
+  "nzb.audioLanguageProbableHint":
+    "이름에 오디오 트랙이 여러 개라고 되어 있지만 언어는 표시되어 있지 않습니다. 파일의 트랙은 다운로드 후에 확인합니다.",
   "nzb.noResultsYet": "아직 릴리스 매치가 없습니다.",
   "nzb.currentFile": "현재 파일",
   "nzb.searchFailed": "릴리스 검색에 실패했습니다.",
@@ -9979,6 +9982,8 @@ const ko: LocaleDictionary = {
   "status.indexerCreated": "인덱서가 저장되었습니다.",
   "status.indexerUpdated": "인덱서가 업데이트되었습니다.",
   "status.indexerSynced": "{{name}}이(가) 관리하는 인덱서를 동기화했습니다.",
+  "status.indexerSyncedPublicDisabled":
+    "{{name}}이(가) 관리하는 인덱서를 동기화했습니다. 꺼진 상태로 추가된 새 공개 인덱서: {{count}}개.",
   "status.mismatchRecoveryQueued":
     "불일치 복구 항목 {{count}}개를 대기열에 추가했습니다.",
   "status.titleScanSuccess":

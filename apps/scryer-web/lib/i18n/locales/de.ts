@@ -8065,6 +8065,9 @@ const de: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} optional",
   "nzb.audioLanguageHint":
     "Wie dieses Release bei den Audiosprach-Präferenzen abschneidet",
+  "nzb.audioLanguageProbable": "Portugiesisch wahrscheinlich",
+  "nzb.audioLanguageProbableHint":
+    "Der Name verspricht mehrere Audiospuren, nennt aber keine Sprachen. Die Spuren der Datei werden nach dem Download geprüft.",
   "nzb.noResultsYet": "Noch keine Release-Treffer.",
   "nzb.currentFile": "Aktuelle Datei",
   "nzb.searchFailed": "Release-Suche fehlgeschlagen.",
@@ -10323,6 +10326,8 @@ const de: LocaleDictionary = {
   "status.indexerCreated": "Indexer gespeichert.",
   "status.indexerUpdated": "Indexer aktualisiert.",
   "status.indexerSynced": "Von {{name}} verwaltete Indexer synchronisiert.",
+  "status.indexerSyncedPublicDisabled":
+    "Von {{name}} verwaltete Indexer synchronisiert. Neue öffentliche Indexer, die ausgeschaltet blieben: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} Einträge für die Wiederherstellung von Fehlzuordnungen in die Warteschlange gestellt.",
   "status.titleScanSuccess":
