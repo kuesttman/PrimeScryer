@@ -78,6 +78,7 @@ use scryer_infrastructure_library::media::{
     servers::MediaServerConnectionStore,
     shows::store::ShowStore,
     signals::MediaServerSignalStore,
+    source_list::SourceListStore,
     titles::store::TitleStore,
 };
 use scryer_infrastructure_metadata::metadata::gateway::client::{
@@ -1443,6 +1444,7 @@ impl TestContext {
         .with_staged_nzb_store(staged_nzb_store.clone())
         .with_staged_nzb_pipeline_limit(staged_nzb_pipeline_limit)
         .with_workflow_operations(workflow_operation_store)
+        .with_source_list(Arc::new(SourceListStore::new(datastore.clone())))
         // The plugin catalog client picks artifacts by matching their declared
         // requirements against this capability-token set — WASI targets and
         // wasm features in one namespace. Left empty, no catalog artifact is
