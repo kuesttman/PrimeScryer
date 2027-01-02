@@ -5397,6 +5397,8 @@ const en: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
     "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access PrimeScryer without signing in.",
+  "settings.securityApiKeysRestrictHelp":
+    "Only users with “{{settings}}” can create or use API keys. The exception is an account whose only permission is “{{external}}”. Existing keys are preserved and resume if permission is restored or this setting is disabled.",
   "settings.securityMcpEnabled": "Allow the MCP server",
   "settings.securityMcpEnabledHelp":
     "Lets coding agents use PrimeScryer's skills over MCP at /mcp with an API key. When off, every MCP request is refused; API keys keep working with the GraphQL API.",
@@ -5964,6 +5966,8 @@ const en: LocaleDictionary = {
   "operations.refusal.progress": "Invalid progress values.",
   "operations.refusal.items": "Report at most 20 recent items.",
   "operations.refusal.record": "Invalid external job record.",
+  "operations.refusal.notOwner":
+    "This external job belongs to another account.",
   "operations.refusal.orphaned": "No report for over 24 hours.",
   "operations.refusal.stopping": "The job is already stopping.",
   "operations.refusal.capacity": "Too many external jobs are active.",
@@ -15198,6 +15202,9 @@ const en: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Manage System Settings",
   "permissions.MANAGE_CATALOG_SETTINGS": "Manage Catalog Settings",
   "permissions.MANAGE_LISTS": "Manage Lists",
+  "permissions.RUN_EXTERNAL_WORK": "Report External Jobs (for programs)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "For an account used by external programs. It starts, updates, and finishes its own jobs in “{{operations}}”, reports its server, and reads the library rules. It cannot see titles, change settings, or touch another account's jobs. “{{settings}}” already includes it.",
   "permissions.VIEW": "View",
   "permissions.MANAGE_TITLES": "Manage Titles",
   "permissions.RESOLVE_IMPORTS": "Resolve Imports",

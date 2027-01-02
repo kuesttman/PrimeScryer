@@ -608,6 +608,8 @@ const ru: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Пропускать локальные IP-адреса",
   "settings.securitySkipLocalIpsHelp":
     "Если параметр включён, пользователи из диапазонов 10.0.0.0/8, 172.16.0.0/12 и 192.168.0.0/16 смогут получать доступ к PrimeScryer без входа в систему.",
+  "settings.securityApiKeysRestrictHelp":
+    "Создавать и использовать API-ключи могут только пользователи с разрешением «{{settings}}». Исключение — учётная запись, у которой есть только разрешение «{{external}}». Существующие ключи сохраняются и снова заработают, если вернуть разрешение или отключить эту настройку.",
   "settings.securityMfaConfigStepUp":
     "Требовать MFA для изменения конфигурации",
   "settings.securityMfaConfigStepUpHelp":
@@ -1080,6 +1082,8 @@ const ru: LocaleDictionary = {
   "operations.refusal.progress": "Недопустимые значения хода выполнения.",
   "operations.refusal.items": "Укажите не более 20 последних элементов.",
   "operations.refusal.record": "Недопустимая запись внешней задачи.",
+  "operations.refusal.notOwner":
+    "Эта внешняя задача принадлежит другой учётной записи.",
   "operations.refusal.orphaned": "Нет отчётов более 24 часов.",
   "operations.refusal.stopping": "Задача уже останавливается.",
   "operations.refusal.capacity": "Слишком много активных внешних задач.",
@@ -14986,6 +14990,9 @@ const ru: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Управление системными настройками",
   "permissions.MANAGE_CATALOG_SETTINGS": "Управление настройками каталогов",
   "permissions.MANAGE_LISTS": "Управление списками",
+  "permissions.RUN_EXTERNAL_WORK": "Отчёты о внешних задачах (для программ)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Для учётной записи, которую используют внешние программы. Она запускает, обновляет и завершает собственные задачи в разделе «{{operations}}», сообщает о состоянии своего сервера и читает правила библиотек. Она не видит произведения, не меняет настройки и не трогает задачи другой учётной записи. «{{settings}}» уже включает это разрешение.",
   "permissions.VIEW": "Просмотр",
   "permissions.MANAGE_TITLES": "Управление материалами",
   "permissions.RESOLVE_IMPORTS": "Разрешение проблем импорта",

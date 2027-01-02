@@ -5194,6 +5194,8 @@ const ja: LocaleDictionary = {
   "settings.securitySkipLocalIps": "ローカル IP はスキップ",
   "settings.securitySkipLocalIpsHelp":
     "有効にすると、10.0.0.0/8、172.16.0.0/12、192.168.0.0/16 からの呼び出し元はサインインせずに PrimeScryer にアクセスできます。",
+  "settings.securityApiKeysRestrictHelp":
+    "API キーを作成または使用できるのは「{{settings}}」権限を持つユーザーだけです。例外は、権限が「{{external}}」だけのアカウントです。既存のキーは保持され、権限を戻すかこの設定を無効にすると再び使えるようになります。",
   "settings.securityMcpEnabled": "MCP サーバーを許可",
   "settings.securityMcpEnabledHelp":
     "コーディングエージェントが API キーを使い、/mcp の MCP 経由で PrimeScryer のスキルを利用できるようにします。オフの場合、MCP リクエストはすべて拒否されますが、API キーは GraphQL API で引き続き使用できます。",
@@ -5801,6 +5803,7 @@ const ja: LocaleDictionary = {
   "operations.refusal.progress": "進捗の値が無効です。",
   "operations.refusal.items": "最近の項目は 20 件まで報告できます。",
   "operations.refusal.record": "外部タスクの記録が無効です。",
+  "operations.refusal.notOwner": "この外部タスクは別のアカウントのものです。",
   "operations.refusal.orphaned": "24 時間以上報告がありません。",
   "operations.refusal.stopping": "すでにタスクを停止しています。",
   "operations.refusal.capacity": "実行中の外部タスクが多すぎます。",
@@ -15131,6 +15134,9 @@ const ja: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "システム設定の管理",
   "permissions.MANAGE_CATALOG_SETTINGS": "カタログ設定の管理",
   "permissions.MANAGE_LISTS": "リストの管理",
+  "permissions.RUN_EXTERNAL_WORK": "外部タスクの報告（プログラム用）",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "外部プログラムが使うアカウント向けです。「{{operations}}」で自分のタスクを開始、更新、終了し、サーバーの状態を報告し、ライブラリのルールを読み取ります。タイトルの閲覧、設定の変更、他のアカウントのタスクの操作はできません。「{{settings}}」にはこの権限が含まれています。",
   "permissions.VIEW": "閲覧",
   "permissions.MANAGE_TITLES": "タイトルの管理",
   "permissions.RESOLVE_IMPORTS": "インポートの解決",

@@ -5111,6 +5111,8 @@ const ko: LocaleDictionary = {
   "settings.securitySkipLocalIps": "로컬 IP는 로그인 생략",
   "settings.securitySkipLocalIpsHelp":
     "활성화하면 10.0.0.0/8, 172.16.0.0/12 또는 192.168.0.0/16에서 접속한 호출자는 로그인하지 않고 PrimeScryer에 접근할 수 있습니다.",
+  "settings.securityApiKeysRestrictHelp":
+    "“{{settings}}” 권한이 있는 사용자만 API 키를 만들거나 사용할 수 있습니다. 단, 권한이 “{{external}}” 하나뿐인 계정은 예외입니다. 기존 키는 유지되며, 권한을 복원하거나 이 설정을 끄면 다시 작동합니다.",
   "settings.securityMcpEnabled": "MCP 서버 허용",
   "settings.securityMcpEnabledHelp":
     "코딩 에이전트가 API 키로 /mcp의 MCP를 통해 PrimeScryer 스킬을 사용할 수 있게 합니다. 끄면 모든 MCP 요청이 거부되며, API 키는 GraphQL API에서 계속 작동합니다.",
@@ -5700,6 +5702,7 @@ const ko: LocaleDictionary = {
   "operations.refusal.progress": "진행률 값이 잘못되었습니다.",
   "operations.refusal.items": "최근 항목은 최대 20개까지 보고할 수 있습니다.",
   "operations.refusal.record": "외부 작업 기록이 잘못되었습니다.",
+  "operations.refusal.notOwner": "이 외부 작업은 다른 계정의 작업입니다.",
   "operations.refusal.orphaned": "24시간 넘게 보고가 없습니다.",
   "operations.refusal.stopping": "이미 작업을 중지하고 있습니다.",
   "operations.refusal.capacity": "활성 외부 작업이 너무 많습니다.",
@@ -14752,6 +14755,9 @@ const ko: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "시스템 설정 관리",
   "permissions.MANAGE_CATALOG_SETTINGS": "카탈로그 설정 관리",
   "permissions.MANAGE_LISTS": "목록 관리",
+  "permissions.RUN_EXTERNAL_WORK": "외부 작업 보고(프로그램용)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "외부 프로그램이 사용하는 계정용입니다. “{{operations}}” 화면에서 자신의 작업을 시작, 갱신, 종료하고 서버 상태를 보고하며 라이브러리 규칙을 읽습니다. 타이틀을 보거나 설정을 바꾸거나 다른 계정의 작업을 건드릴 수 없습니다. “{{settings}}” 권한에는 이미 포함되어 있습니다.",
   "permissions.VIEW": "보기",
   "permissions.MANAGE_TITLES": "타이틀 관리",
   "permissions.RESOLVE_IMPORTS": "가져오기 해결",

@@ -5447,6 +5447,8 @@ const da: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Spring over for lokale IP'er",
   "settings.securitySkipLocalIpsHelp":
     "Når det er slået til, kan klienter fra 10.0.0.0/8, 172.16.0.0/12 eller 192.168.0.0/16 få adgang til PrimeScryer uden at logge ind.",
+  "settings.securityApiKeysRestrictHelp":
+    "Kun brugere med »{{settings}}« kan oprette eller bruge API-nøgler. Undtagelsen er en konto, hvis eneste tilladelse er »{{external}}«. Eksisterende nøgler bevares og virker igen, hvis tilladelsen gendannes, eller denne indstilling slås fra.",
   "settings.securityMcpEnabled": "Tillad MCP-serveren",
   "settings.securityMcpEnabledHelp":
     "Lader kodeagenter bruge PrimeScryers færdigheder over MCP på /mcp med en API-nøgle. Når det er slået fra, afvises alle MCP-anmodninger; API-nøgler virker fortsat med GraphQL-API'et.",
@@ -6026,6 +6028,8 @@ const da: LocaleDictionary = {
   "operations.refusal.progress": "Ugyldige statusværdier.",
   "operations.refusal.items": "Angiv højst 20 seneste elementer.",
   "operations.refusal.record": "Ugyldig registrering af ekstern opgave.",
+  "operations.refusal.notOwner":
+    "Denne eksterne opgave tilhører en anden konto.",
   "operations.refusal.orphaned": "Ingen melding i over 24 timer.",
   "operations.refusal.stopping": "Opgaven er allerede ved at stoppe.",
   "operations.refusal.capacity": "For mange aktive eksterne opgaver.",
@@ -15493,6 +15497,10 @@ const da: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Administrer systemindstillinger",
   "permissions.MANAGE_CATALOG_SETTINGS": "Administrer katalogindstillinger",
   "permissions.MANAGE_LISTS": "Administrer lister",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Rapportere eksterne opgaver (for programmer)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Til en konto, som eksterne programmer bruger. Den starter, opdaterer og afslutter sine egne opgaver i »{{operations}}«, rapporterer sin server og læser biblioteksreglerne. Den kan ikke se titler, ændre indstillinger eller røre en anden kontos opgaver. »{{settings}}« omfatter den allerede.",
   "permissions.VIEW": "Vis",
   "permissions.MANAGE_TITLES": "Administrer titler",
   "permissions.RESOLVE_IMPORTS": "Løs importer",

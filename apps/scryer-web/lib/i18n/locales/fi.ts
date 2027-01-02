@@ -5451,6 +5451,8 @@ const fi: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Ohita paikallisille IP-osoitteille",
   "settings.securitySkipLocalIpsHelp":
     "Kun tämä on käytössä, osoitteista 10.0.0.0/8, 172.16.0.0/12 tai 192.168.0.0/16 tulevat kutsujat voivat käyttää PrimeScryeria kirjautumatta.",
+  "settings.securityApiKeysRestrictHelp":
+    "Vain käyttäjät, joilla on oikeus ”{{settings}}”, voivat luoda tai käyttää API-avaimia. Poikkeus on tili, jonka ainoa oikeus on ”{{external}}”. Nykyiset avaimet säilyvät ja toimivat taas, kun oikeus palautetaan tai tämä asetus poistetaan käytöstä.",
   "settings.securityMcpEnabled": "Salli MCP-palvelin",
   "settings.securityMcpEnabledHelp":
     "Antaa koodausagenttien käyttää PrimeScryerin taitoja MCP:n kautta osoitteessa /mcp API-avaimella. Kun asetus on pois, kaikki MCP-pyynnöt hylätään; API-avaimet toimivat edelleen GraphQL-rajapinnan kanssa.",
@@ -6038,6 +6040,8 @@ const fi: LocaleDictionary = {
   "operations.refusal.progress": "Virheelliset edistymistiedot.",
   "operations.refusal.items": "Ilmoita enintään 20 viimeisintä kohdetta.",
   "operations.refusal.record": "Ulkoisen tehtävän tietue on virheellinen.",
+  "operations.refusal.notOwner":
+    "Tämä ulkoinen tehtävä kuuluu toiselle tilille.",
   "operations.refusal.orphaned": "Ei ilmoituksia yli 24 tuntiin.",
   "operations.refusal.stopping": "Tehtävää pysäytetään jo.",
   "operations.refusal.capacity": "Aktiivisia ulkoisia tehtäviä on liikaa.",
@@ -15443,6 +15447,9 @@ const fi: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Hallitse järjestelmäasetuksia",
   "permissions.MANAGE_CATALOG_SETTINGS": "Hallitse luetteloasetuksia",
   "permissions.MANAGE_LISTS": "Hallitse listoja",
+  "permissions.RUN_EXTERNAL_WORK": "Raportoi ulkoisia tehtäviä (ohjelmille)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Tilille, jota ulkoiset ohjelmat käyttävät. Se käynnistää, päivittää ja päättää omat tehtävänsä sivulla ”{{operations}}”, raportoi palvelimensa tilan ja lukee kirjastosäännöt. Se ei näe nimikkeitä, muuta asetuksia eikä koske toisen tilin tehtäviin. ”{{settings}}” sisältää sen jo.",
   "permissions.VIEW": "Näytä",
   "permissions.MANAGE_TITLES": "Hallitse nimikkeitä",
   "permissions.RESOLVE_IMPORTS": "Ratkaise tuonnit",

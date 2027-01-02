@@ -5448,6 +5448,8 @@ const sv: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Hoppa över för lokala IP-adresser",
   "settings.securitySkipLocalIpsHelp":
     "När det här är aktiverat kan anrop från 10.0.0.0/8, 172.16.0.0/12 eller 192.168.0.0/16 nå PrimeScryer utan inloggning.",
+  "settings.securityApiKeysRestrictHelp":
+    "Endast användare med ”{{settings}}” kan skapa eller använda API-nycklar. Undantaget är ett konto vars enda behörighet är ”{{external}}”. Befintliga nycklar behålls och fungerar igen om behörigheten återställs eller den här inställningen stängs av.",
   "settings.securityMcpEnabled": "Tillåt MCP-servern",
   "settings.securityMcpEnabledHelp":
     "Låter kodagenter använda PrimeScryers färdigheter via MCP på /mcp med en API-nyckel. När det är av nekas varje MCP-begäran; API-nycklar fortsätter att fungera med GraphQL-API:t.",
@@ -6032,6 +6034,8 @@ const sv: LocaleDictionary = {
   "operations.refusal.progress": "Ogiltiga förloppsvärden.",
   "operations.refusal.items": "Rapportera högst 20 senaste objekt.",
   "operations.refusal.record": "Ogiltig post för extern uppgift.",
+  "operations.refusal.notOwner":
+    "Den här externa uppgiften tillhör ett annat konto.",
   "operations.refusal.orphaned": "Ingen rapport på över 24 timmar.",
   "operations.refusal.stopping": "Uppgiften håller redan på att stoppas.",
   "operations.refusal.capacity": "För många aktiva externa uppgifter.",
@@ -15550,6 +15554,9 @@ const sv: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Hantera systeminställningar",
   "permissions.MANAGE_CATALOG_SETTINGS": "Hantera kataloginställningar",
   "permissions.MANAGE_LISTS": "Hantera listor",
+  "permissions.RUN_EXTERNAL_WORK": "Rapportera externa uppgifter (för program)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "För ett konto som externa program använder. Det startar, uppdaterar och avslutar sina egna uppgifter i ”{{operations}}”, rapporterar sin server och läser biblioteksreglerna. Det kan inte se titlar, ändra inställningar eller röra ett annat kontos uppgifter. ”{{settings}}” omfattar det redan.",
   "permissions.VIEW": "Visa",
   "permissions.MANAGE_TITLES": "Hantera titlar",
   "permissions.RESOLVE_IMPORTS": "Lösa importer",

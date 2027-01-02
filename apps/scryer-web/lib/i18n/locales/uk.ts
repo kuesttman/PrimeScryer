@@ -5457,6 +5457,8 @@ const uk: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Пропускати для локальних IP",
   "settings.securitySkipLocalIpsHelp":
     "Якщо ввімкнено, клієнти з 10.0.0.0/8, 172.16.0.0/12 або 192.168.0.0/16 можуть користуватися PrimeScryer без входу.",
+  "settings.securityApiKeysRestrictHelp":
+    "Створювати й використовувати API-ключі можуть лише користувачі з дозволом «{{settings}}». Виняток — обліковий запис, єдиним дозволом якого є «{{external}}». Наявні ключі зберігаються та знову запрацюють, якщо повернути дозвіл або вимкнути це налаштування.",
   "settings.securityMcpEnabled": "Дозволити сервер MCP",
   "settings.securityMcpEnabledHelp":
     "Дозволяє агентам для програмування використовувати навички PrimeScryer через MCP за адресою /mcp із ключем API. Якщо вимкнено, кожен запит MCP відхиляється; ключі API продовжують працювати з GraphQL API.",
@@ -6056,6 +6058,8 @@ const uk: LocaleDictionary = {
   "operations.refusal.progress": "Недійсні значення перебігу виконання.",
   "operations.refusal.items": "Укажіть щонайбільше 20 останніх елементів.",
   "operations.refusal.record": "Недійсний запис зовнішнього завдання.",
+  "operations.refusal.notOwner":
+    "Це зовнішнє завдання належить іншому обліковому запису.",
   "operations.refusal.orphaned": "Немає звітів понад 24 години.",
   "operations.refusal.stopping": "Завдання вже зупиняється.",
   "operations.refusal.capacity": "Забагато активних зовнішніх завдань.",
@@ -15529,6 +15533,10 @@ const uk: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Керування системними налаштуваннями",
   "permissions.MANAGE_CATALOG_SETTINGS": "Керування налаштуваннями каталогу",
   "permissions.MANAGE_LISTS": "Керування списками",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Звітування про зовнішні завдання (для програм)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Для облікового запису, який використовують зовнішні програми. Він запускає, оновлює та завершує власні завдання в розділі «{{operations}}», повідомляє про стан свого сервера й читає правила бібліотек. Він не бачить творів, не змінює налаштувань і не чіпає завдань іншого облікового запису. «{{settings}}» уже містить цей дозвіл.",
   "permissions.VIEW": "Перегляд",
   "permissions.MANAGE_TITLES": "Керування тайтлами",
   "permissions.RESOLVE_IMPORTS": "Розв'язання імпортів",

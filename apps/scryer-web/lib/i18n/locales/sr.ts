@@ -5454,6 +5454,8 @@ const sr: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Прескочи за локалне IP адресе",
   "settings.securitySkipLocalIpsHelp":
     "Када је укључено, позиваоци са 10.0.0.0/8, 172.16.0.0/12 или 192.168.0.0/16 могу да приступе PrimeScryer-у без пријаве.",
+  "settings.securityApiKeysRestrictHelp":
+    "Само корисници са дозволом „{{settings}}“ могу да праве или користе API кључеве. Изузетак је налог чија је једина дозвола „{{external}}“. Постојећи кључеви се чувају и поново раде ако се дозвола врати или се ово подешавање искључи.",
   "settings.securityMcpEnabled": "Дозволи MCP сервер",
   "settings.securityMcpEnabledHelp":
     "Омогућава агентима за програмирање да користе PrimeScryer вештине преко MCP-а на /mcp уз API кључ. Када је искључено, сваки MCP захтев се одбија; API кључеви и даље раде са GraphQL API-јем.",
@@ -6050,6 +6052,7 @@ const sr: LocaleDictionary = {
   "operations.refusal.progress": "Неисправни подаци о напретку.",
   "operations.refusal.items": "Пријавите највише 20 последњих ставки.",
   "operations.refusal.record": "Неисправан запис спољног задатка.",
+  "operations.refusal.notOwner": "Овај спољни задатак припада другом налогу.",
   "operations.refusal.orphaned": "Нема извештаја дуже од 24 сата.",
   "operations.refusal.stopping": "Задатак се већ зауставља.",
   "operations.refusal.capacity": "Превише активних спољних задатака.",
@@ -15515,6 +15518,10 @@ const sr: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Управљање системским подешавањима",
   "permissions.MANAGE_CATALOG_SETTINGS": "Управљање подешавањима каталога",
   "permissions.MANAGE_LISTS": "Управљање листама",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Пријављивање спољних задатака (за програме)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "За налог који користе спољни програми. Покреће, ажурира и завршава сопствене задатке на страници „{{operations}}“, пријављује стање свог сервера и чита правила библиотека. Не види наслове, не мења подешавања и не дира задатке другог налога. „{{settings}}“ то већ обухвата.",
   "permissions.VIEW": "Преглед",
   "permissions.MANAGE_TITLES": "Управљање насловима",
   "permissions.RESOLVE_IMPORTS": "Решавање увоза",

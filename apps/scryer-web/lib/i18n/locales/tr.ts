@@ -5363,6 +5363,8 @@ const tr: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Yerel IP'ler için atla",
   "settings.securitySkipLocalIpsHelp":
     "Etkinleştirildiğinde 10.0.0.0/8, 172.16.0.0/12 veya 192.168.0.0/16 adreslerinden gelenler oturum açmadan PrimeScryer'a erişebilir.",
+  "settings.securityApiKeysRestrictHelp":
+    "Yalnızca “{{settings}}” iznine sahip kullanıcılar API anahtarı oluşturabilir veya kullanabilir. Tek izni “{{external}}” olan hesap bunun dışındadır. Mevcut anahtarlar korunur; izin geri verilirse veya bu ayar kapatılırsa yeniden çalışır.",
   "settings.securityMcpEnabled": "MCP sunucusuna izin ver",
   "settings.securityMcpEnabledHelp":
     "Kodlama ajanlarının PrimeScryer'ın becerilerini bir API anahtarıyla /mcp adresinde MCP üzerinden kullanmasına izin verir. Kapalıyken her MCP isteği reddedilir; API anahtarları GraphQL API'siyle çalışmaya devam eder.",
@@ -5941,6 +5943,7 @@ const tr: LocaleDictionary = {
   "operations.refusal.progress": "İlerleme değerleri geçersiz.",
   "operations.refusal.items": "En fazla 20 son öğe bildirin.",
   "operations.refusal.record": "Harici görev kaydı geçersiz.",
+  "operations.refusal.notOwner": "Bu harici görev başka bir hesaba ait.",
   "operations.refusal.orphaned": "24 saatten uzun süredir rapor gelmedi.",
   "operations.refusal.stopping": "Görev zaten durduruluyor.",
   "operations.refusal.capacity": "Çok fazla etkin harici görev var.",
@@ -15244,6 +15247,9 @@ const tr: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Sistem ayarlarını yönet",
   "permissions.MANAGE_CATALOG_SETTINGS": "Katalog ayarlarını yönet",
   "permissions.MANAGE_LISTS": "Listeleri yönet",
+  "permissions.RUN_EXTERNAL_WORK": "Harici görevleri bildir (programlar için)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Harici programların kullandığı bir hesap içindir. “{{operations}}” sayfasında kendi görevlerini başlatır, günceller ve bitirir, sunucusunun durumunu bildirir ve kitaplık kurallarını okur. Başlıkları göremez, ayarları değiştiremez ve başka bir hesabın görevlerine dokunamaz. “{{settings}}” bunu zaten içerir.",
   "permissions.VIEW": "Görüntüle",
   "permissions.MANAGE_TITLES": "Yapımları yönet",
   "permissions.RESOLVE_IMPORTS": "İçe aktarmaları çöz",

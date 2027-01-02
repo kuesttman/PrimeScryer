@@ -5505,6 +5505,8 @@ const pl: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Pomijaj dla lokalnych adresów IP",
   "settings.securitySkipLocalIpsHelp":
     "Po włączeniu połączenia z 10.0.0.0/8, 172.16.0.0/12 lub 192.168.0.0/16 mają dostęp do PrimeScryera bez logowania.",
+  "settings.securityApiKeysRestrictHelp":
+    "Tylko użytkownicy z uprawnieniem „{{settings}}” mogą tworzyć klucze API i ich używać. Wyjątkiem jest konto, którego jedynym uprawnieniem jest „{{external}}”. Istniejące klucze są zachowywane i znów działają po przywróceniu uprawnienia lub wyłączeniu tego ustawienia.",
   "settings.securityMcpEnabled": "Zezwalaj na serwer MCP",
   "settings.securityMcpEnabledHelp":
     "Pozwala agentom programistycznym używać umiejętności PrimeScryera przez MCP pod /mcp z kluczem API. Gdy wyłączone, każde żądanie MCP jest odrzucane; klucze API nadal działają z GraphQL API.",
@@ -6108,6 +6110,8 @@ const pl: LocaleDictionary = {
   "operations.refusal.progress": "Nieprawidłowe wartości postępu.",
   "operations.refusal.items": "Podaj najwyżej 20 ostatnich elementów.",
   "operations.refusal.record": "Nieprawidłowy wpis zadania zewnętrznego.",
+  "operations.refusal.notOwner":
+    "To zadanie zewnętrzne należy do innego konta.",
   "operations.refusal.orphaned": "Brak raportu od ponad 24 godzin.",
   "operations.refusal.stopping": "Zadanie jest już zatrzymywane.",
   "operations.refusal.capacity": "Zbyt wiele aktywnych zadań zewnętrznych.",
@@ -15629,6 +15633,10 @@ const pl: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Zarządzanie ustawieniami systemu",
   "permissions.MANAGE_CATALOG_SETTINGS": "Zarządzanie ustawieniami katalogu",
   "permissions.MANAGE_LISTS": "Zarządzanie listami",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Zgłaszanie zadań zewnętrznych (dla programów)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Dla konta używanego przez programy zewnętrzne. Uruchamia, aktualizuje i kończy własne zadania na stronie „{{operations}}”, zgłasza stan swojego serwera i odczytuje reguły bibliotek. Nie widzi tytułów, nie zmienia ustawień i nie rusza zadań innego konta. Uprawnienie „{{settings}}” już je obejmuje.",
   "permissions.VIEW": "Podgląd",
   "permissions.MANAGE_TITLES": "Zarządzanie tytułami",
   "permissions.RESOLVE_IMPORTS": "Rozwiązywanie importów",

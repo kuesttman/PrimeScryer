@@ -4934,6 +4934,8 @@ const zh_CN: LocaleDictionary = {
   "settings.securitySkipLocalIps": "本地 IP 跳过登录",
   "settings.securitySkipLocalIpsHelp":
     "启用时，来自 10.0.0.0/8、172.16.0.0/12 或 192.168.0.0/16 的呼叫者无需登录即可访问 PrimeScryer。",
+  "settings.securityApiKeysRestrictHelp":
+    "只有拥有“{{settings}}”权限的用户才能创建或使用 API 密钥。唯一的例外是仅拥有“{{external}}”权限的账户。现有密钥会保留，恢复权限或关闭此设置后即可继续使用。",
   "settings.securityMcpEnabled": "允许 MCP 服务器",
   "settings.securityMcpEnabledHelp":
     "让程序设计代理程序通过 /mcp 以 API 密钥经由 MCP 使用 PrimeScryer 的技能。关闭时，所有 MCP 请求都会被拒绝；API 密钥仍可用于 GraphQL API。",
@@ -5493,6 +5495,7 @@ const zh_CN: LocaleDictionary = {
   "operations.refusal.progress": "进度值无效。",
   "operations.refusal.items": "最多可报告最近的 20 个项目。",
   "operations.refusal.record": "外部任务记录无效。",
+  "operations.refusal.notOwner": "此外部任务属于其他账户。",
   "operations.refusal.orphaned": "已超过 24 小时未收到报告。",
   "operations.refusal.stopping": "任务已在停止中。",
   "operations.refusal.capacity": "活动的外部任务过多。",
@@ -13593,6 +13596,9 @@ const zh_CN: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "管理系统设置",
   "permissions.MANAGE_CATALOG_SETTINGS": "管理目录设置",
   "permissions.MANAGE_LISTS": "管理列表",
+  "permissions.RUN_EXTERNAL_WORK": "报告外部任务（供程序使用）",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "适用于外部程序使用的账户。它可以在“{{operations}}”中启动、更新和结束自己的任务，报告所在服务器的状态，并读取媒体库规则。它不能查看作品、更改设置或操作其他账户的任务。“{{settings}}”已包含此权限。",
   "permissions.VIEW": "检视",
   "permissions.MANAGE_TITLES": "管理作品",
   "permissions.RESOLVE_IMPORTS": "处理导入",
