@@ -268,9 +268,8 @@ struct Fixture<'a> {
 impl Fixture<'_> {
     /// Join all dialogs again and read them as a discovery does.
     async fn rejoin(&self) {
-        let mut dialogs = self.world.dialogs.lock().unwrap();
-        *dialogs = NAMES.map(|(id, name)| (id, Standing::In(name))).into();
-        drop(dialogs);
+        let joined = NAMES.map(|(id, name)| (id, Standing::In(name))).into();
+        *self.world.dialogs.lock().unwrap() = joined;
         self.discover().await;
     }
 
