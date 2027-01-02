@@ -617,9 +617,10 @@ jobs:
     env:
       SCRYER_TEST_POSTGRES_URL: postgres://scryer:scryer@localhost:5432/scryer?sslmode=disable
       RUSTFLAGS: -C link-arg=-fuse-ld=mold
-      # The application unit-test binary compiles beside other large crates here.
-      # Two jobs already leave under 1 GB free on this runner; the default loses it.
-      CARGO_BUILD_JOBS: "2"
+      # The runner is lost when compiling the application unit-test binary
+      # beside another large crate exhausts memory, so that package builds one
+      # job at a time, as in its nextest lane. Two jobs suit the rest.
+      CARGO_BUILD_JOBS: ${{ contains(format(' {0} ', needs.changes.outputs.test_packages), ' scryer-application ') && '1' || '2' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
