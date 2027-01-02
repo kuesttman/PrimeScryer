@@ -107,6 +107,10 @@ pub struct DownloadQueueSnapshot {
     pub updated_at: Option<DateTime<Utc>>,
     pub ready: bool,
     pub refresh_error: Option<Arc<str>>,
+    /// Clients that did not answer the last poll; their rows are the last
+    /// ones they reported. Apart from `stale_at`, which judges the whole
+    /// snapshot: the rows of every other client are current.
+    pub unresponsive_clients: Arc<[crate::types::UnresponsiveDownloadClient]>,
 }
 
 impl DownloadQueueSnapshot {
@@ -293,6 +297,7 @@ impl Default for DownloadQueueSnapshotCache {
                 updated_at: None,
                 ready: false,
                 refresh_error: None,
+                unresponsive_clients: Arc::from(Vec::new()),
             })),
             pending: Arc::new(tokio::sync::Mutex::new(None)),
             commit_scheduled: Arc::new(std::sync::atomic::AtomicBool::new(false)),
@@ -457,6 +462,7 @@ impl DownloadQueueSnapshotCache {
         // import problem, so the row carries no error for it.
         let error_message = overlay.queue_error_message();
         let error_code = error_message.as_ref().and(overlay.error_code);
+        let refusal_code = overlay.preference_refusal_code();
         let crate::integration::workflow::ImportRecordResultOverlay {
             reason_code,
             declared_extent,
@@ -496,6 +502,7 @@ impl DownloadQueueSnapshotCache {
         item.import_type = Some(record.import_type);
         item.import_error_code = error_code;
         item.import_error_message = error_message.clone();
+        item.import_refusal_code = refusal_code;
         if error_message.is_some() {
             item.attention_reason = error_message;
             item.attention_reason_code = Some(reason_code.unwrap_or_else(|| {
@@ -520,6 +527,55 @@ impl DownloadQueueSnapshotCache {
         snapshot.updated_at = Utc::now();
         drop(pending);
         self.schedule_commit();
+    }
+
+    /// Of `items`, those the queue still shows: an item removed from the
+    /// queue since the last poll is not among them.
+    pub(crate) async fn still_shown(
+        &self,
+        items: Vec<(String, DownloadQueueItem)>,
+    ) -> Vec<(String, DownloadQueueItem)> {
+        let pending = self.pending.lock().await;
+        if let Some(pending) = pending.as_ref() {
+            return items
+                .into_iter()
+                .filter(|(_, item)| {
+                    pending
+                        .positions
+                        .contains_key(&download_queue_cache_identity(item))
+                })
+                .collect();
+        }
+        let shown = self.state.read().await.items.clone();
+        let shown = shown
+            .iter()
+            .map(download_queue_cache_identity)
+            .collect::<HashSet<_>>();
+        items
+            .into_iter()
+            .filter(|(_, item)| shown.contains(&download_queue_cache_identity(item)))
+            .collect()
+    }
+
+    /// Record which clients did not answer the last poll. Readers are told
+    /// only when that changes, so a client that stays down costs nothing.
+    pub(crate) async fn set_unresponsive_clients(
+        &self,
+        clients: Vec<crate::types::UnresponsiveDownloadClient>,
+    ) {
+        let mut state = self.state.write().await;
+        if state.unresponsive_clients.as_ref() == clients.as_slice() {
+            return;
+        }
+        state.unresponsive_clients = Arc::from(clients);
+        state.revision = state.revision.saturating_add(1);
+        let sync = DownloadQueueSync {
+            revision: state.revision,
+            updated_at: state.updated_at,
+        };
+        drop(state);
+        self.sync_tx.send_replace(sync);
+        metrics::counter!(DOWNLOAD_QUEUE_REVISION_NOTIFICATIONS_TOTAL).increment(1);
     }
 
     pub async fn mark_refresh_failed(&self, error: impl Into<String>) {
@@ -753,6 +809,7 @@ mod download_queue_snapshot_cache_tests {
             import_status: None,
             import_type: None,
             import_error_code: None,
+            import_refusal_code: None,
             import_error_message: None,
             imported_at: None,
             delete_status: None,
@@ -2733,6 +2790,9 @@ pub struct AppRuntimeJobState {
     /// The loops that run for the life of the process, in memory.
     pub service_tracker: crate::ServiceTracker,
     pub(crate) full_hash_start_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Held while a lifecycle evaluation an operator asked for registers its
+    /// run, so two requests at once start one.
+    pub(crate) lifecycle_evaluation_start_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) full_hash_execution_lock: Arc<tokio::sync::Mutex<()>>,
     /// Image maintenance queues FIFO; hash backfill only tries immediate admission.
     pub(crate) background_disk_maintenance: Arc<tokio::sync::Mutex<()>>,
@@ -3203,6 +3263,7 @@ impl AppRuntimeState {
                 job_run_tracker: JobRunTracker::new(),
                 service_tracker: crate::ServiceTracker::new(),
                 full_hash_start_lock: Arc::new(tokio::sync::Mutex::new(())),
+                lifecycle_evaluation_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 full_hash_execution_lock: Arc::new(tokio::sync::Mutex::new(())),
                 background_disk_maintenance: Arc::new(tokio::sync::Mutex::new(())),
                 full_hash_shutdown: tokio_util::sync::CancellationToken::new(),

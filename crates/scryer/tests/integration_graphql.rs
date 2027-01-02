@@ -1693,6 +1693,15 @@ async fn seed_typed_settings_definitions(ctx: &TestContext) {
             SettingDefinitionSeed {
                 category: "media".into(),
                 scope: "system".into(),
+                key_name: scryer_application::primary_files::AUTOMATIC_PRIMARY_KEY.into(),
+                data_type: "boolean".into(),
+                default_value_json: "true".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+            SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
                 key_name: scryer_application::RENAME_COLON_REPLACEMENT_KEY.into(),
                 data_type: "string".into(),
                 default_value_json: "\"remove\"".into(),

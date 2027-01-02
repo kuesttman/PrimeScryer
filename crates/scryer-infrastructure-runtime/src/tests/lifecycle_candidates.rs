@@ -8,8 +8,8 @@ use scryer_application::lifecycle_rules::{DecidedActionHead, DecidedActions};
 use scryer_application::{
     JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource,
     LifecycleActionRunRepository, LifecycleActionStepRepository, LifecycleCandidateQuery,
-    LifecycleCandidateRepository, LifecycleEvaluationRunRepository, LifecycleExclusionRepository,
-    LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
+    LifecycleCandidateRepository, LifecycleCandidateWrite, LifecycleEvaluationRunRepository,
+    LifecycleExclusionRepository, LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
     LifecycleSequenceCompletionRepository,
 };
 use scryer_domain::{
@@ -28,8 +28,12 @@ fn evaluation_store(services: &SqliteServices) -> crate::LifecycleEvaluationStor
 /// Candidates, runs, and exclusions all cascade from a rule set, so every test
 /// here needs one to exist first.
 async fn seed_rule_set(services: &SqliteServices, id: &str) {
+    seed_rule_set_in(&crate::LifecycleRuleSetStore::new(services.datastore()), id).await;
+}
+
+async fn seed_rule_set_in(rules: &crate::LifecycleRuleSetStore, id: &str) {
     let now = Utc::now();
-    crate::LifecycleRuleSetStore::new(services.datastore())
+    rules
         .create_rule_set(
             &LifecycleRuleSet {
                 id: id.to_string(),
@@ -1110,8 +1114,12 @@ async fn a_page_of_matches_leaves_the_rows_one_at_a_time_recording_leaves() {
             .await
             .expect("record one match");
     }
+    let writes: Vec<LifecycleCandidateWrite> = matches
+        .into_iter()
+        .map(LifecycleCandidateWrite::Match)
+        .collect();
     evaluation_store(&together)
-        .record_candidate_matches(&matches)
+        .apply_candidate_writes(&writes, &[LifecycleCandidateState::Observing])
         .await
         .expect("record the page");
 
@@ -4705,4 +4713,404 @@ async fn poster_dated_title_pages_walk_every_dated_title_once_in_order() {
     );
 
     let _ = std::fs::remove_file(db);
+}
+
+// ── Writing a page together, and closing what a restart interrupted ─────────
+
+/// Make one write of a batch through its single-row method.
+async fn write_alone(
+    store: &crate::LifecycleEvaluationStore,
+    write: &LifecycleCandidateWrite,
+    expected_states: &[LifecycleCandidateState],
+) -> AppResult<bool> {
+    match write {
+        LifecycleCandidateWrite::Create(candidate) => {
+            store.create_candidate(candidate).await?;
+            Ok(true)
+        }
+        LifecycleCandidateWrite::Match(candidate_match) => {
+            store
+                .record_candidate_match(
+                    &candidate_match.id,
+                    candidate_match.last_matched_at,
+                    &candidate_match.reason_codes,
+                    candidate_match.updated_at,
+                )
+                .await?;
+            Ok(true)
+        }
+        LifecycleCandidateWrite::Hold {
+            id,
+            held_since,
+            updated_at,
+        } => {
+            store.hold_candidate(id, *held_since, *updated_at).await?;
+            Ok(true)
+        }
+        LifecycleCandidateWrite::Transition {
+            id,
+            state,
+            state_reason,
+            updated_at,
+        } => {
+            store
+                .transition_candidate_state(id, *state, state_reason, expected_states, *updated_at)
+                .await
+        }
+    }
+}
+
+/// A page that matches, holds, closes, opens, and closes then reopens.
+fn mixed_page(rule: &str, at: chrono::DateTime<Utc>) -> Vec<LifecycleCandidateWrite> {
+    let id = |index: usize| format!("{rule}-cand-{index}");
+    let close = |index: usize, reason: &str| LifecycleCandidateWrite::Transition {
+        id: id(index),
+        state: LifecycleCandidateState::Canceled,
+        state_reason: reason.to_string(),
+        updated_at: at,
+    };
+    let open = |index: usize, title: &str, generation: i64| {
+        let mut opened = candidate(&id(index), rule, title, generation);
+        for stamp in [
+            &mut opened.first_matched_at,
+            &mut opened.last_matched_at,
+            &mut opened.due_at,
+            &mut opened.last_evaluated_at,
+            &mut opened.created_at,
+            &mut opened.updated_at,
+        ] {
+            *stamp = at;
+        }
+        LifecycleCandidateWrite::Create(Box::new(opened))
+    };
+    vec![
+        LifecycleCandidateWrite::Match(scryer_application::LifecycleCandidateMatch {
+            id: id(0),
+            last_matched_at: at,
+            reason_codes: vec!["still_stale".to_string()],
+            updated_at: at,
+        }),
+        LifecycleCandidateWrite::Hold {
+            id: id(1),
+            held_since: at,
+            updated_at: at,
+        },
+        close(2, "no_match"),
+        // Another writer already closed this one.
+        close(3, "no_match"),
+        close(4, "revision_superseded"),
+        open(5, "title-4", 2),
+        open(6, "title-6", 1),
+    ]
+}
+
+/// The rule's candidates, without what names the rule.
+async fn page_rows(store: &crate::LifecycleEvaluationStore, rule: &str) -> Vec<LifecycleCandidate> {
+    let ids: Vec<String> = (0..7).map(|index| format!("{rule}-cand-{index}")).collect();
+    let mut rows = store
+        .get_candidates_by_ids(&ids)
+        .await
+        .expect("read candidates");
+    for row in &mut rows {
+        row.id = row.id.replacen(rule, "rule", 1);
+        row.rule_set_id = "rule".to_string();
+    }
+    rows.sort_by(|left, right| left.id.cmp(&right.id));
+    rows
+}
+
+async fn assert_candidate_writes_by_page(
+    store: &crate::LifecycleEvaluationStore,
+    rules: &crate::LifecycleRuleSetStore,
+) {
+    let expected_states = [
+        LifecycleCandidateState::Observing,
+        LifecycleCandidateState::Due,
+    ];
+    let seeded: Vec<LifecycleCandidate> =
+        Vec::from_fn(5, |index| candidate("", "", &format!("title-{index}"), 1));
+    let at = Utc::now() + chrono::Duration::minutes(1);
+    for rule in ["alone", "page"] {
+        seed_rule_set_in(rules, rule).await;
+        for (index, row) in seeded.iter().enumerate() {
+            let mut row = row.clone();
+            row.id = format!("{rule}-cand-{index}");
+            row.rule_set_id = rule.to_string();
+            store.create_candidate(&row).await.expect("seed candidate");
+        }
+        assert!(
+            store
+                .transition_candidate_state(
+                    &format!("{rule}-cand-3"),
+                    LifecycleCandidateState::Excluded,
+                    "excluded",
+                    &expected_states,
+                    at,
+                )
+                .await
+                .expect("close one beforehand")
+        );
+    }
+
+    let mut alone = Vec::new();
+    for write in mixed_page("alone", at) {
+        alone.push(
+            write_alone(store, &write, &expected_states)
+                .await
+                .expect("write alone"),
+        );
+    }
+    let together = store
+        .apply_candidate_writes(&mixed_page("page", at), &expected_states)
+        .await
+        .expect("write the page");
+    assert_eq!(together, [true, true, true, false, true, true, true]);
+    assert_eq!(together, alone);
+    let written = page_rows(store, "page").await;
+    assert_eq!(written.len(), 7);
+    assert_eq!(written, page_rows(store, "alone").await);
+
+    // One refused write leaves the whole page unwritten.
+    let refused = store
+        .apply_candidate_writes(
+            &[
+                LifecycleCandidateWrite::Match(scryer_application::LifecycleCandidateMatch {
+                    id: "page-cand-0".to_string(),
+                    last_matched_at: at + chrono::Duration::minutes(1),
+                    reason_codes: vec!["never_written".to_string()],
+                    updated_at: at + chrono::Duration::minutes(1),
+                }),
+                LifecycleCandidateWrite::Create(Box::new(candidate(
+                    "page-rival",
+                    "page",
+                    "title-6",
+                    2,
+                ))),
+            ],
+            &expected_states,
+        )
+        .await
+        .expect_err("a second active candidate is refused");
+    assert_eq!(
+        refused.validation_reason(),
+        Some("CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE")
+    );
+    assert_eq!(page_rows(store, "page").await, written);
+
+    assert_eq!(
+        store
+            .apply_candidate_writes(&[], &expected_states)
+            .await
+            .expect("an empty page"),
+        Vec::<bool>::new()
+    );
+
+    let generations = store
+        .max_subject_match_generations(
+            "page",
+            "title",
+            &["title-4", "title-6", "title-unknown"].map(str::to_string),
+        )
+        .await
+        .expect("read generations");
+    assert_eq!(
+        generations,
+        std::collections::HashMap::from([("title-4".to_string(), 2), ("title-6".to_string(), 1)])
+    );
+    for (title, generation) in &generations {
+        assert_eq!(
+            store
+                .max_subject_match_generation("page", "title", title)
+                .await
+                .expect("read one generation"),
+            *generation
+        );
+    }
+}
+
+/// Only a rule's newest evaluation can have been under way when the process
+/// ended, so only that one is closed.
+async fn assert_interrupted_evaluations_close(
+    store: &crate::LifecycleEvaluationStore,
+    rules: &crate::LifecycleRuleSetStore,
+) {
+    for rule in ["cut-a", "cut-b", "done", "never-run"] {
+        seed_rule_set_in(rules, rule).await;
+    }
+    let now = Utc::now();
+    for (id, rule, hours) in [
+        ("cut-a-old", "cut-a", 2),
+        ("cut-a-new", "cut-a", 1),
+        ("cut-b-new", "cut-b", 1),
+        ("done-new", "done", 1),
+    ] {
+        let mut run = evaluation_run(id, rule, now - chrono::Duration::hours(hours));
+        store.start_evaluation_run(&run).await.expect("start run");
+        if matches!(id, "cut-a-old" | "done-new") {
+            run.status = LifecycleEvaluationRunStatus::Succeeded;
+            run.finished_at = Some(now);
+            store.finish_evaluation_run(&run).await.expect("finish run");
+        }
+    }
+
+    assert_eq!(
+        store
+            .close_interrupted_evaluation_runs(now, "interrupted")
+            .await
+            .expect("close interrupted runs"),
+        2
+    );
+    for (rule, id, status, error) in [
+        (
+            "cut-a",
+            "cut-a-new",
+            LifecycleEvaluationRunStatus::Failed,
+            Some("interrupted"),
+        ),
+        (
+            "cut-b",
+            "cut-b-new",
+            LifecycleEvaluationRunStatus::Failed,
+            Some("interrupted"),
+        ),
+        (
+            "done",
+            "done-new",
+            LifecycleEvaluationRunStatus::Succeeded,
+            None,
+        ),
+    ] {
+        let newest = store
+            .list_evaluation_runs(Some(rule), Some(1))
+            .await
+            .expect("list runs")
+            .remove(0);
+        assert_eq!(newest.id, id);
+        assert_eq!(newest.status, status, "{id}");
+        assert_eq!(newest.error.as_deref(), error, "{id}");
+        assert!(newest.finished_at.is_some(), "{id}");
+    }
+    assert_eq!(
+        store
+            .close_interrupted_evaluation_runs(now, "interrupted")
+            .await
+            .expect("nothing is left to close"),
+        0
+    );
+}
+
+async fn assert_title_counts_by_library_and_facet(titles: &TitleStore) {
+    for (id, facet) in [
+        ("counted-movie-1", MediaFacet::Movie),
+        ("counted-movie-2", MediaFacet::Movie),
+        ("counted-show", MediaFacet::Series),
+    ] {
+        let mut title = make_test_title(id, None);
+        title.library_id = scryer_domain::default_library_id_for_facet(&facet);
+        title.facet = facet;
+        TitleRepository::create(titles, title)
+            .await
+            .expect("seed title");
+    }
+    let mut counts = titles
+        .title_counts_by_library_and_facet()
+        .await
+        .expect("count titles");
+    counts.sort_by_key(|(_, _, count)| *count);
+    let library = |facet: MediaFacet| scryer_domain::default_library_id_for_facet(&facet);
+    assert_eq!(
+        counts,
+        [
+            (library(MediaFacet::Series), MediaFacet::Series, 1),
+            (library(MediaFacet::Movie), MediaFacet::Movie, 2),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_page_of_mixed_writes_leaves_what_single_writes_leave() {
+    let (services, db) = temp_services("scryer_lifecycle_mixed_page").await;
+    assert_candidate_writes_by_page(
+        &evaluation_store(&services),
+        &crate::LifecycleRuleSetStore::new(services.datastore()),
+    )
+    .await;
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn a_restart_closes_only_the_evaluation_that_was_under_way() {
+    let (services, db) = temp_services("scryer_lifecycle_interrupted_runs").await;
+    assert_interrupted_evaluations_close(
+        &evaluation_store(&services),
+        &crate::LifecycleRuleSetStore::new(services.datastore()),
+    )
+    .await;
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn titles_are_counted_by_library_and_facet() {
+    let (services, db) = temp_services("scryer_title_counts_by_library").await;
+    assert_title_counts_by_library_and_facet(&title_store(&services)).await;
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn lifecycle_evaluation_pages_match_on_postgres() -> AppResult<()> {
+    let Some(raw_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+    else {
+        eprintln!(
+            "skipping PostgreSQL lifecycle evaluation test; SCRYER_TEST_POSTGRES_URL is not set"
+        );
+        return Ok(());
+    };
+
+    let admin_pool = sqlx::PgPool::connect(&raw_url)
+        .await
+        .map_err(|error| AppError::Repository(format!("failed to connect to postgres: {error}")))?;
+    let schema = format!(
+        "scryer_test_{}_{}",
+        std::process::id(),
+        Id::new().0.replace('-', "_")
+    );
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+        .execute(&admin_pool)
+        .await
+        .map_err(|error| AppError::Repository(format!("failed to create schema: {error}")))?;
+
+    // A task of its own, so a failed assertion still drops the schema.
+    let schema_url = url::Url::parse(&raw_url).map(|mut url| {
+        url.query_pairs_mut()
+            .append_pair("options", &format!("-csearch_path={schema}"));
+        url.to_string()
+    });
+    let outcome = tokio::spawn(async move {
+        let url = schema_url
+            .map_err(|error| AppError::Repository(format!("invalid postgres test URL: {error}")))?;
+        let services =
+            crate::PostgresServices::new_with_mode(url, crate::MigrationMode::Apply).await?;
+        let store = crate::LifecycleEvaluationStore::new(services.datastore());
+        let rules = crate::LifecycleRuleSetStore::new(services.datastore());
+        assert_candidate_writes_by_page(&store, &rules).await;
+        assert_interrupted_evaluations_close(&store, &rules).await;
+        assert_title_counts_by_library_and_facet(&TitleStore::new(services.datastore())).await;
+        services.pool().close().await;
+        Ok::<(), AppError>(())
+    })
+    .await;
+
+    let cleanup = sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+        .execute(&admin_pool)
+        .await;
+    admin_pool.close().await;
+    match outcome {
+        Ok(result) => result?,
+        Err(error) => std::panic::resume_unwind(error.into_panic()),
+    }
+    cleanup.map_err(|error| AppError::Repository(format!("failed to drop schema: {error}")))?;
+    Ok(())
 }

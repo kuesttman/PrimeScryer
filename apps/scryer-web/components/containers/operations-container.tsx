@@ -10,11 +10,13 @@ import {
   List,
   Pause,
   Play,
+  Server,
   Square,
   X,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
+import { OperationServers, OperationSummary } from "./operation-servers";
 import { OperationCard } from "@/components/views/operation-run";
 import { useJobRunToasts } from "@/components/root/job-run-provider";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -139,6 +141,7 @@ function ActiveOperations({ manager }: { manager: boolean }) {
           </Button>
         ))}
       </div>
+      {manager && <OperationSummary runs={runs} />}
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">{t("jobs.title")}</h2>
         <div className="flex rounded-xl border p-0.5">
@@ -487,7 +490,11 @@ function OperationHistory() {
   );
 }
 
-export function OperationsContainer({ history }: { history: boolean }) {
+export function OperationsContainer({
+  section,
+}: {
+  section: "operations" | "operationResults" | "operationServers";
+}) {
   const t = useTranslate();
   const manager = hasAppPermission(
     useSessionUser(),
@@ -502,19 +509,20 @@ export function OperationsContainer({ history }: { history: boolean }) {
       >
         {(
           [
-            [false, Play, "operations.now", "operations"],
-            [true, ClipboardList, "operations.results", "operationResults"],
+            [Play, "operations.now", "operations"],
+            [ClipboardList, "operations.results", "operationResults"],
+            [Server, "operations.serversTab", "operationServers"],
           ] as const
         ).map(
-          ([results, Icon, label, section]) =>
-            (manager || !results) && (
+          ([Icon, label, id]) =>
+            (manager || id === "operations") && (
               <Link
                 key={label}
-                aria-current={history === results ? "page" : undefined}
-                to={`/system/${SYSTEM_SECTION_PATH[section]}`}
+                aria-current={section === id ? "page" : undefined}
+                to={`/system/${SYSTEM_SECTION_PATH[id]}`}
                 className={cn(
-                  "flex min-h-12 min-w-0 items-center gap-2 rounded-t-xl border-b-2 border-transparent px-3 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary sm:px-5",
-                  history === results && "border-primary bg-muted",
+                  "flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-t-xl border-b-2 border-transparent px-1 py-2 text-center sm:flex-none sm:flex-row sm:gap-2 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary sm:px-5",
+                  section === id && "border-primary bg-muted",
                 )}
               >
                 <Icon className="size-4 shrink-0" />
@@ -523,10 +531,14 @@ export function OperationsContainer({ history }: { history: boolean }) {
             ),
         )}
       </nav>
-      {history ? (
-        manager && <OperationHistory />
-      ) : (
+      {section === "operations" ? (
         <ActiveOperations manager={manager} />
+      ) : !manager ? (
+        <p role="alert">{t("status.permissionDenied")}</p>
+      ) : section === "operationServers" ? (
+        <OperationServers />
+      ) : (
+        <OperationHistory />
       )}
     </section>
   );

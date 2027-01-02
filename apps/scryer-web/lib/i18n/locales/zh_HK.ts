@@ -2436,6 +2436,31 @@ const zh_HK: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "此搜尋已不在執行。",
   "jobs.cancelSearchFailed": "無法取消搜尋。",
   "jobs.action.runArtworkNow": "立即執行 (覆寫排程)",
+  "operations.serversTab": "伺服器及限制",
+  "operations.servers": "伺服器",
+  "operations.noServers": "尚未收到任何伺服器的訊號。",
+  "operations.disk": "磁碟",
+  "operations.lowDisk": "磁碟空間即將用盡",
+  "operations.idle": "沒有執行中的工作",
+  "operations.bandwidth": "已用頻寬",
+  "operations.driveToday": "今日雲端硬碟用量",
+  "operations.quota": "雲端硬碟每日配額",
+  "operations.quotaReached": "已達配額",
+  "operations.waitingSchedule": "正在等待排定的暫停時段結束。",
+  "operations.waitingQuota": "等待中：已達 Drive 每日配額。",
+  "operations.pauseUploads": "暫停上載至午夜",
+  "operations.warnOnly": "只作提示",
+  "operations.bandwidthCap": "頻寬上限",
+  "operations.pauses": "暫停時段",
+  "operations.localTime":
+    "以執行個體的本地時間為準。跨越午夜的暫停時段由所選日子開始。",
+  "operations.noPauses": "未有排定暫停時段。",
+  "operations.invalidPauseName": "請輸入不超過 80 個字元的暫停名稱。",
+  "operations.quotaAction": "達到配額時",
+  "operations.invalidQuota": "請輸入正整數，單位為 GB。",
+  "operations.invalidBandwidth":
+    "請為最多 64 部伺服器輸入正整數，單位為 Mbps。",
+  "operations.invalidWindow": "請選擇最少一天及兩個不同時間。",
   "operations.title": "操作",
   "operations.now": "目前",
   "operations.results": "結果及錯誤",
@@ -4485,6 +4510,9 @@ const zh_HK: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "沒有首選語言",
   "nzb.audioLanguageOptionalHits": "可選 +{{count}}",
   "nzb.audioLanguageHint": "此發佈在音訊語言偏好中的排名",
+  "nzb.audioLanguageProbable": "可能含葡萄牙語",
+  "nzb.audioLanguageProbableHint":
+    "名稱表示有多條音軌，但沒有說明語言。下載後會檢查檔案的音軌。",
   "nzb.noResultsYet": "暫無版本匹配。",
   "nzb.currentFile": "目前檔案",
   "nzb.searchFailed": "發佈資源搜尋失敗。",
@@ -4888,6 +4916,10 @@ const zh_HK: LocaleDictionary = {
   "activity.selectedImportCount": "已選取 {{count}} 個",
   "activity.importEmpty": "沒有導入項目。",
   "activity.activityEmpty": "沒有進行中的下載。",
+  "activity.clientUnresponsive":
+    "{{client}} 沒有回應。下方該用戶端的下載資料可能已過期。",
+  "activity.clientUnresponsiveSince":
+    "{{client}} 沒有回應。該用戶端的下載顯示的是 {{time}} 的狀態。",
   "activity.queueStale": "隊列資料已過期；顯示上次成功重新整理的結果。",
   "queue.title": "標題",
   "queue.client": "客戶端",
@@ -4930,6 +4962,13 @@ const zh_HK: LocaleDictionary = {
     "媒體庫已有此目標的檔案，兩個檔案均已保留。",
   "queue.offer.destinationUnwritable": "無法寫入媒體庫的目的地。",
   "queue.offer.sourceRetained": "已導入，下載檔案已保留。",
+  "queue.importAnyway": "仍然導入",
+  "queue.importAnywayConfirmTitle": "仍然導入此下載？",
+  "queue.importAnywayConfirmDescription":
+    "僅在今次導入中忽略您的偏好設定；其他所有檢查仍然有效。如果媒體庫中已有此項目，其檔案不會被取代；如需取代，請使用手動導入。",
+  "queue.importAnywayRan": "導入已執行。隊列中會顯示結果。",
+  "queue.importAnywayFailed": "無法導入此下載。",
+  "queue.clientOutdated": "已過期：用戶端沒有回應",
   "queue.retryImportNow": "立即重試導入",
   "queue.retryImportNowSuccess": "導入即將開始。",
   "queue.retryImportNowFailed": "無法重試導入。",
@@ -6064,6 +6103,25 @@ const zh_HK: LocaleDictionary = {
   "scoring.refreshSelected": "重新整理分數",
   "scoring.refreshFailed": "無法重新整理分數。請檢查您的選取項目與權限。",
   "mediaFile.primary": "主要",
+  "settings.automaticPrimary": "自動選擇主要檔案",
+  "settings.automaticPrimaryHelp":
+    "在所有媒體庫中，當檔案有變或分析完成時，選擇評分最高的檔案。手動選擇會保留。",
+  "jobs.builtin.LibraryPrimaryFiles.name": "重新評估主要檔案",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "為整個媒體庫選擇最佳檔案。手動選擇和磁碟上的檔案會保留。",
+  "settings.primaryChanges": "本頁建議更改數目 · {{count}}",
+  "settings.primaryMore": "下一頁還有項目需要檢查。",
+  "jobs.primaryChanged": "已套用的更改數目 · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "更新期間主要檔案已更改。請重試。",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE": "暫時無法選擇主要檔案。",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE": "主要檔案已更改，無法還原。",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "之前的檔案已無法使用，無法還原。",
+  "history.automaticPrimary": "已自動更改主要檔案",
+  "history.undoAutomaticPrimary":
+    "要手動選擇之前的這個檔案嗎？這會取代目前的選擇。",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED": "主要檔案自動選擇功能已關閉。",
   "mediaFile.manualPrimary": "主要（手動）",
   "mediaFile.clearManualPrimary": "恢復自動選擇",
   "mediaFile.additional": "附加",
@@ -6497,6 +6555,8 @@ const zh_HK: LocaleDictionary = {
   "status.indexerCreated": "索引器已儲存。",
   "status.indexerUpdated": "索引器已更新。",
   "status.indexerSynced": "已同步由 {{name}} 管理的索引器。",
+  "status.indexerSyncedPublicDisabled":
+    "已同步由 {{name}} 管理的索引器。保持關閉的新公開索引器：{{count}} 個。",
   "status.mismatchRecoveryQueued": "已將 {{count}} 個不匹配恢復項目加入隊列。",
   "status.titleScanSuccess":
     "掃描完成。已導入 {{imported}} 個，跳過 {{skipped}} 個，未匹配 {{unmatched}} 個。",
@@ -8099,6 +8159,23 @@ const zh_HK: LocaleDictionary = {
     "請選擇要執行動作的規則。規則只會為自己執行動作，因此立即執行需要指定一條規則。",
   "settings.lifecycleRunStarted": "運行已啓動。",
   "settings.lifecycleRunNotStarted": "未啓動任何內容：{{message}}",
+  "settings.lifecycleEvaluationLastTitle": "最近一次手動評估",
+  "settings.lifecycleEvaluationLeaveHint":
+    "它在後台運行：您可以離開此頁面，稍後再回來。",
+  "settings.lifecycleEvaluationResult":
+    "已評估 {{evaluated}} · 匹配 {{matched}} · 新開 {{opened}} · 已關閉 {{closed}} · 已掛起 {{held}} · 錯誤 {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "失敗的規則：{{failed}}。其候選項目已掛起。",
+  "settings.lifecycleRunReason.gateDisabled":
+    "此執行個體的生命週期規則已關閉。",
+  "settings.lifecycleRunReason.ruleDisabled": "此規則已停用。",
+  "settings.lifecycleRunReason.actionsPaused":
+    "此執行個體的生命週期動作已暫停。",
+  "settings.lifecycleRunReason.ruleRunning":
+    "此規則已在運行。請在其完成後重試。",
+  "settings.lifecycleRunReason.evaluationRunning": "此評估已在運行。",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer 在評估完成前停止了。請重新運行。",
   "settings.lifecycleEvaluationRunsTitle": "評估運行",
   "settings.lifecycleEvaluationRunsEmpty": "尚未記錄任何評估運行。",
   "settings.lifecycleActionRunsTitle": "動作運行",
@@ -11281,6 +11358,15 @@ const zh_HK: LocaleDictionary = {
   "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
     "此導入重試已在執行中或正在等待核對。",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND": "找不到重試導入紀錄。",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "沒有偏好設定阻止此導入，因此沒有可破例導入的內容。請重新整理隊列。",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE": "檔案中沒有必需語言的音訊。",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "檔案的質素與其發佈資源所標示的不符。",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "此作品的質素設定檔拒絕該檔案。",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED": "您的下載規則拒絕該檔案。",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR": "無法對該檔案評估某條下載規則。",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "已停止自動導入重試：多次嘗試都沒有進展。修正原因後請重試導入。",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":

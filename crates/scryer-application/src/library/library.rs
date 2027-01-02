@@ -1736,12 +1736,12 @@ impl AppUseCase {
             .await
     }
 
-    pub async fn trigger_library_scan_by_id_with_hints(
+    /// Load the exact roots visible to a caller allowed to edit or scan this library.
+    pub async fn library_for_management(
         &self,
         actor: &User,
         library_id: &str,
-        scan_hints: Option<LibraryScanHintSet>,
-    ) -> AppResult<LibraryScanSession> {
+    ) -> AppResult<Library> {
         let library = self
             .services
             .catalog
@@ -1756,6 +1756,16 @@ impl AppUseCase {
             })?;
         self.require_library_management_permission(actor, &library.id)
             .await?;
+        Ok(library)
+    }
+
+    pub async fn trigger_library_scan_by_id_with_hints(
+        &self,
+        actor: &User,
+        library_id: &str,
+        scan_hints: Option<LibraryScanHintSet>,
+    ) -> AppResult<LibraryScanSession> {
+        let library = self.library_for_management(actor, library_id).await?;
         self.ensure_facet_enabled(&library.facet, "Library scan")
             .await?;
         let library_paths = configured_library_scan_paths(&library)?;

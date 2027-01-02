@@ -1507,6 +1507,21 @@ pub struct DownloadQueuePage {
     pub updated_at: Option<chrono::DateTime<chrono::Utc>>,
     pub ready: bool,
     pub stale: bool,
+    /// Download clients that did not answer the last poll. Their items above
+    /// are the last ones they reported.
+    pub unresponsive_clients: Vec<UnresponsiveDownloadClient>,
+}
+
+/// An enabled download client that did not answer the last poll in full.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnresponsiveDownloadClient {
+    pub client_id: String,
+    pub client_name: String,
+    pub client_type: String,
+    /// When it last answered a poll in full, and so how old its items are.
+    /// `None` when no poll has reached it since Scryer started, or since a
+    /// realtime connection to it ended.
+    pub last_answered_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[derive(Clone, Debug)]
@@ -4938,6 +4953,8 @@ pub enum JwtSessionScope {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AuthenticatedTokenClaims {
+    /// Unix deadline of the verified token. Local bypass sessions have no JWT.
+    pub expires_at: Option<i64>,
     pub mfa_verified_until: Option<i64>,
     pub mfa_step_up_verified_until: Option<i64>,
     pub security_action_verified_until: Option<i64>,

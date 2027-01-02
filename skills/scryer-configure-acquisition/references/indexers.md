@@ -46,7 +46,9 @@ Omitted secret keys keep their stored value. Replace a secret with
 `add-secret.sh`; clear one with `{"key": "...", "clearSecret": true}`.
 
 Managed indexers (`isManaged: true`, synced from an indexer manager) cannot
-be edited directly; change them in the manager.
+be edited directly; change them in the manager. The exception is `isEnabled`:
+a public tracker that is new to Scryer arrives with `isEnabled: false`, and
+stays off until the operator turns it on here. Later syncs keep that choice.
 
 ## Add an indexer
 

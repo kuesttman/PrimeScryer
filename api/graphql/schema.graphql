@@ -980,6 +980,399 @@ type AddTitleResult {
 }
 
 """
+History entry for an agent tool execution.
+"""
+type AgentAction {
+	"""
+	Action identifier.
+	"""
+	id: ID!
+	"""
+	Conversation identifier.
+	"""
+	conversationId: ID!
+	"""
+	Acting user identifier.
+	"""
+	userId: ID!
+	"""
+	Agent origin of the operation.
+	"""
+	origin: String!
+	"""
+	Catalog operation or tool name.
+	"""
+	operation: String!
+	"""
+	Current execution status.
+	"""
+	state: String!
+	"""
+	UTC creation timestamp.
+	"""
+	createdAt: String!
+}
+
+"""
+Connection check without provider response bodies.
+"""
+type AgentConnectionTest {
+	"""
+	Whether the engine accepted the connection.
+	"""
+	success: Boolean!
+	"""
+	Stable agent reason code, when applicable.
+	"""
+	reason: String
+	"""
+	Provider retry delay in seconds, if known.
+	"""
+	retryAfterSeconds: Int
+}
+
+"""
+A conversation owned by the caller.
+"""
+type AgentConversation {
+	"""
+	Conversation identifier.
+	"""
+	id: ID!
+	"""
+	Current execution status.
+	"""
+	state: String!
+	"""
+	UTC timestamp of the latest change.
+	"""
+	updatedAt: String!
+	"""
+	Spending including conservative reservations in USD.
+	"""
+	costUsd: Float!
+}
+
+"""
+Registered engine without its credential.
+"""
+type AgentEngine {
+	"""
+	Engine identifier.
+	"""
+	id: ID!
+	"""
+	Operator-defined display name.
+	"""
+	name: String!
+	"""
+	Provider protocol.
+	"""
+	kind: AgentEngineKind!
+	"""
+	Base URL for compatible engines only.
+	"""
+	endpoint: String
+	"""
+	Provider model identifier.
+	"""
+	model: String!
+	"""
+	USD per million uncached input tokens.
+	"""
+	inputPrice: Float!
+	"""
+	USD per million cache read tokens.
+	"""
+	cacheReadPrice: Float!
+	"""
+	USD per million cache write tokens.
+	"""
+	cacheWritePrice: Float!
+	"""
+	USD per million output tokens.
+	"""
+	outputPrice: Float!
+	"""
+	Whether this engine can receive requests.
+	"""
+	enabled: Boolean!
+	"""
+	Whether this engine is preferred.
+	"""
+	isDefault: Boolean!
+	"""
+	Whether this engine may take over before any action.
+	"""
+	fallback: Boolean!
+	"""
+	Whether an encrypted credential exists.
+	"""
+	keySet: Boolean!
+}
+
+"""
+Settings for a new or existing engine.
+"""
+input AgentEngineInput {
+	"""
+	Existing engine identifier, omitted to create.
+	"""
+	id: ID
+	"""
+	Operator-defined display name.
+	"""
+	name: String!
+	"""
+	Provider protocol.
+	"""
+	kind: AgentEngineKind!
+	"""
+	Base URL for compatible engines only.
+	"""
+	endpoint: String
+	"""
+	Provider model identifier.
+	"""
+	model: String!
+	"""
+	USD per million uncached input tokens.
+	"""
+	inputPrice: Float!
+	"""
+	USD per million cache read tokens.
+	"""
+	cacheReadPrice: Float!
+	"""
+	USD per million cache write tokens.
+	"""
+	cacheWritePrice: Float!
+	"""
+	USD per million output tokens.
+	"""
+	outputPrice: Float!
+	"""
+	Whether this engine can receive requests.
+	"""
+	enabled: Boolean!
+	"""
+	Whether this engine is preferred.
+	"""
+	isDefault: Boolean!
+	"""
+	Whether this engine may take over before any action.
+	"""
+	fallback: Boolean!
+	"""
+	Replacement credential. Omit to keep it for the same provider.
+	"""
+	key: AgentKey
+}
+
+"""
+Provider protocol used by the agent.
+"""
+enum AgentEngineKind {
+	"""
+	Anthropic Messages API.
+	"""
+	ANTHROPIC
+	"""
+	OpenAI-compatible chat completions API.
+	"""
+	OPENAI_COMPATIBLE
+}
+
+"""
+A live update scoped to the current user.
+"""
+type AgentEvent {
+	"""
+	Conversation identifier.
+	"""
+	conversationId: ID!
+	"""
+	TEXT, TOOL_STARTED, TOOL_FINISHED, CONFIRMATION, USAGE, RESET or END.
+	"""
+	kind: String!
+	"""
+	Incremental answer text.
+	"""
+	text: String
+	"""
+	Tool or catalog operation.
+	"""
+	operation: String
+	"""
+	Skill identifying the exact catalog variant.
+	"""
+	skill: String
+	"""
+	Catalog description of the proposed operation.
+	"""
+	purpose: String
+	"""
+	Single-use operator decision identifier.
+	"""
+	confirmationId: ID
+	"""
+	JSON preview of the exact non-secret arguments.
+	"""
+	variables: String
+	"""
+	Number of targets resolved by the server.
+	"""
+	affectedCount: Int
+	"""
+	Up to twenty names from the reviewed set.
+	"""
+	affectedNames: [String!]
+	"""
+	UTC deadline for the decision.
+	"""
+	expiresAt: String
+	"""
+	Usage for one generation.
+	"""
+	usage: AgentUsage
+	"""
+	Terminal or tool execution state.
+	"""
+	state: String
+	"""
+	Stable agent reason code, when applicable.
+	"""
+	reason: String
+	"""
+	Provider retry delay in seconds, if known.
+	"""
+	retryAfterSeconds: Int
+}
+
+"""
+A write-only API key for an agent engine.
+"""
+scalar AgentKey
+
+"""
+Active spending and execution limits.
+"""
+type AgentLimits {
+	"""
+	Instance limit per UTC month in USD, initially 10.
+	"""
+	monthlyUsd: Float!
+	"""
+	Limit per user per UTC month in USD.
+	"""
+	userUsd: Float!
+	"""
+	Lifetime conversation limit in USD.
+	"""
+	conversationUsd: Float!
+	"""
+	Maximum tool rounds per user message.
+	"""
+	toolTurns: Int!
+}
+
+"""
+New spending and execution limits.
+"""
+input AgentLimitsInput {
+	"""
+	Instance limit per UTC month in USD, initially 10.
+	"""
+	monthlyUsd: Float!
+	"""
+	Limit per user per UTC month in USD.
+	"""
+	userUsd: Float!
+	"""
+	Lifetime conversation limit in USD.
+	"""
+	conversationUsd: Float!
+	"""
+	Maximum tool rounds per user message.
+	"""
+	toolTurns: Int!
+}
+
+"""
+One visible message without private provider blocks.
+"""
+type AgentMessage {
+	"""
+	Message author.
+	"""
+	role: String!
+	"""
+	Visible message text.
+	"""
+	text: String!
+	"""
+	UTC creation timestamp.
+	"""
+	createdAt: String!
+}
+
+"""
+A message and optional panel context.
+"""
+input AgentMessageInput {
+	"""
+	Omit to start a conversation.
+	"""
+	conversationId: ID
+	"""
+	Operator message.
+	"""
+	text: String!
+	"""
+	Current panel path without query or fragment.
+	"""
+	route: String
+	"""
+	Title currently displayed.
+	"""
+	titleId: ID
+}
+
+"""
+Provider usage, including estimates when exact counts are unavailable.
+"""
+type AgentUsage {
+	"""
+	Engine identifier.
+	"""
+	engineId: ID!
+	"""
+	UTC month in YYYY-MM format.
+	"""
+	month: String!
+	"""
+	Decimal count of uncached input tokens.
+	"""
+	input: String!
+	"""
+	Decimal count of cache read tokens.
+	"""
+	cacheRead: String!
+	"""
+	Decimal count of cache write tokens.
+	"""
+	cacheWrite: String!
+	"""
+	Decimal count of output tokens.
+	"""
+	output: String!
+	"""
+	Cost in USD, absent when usage is unknown.
+	"""
+	costUsd: Float
+}
+
+"""
 Expiration choices available when creating an API key.
 """
 enum ApiKeyExpiryPresetValue {
@@ -1063,6 +1456,10 @@ enum AppPermissionValue {
 	Allows following public lists, managing list exclusions, and setting members' list policies.
 	"""
 	MANAGE_LISTS
+	"""
+	Allows using the panel agent under the current account.
+	"""
+	USE_AGENT
 }
 
 """
@@ -1553,7 +1950,9 @@ Every field is neutral when no preferences are configured.
 type AudioLanguageRankPayload {
 	"""
 	Position of the first preferred language present; 0 is best, and the
-	length of the preferred list means none is present.
+	length of the preferred list means none is present. A language that is
+	only probable is not counted here; the scoring log then has an
+	`audio_language_probable` entry.
 	"""
 	preferredRank: Int!
 	"""
@@ -7775,6 +8174,10 @@ type DownloadImportActionsPayload {
 	Whether the automatic import can run now instead of waiting out its retry backoff.
 	"""
 	retryImportNow: Boolean!
+	"""
+	Whether the download can be imported although a preference refused it: a download rule, a required language, the quality profile, or a file that is not what its release announced. Any other refusal never offers it.
+	"""
+	importAnyway: Boolean!
 }
 
 """
@@ -8120,6 +8523,10 @@ type DownloadQueueItemPayload {
 	"""
 	importErrorMessage: String
 	"""
+	Reason code of the preference that refused the import, or null when something else or nothing stopped it. The operator can import such a download anyway.
+	"""
+	importRefusalCode: String
+	"""
 	Time the item was imported, in UTC, or null before successful import.
 	"""
 	importedAt: DateTime
@@ -8229,6 +8636,10 @@ type DownloadQueuePagePayload {
 	Whether the queue data may be behind its source.
 	"""
 	stale: Boolean!
+	"""
+	Enabled download clients that did not answer the last poll in full. Their items on this page are the last ones they reported.
+	"""
+	unresponsiveClients: [UnresponsiveDownloadClientPayload!]!
 }
 
 """
@@ -12014,6 +12425,10 @@ type ExternalWorkPayload {
 	"""
 	lastReportAt: DateTime!
 	"""
+	Automatic pause in the latest reply to the producer, null while it may run or is paused by hand.
+	"""
+	pauseReason: ExternalWorkPauseReason
+	"""
 	True only while active and past the reporting deadline.
 	"""
 	noSignal: Boolean!
@@ -13853,6 +14268,10 @@ type IndexerConfigSyncPayload {
 	IDs created by synchronization.
 	"""
 	createdIds: [ID!]!
+	"""
+	IDs from `createdIds` that belong to public trackers, created turned off until an operator turns them on.
+	"""
+	disabledPublicIds: [ID!]!
 	"""
 	IDs updated by synchronization.
 	"""
@@ -16497,6 +16916,10 @@ enum JobKeyValue {
 	"""
 	MEDIA_FILE_RESCORE
 	"""
+	Select primary files in one library on request.
+	"""
+	LIBRARY_PRIMARY_FILES
+	"""
 	Recycle-bin restore.
 	"""
 	RECYCLE_BIN_RESTORE
@@ -16734,7 +17157,8 @@ type JobRunPayload {
 	"""
 	libraryScanProgress: LibraryScanProgressPayload
 	"""
-	ID of the rule or quality profile that started the run, or null.
+	ID of the rule or quality profile that started the run, or of the
+	lifecycle rule a manual evaluation run evaluates; null otherwise.
 	"""
 	triggerRefId: ID
 	"""
@@ -17433,6 +17857,46 @@ enum LibraryPermissionValue {
 	titles in the library, using the providers an administrator configured.
 	"""
 	MANAGE_SUBTITLES
+}
+
+"""
+One automatic change proposed for a movie or episode.
+"""
+type LibraryPrimaryFileChange {
+	"""
+	The title whose primary file would change.
+	"""
+	titleId: ID!
+	"""
+	Display name of the title.
+	"""
+	titleName: String!
+	"""
+	The affected episode, or null for a movie.
+	"""
+	episodeId: ID
+	"""
+	Path of the current primary, or null when there is none.
+	"""
+	previousPath: String
+	"""
+	Path of the proposed primary.
+	"""
+	selectedPath: String!
+}
+
+"""
+A read-only sample of automatic primary file changes in one library.
+"""
+type LibraryPrimaryFilesPreview {
+	"""
+	Proposed changes on this page.
+	"""
+	items: [LibraryPrimaryFileChange!]!
+	"""
+	Cursor for the next sample, or null on the last page.
+	"""
+	nextCursor: String
 }
 
 """
@@ -18996,8 +19460,8 @@ type LifecycleEvaluationRun {
 	"""
 	revisionNumber: Int!
 	"""
-	One of running, succeeded, or failed. A run left running is the trace of
-	an interrupted pass.
+	One of running, succeeded, or failed. A pass that was cancelled or
+	interrupted before it evaluated every title is failed.
 	"""
 	status: String!
 	"""
@@ -19039,18 +19503,30 @@ type LifecycleEvaluationRun {
 }
 
 """
-Outcome of asking for an immediate evaluation pass.
+Outcome of asking for an immediate evaluation or action pass.
 """
 type LifecycleEvaluationTriggerPayload {
 	"""
-	Whether a pass was started. False when a gate, a disabled rule, or a
-	run already in progress stopped it.
+	Whether this request started a pass. False when a gate, a disabled
+	rule, or a run already in progress stopped it. A started evaluation is still
+	working when this answer arrives.
 	"""
 	started: Boolean!
 	"""
 	What happened, suitable for showing to an operator.
 	"""
 	message: String
+	"""
+	The background job run that evaluates: the one this request started, or
+	the one already making the same evaluation. Follow it through
+	`jobRunEvents` or `recentJobRuns`, and stop it with `cancelJobRun`.
+	Null when nothing evaluates for this request, and for an action pass.
+	"""
+	jobRun: JobRunPayload
+	"""
+	Reason code of why nothing was started, or null when a pass was.
+	"""
+	reason: String
 }
 
 """
@@ -26709,6 +27185,10 @@ type MediaSettingsPayload {
 	"""
 	scope: ContentScopeValue!
 	"""
+	Whether all libraries automatically select primary files after media changes.
+	"""
+	automaticPrimary: Boolean!
+	"""
 	Primary library path.
 	"""
 	libraryPath: String!
@@ -28266,6 +28746,68 @@ type MovieEntityPayload {
 
 type MutationRoot {
 	"""
+	Create or update an engine.
+	"""
+	saveAgentEngine(
+		"""
+		Engine settings and optional write-only credential.
+		"""
+		input: AgentEngineInput!
+	): AgentEngine!
+	"""
+	Check a stored engine connection.
+	"""
+	testAgentEngine(
+		"""
+		Engine identifier.
+		"""
+		id: ID!
+	): AgentConnectionTest!
+	"""
+	Set agent spending and tool limits.
+	"""
+	saveAgentLimits(
+		"""
+		Replacement limits.
+		"""
+		input: AgentLimitsInput!
+	): AgentLimits!
+	"""
+	Start one turn and return its conversation identifier.
+	"""
+	sendAgentMessage(
+		"""
+		Operator message and context.
+		"""
+		input: AgentMessageInput!
+	): ID!
+	"""
+	Cancel your active turn and discard pending actions.
+	"""
+	stopAgent(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!
+	): Boolean!
+	"""
+	Approve or decline an exact pending operation once.
+	"""
+	confirmAgentAction(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!,
+		"""
+		Identifier from the confirmation event.
+		"""
+		confirmationId: ID!,
+		"""
+		True to approve or false to decline.
+		"""
+		approve: Boolean!
+	): Boolean!
+	"""
 	Begin a signed in-application upgrade for the currently advertised release.
 	"""
 	startApplicationUpgrade(
@@ -28636,11 +29178,11 @@ type MutationRoot {
 		input: IgnoreTrackedDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
-	Run a tracked download's automatic import now instead of waiting out its retry backoff.
+	Run a tracked download's automatic import now instead of waiting out its retry backoff, or import it although a preference refused it.
 	"""
 	retryTrackedDownloadImport(
 		"""
-		Download client identity of a download whose automatic import waits out its retry backoff. Refused unless the queue item offers importActions.retryImportNow, or while another import of the download runs.
+		Download client identity of a download whose automatic import waits out its retry backoff, or whose import a preference refused when importAnyway is true. Refused unless the queue item offers importActions.retryImportNow, or importActions.importAnyway for the latter. Also refused while another import of the download runs.
 		"""
 		input: RetryTrackedDownloadImportInput!
 	): DownloadQueueActionPayload!
@@ -29902,6 +30444,15 @@ type MutationRoot {
 		input: SetLibraryFullHashBackfillInput!
 	): LibraryPayload!
 	"""
+	Start a cancellable primary file selection job for one library. Requires system settings and title management.
+	"""
+	selectLibraryPrimaryFiles(
+		"""
+		Library whose existing files to evaluate.
+		"""
+		libraryId: ID!
+	): JobRunPayload!
+	"""
 	Accept a background job that deletes the library identified by the
 	supplied ID and removes its titles from the catalog. Files on disk are
 	left alone.
@@ -30880,10 +31431,12 @@ type MutationRoot {
 	"""
 	Run lifecycle evaluation now.
 	
-	Without a rule, this starts the ordinary scheduled job so the run shows
-	up in the system-jobs surface, and returns as soon as it is accepted.
-	Scoped to one rule it runs inline instead, because the job seam carries
-	no parameters; that path is bounded by the rule's own library scope.
+	Starts a background job run over one rule, or over every enabled rule,
+	and returns it at once. The run reports the titles evaluated, can be
+	cancelled, and stores its counts when it ends; for one rule its
+	`triggerRefId` names the rule. It records candidates and never acts on
+	them. Asking again while the same evaluation runs starts nothing and
+	returns that run.
 	"""
 	runLifecycleEvaluationNow(
 		"""
@@ -37079,6 +37632,79 @@ Read-only GraphQL query root for authenticated HTTP requests.
 """
 type QueryRoot {
 	"""
+	List registered engines without credentials.
+	"""
+	agentEngines: [AgentEngine!]!
+	"""
+	Read current agent spending and tool limits.
+	"""
+	agentLimits: AgentLimits!
+	"""
+	Read aggregate usage per engine for a UTC month.
+	"""
+	agentUsage(
+		"""
+		UTC month in YYYY-MM format.
+		"""
+		month: String!
+	): [AgentUsage!]!
+	"""
+	List your most recently updated conversations.
+	"""
+	agentConversations(
+		"""
+		Number of entries to skip, initially zero.
+		"""
+		offset: Int,
+		"""
+		Page size, initially 30 and at most 100.
+		"""
+		limit: Int
+	): [AgentConversation!]!
+	"""
+	Read your conversation messages, newest first.
+	"""
+	agentMessages(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!,
+		"""
+		Number of entries to skip, initially zero.
+		"""
+		offset: Int,
+		"""
+		Page size, initially 30 and at most 100.
+		"""
+		limit: Int
+	): [AgentMessage!]!
+	"""
+	Read actions from your conversation, newest first.
+	"""
+	agentActions(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!,
+		"""
+		Number of entries to skip, initially zero.
+		"""
+		offset: Int,
+		"""
+		Page size, initially 30 and at most 100.
+		"""
+		limit: Int
+	): [AgentAction!]!
+	"""
+	Recover the current decision request after reconnecting.
+	"""
+	agentPendingConfirmation(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!
+	): AgentEvent
+	"""
 	Observe the current restore without extending its deadline or starting work.
 	"""
 	restoreStatus(
@@ -37182,6 +37808,23 @@ type QueryRoot {
 		"""
 		libraryId: ID!
 	): [LibraryQualityProfilePayload!]!
+	"""
+	Preview automatic primary file selection in one library. Requires system settings and title management.
+	"""
+	previewLibraryPrimaryFiles(
+		"""
+		Library to preview.
+		"""
+		libraryId: ID!,
+		"""
+		Cursor returned by the preceding page.
+		"""
+		after: String,
+		"""
+		Sample size, default 20 and clamped to 1 through 100.
+		"""
+		limit: Int
+	): LibraryPrimaryFilesPreview!
 	"""
 	List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
 	"""
@@ -42850,7 +43493,7 @@ input RetryImportInput {
 }
 
 """
-Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff.
+Identifies a tracked download whose automatic import should run now instead of waiting out its retry backoff, or be imported although a preference refused it.
 """
 input RetryTrackedDownloadImportInput {
 	"""
@@ -42865,6 +43508,10 @@ input RetryTrackedDownloadImportInput {
 	Provider-issued download item ID.
 	"""
 	downloadClientItemId: String!
+	"""
+	Import the download although a preference refused it. Needs importActions.importAnyway instead of importActions.retryImportNow, and covers this attempt only; every other check still applies. A file the library already holds is never replaced this way; that takes a manual import.
+	"""
+	importAnyway: Boolean! = false
 }
 
 """
@@ -45279,6 +45926,10 @@ input SetPrimaryEpisodeFileInput {
 	Linked media file to make primary.
 	"""
 	fileId: ID!
+	"""
+	For undo, require this file to still be primary in the same scope.
+	"""
+	expectedPrimaryFileId: ID
 }
 
 """
@@ -45297,6 +45948,10 @@ input SetPrimaryMovieFileInput {
 	Series movie to update. Required when the file is linked to multiple series movies.
 	"""
 	seriesMovieLinkId: ID
+	"""
+	For undo, require this file to still be primary in the same scope.
+	"""
+	expectedPrimaryFileId: ID
 }
 
 """
@@ -46290,6 +46945,10 @@ input SubscribeListInput {
 }
 
 type SubscriptionRoot {
+	"""
+	Stream live updates for your conversations.
+	"""
+	agentEvents: AgentEvent!
 	locationTransferSummary(id: ID!): LocationTransferSnapshotPayload!
 	locationTransferPage(id: ID!, offset: Int! = 0): LocationTransferSnapshotPayload!
 	locationTransferFiles(id: ID!, titleId: ID!, offset: Int! = 0): LocationTransferSnapshotPayload!
@@ -54299,6 +54958,28 @@ input UnlinkSameFilmFilesInput {
 }
 
 """
+An enabled download client that did not answer the last poll in full.
+"""
+type UnresponsiveDownloadClientPayload {
+	"""
+	Identifier of the download client.
+	"""
+	clientId: ID!
+	"""
+	Display name of the download client.
+	"""
+	clientName: String!
+	"""
+	Provider type of the download client.
+	"""
+	clientType: String!
+	"""
+	Time it last answered a poll in full, in UTC, which is how old its items are. Null when no poll has reached it since Scryer started, or since a realtime connection to it ended.
+	"""
+	lastAnsweredAt: DateTime
+}
+
+"""
 Acquisition scheduler timing and scoring thresholds.
 """
 input UpdateAcquisitionSettingsInput {
@@ -55120,6 +55801,10 @@ input UpdateMediaSettingsInput {
 	Content scope receiving the settings.
 	"""
 	scope: ContentScopeValue!
+	"""
+	Enable automatic primary file selection across all libraries. Existing files are not rescored on save.
+	"""
+	automaticPrimary: Boolean
 	"""
 	Optional required audio-language codes; use `original` to resolve per title.
 	"""

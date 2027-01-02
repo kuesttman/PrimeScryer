@@ -222,6 +222,10 @@ pub struct DownloadImportActions {
     pub resume_import_tracking: bool,
     /// Run the automatic import now instead of waiting out its retry backoff.
     pub retry_import_now: bool,
+    /// Import the download although a preference refused it: a download rule,
+    /// a required language, the quality profile, or a file that is not what
+    /// its release announced.
+    pub import_anyway: bool,
 }
 
 /// Whether the download is in a state a manual import may be started against,
@@ -288,6 +292,23 @@ pub fn download_queue_item_allows_retry_import_now(item: &DownloadQueueItem) -> 
             && item.tracked_state == Some(TrackedDownloadState::CompletedWithoutImport))
 }
 
+/// Whether the operator may import this download although a preference refused
+/// it. Any other refusal, and a download whose import runs or that left the
+/// import queue, offers nothing.
+///
+/// The mutation enforces exactly this, so the button and the rule the server
+/// applies are the same rule.
+pub fn download_queue_item_allows_import_anyway(item: &DownloadQueueItem) -> bool {
+    item.import_refusal_code.is_some()
+        && !matches!(
+            derive_download_queue_display_state(item),
+            DownloadDisplayState::Importing | DownloadDisplayState::Removing
+        )
+        && !item.import_status.is_some_and(ImportStatus::is_active)
+        && (item.tracked_state == Some(TrackedDownloadState::ImportBlocked)
+            || retained_import_refusal(item))
+}
+
 /// Whether the operator may ignore this download right now: its import is
 /// blocked or failed, and nothing is running against it.
 ///
@@ -323,6 +344,7 @@ pub fn derive_download_queue_import_actions(item: &DownloadQueueItem) -> Downloa
         dismiss_import_warning: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),
         resume_import_tracking: !busy && item.download_id.is_some() && item.tracked_state == Some(TrackedDownloadState::ImportDismissed),
         retry_import_now: download_queue_item_allows_retry_import_now(item),
+        import_anyway: download_queue_item_allows_import_anyway(item),
         manual_import_interactive: manual_import && matches!(facet.as_str(), "series" | "anime"),
         manual_import_direct: manual_import && facet == "movie",
         assign_title: !busy && item.tracked_state == Some(TrackedDownloadState::ImportBlocked),

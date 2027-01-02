@@ -34,6 +34,7 @@ export type OperationPayload = {
     noSignal?: boolean;
     lastReportAt?: string;
     timeoutMinutes?: number;
+    pauseReason?: "OPERATOR" | "SCHEDULE" | "DRIVE_QUOTA" | null;
   } | null;
 };
 

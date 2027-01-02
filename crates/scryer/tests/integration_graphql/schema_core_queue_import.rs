@@ -2733,6 +2733,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,
@@ -3802,6 +3803,7 @@ async fn graphql_introspection_exposes_paged_queue_sync_and_legacy_deprecations(
         "updatedAt",
         "ready",
         "stale",
+        "unresponsiveClients",
     ] {
         assert!(page_fields.contains(name), "missing {name}");
     }
@@ -3922,6 +3924,7 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
         import_status: None,
         import_type: None,
         import_error_code: None,
+        import_refusal_code: None,
         import_error_message: None,
         imported_at: None,
         delete_status: None,

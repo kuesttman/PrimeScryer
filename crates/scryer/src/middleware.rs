@@ -2162,6 +2162,20 @@ pub(crate) async fn graphql_handler(
         return crate::initial_auth::refused(scryer_application::initial_auth::refusal::REQUIRED);
     }
     let rate_limit_provenance = rate_limit_provenance(&headers, remote_addr, &state.rate_limiter);
+    // This is only a fast path to avoid watching ordinary requests. The
+    // resolvers still require an admitted full panel session and UseAgent.
+    let agent_session = batch
+        .iter()
+        .any(|request| {
+            request.query.contains("sendAgentMessage")
+                || request.query.contains("confirmAgentAction")
+        })
+        .then(|| {
+            (
+                state.auth_runtime.user_revocation_mark(),
+                state.auth_runtime.snapshot().epoch,
+            )
+        });
     let initial_authentication_request = scryer_interface::InitialAuthenticationRequest {
         client_ip: rate_limit_provenance.client_ip,
     };
@@ -2335,16 +2349,49 @@ pub(crate) async fn graphql_handler(
                     .map(|authority| authority.as_str().to_string())
             }),
     };
+    // Only an admitted HTTP panel request can start or approve a turn.
+    // Internal tool execution never receives this capability.
+    let panel_caller = agent_session.and_then(|(mark, epoch)| {
+        let actor = actor.as_ref()?;
+        ((actor.is_interactive_session() || actor.is_authless_default_session())
+            && actor.token_claims.session_scope == JwtSessionScope::Full)
+            .then(|| PanelCaller {
+                auth: state.clone(),
+                expires_at: actor.token_claims.expires_at,
+                session_version: actor.token_claims.auth_session_version.clone(),
+                authless: actor.is_authless_default_session(),
+                caller: ToolCaller {
+                    actor: actor.clone(),
+                    provenance: rate_limit_provenance,
+                    client_ip,
+                    default_persist_session: facts.session_persistence.default_persist_session,
+                    host: facts.host.clone(),
+                },
+                epoch,
+                revocation: state
+                    .auth_runtime
+                    .watch_user_revocation(&actor.user.id, mark),
+            })
+    });
+    let panel = |request: GraphQLRequest| match &panel_caller {
+        Some(caller) => request.data(caller.clone()),
+        None => request,
+    };
     let caller = actor.as_ref().zip(loaders.as_ref());
     let batch = match batch {
-        async_graphql::BatchRequest::Single(req) => async_graphql::BatchRequest::Single(
-            attach_graphql_request_data(req, caller, &facts, &state.list_account_origin_policy),
-        ),
+        async_graphql::BatchRequest::Single(req) => {
+            async_graphql::BatchRequest::Single(attach_graphql_request_data(
+                panel(req),
+                caller,
+                &facts,
+                &state.list_account_origin_policy,
+            ))
+        }
         async_graphql::BatchRequest::Batch(reqs) => async_graphql::BatchRequest::Batch(
             reqs.into_iter()
                 .map(|req| {
                     attach_graphql_request_data(
-                        req,
+                        panel(req),
                         caller,
                         &facts,
                         &state.list_account_origin_policy,
@@ -2457,7 +2504,27 @@ fn attach_graphql_request_data(
 /// operations need. Nothing else can build one, so a session token, an OAuth
 /// token or the authless default actor never reaches an MCP tool.
 #[derive(Clone)]
-pub(crate) struct ApiKeyCaller {
+pub(crate) struct ApiKeyCaller(ToolCaller);
+
+impl ApiKeyCaller {
+    pub(crate) fn into_tool_caller(self) -> ToolCaller {
+        self.0
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct PanelCaller {
+    pub session_version: Option<String>,
+    pub expires_at: Option<i64>,
+    pub authless: bool,
+    pub auth: AuthState,
+    pub caller: ToolCaller,
+    pub epoch: u64,
+    pub revocation: scryer_interface::context::UserRevocationWatch,
+}
+
+#[derive(Clone)]
+pub(crate) struct ToolCaller {
     actor: ResolvedActor,
     provenance: RateLimitProvenance,
     client_ip: IpAddr,
@@ -2465,7 +2532,7 @@ pub(crate) struct ApiKeyCaller {
     host: Option<String>,
 }
 
-impl ApiKeyCaller {
+impl ToolCaller {
     pub(crate) fn user(&self) -> &scryer_domain::User {
         &self.actor.user
     }
@@ -2530,22 +2597,22 @@ pub(crate) async fn admit_api_key_caller(
     if !actor.is_api_key() || actor.token_claims.session_scope != JwtSessionScope::Full {
         return Err(ApiKeyCallerRefusal::Invalid);
     }
-    Ok(ApiKeyCaller {
+    Ok(ApiKeyCaller(ToolCaller {
         actor,
         provenance: rate_limit_provenance(headers, remote_addr, &state.rate_limiter),
         client_ip: request_client_ip(headers, Some(remote_addr)).unwrap_or(remote_addr.ip()),
         default_persist_session: default_persist_session_for_request(headers, Some(remote_addr)),
         host: request_host_header(headers).map(str::to_string),
-    })
+    }))
 }
 
 /// Charges one MCP tool call to the GraphQL rate limits in `class`, on the
 /// peer and on the user, the same keys one `/graphql` request of that class
 /// draws on. A call is charged once however many operations or application
 /// reads it runs.
-pub(crate) fn charge_api_key_call(
+pub(crate) fn charge_tool_call(
     state: &AuthState,
-    caller: &ApiKeyCaller,
+    caller: &ToolCaller,
     class: crate::rate_limit::GraphqlRateLimitClass,
 ) -> Result<(), Box<GraphQLResponse>> {
     state
@@ -2559,14 +2626,14 @@ pub(crate) fn charge_api_key_call(
         .map_err(|decision| Box::new(rate_limited_graphql_single_response(&decision)))
 }
 
-/// Run one GraphQL operation as an admitted API-key caller whose tool call
-/// [`charge_api_key_call`] has already charged, with the same request data,
+/// Run one GraphQL operation as an admitted tool caller whose tool call
+/// [`charge_tool_call`] has already charged, with the same request data,
 /// execution timeout and image-proxy flush as a single `/graphql` request.
 /// No tool document touches authentication, so none needs the
 /// authentication limits; the contract tests keep it that way.
-pub(crate) async fn execute_graphql_as_api_key_caller(
+pub(crate) async fn execute_graphql_as_tool_caller(
     state: &AuthState,
-    caller: &ApiKeyCaller,
+    caller: &ToolCaller,
     request: GraphQLRequest,
 ) -> GraphQLResponse {
     let request = request.data(scryer_interface::InitialAuthenticationRequest {
@@ -2582,7 +2649,12 @@ pub(crate) async fn execute_graphql_as_api_key_caller(
     let request_span = context_span(
         LogContext::request(RequestContext {
             id: Uuid::new_v4().to_string(),
-            transport: "mcp".to_owned(),
+            transport: if caller.actor.is_api_key() {
+                "mcp"
+            } else {
+                "agent"
+            }
+            .to_owned(),
             operation_name,
             operation_type,
             client_ip: Some(caller.client_ip.to_string()),

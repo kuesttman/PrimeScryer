@@ -2420,6 +2420,33 @@ impl HousekeepingRepository for HousekeepingStore {
     }
 
     async fn delete_history_events_older_than(&self, days: i64) -> AppResult<u32> {
+        // Remove whole inactive chats, including their messages and actions.
+        // Recheck on the outer DELETE in case a concurrent send claimed the
+        // conversation after PostgreSQL selected this batch.
+        let cutoff = (Utc::now() - Duration::days(days))
+            .to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+        let cutoff = self.datastore.timestamp_text_arg(&cutoff)?;
+        while SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT 1 FROM ps_agent_conversations WHERE state <> 'RUNNING' AND updated_at < {} LIMIT 1",
+            std::slice::from_ref(&cutoff),
+        )
+        .await?
+        .is_some()
+        {
+            let count = SqlRuntime::execute_write(
+                &self.datastore,
+                "prune_agent_conversations",
+                "DELETE FROM ps_agent_conversations WHERE state <> 'RUNNING' AND updated_at < {}
+                 AND id IN (SELECT id FROM ps_agent_conversations
+                            WHERE state <> 'RUNNING' AND updated_at < {} LIMIT {})",
+                vec![cutoff.clone(), cutoff.clone(), SqlArg::I64(self.delete_batch.min(100))],
+            )
+            .await?;
+            if count < self.delete_batch.min(100) as u64 {
+                break;
+            }
+        }
         execute_housekeeping_delete_batched(
             self.delete_batch,
             &self.datastore,

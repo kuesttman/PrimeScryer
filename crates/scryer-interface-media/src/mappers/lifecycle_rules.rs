@@ -612,6 +612,8 @@ pub fn from_lifecycle_evaluation_trigger(
     LifecycleEvaluationTriggerPayload {
         started: trigger.started,
         message: trigger.message,
+        job_run: trigger.job_run.map(from_job_run),
+        reason: trigger.reason.map(str::to_string),
     }
 }
 

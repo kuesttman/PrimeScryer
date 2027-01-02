@@ -169,6 +169,7 @@ export type UseMediaSettingsResult = {
   setCategoryMonitorFillerMovies: React.Dispatch<
     React.SetStateAction<Record<ViewCategoryId, string>>
   >;
+  automaticPrimary: boolean | null;
   nfoWriteOnImport: Record<ViewCategoryId, string>;
   setNfoWriteOnImport: React.Dispatch<
     React.SetStateAction<Record<ViewCategoryId, string>>
@@ -433,6 +434,9 @@ export function useMediaSettings({
       SERIES: "false",
       ANIME: "false",
     });
+  const [automaticPrimary, setAutomaticPrimary] = React.useState<
+    boolean | null
+  >(null);
   const [nfoWriteOnImport, setNfoWriteOnImport] = React.useState<
     Record<ViewCategoryId, string>
   >({
@@ -524,6 +528,9 @@ export function useMediaSettings({
             scope: "ANIME",
             monitorFillerMovies: boolValue,
           };
+          break;
+        case "media.automatic_primary":
+          input = { scope: activeQualityScopeId, automaticPrimary: boolValue };
           break;
         case NFO_WRITE_ON_IMPORT_MOVIE_KEY:
           input = { scope: "MOVIE", nfoWriteOnImport: boolValue };
@@ -622,6 +629,10 @@ export function useMediaSettings({
               updateFacetScopedStringRecord(prev, scope, next),
             ),
         ],
+        automaticPrimary: [
+          String(automaticPrimary),
+          (next) => setAutomaticPrimary(next === "true"),
+        ],
         nfoWriteOnImport: [
           nfoWriteOnImport[scope],
           (next) =>
@@ -718,6 +729,7 @@ export function useMediaSettings({
       categoryMonitorSpecials,
       categoryInterSeasonMovies,
       categoryMonitorFillerMovies,
+      automaticPrimary,
       nfoWriteOnImport,
       plexmatchWriteOnImport,
       categoryRenameEnabled,
@@ -995,6 +1007,9 @@ export function useMediaSettings({
           );
         }
 
+        if (mediaSettings.automaticPrimary !== undefined) {
+          setAutomaticPrimary(mediaSettings.automaticPrimary);
+        }
         setNfoWriteOnImport((previous) => {
           const nextValue = mediaSettings.nfoWriteOnImport ? "true" : "false";
           return updateFacetScopedStringRecord(
@@ -1593,6 +1608,7 @@ export function useMediaSettings({
         QUALITY_PROFILE_CATALOG_KEY,
         QUALITY_PROFILE_ID_KEY,
         SCORING_PERSONA_KEY,
+        "media.automatic_primary",
         "audio.required_languages",
         RENAME_ENABLED_KEY,
         "folder.movie_placement",
@@ -1695,6 +1711,7 @@ export function useMediaSettings({
     setCategoryInterSeasonMovies,
     categoryMonitorFillerMovies,
     setCategoryMonitorFillerMovies,
+    automaticPrimary,
     nfoWriteOnImport,
     setNfoWriteOnImport,
     plexmatchWriteOnImport,

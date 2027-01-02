@@ -765,6 +765,10 @@ pub mod catalog {
     /// A file shared by several series movies needs an explicit link.
     pub const PRIMARY_SERIES_MOVIE_LINK_REQUIRED: &str =
         "CATALOG_PRIMARY_SERIES_MOVIE_LINK_REQUIRED";
+    /// The automatic selection named by the history event no longer holds.
+    pub const PRIMARY_UNDO_STALE: &str = "CATALOG_PRIMARY_UNDO_STALE";
+    /// The former primary is no longer available in the event's scope.
+    pub const PRIMARY_UNDO_FILE_MISSING: &str = "CATALOG_PRIMARY_UNDO_FILE_MISSING";
     /// Primary movie file can only be set for movie titles, series movie files, or episode files.
     pub const PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES: &str =
         "CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES";
@@ -916,6 +920,8 @@ pub mod catalog {
         MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES,
         MINIMUM_AVAILABILITY_INVALID,
         PRIMARY_SERIES_MOVIE_LINK_REQUIRED,
+        PRIMARY_UNDO_STALE,
+        PRIMARY_UNDO_FILE_MISSING,
         PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES,
         MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH,
         SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER,
@@ -2185,9 +2191,28 @@ pub mod lifecycle {
     /// An evaluation of the whole title reached a file deletion. Files are
     /// deleted only per quality profile.
     pub const WHOLE_TITLE_FILE_DELETE_REFUSED: &str = "LIFECYCLE_WHOLE_TITLE_FILE_DELETE_REFUSED";
+    /// The instance's evaluation switch is off, so no rule evaluates.
+    pub const EVALUATION_GATE_DISABLED: &str = "LIFECYCLE_EVALUATION_GATE_DISABLED";
+    /// The rule is disabled, so it does not evaluate.
+    pub const RULE_DISABLED: &str = "LIFECYCLE_RULE_DISABLED";
+    /// Lifecycle actions are paused for the instance, so nothing is acted on.
+    pub const ACTIONS_PAUSED: &str = "LIFECYCLE_ACTIONS_PAUSED";
+    /// The rule's own schedule, or a pass over every rule, is working on the
+    /// rule now.
+    pub const RULE_ALREADY_RUNNING: &str = "LIFECYCLE_RULE_ALREADY_RUNNING";
+    /// The evaluation asked for is already running in the background.
+    pub const EVALUATION_ALREADY_RUNNING: &str = "LIFECYCLE_EVALUATION_ALREADY_RUNNING";
+    /// Scryer shut down before the evaluation reached every title.
+    pub const EVALUATION_INTERRUPTED: &str = "LIFECYCLE_EVALUATION_INTERRUPTED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ARM_COUNT_MISMATCH,
+        EVALUATION_GATE_DISABLED,
+        RULE_DISABLED,
+        ACTIONS_PAUSED,
+        RULE_ALREADY_RUNNING,
+        EVALUATION_ALREADY_RUNNING,
+        EVALUATION_INTERRUPTED,
         EXCLUSION_NOT_FOUND,
         EXCLUSION_SUBJECT_CHANGED,
         RULE_COMPILE_FAILED,
@@ -5637,6 +5662,14 @@ pub mod jobs {
     pub const SCRIPT_NOT_FOUND: &str = "JOB_SCRIPT_NOT_FOUND";
     /// This job is already running.
     pub const ALREADY_RUNNING: &str = "JOB_ALREADY_RUNNING";
+    /// Automatic primary selection must be enabled before the library action runs.
+    pub const AUTOMATIC_PRIMARY_DISABLED: &str = "JOB_AUTOMATIC_PRIMARY_DISABLED";
+    /// The preview cursor is malformed or belongs to another library.
+    pub const PRIMARY_CURSOR_INVALID: &str = "JOB_PRIMARY_CURSOR_INVALID";
+    /// A concurrent write changed a role before its replacement was applied.
+    pub const PRIMARY_SELECTION_CHANGED: &str = "JOB_PRIMARY_SELECTION_CHANGED";
+    /// A required primary selection repository or rule snapshot is unavailable.
+    pub const PRIMARY_SELECTION_UNAVAILABLE: &str = "JOB_PRIMARY_SELECTION_UNAVAILABLE";
     /// This scheduled script is already running.
     pub const SCHEDULED_SCRIPT_ALREADY_RUNNING: &str = "JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING";
     /// Custom job run does not name a script.
@@ -5766,6 +5799,10 @@ pub mod jobs {
         SCHEDULED_SCRIPT_DISABLED,
         SCRIPT_NOT_FOUND,
         ALREADY_RUNNING,
+        AUTOMATIC_PRIMARY_DISABLED,
+        PRIMARY_CURSOR_INVALID,
+        PRIMARY_SELECTION_CHANGED,
+        PRIMARY_SELECTION_UNAVAILABLE,
         SCHEDULED_SCRIPT_ALREADY_RUNNING,
         CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT,
         SCHEDULED_SCRIPT_NO_LONGER_EXISTS,
@@ -5966,6 +6003,18 @@ pub mod archive_workspace_health {
 }
 
 pub mod import {
+    /// A download rule, or the score the file finished with, refused the file. The operator may import it anyway.
+    pub const PREFERENCE_RULE_BLOCKED: &str = "IMPORT_PREFERENCE_RULE_BLOCKED";
+    /// A download rule could not be evaluated for the file. The operator may import it anyway.
+    pub const PREFERENCE_RULE_ERROR: &str = "IMPORT_PREFERENCE_RULE_ERROR";
+    /// The file has no audio in a required language. The operator may import it anyway.
+    pub const PREFERENCE_AUDIO_LANGUAGE: &str = "IMPORT_PREFERENCE_AUDIO_LANGUAGE";
+    /// The title's quality profile refuses the file. The operator may import it anyway.
+    pub const PREFERENCE_PROFILE_REFUSED: &str = "IMPORT_PREFERENCE_PROFILE_REFUSED";
+    /// The file is not what its release announced. The operator may import it anyway.
+    pub const PREFERENCE_NOT_AS_ANNOUNCED: &str = "IMPORT_PREFERENCE_NOT_AS_ANNOUNCED";
+    /// The download holds no import a preference refused, so there is nothing to import anyway.
+    pub const ANYWAY_NOT_OFFERED: &str = "IMPORT_ANYWAY_NOT_OFFERED";
     /// The completed M3U download has no saved acquisition target.
     pub const OFFER_LINK_MISSING: &str = "IMPORT_OFFER_LINK_MISSING";
     /// The title saved for the M3U download was removed.
@@ -6507,6 +6556,12 @@ pub mod import {
     pub const DISC_TRANSCODING_DISABLED: &str = "IMPORT_DISC_TRANSCODING_DISABLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        PREFERENCE_RULE_BLOCKED,
+        PREFERENCE_RULE_ERROR,
+        PREFERENCE_AUDIO_LANGUAGE,
+        PREFERENCE_PROFILE_REFUSED,
+        PREFERENCE_NOT_AS_ANNOUNCED,
+        ANYWAY_NOT_OFFERED,
         DISC_TITLE_UNCLEAR,
         DISC_STREAMS_UNCLEAR,
         DISC_SCRAMBLED,

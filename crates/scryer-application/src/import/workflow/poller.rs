@@ -347,7 +347,12 @@ fn select_completed_import_evidence(
             CompletedImportEvidenceSource::FreshRow,
         )
     } else if let Some(persisted) = inputs.persisted_release_evidence {
-        (persisted.clone(), CompletedImportEvidenceSource::Persisted)
+        // What an operator confirmed for one attempt is not evidence for the
+        // next one.
+        (
+            persisted.clone().with_preferences_waived(false),
+            CompletedImportEvidenceSource::Persisted,
+        )
     } else {
         (
             ReleaseEvidence::from_completed_observation(inputs.completed),

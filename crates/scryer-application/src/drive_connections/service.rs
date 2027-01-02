@@ -522,6 +522,7 @@ impl DriveConnections {
     ) -> AppResult<crate::intake::IntakeChildren> {
         use crate::intake::{IntakePath, IntakeScope, PAGE_BUDGET};
         let root = self.inventory_root(snapshot).await?;
+        let discards = self.discard_paths(&root).await?;
         let credential = self.inventory_credential(snapshot).await?;
         let result = self
             .read_intake_page(
@@ -531,6 +532,7 @@ impl DriveConnections {
                     entry: Some(IntakePath {
                         folder_id: &snapshot.source.folder_id,
                         relative_path: &folder.path,
+                        discards: &discards,
                     }),
                     ancestors: Some((ancestors, self.intake_now())),
                 },
@@ -550,6 +552,7 @@ impl DriveConnections {
     ) -> AppResult<()> {
         use crate::intake::{PAGE_BUDGET, refusal as intake};
         let root = self.inventory_root(snapshot).await?;
+        let discards = self.discard_paths(&root).await?;
         let credential = self.inventory_credential(snapshot).await?;
         let deadline = tokio::time::Instant::now() + PAGE_BUDGET;
         let _permit = tokio::time::timeout_at(deadline, self.intake_calls.acquire())
@@ -558,7 +561,13 @@ impl DriveConnections {
             .map_err(|_| refused(refusal::UNAVAILABLE))?;
         let result = self
             .gateway
-            .check_intake_anchor(&credential, &root, &snapshot.source.folder_id, deadline)
+            .check_intake_anchor(
+                &credential,
+                &root,
+                &snapshot.source.folder_id,
+                &discards,
+                deadline,
+            )
             .await;
         self.check_inventory_binding(snapshot).await?;
         match result {
@@ -567,6 +576,16 @@ impl DriveConnections {
             }
             result => self.used(&credential, result).await,
         }
+    }
+
+    async fn discard_paths(&self, root: &DriveRoot) -> AppResult<crate::intake::DiscardPaths> {
+        use crate::intake::refusal as intake;
+        let configured = self
+            .store
+            .discard_path(&root.drive_id)
+            .await?
+            .ok_or_else(|| intake::refused(intake::ANCHOR_UNUSABLE, None, None))?;
+        crate::intake::DiscardPaths::protecting(&configured)
     }
 
     async fn inventory_credential(

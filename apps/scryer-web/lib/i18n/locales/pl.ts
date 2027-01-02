@@ -1751,6 +1751,18 @@ const pl: LocaleDictionary = {
     "To ponowienie importu już trwa lub czeka na uzgodnienie.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Nie znaleziono rekordu ponowienia importu.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Żadna preferencja nie wstrzymuje tego importu, więc nie ma czego importować mimo to. Odśwież kolejkę.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Plik nie ma dźwięku w wymaganym języku.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Jakość pliku nie jest taka, jaką podawało wydanie.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Profil jakości tytułu odrzuca ten plik.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Twoje reguły pobierania odrzucają ten plik.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Nie udało się ocenić reguły pobierania dla tego pliku.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatyczne ponawianie importu zatrzymano: kolejne próby nie przyniosły postępu. Ponów import po usunięciu przyczyny.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -6039,6 +6051,33 @@ const pl: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "To wyszukiwanie już nie trwa.",
   "jobs.cancelSearchFailed": "Nie udało się anulować wyszukiwania.",
   "jobs.action.runArtworkNow": "Uruchom teraz (pomiń harmonogram)",
+  "operations.serversTab": "Serwery i limity",
+  "operations.servers": "Serwery",
+  "operations.noServers": "Żaden serwer nie wysłał jeszcze sygnału.",
+  "operations.disk": "Dysk",
+  "operations.lowDisk": "Dysk prawie pełny",
+  "operations.idle": "Brak aktywnych zadań",
+  "operations.bandwidth": "Używane pasmo",
+  "operations.driveToday": "Dysk Google dzisiaj",
+  "operations.quota": "Dzienny limit Dysku Google",
+  "operations.quotaReached": "Osiągnięto limit",
+  "operations.waitingSchedule": "Oczekiwanie na koniec zaplanowanej przerwy.",
+  "operations.waitingQuota": "Oczekiwanie: osiągnięto dzienny limit Dysku.",
+  "operations.pauseUploads": "Wstrzymaj przesyłanie do północy",
+  "operations.warnOnly": "Tylko ostrzegaj",
+  "operations.bandwidthCap": "Limit przepustowości",
+  "operations.pauses": "Godziny przerw",
+  "operations.localTime":
+    "Czas lokalny instancji. Przerwy trwające po północy zaczynają się w wybrane dni.",
+  "operations.noPauses": "Brak zaplanowanych przerw.",
+  "operations.invalidPauseName":
+    "Podaj nazwę wstrzymania o długości do 80 znaków.",
+  "operations.quotaAction": "Po osiągnięciu limitu",
+  "operations.invalidQuota": "Podaj dodatnią liczbę całkowitą w GB.",
+  "operations.invalidBandwidth":
+    "Podaj dodatnie liczby całkowite w Mbps dla maksymalnie 64 serwerów.",
+  "operations.invalidWindow":
+    "Wybierz co najmniej jeden dzień i dwie różne godziny.",
   "operations.title": "Operacje",
   "operations.now": "Teraz",
   "operations.results": "Wyniki i błędy",
@@ -7754,6 +7793,9 @@ const pl: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "Opcjonalne: +{{count}}",
   "nzb.audioLanguageHint":
     "Jak to wydanie wypada względem preferencji języka dźwięku",
+  "nzb.audioLanguageProbable": "Prawdopodobnie portugalski",
+  "nzb.audioLanguageProbableHint":
+    "Nazwa zapowiada więcej niż jedną ścieżkę dźwiękową, ale nie podaje języków. Ścieżki w pliku są sprawdzane po pobraniu.",
   "nzb.noResultsYet": "Brak jeszcze pasujących wydań.",
   "nzb.currentFile": "Bieżący plik",
   "nzb.searchFailed": "Wyszukiwanie wydań nie powiodło się.",
@@ -8196,6 +8238,10 @@ const pl: LocaleDictionary = {
   "activity.selectedImportCount": "Zaznaczone: {{count}}",
   "activity.importEmpty": "Brak elementów importu.",
   "activity.activityEmpty": "Brak aktywnych pobrań.",
+  "activity.clientUnresponsive":
+    "{{client}} nie odpowiada. Jego pobrania poniżej mogą być nieaktualne.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} nie odpowiada. Jego pobrania pokazano według stanu z {{time}}.",
   "activity.queueStale":
     "Dane kolejki są nieaktualne; pokazano ostatnie udane odświeżenie.",
   "queue.title": "Tytuł",
@@ -8244,6 +8290,13 @@ const pl: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Nie udało się zapisać pliku w lokalizacji docelowej biblioteki.",
   "queue.offer.sourceRetained": "Zaimportowano. Zachowano pobrany plik.",
+  "queue.importAnyway": "Importuj mimo to",
+  "queue.importAnywayConfirmTitle": "Zaimportować to pobranie mimo to?",
+  "queue.importAnywayConfirmDescription":
+    "Twoje preferencje zostaną pominięte tylko przy tym imporcie; wszystkie inne kontrole nadal obowiązują. Jeśli biblioteka ma już ten element, jego plik nie zostanie zastąpiony; użyj do tego importu ręcznego.",
+  "queue.importAnywayRan": "Import został wykonany. Wynik widać w kolejce.",
+  "queue.importAnywayFailed": "Nie udało się zaimportować tego pobrania.",
+  "queue.clientOutdated": "Nieaktualne: klient nie odpowiada",
   "queue.retryImportNow": "Ponów import teraz",
   "queue.retryImportNowSuccess": "Import zostanie wkrótce uruchomiony.",
   "queue.retryImportNowFailed": "Nie udało się ponowić importu.",
@@ -9798,6 +9851,29 @@ const pl: LocaleDictionary = {
   "scoring.refreshFailed":
     "Nie udało się odświeżyć wyników. Sprawdź zaznaczenie i uprawnienia.",
   "mediaFile.primary": "Główny",
+  "settings.automaticPrimary": "Automatycznie wybieraj plik główny",
+  "settings.automaticPrimaryHelp":
+    "We wszystkich bibliotekach po zmianie plików lub zakończeniu analizy wybierz plik z najwyższą oceną. Ręczne wybory zostaną zachowane.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Oceń ponownie pliki główne",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Wybierz najlepsze pliki w całej tej bibliotece. Ręczne wybory i pliki na dysku zostaną zachowane.",
+  "settings.primaryChanges": "Proponowane zmiany na tej stronie · {{count}}",
+  "settings.primaryMore":
+    "Na następnej stronie są kolejne pozycje do sprawdzenia.",
+  "jobs.primaryChanged": "Wprowadzone zmiany · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Plik główny zmienił się podczas aktualizacji. Spróbuj ponownie.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Wybór pliku głównego jest niedostępny.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Nie można cofnąć zmiany, ponieważ plik główny się zmienił.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Nie można cofnąć zmiany, ponieważ poprzedni plik nie jest już dostępny.",
+  "history.automaticPrimary": "Plik główny zmieniono automatycznie",
+  "history.undoAutomaticPrimary":
+    "Wybrać ręcznie ten poprzedni plik? Zastąpi on bieżący wybór.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Automatyczny wybór pliku głównego jest wyłączony.",
   "mediaFile.manualPrimary": "Główny (wybrany ręcznie)",
   "mediaFile.clearManualPrimary": "Wróć do automatycznego wyboru",
   "mediaFile.additional": "Dodatkowy",
@@ -10285,6 +10361,8 @@ const pl: LocaleDictionary = {
   "status.indexerUpdated": "Zaktualizowano indekser.",
   "status.indexerSynced":
     "Zsynchronizowano indeksery zarządzane przez {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Zsynchronizowano indeksery zarządzane przez {{name}}. Nowe publiczne indeksery pozostawione wyłączone: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Elementy naprawy niedopasowań w kolejce: {{count}}.",
   "status.titleScanSuccess":
@@ -11828,6 +11906,23 @@ const pl: LocaleDictionary = {
     "Wybierz regułę, której akcje mają zostać wykonane. Reguły działają tylko we własnym imieniu, więc działanie teraz wymaga jednej reguły.",
   "settings.lifecycleRunStarted": "Rozpoczęto przebieg.",
   "settings.lifecycleRunNotStarted": "Nic nie rozpoczęto: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Ostatnia ręczna ocena",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Działa w tle: możesz opuścić tę stronę i wrócić później.",
+  "settings.lifecycleEvaluationResult":
+    "ocenione: {{evaluated}} · pasujące: {{matched}} · otwarte: {{opened}} · zamknięte: {{closed}} · zatrzymane: {{held}} · błędy: {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Reguły zakończone błędem: {{failed}}. Ich kandydaci zostali zatrzymani.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Reguły cyklu życia są wyłączone w tej instancji.",
+  "settings.lifecycleRunReason.ruleDisabled": "Ta reguła jest wyłączona.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Akcje cyklu życia są wstrzymane w tej instancji.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Ta reguła już działa. Spróbuj ponownie, gdy się zakończy.",
+  "settings.lifecycleRunReason.evaluationRunning": "Ta ocena już trwa.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer zatrzymał się przed zakończeniem oceny. Uruchom ją ponownie.",
   "settings.lifecycleEvaluationRunsTitle": "Przebiegi oceny",
   "settings.lifecycleEvaluationRunsEmpty":
     "Nie zapisano jeszcze przebiegów oceny.",

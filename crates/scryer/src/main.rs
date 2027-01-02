@@ -173,9 +173,7 @@ use scryer_interface::context::{
     RestoreDatastoreEngine, RestoreDatastoreHandle, RestoreMigrationMode, RestoreRestartHandle,
     RestoreSqliteDatastoreRequest,
 };
-use scryer_interface::{
-    LogBuffer, build_schema_with_log_buffer_and_restore_and_application_upgrade,
-};
+use scryer_interface::{LogBuffer, context::build_schema_with_agent};
 use scryer_logging::{JsonContextFormatter, LocalTimer, LogContextLayer, enable_context_spans};
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -956,7 +954,12 @@ async fn serve_application() {
             tracing_subscriber::EnvFilter::try_from_default_env()
                 // rmcp logs every request at info; an operator's own filter
                 // still decides when one is set.
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info,rmcp=warn")),
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info,rmcp=warn"))
+                .add_directive(
+                    scryer_agent::PRIVATE_BODIES_OFF
+                        .parse()
+                        .expect("the directive is valid"),
+                ),
         );
 
         match log_format {
@@ -1567,6 +1570,12 @@ async fn bootstrap_application(
         );
     }
     tracing::info!(elapsed_ms = %t.elapsed().as_millis(), "encryption bootstrapped");
+
+    let agent_store = datastore.agent_store();
+    agent_store
+        .recover()
+        .await
+        .map_err(|_| "agent recovery failed")?;
 
     // Detect version upgrades by comparing with last-run version stored in DB
     let version_lifecycle = check_version_upgrade(bootstrap_settings_store.clone()).await;
@@ -2607,7 +2616,8 @@ async fn bootstrap_application(
     );
     let log_buf_snapshot = log_ring_buffer.clone();
     let log_buf_subscribe = log_ring_buffer.clone();
-    let schema = build_schema_with_log_buffer_and_restore_and_application_upgrade(
+    let agent = Arc::new(mcp::agent::Agent::new(agent_store));
+    let schema = build_schema_with_agent(
         app_use_case.clone(),
         auth_runtime.clone(),
         Some(LogBuffer::new(
@@ -2621,6 +2631,7 @@ async fn bootstrap_application(
             restart: restore_restart_controller.handle(app_use_case.restore_coordinator().clone()),
         }),
         application_upgrade_assessment,
+        Some(agent.clone()),
     );
     let authless_access_allowlist_raw =
         normalize_env_option(UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV).unwrap_or_default();
@@ -2722,6 +2733,11 @@ async fn bootstrap_application(
         bridged_client_types: bridged_client_types.clone(),
         ..DownloadQueuePollerOptions::default()
     };
+
+    restore_workers.spawn_worker(scryer_application::primary_files::start_primary_worker(
+        app_use_case.clone(),
+        restore_workers.shutdown_workers.child_token(),
+    ));
 
     // Run the generic download queue poller for polling-based clients. Weaver
     // is excluded while its self-contained subscription bridge is active.
@@ -2997,6 +3013,8 @@ async fn bootstrap_application(
             sqlite_path: diagnostics_sqlite_path,
         }),
     };
+
+    agent.attach_diagnostics(diagnostics_route_state.host.clone());
 
     // WebSocket route must be outside CompressionLayer — compression wraps the
     // 101 upgrade response body and injects Content-Encoding, breaking the

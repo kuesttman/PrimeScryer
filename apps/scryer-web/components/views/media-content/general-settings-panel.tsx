@@ -124,6 +124,8 @@ export function GeneralSettingsPanel({
   handleInterSeasonMoviesChange,
   categoryMonitorFillerMovies,
   handleMonitorFillerMoviesChange,
+  automaticPrimary,
+  onAutomaticPrimaryChange,
   nfoWriteOnImport,
   handleNfoWriteChange,
   plexmatchWriteOnImport,
@@ -152,6 +154,8 @@ export function GeneralSettingsPanel({
   handleInterSeasonMoviesChange: (checked: boolean) => void;
   categoryMonitorFillerMovies: Record<ViewCategoryId, string>;
   handleMonitorFillerMoviesChange: (checked: boolean) => void;
+  automaticPrimary: boolean | null;
+  onAutomaticPrimaryChange: (checked: boolean) => void;
   nfoWriteOnImport: Record<ViewCategoryId, string>;
   handleNfoWriteChange: (checked: boolean) => void;
   plexmatchWriteOnImport: Record<ViewCategoryId, string>;
@@ -234,6 +238,14 @@ export function GeneralSettingsPanel({
             </SelectContent>
           </Select>
         </div>
+        <ToggleSettingRow
+          id="media-automatic-primary"
+          label={t("settings.automaticPrimary")}
+          description={t("settings.automaticPrimaryHelp")}
+          checked={automaticPrimary === true}
+          disabled={mediaSettingsLoading || automaticPrimary === null}
+          onChange={onAutomaticPrimaryChange}
+        />
         {showUnixPermissions ? (
           <div className="grid max-w-xl grid-cols-1 gap-4 @md/facet-page:grid-cols-2">
             <ToggleSettingRow

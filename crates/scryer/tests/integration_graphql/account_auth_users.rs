@@ -1729,6 +1729,10 @@ async fn graphql_set_own_password_does_not_require_config_step_up() {
     let (admin, token, _totp_code) =
         enable_form_login_with_config_step_up(&ctx, "admin", "admin-pass1").await;
 
+    let mark = ctx.auth_runtime.user_revocation_mark();
+    let active = ctx.auth_runtime.watch_user_revocation(&admin.id, mark);
+    let other = ctx.auth_runtime.watch_user_revocation("other", mark);
+    assert!(!active.is_revoked());
     let body = gql_with_token(
         &ctx,
         r#"mutation($input: SetUserPasswordInput!) { setUserPassword(input: $input) { id username } }"#,
@@ -1742,6 +1746,8 @@ async fn graphql_set_own_password_does_not_require_config_step_up() {
         &token,
     )
     .await;
+    assert!(active.is_revoked());
+    assert!(!other.is_revoked());
     assert_no_errors(&body);
     assert_eq!(body["data"]["setUserPassword"]["username"], "admin");
 }

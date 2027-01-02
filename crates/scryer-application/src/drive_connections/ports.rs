@@ -119,6 +119,9 @@ pub trait DriveRepository: Send + Sync {
         reason: Option<&str>,
     ) -> AppResult<AccountWrite>;
     async fn list_roots(&self) -> AppResult<Vec<DriveRoot>>;
+    /// The discards folder configured for a drive, as a path from its top.
+    /// `None` when no folder of the drive is chosen.
+    async fn discard_path(&self, drive_id: &str) -> AppResult<Option<String>>;
     /// Adds or replaces the root of a drive, if the primary account and its
     /// revision are still `checked_with`.
     async fn save_root(
@@ -256,11 +259,13 @@ pub trait DriveGateway: Send + Sync {
         Err(super::refusal::UNAVAILABLE)
     }
     /// Checks the intake folder and its configured root without a metadata cache.
+    /// A discards folder, or one inside it, is refused.
     async fn check_intake_anchor(
         &self,
         credential: &DriveCredential,
         root: &DriveRoot,
         entry_id: &str,
+        discards: &crate::intake::DiscardPaths,
         deadline: Instant,
     ) -> DriveResult<()>;
     /// Fails unless Google issues a token to this key, which may not be

@@ -2106,6 +2106,7 @@ export function MediaContentView({
     setCategoryMonitorFillerMovies: React.Dispatch<
       React.SetStateAction<Record<ViewCategoryId, string>>
     >;
+    automaticPrimary: boolean | null;
     nfoWriteOnImport: Record<ViewCategoryId, string>;
     setNfoWriteOnImport: React.Dispatch<
       React.SetStateAction<Record<ViewCategoryId, string>>
@@ -2441,6 +2442,7 @@ export function MediaContentView({
     setCategoryInterSeasonMovies,
     categoryMonitorFillerMovies,
     setCategoryMonitorFillerMovies,
+    automaticPrimary,
     nfoWriteOnImport,
     setNfoWriteOnImport,
     plexmatchWriteOnImport,
@@ -4068,6 +4070,7 @@ export function MediaContentView({
                       : "ANIME"
                 }
                 settingsTitle={mediaLibrarySettingsTitle}
+                automaticPrimary={automaticPrimary}
                 libraries={libraries}
                 librariesLoading={librariesLoading}
                 onActiveLibraryNameChange={setLibraryCrumb}
@@ -4119,6 +4122,15 @@ export function MediaContentView({
               handleInterSeasonMoviesChange={handleInterSeasonMoviesChange}
               categoryMonitorFillerMovies={categoryMonitorFillerMovies}
               handleMonitorFillerMoviesChange={handleMonitorFillerMoviesChange}
+              automaticPrimary={automaticPrimary}
+              onAutomaticPrimaryChange={(checked) =>
+                saveSetting(
+                  "system",
+                  undefined,
+                  "media.automatic_primary",
+                  String(checked),
+                )
+              }
               nfoWriteOnImport={nfoWriteOnImport}
               handleNfoWriteChange={handleNfoWriteChange}
               plexmatchWriteOnImport={plexmatchWriteOnImport}

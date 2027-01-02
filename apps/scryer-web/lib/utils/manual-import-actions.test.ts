@@ -64,6 +64,7 @@ const ALL_IMPORT_ACTIONS = {
   ignore: true,
   markFailed: true,
   retryImportNow: true,
+  importAnyway: true,
 };
 
 test("import actions come straight from the server's answer", () => {

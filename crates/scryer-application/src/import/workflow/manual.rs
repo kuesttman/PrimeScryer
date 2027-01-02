@@ -4135,6 +4135,7 @@ pub async fn execute_manual_import(
         None => ReleaseEvidence::DownloaderObservation {
             release_name: None,
             profile_slot: scryer_domain::ProfileSlot::main(),
+            preferences_waived: false,
         },
     };
     execute_manual_import_with_release_evidence(
