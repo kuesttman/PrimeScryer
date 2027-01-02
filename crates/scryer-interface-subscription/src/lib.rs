@@ -354,6 +354,22 @@ fn active_import_stream_sync_stream(
 
 #[Subscription]
 impl SubscriptionRoot {
+    /// Stream live updates for your conversations.
+    async fn agent_events(
+        &self,
+        ctx: &Context<'_>,
+    ) -> BoxStream<'static, scryer_interface_core::agent::AgentEvent> {
+        let Ok(actor) =
+            scryer_interface_core::require_app_permission(ctx, AppPermission::UseAgent).await
+        else {
+            return empty_box_stream();
+        };
+        let Ok(service) = scryer_interface_core::agent::service(ctx) else {
+            return empty_box_stream();
+        };
+        guard_subscription_stream(ctx, service.events(actor.id))
+    }
+
     async fn location_transfer_summary(
         &self,
         ctx: &Context<'_>,

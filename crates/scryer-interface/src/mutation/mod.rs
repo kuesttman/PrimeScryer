@@ -35,6 +35,7 @@ use scryer_interface_settings::SettingsMutations;
 
 #[derive(MergedObject, Default)]
 pub struct MutationRoot(
+    scryer_interface_core::agent::AgentMutations,
     application_upgrade::ApplicationUpgradeMutations,
     titles::TitleMutations,
     collections::CollectionMutations,

@@ -1,0 +1,18 @@
+[package]
+name = "scryer-agent"
+version = "0.23.3"
+edition.workspace = true
+
+[dependencies]
+anthropic = { version = "=0.5.0", default-features = false, features = ["rt-tokio"] }
+async-trait.workspace = true
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["stream"] }
+scryer-outbound-http = { path = "../scryer-outbound-http" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

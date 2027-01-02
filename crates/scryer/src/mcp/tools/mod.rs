@@ -10,7 +10,7 @@
 mod describe_operation;
 mod diagnostics_section;
 mod list_operations;
-mod run_operation;
+pub(super) mod run_operation;
 pub(super) mod service_logs;
 mod whoami;
 
@@ -28,9 +28,7 @@ use crate::error_reasons::{
     HTTP_DIAGNOSTICS_AUTHENTICATION_REQUIRED, HTTP_DIAGNOSTICS_PERMISSION_DENIED,
     HTTP_MCP_ARGUMENTS_INVALID, HTTP_MCP_DIAGNOSTICS_FAILED,
 };
-use crate::middleware::{
-    ApiKeyCaller, AuthState, charge_api_key_call, execute_graphql_as_api_key_caller,
-};
+use crate::middleware::{AuthState, ToolCaller, charge_tool_call, execute_graphql_as_tool_caller};
 use crate::rate_limit::GraphqlRateLimitClass;
 
 /// Serialized bytes a `run_query` or `run_mutation` result may hold.
@@ -41,7 +39,7 @@ pub(crate) const RESULT_MAX_BYTES: usize = 32 * 1024;
 #[derive(Clone)]
 pub(crate) struct ToolContext {
     pub auth: AuthState,
-    pub caller: ApiKeyCaller,
+    pub caller: ToolCaller,
     pub diagnostics: Arc<DiagnosticsHost>,
     /// Raised when the call ends or its client goes away; blocking work for
     /// the call checks it and stops.
@@ -218,7 +216,7 @@ pub(super) async fn execute(
     context: &ToolContext,
     request: async_graphql::Request,
 ) -> async_graphql::Response {
-    execute_graphql_as_api_key_caller(&context.auth, &context.caller, request).await
+    execute_graphql_as_tool_caller(&context.auth, &context.caller, request).await
 }
 
 /// A tool error built here: a code, a reason, a short message and any facts
@@ -259,7 +257,7 @@ pub(crate) fn charge_call(
     entry: &ToolEntry,
     arguments: &Arguments,
 ) -> Option<CallToolResult> {
-    charge_api_key_call(&context.auth, &context.caller, (entry.class)(arguments))
+    charge_tool_call(&context.auth, &context.caller, (entry.class)(arguments))
         .err()
         .map(|response| tool_result(*response))
 }

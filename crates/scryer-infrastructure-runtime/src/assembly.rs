@@ -1305,6 +1305,14 @@ impl DatastoreAssembly {
         Arc::new(ListStore::new(self.datastore(), encryption_key))
     }
 
+    pub fn agent_store(&self) -> scryer_infrastructure_datastore::agent::AgentStore {
+        let key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
+        scryer_infrastructure_datastore::agent::AgentStore::new(self.datastore(), key)
+    }
+
     fn download_service(&self) -> Arc<scryer_application::download_service::Service> {
         let key = match &self.stores {
             DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),

@@ -980,6 +980,399 @@ type AddTitleResult {
 }
 
 """
+History entry for an agent tool execution.
+"""
+type AgentAction {
+	"""
+	Action identifier.
+	"""
+	id: ID!
+	"""
+	Conversation identifier.
+	"""
+	conversationId: ID!
+	"""
+	Acting user identifier.
+	"""
+	userId: ID!
+	"""
+	Agent origin of the operation.
+	"""
+	origin: String!
+	"""
+	Catalog operation or tool name.
+	"""
+	operation: String!
+	"""
+	Current execution status.
+	"""
+	state: String!
+	"""
+	UTC creation timestamp.
+	"""
+	createdAt: String!
+}
+
+"""
+Connection check without provider response bodies.
+"""
+type AgentConnectionTest {
+	"""
+	Whether the engine accepted the connection.
+	"""
+	success: Boolean!
+	"""
+	Stable agent reason code, when applicable.
+	"""
+	reason: String
+	"""
+	Provider retry delay in seconds, if known.
+	"""
+	retryAfterSeconds: Int
+}
+
+"""
+A conversation owned by the caller.
+"""
+type AgentConversation {
+	"""
+	Conversation identifier.
+	"""
+	id: ID!
+	"""
+	Current execution status.
+	"""
+	state: String!
+	"""
+	UTC timestamp of the latest change.
+	"""
+	updatedAt: String!
+	"""
+	Spending including conservative reservations in USD.
+	"""
+	costUsd: Float!
+}
+
+"""
+Registered engine without its credential.
+"""
+type AgentEngine {
+	"""
+	Engine identifier.
+	"""
+	id: ID!
+	"""
+	Operator-defined display name.
+	"""
+	name: String!
+	"""
+	Provider protocol.
+	"""
+	kind: AgentEngineKind!
+	"""
+	Base URL for compatible engines only.
+	"""
+	endpoint: String
+	"""
+	Provider model identifier.
+	"""
+	model: String!
+	"""
+	USD per million uncached input tokens.
+	"""
+	inputPrice: Float!
+	"""
+	USD per million cache read tokens.
+	"""
+	cacheReadPrice: Float!
+	"""
+	USD per million cache write tokens.
+	"""
+	cacheWritePrice: Float!
+	"""
+	USD per million output tokens.
+	"""
+	outputPrice: Float!
+	"""
+	Whether this engine can receive requests.
+	"""
+	enabled: Boolean!
+	"""
+	Whether this engine is preferred.
+	"""
+	isDefault: Boolean!
+	"""
+	Whether this engine may take over before any action.
+	"""
+	fallback: Boolean!
+	"""
+	Whether an encrypted credential exists.
+	"""
+	keySet: Boolean!
+}
+
+"""
+Settings for a new or existing engine.
+"""
+input AgentEngineInput {
+	"""
+	Existing engine identifier, omitted to create.
+	"""
+	id: ID
+	"""
+	Operator-defined display name.
+	"""
+	name: String!
+	"""
+	Provider protocol.
+	"""
+	kind: AgentEngineKind!
+	"""
+	Base URL for compatible engines only.
+	"""
+	endpoint: String
+	"""
+	Provider model identifier.
+	"""
+	model: String!
+	"""
+	USD per million uncached input tokens.
+	"""
+	inputPrice: Float!
+	"""
+	USD per million cache read tokens.
+	"""
+	cacheReadPrice: Float!
+	"""
+	USD per million cache write tokens.
+	"""
+	cacheWritePrice: Float!
+	"""
+	USD per million output tokens.
+	"""
+	outputPrice: Float!
+	"""
+	Whether this engine can receive requests.
+	"""
+	enabled: Boolean!
+	"""
+	Whether this engine is preferred.
+	"""
+	isDefault: Boolean!
+	"""
+	Whether this engine may take over before any action.
+	"""
+	fallback: Boolean!
+	"""
+	Replacement credential. Omit to keep it for the same provider.
+	"""
+	key: AgentKey
+}
+
+"""
+Provider protocol used by the agent.
+"""
+enum AgentEngineKind {
+	"""
+	Anthropic Messages API.
+	"""
+	ANTHROPIC
+	"""
+	OpenAI-compatible chat completions API.
+	"""
+	OPENAI_COMPATIBLE
+}
+
+"""
+A live update scoped to the current user.
+"""
+type AgentEvent {
+	"""
+	Conversation identifier.
+	"""
+	conversationId: ID!
+	"""
+	TEXT, TOOL_STARTED, TOOL_FINISHED, CONFIRMATION, USAGE, RESET or END.
+	"""
+	kind: String!
+	"""
+	Incremental answer text.
+	"""
+	text: String
+	"""
+	Tool or catalog operation.
+	"""
+	operation: String
+	"""
+	Skill identifying the exact catalog variant.
+	"""
+	skill: String
+	"""
+	Catalog description of the proposed operation.
+	"""
+	purpose: String
+	"""
+	Single-use operator decision identifier.
+	"""
+	confirmationId: ID
+	"""
+	JSON preview of the exact non-secret arguments.
+	"""
+	variables: String
+	"""
+	Number of targets resolved by the server.
+	"""
+	affectedCount: Int
+	"""
+	Up to twenty names from the reviewed set.
+	"""
+	affectedNames: [String!]
+	"""
+	UTC deadline for the decision.
+	"""
+	expiresAt: String
+	"""
+	Usage for one generation.
+	"""
+	usage: AgentUsage
+	"""
+	Terminal or tool execution state.
+	"""
+	state: String
+	"""
+	Stable agent reason code, when applicable.
+	"""
+	reason: String
+	"""
+	Provider retry delay in seconds, if known.
+	"""
+	retryAfterSeconds: Int
+}
+
+"""
+A write-only API key for an agent engine.
+"""
+scalar AgentKey
+
+"""
+Active spending and execution limits.
+"""
+type AgentLimits {
+	"""
+	Instance limit per UTC month in USD, initially 10.
+	"""
+	monthlyUsd: Float!
+	"""
+	Limit per user per UTC month in USD.
+	"""
+	userUsd: Float!
+	"""
+	Lifetime conversation limit in USD.
+	"""
+	conversationUsd: Float!
+	"""
+	Maximum tool rounds per user message.
+	"""
+	toolTurns: Int!
+}
+
+"""
+New spending and execution limits.
+"""
+input AgentLimitsInput {
+	"""
+	Instance limit per UTC month in USD, initially 10.
+	"""
+	monthlyUsd: Float!
+	"""
+	Limit per user per UTC month in USD.
+	"""
+	userUsd: Float!
+	"""
+	Lifetime conversation limit in USD.
+	"""
+	conversationUsd: Float!
+	"""
+	Maximum tool rounds per user message.
+	"""
+	toolTurns: Int!
+}
+
+"""
+One visible message without private provider blocks.
+"""
+type AgentMessage {
+	"""
+	Message author.
+	"""
+	role: String!
+	"""
+	Visible message text.
+	"""
+	text: String!
+	"""
+	UTC creation timestamp.
+	"""
+	createdAt: String!
+}
+
+"""
+A message and optional panel context.
+"""
+input AgentMessageInput {
+	"""
+	Omit to start a conversation.
+	"""
+	conversationId: ID
+	"""
+	Operator message.
+	"""
+	text: String!
+	"""
+	Current panel path without query or fragment.
+	"""
+	route: String
+	"""
+	Title currently displayed.
+	"""
+	titleId: ID
+}
+
+"""
+Provider usage, including estimates when exact counts are unavailable.
+"""
+type AgentUsage {
+	"""
+	Engine identifier.
+	"""
+	engineId: ID!
+	"""
+	UTC month in YYYY-MM format.
+	"""
+	month: String!
+	"""
+	Decimal count of uncached input tokens.
+	"""
+	input: String!
+	"""
+	Decimal count of cache read tokens.
+	"""
+	cacheRead: String!
+	"""
+	Decimal count of cache write tokens.
+	"""
+	cacheWrite: String!
+	"""
+	Decimal count of output tokens.
+	"""
+	output: String!
+	"""
+	Cost in USD, absent when usage is unknown.
+	"""
+	costUsd: Float
+}
+
+"""
 Expiration choices available when creating an API key.
 """
 enum ApiKeyExpiryPresetValue {
@@ -1063,6 +1456,10 @@ enum AppPermissionValue {
 	Allows following public lists, managing list exclusions, and setting members' list policies.
 	"""
 	MANAGE_LISTS
+	"""
+	Allows using the panel agent under the current account.
+	"""
+	USE_AGENT
 }
 
 """
@@ -28095,6 +28492,68 @@ type MovieEntityPayload {
 
 type MutationRoot {
 	"""
+	Create or update an engine.
+	"""
+	saveAgentEngine(
+		"""
+		Engine settings and optional write-only credential.
+		"""
+		input: AgentEngineInput!
+	): AgentEngine!
+	"""
+	Check a stored engine connection.
+	"""
+	testAgentEngine(
+		"""
+		Engine identifier.
+		"""
+		id: ID!
+	): AgentConnectionTest!
+	"""
+	Set agent spending and tool limits.
+	"""
+	saveAgentLimits(
+		"""
+		Replacement limits.
+		"""
+		input: AgentLimitsInput!
+	): AgentLimits!
+	"""
+	Start one turn and return its conversation identifier.
+	"""
+	sendAgentMessage(
+		"""
+		Operator message and context.
+		"""
+		input: AgentMessageInput!
+	): ID!
+	"""
+	Cancel your active turn and discard pending actions.
+	"""
+	stopAgent(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!
+	): Boolean!
+	"""
+	Approve or decline an exact pending operation once.
+	"""
+	confirmAgentAction(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!,
+		"""
+		Identifier from the confirmation event.
+		"""
+		confirmationId: ID!,
+		"""
+		True to approve or false to decline.
+		"""
+		approve: Boolean!
+	): Boolean!
+	"""
 	Begin a signed in-application upgrade for the currently advertised release.
 	"""
 	startApplicationUpgrade(
@@ -36909,6 +37368,79 @@ type QualityProfileTranscodingPayload {
 Read-only GraphQL query root for authenticated HTTP requests.
 """
 type QueryRoot {
+	"""
+	List registered engines without credentials.
+	"""
+	agentEngines: [AgentEngine!]!
+	"""
+	Read current agent spending and tool limits.
+	"""
+	agentLimits: AgentLimits!
+	"""
+	Read aggregate usage per engine for a UTC month.
+	"""
+	agentUsage(
+		"""
+		UTC month in YYYY-MM format.
+		"""
+		month: String!
+	): [AgentUsage!]!
+	"""
+	List your most recently updated conversations.
+	"""
+	agentConversations(
+		"""
+		Number of entries to skip, initially zero.
+		"""
+		offset: Int,
+		"""
+		Page size, initially 30 and at most 100.
+		"""
+		limit: Int
+	): [AgentConversation!]!
+	"""
+	Read your conversation messages, newest first.
+	"""
+	agentMessages(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!,
+		"""
+		Number of entries to skip, initially zero.
+		"""
+		offset: Int,
+		"""
+		Page size, initially 30 and at most 100.
+		"""
+		limit: Int
+	): [AgentMessage!]!
+	"""
+	Read actions from your conversation, newest first.
+	"""
+	agentActions(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!,
+		"""
+		Number of entries to skip, initially zero.
+		"""
+		offset: Int,
+		"""
+		Page size, initially 30 and at most 100.
+		"""
+		limit: Int
+	): [AgentAction!]!
+	"""
+	Recover the current decision request after reconnecting.
+	"""
+	agentPendingConfirmation(
+		"""
+		Conversation identifier.
+		"""
+		conversationId: ID!
+	): AgentEvent
 	"""
 	Observe the current restore without extending its deadline or starting work.
 	"""
@@ -46119,6 +46651,10 @@ input SubscribeListInput {
 }
 
 type SubscriptionRoot {
+	"""
+	Stream live updates for your conversations.
+	"""
+	agentEvents: AgentEvent!
 	locationTransferSummary(id: ID!): LocationTransferSnapshotPayload!
 	locationTransferPage(id: ID!, offset: Int! = 0): LocationTransferSnapshotPayload!
 	locationTransferFiles(id: ID!, titleId: ID!, offset: Int! = 0): LocationTransferSnapshotPayload!

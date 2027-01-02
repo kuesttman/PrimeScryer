@@ -4953,6 +4953,8 @@ pub enum JwtSessionScope {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AuthenticatedTokenClaims {
+    /// Unix deadline of the verified token. Local bypass sessions have no JWT.
+    pub expires_at: Option<i64>,
     pub mfa_verified_until: Option<i64>,
     pub mfa_step_up_verified_until: Option<i64>,
     pub security_action_verified_until: Option<i64>,

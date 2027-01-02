@@ -48,6 +48,7 @@ impl AppUseCase {
             scryer_domain::AppPermission::ManageSystemSettings => "manageSystemSettings",
             scryer_domain::AppPermission::ManageCatalogSettings => "manageCatalogSettings",
             scryer_domain::AppPermission::ManageLists => "manageLists",
+            scryer_domain::AppPermission::UseAgent => "useAgent",
         }
     }
 
@@ -1673,6 +1674,7 @@ impl AppUseCase {
         };
         let subject = claims.sub.clone();
         let token_claims = AuthenticatedTokenClaims {
+            expires_at: Some(claims.exp),
             mfa_verified_until: claims.mfa_verified_until,
             mfa_step_up_verified_until: claims.mfa_step_up_verified_until,
             security_action_verified_until: claims.security_action_verified_until,
