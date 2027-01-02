@@ -4,6 +4,9 @@ use std::collections::HashSet;
 
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, NaiveDate, Utc};
+use scryer_domain::file_tags::{
+    DEFAULT_AUDIO_CODEC_ALLOWLIST, DEFAULT_CONTAINER_ALLOWLIST, DEFAULT_VIDEO_CODEC_ALLOWLIST,
+};
 use scryer_domain::{
     CollectionType, EpisodeType, Library, LibraryPermission, MediaFacet, ProfileSlot, User,
 };
@@ -290,10 +293,21 @@ pub struct ImprovementTotal {
     pub truncated: bool,
 }
 
+/// The formats one library accepts, as comma-separated canonical codes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AcceptedFormats {
+    pub containers: String,
+    pub video_codecs: String,
+    pub audio_codecs: String,
+}
+
 pub struct ImprovementQuery<'a> {
     pub library_ids: &'a [String],
     pub filter: &'a Filter,
     pub medium_profiles: &'a [(String, ProfileSlot)],
+    /// The libraries whose rules differ from the built-in lists. A tag that
+    /// records a list of its own ignores them.
+    pub accepted_formats: &'a [(String, AcceptedFormats)],
     pub reason: Option<ImprovementReason>,
 }
 
@@ -433,6 +447,51 @@ impl AppUseCase {
             .collect()
     }
 
+    /// What the libraries among `library_ids` accept, where their rules differ
+    /// from the built-in lists. Read only for the reasons that compare formats.
+    async fn improvement_formats(
+        &self,
+        mut libraries: Vec<Library>,
+        library_ids: &[String],
+        filter: &Filter,
+        reason: Option<ImprovementReason>,
+        reasons: bool,
+    ) -> AppResult<Vec<(String, AcceptedFormats)>> {
+        let compares = reasons
+            || matches!(
+                reason,
+                None | Some(
+                    ImprovementReason::LegacyContainer
+                        | ImprovementReason::UnsupportedVideoCodec
+                        | ImprovementReason::UnsupportedAudioCodec
+                )
+            );
+        if !compares || filter.facets.is_empty() || library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let wanted: HashSet<&str> = library_ids.iter().map(String::as_str).collect();
+        libraries.retain(|library| wanted.contains(library.id.as_str()));
+        let built_in = AcceptedFormats {
+            containers: DEFAULT_CONTAINER_ALLOWLIST.to_owned(),
+            video_codecs: DEFAULT_VIDEO_CODEC_ALLOWLIST.to_owned(),
+            audio_codecs: DEFAULT_AUDIO_CODEC_ALLOWLIST.to_owned(),
+        };
+        Ok(self
+            .accepted_formats(libraries)
+            .await?
+            .into_iter()
+            .map(|(id, rules)| {
+                let accepted = AcceptedFormats {
+                    containers: rules.containers.value.join(","),
+                    video_codecs: rules.video_codecs.value.join(","),
+                    audio_codecs: rules.audio_codecs.value.join(","),
+                };
+                (id, accepted)
+            })
+            .filter(|(_, accepted)| *accepted != built_in)
+            .collect())
+    }
+
     pub async fn missing_library_improvements(
         &self,
         actor: &User,
@@ -455,6 +514,9 @@ impl AppUseCase {
                     && (reasons || matches!(reason, None | Some(ImprovementReason::MissingMedium))),
             )
             .await?;
+        let accepted_formats = self
+            .improvement_formats(allowed, &library_ids, &filter, reason, reasons)
+            .await?;
         let items = self
             .services
             .catalog
@@ -464,6 +526,7 @@ impl AppUseCase {
                     library_ids: &library_ids,
                     filter: &filter,
                     medium_profiles: &medium_profiles,
+                    accepted_formats: &accepted_formats,
                     reason,
                 },
                 &window,
@@ -489,6 +552,9 @@ impl AppUseCase {
                     && matches!(reason, None | Some(ImprovementReason::MissingMedium)),
             )
             .await?;
+        let accepted_formats = self
+            .improvement_formats(allowed, &library_ids, &filter, reason, false)
+            .await?;
         self.services
             .catalog
             .libraries
@@ -496,6 +562,7 @@ impl AppUseCase {
                 library_ids: &library_ids,
                 filter: &filter,
                 medium_profiles: &medium_profiles,
+                accepted_formats: &accepted_formats,
                 reason,
             })
             .await
@@ -510,8 +577,8 @@ impl AppUseCase {
         paging: Paging,
         (reasons, medium_present): (bool, bool),
     ) -> AppResult<Page<ImprovementEpisode>> {
-        let library_id = self.missing_inventory_library(actor, title_id).await?;
-        let library_ids = [library_id];
+        let library = self.missing_inventory_library(actor, title_id).await?;
+        let library_ids = [library.id.clone()];
         filter.normalize(&self.disabled_facets().await?);
         let window = Window::new(
             (
@@ -532,6 +599,9 @@ impl AppUseCase {
                         || matches!(reason, None | Some(ImprovementReason::MissingMedium))),
             )
             .await?;
+        let accepted_formats = self
+            .improvement_formats(vec![library], &library_ids, &filter, reason, reasons)
+            .await?;
         let items = self
             .services
             .catalog
@@ -541,6 +611,7 @@ impl AppUseCase {
                     library_ids: &library_ids,
                     filter: &filter,
                     medium_profiles: &medium_profiles,
+                    accepted_formats: &accepted_formats,
                     reason,
                 },
                 title_id,
@@ -724,7 +795,7 @@ impl AppUseCase {
         title_id: &str,
         paging: Paging,
     ) -> AppResult<Page<MovieFileReview>> {
-        let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let library_id = self.missing_inventory_library(actor, title_id).await?.id;
         let window = Window::new(
             (
                 "missing-inventory-movie-file-reviews",
@@ -776,14 +847,17 @@ impl AppUseCase {
         Ok(allowed)
     }
 
-    async fn missing_inventory_library(&self, actor: &User, title_id: &str) -> AppResult<String> {
+    async fn missing_inventory_library(&self, actor: &User, title_id: &str) -> AppResult<Library> {
         let allowed = self.missing_inventory_libraries(actor).await?;
-        self.services
+        let id = self
+            .services
             .catalog
             .libraries
             .title_library_id(title_id)
-            .await?
-            .filter(|id| allowed.iter().any(|library| library.id == *id))
+            .await?;
+        allowed
+            .into_iter()
+            .find(|library| Some(&library.id) == id.as_ref())
             .ok_or_else(scope_not_found)
     }
 
@@ -794,7 +868,7 @@ impl AppUseCase {
         mut filter: Filter,
         paging: Paging,
     ) -> AppResult<Page<MissingSeason>> {
-        let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let library_id = self.missing_inventory_library(actor, title_id).await?.id;
         filter.normalize(&self.disabled_facets().await?);
         let window = Window::new(
             (
@@ -828,7 +902,7 @@ impl AppUseCase {
         facets: Vec<MediaFacet>,
         paging: Paging,
     ) -> AppResult<Page<MissingEpisode>> {
-        let library_id = self.missing_inventory_library(actor, title_id).await?;
+        let library_id = self.missing_inventory_library(actor, title_id).await?.id;
         let mut filter = Filter {
             facets,
             ..Filter::default()

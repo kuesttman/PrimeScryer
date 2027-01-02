@@ -9646,7 +9646,12 @@ const tr: LocaleDictionary = {
     "Seçili ses parçalarından biri izin verilmeyen bir kodek kullanıyorsa dosyayı etiketle.",
   "fileTags.legacyContainer": "Eski biçim",
   "fileTags.legacyContainerDetail":
-    "MKV veya MP4 biçiminde daha iyi bir sürüm ara",
+    "İzin verilen bir kapsayıcıda daha iyi bir sürüm ara",
+  "fileTags.formatSource": "Kabul edilen biçimler",
+  "fileTags.libraryRules": "Kitaplık kuralları",
+  "fileTags.ownList": "Kendi listesi",
+  "fileTags.libraryRulesHelp":
+    "Her kitaplığın kabul ettiği biçimleri kullanır. Kitaplık kurallarındaki bir değişiklik, bu kuralın bir sonraki değerlendirmesinde geçerli olur.",
   "fileTags.allowedContainers": "İzin verilen kapsayıcılar",
   "fileTags.legacyContainerRuleDescription":
     "Analizde saptanan kapsayıcısı izin verilenler listesinde olmayan dosyaları etiketle.",

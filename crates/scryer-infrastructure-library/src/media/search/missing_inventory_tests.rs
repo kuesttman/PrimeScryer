@@ -87,6 +87,7 @@ async fn improvement_plans(
             ..Default::default()
         },
         medium_profiles: &[],
+        accepted_formats: &[],
         reason: Some(ImprovementReason::LegacyContainer),
     };
     let mut page = Window::new((), Paging::default()).unwrap();

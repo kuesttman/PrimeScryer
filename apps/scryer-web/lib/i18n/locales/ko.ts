@@ -9539,7 +9539,12 @@ const ko: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "선택한 오디오 트랙 중 하나가 허용 목록에 없는 코덱을 사용하면 파일에 태그를 지정합니다.",
   "fileTags.legacyContainer": "이전 형식",
-  "fileTags.legacyContainerDetail": "MKV 또는 MP4 형식의 더 나은 버전 찾기",
+  "fileTags.legacyContainerDetail": "허용된 컨테이너의 더 나은 버전 찾기",
+  "fileTags.formatSource": "허용 형식",
+  "fileTags.libraryRules": "라이브러리 규칙",
+  "fileTags.ownList": "자체 목록",
+  "fileTags.libraryRulesHelp":
+    "각 라이브러리가 허용하는 형식을 사용합니다. 라이브러리 규칙의 변경 사항은 이 규칙을 다음에 평가할 때 적용됩니다.",
   "fileTags.allowedContainers": "허용된 컨테이너",
   "fileTags.legacyContainerRuleDescription":
     "분석에서 감지된 컨테이너가 허용 목록에 없는 파일에 태그를 지정합니다.",

@@ -9867,7 +9867,12 @@ const de: LocaleDictionary = {
     "Dateien markieren, wenn eine ausgewählte Audiospur einen nicht zugelassenen Codec verwendet.",
   "fileTags.legacyContainer": "Veraltetes Format",
   "fileTags.legacyContainerDetail":
-    "Nach einer besseren Version in MKV oder MP4 suchen",
+    "Nach einer besseren Version in einem zulässigen Container suchen",
+  "fileTags.formatSource": "Akzeptierte Formate",
+  "fileTags.libraryRules": "Bibliotheksregeln",
+  "fileTags.ownList": "Eigene Liste",
+  "fileTags.libraryRulesHelp":
+    "Verwendet die Formate, die die jeweilige Bibliothek akzeptiert. Eine Änderung der Bibliotheksregeln wirkt ab der nächsten Auswertung dieser Regel.",
   "fileTags.allowedContainers": "Zulässige Container",
   "fileTags.legacyContainerRuleDescription":
     "Dateien markieren, deren bei der Analyse erkannter Container nicht auf der Liste der zulässigen Container steht.",

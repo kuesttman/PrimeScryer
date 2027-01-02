@@ -353,6 +353,9 @@ struct LifecycleEvaluationBatchCache {
     /// Whether any library adds a quality profile, and the quality profiles
     /// as evaluations describe them, each read once per pass.
     quality_profiles: Option<LifecyclePassQualityProfiles>,
+    /// What every library accepts, read once per pass by the first rule with
+    /// a file tag check that follows the library rules.
+    accepted_formats: Option<Arc<super::file_tags::AcceptedFormats>>,
 }
 
 /// What a pass knows about quality profiles.
@@ -1867,10 +1870,21 @@ impl AppUseCase {
                 known
             }
         };
-        let tag_definitions = if detail.declared_actions.marks_file_tags() {
-            Some(self.rule_file_tag_definitions(detail).await?)
+        let (tag_definitions, follows_library_rules) = if detail.declared_actions.marks_file_tags()
+        {
+            let (definitions, follows) = self.rule_file_tag_definitions(detail).await?;
+            (Some(definitions), follows)
         } else {
-            None
+            (None, false)
+        };
+        let accepted_formats = match (follows_library_rules, &batch_cache.accepted_formats) {
+            (false, _) => None,
+            (true, Some(known)) => Some(known.clone()),
+            (true, None) => {
+                let known = Arc::new(self.file_tag_accepted_formats().await?);
+                batch_cache.accepted_formats = Some(known.clone());
+                Some(known)
+            }
         };
         let tag_repo = if tag_definitions.is_some()
             && apply_file_tags
@@ -1888,8 +1902,14 @@ impl AppUseCase {
         let mut exclusion_ids: Vec<_> = excluded.iter().map(|entry| entry.id.as_str()).collect();
         exclusion_ids.sort_unstable();
         let exclusions_hash = blake3::hash(exclusion_ids.join(",").as_bytes());
+        // Pages judged by other lists are judged again. A rule with lists of
+        // its own keeps the cursor it had.
+        let formats_hash = match &accepted_formats {
+            Some(accepted) => format!(":{}", accepted.digest(&rule_set.library_ids)?),
+            None => String::new(),
+        };
         let checkpoint_prefix = format!(
-            "{}:{}:{exclusions_hash}|",
+            "{}:{}:{exclusions_hash}{formats_hash}|",
             rule_set.current_revision_number,
             disabled_facets
                 .iter()
@@ -2417,6 +2437,9 @@ impl AppUseCase {
                                 &subject.files,
                                 result.as_ref().ok().and(file_tag_checks.as_deref()),
                                 definitions,
+                                accepted_formats
+                                    .as_deref()
+                                    .and_then(|accepted| accepted.of(&title.library_id)),
                             ) {
                                 Ok(Some(FileTagPreviewStatus::Marked)) if tag_only => {
                                     counts.no_match -= 1;

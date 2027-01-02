@@ -9800,7 +9800,12 @@ const sr: LocaleDictionary = {
     "Означи датотеке ако изабрана аудио трака користи недозвољен кодек.",
   "fileTags.legacyContainer": "Zastareli format",
   "fileTags.legacyContainerDetail":
-    "Potraži bolju verziju u formatu MKV ili MP4",
+    "Потражи бољу верзију у дозвољеном контејнеру",
+  "fileTags.formatSource": "Прихваћени формати",
+  "fileTags.libraryRules": "Правила библиотеке",
+  "fileTags.ownList": "Сопствена листа",
+  "fileTags.libraryRulesHelp":
+    "Користи формате које прихвата свака библиотека. Промена правила библиотеке важи од следеће процене овог правила.",
   "fileTags.allowedContainers": "Dozvoljeni kontejneri",
   "fileTags.legacyContainerRuleDescription":
     "Označi datoteke čiji kontejner otkriven analizom nije na listi dozvoljenih.",

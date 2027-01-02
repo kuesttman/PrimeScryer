@@ -559,6 +559,27 @@ impl AppUseCase {
         stored.rules(scope)
     }
 
+    /// The formats each of `libraries` accepts, by library id, for work the
+    /// host does on its own. One read serves a whole pass or request.
+    pub(crate) async fn accepted_formats(
+        &self,
+        libraries: Vec<Library>,
+    ) -> AppResult<HashMap<String, FormatRules>> {
+        let scopes: Vec<(String, RulesScope)> = libraries
+            .into_iter()
+            .map(|library| (library.id.clone(), library.into()))
+            .collect();
+        let named: Vec<RulesScope> = scopes.iter().map(|(_, scope)| scope.clone()).collect();
+        let stored = self.stored_library_rules(&named).await?;
+        Ok(scopes
+            .into_iter()
+            .map(|(id, scope)| {
+                let formats = stored.formats(&scope);
+                (id, formats)
+            })
+            .collect())
+    }
+
     async fn library_rules_scope(&self, target: RulesTarget) -> AppResult<RulesScope> {
         match (target.facet, target.library_id) {
             (None, None) => Ok(RulesScope::Global),

@@ -59,7 +59,11 @@ pub(super) fn statement(
 ) -> (String, Vec<SqlArg>) {
     let inventory = InventorySql::new(datastore);
     let mut args = Vec::new();
-    let medium = medium_cte(datastore, query, &mut args);
+    let mut medium = medium_cte(datastore, query, &mut args);
+    if !query.accepted_formats.is_empty() {
+        medium.push_str(", ");
+        medium.push_str(&accepted_formats_cte(datastore, query, &mut args));
+    }
     let scope = scope_sql(datastore, query, &mut args);
     let per_row = inventory.per_row;
     let collation = inventory.collation;
@@ -76,7 +80,12 @@ pub(super) fn statement(
             tagged(LOW_TAG, per_row)
         ),
     );
-    let upgrade = |tag| file_exists(&inventory, &upgrade_match(datastore, &inventory, tag));
+    let upgrade = |tag| {
+        file_exists(
+            &inventory,
+            &upgrade_match(datastore, &inventory, query, tag),
+        )
+    };
     let legacy = upgrade(LEGACY_TAG);
     let video = upgrade(VIDEO_TAG);
     let audio = upgrade(AUDIO_TAG);

@@ -28,52 +28,85 @@ export function LifecycleFileTagTemplateFields({
         : fileTagVideoChoices(parameters.codecs)
       : FILE_TAG_CONTAINER_CHOICES.map((value) => ({ value, label: value }));
     const selected = codec ? parameters.codecs : parameters.containers;
-    return (
-      <fieldset className="space-y-2">
-        <legend className="mb-2 font-medium">
-          {codec
-            ? t("fileTags.allowedCodecs")
-            : t("fileTags.allowedContainers")}
-        </legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {choices.map(({ value, label }) => (
-            <CheckboxField
-              key={value}
-              id={`lifecycle-file-tag-${codec ? "codec" : "container"}-${value}`}
-              size="compact"
-              label={label}
-              checked={selected.includes(value)}
-              onCheckedChange={(checked) => {
-                const next =
-                  checked === true
-                    ? [...selected, value]
-                    : selected.filter((entry) => entry !== value);
-                onChange(
-                  codec
-                    ? { ...parameters, codecs: next }
-                    : { ...parameters, containers: next },
-                );
-              }}
-            />
-          ))}
-        </div>
-        {parameters.kind === "UNSUPPORTED_AUDIO_CODEC" ? (
+    const followed =
+      parameters.kind !== "NONSTANDARD_CODEC" &&
+      parameters.libraryRules === true;
+    const source =
+      parameters.kind === "NONSTANDARD_CODEC" ? null : (
+        <div className="space-y-2">
           <SingleSelectField
-            id="lifecycle-file-tag-audio-tracks"
-            label={t("fileTags.audioTracks")}
+            id="lifecycle-file-tag-format-source"
+            label={t("fileTags.formatSource")}
             options={[
-              { value: "PRIMARY", label: t("fileTags.primaryTrack") },
-              { value: "ANY", label: t("fileTags.anyTrack") },
+              { value: "LIBRARY", label: t("fileTags.libraryRules") },
+              { value: "OWN", label: t("fileTags.ownList") },
             ]}
-            value={parameters.tracks}
+            value={followed ? "LIBRARY" : "OWN"}
             required
-            onValueChange={(tracks) => {
-              if (tracks === "PRIMARY" || tracks === "ANY")
-                onChange({ ...parameters, tracks });
+            onValueChange={(value) => {
+              const { libraryRules: _, ...own } = parameters;
+              onChange(
+                value === "LIBRARY" ? { ...own, libraryRules: true } : own,
+              );
             }}
           />
-        ) : null}
-      </fieldset>
+          {followed ? (
+            <p className="text-xs text-muted-foreground">
+              {t("fileTags.libraryRulesHelp")}
+            </p>
+          ) : null}
+        </div>
+      );
+    if (followed) return source;
+    return (
+      <div className="space-y-4">
+        {source}
+        <fieldset className="space-y-2">
+          <legend className="mb-2 font-medium">
+            {codec
+              ? t("fileTags.allowedCodecs")
+              : t("fileTags.allowedContainers")}
+          </legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {choices.map(({ value, label }) => (
+              <CheckboxField
+                key={value}
+                id={`lifecycle-file-tag-${codec ? "codec" : "container"}-${value}`}
+                size="compact"
+                label={label}
+                checked={selected.includes(value)}
+                onCheckedChange={(checked) => {
+                  const next =
+                    checked === true
+                      ? [...selected, value]
+                      : selected.filter((entry) => entry !== value);
+                  onChange(
+                    codec
+                      ? { ...parameters, codecs: next }
+                      : { ...parameters, containers: next },
+                  );
+                }}
+              />
+            ))}
+          </div>
+          {parameters.kind === "UNSUPPORTED_AUDIO_CODEC" ? (
+            <SingleSelectField
+              id="lifecycle-file-tag-audio-tracks"
+              label={t("fileTags.audioTracks")}
+              options={[
+                { value: "PRIMARY", label: t("fileTags.primaryTrack") },
+                { value: "ANY", label: t("fileTags.anyTrack") },
+              ]}
+              value={parameters.tracks}
+              required
+              onValueChange={(tracks) => {
+                if (tracks === "PRIMARY" || tracks === "ANY")
+                  onChange({ ...parameters, tracks });
+              }}
+            />
+          ) : null}
+        </fieldset>
+      </div>
     );
   }
 

@@ -67,7 +67,7 @@ fn file_tag_heads_require_a_literal_definition_and_read_file_ids() {
 #[test]
 fn file_tag_template_thresholds_validate_and_decode() {
     use crate::lifecycle_actions::AudioTrackScope;
-    use crate::lifecycle_actions::{FileTagThreshold, MediumVersionRange};
+    use crate::lifecycle_actions::{FileTagThreshold, LibraryRuleList, MediumVersionRange};
     use scryer_release_parser::{AudioCodec, VideoCodec};
 
     let body = |measure, threshold| {
@@ -116,6 +116,21 @@ fn file_tag_template_thresholds_validate_and_decode() {
             ]),
         ),
         (
+            "container_allowlist",
+            "LIBRARY_RULES",
+            FileTagThreshold::LibraryRules(LibraryRuleList::Containers),
+        ),
+        (
+            "video_codec_allowlist",
+            "LIBRARY_RULES",
+            FileTagThreshold::LibraryRules(LibraryRuleList::VideoCodecs),
+        ),
+        (
+            "audio_codec_allowlist",
+            "LIBRARY_RULES",
+            FileTagThreshold::LibraryRules(LibraryRuleList::AudioCodecs),
+        ),
+        (
             "missing_medium",
             "1080:1080,3000:5000",
             FileTagThreshold::MissingMedium(MediumVersionRange {
@@ -131,6 +146,15 @@ fn file_tag_template_thresholds_validate_and_decode() {
             actions_of(&evaluate(&source)).mark_file_tags[0].threshold,
             expected
         );
+        assert_eq!(
+            scan_lifecycle_action_heads(
+                &rewrite_package_declaration(&source, "fixture_rule"),
+                "fixture_rule",
+            )
+            .unwrap()
+            .follows_library_rules,
+            threshold == "LIBRARY_RULES"
+        );
     }
     for (measure, threshold) in [
         ("video_resolution", "800"),
@@ -144,6 +168,10 @@ fn file_tag_template_thresholds_validate_and_decode() {
         ("audio_codec_allowlist", "AAC,unknown"),
         ("video_codec_allowlist", ""),
         ("video_codec_allowlist", "AV1,unknown"),
+        ("container_allowlist", "MKV,LIBRARY_RULES"),
+        ("audio_codec_allowlist", "ANY:LIBRARY_RULES"),
+        ("video_codec", "LIBRARY_RULES"),
+        ("missing_medium", "LIBRARY_RULES"),
         ("missing_medium", "1080:720"),
         ("missing_medium", "800:1080"),
         ("missing_medium", "720:1000"),

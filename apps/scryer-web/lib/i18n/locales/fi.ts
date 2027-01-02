@@ -9778,7 +9778,13 @@ const fi: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "Merkitse tiedostot, jos valittu ääniraita käyttää koodekkia, jota ei sallita.",
   "fileTags.legacyContainer": "Vanha tiedostomuoto",
-  "fileTags.legacyContainerDetail": "Etsi parempi versio MKV- tai MP4-muodossa",
+  "fileTags.legacyContainerDetail":
+    "Etsi parempi versio sallitussa säiliömuodossa",
+  "fileTags.formatSource": "Hyväksytyt muodot",
+  "fileTags.libraryRules": "Kirjaston säännöt",
+  "fileTags.ownList": "Oma luettelo",
+  "fileTags.libraryRulesHelp":
+    "Käyttää muotoja, jotka kukin kirjasto hyväksyy. Kirjaston sääntöjen muutos tulee voimaan, kun tämä sääntö arvioidaan seuraavan kerran.",
   "fileTags.allowedContainers": "Sallitut säiliömuodot",
   "fileTags.legacyContainerRuleDescription":
     "Merkitse tiedostot, joiden analyysissä havaittu säiliömuoto ei ole sallittujen luettelossa.",

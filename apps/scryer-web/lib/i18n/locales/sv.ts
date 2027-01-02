@@ -9825,7 +9825,12 @@ const sv: LocaleDictionary = {
     "Märk filer när ett valt ljudspår använder en kodek som inte är tillåten.",
   "fileTags.legacyContainer": "Äldre format",
   "fileTags.legacyContainerDetail":
-    "Sök efter en bättre version i MKV eller MP4",
+    "Sök efter en bättre version i en tillåten behållare",
+  "fileTags.formatSource": "Godkända format",
+  "fileTags.libraryRules": "Biblioteksregler",
+  "fileTags.ownList": "Egen lista",
+  "fileTags.libraryRulesHelp":
+    "Använder formaten som varje bibliotek godkänner. En ändring av biblioteksreglerna gäller från och med nästa utvärdering av den här regeln.",
   "fileTags.allowedContainers": "Tillåtna behållare",
   "fileTags.legacyContainerRuleDescription":
     "Märk filer vars behållare enligt analysen inte finns i listan över tillåtna behållare.",
