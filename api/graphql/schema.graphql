@@ -1460,6 +1460,12 @@ enum AppPermissionValue {
 	Allows using the panel agent under the current account.
 	"""
 	USE_AGENT
+	"""
+	Allows a program outside Scryer to register, report and finish its own external work, report
+	its server and read `externalLibraryRules`. Grants nothing else. MANAGE_SYSTEM_SETTINGS
+	includes it.
+	"""
+	RUN_EXTERNAL_WORK
 }
 
 """
@@ -29232,7 +29238,7 @@ type MutationRoot {
 		input: DeleteDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
-	Record health for one of up to 64 external servers. Returns true on acceptance. Requires system settings management.
+	Record health for one of up to 64 external servers. Returns true on acceptance. Requires RUN_EXTERNAL_WORK.
 	"""
 	reportExternalServer(
 		"""
@@ -29250,7 +29256,7 @@ type MutationRoot {
 		input: OperationsLimitsInput!
 	): OperationsLimits!
 	"""
-	Register external work or recover its run by replay key. Requires system settings management.
+	Register external work or recover its run by replay key. Requires RUN_EXTERNAL_WORK.
 	If the run for `key` has ended, this returns that finished run. Use a new `key` to run it again.
 	"""
 	startExternalWork(
@@ -29262,7 +29268,8 @@ type MutationRoot {
 	"""
 	Report a snapshot. Every response repeats the desired state. Apply it idempotently:
 	PAUSE means stay paused, STOP means stop, and CONTINUE means run or resume.
-	Keep reporting while paused. Requires system settings management.
+	Keep reporting while paused. Requires RUN_EXTERNAL_WORK for a run this account started, and
+	MANAGE_SYSTEM_SETTINGS for any other.
 	"""
 	reportExternalWork(
 		"""
@@ -29276,7 +29283,7 @@ type MutationRoot {
 	): ExternalWorkDecision!
 	"""
 	End external work with the producer's outcome, even after a STOP request.
-	Requires system settings management.
+	Requires RUN_EXTERNAL_WORK for a run this account started, and MANAGE_SYSTEM_SETTINGS for any other.
 	"""
 	finishExternalWork(
 		"""
@@ -41249,7 +41256,7 @@ type QueryRoot {
 		scope: LibraryRulesScopeInput!
 	): LibraryRules!
 	"""
-	Library rules of every library, for programs outside Scryer. Requires MANAGE_CATALOG_SETTINGS.
+	Library rules of every library, for programs outside Scryer. Requires RUN_EXTERNAL_WORK or MANAGE_CATALOG_SETTINGS.
 	"""
 	externalLibraryRules: ExternalLibraryRules!
 }
@@ -45084,7 +45091,8 @@ type SecuritySettingsPayload {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
-	Whether API keys are restricted to users with system-settings permission.
+	Whether API keys are restricted to users with system-settings permission. Accounts that hold
+	RUN_EXTERNAL_WORK and nothing else keep theirs.
 	"""
 	apiKeysRestrictToSystemSettingsUsers: Boolean!
 	"""
@@ -56423,7 +56431,8 @@ input UpdateSecuritySettingsInput {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
-	Whether API keys are restricted to users with system-settings permission.
+	Whether API keys are restricted to users with system-settings permission. Accounts that hold
+	RUN_EXTERNAL_WORK and nothing else keep theirs.
 	"""
 	apiKeysRestrictToSystemSettingsUsers: Boolean
 	"""

@@ -5218,6 +5218,8 @@ const es: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Omitir para IP locales",
   "settings.securitySkipLocalIpsHelp":
     "Si está activado, quienes llamen desde 10.0.0.0/8, 172.16.0.0/12 o 192.168.0.0/16 pueden acceder a PrimeScryer sin iniciar sesión.",
+  "settings.securityApiKeysRestrictHelp":
+    "Solo los usuarios con «{{settings}}» pueden crear o usar claves de API. La excepción es una cuenta cuyo único permiso sea «{{external}}». Las claves existentes se conservan y vuelven a funcionar si se restaura el permiso o se desactiva este ajuste.",
   "settings.securityMcpEnabled": "Permitir el servidor MCP",
   "settings.securityMcpEnabledHelp":
     "Permite que los agentes de programación usen las habilidades de PrimeScryer por MCP en /mcp con una clave de API. Si está desactivado, se rechaza toda solicitud MCP; las claves de API siguen funcionando con la API GraphQL.",
@@ -5843,6 +5845,7 @@ const es: LocaleDictionary = {
   "operations.refusal.progress": "Valores de progreso no válidos.",
   "operations.refusal.items": "Indica hasta 20 elementos recientes.",
   "operations.refusal.record": "Registro de tarea externa no válido.",
+  "operations.refusal.notOwner": "Esta tarea externa pertenece a otra cuenta.",
   "operations.refusal.orphaned": "Sin informes desde hace más de 24 horas.",
   "operations.refusal.stopping": "La tarea ya se está deteniendo.",
   "operations.refusal.capacity": "Hay demasiadas tareas externas activas.",
@@ -15402,6 +15405,10 @@ const es: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gestionar ajustes del sistema",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gestionar ajustes del catálogo",
   "permissions.MANAGE_LISTS": "Gestionar listas",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Informar de tareas externas (para programas)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Para una cuenta que usan programas externos. Inicia, actualiza y finaliza sus propias tareas en «{{operations}}», informa del estado de su servidor y lee las reglas de las bibliotecas. No ve títulos, no cambia ajustes ni toca las tareas de otra cuenta. «{{settings}}» ya lo incluye.",
   "permissions.VIEW": "Ver",
   "permissions.MANAGE_TITLES": "Gestionar títulos",
   "permissions.RESOLVE_IMPORTS": "Resolver importaciones",

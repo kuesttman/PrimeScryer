@@ -5191,6 +5191,8 @@ const nl: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Overslaan voor lokale IP's",
   "settings.securitySkipLocalIpsHelp":
     "Wanneer ingeschakeld, kunnen aanroepers van 10.0.0.0/8, 172.16.0.0/12 of 192.168.0.0/16 PrimeScryer gebruiken zonder in te loggen.",
+  "settings.securityApiKeysRestrictHelp":
+    "Alleen gebruikers met ‘{{settings}}’ kunnen API-sleutels maken of gebruiken. De uitzondering is een account met ‘{{external}}’ als enige machtiging. Bestaande sleutels blijven bewaard en werken weer als de machtiging wordt hersteld of deze instelling wordt uitgeschakeld.",
   "settings.securityMcpEnabled": "MCP-server toestaan",
   "settings.securityMcpEnabledHelp":
     "Hiermee kunnen codeeragents de skills van PrimeScryer via MCP op /mcp gebruiken met een API-sleutel. Als dit uit staat, wordt elke MCP-aanvraag geweigerd; API-sleutels blijven werken met de GraphQL-API.",
@@ -5774,6 +5776,8 @@ const nl: LocaleDictionary = {
   "operations.refusal.progress": "Ongeldige voortgangswaarden.",
   "operations.refusal.items": "Meld maximaal 20 recente items.",
   "operations.refusal.record": "Ongeldige registratie van externe taak.",
+  "operations.refusal.notOwner":
+    "Deze externe taak hoort bij een ander account.",
   "operations.refusal.orphaned": "Al meer dan 24 uur geen melding.",
   "operations.refusal.stopping": "De taak wordt al gestopt.",
   "operations.refusal.capacity": "Er zijn te veel externe taken actief.",
@@ -15172,6 +15176,9 @@ const nl: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Systeeminstellingen beheren",
   "permissions.MANAGE_CATALOG_SETTINGS": "Catalogusinstellingen beheren",
   "permissions.MANAGE_LISTS": "Lijsten beheren",
+  "permissions.RUN_EXTERNAL_WORK": "Externe taken melden (voor programma's)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Voor een account dat externe programma's gebruiken. Het start, actualiseert en voltooit zijn eigen taken in ‘{{operations}}’, meldt de status van zijn server en leest de bibliotheekregels. Het ziet geen titels, wijzigt geen instellingen en raakt taken van een ander account niet aan. ‘{{settings}}’ omvat dit al.",
   "permissions.VIEW": "Bekijken",
   "permissions.MANAGE_TITLES": "Titels beheren",
   "permissions.RESOLVE_IMPORTS": "Imports afhandelen",

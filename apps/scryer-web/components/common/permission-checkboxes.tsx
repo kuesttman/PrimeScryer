@@ -9,6 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { selectTriggerClassName } from "@/components/ui/select";
+import type { Translate } from "@/components/root/types";
 import type { LibraryRecord } from "@/lib/types";
 import {
   APP_PERMISSIONS,
@@ -26,6 +27,7 @@ export type LibraryPermissionDrafts = Record<string, string[]>;
 type PermissionOption = {
   value: string;
   label: string;
+  description?: string;
 };
 
 type FacetPermissionDropdownProps = {
@@ -46,6 +48,7 @@ const APP_PERMISSION_VALUES: AppPermission[] = [
   APP_PERMISSIONS.manageSystemSettings,
   APP_PERMISSIONS.manageCatalogSettings,
   APP_PERMISSIONS.manageLists,
+  APP_PERMISSIONS.runExternalWork,
 ];
 
 const LIBRARY_PERMISSION_VALUES: LibraryPermission[] = [
@@ -74,6 +77,8 @@ function permissionLabel(permission: string, t: (key: string) => string) {
       return t("permissions.MANAGE_CATALOG_SETTINGS");
     case APP_PERMISSIONS.manageLists:
       return t("permissions.MANAGE_LISTS");
+    case APP_PERMISSIONS.runExternalWork:
+      return t("permissions.RUN_EXTERNAL_WORK");
     case LIBRARY_PERMISSIONS.view:
       return t("permissions.VIEW");
     case LIBRARY_PERMISSIONS.manageTitles:
@@ -93,6 +98,19 @@ function permissionLabel(permission: string, t: (key: string) => string) {
   }
 }
 
+/** What a permission covers, for the ones whose label cannot say it all. */
+function permissionDescription(
+  permission: string,
+  t: Translate,
+): string | undefined {
+  return permission === APP_PERMISSIONS.runExternalWork
+    ? t("permissions.RUN_EXTERNAL_WORK.help", {
+        operations: t("operations.title"),
+        settings: t("permissions.MANAGE_SYSTEM_SETTINGS"),
+      })
+    : undefined;
+}
+
 function facetLabel(facet: LibraryRecord["facet"], t: (key: string) => string) {
   switch (facet) {
     case "MOVIE":
@@ -109,11 +127,12 @@ function facetLabel(facet: LibraryRecord["facet"], t: (key: string) => string) {
 function permissionOptions(
   permissions: string[] | undefined,
   known: string[],
-  t: (key: string) => string,
+  t: Translate,
 ): PermissionOption[] {
   return (permissions ?? known).map((permission) => ({
     value: permission,
     label: permissionLabel(permission, t),
+    description: permissionDescription(permission, t),
   }));
 }
 

@@ -229,6 +229,10 @@ test("run control refusals are said in translation, whatever their error code", 
     "activity.jobs.refusal.sharedCancelDenied",
   );
   assert.equal(
+    jobRunRefusalKey(refusal("UNAUTHORIZED", "EXTERNAL_WORK_NOT_OWNER")),
+    "operations.refusal.notOwner",
+  );
+  assert.equal(
     jobRunErrorMessage(
       refusal("VALIDATION_ERROR", "JOB_RUN_NOT_PAUSABLE"),
       t,

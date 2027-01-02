@@ -5529,6 +5529,8 @@ const ro: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Omite pentru IP-uri locale",
   "settings.securitySkipLocalIpsHelp":
     "Când este activat, apelanții din 10.0.0.0/8, 172.16.0.0/12 sau 192.168.0.0/16 pot accesa PrimeScryer fără autentificare.",
+  "settings.securityApiKeysRestrictHelp":
+    "Numai utilizatorii cu permisiunea „{{settings}}” pot crea sau folosi chei API. Excepția este un cont a cărui singură permisiune este „{{external}}”. Cheile existente se păstrează și funcționează din nou dacă permisiunea este restabilită sau dacă această setare este dezactivată.",
   "settings.securityMcpEnabled": "Permite serverul MCP",
   "settings.securityMcpEnabledHelp":
     "Permite agenților de programare să folosească abilitățile PrimeScryer prin MCP la /mcp cu o cheie API. Când este oprit, fiecare cerere MCP este refuzată; cheile API continuă să funcționeze cu API-ul GraphQL.",
@@ -6142,6 +6144,7 @@ const ro: LocaleDictionary = {
   "operations.refusal.progress": "Valori de progres nevalide.",
   "operations.refusal.items": "Raportează cel mult 20 de elemente recente.",
   "operations.refusal.record": "Înregistrare nevalidă pentru sarcina externă.",
+  "operations.refusal.notOwner": "Această sarcină externă aparține altui cont.",
   "operations.refusal.orphaned": "Niciun raport de peste 24 de ore.",
   "operations.refusal.stopping": "Sarcina este deja în curs de oprire.",
   "operations.refusal.capacity": "Prea multe sarcini externe active.",
@@ -15803,6 +15806,10 @@ const ro: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gestionarea setărilor de sistem",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gestionarea setărilor catalogului",
   "permissions.MANAGE_LISTS": "Gestionarea listelor",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Raportarea sarcinilor externe (pentru programe)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Pentru un cont folosit de programe externe. Pornește, actualizează și încheie propriile sarcini în „{{operations}}”, raportează starea serverului său și citește regulile bibliotecilor. Nu vede titlurile, nu modifică setările și nu se atinge de sarcinile altui cont. „{{settings}}” o include deja.",
   "permissions.VIEW": "Vizualizare",
   "permissions.MANAGE_TITLES": "Gestionarea titlurilor",
   "permissions.RESOLVE_IMPORTS": "Rezolvarea importurilor",

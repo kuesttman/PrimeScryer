@@ -5223,6 +5223,8 @@ const de: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Für lokale IPs überspringen",
   "settings.securitySkipLocalIpsHelp":
     "Wenn aktiviert, können Aufrufer aus 10.0.0.0/8, 172.16.0.0/12 oder 192.168.0.0/16 ohne Anmeldung auf PrimeScryer zugreifen.",
+  "settings.securityApiKeysRestrictHelp":
+    "Nur Benutzer mit „{{settings}}“ können API-Schlüssel erstellen oder verwenden. Ausgenommen ist ein Konto, dessen einzige Berechtigung „{{external}}“ ist. Vorhandene Schlüssel bleiben erhalten und funktionieren wieder, wenn die Berechtigung wiederhergestellt oder diese Einstellung deaktiviert wird.",
   "settings.securityMcpEnabled": "MCP-Server erlauben",
   "settings.securityMcpEnabledHelp":
     "Erlaubt Coding-Agenten, die Skills von PrimeScryer über MCP unter /mcp mit einem API-Schlüssel zu nutzen. Ist es aus, wird jede MCP-Anfrage abgelehnt; API-Schlüssel funktionieren weiterhin mit der GraphQL-API.",
@@ -5837,6 +5839,8 @@ const de: LocaleDictionary = {
   "operations.refusal.progress": "Ungültige Fortschrittswerte.",
   "operations.refusal.items": "Höchstens 20 aktuelle Elemente melden.",
   "operations.refusal.record": "Ungültiger Datensatz der externen Aufgabe.",
+  "operations.refusal.notOwner":
+    "Diese externe Aufgabe gehört zu einem anderen Konto.",
   "operations.refusal.orphaned": "Seit über 24 Stunden keine Meldung.",
   "operations.refusal.stopping": "Die Aufgabe wird bereits gestoppt.",
   "operations.refusal.capacity": "Zu viele externe Aufgaben sind aktiv.",
@@ -15346,6 +15350,9 @@ const de: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Systemeinstellungen verwalten",
   "permissions.MANAGE_CATALOG_SETTINGS": "Katalogeinstellungen verwalten",
   "permissions.MANAGE_LISTS": "Listen verwalten",
+  "permissions.RUN_EXTERNAL_WORK": "Externe Aufgaben melden (für Programme)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Für ein Konto, das externe Programme verwenden. Es startet, aktualisiert und beendet seine eigenen Aufgaben unter „{{operations}}“, meldet seinen Server und liest die Bibliotheksregeln. Es sieht keine Titel, ändert keine Einstellungen und greift nicht in Aufgaben anderer Konten ein. „{{settings}}“ schließt es bereits ein.",
   "permissions.VIEW": "Ansehen",
   "permissions.MANAGE_TITLES": "Titel verwalten",
   "permissions.RESOLVE_IMPORTS": "Importe auflösen",

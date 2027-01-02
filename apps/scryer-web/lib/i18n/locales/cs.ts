@@ -2320,6 +2320,8 @@ const cs: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Přeskočit pro místní IP adresy",
   "settings.securitySkipLocalIpsHelp":
     "Je-li zapnuto, volající z 10.0.0.0/8, 172.16.0.0/12 nebo 192.168.0.0/16 mohou přistupovat ke PrimeScryeru bez přihlášení.",
+  "settings.securityApiKeysRestrictHelp":
+    "Klíče API mohou vytvářet a používat jen uživatelé s oprávněním „{{settings}}“. Výjimkou je účet, jehož jediným oprávněním je „{{external}}“. Stávající klíče zůstanou zachovány a začnou znovu fungovat, jakmile se oprávnění obnoví nebo se toto nastavení vypne.",
   "settings.securityMcpEnabled": "Povolit server MCP",
   "settings.securityMcpEnabledHelp":
     "Umožní agentům pro programování používat dovednosti PrimeScryeru přes MCP na /mcp s klíčem API. Je-li vypnuto, každý požadavek MCP je odmítnut; klíče API dál fungují s GraphQL API.",
@@ -2902,6 +2904,7 @@ const cs: LocaleDictionary = {
   "operations.refusal.progress": "Neplatné údaje o průběhu.",
   "operations.refusal.items": "Uveďte nejvýše 20 posledních položek.",
   "operations.refusal.record": "Neplatný záznam externí úlohy.",
+  "operations.refusal.notOwner": "Tato externí úloha patří jinému účtu.",
   "operations.refusal.orphaned": "Více než 24 hodin bez hlášení.",
   "operations.refusal.stopping": "Úloha se již zastavuje.",
   "operations.refusal.capacity": "Je aktivních příliš mnoho externích úloh.",
@@ -14522,6 +14525,9 @@ const cs: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Spravovat systémová nastavení",
   "permissions.MANAGE_CATALOG_SETTINGS": "Spravovat nastavení katalogu",
   "permissions.MANAGE_LISTS": "Spravovat seznamy",
+  "permissions.RUN_EXTERNAL_WORK": "Hlásit externí úlohy (pro programy)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Pro účet, který používají externí programy. Spouští, aktualizuje a ukončuje vlastní úlohy na stránce „{{operations}}“, hlásí stav svého serveru a čte pravidla knihoven. Nevidí tituly, nemění nastavení a nezasahuje do úloh jiného účtu. Oprávnění „{{settings}}“ ho už zahrnuje.",
   "permissions.VIEW": "Zobrazit",
   "permissions.MANAGE_TITLES": "Spravovat tituly",
   "permissions.RESOLVE_IMPORTS": "Řešit importy",

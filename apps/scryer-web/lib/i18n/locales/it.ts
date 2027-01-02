@@ -5199,6 +5199,8 @@ const it: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Salta per gli IP locali",
   "settings.securitySkipLocalIpsHelp":
     "Se attivo, i client da 10.0.0.0/8, 172.16.0.0/12 o 192.168.0.0/16 possono accedere a PrimeScryer senza effettuare l'accesso.",
+  "settings.securityApiKeysRestrictHelp":
+    "Solo gli utenti con «{{settings}}» possono creare o usare chiavi API. Fa eccezione un account il cui unico permesso è «{{external}}». Le chiavi esistenti vengono conservate e tornano a funzionare se il permesso viene ripristinato o se questa impostazione viene disattivata.",
   "settings.securityMcpEnabled": "Consenti il server MCP",
   "settings.securityMcpEnabledHelp":
     "Consente agli agenti di programmazione di usare le skill di PrimeScryer tramite MCP su /mcp con una chiave API. Quando è disattivato, ogni richiesta MCP viene rifiutata; le chiavi API continuano a funzionare con l'API GraphQL.",
@@ -5818,6 +5820,8 @@ const it: LocaleDictionary = {
   "operations.refusal.items": "Indica al massimo 20 elementi recenti.",
   "operations.refusal.record":
     "Registrazione dell’attività esterna non valida.",
+  "operations.refusal.notOwner":
+    "Questa attività esterna appartiene a un altro account.",
   "operations.refusal.orphaned": "Nessun aggiornamento da oltre 24 ore.",
   "operations.refusal.stopping": "L’attività si sta già arrestando.",
   "operations.refusal.capacity": "Troppe attività esterne attive.",
@@ -15338,6 +15342,10 @@ const it: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gestire le impostazioni di sistema",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gestire le impostazioni del catalogo",
   "permissions.MANAGE_LISTS": "Gestire le liste",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Segnalare attività esterne (per i programmi)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Per un account usato da programmi esterni. Avvia, aggiorna e conclude le proprie attività in «{{operations}}», comunica lo stato del proprio server e legge le regole delle librerie. Non vede i titoli, non modifica le impostazioni e non tocca le attività di un altro account. «{{settings}}» lo include già.",
   "permissions.VIEW": "Visualizzare",
   "permissions.MANAGE_TITLES": "Gestire i titoli",
   "permissions.RESOLVE_IMPORTS": "Risolvere le importazioni",

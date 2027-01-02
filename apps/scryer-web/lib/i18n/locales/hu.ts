@@ -5484,6 +5484,8 @@ const hu: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Kihagyás helyi IP-címeknél",
   "settings.securitySkipLocalIpsHelp":
     "Ha engedélyezve van, a 10.0.0.0/8, 172.16.0.0/12 vagy 192.168.0.0/16 tartományból érkező hívók bejelentkezés nélkül elérhetik a PrimeScryert.",
+  "settings.securityApiKeysRestrictHelp":
+    "Csak a(z) „{{settings}}” jogosultsággal rendelkező felhasználók hozhatnak létre vagy használhatnak API-kulcsokat. Kivétel az a fiók, amelynek egyetlen jogosultsága a(z) „{{external}}”. A meglévő kulcsok megmaradnak, és újra működnek, ha a jogosultságot visszaállítják, vagy ezt a beállítást kikapcsolják.",
   "settings.securityMcpEnabled": "MCP-szerver engedélyezése",
   "settings.securityMcpEnabledHelp":
     "Lehetővé teszi, hogy kódolóügynökök API-kulccsal használják a PrimeScryer képességeit MCP-n keresztül a /mcp címen. Kikapcsolva a PrimeScryer minden MCP-kérést elutasít; az API-kulcsok a GraphQL API-val továbbra is működnek.",
@@ -6071,6 +6073,8 @@ const hu: LocaleDictionary = {
   "operations.refusal.progress": "Érvénytelen előrehaladási adatok.",
   "operations.refusal.items": "Legfeljebb 20 legutóbbi elem adható meg.",
   "operations.refusal.record": "Érvénytelen külső feladatbejegyzés.",
+  "operations.refusal.notOwner":
+    "Ez a külső feladat egy másik fiókhoz tartozik.",
   "operations.refusal.orphaned": "Több mint 24 órája nem érkezett jelentés.",
   "operations.refusal.stopping": "A feladat leállítása már folyamatban van.",
   "operations.refusal.capacity": "Túl sok külső feladat aktív.",
@@ -15513,6 +15517,9 @@ const hu: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Rendszerbeállítások kezelése",
   "permissions.MANAGE_CATALOG_SETTINGS": "Katalógusbeállítások kezelése",
   "permissions.MANAGE_LISTS": "Listák kezelése",
+  "permissions.RUN_EXTERNAL_WORK": "Külső feladatok jelentése (programoknak)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Külső programok által használt fiókhoz. Elindítja, frissíti és lezárja a saját feladatait a(z) „{{operations}}” oldalon, jelenti a kiszolgálója állapotát, és olvassa a könyvtárszabályokat. Nem látja a címeket, nem módosít beállításokat, és nem nyúl más fiók feladataihoz. A(z) „{{settings}}” jogosultság ezt már tartalmazza.",
   "permissions.VIEW": "Megtekintés",
   "permissions.MANAGE_TITLES": "Címek kezelése",
   "permissions.RESOLVE_IMPORTS": "Importálások megoldása",

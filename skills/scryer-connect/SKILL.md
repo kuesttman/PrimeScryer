@@ -34,6 +34,9 @@ permissions. Full table: `references/permissions.md`. Briefly:
 - `MANAGE_SYSTEM_SETTINGS`: download clients, indexers, notifications,
   creating indexers and clients during arr import.
 - `MANAGE_USERS`, `MANAGE_PERMISSIONS`, `MANAGE_LISTS`: only those areas.
+- `RUN_EXTERNAL_WORK`: for a program outside Scryer. It starts, reports and
+  finishes its own external work, reports its server and reads the library
+  rules, nothing else. `MANAGE_SYSTEM_SETTINGS` includes it.
 
 First admin account has all of them.
 

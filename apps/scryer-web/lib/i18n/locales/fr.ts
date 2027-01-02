@@ -5219,6 +5219,8 @@ const fr: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Ignorer pour les IP locales",
   "settings.securitySkipLocalIpsHelp":
     "Lorsque cette option est activée, les appelants provenant de 10.0.0.0/8, 172.16.0.0/12 ou 192.168.0.0/16 peuvent accéder à PrimeScryer sans se connecter.",
+  "settings.securityApiKeysRestrictHelp":
+    "Seuls les utilisateurs disposant de « {{settings}} » peuvent créer ou utiliser des clés d’API. Seule exception : un compte dont l’unique autorisation est « {{external}} ». Les clés existantes sont conservées et fonctionnent à nouveau si l’autorisation est rétablie ou si ce paramètre est désactivé.",
   "settings.securityMcpEnabled": "Autoriser le serveur MCP",
   "settings.securityMcpEnabledHelp":
     "Permet aux agents de programmation d'utiliser les compétences de PrimeScryer via MCP sur /mcp avec une clé d'API. Lorsque cette option est désactivée, toutes les requêtes MCP sont refusées ; les clés d'API continuent de fonctionner avec l'API GraphQL.",
@@ -5843,6 +5845,8 @@ const fr: LocaleDictionary = {
   "operations.refusal.progress": "Valeurs de progression non valides.",
   "operations.refusal.items": "Indiquez au plus 20 éléments récents.",
   "operations.refusal.record": "Enregistrement de tâche externe non valide.",
+  "operations.refusal.notOwner":
+    "Cette tâche externe appartient à un autre compte.",
   "operations.refusal.orphaned": "Aucun rapport depuis plus de 24 heures.",
   "operations.refusal.stopping": "La tâche est déjà en cours d’arrêt.",
   "operations.refusal.capacity": "Trop de tâches externes actives.",
@@ -15451,6 +15455,10 @@ const fr: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gérer les paramètres système",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gérer les paramètres du catalogue",
   "permissions.MANAGE_LISTS": "Gérer les listes",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Signaler des tâches externes (pour les programmes)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Pour un compte utilisé par des programmes externes. Il démarre, met à jour et termine ses propres tâches dans « {{operations}} », transmet l’état de son serveur et lit les règles des bibliothèques. Il ne voit pas les titres, ne modifie pas les paramètres et ne touche pas aux tâches d’un autre compte. « {{settings}} » l’inclut déjà.",
   "permissions.VIEW": "Consulter",
   "permissions.MANAGE_TITLES": "Gérer les titres",
   "permissions.RESOLVE_IMPORTS": "Résoudre les importations",
