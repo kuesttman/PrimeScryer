@@ -15352,7 +15352,7 @@ const pt_BR: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Gerenciar listas",
   "permissions.RUN_EXTERNAL_WORK": "Relatar tarefas externas (para programas)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Para uma conta usada por programas externos. Ela inicia, atualiza e encerra as próprias tarefas em “{{operations}}”, informa o estado do servidor e lê as regras das bibliotecas. Não vê títulos, não muda configurações e não mexe em tarefas de outra conta. “{{settings}}” já inclui esta permissão.",
+    "Para uma conta usada por programas externos. Ela inicia, atualiza e encerra as próprias tarefas em “{{operations}}”, informa o estado do servidor e lê as regras das bibliotecas. Não vê títulos, não muda configurações e não mexe em tarefas de outra conta. “{{settings}}” já inclui esta permissão. Ela também envia a lista de fontes dos itens faltantes.",
   "permissions.VIEW": "Visualizar",
   "permissions.MANAGE_TITLES": "Gerenciar títulos",
   "permissions.RESOLVE_IMPORTS": "Resolver importações",

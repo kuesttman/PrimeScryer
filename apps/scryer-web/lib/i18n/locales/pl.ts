@@ -15691,7 +15691,7 @@ const pl: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Zgłaszanie zadań zewnętrznych (dla programów)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Dla konta używanego przez programy zewnętrzne. Uruchamia, aktualizuje i kończy własne zadania na stronie „{{operations}}”, zgłasza stan swojego serwera i odczytuje reguły bibliotek. Nie widzi tytułów, nie zmienia ustawień i nie rusza zadań innego konta. Uprawnienie „{{settings}}” już je obejmuje.",
+    "Dla konta używanego przez programy zewnętrzne. Uruchamia, aktualizuje i kończy własne zadania na stronie „{{operations}}”, zgłasza stan swojego serwera i odczytuje reguły bibliotek. Nie widzi tytułów, nie zmienia ustawień i nie rusza zadań innego konta. Uprawnienie „{{settings}}” już je obejmuje. Wysyła też listę źródeł brakujących pozycji.",
   "permissions.VIEW": "Podgląd",
   "permissions.MANAGE_TITLES": "Zarządzanie tytułami",
   "permissions.RESOLVE_IMPORTS": "Rozwiązywanie importów",

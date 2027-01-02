@@ -15194,7 +15194,7 @@ const ja: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "リストの管理",
   "permissions.RUN_EXTERNAL_WORK": "外部タスクの報告（プログラム用）",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "外部プログラムが使うアカウント向けです。「{{operations}}」で自分のタスクを開始、更新、終了し、サーバーの状態を報告し、ライブラリのルールを読み取ります。タイトルの閲覧、設定の変更、他のアカウントのタスクの操作はできません。「{{settings}}」にはこの権限が含まれています。",
+    "外部プログラムが使うアカウント向けです。「{{operations}}」で自分のタスクを開始、更新、終了し、サーバーの状態を報告し、ライブラリのルールを読み取ります。タイトルの閲覧、設定の変更、他のアカウントのタスクの操作はできません。「{{settings}}」にはこの権限が含まれています。不足コンテンツの取得元リストも送信します。",
   "permissions.VIEW": "閲覧",
   "permissions.MANAGE_TITLES": "タイトルの管理",
   "permissions.RESOLVE_IMPORTS": "インポートの解決",

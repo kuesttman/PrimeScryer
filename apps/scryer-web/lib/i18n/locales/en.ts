@@ -15258,7 +15258,7 @@ const en: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Manage Lists",
   "permissions.RUN_EXTERNAL_WORK": "Report External Jobs (for programs)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "For an account used by external programs. It starts, updates, and finishes its own jobs in “{{operations}}”, reports its server, and reads the library rules. It cannot see titles, change settings, or touch another account's jobs. “{{settings}}” already includes it.",
+    "For an account used by external programs. It starts, updates, and finishes its own jobs in “{{operations}}”, reports its server, and reads the library rules. It cannot see titles, change settings, or touch another account's jobs. “{{settings}}” already includes it. It also sends the list of where missing items can come from.",
   "permissions.VIEW": "View",
   "permissions.MANAGE_TITLES": "Manage Titles",
   "permissions.RESOLVE_IMPORTS": "Resolve Imports",

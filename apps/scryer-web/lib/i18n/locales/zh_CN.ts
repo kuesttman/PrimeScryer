@@ -13648,7 +13648,7 @@ const zh_CN: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "管理列表",
   "permissions.RUN_EXTERNAL_WORK": "报告外部任务（供程序使用）",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "适用于外部程序使用的账户。它可以在“{{operations}}”中启动、更新和结束自己的任务，报告所在服务器的状态，并读取媒体库规则。它不能查看作品、更改设置或操作其他账户的任务。“{{settings}}”已包含此权限。",
+    "适用于外部程序使用的账户。它可以在“{{operations}}”中启动、更新和结束自己的任务，报告所在服务器的状态，并读取媒体库规则。它不能查看作品、更改设置或操作其他账户的任务。“{{settings}}”已包含此权限。它还会发送缺失内容的来源列表。",
   "permissions.VIEW": "检视",
   "permissions.MANAGE_TITLES": "管理作品",
   "permissions.RESOLVE_IMPORTS": "处理导入",

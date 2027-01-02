@@ -15555,7 +15555,7 @@ const da: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Rapportere eksterne opgaver (for programmer)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Til en konto, som eksterne programmer bruger. Den starter, opdaterer og afslutter sine egne opgaver i »{{operations}}«, rapporterer sin server og læser biblioteksreglerne. Den kan ikke se titler, ændre indstillinger eller røre en anden kontos opgaver. »{{settings}}« omfatter den allerede.",
+    "Til en konto, som eksterne programmer bruger. Den starter, opdaterer og afslutter sine egne opgaver i »{{operations}}«, rapporterer sin server og læser biblioteksreglerne. Den kan ikke se titler, ændre indstillinger eller røre en anden kontos opgaver. »{{settings}}« omfatter den allerede. Den sender også listen over, hvor manglende indhold kan hentes.",
   "permissions.VIEW": "Vis",
   "permissions.MANAGE_TITLES": "Administrer titler",
   "permissions.RESOLVE_IMPORTS": "Løs importer",

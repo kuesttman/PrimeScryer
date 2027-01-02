@@ -14581,7 +14581,7 @@ const cs: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Spravovat seznamy",
   "permissions.RUN_EXTERNAL_WORK": "Hlásit externí úlohy (pro programy)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Pro účet, který používají externí programy. Spouští, aktualizuje a ukončuje vlastní úlohy na stránce „{{operations}}“, hlásí stav svého serveru a čte pravidla knihoven. Nevidí tituly, nemění nastavení a nezasahuje do úloh jiného účtu. Oprávnění „{{settings}}“ ho už zahrnuje.",
+    "Pro účet, který používají externí programy. Spouští, aktualizuje a ukončuje vlastní úlohy na stránce „{{operations}}“, hlásí stav svého serveru a čte pravidla knihoven. Nevidí tituly, nemění nastavení a nezasahuje do úloh jiného účtu. Oprávnění „{{settings}}“ ho už zahrnuje. Odesílá také seznam zdrojů, ze kterých lze získat chybějící obsah.",
   "permissions.VIEW": "Zobrazit",
   "permissions.MANAGE_TITLES": "Spravovat tituly",
   "permissions.RESOLVE_IMPORTS": "Řešit importy",

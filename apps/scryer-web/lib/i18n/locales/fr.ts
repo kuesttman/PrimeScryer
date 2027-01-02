@@ -15515,7 +15515,7 @@ const fr: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Signaler des tâches externes (pour les programmes)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Pour un compte utilisé par des programmes externes. Il démarre, met à jour et termine ses propres tâches dans « {{operations}} », transmet l’état de son serveur et lit les règles des bibliothèques. Il ne voit pas les titres, ne modifie pas les paramètres et ne touche pas aux tâches d’un autre compte. « {{settings}} » l’inclut déjà.",
+    "Pour un compte utilisé par des programmes externes. Il démarre, met à jour et termine ses propres tâches dans « {{operations}} », transmet l’état de son serveur et lit les règles des bibliothèques. Il ne voit pas les titres, ne modifie pas les paramètres et ne touche pas aux tâches d’un autre compte. « {{settings}} » l’inclut déjà. Il envoie aussi la liste des sources des contenus manquants.",
   "permissions.VIEW": "Consulter",
   "permissions.MANAGE_TITLES": "Gérer les titres",
   "permissions.RESOLVE_IMPORTS": "Résoudre les importations",

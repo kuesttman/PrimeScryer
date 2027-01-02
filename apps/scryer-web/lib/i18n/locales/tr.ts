@@ -15307,7 +15307,7 @@ const tr: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Listeleri yönet",
   "permissions.RUN_EXTERNAL_WORK": "Harici görevleri bildir (programlar için)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Harici programların kullandığı bir hesap içindir. “{{operations}}” sayfasında kendi görevlerini başlatır, günceller ve bitirir, sunucusunun durumunu bildirir ve kitaplık kurallarını okur. Başlıkları göremez, ayarları değiştiremez ve başka bir hesabın görevlerine dokunamaz. “{{settings}}” bunu zaten içerir.",
+    "Harici programların kullandığı bir hesap içindir. “{{operations}}” sayfasında kendi görevlerini başlatır, günceller ve bitirir, sunucusunun durumunu bildirir ve kitaplık kurallarını okur. Başlıkları göremez, ayarları değiştiremez ve başka bir hesabın görevlerine dokunamaz. “{{settings}}” bunu zaten içerir. Ayrıca eksik içeriklerin kaynak listesini gönderir.",
   "permissions.VIEW": "Görüntüle",
   "permissions.MANAGE_TITLES": "Yapımları yönet",
   "permissions.RESOLVE_IMPORTS": "İçe aktarmaları çöz",

@@ -15410,7 +15410,7 @@ const de: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Listen verwalten",
   "permissions.RUN_EXTERNAL_WORK": "Externe Aufgaben melden (für Programme)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Für ein Konto, das externe Programme verwenden. Es startet, aktualisiert und beendet seine eigenen Aufgaben unter „{{operations}}“, meldet seinen Server und liest die Bibliotheksregeln. Es sieht keine Titel, ändert keine Einstellungen und greift nicht in Aufgaben anderer Konten ein. „{{settings}}“ schließt es bereits ein.",
+    "Für ein Konto, das externe Programme verwenden. Es startet, aktualisiert und beendet seine eigenen Aufgaben unter „{{operations}}“, meldet seinen Server und liest die Bibliotheksregeln. Es sieht keine Titel, ändert keine Einstellungen und greift nicht in Aufgaben anderer Konten ein. „{{settings}}“ schließt es bereits ein. Es sendet auch die Liste der Quellen für fehlende Inhalte.",
   "permissions.VIEW": "Ansehen",
   "permissions.MANAGE_TITLES": "Titel verwalten",
   "permissions.RESOLVE_IMPORTS": "Importe auflösen",

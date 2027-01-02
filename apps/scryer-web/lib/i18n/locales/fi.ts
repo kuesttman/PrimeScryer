@@ -15506,7 +15506,7 @@ const fi: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Hallitse listoja",
   "permissions.RUN_EXTERNAL_WORK": "Raportoi ulkoisia tehtäviä (ohjelmille)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Tilille, jota ulkoiset ohjelmat käyttävät. Se käynnistää, päivittää ja päättää omat tehtävänsä sivulla ”{{operations}}”, raportoi palvelimensa tilan ja lukee kirjastosäännöt. Se ei näe nimikkeitä, muuta asetuksia eikä koske toisen tilin tehtäviin. ”{{settings}}” sisältää sen jo.",
+    "Tilille, jota ulkoiset ohjelmat käyttävät. Se käynnistää, päivittää ja päättää omat tehtävänsä sivulla ”{{operations}}”, raportoi palvelimensa tilan ja lukee kirjastosäännöt. Se ei näe nimikkeitä, muuta asetuksia eikä koske toisen tilin tehtäviin. ”{{settings}}” sisältää sen jo. Se lähettää myös luettelon lähteistä, joista puuttuvan sisällön voi saada.",
   "permissions.VIEW": "Näytä",
   "permissions.MANAGE_TITLES": "Hallitse nimikkeitä",
   "permissions.RESOLVE_IMPORTS": "Ratkaise tuonnit",

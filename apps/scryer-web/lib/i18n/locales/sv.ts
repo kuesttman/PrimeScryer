@@ -15611,7 +15611,7 @@ const sv: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Hantera listor",
   "permissions.RUN_EXTERNAL_WORK": "Rapportera externa uppgifter (för program)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "För ett konto som externa program använder. Det startar, uppdaterar och avslutar sina egna uppgifter i ”{{operations}}”, rapporterar sin server och läser biblioteksreglerna. Det kan inte se titlar, ändra inställningar eller röra ett annat kontos uppgifter. ”{{settings}}” omfattar det redan.",
+    "För ett konto som externa program använder. Det startar, uppdaterar och avslutar sina egna uppgifter i ”{{operations}}”, rapporterar sin server och läser biblioteksreglerna. Det kan inte se titlar, ändra inställningar eller röra ett annat kontos uppgifter. ”{{settings}}” omfattar det redan. Det skickar också listan över källor för saknat innehåll.",
   "permissions.VIEW": "Visa",
   "permissions.MANAGE_TITLES": "Hantera titlar",
   "permissions.RESOLVE_IMPORTS": "Lösa importer",

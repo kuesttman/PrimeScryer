@@ -13265,7 +13265,7 @@ const zh_HK: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "管理清單",
   "permissions.RUN_EXTERNAL_WORK": "回報外部工作（供程式使用）",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "適用於外部程式使用的帳戶。它可以在「{{operations}}」中開始、更新和結束自己的工作，回報所在伺服器的狀態，並讀取媒體庫規則。它不能檢視作品、更改設定或處理其他帳戶的工作。「{{settings}}」已包含此權限。",
+    "適用於外部程式使用的帳戶。它可以在「{{operations}}」中開始、更新和結束自己的工作，回報所在伺服器的狀態，並讀取媒體庫規則。它不能檢視作品、更改設定或處理其他帳戶的工作。「{{settings}}」已包含此權限。它亦會傳送缺漏內容的來源清單。",
   "permissions.VIEW": "檢視",
   "permissions.MANAGE_TITLES": "管理作品",
   "permissions.RESOLVE_IMPORTS": "處理導入",

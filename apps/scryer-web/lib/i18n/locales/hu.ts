@@ -15573,7 +15573,7 @@ const hu: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Listák kezelése",
   "permissions.RUN_EXTERNAL_WORK": "Külső feladatok jelentése (programoknak)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Külső programok által használt fiókhoz. Elindítja, frissíti és lezárja a saját feladatait a(z) „{{operations}}” oldalon, jelenti a kiszolgálója állapotát, és olvassa a könyvtárszabályokat. Nem látja a címeket, nem módosít beállításokat, és nem nyúl más fiók feladataihoz. A(z) „{{settings}}” jogosultság ezt már tartalmazza.",
+    "Külső programok által használt fiókhoz. Elindítja, frissíti és lezárja a saját feladatait a(z) „{{operations}}” oldalon, jelenti a kiszolgálója állapotát, és olvassa a könyvtárszabályokat. Nem látja a címeket, nem módosít beállításokat, és nem nyúl más fiók feladataihoz. A(z) „{{settings}}” jogosultság ezt már tartalmazza. Elküldi a hiányzó tartalmak forráslistáját is.",
   "permissions.VIEW": "Megtekintés",
   "permissions.MANAGE_TITLES": "Címek kezelése",
   "permissions.RESOLVE_IMPORTS": "Importálások megoldása",

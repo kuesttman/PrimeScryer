@@ -15235,7 +15235,7 @@ const nl: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "Lijsten beheren",
   "permissions.RUN_EXTERNAL_WORK": "Externe taken melden (voor programma's)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Voor een account dat externe programma's gebruiken. Het start, actualiseert en voltooit zijn eigen taken in ‘{{operations}}’, meldt de status van zijn server en leest de bibliotheekregels. Het ziet geen titels, wijzigt geen instellingen en raakt taken van een ander account niet aan. ‘{{settings}}’ omvat dit al.",
+    "Voor een account dat externe programma's gebruiken. Het start, actualiseert en voltooit zijn eigen taken in ‘{{operations}}’, meldt de status van zijn server en leest de bibliotheekregels. Het ziet geen titels, wijzigt geen instellingen en raakt taken van een ander account niet aan. ‘{{settings}}’ omvat dit al. Het stuurt ook de lijst met bronnen voor ontbrekende inhoud.",
   "permissions.VIEW": "Bekijken",
   "permissions.MANAGE_TITLES": "Titels beheren",
   "permissions.RESOLVE_IMPORTS": "Imports afhandelen",

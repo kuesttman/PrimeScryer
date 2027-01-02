@@ -114,7 +114,18 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
         )
         .await
         .unwrap();
-    let admin_token = app.issue_access_token(&admin).await.unwrap();
+    // An account that can do nothing but this kind of work.
+    let programs = app
+        .create_user(
+            &admin,
+            "offer-programs".into(),
+            "fixture-password".into(),
+            AppPermissionMask::RUN_EXTERNAL_WORK,
+            vec![],
+        )
+        .await
+        .unwrap();
+    let programs_token = app.issue_access_token(&programs).await.unwrap();
     let viewer_token = app.issue_access_token(&viewer).await.unwrap();
     let restricted_token = app
         .issue_password_change_required_token(&admin, None, false, None)
@@ -141,8 +152,8 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
             list_account_origin_policy: Default::default(),
             authless_web_client_proof: AuthlessWebClientProofState::new(),
         });
-    let admin_call = || Call {
-        token: Some(&admin_token),
+    let program_call = || Call {
+        token: Some(&programs_token),
         query: "",
         encoding: None,
         length: None,
@@ -168,13 +179,13 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
     ] {
         let call_as = Call {
             token,
-            ..admin_call()
+            ..program_call()
         };
         let (got, body) = call(&router, call_as, Body::from(complete.clone())).await;
         assert_eq!((got, body["reason"].as_str()), (status, Some(reason)));
     }
 
-    let (status, body) = call(&router, admin_call(), Body::from(complete.clone())).await;
+    let (status, body) = call(&router, program_call(), Body::from(complete.clone())).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
@@ -183,7 +194,7 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
     // The same list, compressed, writes nothing.
     let compressed = Call {
         encoding: Some("gzip"),
-        ..admin_call()
+        ..program_call()
     };
     let (status, body) = call(&router, compressed, Body::from(gzip(&complete))).await;
     assert_eq!(status, StatusCode::OK);
@@ -258,7 +269,7 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
         let call_with = Call {
             encoding,
             length,
-            ..admin_call()
+            ..program_call()
         };
         assert_eq!(
             call(&router, call_with, Body::from(sent)).await,
@@ -269,7 +280,7 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
         Ok(Bytes::from(complete.clone())),
         Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof)),
     ]));
-    let (status, body) = call(&router, admin_call(), interrupted).await;
+    let (status, body) = call(&router, program_call(), interrupted).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["reason"], refusal::INCOMPLETE);
 
@@ -280,7 +291,7 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
             panic!("a busy request must not read the body")
         },
     ));
-    let (status, body) = call(&router, admin_call(), unread).await;
+    let (status, body) = call(&router, program_call(), unread).await;
     assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(body, json!({"reason": refusal::BUSY}));
     drop(receiving);
@@ -295,7 +306,7 @@ async fn a_list_is_received_whole_from_who_may_send_it_or_not_at_all() {
     assert_eq!(stored().await, 4);
     let shrink = Call {
         query: "?allowShrink=true",
-        ..admin_call()
+        ..program_call()
     };
     let (status, body) = call(&router, shrink, Body::from(list(1, "a.mkv"))).await;
     assert_eq!(status, StatusCode::OK);

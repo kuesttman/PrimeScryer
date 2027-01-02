@@ -14812,7 +14812,7 @@ const ko: LocaleDictionary = {
   "permissions.MANAGE_LISTS": "목록 관리",
   "permissions.RUN_EXTERNAL_WORK": "외부 작업 보고(프로그램용)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "외부 프로그램이 사용하는 계정용입니다. “{{operations}}” 화면에서 자신의 작업을 시작, 갱신, 종료하고 서버 상태를 보고하며 라이브러리 규칙을 읽습니다. 타이틀을 보거나 설정을 바꾸거나 다른 계정의 작업을 건드릴 수 없습니다. “{{settings}}” 권한에는 이미 포함되어 있습니다.",
+    "외부 프로그램이 사용하는 계정용입니다. “{{operations}}” 화면에서 자신의 작업을 시작, 갱신, 종료하고 서버 상태를 보고하며 라이브러리 규칙을 읽습니다. 타이틀을 보거나 설정을 바꾸거나 다른 계정의 작업을 건드릴 수 없습니다. “{{settings}}” 권한에는 이미 포함되어 있습니다. 누락된 콘텐츠의 소스 목록도 보냅니다.",
   "permissions.VIEW": "보기",
   "permissions.MANAGE_TITLES": "타이틀 관리",
   "permissions.RESOLVE_IMPORTS": "가져오기 해결",

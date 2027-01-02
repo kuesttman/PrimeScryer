@@ -15867,7 +15867,7 @@ const ro: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Raportarea sarcinilor externe (pentru programe)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Pentru un cont folosit de programe externe. Pornește, actualizează și încheie propriile sarcini în „{{operations}}”, raportează starea serverului său și citește regulile bibliotecilor. Nu vede titlurile, nu modifică setările și nu se atinge de sarcinile altui cont. „{{settings}}” o include deja.",
+    "Pentru un cont folosit de programe externe. Pornește, actualizează și încheie propriile sarcini în „{{operations}}”, raportează starea serverului său și citește regulile bibliotecilor. Nu vede titlurile, nu modifică setările și nu se atinge de sarcinile altui cont. „{{settings}}” o include deja. Trimite și lista surselor pentru conținutul lipsă.",
   "permissions.VIEW": "Vizualizare",
   "permissions.MANAGE_TITLES": "Gestionarea titlurilor",
   "permissions.RESOLVE_IMPORTS": "Rezolvarea importurilor",

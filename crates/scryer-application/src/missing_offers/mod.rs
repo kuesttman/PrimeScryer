@@ -38,7 +38,7 @@ const SAME_LIST_RECORDED_EVERY: TimeDelta = TimeDelta::days(1);
 /// Clocks differ; a list built further ahead than this is a mistake.
 const MAX_CLOCK_SKEW: TimeDelta = TimeDelta::hours(1);
 /// What a program needs to send the list. The only place that names it.
-const SEND_PERMISSION: AppPermission = AppPermission::ManageSystemSettings;
+const SEND_PERMISSION: AppPermission = AppPermission::RunExternalWork;
 
 /// Declared in the order the kinds are tried in when nothing else tells two
 /// offers apart.

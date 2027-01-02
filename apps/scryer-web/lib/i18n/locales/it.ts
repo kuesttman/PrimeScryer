@@ -15402,7 +15402,7 @@ const it: LocaleDictionary = {
   "permissions.RUN_EXTERNAL_WORK":
     "Segnalare attività esterne (per i programmi)",
   "permissions.RUN_EXTERNAL_WORK.help":
-    "Per un account usato da programmi esterni. Avvia, aggiorna e conclude le proprie attività in «{{operations}}», comunica lo stato del proprio server e legge le regole delle librerie. Non vede i titoli, non modifica le impostazioni e non tocca le attività di un altro account. «{{settings}}» lo include già.",
+    "Per un account usato da programmi esterni. Avvia, aggiorna e conclude le proprie attività in «{{operations}}», comunica lo stato del proprio server e legge le regole delle librerie. Non vede i titoli, non modifica le impostazioni e non tocca le attività di un altro account. «{{settings}}» lo include già. Invia anche l’elenco delle fonti dei contenuti mancanti.",
   "permissions.VIEW": "Visualizzare",
   "permissions.MANAGE_TITLES": "Gestire i titoli",
   "permissions.RESOLVE_IMPORTS": "Risolvere le importazioni",
