@@ -1,4 +1,4 @@
-//! Single-account Telegram connection and read-only discovery.
+//! Single-account Telegram connection, read-only discovery and leaving chats.
 
 mod caption;
 pub mod reason;
@@ -13,7 +13,9 @@ pub use comparison::*;
 mod discovery;
 mod files;
 mod history;
+mod leave;
 pub use files::*;
+pub use leave::*;
 mod ports;
 pub mod refusal;
 mod service;

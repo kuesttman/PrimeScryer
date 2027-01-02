@@ -14,6 +14,8 @@ pub const INVALID_PROGRESS: &str = "EXTERNAL_WORK_INVALID_PROGRESS";
 pub const TOO_MANY_ITEMS: &str = "EXTERNAL_WORK_TOO_MANY_ITEMS";
 /// The id does not identify active external work.
 pub const NOT_ACTIVE: &str = "EXTERNAL_WORK_NOT_ACTIVE";
+/// The run was started by another account, or has no recorded owner.
+pub const NOT_OWNER: &str = "EXTERNAL_WORK_NOT_OWNER";
 /// The stored run or its progress cannot identify valid external work.
 pub const INVALID_RECORD: &str = "EXTERNAL_WORK_INVALID_RECORD";
 /// No report has arrived for more than a day.
@@ -45,6 +47,7 @@ pub const ALL: &[&str] = &[
     INVALID_PROGRESS,
     TOO_MANY_ITEMS,
     NOT_ACTIVE,
+    NOT_OWNER,
     INVALID_RECORD,
     ORPHANED,
     STOPPING,

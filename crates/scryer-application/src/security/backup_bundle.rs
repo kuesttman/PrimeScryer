@@ -2379,7 +2379,7 @@ pub const PRIMESCRYER_BACKUP_TABLES: &[PrimeScryerBackupTable] = &[
     PrimeScryerBackupTable {
         table: "ps_source_programs",
         references: &[],
-        instants: &["valid_until"],
+        instants: &["expires_at"],
     },
     PrimeScryerBackupTable {
         table: "ps_download_services",

@@ -1482,6 +1482,12 @@ enum AppPermissionValue {
 	Allows using the panel agent under the current account.
 	"""
 	USE_AGENT
+	"""
+	Allows a program outside Scryer to register, report and finish its own external work, report
+	its server and read `externalLibraryRules`. Grants nothing else. MANAGE_SYSTEM_SETTINGS
+	includes it.
+	"""
+	RUN_EXTERNAL_WORK
 }
 
 """
@@ -29430,7 +29436,7 @@ type MutationRoot {
 		input: DeleteDownloadInput!
 	): DownloadQueueActionPayload!
 	"""
-	Record health for one of up to 64 external servers. Returns true on acceptance. Requires system settings management.
+	Record health for one of up to 64 external servers. Returns true on acceptance. Requires RUN_EXTERNAL_WORK.
 	"""
 	reportExternalServer(
 		"""
@@ -29448,7 +29454,7 @@ type MutationRoot {
 		input: OperationsLimitsInput!
 	): OperationsLimits!
 	"""
-	Register external work or recover its run by replay key. Requires system settings management.
+	Register external work or recover its run by replay key. Requires RUN_EXTERNAL_WORK.
 	If the run for `key` has ended, this returns that finished run. Use a new `key` to run it again.
 	"""
 	startExternalWork(
@@ -29460,7 +29466,8 @@ type MutationRoot {
 	"""
 	Report a snapshot. Every response repeats the desired state. Apply it idempotently:
 	PAUSE means stay paused, STOP means stop, and CONTINUE means run or resume.
-	Keep reporting while paused. Requires system settings management.
+	Keep reporting while paused. Requires RUN_EXTERNAL_WORK for a run this account started, and
+	MANAGE_SYSTEM_SETTINGS for any other.
 	"""
 	reportExternalWork(
 		"""
@@ -29474,7 +29481,7 @@ type MutationRoot {
 	): ExternalWorkDecision!
 	"""
 	End external work with the producer's outcome, even after a STOP request.
-	Requires system settings management.
+	Requires RUN_EXTERNAL_WORK for a run this account started, and MANAGE_SYSTEM_SETTINGS for any other.
 	"""
 	finishExternalWork(
 		"""
@@ -33283,6 +33290,23 @@ type MutationRoot {
 	Stop the running discovery without marking unseen channels as absent.
 	"""
 	cancelTelegramDiscovery: Boolean!
+	"""
+	Leave channels and groups in the background, one at a time. Nothing is deleted in Telegram or here. Read the result of each one from telegramDepartures.
+	"""
+	leaveTelegramChannels(
+		"""
+		From 1 through 100 distinct dialogs.
+		"""
+		channels: [TelegramLeaveInput!]!,
+		"""
+		Must be true. Returning to a private group can require a new invitation.
+		"""
+		confirmed: Boolean!
+	): Boolean!
+	"""
+	Stop before the next dialog. The one being left is still settled, so read the outcome from telegramDepartures. Dialogs already left are not joined again.
+	"""
+	cancelTelegramDepartures: Boolean!
 	"""
 	Enable or disable one Telegram channel or group.
 	"""
@@ -40753,6 +40777,10 @@ type QueryRoot {
 	"""
 	telegramDiscovery: TelegramDiscovery!
 	"""
+	Outcome of each dialog in the latest request to leave.
+	"""
+	telegramDepartures: TelegramDepartures!
+	"""
 	Channels and groups by name and ID, including those no longer present.
 	"""
 	telegramChannels(
@@ -41480,7 +41508,7 @@ type QueryRoot {
 		scope: LibraryRulesScopeInput!
 	): LibraryRules!
 	"""
-	Library rules of every library, for programs outside Scryer. Requires MANAGE_CATALOG_SETTINGS.
+	Library rules of every library, for programs outside Scryer. Requires RUN_EXTERNAL_WORK or MANAGE_CATALOG_SETTINGS.
 	"""
 	externalLibraryRules: ExternalLibraryRules!
 }
@@ -45315,7 +45343,8 @@ type SecuritySettingsPayload {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
-	Whether API keys are restricted to users with system-settings permission.
+	Whether API keys are restricted to users with system-settings permission. Accounts that hold
+	RUN_EXTERNAL_WORK and nothing else keep theirs.
 	"""
 	apiKeysRestrictToSystemSettingsUsers: Boolean!
 	"""
@@ -47952,6 +47981,50 @@ type TelegramConnection {
 }
 
 """
+The outcome for one dialog.
+"""
+type TelegramDeparture {
+	"""
+	Dialog identifier.
+	"""
+	id: ID!
+	"""
+	Name confirmed by the operator.
+	"""
+	name: String!
+	"""
+	PENDING, LEFT, LEFT_UNSAVED, ALREADY_ABSENT, REFUSED, UNKNOWN or POSTPONED. LEFT_UNSAVED is out of the dialog while the saved list still shows it. UNKNOWN lost the reply from Telegram.
+	"""
+	status: String!
+	"""
+	Stable code for LEFT_UNSAVED, REFUSED, UNKNOWN and POSTPONED.
+	"""
+	code: String
+	"""
+	Seconds Telegram asked to wait before trying again, for UNKNOWN and POSTPONED.
+	"""
+	waitSeconds: Int
+}
+
+"""
+The latest request to leave dialogs in this server process.
+"""
+type TelegramDepartures {
+	"""
+	Whether dialogs are still being left, including a rate limit pause.
+	"""
+	running: Boolean!
+	"""
+	Start of the request, which also identifies it. Empty when there was none.
+	"""
+	startedAt: DateTime
+	"""
+	Every requested dialog, in the requested order.
+	"""
+	channels: [TelegramDeparture!]!
+}
+
+"""
 Progress of the latest discovery in this server process.
 """
 type TelegramDiscovery {
@@ -48177,6 +48250,24 @@ type TelegramHistory {
 	Whether this dialog is in an active read.
 	"""
 	reading: Boolean!
+}
+
+"""
+One channel or group the operator chose to leave.
+"""
+input TelegramLeaveInput {
+	"""
+	Dialog identifier.
+	"""
+	id: ID!
+	"""
+	Name shown to the operator. A dialog that no longer has it is refused.
+	"""
+	name: String!
+	"""
+	Whether leaving is confirmed for a monitored dialog, whose files are then no longer searched.
+	"""
+	sourceConfirmed: Boolean! = false
 }
 
 """
@@ -56708,7 +56799,8 @@ input UpdateSecuritySettingsInput {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
-	Whether API keys are restricted to users with system-settings permission.
+	Whether API keys are restricted to users with system-settings permission. Accounts that hold
+	RUN_EXTERNAL_WORK and nothing else keep theirs.
 	"""
 	apiKeysRestrictToSystemSettingsUsers: Boolean
 	"""

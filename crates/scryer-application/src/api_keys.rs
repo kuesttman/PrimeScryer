@@ -3,7 +3,7 @@ use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use chrono::{Duration, Utc};
-use scryer_domain::{ActorCapability, AppPermissionMask, Id, User};
+use scryer_domain::{ActorCapability, AppPermissionMask, Id, User, UserAuthorization};
 use std::collections::HashSet;
 
 use crate::{ApiKeyProvisioningSource, ApiKeyRecord, AppError, AppResult, AppUseCase};
@@ -323,10 +323,7 @@ impl AppUseCase {
             .security_settings()
             .await?
             .api_keys_restrict_to_system_settings_users
-            && !actor
-                .authorization
-                .app
-                .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+            && !holds_api_keys_while_restricted(&actor.authorization)
         {
             return Err(AppError::unauthorized_reason(crate::error_reasons::api_keys::API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS, "API keys are restricted to users who manage system settings"));
         }
@@ -338,15 +335,28 @@ impl AppUseCase {
             .await?;
         let settings = self.security_settings().await?;
         Ok(!settings.api_keys_restrict_to_system_settings_users
-            || actor
-                .authorization
-                .app
-                .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS))
+            || holds_api_keys_while_restricted(&actor.authorization))
     }
 
     fn api_key_hash(&self, lookup_id: &str, secret: &str) -> String {
         hash_key_material(&self.auth.jwt_signing_salt, "api-key", lookup_id, secret)
     }
+}
+
+/// Who keeps API keys while they are restricted: users who manage system
+/// settings, and accounts made only to run external work. A key acts with
+/// everything its account holds, so an account with any other app permission or
+/// library grant is not one of those.
+fn holds_api_keys_while_restricted(authorization: &UserAuthorization) -> bool {
+    authorization
+        .app
+        .contains(AppPermissionMask::MANAGE_SYSTEM_SETTINGS)
+        || (authorization.app == AppPermissionMask::RUN_EXTERNAL_WORK
+            && authorization.default_library.is_empty()
+            && authorization
+                .libraries
+                .values()
+                .all(|grant| grant.is_empty()))
 }
 
 fn api_key_summary(record: ApiKeyRecord) -> AppResult<ApiKeySummary> {

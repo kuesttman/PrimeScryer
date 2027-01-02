@@ -381,7 +381,8 @@ pub struct SecuritySettingsPayload {
     pub password_min_length: i32,
     /// Whether local IPs may skip login.
     pub skip_login_for_local_ips: bool,
-    /// Whether API keys are restricted to users with system-settings permission.
+    /// Whether API keys are restricted to users with system-settings permission. Accounts that hold
+    /// RUN_EXTERNAL_WORK and nothing else keep theirs.
     pub api_keys_restrict_to_system_settings_users: bool,
     /// The saved MCP switch.
     pub mcp_enabled: bool,
@@ -1954,7 +1955,8 @@ pub struct UpdateSecuritySettingsInput {
     pub password_min_length: i32,
     /// Whether local IPs may skip login.
     pub skip_login_for_local_ips: bool,
-    /// Whether API keys are restricted to users with system-settings permission.
+    /// Whether API keys are restricted to users with system-settings permission. Accounts that hold
+    /// RUN_EXTERNAL_WORK and nothing else keep theirs.
     pub api_keys_restrict_to_system_settings_users: Option<bool>,
     /// Whether the built-in MCP endpoint answers. Needs system-settings permission; omission preserves the saved setting.
     pub mcp_enabled: Option<bool>,

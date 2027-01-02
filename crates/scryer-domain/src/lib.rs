@@ -464,6 +464,9 @@ app_permissions! {
     ManageLists,
     /// Allows using the panel agent under the current account.
     UseAgent,
+    /// Allows a program outside Scryer to report its own work and read the
+    /// library rules, and nothing else. Managing system settings includes it.
+    RunExternalWork,
 }
 
 impl AppPermission {
@@ -475,6 +478,7 @@ impl AppPermission {
             Self::ManageCatalogSettings => "manage_catalog_settings",
             Self::ManageLists => "manage_lists",
             Self::UseAgent => "use_agent",
+            Self::RunExternalWork => "run_external_work",
         }
     }
 
@@ -486,6 +490,7 @@ impl AppPermission {
             "manage_catalog_settings" => Some(Self::ManageCatalogSettings),
             "manage_lists" => Some(Self::ManageLists),
             "use_agent" => Some(Self::UseAgent),
+            "run_external_work" => Some(Self::RunExternalWork),
             _ => None,
         }
     }
@@ -564,6 +569,7 @@ impl AppPermissionMask {
     pub const MANAGE_CATALOG_SETTINGS: Self = Self(1 << 3);
     pub const MANAGE_LISTS: Self = Self(1 << 4);
     pub const USE_AGENT: Self = Self(1 << 5);
+    pub const RUN_EXTERNAL_WORK: Self = Self(1 << 6);
     /// Every declared application permission, including future variants.
     pub const ALL: Self = {
         let mut bits = 0;
@@ -591,6 +597,7 @@ impl AppPermissionMask {
             AppPermission::ManageCatalogSettings => Self::MANAGE_CATALOG_SETTINGS,
             AppPermission::ManageLists => Self::MANAGE_LISTS,
             AppPermission::UseAgent => Self::USE_AGENT,
+            AppPermission::RunExternalWork => Self::RUN_EXTERNAL_WORK,
         }
     }
 
@@ -617,18 +624,38 @@ impl AppPermissionMask {
             ),
             (Self::MANAGE_LISTS, AppPermission::ManageLists),
             (Self::USE_AGENT, AppPermission::UseAgent),
+            (Self::RUN_EXTERNAL_WORK, AppPermission::RunExternalWork),
         ]
         .into_iter()
-        .filter_map(|(mask, permission)| self.contains(mask).then_some(permission))
+        // The granted bits only: an implied permission is not a stored grant,
+        // so it must not be listed, signed into a token or saved back.
+        .filter_map(|(mask, permission)| (self.0 & mask.0 != 0).then_some(permission))
         .collect()
     }
 
-    pub fn contains(self, required: Self) -> bool {
-        (self.0 & required.0) == required.0
+    /// The granted bits plus the ones they imply.
+    ///
+    /// Managing system settings has always covered external work, so masks
+    /// stored before `RUN_EXTERNAL_WORK` existed keep that access, and their
+    /// full administrators stay full administrators.
+    fn effective_bits(self) -> u64 {
+        if self.0 & Self::MANAGE_SYSTEM_SETTINGS.0 != 0 {
+            self.0 | Self::RUN_EXTERNAL_WORK.0
+        } else {
+            self.0
+        }
     }
 
+    /// Whether these grants allow everything in `required`, implied
+    /// permissions included.
+    pub fn contains(self, required: Self) -> bool {
+        (self.effective_bits() & required.0) == required.0
+    }
+
+    /// Whether these grants allow anything in `required`, implied permissions
+    /// included.
     pub fn intersects(self, required: Self) -> bool {
-        (self.0 & required.0) != 0
+        (self.effective_bits() & required.0) != 0
     }
 
     pub fn insert(&mut self, permission: Self) {
@@ -864,6 +891,7 @@ impl UserAuthorization {
                 AppPermission::ManageCatalogSettings,
                 AppPermission::ManageLists,
                 AppPermission::UseAgent,
+                AppPermission::RunExternalWork,
             ]),
             libraries: std::collections::HashMap::new(),
             default_library: LibraryPermissionMask::from_permissions([
@@ -10786,7 +10814,48 @@ mod tests {
                 AppPermissionMask::ALL.bits()
                     & !AppPermissionMask::from_permission(*permission).bits(),
             );
-            assert!(!missing_one.contains(AppPermissionMask::ALL));
+            // Managing system settings implies running external work, so that
+            // one bit alone never decides whether every permission is held.
+            assert_eq!(
+                missing_one.contains(AppPermissionMask::ALL),
+                *permission == AppPermission::RunExternalWork,
+                "{permission:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn system_settings_imply_external_work_without_listing_it() {
+        // The mask of a full administrator saved before the permission existed.
+        let stored = AppPermissionMask::from_bits_retain(0b11_1111);
+        assert!(stored.contains(UserAuthorization::full_admin().app));
+        assert!(stored.intersects(AppPermissionMask::RUN_EXTERNAL_WORK));
+        assert!(
+            !stored
+                .to_permissions()
+                .contains(&AppPermission::RunExternalWork)
+        );
+        assert_eq!(
+            AppPermissionMask::from_permissions(stored.to_permissions()),
+            stored
+        );
+
+        for permission in AppPermission::ALL {
+            let only = AppPermissionMask::from_permission(*permission);
+            assert_eq!(only.to_permissions(), vec![*permission]);
+            assert_eq!(AppPermission::parse(permission.as_str()), Some(*permission));
+            assert_eq!(
+                only.contains(AppPermissionMask::RUN_EXTERNAL_WORK),
+                matches!(
+                    permission,
+                    AppPermission::ManageSystemSettings | AppPermission::RunExternalWork
+                ),
+                "{permission:?}"
+            );
+            // The implication never runs the other way.
+            if *permission != AppPermission::RunExternalWork {
+                assert!(!AppPermissionMask::RUN_EXTERNAL_WORK.intersects(only));
+            }
         }
     }
 }

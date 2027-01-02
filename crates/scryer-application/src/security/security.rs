@@ -49,6 +49,7 @@ impl AppUseCase {
             scryer_domain::AppPermission::ManageCatalogSettings => "manageCatalogSettings",
             scryer_domain::AppPermission::ManageLists => "manageLists",
             scryer_domain::AppPermission::UseAgent => "useAgent",
+            scryer_domain::AppPermission::RunExternalWork => "runExternalWork",
         }
     }
 

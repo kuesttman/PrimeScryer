@@ -2,7 +2,7 @@
 name = "scryer-telegram"
 version = "0.23.3"
 edition.workspace = true
-description = "In-memory Telegram login and read-only channel discovery."
+description = "In-memory Telegram login, read-only channel discovery and leaving channels."
 
 [dependencies]
 async-trait = { workspace = true }

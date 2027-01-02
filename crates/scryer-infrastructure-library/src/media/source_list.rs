@@ -88,7 +88,7 @@ fn select(kind: SourceListKind) -> &'static str {
              ORDER BY LOWER(r.drive_name), r.drive_id LIMIT {}"
         }
         SourceListKind::Program => {
-            "SELECT id, name, enabled, valid_until, server_id FROM ps_source_programs
+            "SELECT id, name, enabled, expires_at, server_id FROM ps_source_programs
              ORDER BY LOWER(name), id LIMIT {}"
         }
     }
@@ -184,7 +184,7 @@ fn decode(kind: SourceListKind, row: &SqlRow, now: DateTime<Utc>) -> AppResult<R
         }
         SourceListKind::Program => {
             source.enabled = row.i64("enabled")? != 0;
-            source.valid_until = row.opt_timestamp("valid_until")?;
+            source.valid_until = row.opt_timestamp("expires_at")?;
             source.server_id = row.opt_text("server_id")?;
             source.health = SourceHealth::NoProgram;
         }
@@ -311,7 +311,7 @@ impl SourceListRepository for SourceListStore {
         let rows = SqlRuntime::execute_write(
             &self.db,
             "create_source_program",
-            "INSERT INTO ps_source_programs (id, name, enabled, valid_until, server_id)
+            "INSERT INTO ps_source_programs (id, name, enabled, expires_at, server_id)
              SELECT {}, {}, {}, {}, {} WHERE (SELECT COUNT(*) FROM ps_source_programs) < {}",
             args,
         )
@@ -328,7 +328,7 @@ impl SourceListRepository for SourceListStore {
         let rows = SqlRuntime::execute_write(
             &self.db,
             "update_source_program",
-            "UPDATE ps_source_programs SET name = {}, enabled = {}, valid_until = {}, server_id = {}
+            "UPDATE ps_source_programs SET name = {}, enabled = {}, expires_at = {}, server_id = {}
              WHERE id = {}",
             args,
         )

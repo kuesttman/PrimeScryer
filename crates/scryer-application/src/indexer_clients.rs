@@ -122,6 +122,10 @@ mod tests {
             .unwrap_err();
         assert_eq!(bypass.reason(), Some(reasons::INTERACTIVE_SESSION_REQUIRED));
         for permission in scryer_domain::AppPermission::ALL {
+            // Managing system settings implies it, so it is never missing alone.
+            if *permission == scryer_domain::AppPermission::RunExternalWork {
+                continue;
+            }
             actor.authorization.app = AppPermissionMask::from_bits_retain(
                 AppPermissionMask::ALL.bits()
                     & !AppPermissionMask::from_permission(*permission).bits(),

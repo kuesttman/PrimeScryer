@@ -434,10 +434,16 @@ impl AppUseCase {
             .rules(scope)
     }
 
-    /// The rules of every library in one read.
+    /// The rules of every library in one read, for the programs that follow
+    /// them and for the users who set them.
     pub async fn external_library_rules(&self, actor: &User) -> AppResult<ExternalLibraryRules> {
-        self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
-            .await?;
+        if !self
+            .has_app_permission(actor, AppPermission::RunExternalWork)
+            .await?
+        {
+            self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
+                .await?;
+        }
         let mut scopes: Vec<RulesScope> = self
             .services
             .catalog
