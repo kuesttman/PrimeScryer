@@ -520,6 +520,49 @@ mod location_lock_tests {
         assert_eq!(title.automatic_naming, None);
     }
 
+    /// The provider sends no name at all when it knows none in Latin letters.
+    #[tokio::test]
+    async fn a_hydration_without_a_name_keeps_the_title_readable() {
+        for (stored, expected) in [("Harbor Kiln", "Harbor Kiln"), ("灯の旅", "Viagem da Luz")]
+        {
+            let (app, user) = crate::lib_tests::bootstrap();
+            let mut title = app
+                .add_title(
+                    &user,
+                    NewTitle {
+                        name: "Harbor Kiln".into(),
+                        facet: MediaFacet::Anime,
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            title.id = Id::new().0;
+            title.name = stored.into();
+            title.automatic_naming = None;
+            title.metadata_language = Some("jpn".into());
+            let title = app.services.catalog.titles.create(title).await.unwrap();
+            let title = app
+                .apply_hydration_result(
+                    title,
+                    crate::series_to_hydration_result(
+                        crate::SeriesMetadata {
+                            name: String::new(),
+                            original_language: Some("ja".into()),
+                            aliases: vec!["Viagem da Luz".into()],
+                            ..Default::default()
+                        },
+                        "jpn",
+                    ),
+                    HydrationSource::Interactive,
+                    DEFAULT_NAMING_LANGUAGE_ORDER,
+                )
+                .await
+                .unwrap();
+            assert_eq!(title.name, expected);
+        }
+    }
+
     #[tokio::test]
     async fn location_locked_hydration_propagates_deferral_without_marking_metadata_complete() {
         let (app, user) = crate::lib_tests::bootstrap();
@@ -2334,7 +2377,7 @@ impl AppUseCase {
             || metadata_update
                 .name
                 .as_deref()
-                .is_some_and(|name| !has_only_latin_letters(name))
+                .is_none_or(|name| !has_only_latin_letters(name))
         {
             metadata_update.automatic_naming_candidate = automatic_name_from_metadata(
                 &metadata_update,
@@ -2343,6 +2386,7 @@ impl AppUseCase {
                 naming_order,
             );
         }
+        metadata_update.fill_missing_name(&title);
 
         // Store anime-specific metadata as tags on the title
         if let Some(primary) =

@@ -25,20 +25,24 @@ pub fn has_only_latin_letters(name: &str) -> bool {
     !NON_LATIN_LETTER.is_match(name)
 }
 
-/// The name to show when a provider offers `incoming`: itself when it is in
-/// Latin letters, else the first usable Latin fallback, else itself.
+/// The name to show when a provider offers `incoming`: the first in Latin
+/// letters among it and the fallbacks, else the first one. Blank names count
+/// as missing.
 pub fn shown_name<'a>(
     incoming: &'a str,
     fallbacks: impl IntoIterator<Item = Option<&'a str>>,
 ) -> &'a str {
-    if has_only_latin_letters(incoming) {
-        return incoming;
+    let mut first = None;
+    for name in std::iter::once(incoming).chain(fallbacks.into_iter().flatten()) {
+        if name.trim().is_empty() {
+            continue;
+        }
+        if has_only_latin_letters(name) {
+            return name;
+        }
+        first.get_or_insert(name);
     }
-    fallbacks
-        .into_iter()
-        .flatten()
-        .find(|name| !name.trim().is_empty() && has_only_latin_letters(name))
-        .unwrap_or(incoming)
+    first.unwrap_or(incoming)
 }
 
 /// Drop a sort title in another script than the Latin name it sorts.
@@ -270,6 +274,15 @@ mod tests {
             ("灯の旅", [None, Some("Viagem da Luz")], "Viagem da Luz"),
             ("Огни гавани", [Some("항구의 등불"), Some("Luzes")], "Luzes"),
             ("बंदरगाह", [Some(" "), None], "बंदरगाह"),
+            // A provider with no readable name sends a blank one.
+            ("", [None, Some("Viagem da Luz")], "Viagem da Luz"),
+            (
+                " ",
+                [Some("灯の旅"), Some("Viagem da Luz")],
+                "Viagem da Luz",
+            ),
+            ("", [Some("灯の旅"), None], "灯の旅"),
+            ("", [Some(" "), None], ""),
         ] {
             assert_eq!(shown_name(incoming, fallbacks), expected);
         }

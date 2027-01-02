@@ -335,7 +335,7 @@ fn differing_id(row: &Episode, named: &EpisodeMetadata) -> bool {
 }
 
 /// Both sides carry an id of the same kind, and no such pair agrees.
-fn is_another_episode(row: &Episode, named: &EpisodeMetadata) -> bool {
+pub(super) fn is_another_episode(row: &Episode, named: &EpisodeMetadata) -> bool {
     let mut compared = false;
     for (stored, incoming) in id_pairs(row, named) {
         if let (Some(stored), Some(incoming)) = (stored, incoming) {

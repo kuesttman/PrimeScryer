@@ -18,6 +18,7 @@ on_both_engines_with_catalog!(
     a_refused_provider_name_stays_findable,
     a_rematch_does_not_keep_the_name_of_the_old_work,
     a_linked_movie_keeps_its_latin_title,
+    a_blank_provider_name_erases_nothing,
 );
 
 const NATIVE: &str = "灯台の旅人";
@@ -108,6 +109,27 @@ async fn a_rematch_does_not_keep_the_name_of_the_old_work(harness: &Harness) {
     );
 }
 
+async fn a_blank_provider_name_erases_nothing(harness: &Harness) {
+    let (store, _) = create(harness, "Harbor Kiln").await;
+    for name in [None, Some(""), Some(" ")] {
+        let title = store
+            .update_title_hydrated_metadata(
+                "subject",
+                TitleMetadataUpdate {
+                    name: name.map(str::to_owned),
+                    metadata_language: Some("por".into()),
+                    metadata_fetched_at: Some("2026-10-06T00:00:00Z".into()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert_eq!(title.name, "Harbor Kiln");
+        assert!(title.tagged_aliases.is_empty());
+        assert!(title.aliases.is_empty());
+    }
+}
+
 async fn a_linked_movie_keeps_its_latin_title(harness: &Harness) {
     create(harness, "Harbor Kiln").await;
     let shows = ShowStore::new(harness.datastore.clone());
@@ -119,7 +141,7 @@ async fn a_linked_movie_keeps_its_latin_title(harness: &Harness) {
             movie: MovieEntity {
                 id: Id::new().0,
                 title: name.into(),
-                sort_title: Some(name.into()),
+                sort_title: Some(name.to_owned()).filter(|name| !name.is_empty()),
                 slug: None,
                 year: Some(2024),
                 overview: None,
@@ -164,6 +186,7 @@ async fn a_linked_movie_keeps_its_latin_title(harness: &Harness) {
         (NATIVE, NATIVE, Some(NATIVE)),
         ("Lantern Keeper", "Lantern Keeper", Some("Lantern Keeper")),
         (NATIVE, "Lantern Keeper", None),
+        ("", "Lantern Keeper", None),
         ("O Faroleiro", "O Faroleiro", Some("O Faroleiro")),
     ] {
         let saved = shows

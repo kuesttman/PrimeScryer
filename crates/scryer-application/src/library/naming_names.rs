@@ -139,6 +139,28 @@ fn awaits_rematched_metadata(title: &Title) -> bool {
 }
 
 impl crate::TitleMetadataUpdate {
+    /// Stand in for the name a full hydration came without, which a provider
+    /// leaves out when it knows none in Latin letters. A readable title keeps
+    /// its name; any other goes through the choice of
+    /// [`Self::settle_shown_name`]. Call it once the automatic naming
+    /// candidate is known.
+    pub(crate) fn fill_missing_name(&mut self, title: &Title) {
+        if self
+            .name
+            .as_deref()
+            .is_some_and(|name| !name.trim().is_empty())
+        {
+            return;
+        }
+        self.name = if awaits_rematched_metadata(title) {
+            self.automatic_naming_candidate
+                .as_ref()
+                .map(|(_, name)| name.clone())
+        } else {
+            (!has_only_latin_letters(&title.name)).then(|| title.name.clone())
+        };
+    }
+
     /// Settle the names of this update against the title it is written to,
     /// before its other fields are applied: pin the automatic disk name and
     /// keep the shown name in Latin letters.
@@ -154,7 +176,7 @@ impl crate::TitleMetadataUpdate {
             title.pin_automatic_naming(language, name);
         }
 
-        if let Some(incoming) = self.name.take().filter(|name| !name.is_empty()) {
+        if let Some(incoming) = self.name.take().filter(|name| !name.trim().is_empty()) {
             let own = (!rematched).then_some(&*title);
             let shown = shown_name(
                 &incoming,
@@ -769,6 +791,41 @@ mod tests {
         let update = settled(&mut title, "Огни гавани", None);
         assert_eq!(update.aliases, ["Light Trip", "Огни гавани"]);
         assert!(update.tagged_aliases.is_empty());
+    }
+
+    #[test]
+    fn a_hydration_without_a_name_replaces_only_an_unreadable_one() {
+        for (current, naming, candidate, expected) in [
+            ("Nome Corrigido", None, Some("Viagem"), "Nome Corrigido"),
+            ("灯の旅", pinned("Disk Name"), None, "Disk Name"),
+            ("灯の旅", None, Some("Viagem"), "Viagem"),
+            ("灯の旅", None, None, "灯の旅"),
+        ] {
+            let mut title = named_title(current, naming);
+            let mut update = crate::TitleMetadataUpdate {
+                automatic_naming_candidate: candidate.map(|name| ("por".into(), name.into())),
+                ..Default::default()
+            };
+            update.fill_missing_name(&title);
+            update.settle_shown_name(&mut title);
+            assert_eq!(
+                update.name.as_deref().unwrap_or(&title.name),
+                expected,
+                "{current}"
+            );
+        }
+
+        // A rematched title is named after its new work, not the old one.
+        let mut title = named_title("Old Work", pinned("Old Work"));
+        title.metadata_language = None;
+        let mut update = crate::TitleMetadataUpdate {
+            automatic_naming_candidate: Some(("por".into(), "Viagem".into())),
+            ..Default::default()
+        };
+        update.fill_missing_name(&title);
+        update.settle_shown_name(&mut title);
+        assert_eq!(update.name.as_deref(), Some("Viagem"));
+        assert!(update.aliases.is_empty() && update.tagged_aliases.is_empty());
     }
 
     #[test]
