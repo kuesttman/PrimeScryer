@@ -40,7 +40,7 @@ Importing Maintainerr rule groups is its own skill:
 | Everything in this skill | `MANAGE_SYSTEM_SETTINGS` |
 | A rule reading a person-targeted fact (save or preview) | also `MANAGE_PERMISSIONS`, else `LIFECYCLE_PERSON_TARGETING_PERMISSION_REQUIRED` |
 | A preview’s `facts` document | also `MANAGE_PERMISSIONS` (null otherwise) |
-| Library rules (accepted formats) | `MANAGE_CATALOG_SETTINGS` instead; `discards` in `ExternalLibraryRules.graphql` also needs `MANAGE_SYSTEM_SETTINGS` |
+| Library rules (accepted formats) | `MANAGE_CATALOG_SETTINGS` instead; `ExternalLibraryRules.graphql` also accepts `RUN_EXTERNAL_WORK`, and its `discards` needs `MANAGE_SYSTEM_SETTINGS` |
 
 ## Rule model
 
