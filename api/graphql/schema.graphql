@@ -45070,7 +45070,8 @@ type SecuritySettingsPayload {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
-	Whether API keys are restricted to users with system-settings permission.
+	Whether API keys are restricted to users with system-settings permission. Accounts that hold
+	RUN_EXTERNAL_WORK and nothing else keep theirs.
 	"""
 	apiKeysRestrictToSystemSettingsUsers: Boolean!
 	"""
@@ -56347,7 +56348,8 @@ input UpdateSecuritySettingsInput {
 	"""
 	skipLoginForLocalIps: Boolean!
 	"""
-	Whether API keys are restricted to users with system-settings permission.
+	Whether API keys are restricted to users with system-settings permission. Accounts that hold
+	RUN_EXTERNAL_WORK and nothing else keep theirs.
 	"""
 	apiKeysRestrictToSystemSettingsUsers: Boolean
 	"""
