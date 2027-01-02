@@ -8065,6 +8065,9 @@ const de: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} optional",
   "nzb.audioLanguageHint":
     "Wie dieses Release bei den Audiosprach-Präferenzen abschneidet",
+  "nzb.audioLanguageProbable": "Portugiesisch wahrscheinlich",
+  "nzb.audioLanguageProbableHint":
+    "Der Name verspricht mehrere Audiospuren, nennt aber keine Sprachen. Die Spuren der Datei werden nach dem Download geprüft.",
   "nzb.noResultsYet": "Noch keine Release-Treffer.",
   "nzb.currentFile": "Aktuelle Datei",
   "nzb.searchFailed": "Release-Suche fehlgeschlagen.",
@@ -10323,6 +10326,8 @@ const de: LocaleDictionary = {
   "status.indexerCreated": "Indexer gespeichert.",
   "status.indexerUpdated": "Indexer aktualisiert.",
   "status.indexerSynced": "Von {{name}} verwaltete Indexer synchronisiert.",
+  "status.indexerSyncedPublicDisabled":
+    "Von {{name}} verwaltete Indexer synchronisiert. Neue öffentliche Indexer, die ausgeschaltet blieben: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} Einträge für die Wiederherstellung von Fehlzuordnungen in die Warteschlange gestellt.",
   "status.titleScanSuccess":
@@ -11736,6 +11741,24 @@ const de: LocaleDictionary = {
     "Wähle die Regel, die ausgeführt werden soll. Regeln handeln nur für sich selbst, daher braucht das sofortige Ausführen genau eine Regel.",
   "settings.lifecycleRunStarted": "Lauf gestartet.",
   "settings.lifecycleRunNotStarted": "Nichts gestartet: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Letzte manuelle Auswertung",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Sie läuft im Hintergrund: Du kannst diese Seite verlassen und zurückkommen.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} ausgewertet · {{matched}} getroffen · {{opened}} eröffnet · {{closed}} geschlossen · {{held}} zurückgehalten · {{errors}} Fehler",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Fehlgeschlagene Regeln: {{failed}}. Ihre Kandidaten wurden zurückgehalten.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Lebenszyklusregeln sind für diese Instanz ausgeschaltet.",
+  "settings.lifecycleRunReason.ruleDisabled": "Diese Regel ist deaktiviert.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Lebenszyklusaktionen sind für diese Instanz pausiert.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Diese Regel läuft bereits. Versuche es erneut, wenn sie fertig ist.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Diese Auswertung läuft bereits.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer wurde beendet, bevor die Auswertung fertig war. Starte sie erneut.",
   "settings.lifecycleEvaluationRunsTitle": "Auswertungsläufe",
   "settings.lifecycleEvaluationRunsEmpty":
     "Noch keine Auswertungsläufe aufgezeichnet.",

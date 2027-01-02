@@ -23,6 +23,7 @@ pub mod action_sequence;
 pub(crate) mod cross_level;
 pub mod declared_actions;
 pub mod evaluation;
+pub(crate) mod evaluation_run;
 pub mod facts;
 pub mod file_tags;
 pub(crate) mod list_facts;
@@ -63,8 +64,8 @@ pub use declared_actions::{
 };
 pub use evaluation::{
     LIFECYCLE_EVALUATION_TITLE_CHUNK, LifecycleCandidateFilter, LifecycleCandidateView,
-    LifecycleEvaluationReport, LifecycleEvaluationTrigger, LifecycleExclusionView, LifecycleGates,
-    LifecycleGatesUpdate, candidate_reason,
+    LifecycleEvaluationFailure, LifecycleEvaluationReport, LifecycleEvaluationTrigger,
+    LifecycleExclusionView, LifecycleGates, LifecycleGatesUpdate, candidate_reason,
 };
 pub(crate) use safety::LifecyclePlaybackCache;
 pub use safety::{

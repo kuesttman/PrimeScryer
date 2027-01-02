@@ -7712,6 +7712,9 @@ const sv: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits.one": "+{{count}} valfritt",
   "nzb.audioLanguageHint":
     "Hur den här utgåvan rankas mot inställningarna för ljudspråk",
+  "nzb.audioLanguageProbable": "Troligen portugisiska",
+  "nzb.audioLanguageProbableHint":
+    "Namnet utlovar mer än ett ljudspår utan att ange språken. Filens spår kontrolleras efter nedladdningen.",
   "nzb.noResultsYet": "Inga matchande utgåvor än.",
   "nzb.currentFile": "Nuvarande fil",
   "nzb.searchFailed": "Sökningen efter utgåvor misslyckades.",
@@ -10286,6 +10289,8 @@ const sv: LocaleDictionary = {
   "status.indexerUpdated": "Indexeraren har uppdaterats.",
   "status.indexerSynced":
     "Indexerare som hanteras av {{name}} har synkroniserats.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexerare som hanteras av {{name}} har synkroniserats. Nya publika indexerare som lämnades avstängda: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} återställningsobjekt för felmatchning har köats.",
   "status.titleScanSuccess":
@@ -11829,6 +11834,24 @@ const sv: LocaleDictionary = {
     "Välj vilken regel som ska agera. Regler agerar bara för sig själva, så att agera nu kräver en regel.",
   "settings.lifecycleRunStarted": "Körningen har startat.",
   "settings.lifecycleRunNotStarted": "Inget startades: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Senaste manuella utvärderingen",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Den körs i bakgrunden: du kan lämna sidan och komma tillbaka.",
+  "settings.lifecycleEvaluationResult":
+    "Utvärderade: {{evaluated}} · matchade: {{matched}} · öppnade: {{opened}} · stängda: {{closed}} · kvarhållna: {{held}} · fel: {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regler som misslyckades: {{failed}}. Deras kandidater hölls kvar.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Livscykelregler är avstängda för den här instansen.",
+  "settings.lifecycleRunReason.ruleDisabled": "Den här regeln är inaktiverad.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Livscykelåtgärder är pausade för den här instansen.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Den här regeln körs redan. Försök igen när den är klar.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Den här utvärderingen körs redan.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stoppades innan utvärderingen var klar. Kör den igen.",
   "settings.lifecycleEvaluationRunsTitle": "Utvärderingskörningar",
   "settings.lifecycleEvaluationRunsEmpty":
     "Inga utvärderingskörningar registrerade än.",

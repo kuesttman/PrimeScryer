@@ -4907,6 +4907,7 @@ mod tests {
                 provider_type: "torrent_rss".to_string(),
                 config_json: r#"{"feed_url":"https://preview.example/rss"}"#.to_string(),
                 is_enabled: true,
+                is_public: false,
                 enable_interactive_search: true,
                 enable_auto_search: true,
                 managed_metadata_json: None,
@@ -4945,6 +4946,7 @@ mod tests {
                 provider_type: "torrent_rss".to_string(),
                 config_json: r#"{"feed_url":"https://new.example/rss"}"#.to_string(),
                 is_enabled: true,
+                is_public: false,
                 enable_interactive_search: false,
                 enable_auto_search: true,
                 managed_metadata_json: Some("{\"source\":\"new\"}".to_string()),
@@ -5298,6 +5300,7 @@ mod tests {
             provider_type: "torrent_rss".to_string(),
             config_json: r#"{"feed_url":"https://child.example/rss"}"#.to_string(),
             is_enabled: true,
+            is_public: false,
             enable_interactive_search: true,
             enable_auto_search: false,
             managed_metadata_json: None,
@@ -5700,6 +5703,7 @@ mod tests {
                     provider_type: "torrent_rss".to_string(),
                     config_json: r#"{"feed_url":"https://seeded.example/rss"}"#.to_string(),
                     is_enabled: true,
+                    is_public: false,
                     enable_interactive_search: true,
                     enable_auto_search: true,
                     managed_metadata_json: None,
@@ -5814,6 +5818,7 @@ mod tests {
                 provider_type: "torrent_rss".to_string(),
                 config_json: r#"{"feed_url":"https://new.example/rss"}"#.to_string(),
                 is_enabled: true,
+                is_public: false,
                 enable_interactive_search: false,
                 enable_auto_search: true,
                 managed_metadata_json: Some("{\"source\":\"new\"}".to_string()),
@@ -5969,6 +5974,7 @@ mod tests {
                     provider_type: "torrent_rss".to_string(),
                     config_json: r#"{"feed_url":"https://keep.example/rss"}"#.to_string(),
                     is_enabled: true,
+                    is_public: false,
                     enable_interactive_search: true,
                     enable_auto_search: false,
                     managed_metadata_json: Some("{\"source\":\"keep\"}".to_string()),
@@ -5990,6 +5996,7 @@ mod tests {
                     provider_type: "torrent_rss".to_string(),
                     config_json: r#"{"feed_url":"https://new.example/rss"}"#.to_string(),
                     is_enabled: true,
+                    is_public: false,
                     enable_interactive_search: false,
                     enable_auto_search: true,
                     managed_metadata_json: Some("{\"source\":\"new\"}".to_string()),
@@ -6221,6 +6228,7 @@ mod tests {
                 provider_type: "prowlarr".to_string(),
                 config_json: format!(r#"{{"base_url":"https://{child_key}.example"}}"#),
                 is_enabled: true,
+                is_public: false,
                 enable_interactive_search: true,
                 enable_auto_search: true,
                 managed_metadata_json: None,
@@ -6295,6 +6303,109 @@ mod tests {
         }
     }
 
+    /// A public tracker that is new to Scryer arrives turned off; one Scryer
+    /// already had, and a new one that is not public, keep the manager's state.
+    /// Afterwards only the operator's switch moves it, whatever a sync brings.
+    #[tokio::test]
+    async fn a_new_public_managed_child_waits_for_the_operator_and_later_syncs_respect_it() {
+        let indexer_repo = Arc::new(RecordingIndexerConfigRepo::new());
+        let mut parent = managed_test_child("parent", None, true, None);
+        parent.provider_type = "manager".to_string();
+        parent.managed_parent_config_id = None;
+        parent.managed_child_key = None;
+        parent.enable_interactive_search = false;
+        parent.enable_auto_search = false;
+        parent.config_json = Some(r#"{"base_url":"https://manager.example"}"#.to_string());
+        indexer_repo.create(parent).await.unwrap();
+        indexer_repo
+            .create(managed_test_child("known-public", None, true, None))
+            .await
+            .unwrap();
+
+        let plan_child = |key: &str, is_public: bool| crate::ManagedIndexerChildPlan {
+            child_key: key.to_string(),
+            name: format!("Synthetic {key}"),
+            provider_type: "torrent_rss".to_string(),
+            config_json: format!(r#"{{"feed_url":"https://{key}.example/rss"}}"#),
+            is_enabled: true,
+            is_public,
+            enable_interactive_search: true,
+            enable_auto_search: true,
+            managed_metadata_json: None,
+            caps_snapshot_json: None,
+            routing_scopes: Vec::new(),
+        };
+        let app = test_app(
+            indexer_repo.clone(),
+            Some(Arc::new(RecordingPluginProvider::with_sync_plan(
+                crate::IndexerSyncPlan {
+                    children: vec![
+                        plan_child("known-public", true),
+                        plan_child("new-public", true),
+                        plan_child("other-public", true),
+                        plan_child("new-private", false),
+                    ],
+                },
+            ))),
+            Arc::new(RecordingSettingsRepository::default()),
+        );
+        let child = async |key: &str| {
+            indexer_repo
+                .list(None)
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|config| config.managed_child_key.as_deref() == Some(key))
+                .unwrap()
+        };
+
+        let first = app
+            .sync_indexer_config(&test_admin(), "parent")
+            .await
+            .unwrap();
+        assert!(child("known-public").await.is_enabled);
+        assert!(child("new-private").await.is_enabled);
+        let new_public = child("new-public").await;
+        let other_public = child("other-public").await;
+        assert!(!new_public.is_enabled);
+        assert!(!other_public.is_enabled);
+        // Its search flags are untouched, so one switch is enough to use it.
+        assert!(new_public.enable_interactive_search);
+        assert!(new_public.enable_auto_search);
+        assert_eq!(first.created_ids.len(), 3);
+        assert_eq!(
+            first.disabled_public_ids,
+            vec![new_public.id.clone(), other_public.id.clone()]
+        );
+
+        let set_enabled = async |id: &str, enabled: bool| {
+            app.update_indexer_config(
+                &test_admin(),
+                IndexerConfigUpdate {
+                    id: id.to_string(),
+                    is_enabled: Some(enabled),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap()
+        };
+        assert!(set_enabled(&new_public.id, true).await.is_enabled);
+        let known_id = child("known-public").await.id;
+        assert!(!set_enabled(&known_id, false).await.is_enabled);
+
+        let second = app
+            .sync_indexer_config(&test_admin(), "parent")
+            .await
+            .unwrap();
+        assert!(second.created_ids.is_empty());
+        assert!(second.disabled_public_ids.is_empty());
+        assert!(child("new-public").await.is_enabled);
+        assert!(!child("other-public").await.is_enabled);
+        assert!(!child("known-public").await.is_enabled);
+        assert!(child("new-private").await.is_enabled);
+    }
+
     #[tokio::test]
     async fn managed_caps_pass_fetches_only_due_children_and_then_nothing() {
         let indexer_repo = Arc::new(RecordingIndexerConfigRepo::new());
@@ -6344,6 +6455,7 @@ mod tests {
                     provider_type: "torrent_rss".to_string(),
                     config_json: format!(r#"{{"feed_url":"https://{key}.example/rss"}}"#),
                     is_enabled: true,
+                    is_public: false,
                     enable_interactive_search: true,
                     enable_auto_search: true,
                     managed_metadata_json: None,
@@ -6475,6 +6587,7 @@ mod tests {
             provider_type: "torrent_rss".to_string(),
             config_json: format!(r#"{{"feed_url":"{feed}"}}"#),
             is_enabled: true,
+            is_public: false,
             enable_interactive_search: true,
             enable_auto_search: true,
             managed_metadata_json: None,
@@ -6576,6 +6689,7 @@ mod tests {
                     provider_type: "torrent_rss".to_string(),
                     config_json: r#"{"feed_url":"https://new.example/rss"}"#.to_string(),
                     is_enabled: true,
+                    is_public: false,
                     enable_interactive_search: true,
                     enable_auto_search: false,
                     managed_metadata_json: None,

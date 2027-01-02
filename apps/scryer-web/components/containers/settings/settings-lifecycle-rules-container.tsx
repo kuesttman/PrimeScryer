@@ -107,11 +107,17 @@ import {
   previewLifecycleRuleMutation,
   removeLifecycleExclusionMutation,
   runLifecycleActionHandlerNowMutation,
-  runLifecycleEvaluationNowMutation,
   setLifecycleInstanceGatesMutation,
   updateLifecycleRuleSourceMutation,
   updateLifecycleRuleMetadataMutation,
 } from "@/lib/graphql/mutations";
+import {
+  cancelLifecycleEvaluationMutation,
+  runLifecycleEvaluationNowMutation,
+} from "@/lib/graphql/lifecycle-evaluation-jobs";
+import { useLifecycleEvaluationJobs } from "@/lib/hooks/use-lifecycle-evaluation-jobs";
+import { jobRunErrorMessage } from "@/lib/utils/activity-jobs";
+import { lifecycleRunReasonKey } from "@/lib/utils/lifecycle-run-reasons";
 
 /// How many recent runs each history table shows. The API clamps its own
 /// maximum; this is only how much of it the panel asks for.
@@ -649,6 +655,16 @@ export function SettingsLifecycleRulesContainer({
     t,
   ]);
 
+  const {
+    jobs: evaluationJobs,
+    endedCount: endedEvaluations,
+    note: noteEvaluationJob,
+    refresh: refreshEvaluationJobs,
+  } = useLifecycleEvaluationJobs(section === "history");
+  const [cancelingEvaluationJobId, setCancelingEvaluationJobId] = useState<
+    string | null
+  >(null);
+
   const refreshRuns = useCallback(async () => {
     setRunsLoading(true);
     setRunsError(null);
@@ -734,7 +750,8 @@ export function SettingsLifecycleRulesContainer({
       return;
     }
     void refreshRuns();
-  }, [refreshRuns, section]);
+    // An evaluation that ended wrote its run's final counts.
+  }, [refreshRuns, section, endedEvaluations]);
 
   useEffect(() => {
     if (section !== "candidates") {
@@ -1048,13 +1065,13 @@ export function SettingsLifecycleRulesContainer({
   // ── Run now ─────────────────────────────────────────────────────────
 
   const announceTrigger = useCallback(
-    (result: LifecycleTriggerResult | null) => {
-      if (!result) return;
+    (result: LifecycleTriggerResult) => {
+      const reasonKey = lifecycleRunReasonKey(result.reason);
       setGlobalStatus(
         result.started
           ? (result.message ?? t("settings.lifecycleRunStarted"))
           : t("settings.lifecycleRunNotStarted", {
-              message: result.message ?? "",
+              message: reasonKey ? t(reasonKey) : (result.message ?? ""),
             }),
         result.started ? undefined : { level: "WARNING" },
       );
@@ -1062,20 +1079,26 @@ export function SettingsLifecycleRulesContainer({
     [setGlobalStatus, t],
   );
 
-  const runEvaluationNow = useCallback(async () => {
+  /// The evaluation works in the background: this only starts it, and the
+  /// pane follows it through the job events.
+  const runEvaluationNow = async () => {
     setEvaluationTriggering(true);
     try {
       const { data, error } = await client
-        .mutation(runLifecycleEvaluationNowMutation, {
+        .mutation<{
+          runLifecycleEvaluationNow: LifecycleTriggerResult & {
+            jobRun: unknown;
+          };
+        }>(runLifecycleEvaluationNowMutation, {
           ruleSetId: lifecycleFilterArgument(runScopeRuleSetId),
         })
         .toPromise();
       if (error) throw error;
-      announceTrigger(
-        (data?.runLifecycleEvaluationNow as LifecycleTriggerResult) ?? null,
-      );
-      await refreshRuns();
-      await refreshCandidates();
+      if (!data) return;
+      const { jobRun, ...result } = data.runLifecycleEvaluationNow;
+      noteEvaluationJob(jobRun);
+      announceTrigger(result.started ? { ...result, message: null } : result);
+      if (result.started) await refreshRuns();
     } catch (error) {
       setGlobalStatus(
         userFacingGraphQlErrorMessage(error, t("status.failedToUpdate"), t),
@@ -1084,15 +1107,30 @@ export function SettingsLifecycleRulesContainer({
     } finally {
       setEvaluationTriggering(false);
     }
-  }, [
-    announceTrigger,
-    client,
-    refreshCandidates,
-    refreshRuns,
-    runScopeRuleSetId,
-    setGlobalStatus,
-    t,
-  ]);
+  };
+
+  const cancelEvaluationJob = async (id: string) => {
+    setCancelingEvaluationJobId(id);
+    try {
+      const { data, error } = await client
+        .mutation<{ cancelJobRun: unknown }>(
+          cancelLifecycleEvaluationMutation,
+          { id },
+        )
+        .toPromise();
+      if (error) throw error;
+      noteEvaluationJob(data?.cancelJobRun);
+    } catch (error) {
+      setGlobalStatus(
+        jobRunErrorMessage(error, t, t("activity.jobs.controlFailed")),
+        { level: "ERROR" },
+      );
+      // The run may have ended before the request arrived.
+      await refreshEvaluationJobs();
+    } finally {
+      setCancelingEvaluationJobId(null);
+    }
+  };
 
   /// Acting now is always for one rule: rules act only through their own
   /// fires, so the server refuses a call that names none.
@@ -1105,9 +1143,11 @@ export function SettingsLifecycleRulesContainer({
         .mutation(runLifecycleActionHandlerNowMutation, { ruleSetId })
         .toPromise();
       if (error) throw error;
-      announceTrigger(
-        (data?.runLifecycleActionHandlerNow as LifecycleTriggerResult) ?? null,
-      );
+      if (data?.runLifecycleActionHandlerNow) {
+        announceTrigger(
+          data.runLifecycleActionHandlerNow as LifecycleTriggerResult,
+        );
+      }
       await refreshRuns();
       await refreshCandidates();
     } catch (error) {
@@ -1307,6 +1347,9 @@ export function SettingsLifecycleRulesContainer({
             </>
           ) : section === "history" ? (
             <LifecycleRunsPanel
+              evaluationJobs={evaluationJobs}
+              cancelingEvaluationJobId={cancelingEvaluationJobId}
+              cancelEvaluationJob={(id) => void cancelEvaluationJob(id)}
               evaluationRuns={evaluationRuns}
               actionRuns={actionRuns}
               runsError={runsError}
@@ -1318,7 +1361,10 @@ export function SettingsLifecycleRulesContainer({
               actionTriggering={actionTriggering}
               runEvaluationNow={() => void runEvaluationNow()}
               runActionHandlerNow={() => void runActionHandlerNow()}
-              refreshRuns={() => void refreshRuns()}
+              refreshRuns={() => {
+                void refreshRuns();
+                void refreshEvaluationJobs();
+              }}
             />
           ) : null
         }

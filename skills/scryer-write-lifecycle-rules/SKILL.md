@@ -236,9 +236,15 @@ acts on the schedule saved for that rule.
   `ruleSetId` and `state` `DRY_RUN`. It records candidates on its
   schedule and never acts.
 - **Evaluate now** (optional, records candidates, acts on nothing):
-  `RunLifecycleEvaluationNow.graphql` with `ruleSetId`. `started`
-  false with a `message` means a switch, a disabled rule or a running pass
-  stopped it.
+  `RunLifecycleEvaluationNow.graphql` with `ruleSetId`. It answers at once
+  and the evaluation works in the background: keep `jobRun.id`. `started`
+  false means nothing new started, and `reason` says why. With
+  `LIFECYCLE_EVALUATION_ALREADY_RUNNING`, `jobRun` is the run in progress.
+- **Follow it:** `LifecycleEvaluationJobs.graphql` lists the recent ones,
+  newest first. Find the run by id and read it again every 15 seconds or
+  so until `completedAt` is set; `progress` counts titles. `COMPLETED`
+  has the counts in `summaryJson`; `FAILED` names why in `outcomeReason`.
+  Read the candidates only after it ended.
 - **Read candidates:**
 
 ```sh

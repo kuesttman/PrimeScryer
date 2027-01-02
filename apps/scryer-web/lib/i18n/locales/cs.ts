@@ -4813,6 +4813,9 @@ const cs: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} volitelných",
   "nzb.audioLanguageHint":
     "Jak se toto vydání řadí podle preferencí jazyka zvuku",
+  "nzb.audioLanguageProbable": "Pravděpodobně portugalština",
+  "nzb.audioLanguageProbableHint":
+    "Název slibuje více zvukových stop, ale neuvádí jazyky. Stopy v souboru se ověří po stažení.",
   "nzb.noResultsYet": "Zatím žádné shody vydání.",
   "nzb.currentFile": "Aktuální soubor",
   "nzb.searchFailed": "Vyhledání vydání se nezdařilo.",
@@ -7067,6 +7070,8 @@ const cs: LocaleDictionary = {
   "status.indexerUpdated": "Indexer aktualizován.",
   "status.indexerSynced":
     "Synchronizovány indexery spravované uživatelem {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Synchronizovány indexery spravované uživatelem {{name}}. Nové veřejné indexery ponechané vypnuté: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Zařazeno do fronty položek obnovy neshody: {{count}}.",
   "status.titleScanSuccess":
@@ -8702,6 +8707,23 @@ const cs: LocaleDictionary = {
     "Vyberte pravidlo, které má zasáhnout. Pravidla jednají jen sama za sebe, takže okamžitý zásah potřebuje jedno pravidlo.",
   "settings.lifecycleRunStarted": "Běh spuštěn.",
   "settings.lifecycleRunNotStarted": "Nic se nespustilo: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Poslední ruční vyhodnocení",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Běží na pozadí: stránku můžete opustit a vrátit se.",
+  "settings.lifecycleEvaluationResult":
+    "Vyhodnoceno {{evaluated}} · shoda {{matched}} · otevřeno {{opened}} · uzavřeno {{closed}} · pozdrženo {{held}} · chyb {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Pravidla, která selhala: {{failed}}. Jejich kandidáti byli pozdrženi.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Pravidla životního cyklu jsou pro tuto instanci vypnutá.",
+  "settings.lifecycleRunReason.ruleDisabled": "Toto pravidlo je vypnuté.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Akce životního cyklu jsou pro tuto instanci pozastavené.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Toto pravidlo už běží. Zkuste to znovu, až skončí.",
+  "settings.lifecycleRunReason.evaluationRunning": "Toto vyhodnocení už běží.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer se zastavil dříve, než vyhodnocení skončilo. Spusťte ho znovu.",
   "settings.lifecycleEvaluationRunsTitle": "Vyhodnocovací běhy",
   "settings.lifecycleEvaluationRunsEmpty":
     "Zatím nejsou zaznamenány žádné vyhodnocovací běhy.",

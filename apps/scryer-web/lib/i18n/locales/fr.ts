@@ -8115,6 +8115,9 @@ const fr: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} facultatives",
   "nzb.audioLanguageHint":
     "Classement de cette publication selon les préférences de langue audio",
+  "nzb.audioLanguageProbable": "Portugais probable",
+  "nzb.audioLanguageProbableHint":
+    "Le nom annonce plusieurs pistes audio sans préciser les langues. Les pistes du fichier sont vérifiées après le téléchargement.",
   "nzb.noResultsYet": "Aucun résultat pour le moment.",
   "nzb.currentFile": "Fichier actuel",
   "nzb.searchFailed": "La recherche de publications a échoué.",
@@ -10405,6 +10408,8 @@ const fr: LocaleDictionary = {
   "status.indexerCreated": "Indexeur enregistré.",
   "status.indexerUpdated": "Indexeur mis à jour.",
   "status.indexerSynced": "Indexeurs gérés par {{name}} synchronisés.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexeurs gérés par {{name}} synchronisés. Nouveaux indexeurs publics laissés désactivés : {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} élément(s) de récupération des incohérences ont été mis en file d’attente.",
   "status.titleScanSuccess":
@@ -11823,6 +11828,24 @@ const fr: LocaleDictionary = {
     "Choisissez la règle à appliquer. Les règles n'agissent que pour elles-mêmes ; agir maintenant nécessite donc une seule règle.",
   "settings.lifecycleRunStarted": "Exécution démarrée.",
   "settings.lifecycleRunNotStarted": "Rien n'a démarré : {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Dernière évaluation manuelle",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Elle s'exécute en arrière-plan : vous pouvez quitter cette page et revenir.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} évalués · {{matched}} correspondants · {{opened}} ouverts · {{closed}} fermés · {{held}} en attente · {{errors}} erreurs",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Règles en échec : {{failed}}. Leurs candidats ont été mis en attente.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Les règles de cycle de vie sont désactivées pour cette instance.",
+  "settings.lifecycleRunReason.ruleDisabled": "Cette règle est désactivée.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Les actions de cycle de vie sont suspendues pour cette instance.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Cette règle est déjà en cours d'exécution. Réessayez quand elle sera terminée.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Cette évaluation est déjà en cours.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer s'est arrêté avant la fin de l'évaluation. Relancez-la.",
   "settings.lifecycleEvaluationRunsTitle": "Exécutions d'évaluation",
   "settings.lifecycleEvaluationRunsEmpty":
     "Aucune exécution d'évaluation enregistrée pour l'instant.",

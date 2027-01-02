@@ -8068,6 +8068,9 @@ const it: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} facoltative",
   "nzb.audioLanguageHint":
     "Come si classifica questa release rispetto alle preferenze lingua audio",
+  "nzb.audioLanguageProbable": "Portoghese probabile",
+  "nzb.audioLanguageProbableHint":
+    "Il nome promette più tracce audio senza indicare le lingue. Le tracce del file vengono verificate dopo il download.",
   "nzb.noResultsYet": "Ancora nessun risultato.",
   "nzb.currentFile": "File corrente",
   "nzb.searchFailed": "Ricerca release non riuscita.",
@@ -10332,6 +10335,8 @@ const it: LocaleDictionary = {
   "status.indexerCreated": "Indexer salvato.",
   "status.indexerUpdated": "Indexer aggiornato.",
   "status.indexerSynced": "Indexer gestiti da {{name}} sincronizzati.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexer gestiti da {{name}} sincronizzati. Nuovi indexer pubblici lasciati disattivati: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Accodati {{count}} elemento/i di recupero delle discrepanze.",
   "status.titleScanSuccess":
@@ -11742,6 +11747,24 @@ const it: LocaleDictionary = {
     "Scegli la regola su cui agire. Le regole agiscono solo per sé stesse, quindi agire subito richiede una regola.",
   "settings.lifecycleRunStarted": "Esecuzione avviata.",
   "settings.lifecycleRunNotStarted": "Non è stato avviato nulla: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Ultima valutazione manuale",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Viene eseguita in background: puoi lasciare questa pagina e tornare.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} valutati · {{matched}} corrispondenti · {{opened}} aperti · {{closed}} chiusi · {{held}} in sospeso · {{errors}} errori",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regole non riuscite: {{failed}}. I loro candidati sono stati messi in sospeso.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Le regole del ciclo di vita sono disattivate per questa istanza.",
+  "settings.lifecycleRunReason.ruleDisabled": "Questa regola è disattivata.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Le azioni del ciclo di vita sono in pausa per questa istanza.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Questa regola è già in esecuzione. Riprova quando sarà terminata.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Questa valutazione è già in corso.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer si è arrestato prima della fine della valutazione. Eseguila di nuovo.",
   "settings.lifecycleEvaluationRunsTitle": "Esecuzioni di valutazione",
   "settings.lifecycleEvaluationRunsEmpty":
     "Nessuna esecuzione di valutazione registrata finora.",

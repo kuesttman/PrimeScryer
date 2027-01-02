@@ -2327,6 +2327,14 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
     ) -> AppResult<i64> {
         Ok(0)
     }
+    async fn max_subject_match_generations(
+        &self,
+        _rule_set_id: &str,
+        _subject_kind: &str,
+        _subject_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, i64>> {
+        Ok(std::collections::HashMap::new())
+    }
     async fn create_candidate(
         &self,
         _candidate: &scryer_domain::LifecycleCandidate,
@@ -2342,6 +2350,18 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _reason_codes: &[String],
         _updated_at: DateTime<Utc>,
     ) -> AppResult<()> {
+        Err(AppError::Repository(
+            LIFECYCLE_EVALUATION_NOT_CONFIGURED.to_string(),
+        ))
+    }
+    async fn apply_candidate_writes(
+        &self,
+        writes: &[crate::ports::LifecycleCandidateWrite],
+        _expected_states: &[scryer_domain::LifecycleCandidateState],
+    ) -> AppResult<Vec<bool>> {
+        if writes.is_empty() {
+            return Ok(vec![]);
+        }
         Err(AppError::Repository(
             LIFECYCLE_EVALUATION_NOT_CONFIGURED.to_string(),
         ))
@@ -2655,6 +2675,13 @@ impl crate::ports::LifecycleEvaluationRunRepository for NullLifecycleEvaluationR
         Err(AppError::Repository(
             LIFECYCLE_EVALUATION_NOT_CONFIGURED.to_string(),
         ))
+    }
+    async fn close_interrupted_evaluation_runs(
+        &self,
+        _finished_at: DateTime<Utc>,
+        _error: &str,
+    ) -> AppResult<u64> {
+        Ok(0)
     }
     async fn list_evaluation_runs(
         &self,

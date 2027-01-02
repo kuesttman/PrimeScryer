@@ -2788,6 +2788,9 @@ pub struct AppRuntimeJobState {
     /// The loops that run for the life of the process, in memory.
     pub service_tracker: crate::ServiceTracker,
     pub(crate) full_hash_start_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Held while a lifecycle evaluation an operator asked for registers its
+    /// run, so two requests at once start one.
+    pub(crate) lifecycle_evaluation_start_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) full_hash_execution_lock: Arc<tokio::sync::Mutex<()>>,
     /// Image maintenance queues FIFO; hash backfill only tries immediate admission.
     pub(crate) background_disk_maintenance: Arc<tokio::sync::Mutex<()>>,
@@ -3257,6 +3260,7 @@ impl AppRuntimeState {
                 job_run_tracker: JobRunTracker::new(),
                 service_tracker: crate::ServiceTracker::new(),
                 full_hash_start_lock: Arc::new(tokio::sync::Mutex::new(())),
+                lifecycle_evaluation_start_lock: Arc::new(tokio::sync::Mutex::new(())),
                 full_hash_execution_lock: Arc::new(tokio::sync::Mutex::new(())),
                 background_disk_maintenance: Arc::new(tokio::sync::Mutex::new(())),
                 full_hash_shutdown: tokio_util::sync::CancellationToken::new(),

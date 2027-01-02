@@ -7944,6 +7944,9 @@ const nl: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} optioneel",
   "nzb.audioLanguageHint":
     "Hoe deze release scoort tegenover de voorkeuren voor audiotaal",
+  "nzb.audioLanguageProbable": "Waarschijnlijk Portugees",
+  "nzb.audioLanguageProbableHint":
+    "De naam belooft meerdere audiosporen zonder de talen te noemen. De sporen van het bestand worden na de download gecontroleerd.",
   "nzb.noResultsYet": "Nog geen release-treffers.",
   "nzb.currentFile": "Huidig bestand",
   "nzb.searchFailed": "Release-zoekopdracht mislukt.",
@@ -10238,6 +10241,8 @@ const nl: LocaleDictionary = {
   "status.indexerCreated": "Indexer opgeslagen.",
   "status.indexerUpdated": "Indexer bijgewerkt.",
   "status.indexerSynced": "Indexers beheerd door {{name}} gesynchroniseerd.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexers beheerd door {{name}} gesynchroniseerd. Nieuwe openbare indexers die uitgeschakeld bleven: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} mismatch recovery item(s) in wachtrij gezet.",
   "status.titleScanSuccess":
@@ -11703,6 +11708,24 @@ const nl: LocaleDictionary = {
     "Kies de regel waarnaar gehandeld moet worden. Regels handelen alleen voor zichzelf, dus nu handelen vereist één regel.",
   "settings.lifecycleRunStarted": "Run gestart.",
   "settings.lifecycleRunNotStarted": "Niets gestart: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Laatste handmatige evaluatie",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Deze draait op de achtergrond: je kunt deze pagina verlaten en later terugkomen.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} geëvalueerd · {{matched}} gematcht · {{opened}} geopend · {{closed}} gesloten · {{held}} aangehouden · {{errors}} fouten",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Mislukte regels: {{failed}}. Hun kandidaten zijn aangehouden.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Levenscyclusregels zijn uitgeschakeld voor deze instantie.",
+  "settings.lifecycleRunReason.ruleDisabled": "Deze regel is uitgeschakeld.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Levenscyclusacties zijn gepauzeerd voor deze instantie.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Deze regel wordt al uitgevoerd. Probeer het opnieuw zodra die klaar is.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Deze evaluatie wordt al uitgevoerd.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stopte voordat de evaluatie klaar was. Voer deze opnieuw uit.",
   "settings.lifecycleEvaluationRunsTitle": "Evaluatieruns",
   "settings.lifecycleEvaluationRunsEmpty": "Nog geen evaluatieruns vastgelegd.",
   "settings.lifecycleActionRunsTitle": "Actieruns",

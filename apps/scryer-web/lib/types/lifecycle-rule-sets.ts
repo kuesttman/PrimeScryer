@@ -365,4 +365,6 @@ export type LifecycleExclusion = {
 export type LifecycleTriggerResult = {
   started: boolean;
   message: string | null;
+  /// Why nothing started, as a stable code. Null when it started.
+  reason: string | null;
 };

@@ -7579,6 +7579,9 @@ const tr: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "Tercih edilen dil yok",
   "nzb.audioLanguageOptionalHits": "+{{count}} isteğe bağlı",
   "nzb.audioLanguageHint": "Bu sürümün ses dili tercihlerine göre sırası",
+  "nzb.audioLanguageProbable": "Muhtemelen Portekizce",
+  "nzb.audioLanguageProbableHint":
+    "Ad, dilleri belirtmeden birden fazla ses parçası vadediyor. Dosyanın parçaları indirme sonrasında denetlenir.",
   "nzb.noResultsYet": "Henüz eşleşen sürüm yok.",
   "nzb.currentFile": "Geçerli dosya",
   "nzb.searchFailed": "Sürüm araması başarısız oldu.",
@@ -10090,6 +10093,8 @@ const tr: LocaleDictionary = {
   "status.indexerUpdated": "İndeksleyici güncellendi.",
   "status.indexerSynced":
     "Şunun yönettiği indeksleyiciler eşitlendi: {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Şunun yönettiği indeksleyiciler eşitlendi: {{name}}. Kapalı bırakılan yeni herkese açık indeksleyiciler: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} uyuşmazlık kurtarma öğesi kuyruğa alındı.",
   "status.titleScanSuccess":
@@ -11597,6 +11602,24 @@ const tr: LocaleDictionary = {
     "Üzerinde işlem yapılacak kuralı seçin. Kurallar yalnızca kendileri için işlem yapar, bu yüzden şimdi işlem yapmak tek bir kural gerektirir.",
   "settings.lifecycleRunStarted": "Çalıştırma başladı.",
   "settings.lifecycleRunNotStarted": "Hiçbir şey başlatılmadı: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Son elle değerlendirme",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Arka planda çalışır: bu sayfadan ayrılıp geri dönebilirsiniz.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} değerlendirildi · {{matched}} eşleşti · {{opened}} açıldı · {{closed}} kapatıldı · {{held}} bekletildi · {{errors}} hata",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Başarısız olan kurallar: {{failed}}. Adayları bekletildi.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Yaşam döngüsü kuralları bu kurulumda kapalı.",
+  "settings.lifecycleRunReason.ruleDisabled": "Bu kural devre dışı.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Yaşam döngüsü eylemleri bu kurulumda duraklatıldı.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Bu kural zaten çalışıyor. Bitince yeniden deneyin.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Bu değerlendirme zaten çalışıyor.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer, değerlendirme bitmeden durdu. Yeniden çalıştırın.",
   "settings.lifecycleEvaluationRunsTitle": "Değerlendirme çalıştırmaları",
   "settings.lifecycleEvaluationRunsEmpty":
     "Henüz kaydedilmiş değerlendirme çalıştırması yok.",

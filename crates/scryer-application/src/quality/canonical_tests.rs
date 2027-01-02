@@ -2916,6 +2916,206 @@ fn rederiving_a_dual_audio_row_keeps_both_languages() {
     assert_eq!(re_derived.total, at_import.total);
 }
 
+fn decides_on_probable_audio(scored: &ScoredRelease) -> bool {
+    scored
+        .announced_decision
+        .scoring_log
+        .iter()
+        .any(|entry| entry.code == "audio_language_probable" && entry.delta == 0)
+}
+
+fn announced_as(name: &str) -> ReleaseEvidence {
+    ReleaseEvidence::announced(parse_release_metadata(name), Some(8 * GIB))
+}
+
+const BARE_DUAL: &str = "Movie.2024.1080p.WEB-DL.DUAL.H.264-GRP";
+
+/// A bare `DUAL` is not refused for lacking Portuguese, says why it passed,
+/// and earns none of the points a release naming Portuguese earns.
+#[test]
+fn a_bare_dual_release_passes_required_portuguese_as_probable() {
+    let profile = movie_profile();
+    let required = vec!["por".to_string()];
+    let context = ScoringContext {
+        required_audio_languages: &required,
+        original_language: Some("en"),
+        ..ctx(&profile, &[])
+    };
+
+    let probable = score_release(&announced_as(BARE_DUAL), &context);
+    assert!(
+        probable.announced_decision.allowed,
+        "{:?}",
+        probable.announced_decision.block_codes
+    );
+    assert!(decides_on_probable_audio(&probable));
+    assert!(probable.announced_decision.language.required_probable);
+
+    let named = score_release(
+        &announced_as("Movie.2024.1080p.WEB-DL.DUAL.Dublado.H.264-GRP"),
+        &context,
+    );
+    assert!(named.announced_decision.allowed);
+    assert!(!decides_on_probable_audio(&named));
+    let earns_match = |scored: &ScoredRelease| {
+        scored
+            .announced_decision
+            .scoring_log
+            .iter()
+            .any(|entry| entry.code == "required_audio_languages_match")
+    };
+    assert!(earns_match(&named));
+    assert!(!earns_match(&probable));
+}
+
+/// Anything that lists other languages takes the doubt away again.
+#[test]
+fn contrary_language_evidence_still_refuses_a_dual_release() {
+    let profile = movie_profile();
+    let required = vec!["por".to_string()];
+    let context = ScoringContext {
+        required_audio_languages: &required,
+        original_language: Some("en"),
+        ..ctx(&profile, &[])
+    };
+    let listing = |language: &str| {
+        ListingFacts::grabbed_from_json(Some(&format!(
+            r#"{{"indexer_languages":["{language}"],"captured_at":"2026-01-01T00:00:00Z"}}"#
+        )))
+    };
+    for refused in [
+        announced_as("Movie.2024.1080p.WEB-DL.DUAL.English.H.264-GRP"),
+        announced_as("Movie.2024.1080p.WEB-DL.H.264-GRP"),
+        announced_as(BARE_DUAL).with_listing(listing("Japanese")),
+    ] {
+        let scored = score_release(&refused, &context);
+        assert_eq!(
+            scored.announced_decision.block_codes,
+            ["required_audio_language_missing"],
+            "{}",
+            refused.parsed.raw_title
+        );
+        assert!(!decides_on_probable_audio(&scored));
+    }
+
+    // The indexer naming Portuguese settles it the other way.
+    let confirmed = score_release(
+        &announced_as(BARE_DUAL).with_listing(listing("Portuguese")),
+        &context,
+    );
+    assert!(confirmed.announced_decision.allowed);
+    assert!(!decides_on_probable_audio(&confirmed));
+
+    // The marker vouches for Portuguese only.
+    let german = vec!["deu".to_string()];
+    let unrelated = score_release(
+        &announced_as(BARE_DUAL),
+        &ScoringContext {
+            required_audio_languages: &german,
+            original_language: Some("en"),
+            ..ctx(&profile, &[])
+        },
+    );
+    assert_eq!(
+        unrelated.announced_decision.block_codes,
+        ["required_audio_language_missing"]
+    );
+}
+
+/// The tracks decide once they are measured, whatever the marker promised.
+#[test]
+fn measured_tracks_replace_the_probable_language() {
+    let profile = movie_profile();
+    let required = vec!["por".to_string()];
+    let context = ScoringContext {
+        required_audio_languages: &required,
+        original_language: Some("en"),
+        ..ctx(&profile, &[])
+    };
+    let analyzed_with = |languages: &[&str]| {
+        let mut facts = analyzed(8.0, None);
+        facts.analysis.audio_streams = languages.iter().map(|code| stream(code)).collect();
+        score_release(&announced_as(BARE_DUAL).with_analysis(facts), &context)
+            .analyzed_decision
+            .unwrap()
+    };
+    assert!(
+        !analyzed_with(&["eng", "por"])
+            .block_codes
+            .contains(&"required_audio_language_missing".to_string())
+    );
+    let without = analyzed_with(&["eng", "jpn"]);
+    assert!(
+        without
+            .block_codes
+            .contains(&"required_audio_language_missing".to_string())
+    );
+    assert!(
+        !without
+            .scoring_log
+            .iter()
+            .any(|entry| entry.code == "audio_language_probable")
+    );
+}
+
+/// Preferred Portuguese: named, then probable, then only another language.
+#[test]
+fn a_probable_language_ranks_between_naming_portuguese_and_naming_another() {
+    let profile = movie_profile();
+    let preferences = crate::AudioLanguagePreferences {
+        preferred: vec!["por".to_string()],
+        ..Default::default()
+    };
+    let context = ScoringContext {
+        language_preferences: &preferences,
+        original_language: Some("en"),
+        ..ctx(&profile, &[])
+    };
+    let ordinal = |evidence: &ReleaseEvidence| {
+        score_release(evidence, &context)
+            .language
+            .matched
+            .preferred_ordinal()
+    };
+    let named = ordinal(&announced_as(
+        "Movie.2024.1080p.WEB-DL.DUAL.Dublado.H.264-GRP",
+    ));
+    let reported = ordinal(
+        &announced(8.0).with_listing(ListingFacts::grabbed_from_json(Some(
+            r#"{"indexer_languages":["Portuguese"],"captured_at":"2026-01-01T00:00:00Z"}"#,
+        ))),
+    );
+    let probable = ordinal(&announced_as(BARE_DUAL));
+    let other = ordinal(&announced_as("Movie.2024.1080p.WEB-DL.English.H.264-GRP"));
+    assert_eq!(named, reported);
+    assert!(named < probable);
+    assert!(probable < other);
+}
+
+/// A title that asks for no Portuguese decides exactly as it did before.
+#[test]
+fn a_dual_release_is_untouched_when_nobody_asks_for_portuguese() {
+    let profile = movie_profile();
+    let english = vec!["eng".to_string()];
+    let nothing: &[String] = &[];
+    for required in [nothing, &english] {
+        let scored = score_release(
+            &announced_as(BARE_DUAL),
+            &ScoringContext {
+                required_audio_languages: required,
+                original_language: Some("en"),
+                ..ctx(&profile, &[])
+            },
+        );
+        assert!(scored.announced_decision.allowed);
+        assert!(!decides_on_probable_audio(&scored));
+        assert_eq!(
+            scored.announced_decision.language,
+            crate::AudioLanguageRank::default()
+        );
+    }
+}
+
 fn german_first() -> crate::AudioLanguagePreferences {
     crate::AudioLanguagePreferences {
         preferred: vec!["deu".to_string()],

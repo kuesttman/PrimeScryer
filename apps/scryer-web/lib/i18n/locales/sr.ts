@@ -7719,6 +7719,9 @@ const sr: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} опционо",
   "nzb.audioLanguageHint":
     "Како се ово издање рангира према жељеним језицима звука",
+  "nzb.audioLanguageProbable": "Вероватно португалски",
+  "nzb.audioLanguageProbableHint":
+    "Назив обећава више звучних записа, али не наводи језике. Звучни записи датотеке проверавају се након преузимања.",
   "nzb.noResultsYet": "Још нема подударних издања.",
   "nzb.currentFile": "Тренутна датотека",
   "nzb.searchFailed": "Претрага издања није успела.",
@@ -10246,6 +10249,8 @@ const sr: LocaleDictionary = {
   "status.indexerUpdated": "Индексер је ажуриран.",
   "status.indexerSynced":
     "Синхронизовани су индексери којима управља {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Синхронизовани су индексери којима управља {{name}}. Нови јавни индексери који су остали искључени: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Ставке за опоравак неподударања стављене у ред: {{count}}.",
   "status.titleScanSuccess":
@@ -11773,6 +11778,23 @@ const sr: LocaleDictionary = {
     "Изаберите правило на коме се делује. Правила делују само за себе, па деловање сада захтева једно правило.",
   "settings.lifecycleRunStarted": "Покретање је започето.",
   "settings.lifecycleRunNotStarted": "Ништа није покренуто: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Последња ручна процена",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Ради у позадини: можете напустити ову страницу и вратити се.",
+  "settings.lifecycleEvaluationResult":
+    "процењено {{evaluated}} · подудара се {{matched}} · отворено {{opened}} · затворено {{closed}} · задржано {{held}} · грешке {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Неуспела правила: {{failed}}. Њихови кандидати су задржани.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Правила животног циклуса су искључена за ову инстанцу.",
+  "settings.lifecycleRunReason.ruleDisabled": "Ово правило је искључено.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Радње животног циклуса су паузиране за ову инстанцу.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Ово правило се већ извршава. Покушајте поново када се заврши.",
+  "settings.lifecycleRunReason.evaluationRunning": "Ова процена је већ у току.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer се зауставио пре него што је процена завршена. Покрените је поново.",
   "settings.lifecycleEvaluationRunsTitle": "Покретања процене",
   "settings.lifecycleEvaluationRunsEmpty":
     "Још нема забележених покретања процене.",

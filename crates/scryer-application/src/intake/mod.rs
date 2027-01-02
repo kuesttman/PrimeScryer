@@ -19,6 +19,7 @@ pub mod execution_review;
 mod filter;
 pub mod identification;
 mod inventory;
+pub use discard_path::DiscardPaths;
 pub use inventory::*;
 pub mod refusal;
 pub use filter::{FilterAction, FilterResult, FilterRule, FilterSyntax, FilterTarget};
@@ -58,6 +59,8 @@ pub struct IntakeScope<'a> {
 pub struct IntakePath<'a> {
     pub folder_id: &'a str,
     pub relative_path: &'a str,
+    /// Never listed, and never an entry.
+    pub discards: &'a DiscardPaths,
 }
 
 #[derive(Debug)]

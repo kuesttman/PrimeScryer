@@ -7862,6 +7862,9 @@ const ro: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} opționale",
   "nzb.audioLanguageHint":
     "Cum se clasează această lansare față de preferințele de limbă audio",
+  "nzb.audioLanguageProbable": "Probabil portugheză",
+  "nzb.audioLanguageProbableHint":
+    "Numele promite mai multe piste audio fără să precizeze limbile. Pistele fișierului sunt verificate după descărcare.",
   "nzb.noResultsYet": "Încă nicio lansare potrivită.",
   "nzb.currentFile": "Fișierul curent",
   "nzb.searchFailed": "Căutarea lansărilor a eșuat.",
@@ -10453,6 +10456,8 @@ const ro: LocaleDictionary = {
   "status.indexerUpdated": "Indexatorul a fost actualizat.",
   "status.indexerSynced":
     "Indexatorii administrați de {{name}} au fost sincronizați.",
+  "status.indexerSyncedPublicDisabled":
+    "Indexatorii administrați de {{name}} au fost sincronizați. Indexatori publici noi lăsați dezactivați: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Elemente de recuperare a nepotrivirilor puse în coadă: {{count}}.",
   "status.titleScanSuccess":
@@ -12014,6 +12019,25 @@ const ro: LocaleDictionary = {
     "Alegeți regula asupra căreia să acționați. Regulile acționează doar pentru ele însele, așa că acțiunea imediată necesită o singură regulă.",
   "settings.lifecycleRunStarted": "Rularea a pornit.",
   "settings.lifecycleRunNotStarted": "Nu a pornit nimic: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Ultima evaluare manuală",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Rulează în fundal: puteți părăsi pagina și reveni.",
+  "settings.lifecycleEvaluationResult":
+    "evaluate {{evaluated}} · potrivite {{matched}} · deschise {{opened}} · închise {{closed}} · reținute {{held}} · erori {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Reguli eșuate: {{failed}}. Candidații lor au fost reținuți.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Regulile de ciclu de viață sunt oprite pentru această instanță.",
+  "settings.lifecycleRunReason.ruleDisabled":
+    "Această regulă este dezactivată.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Acțiunile de ciclu de viață sunt pe pauză pentru această instanță.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Această regulă rulează deja. Încercați din nou după ce se termină.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Această evaluare rulează deja.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer s-a oprit înainte ca evaluarea să se termine. Rulați-o din nou.",
   "settings.lifecycleEvaluationRunsTitle": "Rulări de evaluare",
   "settings.lifecycleEvaluationRunsEmpty":
     "Încă nu sunt înregistrate rulări de evaluare.",

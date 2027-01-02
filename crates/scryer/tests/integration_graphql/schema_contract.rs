@@ -5404,7 +5404,13 @@ async fn graphql_introspection_provider_configs_use_typed_config_values() {
             &format!("{type_alias}.storedSecretKeys"),
         );
     }
-    for field_name in ["parentConfigId", "createdIds", "updatedIds", "deletedIds"] {
+    for field_name in [
+        "parentConfigId",
+        "createdIds",
+        "disabledPublicIds",
+        "updatedIds",
+        "deletedIds",
+    ] {
         let field = output_field("indexerSyncPayload", field_name);
         if field_name == "parentConfigId" {
             assert_non_null_id(field, "IndexerConfigSyncPayload.parentConfigId");

@@ -7474,6 +7474,9 @@ const zh_CN: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "无首选语言",
   "nzb.audioLanguageOptionalHits": "可选 +{{count}}",
   "nzb.audioLanguageHint": "此发布在音频语言偏好中的排名",
+  "nzb.audioLanguageProbable": "可能含葡萄牙语",
+  "nzb.audioLanguageProbableHint":
+    "名称表明有多条音轨，但没有说明语言。下载后会检查文件的音轨。",
   "nzb.noResultsYet": "暂无版本匹配。",
   "nzb.currentFile": "当前文件",
   "nzb.searchFailed": "发布资源搜索失败。",
@@ -9104,6 +9107,8 @@ const zh_CN: LocaleDictionary = {
   "status.indexerCreated": "索引器已保存。",
   "status.indexerUpdated": "索引器已更新。",
   "status.indexerSynced": "已同步由 {{name}} 管理的索引器。",
+  "status.indexerSyncedPublicDisabled":
+    "已同步由 {{name}} 管理的索引器。保持关闭的新公开索引器：{{count}} 个。",
   "status.mismatchRecoveryQueued": "已将 {{count}} 个不匹配恢复项目加入队列。",
   "status.titleScanSuccess":
     "扫描完成。已导入 {{imported}} 个，跳过 {{skipped}} 个，未匹配 {{unmatched}} 个。",
@@ -10369,6 +10374,21 @@ const zh_CN: LocaleDictionary = {
     "请选择要执行动作的规则。规则只会为自己执行动作，因此立即执行需要指定一条规则。",
   "settings.lifecycleRunStarted": "运行已启动。",
   "settings.lifecycleRunNotStarted": "未启动任何内容：{{message}}",
+  "settings.lifecycleEvaluationLastTitle": "最近一次手动评估",
+  "settings.lifecycleEvaluationLeaveHint":
+    "它在后台运行：您可以离开此页面，稍后再回来。",
+  "settings.lifecycleEvaluationResult":
+    "已评估 {{evaluated}} · 匹配 {{matched}} · 新开 {{opened}} · 已关闭 {{closed}} · 已挂起 {{held}} · 错误 {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "失败的规则：{{failed}}。其候选项目已挂起。",
+  "settings.lifecycleRunReason.gateDisabled": "此实例的生命周期规则已关闭。",
+  "settings.lifecycleRunReason.ruleDisabled": "此规则已禁用。",
+  "settings.lifecycleRunReason.actionsPaused": "此实例的生命周期动作已暂停。",
+  "settings.lifecycleRunReason.ruleRunning":
+    "此规则已在运行。请在其完成后重试。",
+  "settings.lifecycleRunReason.evaluationRunning": "此评估已在运行。",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer 在评估完成前停止了。请重新运行。",
   "settings.lifecycleEvaluationRunsTitle": "评估运行",
   "settings.lifecycleEvaluationRunsEmpty": "尚未记录任何评估运行。",
   "settings.lifecycleActionRunsTitle": "动作运行",

@@ -22,6 +22,7 @@ import {
   normalizeTriggerSource,
   primaryChangedCount,
 } from "./job-runs.ts";
+import { LIFECYCLE_RUN_REASON_KEYS } from "./lifecycle-run-reasons.ts";
 
 /** The run controls the section offers. */
 export type JobRunControl = "cancel" | "pause" | "resume";
@@ -625,6 +626,7 @@ export const JOB_RUN_OUTCOME_KEYS: Readonly<Record<string, string>> = {
   LIBRARY_SCAN_ROOT_UNAVAILABLE: "error.reason.LIBRARY_SCAN_ROOT_UNAVAILABLE",
   LIBRARY_SCAN_INVENTORY_INCOMPLETE:
     "error.reason.LIBRARY_SCAN_INVENTORY_INCOMPLETE",
+  ...LIFECYCLE_RUN_REASON_KEYS,
 };
 
 /**

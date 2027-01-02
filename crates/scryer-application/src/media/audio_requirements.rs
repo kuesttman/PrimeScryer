@@ -1,10 +1,14 @@
-use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::{ParsedReleaseMetadata, normalize_detected_audio_language_code};
 
 const DEFAULT_NON_ANIME_AUDIO_LANGUAGE: &str = "eng";
 const DEFAULT_ANIME_AUDIO_LANGUAGE: &str = "jpn";
 pub(crate) const ORIGINAL_AUDIO_LANGUAGE_REQUIREMENT: &str = "original";
+pub(crate) const PORTUGUESE_AUDIO_LANGUAGE: &str = "por";
+/// Scoring-log code of a release whose Portuguese audio is only probable; see
+/// [`probable_audio_language`].
+pub(crate) const AUDIO_LANGUAGE_PROBABLE_CODE: &str = "audio_language_probable";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TitleAudioLanguageContext {
@@ -218,6 +222,71 @@ fn push_language(normalized: &mut Vec<String>, language: &str) {
     }
 }
 
+/// The audio languages the indexer itself listed, normalized.
+fn indexer_audio_languages(indexer_languages: Option<&[String]>) -> Vec<String> {
+    normalize_required_audio_languages(indexer_languages.into_iter().flatten().cloned())
+}
+
+/// Whether the indexer listed `language` among the release's audio tracks.
+pub(crate) fn indexer_reports_audio_language(
+    indexer_languages: Option<&[String]>,
+    language: &str,
+) -> bool {
+    indexer_audio_languages(indexer_languages)
+        .iter()
+        .any(|reported| reported == language)
+}
+
+/// A dual or multi-audio marker on a name that says no audio language.
+fn has_unnamed_audio_marker(parsed: &ParsedReleaseMetadata) -> bool {
+    (parsed.is_dual_audio || parsed.is_multi_audio)
+        && normalize_required_audio_languages(parsed.languages_audio.iter().cloned()).is_empty()
+}
+
+/// Words only a Portuguese-speaking uploader writes beside the marker. The
+/// parser already reads the ones that name the track (`Dublado`, `PT-BR`).
+/// Tokens are stored without accents, so the accent that tells Portuguese
+/// `Áudio` from `audio` in every other language is read off the raw name.
+fn has_portuguese_wording(parsed: &ParsedReleaseMetadata) -> bool {
+    parsed
+        .normalized_tokens
+        .iter()
+        .any(|token| matches!(token.as_str(), "LEGENDADO" | "LEGENDADA"))
+        || parsed
+            .raw_title
+            .as_str()
+            .nfc()
+            .collect::<String>()
+            .to_lowercase()
+            .contains("áudio")
+}
+
+/// The dub an unnamed `DUAL` or `MULTi` marker may stand for.
+///
+/// Brazilian groups write the bare marker for Portuguese beside the original
+/// audio, but others use it for other pairs. The language is therefore never
+/// added to what the release claims: it only keeps the release from being
+/// refused for lacking Portuguese, and ranks it between one that names
+/// Portuguese and one that does not carry it. The file's tracks settle it after
+/// the download.
+///
+/// `None` when something else already answers: the name or the indexer lists
+/// the languages, the wording is Portuguese, or the title's original language
+/// is Portuguese, which the marker claims by itself.
+pub(crate) fn probable_audio_language(
+    parsed: &ParsedReleaseMetadata,
+    indexer_languages: Option<&[String]>,
+    title_language_context: Option<&TitleAudioLanguageContext>,
+) -> Option<&'static str> {
+    (has_unnamed_audio_marker(parsed)
+        && indexer_audio_languages(indexer_languages).is_empty()
+        && !has_portuguese_wording(parsed)
+        && title_language_context.is_none_or(|context| {
+            context.inferred_original_audio_language != PORTUGUESE_AUDIO_LANGUAGE
+        }))
+    .then_some(PORTUGUESE_AUDIO_LANGUAGE)
+}
+
 pub(crate) fn release_audio_language_hints_for_title(
     parsed: &ParsedReleaseMetadata,
     indexer_languages: Option<&[String]>,
@@ -278,6 +347,10 @@ pub(crate) fn release_audio_language_hints_for_title(
         && let Some(context) = title_language_context
     {
         push_language(&mut normalized, &context.inferred_original_audio_language);
+    }
+
+    if has_unnamed_audio_marker(parsed) && has_portuguese_wording(parsed) {
+        push_language(&mut normalized, PORTUGUESE_AUDIO_LANGUAGE);
     }
 
     normalized
@@ -548,9 +621,10 @@ mod tests {
     use super::{
         RequiredAudioVerdict, classify_required_audio, missing_required_audio_languages,
         normalize_required_audio_languages, normalize_required_audio_requirements,
-        normalize_title_country_code, release_audio_language_hints_for_title,
-        required_audio_languages_match, resolve_audio_languages_from_track_title,
-        resolve_required_audio_requirements, title_audio_language_context,
+        normalize_title_country_code, probable_audio_language,
+        release_audio_language_hints_for_title, required_audio_languages_match,
+        resolve_audio_languages_from_track_title, resolve_required_audio_requirements,
+        title_audio_language_context,
     };
     use crate::AudioStreamDetail;
     use crate::normalize_detected_audio_language_code;
@@ -663,6 +737,91 @@ mod tests {
                 "{raw}"
             );
         }
+    }
+
+    #[test]
+    fn an_unnamed_audio_marker_makes_portuguese_probable_and_never_claims_it() {
+        let movie = title_audio_language_context(Some("en"), None, Some("movie"), &[]);
+        for raw in [
+            "Example.Title.2024.1080p.WEB-DL.DUAL.H.264-GRP",
+            "Example Title 2024 1080p WEB-DL Dual Audio H.264-GRP",
+            "Example.Title.2024.1080p.WEB-DL.MULTi.H.264-GRP",
+        ] {
+            let parsed = parse_release_metadata(raw);
+            assert_eq!(
+                probable_audio_language(&parsed, None, Some(&movie)),
+                Some("por"),
+                "{raw}"
+            );
+            assert!(
+                !release_audio_language_hints_for_title(&parsed, None, Some(&movie), true)
+                    .contains(&"por".to_string()),
+                "{raw}"
+            );
+        }
+        // No marker, no doubt: the name says nothing that could mean Portuguese.
+        let unmarked = parse_release_metadata("Example.Title.2024.1080p.WEB-DL.H.264-GRP");
+        assert_eq!(probable_audio_language(&unmarked, None, Some(&movie)), None);
+    }
+
+    #[test]
+    fn named_or_reported_languages_replace_the_probable_one() {
+        let movie = title_audio_language_context(Some("en"), None, Some("movie"), &[]);
+        let bare = parse_release_metadata("Example.Title.2024.1080p.WEB-DL.DUAL.H.264-GRP");
+
+        // The name lists other languages: the marker is about those.
+        let named = parse_release_metadata("[Group] Example Title DUAL AUDIO ENG 1080p");
+        assert_eq!(probable_audio_language(&named, None, Some(&movie)), None);
+        // So does the indexer, whichever way it answers.
+        for reported in ["Japanese", "Portuguese"] {
+            assert_eq!(
+                probable_audio_language(&bare, Some(&[reported.to_string()]), Some(&movie)),
+                None,
+                "{reported}"
+            );
+        }
+        assert!(
+            release_audio_language_hints_for_title(
+                &bare,
+                Some(&["Portuguese".to_string()]),
+                Some(&movie),
+                true
+            )
+            .contains(&"por".to_string())
+        );
+        // An original in Portuguese is already one of the marker's two tracks.
+        let brazilian = title_audio_language_context(None, Some("BR"), Some("movie"), &[]);
+        assert_eq!(probable_audio_language(&bare, None, Some(&brazilian)), None);
+    }
+
+    #[test]
+    fn portuguese_wording_beside_the_marker_names_portuguese() {
+        let movie = title_audio_language_context(Some("en"), None, Some("movie"), &[]);
+        for raw in [
+            "Example.Title.2024.1080p.WEB-DL.Dual.Áudio.H.264-GRP",
+            "Example.Title.2024.1080p.WEB-DL.Dual.A\u{301}udio.H.264-GRP",
+            "Example.Title.2024.1080p.WEB-DL.DUAL.Legendado.H.264-GRP",
+            "Example.Title.2024.1080p.WEB-DL.DUAL.Dublado.H.264-GRP",
+        ] {
+            let parsed = parse_release_metadata(raw);
+            assert!(
+                release_audio_language_hints_for_title(&parsed, None, Some(&movie), true)
+                    .contains(&"por".to_string()),
+                "{raw}"
+            );
+            assert_eq!(
+                probable_audio_language(&parsed, None, Some(&movie)),
+                None,
+                "{raw}"
+            );
+        }
+        // `Legendado` alone is a subtitle word and says nothing about audio.
+        let subtitled =
+            parse_release_metadata("Example.Title.2024.1080p.WEB-DL.Legendado.H.264-GRP");
+        assert!(
+            !release_audio_language_hints_for_title(&subtitled, None, Some(&movie), true)
+                .contains(&"por".to_string())
+        );
     }
 
     #[test]

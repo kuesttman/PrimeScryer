@@ -7723,6 +7723,9 @@ const uk: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} необов'язк.",
   "nzb.audioLanguageHint":
     "Як цей реліз ранжується відповідно до вподобань щодо мови аудіо",
+  "nzb.audioLanguageProbable": "Імовірно, португальська",
+  "nzb.audioLanguageProbableHint":
+    "Назва обіцяє кілька аудіодоріжок, але не вказує мов. Доріжки файлу перевіряються після завантаження.",
   "nzb.noResultsYet": "Збігів релізів ще немає.",
   "nzb.currentFile": "Поточний файл",
   "nzb.searchFailed": "Не вдалося виконати пошук релізів.",
@@ -10262,6 +10265,8 @@ const uk: LocaleDictionary = {
   "status.indexerCreated": "Індексатор збережено.",
   "status.indexerUpdated": "Індексатор оновлено.",
   "status.indexerSynced": "Індексатори, керовані {{name}}, синхронізовано.",
+  "status.indexerSyncedPublicDisabled":
+    "Індексатори, керовані {{name}}, синхронізовано. Нових публічних індексаторів залишено вимкненими: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Поставлено в чергу елементів відновлення невідповідностей: {{count}}.",
   "status.titleScanSuccess":
@@ -11803,6 +11808,24 @@ const uk: LocaleDictionary = {
     "Виберіть правило, за яким діяти. Кожне правило діє лише щодо своїх кандидатів, тож для дії зараз потрібне одне правило.",
   "settings.lifecycleRunStarted": "Запуск розпочато.",
   "settings.lifecycleRunNotStarted": "Нічого не запущено: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Останнє ручне оцінювання",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Воно виконується у фоні: можна залишити цю сторінку й повернутися.",
+  "settings.lifecycleEvaluationResult":
+    "оцінено: {{evaluated}} · збігів: {{matched}} · відкрито: {{opened}} · закрито: {{closed}} · затримано: {{held}} · помилок: {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Правила з помилкою: {{failed}}. Їхніх кандидатів затримано.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Правила життєвого циклу вимкнено для цього екземпляра.",
+  "settings.lifecycleRunReason.ruleDisabled": "Це правило вимкнено.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Дії життєвого циклу призупинено для цього екземпляра.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Це правило вже виконується. Спробуйте ще раз, коли воно завершиться.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Це оцінювання вже виконується.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer зупинився до завершення оцінювання. Запустіть його знову.",
   "settings.lifecycleEvaluationRunsTitle": "Запуски оцінювання",
   "settings.lifecycleEvaluationRunsEmpty":
     "Запусків оцінювання ще не записано.",

@@ -2191,9 +2191,28 @@ pub mod lifecycle {
     /// An evaluation of the whole title reached a file deletion. Files are
     /// deleted only per quality profile.
     pub const WHOLE_TITLE_FILE_DELETE_REFUSED: &str = "LIFECYCLE_WHOLE_TITLE_FILE_DELETE_REFUSED";
+    /// The instance's evaluation switch is off, so no rule evaluates.
+    pub const EVALUATION_GATE_DISABLED: &str = "LIFECYCLE_EVALUATION_GATE_DISABLED";
+    /// The rule is disabled, so it does not evaluate.
+    pub const RULE_DISABLED: &str = "LIFECYCLE_RULE_DISABLED";
+    /// Lifecycle actions are paused for the instance, so nothing is acted on.
+    pub const ACTIONS_PAUSED: &str = "LIFECYCLE_ACTIONS_PAUSED";
+    /// The rule's own schedule, or a pass over every rule, is working on the
+    /// rule now.
+    pub const RULE_ALREADY_RUNNING: &str = "LIFECYCLE_RULE_ALREADY_RUNNING";
+    /// The evaluation asked for is already running in the background.
+    pub const EVALUATION_ALREADY_RUNNING: &str = "LIFECYCLE_EVALUATION_ALREADY_RUNNING";
+    /// Scryer shut down before the evaluation reached every title.
+    pub const EVALUATION_INTERRUPTED: &str = "LIFECYCLE_EVALUATION_INTERRUPTED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ARM_COUNT_MISMATCH,
+        EVALUATION_GATE_DISABLED,
+        RULE_DISABLED,
+        ACTIONS_PAUSED,
+        RULE_ALREADY_RUNNING,
+        EVALUATION_ALREADY_RUNNING,
+        EVALUATION_INTERRUPTED,
         EXCLUSION_NOT_FOUND,
         EXCLUSION_SUBJECT_CHANGED,
         RULE_COMPILE_FAILED,

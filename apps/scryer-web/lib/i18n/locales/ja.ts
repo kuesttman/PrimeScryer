@@ -8001,6 +8001,9 @@ const ja: LocaleDictionary = {
   "nzb.audioLanguageNotPreferred": "優先言語なし",
   "nzb.audioLanguageOptionalHits": "任意 +{{count}}",
   "nzb.audioLanguageHint": "オーディオ言語の優先設定に対するこのリリースの順位",
+  "nzb.audioLanguageProbable": "ポルトガル語の可能性あり",
+  "nzb.audioLanguageProbableHint":
+    "名前は複数の音声トラックを示していますが、言語は書かれていません。ファイルのトラックはダウンロード後に確認されます。",
   "nzb.noResultsYet": "リリースマッチはまだありません。",
   "nzb.currentFile": "現在のファイル",
   "nzb.searchFailed": "リリース検索に失敗しました。",
@@ -10225,6 +10228,8 @@ const ja: LocaleDictionary = {
   "status.indexerCreated": "インデクサーを保存しました。",
   "status.indexerUpdated": "インデクサーを更新しました。",
   "status.indexerSynced": "{{name}} が管理するインデクサーを同期しました。",
+  "status.indexerSyncedPublicDisabled":
+    "{{name}} が管理するインデクサーを同期しました。オフのまま追加された新しい公開インデクサー: {{count}} 件。",
   "status.mismatchRecoveryQueued":
     "不一致回復アイテムを {{count}} 件キューに追加しました。",
   "status.titleScanSuccess":
@@ -11614,6 +11619,24 @@ const ja: LocaleDictionary = {
     "処理するルールを選択してください。ルールは自身についてのみ処理するため、今すぐ処理するには 1 つのルールが必要です。",
   "settings.lifecycleRunStarted": "実行を開始しました。",
   "settings.lifecycleRunNotStarted": "何も開始されませんでした: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "最新の手動評価",
+  "settings.lifecycleEvaluationLeaveHint":
+    "バックグラウンドで実行されます。このページを離れて、後で戻ることができます。",
+  "settings.lifecycleEvaluationResult":
+    "評価 {{evaluated}} · 一致 {{matched}} · 新規 {{opened}} · 終了 {{closed}} · 保留 {{held}} · エラー {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "失敗したルール: {{failed}}。その候補は保留されました。",
+  "settings.lifecycleRunReason.gateDisabled":
+    "このインスタンスではライフサイクルルールがオフになっています。",
+  "settings.lifecycleRunReason.ruleDisabled": "このルールは無効です。",
+  "settings.lifecycleRunReason.actionsPaused":
+    "このインスタンスではライフサイクルアクションが一時停止されています。",
+  "settings.lifecycleRunReason.ruleRunning":
+    "このルールはすでに実行中です。終了後にもう一度お試しください。",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "この評価はすでに実行中です。",
+  "settings.lifecycleRunReason.interrupted":
+    "評価が完了する前に PrimeScryer が停止しました。もう一度実行してください。",
   "settings.lifecycleEvaluationRunsTitle": "評価の実行",
   "settings.lifecycleEvaluationRunsEmpty": "評価の実行記録はまだありません。",
   "settings.lifecycleActionRunsTitle": "アクションの実行",

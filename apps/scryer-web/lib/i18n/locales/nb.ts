@@ -7719,6 +7719,9 @@ const nb: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits.one": "+{{count}} valgfritt",
   "nzb.audioLanguageHint":
     "Hvordan denne utgivelsen rangeres mot preferansene for lydspråk",
+  "nzb.audioLanguageProbable": "Sannsynligvis portugisisk",
+  "nzb.audioLanguageProbableHint":
+    "Navnet lover mer enn ett lydspor uten å nevne språkene. Sporene i filen kontrolleres etter nedlasting.",
   "nzb.noResultsYet": "Ingen utgivelsestreff ennå.",
   "nzb.currentFile": "Nåværende fil",
   "nzb.searchFailed": "Utgivelsessøket mislyktes.",
@@ -10276,6 +10279,8 @@ const nb: LocaleDictionary = {
   "status.indexerUpdated": "Indekseren er oppdatert.",
   "status.indexerSynced":
     "Indekserne som administreres av {{name}}, er synkronisert.",
+  "status.indexerSyncedPublicDisabled":
+    "Indekserne som administreres av {{name}}, er synkronisert. Nye offentlige indeksere som forble slått av: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Elementer for gjenoppretting av avvik lagt i kø: {{count}}.",
   "status.titleScanSuccess":
@@ -11810,6 +11815,24 @@ const nb: LocaleDictionary = {
     "Velg regelen det skal handles på. Regler handler bare for seg selv, så å handle nå krever én regel.",
   "settings.lifecycleRunStarted": "Kjøringen er startet.",
   "settings.lifecycleRunNotStarted": "Ingenting ble startet: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Siste manuelle evaluering",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Den kjører i bakgrunnen: du kan forlate siden og komme tilbake.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} evaluert · {{matched}} treff · {{opened}} åpnet · {{closed}} lukket · {{held}} holdt tilbake · {{errors}} feil",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Regler som mislyktes: {{failed}}. Kandidatene deres ble holdt tilbake.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Livssyklusregler er slått av for denne instansen.",
+  "settings.lifecycleRunReason.ruleDisabled": "Denne regelen er deaktivert.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Livssyklushandlinger er satt på pause for denne instansen.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Denne regelen kjører allerede. Prøv igjen når den er ferdig.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Denne evalueringen kjører allerede.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer stoppet før evalueringen var ferdig. Kjør den på nytt.",
   "settings.lifecycleEvaluationRunsTitle": "Evalueringskjøringer",
   "settings.lifecycleEvaluationRunsEmpty":
     "Ingen evalueringskjøringer er registrert ennå.",
