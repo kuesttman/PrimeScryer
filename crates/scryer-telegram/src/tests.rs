@@ -21,6 +21,7 @@ struct Script {
     searches: VecDeque<(tl::enums::MessagesFilter, Vec<tl::enums::Message>)>,
     steps: VecDeque<(&'static str, Result<Outcome>)>,
     chats: VecDeque<tl::enums::Chat>,
+    chat_error: Option<Error>,
     departures: Arc<Mutex<Vec<String>>>,
     store: Store,
 }
@@ -190,6 +191,9 @@ impl Rpc for Script {
         match request {
             crate::rpc::ChatRpc::Group(req) => assert_eq!(req.id, [7]),
             crate::rpc::ChatRpc::Channel(req) => assert!(req.id == [input_channel()]),
+        }
+        if let Some(error) = self.chat_error.take() {
+            return Err(error);
         }
         Ok(tl::types::messages::Chats {
             chats: vec![self.chats.pop_front().expect("unexpected membership")],
@@ -1535,6 +1539,26 @@ async fn membership_reports_the_live_title_owner_and_departure() {
             let (mut client, _) = scripted(rpc, LoginState::Authorized);
             assert_eq!(client.membership(&handle, &cancel).await, expected);
         }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_refusal_for_not_being_a_member_means_gone() {
+    let cancel = CancellationToken::new();
+    for (error, expected) in [
+        (rpc_error(400, "USER_NOT_PARTICIPANT"), Ok(Membership::Gone)),
+        (
+            rpc_error(400, "CHANNEL_PRIVATE"),
+            Err(Error::ChannelInaccessible),
+        ),
+    ] {
+        let rpc = Script {
+            chat_error: Some(error),
+            ..Default::default()
+        };
+        let (mut client, _) = scripted(rpc, LoginState::Authorized);
+        let handle = listed(channel_chat(false, false));
+        assert_eq!(client.membership(&handle, &cancel).await, expected);
     }
 }
 

@@ -41,9 +41,11 @@ impl Telegram {
             }),
             PeerKind::User => return Err(Error::InvalidState),
         };
-        let chats = match bounded(cancel, self.authorized()?.chat(request)).await? {
-            Chats::Chats(c) => c.chats,
-            Chats::Slice(c) => c.chats,
+        let chats = match bounded(cancel, self.authorized()?.chat(request)).await {
+            Ok(Chats::Chats(c)) => c.chats,
+            Ok(Chats::Slice(c)) => c.chats,
+            Err(Error::NotMember) => return Ok(Membership::Gone),
+            Err(error) => return Err(error),
         };
         let chat = chats
             .into_iter()
