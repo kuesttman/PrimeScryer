@@ -11,6 +11,12 @@ import { useMutation, useQuery, type CombinedError } from "urql";
 import { FileTagBadge } from "@/components/common/file-tag-badge";
 import { IconBadge } from "@/components/common/icon-badge";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
+import {
+  MissingOfferIndexLine,
+  MissingOfferLine,
+  type MissingOffer,
+  type MissingOfferIndex,
+} from "@/components/common/missing-offer";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WantedPage } from "@/components/views/wanted-view";
@@ -26,6 +32,7 @@ import {
   missingInventorySeasonsQuery,
   missingInventoryEpisodesQuery,
   missingInventoryLibrariesQuery,
+  missingOfferIndexQuery,
   missingLibraryImprovementsQuery,
   missingLibraryImprovementEpisodesQuery,
   missingLibraryImprovementTotalQuery,
@@ -79,6 +86,7 @@ type InventoryTitle = {
   year: number | null;
   facet: Facet;
   counts: Counts;
+  offer: MissingOffer | null;
 };
 type InventorySeason = {
   id: string;
@@ -95,6 +103,7 @@ type InventoryEpisode = {
   absoluteNumber: string | null;
   label: string | null;
   name: string | null;
+  offer: MissingOffer | null;
 };
 type InventoryLibrary = Pick<LibraryRecord, "id" | "name" | "facet">;
 type InventoryPage<T> = {
@@ -200,7 +209,7 @@ function InventoryRows<T extends { id: string }>({
 type ImprovementFilter = Pick<InventoryFilter, "facets" | "libraryIds"> & {
   reason: ImprovementReason | null;
 };
-type ImprovementTitle = Omit<InventoryTitle, "counts"> & {
+type ImprovementTitle = Omit<InventoryTitle, "counts" | "offer"> & {
   reasons: { reason: ImprovementReason; count: number | null }[];
 };
 type ImprovementEpisode = {
@@ -548,10 +557,12 @@ function SeasonItem({
   titleId,
   season,
   facets,
+  offersListed,
 }: {
   titleId: string;
   season: InventorySeason;
   facets: Facet[];
+  offersListed: boolean;
 }) {
   const t = useTranslate();
   const number = {
@@ -584,12 +595,15 @@ function SeasonItem({
           const number = episode.number ?? episode.absoluteNumber;
           const name = episode.name ?? episode.label;
           return (
-            <span>
-              {number
-                ? t("pendingImports.episodeNumberLabel", { number })
-                : t("episode.numberLabel")}
-              {name && ` · ${name}`}
-            </span>
+            <>
+              <span>
+                {number
+                  ? t("pendingImports.episodeNumberLabel", { number })
+                  : t("episode.numberLabel")}
+                {name && ` · ${name}`}
+              </span>
+              {offersListed && <MissingOfferLine offer={episode.offer} />}
+            </>
           );
         }}
       />
@@ -601,10 +615,12 @@ function TitleItem({
   item,
   libraryName,
   filter,
+  offersListed,
 }: {
   item: InventoryTitle;
   libraryName: string;
   filter: InventoryFilter;
+  offersListed: boolean;
 }) {
   const label = (
     <>
@@ -618,7 +634,10 @@ function TitleItem({
   return (
     <>
       {item.facet === "MOVIE" ? (
-        <div className="px-2 py-1">{label}</div>
+        <div className="px-2 py-1">
+          {label}
+          {offersListed && <MissingOfferLine offer={item.offer} />}
+        </div>
       ) : (
         <InventoryDisclosure label={label}>
           <InventoryRows<InventorySeason>
@@ -629,6 +648,7 @@ function TitleItem({
                 titleId={item.id}
                 season={season}
                 facets={filter.facets}
+                offersListed={offersListed}
               />
             )}
           />
@@ -649,8 +669,13 @@ function InventoryResults({
   libraryNames: Map<string, string>;
 }) {
   const [pageLoaded, setPageLoaded] = useState(false);
+  const [indexResult] = useQuery<{
+    missingOfferIndex: MissingOfferIndex | null;
+  }>({ query: missingOfferIndexQuery, requestPolicy: "network-only" });
+  const offerIndex = indexResult.data?.missingOfferIndex;
   return (
     <div className="space-y-3">
+      {offerIndex !== undefined && <MissingOfferIndexLine index={offerIndex} />}
       {pageLoaded && <InventoryTotals filter={filter} />}
       <InventoryRows<InventoryTitle>
         query={missingInventoryTitlesQuery}
@@ -660,6 +685,7 @@ function InventoryResults({
           <TitleItem
             item={item}
             filter={filter}
+            offersListed={!!offerIndex}
             libraryName={libraryNames.get(item.libraryId) ?? item.libraryId}
           />
         )}

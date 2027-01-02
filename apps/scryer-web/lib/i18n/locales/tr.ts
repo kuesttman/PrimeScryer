@@ -10532,6 +10532,27 @@ const tr: LocaleDictionary = {
   "wanted.decSize": "Boyut",
   "wanted.decDate": "Tarih",
   "wanted.scoreBreakdown": "Puanlama dökümü",
+  "missingOffer.index":
+    "{{date}} tarihli kaynak listesi · Listedeki dosyalar: {{count}}",
+  "missingOffer.unmatched": "Kitaplıkta yok: {{count}}",
+  "missingOffer.stale":
+    "Bu liste 48 saatten eski. Kaynaklar değişmiş olabilir.",
+  "missingOffer.never":
+    "Henüz bir kaynak listesi alınmadı. Listeyi harici bir program API üzerinden gönderir.",
+  "missingOffer.certain": "Kesin",
+  "missingOffer.check": "Kontrol et",
+  "missingOffer.queued": "Sırada",
+  "missingOffer.delivered": "Teslim edildi",
+  "missingOffer.noSource": "Kaynak yok",
+  "missingOffer.numbering":
+    "Kaynak, bölümleri farklı numaralandırıyor olabilir",
+  "missingOffer.identity": "Bu başlığa yalnızca ad işaret ediyor",
+  "missingOffer.duration": "Süre uyuşmuyor",
+  "missingOffer.other": "Program emin değil",
+  "missingOffer.dual": "Çift ses",
+  "missingOffer.dubbed": "Dublajlı",
+  "missingOffer.subtitled": "Altyazılı",
+  "missingOffer.original": "Orijinal dil",
   "missingInventory.title": "Eksik içerikler",
   "missingInventory.anyGap": "Tüm eksikler",
   "missingInventory.wholeSeasons": "Sezonun tamamı eksik",
