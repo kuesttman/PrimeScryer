@@ -5448,6 +5448,8 @@ const sv: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Hoppa över för lokala IP-adresser",
   "settings.securitySkipLocalIpsHelp":
     "När det här är aktiverat kan anrop från 10.0.0.0/8, 172.16.0.0/12 eller 192.168.0.0/16 nå PrimeScryer utan inloggning.",
+  "settings.securityApiKeysRestrictHelp":
+    "Endast användare med ”{{settings}}” kan skapa eller använda API-nycklar. Undantaget är ett konto vars enda behörighet är ”{{external}}”. Befintliga nycklar behålls och fungerar igen om behörigheten återställs eller den här inställningen stängs av.",
   "settings.securityMcpEnabled": "Tillåt MCP-servern",
   "settings.securityMcpEnabledHelp":
     "Låter kodagenter använda PrimeScryers färdigheter via MCP på /mcp med en API-nyckel. När det är av nekas varje MCP-begäran; API-nycklar fortsätter att fungera med GraphQL-API:t.",
@@ -6032,6 +6034,8 @@ const sv: LocaleDictionary = {
   "operations.refusal.progress": "Ogiltiga förloppsvärden.",
   "operations.refusal.items": "Rapportera högst 20 senaste objekt.",
   "operations.refusal.record": "Ogiltig post för extern uppgift.",
+  "operations.refusal.notOwner":
+    "Den här externa uppgiften tillhör ett annat konto.",
   "operations.refusal.orphaned": "Ingen rapport på över 24 timmar.",
   "operations.refusal.stopping": "Uppgiften håller redan på att stoppas.",
   "operations.refusal.capacity": "För många aktiva externa uppgifter.",
@@ -15550,6 +15554,9 @@ const sv: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Hantera systeminställningar",
   "permissions.MANAGE_CATALOG_SETTINGS": "Hantera kataloginställningar",
   "permissions.MANAGE_LISTS": "Hantera listor",
+  "permissions.RUN_EXTERNAL_WORK": "Rapportera externa uppgifter (för program)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "För ett konto som externa program använder. Det startar, uppdaterar och avslutar sina egna uppgifter i ”{{operations}}”, rapporterar sin server och läser biblioteksreglerna. Det kan inte se titlar, ändra inställningar eller röra ett annat kontos uppgifter. ”{{settings}}” omfattar det redan.",
   "permissions.VIEW": "Visa",
   "permissions.MANAGE_TITLES": "Hantera titlar",
   "permissions.RESOLVE_IMPORTS": "Lösa importer",
@@ -17589,6 +17596,30 @@ const sv: LocaleDictionary = {
   "telegram.archivedChannels": "Arkiverade",
   "telegram.absent": "Finns inte längre på kontot",
   "telegram.restricted": "Begränsad vidarebefordran",
+  "telegram.leave.select": "Välj chattar att lämna",
+  "telegram.leave.all": "Markera alla på den här sidan",
+  "telegram.leave.pick": "Välj {{name}}",
+  "telegram.leave.action": "Lämna valda",
+  "telegram.leave.title": "Lämna de valda chattarna?",
+  "telegram.leave.warning":
+    "Kontot lämnar chattarna nedan. En privat grupp kanske inte släpper in det igen. Inga meddelanden eller filer tas bort.",
+  "telegram.leave.total": "Valda: {{count}}",
+  "telegram.leave.sources":
+    "Bevakade: {{count}}. Nya filer i dem hittas inte längre.",
+  "telegram.leave.count": "Chattar att lämna: {{count}}",
+  "telegram.leave.stays": "Blir kvar",
+  "telegram.leave.source": "Bevakad",
+  "telegram.leave.include": "Lämna även de bevakade chattarna",
+  "telegram.leave.confirm": "Lämna",
+  "telegram.leave.results": "Lämnar chattar",
+  "telegram.leave.progress": "Behandlade: {{done}} av {{total}}",
+  "telegram.leave.pending": "Väntar",
+  "telegram.leave.left": "Lämnad",
+  "telegram.leave.already": "Var redan ute",
+  "telegram.leave.refused": "Inte lämnad",
+  "telegram.leave.postponed": "Uppskjuten",
+  "telegram.leave.unsaved": "Lämnad, listan är inte uppdaterad",
+  "telegram.leave.unknown": "Okänt resultat",
   "telegram.reason.content": "Nyckelord för media",
   "telegram.reason.format": "Format eller upplösning",
   "telegram.reason.language": "Dubbning eller undertexter",
@@ -17647,6 +17678,14 @@ const sv: LocaleDictionary = {
     "Kontrollera kanalen, biblioteket och filtren.",
   "telegram.refusal.notConfigured": "Spara dina API-uppgifter först.",
   "telegram.refusal.store": "Det gick inte att spara ändringarna för Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Bekräfta innan du lämnar chattar.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Den här chatten bevakas och ingick inte i bekräftelsen.",
+  "telegram.refusal.channelOwned": "Det här kontot skapade chatten.",
+  "telegram.refusal.channelChanged":
+    "Chatten har ändrats. Uppdatera listan och kontrollera den igen.",
+  "telegram.refusal.channelUnknown":
+    "Den här chatten finns inte i den sparade listan.",
   "settings.catalogSources": "Katalogkällor",
   "catalogSources.hideUrl": "Dölj URL",
   "catalogSources.showUrl": "Visa URL",

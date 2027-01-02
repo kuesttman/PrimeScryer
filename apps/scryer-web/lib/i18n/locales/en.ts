@@ -5397,6 +5397,8 @@ const en: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Skip for local IPs",
   "settings.securitySkipLocalIpsHelp":
     "When enabled, callers from 10.0.0.0/8, 172.16.0.0/12, or 192.168.0.0/16 can access PrimeScryer without signing in.",
+  "settings.securityApiKeysRestrictHelp":
+    "Only users with “{{settings}}” can create or use API keys. The exception is an account whose only permission is “{{external}}”. Existing keys are preserved and resume if permission is restored or this setting is disabled.",
   "settings.securityMcpEnabled": "Allow the MCP server",
   "settings.securityMcpEnabledHelp":
     "Lets coding agents use PrimeScryer's skills over MCP at /mcp with an API key. When off, every MCP request is refused; API keys keep working with the GraphQL API.",
@@ -5964,6 +5966,8 @@ const en: LocaleDictionary = {
   "operations.refusal.progress": "Invalid progress values.",
   "operations.refusal.items": "Report at most 20 recent items.",
   "operations.refusal.record": "Invalid external job record.",
+  "operations.refusal.notOwner":
+    "This external job belongs to another account.",
   "operations.refusal.orphaned": "No report for over 24 hours.",
   "operations.refusal.stopping": "The job is already stopping.",
   "operations.refusal.capacity": "Too many external jobs are active.",
@@ -15198,6 +15202,9 @@ const en: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Manage System Settings",
   "permissions.MANAGE_CATALOG_SETTINGS": "Manage Catalog Settings",
   "permissions.MANAGE_LISTS": "Manage Lists",
+  "permissions.RUN_EXTERNAL_WORK": "Report External Jobs (for programs)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "For an account used by external programs. It starts, updates, and finishes its own jobs in “{{operations}}”, reports its server, and reads the library rules. It cannot see titles, change settings, or touch another account's jobs. “{{settings}}” already includes it.",
   "permissions.VIEW": "View",
   "permissions.MANAGE_TITLES": "Manage Titles",
   "permissions.RESOLVE_IMPORTS": "Resolve Imports",
@@ -17222,6 +17229,30 @@ const en: LocaleDictionary = {
   "telegram.archivedChannels": "Archived",
   "telegram.absent": "No longer in this account",
   "telegram.restricted": "Forwarding restricted",
+  "telegram.leave.select": "Select chats to leave",
+  "telegram.leave.all": "Select all on this page",
+  "telegram.leave.pick": "Select {{name}}",
+  "telegram.leave.action": "Leave selected",
+  "telegram.leave.title": "Leave the selected chats?",
+  "telegram.leave.warning":
+    "The account will leave the chats below. A private group may not let it back in. No messages or files are deleted.",
+  "telegram.leave.total": "Selected: {{count}}",
+  "telegram.leave.sources":
+    "Monitored: {{count}}. New files in them will no longer be found.",
+  "telegram.leave.count": "Chats to leave: {{count}}",
+  "telegram.leave.stays": "Stays",
+  "telegram.leave.source": "Monitored",
+  "telegram.leave.include": "Also leave the monitored chats",
+  "telegram.leave.confirm": "Leave",
+  "telegram.leave.results": "Leaving chats",
+  "telegram.leave.progress": "Processed: {{done}} of {{total}}",
+  "telegram.leave.pending": "Waiting",
+  "telegram.leave.left": "Left",
+  "telegram.leave.already": "Already out",
+  "telegram.leave.refused": "Not left",
+  "telegram.leave.postponed": "Postponed",
+  "telegram.leave.unsaved": "Left, list not updated",
+  "telegram.leave.unknown": "Result unknown",
   "telegram.reason.content": "Media keywords",
   "telegram.reason.format": "Format or resolution",
   "telegram.reason.language": "Dubbing or subtitles",
@@ -17274,6 +17305,13 @@ const en: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Check the channel, library and filters.",
   "telegram.refusal.notConfigured": "Save your API credentials first.",
   "telegram.refusal.store": "Could not save Telegram changes.",
+  "telegram.refusal.leaveUnconfirmed": "Confirm before leaving chats.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "This monitored chat was not included in the confirmation.",
+  "telegram.refusal.channelOwned": "This account created the chat.",
+  "telegram.refusal.channelChanged":
+    "This chat has changed. Refresh the list and check it again.",
+  "telegram.refusal.channelUnknown": "This chat is not in the saved list.",
   "settings.catalogSources": "Catalog sources",
   "catalogSources.hideUrl": "Hide URL",
   "catalogSources.showUrl": "Show URL",

@@ -14,7 +14,7 @@ use std::{
 use tokio_util::sync::CancellationToken;
 
 const AUTOMATIC_PAGES: usize = 20;
-const SHORT_WAIT: u32 = 120;
+pub(super) const SHORT_WAIT: u32 = 120;
 
 // SQL selects a bounded page by id, but Telegram presents its peers in
 // dialog order. Keep only the unfinished IDs across a rate limit, never
@@ -170,11 +170,12 @@ impl TelegramService {
                 _ = self.clock.until(next) => {},
             }
         }
-        // A manual pass runs in its own task. Fence new requests, cancel
-        // existing ones and drain the slot before the restore worker exits.
+        // A manual pass or a departure batch runs in its own task. Fence new
+        // requests, cancel existing ones and drain the slot before the restore
+        // worker exits.
         self.history_shutdown.cancel();
         let work = self.work.lock().await;
-        if let Work::History { done, .. } = &*work {
+        if let Work::History { done, .. } | Work::Leave { done, .. } = &*work {
             let done = done.clone();
             drop(work);
             let _ = done.wait().await;

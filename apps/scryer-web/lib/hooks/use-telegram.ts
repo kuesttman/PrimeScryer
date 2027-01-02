@@ -12,6 +12,7 @@ import { getAuthToken } from "@/lib/hooks/use-auth";
 import * as api from "@/lib/graphql/telegram";
 import {
   channelPage,
+  departuresEnded,
   errorKey,
   shouldPoll,
   type Channel,
@@ -96,6 +97,8 @@ export function useTelegram(
       setActionError(undefined);
     } else if (canManageSystemSettings && !result.telegramConnection.connected)
       setTab("connection");
+    if (departuresEnded(status?.telegramDepartures, result.telegramDepartures))
+      setInventoryVersion((v) => v + 1);
     setStatus(result);
     setReadError(undefined);
   });
@@ -104,7 +107,8 @@ export function useTelegram(
       status &&
       shouldPoll(
         status.telegramLogin?.phase ?? "IDLE",
-        status.telegramDiscovery.running,
+        status.telegramDiscovery.running ||
+          !!status.telegramDepartures?.running,
         !document.hidden,
       ),
   );
@@ -124,7 +128,7 @@ export function useTelegram(
         if (
           shouldPoll(
             login?.phase ?? "IDLE",
-            discovery.running,
+            discovery.running || !!result.telegramDepartures?.running,
             !document.hidden,
           )
         )

@@ -272,6 +272,30 @@ impl Client for ConnectionClient {
             .collect())
     }
 
+    async fn membership(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Membership> {
+        let peer = self.peer(id)?;
+        Ok(
+            match self
+                .inner
+                .membership(&peer, cancel)
+                .await
+                .map_err(failure)?
+            {
+                tg::Membership::Member { name, owned } => Membership::Member { name, owned },
+                tg::Membership::Migrated => Membership::Migrated,
+                tg::Membership::Gone => Membership::Gone,
+            },
+        )
+    }
+
+    async fn leave(&mut self, id: i64) -> Remote<()> {
+        let peer = self.peer(id)?;
+        self.inner
+            .leave(&peer, &CancellationToken::new())
+            .await
+            .map_err(failure)
+    }
+
     async fn history(
         &mut self,
         id: i64,

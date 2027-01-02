@@ -5458,6 +5458,8 @@ const nb: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Hopp over for lokale IP-er",
   "settings.securitySkipLocalIpsHelp":
     "Når dette er aktivert, kan klienter fra 10.0.0.0/8, 172.16.0.0/12 eller 192.168.0.0/16 bruke PrimeScryer uten å logge på.",
+  "settings.securityApiKeysRestrictHelp":
+    "Bare brukere med «{{settings}}» kan opprette eller bruke API-nøkler. Unntaket er en konto der den eneste tillatelsen er «{{external}}». Eksisterende nøkler beholdes og virker igjen hvis tillatelsen gjenopprettes eller denne innstillingen slås av.",
   "settings.securityMcpEnabled": "Tillat MCP-serveren",
   "settings.securityMcpEnabledHelp":
     "Lar kodeagenter bruke ferdighetene til PrimeScryer over MCP på /mcp med en API-nøkkel. Når dette er av, avvises alle MCP-forespørsler; API-nøkler fungerer fortsatt med GraphQL-API-et.",
@@ -6042,6 +6044,8 @@ const nb: LocaleDictionary = {
   "operations.refusal.progress": "Ugyldige fremdriftsverdier.",
   "operations.refusal.items": "Oppgi høyst 20 nylige elementer.",
   "operations.refusal.record": "Ugyldig oppføring for ekstern oppgave.",
+  "operations.refusal.notOwner":
+    "Denne eksterne oppgaven tilhører en annen konto.",
   "operations.refusal.orphaned": "Ingen rapport på over 24 timer.",
   "operations.refusal.stopping": "Oppgaven stoppes allerede.",
   "operations.refusal.capacity": "For mange aktive eksterne oppgaver.",
@@ -15526,6 +15530,10 @@ const nb: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Administrer systeminnstillinger",
   "permissions.MANAGE_CATALOG_SETTINGS": "Administrer kataloginnstillinger",
   "permissions.MANAGE_LISTS": "Administrer lister",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Rapportere eksterne oppgaver (for programmer)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "For en konto som eksterne programmer bruker. Den starter, oppdaterer og avslutter sine egne oppgaver i «{{operations}}», rapporterer serveren sin og leser bibliotekreglene. Den kan ikke se titler, endre innstillinger eller røre oppgavene til en annen konto. «{{settings}}» omfatter den allerede.",
   "permissions.VIEW": "Vis",
   "permissions.MANAGE_TITLES": "Administrer titler",
   "permissions.RESOLVE_IMPORTS": "Løs importer",
@@ -17572,6 +17580,30 @@ const nb: LocaleDictionary = {
   "telegram.archivedChannels": "Arkiverte",
   "telegram.absent": "Ikke lenger på denne kontoen",
   "telegram.restricted": "Videresending begrenset",
+  "telegram.leave.select": "Velg chatter å forlate",
+  "telegram.leave.all": "Velg alle på denne siden",
+  "telegram.leave.pick": "Velg {{name}}",
+  "telegram.leave.action": "Forlat valgte",
+  "telegram.leave.title": "Forlate de valgte chattene?",
+  "telegram.leave.warning":
+    "Kontoen forlater chattene nedenfor. En privat gruppe slipper den kanskje ikke inn igjen. Ingen meldinger eller filer slettes.",
+  "telegram.leave.total": "Valgt: {{count}}",
+  "telegram.leave.sources":
+    "Overvåkede: {{count}}. Nye filer i dem blir ikke lenger funnet.",
+  "telegram.leave.count": "Chatter som forlates: {{count}}",
+  "telegram.leave.stays": "Blir",
+  "telegram.leave.source": "Overvåket",
+  "telegram.leave.include": "Forlat også de overvåkede chattene",
+  "telegram.leave.confirm": "Forlat",
+  "telegram.leave.results": "Forlater chatter",
+  "telegram.leave.progress": "Behandlet: {{done}} av {{total}}",
+  "telegram.leave.pending": "Venter",
+  "telegram.leave.left": "Forlatt",
+  "telegram.leave.already": "Var allerede ute",
+  "telegram.leave.refused": "Ikke forlatt",
+  "telegram.leave.postponed": "Utsatt",
+  "telegram.leave.unsaved": "Forlatt, listen er ikke oppdatert",
+  "telegram.leave.unknown": "Ukjent resultat",
   "telegram.reason.content": "Nøkkelord om medier",
   "telegram.reason.format": "Format eller oppløsning",
   "telegram.reason.language": "Dubbing eller undertekster",
@@ -17628,6 +17660,14 @@ const nb: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Sjekk kanalen, biblioteket og filtrene.",
   "telegram.refusal.notConfigured": "Lagre API-legitimasjonen først.",
   "telegram.refusal.store": "Kunne ikke lagre endringene for Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Bekreft før du forlater chatter.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Denne chatten overvåkes og var ikke med i bekreftelsen.",
+  "telegram.refusal.channelOwned": "Denne kontoen opprettet chatten.",
+  "telegram.refusal.channelChanged":
+    "Chatten er endret. Oppdater listen og kontroller den på nytt.",
+  "telegram.refusal.channelUnknown":
+    "Denne chatten er ikke i den lagrede listen.",
   "settings.catalogSources": "Katalogkilder",
   "catalogSources.hideUrl": "Skjul URL",
   "catalogSources.showUrl": "Vis URL",

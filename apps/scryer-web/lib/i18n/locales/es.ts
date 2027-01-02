@@ -5218,6 +5218,8 @@ const es: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Omitir para IP locales",
   "settings.securitySkipLocalIpsHelp":
     "Si está activado, quienes llamen desde 10.0.0.0/8, 172.16.0.0/12 o 192.168.0.0/16 pueden acceder a PrimeScryer sin iniciar sesión.",
+  "settings.securityApiKeysRestrictHelp":
+    "Solo los usuarios con «{{settings}}» pueden crear o usar claves de API. La excepción es una cuenta cuyo único permiso sea «{{external}}». Las claves existentes se conservan y vuelven a funcionar si se restaura el permiso o se desactiva este ajuste.",
   "settings.securityMcpEnabled": "Permitir el servidor MCP",
   "settings.securityMcpEnabledHelp":
     "Permite que los agentes de programación usen las habilidades de PrimeScryer por MCP en /mcp con una clave de API. Si está desactivado, se rechaza toda solicitud MCP; las claves de API siguen funcionando con la API GraphQL.",
@@ -5843,6 +5845,7 @@ const es: LocaleDictionary = {
   "operations.refusal.progress": "Valores de progreso no válidos.",
   "operations.refusal.items": "Indica hasta 20 elementos recientes.",
   "operations.refusal.record": "Registro de tarea externa no válido.",
+  "operations.refusal.notOwner": "Esta tarea externa pertenece a otra cuenta.",
   "operations.refusal.orphaned": "Sin informes desde hace más de 24 horas.",
   "operations.refusal.stopping": "La tarea ya se está deteniendo.",
   "operations.refusal.capacity": "Hay demasiadas tareas externas activas.",
@@ -15402,6 +15405,10 @@ const es: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gestionar ajustes del sistema",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gestionar ajustes del catálogo",
   "permissions.MANAGE_LISTS": "Gestionar listas",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Informar de tareas externas (para programas)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Para una cuenta que usan programas externos. Inicia, actualiza y finaliza sus propias tareas en «{{operations}}», informa del estado de su servidor y lee las reglas de las bibliotecas. No ve títulos, no cambia ajustes ni toca las tareas de otra cuenta. «{{settings}}» ya lo incluye.",
   "permissions.VIEW": "Ver",
   "permissions.MANAGE_TITLES": "Gestionar títulos",
   "permissions.RESOLVE_IMPORTS": "Resolver importaciones",
@@ -17846,6 +17853,30 @@ const es: LocaleDictionary = {
   "telegram.archivedChannels": "Archivados",
   "telegram.absent": "Ya no está en esta cuenta",
   "telegram.restricted": "Reenvío restringido",
+  "telegram.leave.select": "Seleccionar chats para salir",
+  "telegram.leave.all": "Seleccionar todo en esta página",
+  "telegram.leave.pick": "Seleccionar {{name}}",
+  "telegram.leave.action": "Salir de los seleccionados",
+  "telegram.leave.title": "¿Salir de los chats seleccionados?",
+  "telegram.leave.warning":
+    "La cuenta saldrá de los siguientes chats. Es posible que un grupo privado no permita volver a entrar. No se elimina ningún mensaje ni archivo.",
+  "telegram.leave.total": "Seleccionados: {{count}}",
+  "telegram.leave.sources":
+    "Monitorizados: {{count}}. Dejarán de encontrarse sus archivos nuevos.",
+  "telegram.leave.count": "Chats de los que se saldrá: {{count}}",
+  "telegram.leave.stays": "Se mantiene",
+  "telegram.leave.source": "Monitorizado",
+  "telegram.leave.include": "Salir también de los chats monitorizados",
+  "telegram.leave.confirm": "Salir",
+  "telegram.leave.results": "Salida de chats",
+  "telegram.leave.progress": "Procesados: {{done}} de {{total}}",
+  "telegram.leave.pending": "En espera",
+  "telegram.leave.left": "Ha salido",
+  "telegram.leave.already": "Ya no estaba",
+  "telegram.leave.refused": "No ha salido",
+  "telegram.leave.postponed": "Aplazado",
+  "telegram.leave.unsaved": "Ha salido, lista sin actualizar",
+  "telegram.leave.unknown": "Resultado desconocido",
   "telegram.reason.content": "Palabras clave multimedia",
   "telegram.reason.format": "Formato o resolución",
   "telegram.reason.language": "Doblaje o subtítulos",
@@ -17907,6 +17938,13 @@ const es: LocaleDictionary = {
   "telegram.refusal.notConfigured":
     "Guarda primero las credenciales de la API.",
   "telegram.refusal.store": "No se han podido guardar los cambios de Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Confirma antes de salir de los chats.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Este chat está monitorizado y no se incluyó en la confirmación.",
+  "telegram.refusal.channelOwned": "Esta cuenta creó el chat.",
+  "telegram.refusal.channelChanged":
+    "Este chat ha cambiado. Actualiza la lista y revísalo de nuevo.",
+  "telegram.refusal.channelUnknown": "Este chat no está en la lista guardada.",
   "settings.catalogSources": "Fuentes de catálogo",
   "catalogSources.hideUrl": "Ocultar URL",
   "catalogSources.showUrl": "Mostrar URL",

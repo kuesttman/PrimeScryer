@@ -4,6 +4,7 @@ export const APP_PERMISSIONS = {
   manageSystemSettings: "MANAGE_SYSTEM_SETTINGS",
   manageCatalogSettings: "MANAGE_CATALOG_SETTINGS",
   manageLists: "MANAGE_LISTS",
+  runExternalWork: "RUN_EXTERNAL_WORK",
 } as const;
 
 export const LIBRARY_PERMISSIONS = {

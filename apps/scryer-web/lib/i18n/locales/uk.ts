@@ -5457,6 +5457,8 @@ const uk: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Пропускати для локальних IP",
   "settings.securitySkipLocalIpsHelp":
     "Якщо ввімкнено, клієнти з 10.0.0.0/8, 172.16.0.0/12 або 192.168.0.0/16 можуть користуватися PrimeScryer без входу.",
+  "settings.securityApiKeysRestrictHelp":
+    "Створювати й використовувати API-ключі можуть лише користувачі з дозволом «{{settings}}». Виняток — обліковий запис, єдиним дозволом якого є «{{external}}». Наявні ключі зберігаються та знову запрацюють, якщо повернути дозвіл або вимкнути це налаштування.",
   "settings.securityMcpEnabled": "Дозволити сервер MCP",
   "settings.securityMcpEnabledHelp":
     "Дозволяє агентам для програмування використовувати навички PrimeScryer через MCP за адресою /mcp із ключем API. Якщо вимкнено, кожен запит MCP відхиляється; ключі API продовжують працювати з GraphQL API.",
@@ -6056,6 +6058,8 @@ const uk: LocaleDictionary = {
   "operations.refusal.progress": "Недійсні значення перебігу виконання.",
   "operations.refusal.items": "Укажіть щонайбільше 20 останніх елементів.",
   "operations.refusal.record": "Недійсний запис зовнішнього завдання.",
+  "operations.refusal.notOwner":
+    "Це зовнішнє завдання належить іншому обліковому запису.",
   "operations.refusal.orphaned": "Немає звітів понад 24 години.",
   "operations.refusal.stopping": "Завдання вже зупиняється.",
   "operations.refusal.capacity": "Забагато активних зовнішніх завдань.",
@@ -15529,6 +15533,10 @@ const uk: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Керування системними налаштуваннями",
   "permissions.MANAGE_CATALOG_SETTINGS": "Керування налаштуваннями каталогу",
   "permissions.MANAGE_LISTS": "Керування списками",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Звітування про зовнішні завдання (для програм)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Для облікового запису, який використовують зовнішні програми. Він запускає, оновлює та завершує власні завдання в розділі «{{operations}}», повідомляє про стан свого сервера й читає правила бібліотек. Він не бачить творів, не змінює налаштувань і не чіпає завдань іншого облікового запису. «{{settings}}» уже містить цей дозвіл.",
   "permissions.VIEW": "Перегляд",
   "permissions.MANAGE_TITLES": "Керування тайтлами",
   "permissions.RESOLVE_IMPORTS": "Розв'язання імпортів",
@@ -17580,6 +17588,30 @@ const uk: LocaleDictionary = {
   "telegram.archivedChannels": "В архіві",
   "telegram.absent": "Обліковий запис уже не є учасником",
   "telegram.restricted": "Пересилання обмежено",
+  "telegram.leave.select": "Вибрати чати для виходу",
+  "telegram.leave.all": "Вибрати всі на цій сторінці",
+  "telegram.leave.pick": "Вибрати {{name}}",
+  "telegram.leave.action": "Вийти з вибраних",
+  "telegram.leave.title": "Вийти з вибраних чатів?",
+  "telegram.leave.warning":
+    "Обліковий запис вийде з наведених нижче чатів. Приватна група може не прийняти його назад. Повідомлення й файли не видаляються.",
+  "telegram.leave.total": "Вибрано: {{count}}",
+  "telegram.leave.sources":
+    "Відстежувані: {{count}}. Нові файли в них більше не знаходитимуться.",
+  "telegram.leave.count": "Чати для виходу: {{count}}",
+  "telegram.leave.stays": "Залишається",
+  "telegram.leave.source": "Відстежується",
+  "telegram.leave.include": "Вийти також із відстежуваних чатів",
+  "telegram.leave.confirm": "Вийти",
+  "telegram.leave.results": "Вихід із чатів",
+  "telegram.leave.progress": "Оброблено: {{done}} з {{total}}",
+  "telegram.leave.pending": "Очікує",
+  "telegram.leave.left": "Вийшов",
+  "telegram.leave.already": "Уже не був учасником",
+  "telegram.leave.refused": "Не вийшов",
+  "telegram.leave.postponed": "Відкладено",
+  "telegram.leave.unsaved": "Вийшов, список не оновлено",
+  "telegram.leave.unknown": "Результат невідомий",
   "telegram.reason.content": "Ключові слова про медіа",
   "telegram.reason.format": "Формат або роздільність",
   "telegram.reason.language": "Дубляж або субтитри",
@@ -17632,6 +17664,13 @@ const uk: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Перевірте канал, бібліотеку й фільтри.",
   "telegram.refusal.notConfigured": "Спочатку збережіть облікові дані API.",
   "telegram.refusal.store": "Не вдалося зберегти зміни налаштувань Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Підтвердьте вихід із чатів.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Цей чат відстежується, і його не було включено до підтвердження.",
+  "telegram.refusal.channelOwned": "Цей чат створено цим обліковим записом.",
+  "telegram.refusal.channelChanged":
+    "Цей чат змінився. Оновіть список і перевірте його ще раз.",
+  "telegram.refusal.channelUnknown": "Цього чату немає в збереженому списку.",
   "settings.catalogSources": "Джерела каталогу",
   "catalogSources.hideUrl": "Приховати URL-адресу",
   "catalogSources.showUrl": "Показати URL-адресу",

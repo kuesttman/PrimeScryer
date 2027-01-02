@@ -5553,6 +5553,8 @@ const el: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Παράλειψη για τοπικές IP",
   "settings.securitySkipLocalIpsHelp":
     "Όταν είναι ενεργό, όσοι συνδέονται από 10.0.0.0/8, 172.16.0.0/12 ή 192.168.0.0/16 έχουν πρόσβαση στο PrimeScryer χωρίς σύνδεση.",
+  "settings.securityApiKeysRestrictHelp":
+    "Μόνο χρήστες με την άδεια «{{settings}}» μπορούν να δημιουργούν ή να χρησιμοποιούν κλειδιά API. Εξαιρείται λογαριασμός με μοναδική άδεια την «{{external}}». Τα υπάρχοντα κλειδιά διατηρούνται και λειτουργούν ξανά αν αποκατασταθεί η άδεια ή απενεργοποιηθεί αυτή η ρύθμιση.",
   "settings.securityMcpEnabled": "Να επιτρέπεται ο διακομιστής MCP",
   "settings.securityMcpEnabledHelp":
     "Επιτρέπει σε πράκτορες προγραμματισμού να χρησιμοποιούν τις δεξιότητες του PrimeScryer μέσω MCP στο /mcp με κλειδί API. Όταν είναι ανενεργό, κάθε αίτημα MCP απορρίπτεται· τα κλειδιά API συνεχίζουν να λειτουργούν με το GraphQL API.",
@@ -6157,6 +6159,8 @@ const el: LocaleDictionary = {
   "operations.refusal.progress": "Μη έγκυρες τιμές προόδου.",
   "operations.refusal.items": "Αναφέρετε έως 20 πρόσφατα στοιχεία.",
   "operations.refusal.record": "Μη έγκυρη εγγραφή εξωτερικής εργασίας.",
+  "operations.refusal.notOwner":
+    "Αυτή η εξωτερική εργασία ανήκει σε άλλον λογαριασμό.",
   "operations.refusal.orphaned": "Καμία αναφορά για πάνω από 24 ώρες.",
   "operations.refusal.stopping": "Η εργασία ήδη διακόπτεται.",
   "operations.refusal.capacity":
@@ -15843,6 +15847,10 @@ const el: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Διαχείριση ρυθμίσεων συστήματος",
   "permissions.MANAGE_CATALOG_SETTINGS": "Διαχείριση ρυθμίσεων καταλόγου",
   "permissions.MANAGE_LISTS": "Διαχείριση λιστών",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Αναφορά εξωτερικών εργασιών (για προγράμματα)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Για λογαριασμό που χρησιμοποιούν εξωτερικά προγράμματα. Ξεκινά, ενημερώνει και ολοκληρώνει τις δικές του εργασίες στη σελίδα «{{operations}}», αναφέρει τον διακομιστή του και διαβάζει τους κανόνες των βιβλιοθηκών. Δεν βλέπει τίτλους, δεν αλλάζει ρυθμίσεις και δεν επεμβαίνει σε εργασίες άλλου λογαριασμού. Η άδεια «{{settings}}» την περιλαμβάνει ήδη.",
   "permissions.VIEW": "Προβολή",
   "permissions.MANAGE_TITLES": "Διαχείριση τίτλων",
   "permissions.RESOLVE_IMPORTS": "Επίλυση εισαγωγών",
@@ -17945,6 +17953,31 @@ const el: LocaleDictionary = {
   "telegram.archivedChannels": "Αρχειοθετημένα",
   "telegram.absent": "Δεν ανήκει πλέον σε αυτόν τον λογαριασμό",
   "telegram.restricted": "Περιορισμένη προώθηση",
+  "telegram.leave.select": "Επιλογή συνομιλιών για αποχώρηση",
+  "telegram.leave.all": "Επιλογή όλων σε αυτήν τη σελίδα",
+  "telegram.leave.pick": "Επιλογή: {{name}}",
+  "telegram.leave.action": "Αποχώρηση από τις επιλεγμένες",
+  "telegram.leave.title": "Αποχώρηση από τις επιλεγμένες συνομιλίες;",
+  "telegram.leave.warning":
+    "Ο λογαριασμός θα αποχωρήσει από τις παρακάτω συνομιλίες. Μια ιδιωτική ομάδα ίσως να μην τον δεχτεί ξανά. Δεν διαγράφονται μηνύματα ή αρχεία.",
+  "telegram.leave.total": "Επιλεγμένες: {{count}}",
+  "telegram.leave.sources":
+    "Υπό παρακολούθηση: {{count}}. Τα νέα αρχεία τους δεν θα εντοπίζονται πλέον.",
+  "telegram.leave.count": "Συνομιλίες για αποχώρηση: {{count}}",
+  "telegram.leave.stays": "Παραμένει",
+  "telegram.leave.source": "Υπό παρακολούθηση",
+  "telegram.leave.include":
+    "Αποχώρηση και από τις συνομιλίες υπό παρακολούθηση",
+  "telegram.leave.confirm": "Αποχώρηση",
+  "telegram.leave.results": "Αποχώρηση από συνομιλίες",
+  "telegram.leave.progress": "Ολοκληρώθηκαν: {{done}} από {{total}}",
+  "telegram.leave.pending": "Σε αναμονή",
+  "telegram.leave.left": "Αποχώρησε",
+  "telegram.leave.already": "Είχε ήδη αποχωρήσει",
+  "telegram.leave.refused": "Δεν αποχώρησε",
+  "telegram.leave.postponed": "Αναβλήθηκε",
+  "telegram.leave.unsaved": "Αποχώρησε, η λίστα δεν ενημερώθηκε",
+  "telegram.leave.unknown": "Άγνωστο αποτέλεσμα",
   "telegram.reason.content": "Λέξεις-κλειδιά πολυμέσων",
   "telegram.reason.format": "Μορφή ή ανάλυση",
   "telegram.reason.language": "Μεταγλώττιση ή υπότιτλοι",
@@ -18006,6 +18039,16 @@ const el: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Αποθηκεύστε πρώτα τα διαπιστευτήρια API.",
   "telegram.refusal.store":
     "Δεν ήταν δυνατή η αποθήκευση των αλλαγών στο Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Επιβεβαιώστε πριν από την αποχώρηση από συνομιλίες.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Αυτή η συνομιλία παρακολουθείται και δεν συμπεριλήφθηκε στην επιβεβαίωση.",
+  "telegram.refusal.channelOwned":
+    "Αυτός ο λογαριασμός δημιούργησε τη συνομιλία.",
+  "telegram.refusal.channelChanged":
+    "Αυτή η συνομιλία άλλαξε. Ανανεώστε τη λίστα και ελέγξτε την ξανά.",
+  "telegram.refusal.channelUnknown":
+    "Αυτή η συνομιλία δεν υπάρχει στην αποθηκευμένη λίστα.",
   "settings.catalogSources": "Πηγές καταλόγου",
   "catalogSources.hideUrl": "Απόκρυψη URL",
   "catalogSources.showUrl": "Εμφάνιση URL",

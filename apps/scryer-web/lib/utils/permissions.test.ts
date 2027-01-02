@@ -83,6 +83,20 @@ test("normalizeJwtPermissionClaims restores camelCase JWT permissions", () => {
   );
 });
 
+test("a program's account keeps its permission and gains no other access", () => {
+  const program = normalizeJwtPermissionClaims(["runExternalWork"], []);
+  assert.deepEqual(program.appPermissions, [APP_PERMISSIONS.runExternalWork]);
+  assert.equal(
+    hasAppPermission(program, APP_PERMISSIONS.manageSystemSettings),
+    false,
+  );
+  assert.equal(hasAnyPrivilegedLibraryAccess(program), false);
+  assert.equal(
+    hasLibraryPermission(program, "library-1", LIBRARY_PERMISSIONS.view),
+    false,
+  );
+});
+
 test("normalizeJwtPermissionClaims discards malformed and unknown claims", () => {
   const user = normalizeJwtPermissionClaims(
     [null, "", "not-a-permission"],

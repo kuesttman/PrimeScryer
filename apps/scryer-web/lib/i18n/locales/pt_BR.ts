@@ -5206,6 +5206,8 @@ const pt_BR: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Ignorar para IPs locais",
   "settings.securitySkipLocalIpsHelp":
     "Quando ativado, chamadores de 10.0.0.0/8, 172.16.0.0/12 ou 192.168.0.0/16 podem acessar o PrimeScryer sem fazer login.",
+  "settings.securityApiKeysRestrictHelp":
+    "Só usuários com “{{settings}}” podem criar ou usar chaves de API. A exceção é a conta que tem apenas a permissão “{{external}}”. As chaves existentes são mantidas e voltam a funcionar se a permissão for restaurada ou se esta opção for desativada.",
   "settings.securityMcpEnabled": "Permitir o servidor MCP",
   "settings.securityMcpEnabledHelp":
     "Permite que agentes de programação usem as skills do PrimeScryer via MCP em /mcp com uma chave de API. Quando desligado, toda solicitação MCP é recusada; as chaves de API continuam funcionando com a API GraphQL.",
@@ -5824,6 +5826,7 @@ const pt_BR: LocaleDictionary = {
   "operations.refusal.progress": "Valores de progresso inválidos.",
   "operations.refusal.items": "Informe no máximo 20 itens recentes.",
   "operations.refusal.record": "Registro de tarefa externa inválido.",
+  "operations.refusal.notOwner": "Esta tarefa externa pertence a outra conta.",
   "operations.refusal.orphaned": "Sem atualização há mais de 24 horas.",
   "operations.refusal.stopping": "A tarefa já está parando.",
   "operations.refusal.capacity": "Limite de tarefas externas ativas atingido.",
@@ -15291,6 +15294,9 @@ const pt_BR: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gerenciar configurações do sistema",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gerenciar configurações do catálogo",
   "permissions.MANAGE_LISTS": "Gerenciar listas",
+  "permissions.RUN_EXTERNAL_WORK": "Relatar tarefas externas (para programas)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Para uma conta usada por programas externos. Ela inicia, atualiza e encerra as próprias tarefas em “{{operations}}”, informa o estado do servidor e lê as regras das bibliotecas. Não vê títulos, não muda configurações e não mexe em tarefas de outra conta. “{{settings}}” já inclui esta permissão.",
   "permissions.VIEW": "Visualizar",
   "permissions.MANAGE_TITLES": "Gerenciar títulos",
   "permissions.RESOLVE_IMPORTS": "Resolver importações",
@@ -17720,6 +17726,30 @@ const pt_BR: LocaleDictionary = {
   "telegram.archivedChannels": "Arquivados",
   "telegram.absent": "Saiu da conta",
   "telegram.restricted": "Encaminhamento restrito",
+  "telegram.leave.select": "Selecionar para sair",
+  "telegram.leave.all": "Selecionar tudo nesta página",
+  "telegram.leave.pick": "Selecionar {{name}}",
+  "telegram.leave.action": "Sair dos selecionados",
+  "telegram.leave.title": "Sair dos canais e grupos selecionados?",
+  "telegram.leave.warning":
+    "A conta vai sair dos canais e grupos abaixo. Um grupo privado pode não aceitar a sua volta. Nenhuma mensagem ou arquivo é apagado.",
+  "telegram.leave.total": "Selecionados: {{count}}",
+  "telegram.leave.sources":
+    "Monitorados: {{count}}. Os arquivos novos deles deixarão de ser encontrados.",
+  "telegram.leave.count": "Vai sair de: {{count}}",
+  "telegram.leave.stays": "Continua na conta",
+  "telegram.leave.source": "Monitorado",
+  "telegram.leave.include": "Sair também dos monitorados",
+  "telegram.leave.confirm": "Sair",
+  "telegram.leave.results": "Saída de canais e grupos",
+  "telegram.leave.progress": "Processados: {{done}} de {{total}}",
+  "telegram.leave.pending": "Aguardando",
+  "telegram.leave.left": "Saiu",
+  "telegram.leave.already": "Já não participava",
+  "telegram.leave.refused": "Não saiu",
+  "telegram.leave.postponed": "Adiado",
+  "telegram.leave.unsaved": "Saiu, falta atualizar a lista",
+  "telegram.leave.unknown": "Resultado desconhecido",
   "telegram.reason.content": "Termos de mídia",
   "telegram.reason.format": "Formato ou resolução",
   "telegram.reason.language": "Dublagem ou legendas",
@@ -17778,6 +17808,16 @@ const pt_BR: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Guarde as credenciais da API primeiro.",
   "telegram.refusal.store":
     "Não foi possível salvar as alterações do Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirme antes de sair de canais e grupos.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Este canal ou grupo é monitorado e não foi incluído na confirmação.",
+  "telegram.refusal.channelOwned":
+    "Este canal ou grupo foi criado por esta conta.",
+  "telegram.refusal.channelChanged":
+    "Este canal ou grupo mudou. Atualize a lista e confira de novo.",
+  "telegram.refusal.channelUnknown":
+    "Este canal ou grupo não está na lista salva.",
   "settings.catalogSources": "Fontes de catálogo",
   "catalogSources.hideUrl": "Ocultar URL",
   "catalogSources.showUrl": "Mostrar URL",

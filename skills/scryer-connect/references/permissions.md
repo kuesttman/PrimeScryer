@@ -31,10 +31,17 @@ permission check only.
 | Rule import from Sonarr or Radarr: start | `startExternalRuleImport` | `MANAGE_CATALOG_SETTINGS` | yes |
 | Rule import: report (own runs only) | `externalRuleImportStatus` | what that run's source needs to start: `MANAGE_CATALOG_SETTINGS` for Sonarr or Radarr, `MANAGE_SYSTEM_SETTINGS` for Maintainerr | yes |
 | Rule import from Maintainerr: start | `startExternalRuleImport` (source `MAINTAINERR`, no API key) | `MANAGE_SYSTEM_SETTINGS`; a group reading facts about people saves only with `MANAGE_PERMISSIONS` too | yes |
+| External work: run and report (own runs only) | `startExternalWork`, `reportExternalWork`, `finishExternalWork`, `reportExternalServer` | `RUN_EXTERNAL_WORK`; `MANAGE_SYSTEM_SETTINGS` includes it and reaches every run | no |
+| External work: pause, resume, cancel | `controlExternalWork`; `pauseJobRun`, `resumeJobRun`, `cancelJobRun` on an external run | `MANAGE_SYSTEM_SETTINGS` | no |
+| Library rules (read) | `externalLibraryRules` | `MANAGE_CATALOG_SETTINGS` or `RUN_EXTERNAL_WORK`; `discards` also needs `MANAGE_SYSTEM_SETTINGS` | no |
 | Users, permissions, lists | user and list operations | `MANAGE_USERS`, `MANAGE_PERMISSIONS`, `MANAGE_LISTS` | varies |
 
 Library-scoped reads (titles, scans) respect per-library grants: an account
 that cannot see a library sees none of its titles through the key either.
+
+While **Restrict API keys to system settings users** is on, a key works only
+for an account with `MANAGE_SYSTEM_SETTINGS`, or for one whose single
+permission is `RUN_EXTERNAL_WORK` (no other app permission, no library grant).
 
 On `UNAUTHORIZED`, name the missing permission from this table and stop. Do
 not look for another account or key.

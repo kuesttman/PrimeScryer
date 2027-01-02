@@ -5191,6 +5191,8 @@ const nl: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Overslaan voor lokale IP's",
   "settings.securitySkipLocalIpsHelp":
     "Wanneer ingeschakeld, kunnen aanroepers van 10.0.0.0/8, 172.16.0.0/12 of 192.168.0.0/16 PrimeScryer gebruiken zonder in te loggen.",
+  "settings.securityApiKeysRestrictHelp":
+    "Alleen gebruikers met ‘{{settings}}’ kunnen API-sleutels maken of gebruiken. De uitzondering is een account met ‘{{external}}’ als enige machtiging. Bestaande sleutels blijven bewaard en werken weer als de machtiging wordt hersteld of deze instelling wordt uitgeschakeld.",
   "settings.securityMcpEnabled": "MCP-server toestaan",
   "settings.securityMcpEnabledHelp":
     "Hiermee kunnen codeeragents de skills van PrimeScryer via MCP op /mcp gebruiken met een API-sleutel. Als dit uit staat, wordt elke MCP-aanvraag geweigerd; API-sleutels blijven werken met de GraphQL-API.",
@@ -5774,6 +5776,8 @@ const nl: LocaleDictionary = {
   "operations.refusal.progress": "Ongeldige voortgangswaarden.",
   "operations.refusal.items": "Meld maximaal 20 recente items.",
   "operations.refusal.record": "Ongeldige registratie van externe taak.",
+  "operations.refusal.notOwner":
+    "Deze externe taak hoort bij een ander account.",
   "operations.refusal.orphaned": "Al meer dan 24 uur geen melding.",
   "operations.refusal.stopping": "De taak wordt al gestopt.",
   "operations.refusal.capacity": "Er zijn te veel externe taken actief.",
@@ -15172,6 +15176,9 @@ const nl: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Systeeminstellingen beheren",
   "permissions.MANAGE_CATALOG_SETTINGS": "Catalogusinstellingen beheren",
   "permissions.MANAGE_LISTS": "Lijsten beheren",
+  "permissions.RUN_EXTERNAL_WORK": "Externe taken melden (voor programma's)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Voor een account dat externe programma's gebruiken. Het start, actualiseert en voltooit zijn eigen taken in ‘{{operations}}’, meldt de status van zijn server en leest de bibliotheekregels. Het ziet geen titels, wijzigt geen instellingen en raakt taken van een ander account niet aan. ‘{{settings}}’ omvat dit al.",
   "permissions.VIEW": "Bekijken",
   "permissions.MANAGE_TITLES": "Titels beheren",
   "permissions.RESOLVE_IMPORTS": "Imports afhandelen",
@@ -17639,6 +17646,30 @@ const nl: LocaleDictionary = {
   "telegram.archivedChannels": "Gearchiveerd",
   "telegram.absent": "Niet meer in dit account",
   "telegram.restricted": "Doorsturen beperkt",
+  "telegram.leave.select": "Chats selecteren om te verlaten",
+  "telegram.leave.all": "Alles op deze pagina selecteren",
+  "telegram.leave.pick": "{{name}} selecteren",
+  "telegram.leave.action": "Geselecteerde verlaten",
+  "telegram.leave.title": "Geselecteerde chats verlaten?",
+  "telegram.leave.warning":
+    "Het account verlaat de onderstaande chats. Een privégroep laat het mogelijk niet opnieuw toe. Er worden geen berichten of bestanden verwijderd.",
+  "telegram.leave.total": "Geselecteerd: {{count}}",
+  "telegram.leave.sources":
+    "Gemonitord: {{count}}. Nieuwe bestanden in deze chats worden niet meer gevonden.",
+  "telegram.leave.count": "Te verlaten chats: {{count}}",
+  "telegram.leave.stays": "Blijft",
+  "telegram.leave.source": "Gemonitord",
+  "telegram.leave.include": "Ook de gemonitorde chats verlaten",
+  "telegram.leave.confirm": "Verlaten",
+  "telegram.leave.results": "Chats verlaten",
+  "telegram.leave.progress": "Verwerkt: {{done}} van {{total}}",
+  "telegram.leave.pending": "Wacht",
+  "telegram.leave.left": "Verlaten",
+  "telegram.leave.already": "Was al vertrokken",
+  "telegram.leave.refused": "Niet verlaten",
+  "telegram.leave.postponed": "Uitgesteld",
+  "telegram.leave.unsaved": "Verlaten, lijst niet bijgewerkt",
+  "telegram.leave.unknown": "Resultaat onbekend",
   "telegram.reason.content": "Trefwoorden voor media",
   "telegram.reason.format": "Indeling of resolutie",
   "telegram.reason.language": "Nasynchronisatie of ondertiteling",
@@ -17699,6 +17730,14 @@ const nl: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Sla eerst je API-inloggegevens op.",
   "telegram.refusal.store":
     "De wijzigingen voor Telegram konden niet worden opgeslagen.",
+  "telegram.refusal.leaveUnconfirmed": "Bevestig voordat je chats verlaat.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Deze chat wordt gemonitord en maakte geen deel uit van de bevestiging.",
+  "telegram.refusal.channelOwned": "Dit account heeft de chat gemaakt.",
+  "telegram.refusal.channelChanged":
+    "Deze chat is gewijzigd. Vernieuw de lijst en controleer de chat opnieuw.",
+  "telegram.refusal.channelUnknown":
+    "Deze chat staat niet in de opgeslagen lijst.",
   "settings.catalogSources": "Catalogusbronnen",
   "catalogSources.hideUrl": "URL verbergen",
   "catalogSources.showUrl": "URL tonen",

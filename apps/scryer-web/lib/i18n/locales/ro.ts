@@ -5529,6 +5529,8 @@ const ro: LocaleDictionary = {
   "settings.securitySkipLocalIps": "Omite pentru IP-uri locale",
   "settings.securitySkipLocalIpsHelp":
     "Când este activat, apelanții din 10.0.0.0/8, 172.16.0.0/12 sau 192.168.0.0/16 pot accesa PrimeScryer fără autentificare.",
+  "settings.securityApiKeysRestrictHelp":
+    "Numai utilizatorii cu permisiunea „{{settings}}” pot crea sau folosi chei API. Excepția este un cont a cărui singură permisiune este „{{external}}”. Cheile existente se păstrează și funcționează din nou dacă permisiunea este restabilită sau dacă această setare este dezactivată.",
   "settings.securityMcpEnabled": "Permite serverul MCP",
   "settings.securityMcpEnabledHelp":
     "Permite agenților de programare să folosească abilitățile PrimeScryer prin MCP la /mcp cu o cheie API. Când este oprit, fiecare cerere MCP este refuzată; cheile API continuă să funcționeze cu API-ul GraphQL.",
@@ -6142,6 +6144,7 @@ const ro: LocaleDictionary = {
   "operations.refusal.progress": "Valori de progres nevalide.",
   "operations.refusal.items": "Raportează cel mult 20 de elemente recente.",
   "operations.refusal.record": "Înregistrare nevalidă pentru sarcina externă.",
+  "operations.refusal.notOwner": "Această sarcină externă aparține altui cont.",
   "operations.refusal.orphaned": "Niciun raport de peste 24 de ore.",
   "operations.refusal.stopping": "Sarcina este deja în curs de oprire.",
   "operations.refusal.capacity": "Prea multe sarcini externe active.",
@@ -15803,6 +15806,10 @@ const ro: LocaleDictionary = {
   "permissions.MANAGE_SYSTEM_SETTINGS": "Gestionarea setărilor de sistem",
   "permissions.MANAGE_CATALOG_SETTINGS": "Gestionarea setărilor catalogului",
   "permissions.MANAGE_LISTS": "Gestionarea listelor",
+  "permissions.RUN_EXTERNAL_WORK":
+    "Raportarea sarcinilor externe (pentru programe)",
+  "permissions.RUN_EXTERNAL_WORK.help":
+    "Pentru un cont folosit de programe externe. Pornește, actualizează și încheie propriile sarcini în „{{operations}}”, raportează starea serverului său și citește regulile bibliotecilor. Nu vede titlurile, nu modifică setările și nu se atinge de sarcinile altui cont. „{{settings}}” o include deja.",
   "permissions.VIEW": "Vizualizare",
   "permissions.MANAGE_TITLES": "Gestionarea titlurilor",
   "permissions.RESOLVE_IMPORTS": "Rezolvarea importurilor",
@@ -17880,6 +17887,30 @@ const ro: LocaleDictionary = {
   "telegram.archivedChannels": "Arhivate",
   "telegram.absent": "Nu mai face parte din acest cont",
   "telegram.restricted": "Redirecționare restricționată",
+  "telegram.leave.select": "Selectează conversațiile de părăsit",
+  "telegram.leave.all": "Selectează tot din această pagină",
+  "telegram.leave.pick": "Selectează {{name}}",
+  "telegram.leave.action": "Părăsește selecția",
+  "telegram.leave.title": "Părăsești conversațiile selectate?",
+  "telegram.leave.warning":
+    "Contul va părăsi conversațiile de mai jos. Este posibil ca un grup privat să nu îl primească înapoi. Niciun mesaj sau fișier nu este șters.",
+  "telegram.leave.total": "Selectate: {{count}}",
+  "telegram.leave.sources":
+    "Monitorizate: {{count}}. Fișierele noi din ele nu vor mai fi găsite.",
+  "telegram.leave.count": "Conversații de părăsit: {{count}}",
+  "telegram.leave.stays": "Rămâne",
+  "telegram.leave.source": "Monitorizată",
+  "telegram.leave.include": "Părăsește și conversațiile monitorizate",
+  "telegram.leave.confirm": "Părăsește",
+  "telegram.leave.results": "Părăsirea conversațiilor",
+  "telegram.leave.progress": "Procesate: {{done}} din {{total}}",
+  "telegram.leave.pending": "În așteptare",
+  "telegram.leave.left": "Părăsită",
+  "telegram.leave.already": "Era deja părăsită",
+  "telegram.leave.refused": "Nepărăsită",
+  "telegram.leave.postponed": "Amânată",
+  "telegram.leave.unsaved": "Părăsită, lista nu este actualizată",
+  "telegram.leave.unknown": "Rezultat necunoscut",
   "telegram.reason.content": "Cuvinte-cheie media",
   "telegram.reason.format": "Format sau rezoluție",
   "telegram.reason.language": "Dublaj sau subtitrări",
@@ -17940,6 +17971,15 @@ const ro: LocaleDictionary = {
     "Salvează mai întâi datele de autentificare API.",
   "telegram.refusal.store":
     "Modificările pentru Telegram nu au putut fi salvate.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirmă înainte de a părăsi conversații.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Această conversație este monitorizată și nu a fost inclusă în confirmare.",
+  "telegram.refusal.channelOwned": "Conversația a fost creată de acest cont.",
+  "telegram.refusal.channelChanged":
+    "Această conversație s-a schimbat. Actualizează lista și verific-o din nou.",
+  "telegram.refusal.channelUnknown":
+    "Această conversație nu este în lista salvată.",
   "settings.catalogSources": "Surse de catalog",
   "catalogSources.hideUrl": "Ascunde adresa URL",
   "catalogSources.showUrl": "Afișează adresa URL",
