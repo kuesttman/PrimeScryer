@@ -1243,6 +1243,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "downloadServiceScans",
         "downloadServiceDownloads",
         "downloadServiceLogs",
+        "indexSources",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
@@ -1271,7 +1272,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     assert_eq!(
-        query_field_count, 332,
+        query_field_count, 333,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1745,8 +1746,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing external work mutation {name}"
         );
     }
+    for name in [
+        "createIndexSource",
+        "updateIndexSource",
+        "removeIndexSource",
+        "testIndexSource",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing index site mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 475,
+        mutation_field_count, 479,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title

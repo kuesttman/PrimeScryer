@@ -72,6 +72,29 @@ fn agent_classes_follow_actual_catalog_roots() {
 }
 
 #[test]
+fn agent_never_reads_edits_or_contacts_index_sites() {
+    for text in [
+        "query Sites { sites: indexSources { name } }",
+        "mutation Sites { createIndexSource { id } }",
+        "mutation Sites { updateIndexSource { id } }",
+        "mutation Sites { removeIndexSource }",
+        "mutation Sites { testIndexSource { id } }",
+    ] {
+        let file = SkillOperationFile {
+            skill: "fixture",
+            file: "sites",
+            text,
+        };
+        let catalog = Catalog::build(&[file], &[]);
+        assert_eq!(
+            policy::class(catalog.get("Sites").unwrap()),
+            Class::Blocked,
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn agent_cannot_reach_accounts_or_settings_through_diagnostics() {
     let diagnostics = |section: &str| call("read_diagnostics_section", json!({"section":section}));
     let tools = serde_json::to_value(&*policy::TOOLS).unwrap();

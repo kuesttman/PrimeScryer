@@ -196,6 +196,7 @@ fn forbidden(root: &str) -> bool {
         "updatedownloadclientconfig",
         "deletedownloadclientconfig",
         "indexerconfig",
+        "indexsource",
         "acquisitionsource",
         "notificationchannel",
         "proxyconfig",
