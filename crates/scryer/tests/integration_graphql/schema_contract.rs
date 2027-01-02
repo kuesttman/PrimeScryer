@@ -1211,6 +1211,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "missingLibraryImprovementEpisodes",
         "missingLibraryImprovementTotal",
         "missingLibraryMediumProfile",
+        "missingOfferIndex",
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
@@ -1271,7 +1272,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     assert_eq!(
-        query_field_count, 333,
+        query_field_count, 334,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -2775,7 +2776,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // External work adds two payloads, three inputs and five enums.
         // Manual episode assignment and clearing a manual choice.
         // Servers and limits add seven objects, four inputs and two enums.
-        1641,
+        // Sources of missing items add two objects and four enums: 1641->1647.
+        1647,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2972,7 +2974,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["TelegramFile", "TelegramFileCounts", "TelegramHistory"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 893);
+    // Sources of missing items add the offer and its index: 893->895.
+    assert_eq!(kind_count("OBJECT"), 895);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -3124,7 +3127,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Editorial decisions and connection tests add two enums each: 348->352.
     // The execution review adds its state and action enums: 352->354.
     // Improvement reasons add one: 357->358.
-    assert_eq!(kind_count("ENUM"), 375);
+    // Sources of missing items add kind, doubt, language and state: 375->379.
+    assert_eq!(kind_count("ENUM"), 379);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:

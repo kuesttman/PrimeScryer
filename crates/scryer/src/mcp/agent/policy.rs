@@ -60,6 +60,7 @@ pub(super) fn class(op: &Operation) -> Class {
                         | "lifecycleRuleSets"
                         | "mediaRequests"
                         | "mediaSettings"
+                        | "missingOfferIndex"
                         | "notificationProviderTypes"
                         | "notificationEventTypes"
                         | "pendingReleases"

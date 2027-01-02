@@ -449,6 +449,7 @@ pub(crate) async fn titles(
                     } else {
                         Counts::default()
                     },
+                    offer: None,
                 })
             })
             .collect::<AppResult<Vec<_>>>()?
@@ -640,6 +641,7 @@ pub(crate) async fn episodes(
                 name: row.opt_text("title")?,
                 episode_type: EpisodeType::parse(&row.text("episode_type")?)
                     .ok_or_else(|| AppError::Repository("invalid inventory episode type".into()))?,
+                offer: None,
             });
         }
     }
