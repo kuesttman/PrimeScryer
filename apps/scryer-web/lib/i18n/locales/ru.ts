@@ -17761,6 +17761,13 @@ const ru: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Проверьте канал, библиотеку и фильтры.",
   "telegram.refusal.notConfigured": "Сначала сохраните учётные данные API.",
   "telegram.refusal.store": "Не удалось сохранить изменения настроек Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Подтвердите выход из чатов.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Этот чат отслеживается и не был включён в подтверждение.",
+  "telegram.refusal.channelOwned": "Этот чат создан этим аккаунтом.",
+  "telegram.refusal.channelChanged":
+    "Этот чат изменился. Обновите список и проверьте его снова.",
+  "telegram.refusal.channelUnknown": "Этого чата нет в сохранённом списке.",
   "settings.catalogSources": "Источники каталога",
   "catalogSources.hideUrl": "Скрыть URL",
   "catalogSources.showUrl": "Показать URL",

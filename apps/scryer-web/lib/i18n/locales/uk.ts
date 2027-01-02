@@ -17626,6 +17626,13 @@ const uk: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Перевірте канал, бібліотеку й фільтри.",
   "telegram.refusal.notConfigured": "Спочатку збережіть облікові дані API.",
   "telegram.refusal.store": "Не вдалося зберегти зміни налаштувань Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Підтвердьте вихід із чатів.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Цей чат відстежується, і його не було включено до підтвердження.",
+  "telegram.refusal.channelOwned": "Цей чат створено цим обліковим записом.",
+  "telegram.refusal.channelChanged":
+    "Цей чат змінився. Оновіть список і перевірте його ще раз.",
+  "telegram.refusal.channelUnknown": "Цього чату немає в збереженому списку.",
   "settings.catalogSources": "Джерела каталогу",
   "catalogSources.hideUrl": "Приховати URL-адресу",
   "catalogSources.showUrl": "Показати URL-адресу",

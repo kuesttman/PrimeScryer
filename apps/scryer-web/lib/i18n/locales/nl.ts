@@ -17693,6 +17693,14 @@ const nl: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Sla eerst je API-inloggegevens op.",
   "telegram.refusal.store":
     "De wijzigingen voor Telegram konden niet worden opgeslagen.",
+  "telegram.refusal.leaveUnconfirmed": "Bevestig voordat je chats verlaat.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Deze chat wordt gemonitord en maakte geen deel uit van de bevestiging.",
+  "telegram.refusal.channelOwned": "Dit account heeft de chat gemaakt.",
+  "telegram.refusal.channelChanged":
+    "Deze chat is gewijzigd. Vernieuw de lijst en controleer de chat opnieuw.",
+  "telegram.refusal.channelUnknown":
+    "Deze chat staat niet in de opgeslagen lijst.",
   "settings.catalogSources": "Catalogusbronnen",
   "catalogSources.hideUrl": "URL verbergen",
   "catalogSources.showUrl": "URL tonen",

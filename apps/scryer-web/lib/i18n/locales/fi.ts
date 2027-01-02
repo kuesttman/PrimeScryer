@@ -17547,6 +17547,15 @@ const fi: LocaleDictionary = {
     "Tarkista kanava, kirjasto ja suodattimet.",
   "telegram.refusal.notConfigured": "Tallenna ensin API-tunnuksesi.",
   "telegram.refusal.store": "Telegramin muutosten tallentaminen epäonnistui.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Vahvista ennen keskusteluista poistumista.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Tätä keskustelua valvotaan, eikä se sisältynyt vahvistukseen.",
+  "telegram.refusal.channelOwned": "Tämä tili on luonut keskustelun.",
+  "telegram.refusal.channelChanged":
+    "Tämä keskustelu on muuttunut. Päivitä luettelo ja tarkista se uudelleen.",
+  "telegram.refusal.channelUnknown":
+    "Tämä keskustelu ei ole tallennetussa luettelossa.",
   "settings.catalogSources": "Luettelolähteet",
   "catalogSources.hideUrl": "Piilota URL-osoite",
   "catalogSources.showUrl": "Näytä URL-osoite",

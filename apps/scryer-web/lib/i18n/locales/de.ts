@@ -17855,6 +17855,14 @@ const de: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Speichere zuerst deine API-Zugangsdaten.",
   "telegram.refusal.store":
     "Die Telegram-Änderungen konnten nicht gespeichert werden.",
+  "telegram.refusal.leaveUnconfirmed": "Bestätige, bevor du Chats verlässt.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Dieser Chat wird überwacht und war nicht in der Bestätigung enthalten.",
+  "telegram.refusal.channelOwned": "Dieses Konto hat den Chat erstellt.",
+  "telegram.refusal.channelChanged":
+    "Dieser Chat hat sich geändert. Aktualisiere die Liste und prüfe ihn erneut.",
+  "telegram.refusal.channelUnknown":
+    "Dieser Chat steht nicht in der gespeicherten Liste.",
   "settings.catalogSources": "Katalogquellen",
   "catalogSources.hideUrl": "URL ausblenden",
   "catalogSources.showUrl": "URL anzeigen",

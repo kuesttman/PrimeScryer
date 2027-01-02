@@ -38,6 +38,11 @@ export const TELEGRAM_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TELEGRAM_INVALID_REQUEST: "telegram.refusal.invalidRequest",
   TELEGRAM_NOT_CONFIGURED: "telegram.refusal.notConfigured",
   TELEGRAM_STORE: "telegram.refusal.store",
+  TELEGRAM_LEAVE_UNCONFIRMED: "telegram.refusal.leaveUnconfirmed",
+  TELEGRAM_LEAVE_SOURCE_UNCONFIRMED: "telegram.refusal.leaveSourceUnconfirmed",
+  TELEGRAM_CHANNEL_OWNED: "telegram.refusal.channelOwned",
+  TELEGRAM_CHANNEL_CHANGED: "telegram.refusal.channelChanged",
+  TELEGRAM_CHANNEL_UNKNOWN: "telegram.refusal.channelUnknown",
 };
 export const TELEGRAM_REASON_KEYS: Readonly<Record<string, string>> = {
   TELEGRAM_CONTENT: "telegram.reason.content",

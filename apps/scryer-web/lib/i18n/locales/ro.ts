@@ -17935,6 +17935,15 @@ const ro: LocaleDictionary = {
     "Salvează mai întâi datele de autentificare API.",
   "telegram.refusal.store":
     "Modificările pentru Telegram nu au putut fi salvate.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirmă înainte de a părăsi conversații.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Această conversație este monitorizată și nu a fost inclusă în confirmare.",
+  "telegram.refusal.channelOwned": "Conversația a fost creată de acest cont.",
+  "telegram.refusal.channelChanged":
+    "Această conversație s-a schimbat. Actualizează lista și verific-o din nou.",
+  "telegram.refusal.channelUnknown":
+    "Această conversație nu este în lista salvată.",
   "settings.catalogSources": "Surse de catalog",
   "catalogSources.hideUrl": "Ascunde adresa URL",
   "catalogSources.showUrl": "Afișează adresa URL",

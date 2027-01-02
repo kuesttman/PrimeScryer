@@ -56,6 +56,8 @@ pub(crate) trait Rpc: Send + Sync {
     ) -> Result<Vec<tl::enums::messages::SearchCounter>>;
     async fn history(&mut self, request: HistoryRpc) -> Result<tl::enums::messages::Messages>;
     async fn search(&mut self, request: messages::Search) -> Result<tl::enums::messages::Messages>;
+    async fn chat(&mut self, request: ChatRpc) -> Result<tl::enums::messages::Chats>;
+    async fn leave(&mut self, request: LeaveRpc) -> Result<()>;
 }
 
 struct Grammers {
@@ -355,6 +357,32 @@ impl Rpc for Grammers {
     async fn search(&mut self, request: messages::Search) -> Result<tl::enums::messages::Messages> {
         Ok(self.client.invoke(&request).await?)
     }
+
+    async fn chat(&mut self, request: ChatRpc) -> Result<tl::enums::messages::Chats> {
+        Ok(match request {
+            ChatRpc::Channel(req) => self.client.invoke(&req).await?,
+            ChatRpc::Group(req) => self.client.invoke(&req).await?,
+        })
+    }
+
+    async fn leave(&mut self, request: LeaveRpc) -> Result<()> {
+        // The reply only repeats updates that this client never follows.
+        match request {
+            LeaveRpc::Channel(req) => self.client.invoke(&req).await?,
+            LeaveRpc::Group(req) => self.client.invoke(&req).await?,
+        };
+        Ok(())
+    }
+}
+
+pub(crate) enum ChatRpc {
+    Channel(tl::functions::channels::GetChannels),
+    Group(messages::GetChats),
+}
+
+pub(crate) enum LeaveRpc {
+    Channel(tl::functions::channels::LeaveChannel),
+    Group(messages::DeleteChatUser),
 }
 
 pub(crate) enum HistoryRpc {

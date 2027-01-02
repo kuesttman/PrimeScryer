@@ -17171,6 +17171,13 @@ const ko: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "채널, 라이브러리 및 필터를 확인하세요.",
   "telegram.refusal.notConfigured": "먼저 API 인증 정보를 저장하세요.",
   "telegram.refusal.store": "Telegram 변경 사항을 저장할 수 없습니다.",
+  "telegram.refusal.leaveUnconfirmed": "대화에서 나가기 전에 확인하세요.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "이 대화는 모니터링 중이며 확인에 포함되지 않았습니다.",
+  "telegram.refusal.channelOwned": "이 계정이 만든 대화입니다.",
+  "telegram.refusal.channelChanged":
+    "이 대화가 변경되었습니다. 목록을 새로 고친 후 다시 확인하세요.",
+  "telegram.refusal.channelUnknown": "이 대화는 저장된 목록에 없습니다.",
   "settings.catalogSources": "카탈로그 소스",
   "catalogSources.hideUrl": "URL 숨기기",
   "catalogSources.showUrl": "URL 표시",

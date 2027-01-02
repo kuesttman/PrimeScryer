@@ -17772,6 +17772,16 @@ const pt_BR: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Guarde as credenciais da API primeiro.",
   "telegram.refusal.store":
     "Não foi possível salvar as alterações do Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirme antes de sair de canais e grupos.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Este canal ou grupo é monitorado e não foi incluído na confirmação.",
+  "telegram.refusal.channelOwned":
+    "Este canal ou grupo foi criado por esta conta.",
+  "telegram.refusal.channelChanged":
+    "Este canal ou grupo mudou. Atualize a lista e confira de novo.",
+  "telegram.refusal.channelUnknown":
+    "Este canal ou grupo não está na lista salva.",
   "settings.catalogSources": "Fontes de catálogo",
   "catalogSources.hideUrl": "Ocultar URL",
   "catalogSources.showUrl": "Mostrar URL",

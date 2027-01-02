@@ -17317,6 +17317,14 @@ const tr: LocaleDictionary = {
     "Kanalı, kitaplığı ve filtreleri kontrol edin.",
   "telegram.refusal.notConfigured": "Önce API kimlik bilgilerinizi kaydedin.",
   "telegram.refusal.store": "Telegram değişiklikleri kaydedilemedi.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Sohbetlerden ayrılmadan önce onaylayın.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Bu sohbet takip ediliyor ve onaya dahil edilmedi.",
+  "telegram.refusal.channelOwned": "Bu sohbeti bu hesap oluşturdu.",
+  "telegram.refusal.channelChanged":
+    "Bu sohbet değişti. Listeyi yenileyip yeniden kontrol edin.",
+  "telegram.refusal.channelUnknown": "Bu sohbet kayıtlı listede yok.",
   "settings.catalogSources": "Katalog kaynakları",
   "catalogSources.hideUrl": "URL’yi gizle",
   "catalogSources.showUrl": "URL’yi göster",

@@ -17605,6 +17605,13 @@ const sr: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Прво сачувај приступне податке за API.",
   "telegram.refusal.store":
     "Није могуће сачувати измене подешавања за Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Потврди пре напуштања ћаскања.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Ово ћаскање се прати и није било обухваћено потврдом.",
+  "telegram.refusal.channelOwned": "Овај налог је направио ћаскање.",
+  "telegram.refusal.channelChanged":
+    "Ово ћаскање се променило. Освежи листу и провери га поново.",
+  "telegram.refusal.channelUnknown": "Ово ћаскање није на сачуваној листи.",
   "settings.catalogSources": "Извори каталога",
   "catalogSources.hideUrl": "Сакриј URL",
   "catalogSources.showUrl": "Прикажи URL",

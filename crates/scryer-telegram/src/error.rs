@@ -39,6 +39,10 @@ pub mod codes {
     pub const TELEGRAM_INVALID_RESPONSE: &str = "TELEGRAM_INVALID_RESPONSE";
     /// The session has no access to this channel.
     pub const TELEGRAM_CHANNEL_INACCESSIBLE: &str = "TELEGRAM_CHANNEL_INACCESSIBLE";
+    /// This account created the chat and cannot simply leave it.
+    pub const TELEGRAM_CHANNEL_OWNED: &str = "TELEGRAM_CHANNEL_OWNED";
+    /// This account is not in the chat.
+    pub const TELEGRAM_CHANNEL_ABSENT: &str = "TELEGRAM_CHANNEL_ABSENT";
     /// Telegram declined the request.
     pub const TELEGRAM_REJECTED: &str = "TELEGRAM_REJECTED";
 
@@ -62,6 +66,8 @@ pub mod codes {
         TELEGRAM_UNAVAILABLE,
         TELEGRAM_INVALID_RESPONSE,
         TELEGRAM_CHANNEL_INACCESSIBLE,
+        TELEGRAM_CHANNEL_OWNED,
+        TELEGRAM_CHANNEL_ABSENT,
         TELEGRAM_REJECTED,
     ];
 }
@@ -106,6 +112,10 @@ pub enum Error {
     InvalidResponse,
     #[error("Channel access was denied")]
     ChannelInaccessible,
+    #[error("This account created the chat")]
+    ChannelOwned,
+    #[error("This account is not in the chat")]
+    NotMember,
     #[error("Telegram declined the request")]
     Rejected,
 }
@@ -132,6 +142,8 @@ impl Error {
             Self::Unavailable => codes::TELEGRAM_UNAVAILABLE,
             Self::InvalidResponse => codes::TELEGRAM_INVALID_RESPONSE,
             Self::ChannelInaccessible => codes::TELEGRAM_CHANNEL_INACCESSIBLE,
+            Self::ChannelOwned => codes::TELEGRAM_CHANNEL_OWNED,
+            Self::NotMember => codes::TELEGRAM_CHANNEL_ABSENT,
             Self::Rejected => codes::TELEGRAM_REJECTED,
         }
     }
@@ -174,6 +186,8 @@ impl From<InvocationError> for Error {
             | "PEER_ID_INVALID"
             | "CHAT_FORBIDDEN"
             | "USER_BANNED_IN_CHANNEL" => Self::ChannelInaccessible,
+            "USER_CREATOR" => Self::ChannelOwned,
+            "USER_NOT_PARTICIPANT" => Self::NotMember,
             _ => Self::Rejected,
         }
     }

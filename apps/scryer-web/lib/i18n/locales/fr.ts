@@ -17971,6 +17971,15 @@ const fr: LocaleDictionary = {
     "Enregistrez d’abord vos identifiants de l’API.",
   "telegram.refusal.store":
     "Impossible d’enregistrer les modifications de Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Confirmez avant de quitter des discussions.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Cette discussion est surveillée et n’était pas incluse dans la confirmation.",
+  "telegram.refusal.channelOwned": "Ce compte a créé la discussion.",
+  "telegram.refusal.channelChanged":
+    "Cette discussion a changé. Actualisez la liste et vérifiez-la de nouveau.",
+  "telegram.refusal.channelUnknown":
+    "Cette discussion ne figure pas dans la liste enregistrée.",
   "settings.catalogSources": "Sources de catalogue",
   "catalogSources.hideUrl": "Masquer l’URL",
   "catalogSources.showUrl": "Afficher l’URL",

@@ -18000,6 +18000,16 @@ const el: LocaleDictionary = {
   "telegram.refusal.notConfigured": "Αποθηκεύστε πρώτα τα διαπιστευτήρια API.",
   "telegram.refusal.store":
     "Δεν ήταν δυνατή η αποθήκευση των αλλαγών στο Telegram.",
+  "telegram.refusal.leaveUnconfirmed":
+    "Επιβεβαιώστε πριν από την αποχώρηση από συνομιλίες.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Αυτή η συνομιλία παρακολουθείται και δεν συμπεριλήφθηκε στην επιβεβαίωση.",
+  "telegram.refusal.channelOwned":
+    "Αυτός ο λογαριασμός δημιούργησε τη συνομιλία.",
+  "telegram.refusal.channelChanged":
+    "Αυτή η συνομιλία άλλαξε. Ανανεώστε τη λίστα και ελέγξτε την ξανά.",
+  "telegram.refusal.channelUnknown":
+    "Αυτή η συνομιλία δεν υπάρχει στην αποθηκευμένη λίστα.",
   "settings.catalogSources": "Πηγές καταλόγου",
   "catalogSources.hideUrl": "Απόκρυψη URL",
   "catalogSources.showUrl": "Εμφάνιση URL",

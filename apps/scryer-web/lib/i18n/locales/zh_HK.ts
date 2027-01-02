@@ -15854,6 +15854,13 @@ const zh_HK: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "請檢查頻道、媒體庫及篩選條件。",
   "telegram.refusal.notConfigured": "請先儲存 API 憑證。",
   "telegram.refusal.store": "無法儲存 Telegram 的變更。",
+  "telegram.refusal.leaveUnconfirmed": "退出聊天前請先確認。",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "此聊天正受監控，而且未包括在確認範圍內。",
+  "telegram.refusal.channelOwned": "此聊天由此帳戶建立。",
+  "telegram.refusal.channelChanged":
+    "此聊天已有變更。請重新整理清單，然後再檢查一次。",
+  "telegram.refusal.channelUnknown": "此聊天不在已儲存的清單中。",
   "settings.catalogSources": "目錄來源",
   "catalogSources.hideUrl": "隱藏網址",
   "catalogSources.showUrl": "顯示網址",

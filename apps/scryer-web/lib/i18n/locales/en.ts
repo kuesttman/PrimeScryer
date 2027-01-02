@@ -17268,6 +17268,13 @@ const en: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Check the channel, library and filters.",
   "telegram.refusal.notConfigured": "Save your API credentials first.",
   "telegram.refusal.store": "Could not save Telegram changes.",
+  "telegram.refusal.leaveUnconfirmed": "Confirm before leaving chats.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "This monitored chat was not included in the confirmation.",
+  "telegram.refusal.channelOwned": "This account created the chat.",
+  "telegram.refusal.channelChanged":
+    "This chat has changed. Refresh the list and check it again.",
+  "telegram.refusal.channelUnknown": "This chat is not in the saved list.",
   "settings.catalogSources": "Catalog sources",
   "catalogSources.hideUrl": "Hide URL",
   "catalogSources.showUrl": "Show URL",

@@ -59,6 +59,7 @@ impl Completion {
             p.running = false;
             p.error = Some(UNAVAILABLE);
         });
+        service.settle_leave(&Failure::new(UNAVAILABLE));
         self.finish(Some(UNAVAILABLE));
     }
 }
@@ -121,6 +122,10 @@ pub(super) enum Work {
         cancel: CancellationToken,
         done: Completion,
     },
+    Leave {
+        cancel: CancellationToken,
+        done: Completion,
+    },
 }
 
 pub struct TelegramService {
@@ -136,6 +141,7 @@ pub struct TelegramService {
     pub(super) revisits: Mutex<std::collections::HashMap<(i64, i64), i32>>,
     login: watch::Sender<(String, Login)>,
     pub(super) progress: watch::Sender<Progress>,
+    pub(super) departures: watch::Sender<Departures>,
 }
 
 impl TelegramService {
@@ -158,6 +164,7 @@ impl TelegramService {
             revisits: Default::default(),
             login: watch::channel(Default::default()).0,
             progress: watch::channel(Progress::default()).0,
+            departures: watch::channel(Departures::default()).0,
         }
     }
 
@@ -556,7 +563,10 @@ impl TelegramService {
 
     pub async fn logout(&self, forget: bool) -> AppResult<()> {
         let mut work = self.work.lock().await;
-        if let Work::Discovery { cancel, done } | Work::History { cancel, done, .. } = &*work {
+        if let Work::Discovery { cancel, done }
+        | Work::Leave { cancel, done }
+        | Work::History { cancel, done, .. } = &*work
+        {
             let done = done.clone();
             cancel.cancel();
             drop(work);
@@ -578,6 +588,7 @@ impl TelegramService {
                 .await?;
         }
         self.gateway.forget_dialogs();
+        self.departures.send_replace(Departures::default());
         self.revisits.lock().await.clear();
         let confirmed = match self.open(&data) {
             Ok(mut client) => client.close().await.is_ok(),
@@ -621,10 +632,21 @@ impl TelegramService {
         self.store.list(filter).await
     }
 
+    // The batch read which dialogs are sources when it was confirmed. One
+    // enabled after that would be left without the operator's word.
+    fn refuse_while_leaving(work: &Work) -> AppResult<()> {
+        match work {
+            Work::Leave { .. } => Err(refused(BUSY)),
+            _ => Ok(()),
+        }
+    }
+
     pub async fn enable_suggested(&self, ids: Vec<i64>) -> AppResult<i32> {
         if ids.is_empty() || ids.len() > MAX_CHANNELS {
             return Err(refused(INVALID_REQUEST));
         }
+        let work = self.work.lock().await;
+        Self::refuse_while_leaving(&work)?;
         let count = self.store.enable(ids, true, true).await?;
         if count > 0 {
             self.history_wake.notify_one();
@@ -634,6 +656,9 @@ impl TelegramService {
 
     pub async fn enable(&self, id: i64, enabled: bool) -> AppResult<()> {
         let work = self.work.lock().await;
+        if enabled {
+            Self::refuse_while_leaving(&work)?;
+        }
         if self.store.enable(vec![id], enabled, false).await? != 1 {
             return Err(refused(INVALID_REQUEST));
         }

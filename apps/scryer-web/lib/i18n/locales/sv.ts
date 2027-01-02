@@ -17642,6 +17642,14 @@ const sv: LocaleDictionary = {
     "Kontrollera kanalen, biblioteket och filtren.",
   "telegram.refusal.notConfigured": "Spara dina API-uppgifter först.",
   "telegram.refusal.store": "Det gick inte att spara ändringarna för Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Bekräfta innan du lämnar chattar.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Den här chatten bevakas och ingick inte i bekräftelsen.",
+  "telegram.refusal.channelOwned": "Det här kontot skapade chatten.",
+  "telegram.refusal.channelChanged":
+    "Chatten har ändrats. Uppdatera listan och kontrollera den igen.",
+  "telegram.refusal.channelUnknown":
+    "Den här chatten finns inte i den sparade listan.",
   "settings.catalogSources": "Katalogkällor",
   "catalogSources.hideUrl": "Dölj URL",
   "catalogSources.showUrl": "Visa URL",

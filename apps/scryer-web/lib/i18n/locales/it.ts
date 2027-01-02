@@ -17840,6 +17840,13 @@ const it: LocaleDictionary = {
     "Controlla il canale, la libreria e i filtri.",
   "telegram.refusal.notConfigured": "Salva prima le credenziali API.",
   "telegram.refusal.store": "Impossibile salvare le modifiche di Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Conferma prima di abbandonare le chat.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Questa chat è monitorata e non era inclusa nella conferma.",
+  "telegram.refusal.channelOwned": "Questo account ha creato la chat.",
+  "telegram.refusal.channelChanged":
+    "Questa chat è cambiata. Aggiorna l’elenco e controllala di nuovo.",
+  "telegram.refusal.channelUnknown": "Questa chat non è nell’elenco salvato.",
   "settings.catalogSources": "Fonti del catalogo",
   "catalogSources.hideUrl": "Nascondi URL",
   "catalogSources.showUrl": "Mostra URL",

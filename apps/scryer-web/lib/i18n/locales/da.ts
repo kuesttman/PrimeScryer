@@ -17581,6 +17581,13 @@ const da: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Tjek kanalen, biblioteket og filtrene.",
   "telegram.refusal.notConfigured": "Gem først dine API-oplysninger.",
   "telegram.refusal.store": "Ændringerne til Telegram kunne ikke gemmes.",
+  "telegram.refusal.leaveUnconfirmed": "Bekræft, før du forlader chats.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Denne chat overvåges og var ikke med i bekræftelsen.",
+  "telegram.refusal.channelOwned": "Denne konto har oprettet chatten.",
+  "telegram.refusal.channelChanged":
+    "Chatten er ændret. Opdater listen, og kontrollér den igen.",
+  "telegram.refusal.channelUnknown": "Denne chat er ikke på den gemte liste.",
   "settings.catalogSources": "Katalogkilder",
   "catalogSources.hideUrl": "Skjul URL",
   "catalogSources.showUrl": "Vis URL",

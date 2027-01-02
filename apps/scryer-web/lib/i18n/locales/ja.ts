@@ -17597,6 +17597,16 @@ const ja: LocaleDictionary = {
     "チャンネル、ライブラリ、フィルターを確認してください。",
   "telegram.refusal.notConfigured": "先に API 認証情報を保存してください。",
   "telegram.refusal.store": "Telegram の変更を保存できませんでした。",
+  "telegram.refusal.leaveUnconfirmed":
+    "チャットから退出する前に確認してください。",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "このチャットは監視対象で、確認に含まれていません。",
+  "telegram.refusal.channelOwned":
+    "このチャットはこのアカウントが作成しました。",
+  "telegram.refusal.channelChanged":
+    "このチャットは変更されています。一覧を更新して、もう一度確認してください。",
+  "telegram.refusal.channelUnknown":
+    "このチャットは保存済みの一覧にありません。",
   "settings.catalogSources": "カタログソース",
   "catalogSources.hideUrl": "URL を隠す",
   "catalogSources.showUrl": "URL を表示",

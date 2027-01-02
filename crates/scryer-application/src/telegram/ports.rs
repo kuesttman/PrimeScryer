@@ -101,7 +101,18 @@ pub trait Gateway: Send + Sync {
     ) -> Remote<Box<dyn Client>>;
 }
 
-/// Only peers obtained from the connected account can be read.
+/// Where the account stands in a dialog right now, not when it was listed.
+pub enum Membership {
+    Member {
+        name: String,
+        owned: bool,
+    },
+    /// The basic group became a supergroup with another identifier.
+    Migrated,
+    Gone,
+}
+
+/// Only peers obtained from the connected account can be read or left.
 #[async_trait]
 pub trait Client: Send + Sync {
     async fn login(&mut self, step: Step, cancel: &CancellationToken) -> Remote<Challenge>;
@@ -122,6 +133,10 @@ pub trait Client: Send + Sync {
         request: HistoryRequest,
         cancel: &CancellationToken,
     ) -> Remote<HistoryPage>;
+    async fn membership(&mut self, id: i64, cancel: &CancellationToken) -> Remote<Membership>;
+    /// Remove only this account and never any history. Not cancellable, since
+    /// an abandoned request would leave its outcome unknown.
+    async fn leave(&mut self, id: i64) -> Remote<()>;
 }
 
 #[derive(Default)]
@@ -278,6 +293,23 @@ pub trait Repository: Send + Sync + HistoryRepository {
     async fn list(&self, filter: Filter) -> AppResult<Vec<Channel>>;
     async fn enable(&self, ids: Vec<i64>, enabled: bool, suggested_only: bool) -> AppResult<i32>;
     async fn destination(&self, id: i64, library: Option<String>) -> AppResult<()>;
+    /// Presence and activation of the listed dialogs among `ids`.
+    async fn leave_targets(
+        &self,
+        ids: &[i64],
+    ) -> AppResult<std::collections::HashMap<i64, LeaveTarget>>;
+    /// Mark one dialog absent and disabled, and audit a departure with it.
+    async fn mark_left(
+        &self,
+        revision: i64,
+        id: i64,
+        event: Option<scryer_domain::NewDomainEvent>,
+    ) -> AppResult<()>;
+}
+
+pub struct LeaveTarget {
+    pub present: bool,
+    pub enabled: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

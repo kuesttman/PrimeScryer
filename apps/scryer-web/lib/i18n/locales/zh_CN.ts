@@ -15829,6 +15829,12 @@ const zh_CN: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "请检查频道、媒体库和筛选条件。",
   "telegram.refusal.notConfigured": "请先保存 API 凭据。",
   "telegram.refusal.store": "无法保存对 Telegram 的更改。",
+  "telegram.refusal.leaveUnconfirmed": "退出聊天前请先确认。",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "此聊天正在监控中，且未包含在确认范围内。",
+  "telegram.refusal.channelOwned": "此聊天由此账号创建。",
+  "telegram.refusal.channelChanged": "此聊天已发生变化。请刷新列表并重新检查。",
+  "telegram.refusal.channelUnknown": "此聊天不在已保存的列表中。",
   "settings.catalogSources": "目录源",
   "catalogSources.hideUrl": "隐藏网址",
   "catalogSources.showUrl": "显示网址",

@@ -17378,6 +17378,13 @@ const cs: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Zkontrolujte kanál, knihovnu a filtry.",
   "telegram.refusal.notConfigured": "Nejprve uložte přístupové údaje k API.",
   "telegram.refusal.store": "Změny v nastavení Telegramu se nepodařilo uložit.",
+  "telegram.refusal.leaveUnconfirmed": "Před opuštěním chatů akci potvrďte.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Tento chat je sledovaný a potvrzení ho nezahrnovalo.",
+  "telegram.refusal.channelOwned": "Tento chat vytvořil tento účet.",
+  "telegram.refusal.channelChanged":
+    "Tento chat se změnil. Aktualizujte seznam a znovu ho zkontrolujte.",
+  "telegram.refusal.channelUnknown": "Tento chat není v uloženém seznamu.",
   "settings.catalogSources": "Zdroje katalogu",
   "catalogSources.hideUrl": "Skrýt URL",
   "catalogSources.showUrl": "Zobrazit URL",

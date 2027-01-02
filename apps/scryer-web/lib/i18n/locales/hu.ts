@@ -17632,6 +17632,15 @@ const hu: LocaleDictionary = {
   "telegram.refusal.notConfigured":
     "Először mentse az API-hitelesítő adatokat.",
   "telegram.refusal.store": "Nem sikerült menteni a Telegram módosításait.",
+  "telegram.refusal.leaveUnconfirmed":
+    "A csevegések elhagyása előtt erősítse meg a műveletet.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Ez a csevegés figyelt, és nem szerepelt a megerősítésben.",
+  "telegram.refusal.channelOwned": "Ezt a csevegést ez a fiók hozta létre.",
+  "telegram.refusal.channelChanged":
+    "Ez a csevegés megváltozott. Frissítse a listát, és ellenőrizze újra.",
+  "telegram.refusal.channelUnknown":
+    "Ez a csevegés nem szerepel a mentett listában.",
   "settings.catalogSources": "Katalógusforrások",
   "catalogSources.hideUrl": "URL-cím elrejtése",
   "catalogSources.showUrl": "URL-cím megjelenítése",

@@ -17622,6 +17622,14 @@ const nb: LocaleDictionary = {
   "telegram.refusal.invalidRequest": "Sjekk kanalen, biblioteket og filtrene.",
   "telegram.refusal.notConfigured": "Lagre API-legitimasjonen først.",
   "telegram.refusal.store": "Kunne ikke lagre endringene for Telegram.",
+  "telegram.refusal.leaveUnconfirmed": "Bekreft før du forlater chatter.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Denne chatten overvåkes og var ikke med i bekreftelsen.",
+  "telegram.refusal.channelOwned": "Denne kontoen opprettet chatten.",
+  "telegram.refusal.channelChanged":
+    "Chatten er endret. Oppdater listen og kontroller den på nytt.",
+  "telegram.refusal.channelUnknown":
+    "Denne chatten er ikke i den lagrede listen.",
   "settings.catalogSources": "Katalogkilder",
   "catalogSources.hideUrl": "Skjul URL",
   "catalogSources.showUrl": "Vis URL",

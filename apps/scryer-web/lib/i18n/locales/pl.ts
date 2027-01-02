@@ -17742,6 +17742,13 @@ const pl: LocaleDictionary = {
   "telegram.refusal.notConfigured":
     "Najpierw zapisz dane uwierzytelniające API.",
   "telegram.refusal.store": "Nie udało się zapisać zmian ustawień Telegrama.",
+  "telegram.refusal.leaveUnconfirmed": "Potwierdź przed opuszczeniem czatów.",
+  "telegram.refusal.leaveSourceUnconfirmed":
+    "Ten czat jest monitorowany i nie został objęty potwierdzeniem.",
+  "telegram.refusal.channelOwned": "Ten czat został utworzony przez to konto.",
+  "telegram.refusal.channelChanged":
+    "Ten czat się zmienił. Odśwież listę i sprawdź go ponownie.",
+  "telegram.refusal.channelUnknown": "Tego czatu nie ma na zapisanej liście.",
   "settings.catalogSources": "Źródła katalogu",
   "catalogSources.hideUrl": "Ukryj adres URL",
   "catalogSources.showUrl": "Pokaż adres URL",

@@ -1,4 +1,5 @@
 use std::collections::{HashSet, VecDeque};
+use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use grammers_mtsender::InvocationError;
@@ -19,6 +20,8 @@ struct Script {
     search_offsets: VecDeque<i32>,
     searches: VecDeque<(tl::enums::MessagesFilter, Vec<tl::enums::Message>)>,
     steps: VecDeque<(&'static str, Result<Outcome>)>,
+    chats: VecDeque<tl::enums::Chat>,
+    departures: Arc<Mutex<Vec<String>>>,
     store: Store,
 }
 
@@ -181,6 +184,32 @@ impl Rpc for Script {
             users: vec![],
         }
         .into())
+    }
+
+    async fn chat(&mut self, request: crate::rpc::ChatRpc) -> Result<tl::enums::messages::Chats> {
+        match request {
+            crate::rpc::ChatRpc::Group(req) => assert_eq!(req.id, [7]),
+            crate::rpc::ChatRpc::Channel(req) => assert!(req.id == [input_channel()]),
+        }
+        Ok(tl::types::messages::Chats {
+            chats: vec![self.chats.pop_front().expect("unexpected membership")],
+        }
+        .into())
+    }
+
+    async fn leave(&mut self, request: crate::rpc::LeaveRpc) -> Result<()> {
+        let call = match request {
+            crate::rpc::LeaveRpc::Group(req) => {
+                assert!(matches!(req.user_id, tl::enums::InputUser::UserSelf));
+                format!("group {} revoke={}", req.chat_id, req.revoke_history)
+            }
+            crate::rpc::LeaveRpc::Channel(req) => {
+                assert!(req.channel == input_channel());
+                "channel".into()
+            }
+        };
+        self.departures.lock().unwrap().push(call);
+        Ok(())
     }
 
     async fn search(
@@ -1350,4 +1379,167 @@ async fn media_search_uses_separate_offsets_and_photo_lookup_is_scoped() {
             .unwrap()
             .is_empty()
     );
+}
+
+fn input_channel() -> tl::enums::InputChannel {
+    tl::types::InputChannel {
+        channel_id: 9,
+        access_hash: 77,
+    }
+    .into()
+}
+
+fn channel_chat(creator: bool, left: bool) -> tl::enums::Chat {
+    tl::types::Channel {
+        creator,
+        left,
+        broadcast: true,
+        verified: false,
+        megagroup: false,
+        restricted: false,
+        signatures: false,
+        min: false,
+        scam: false,
+        has_link: false,
+        has_geo: false,
+        slowmode_enabled: false,
+        call_active: false,
+        call_not_empty: false,
+        fake: false,
+        gigagroup: false,
+        noforwards: false,
+        join_to_send: false,
+        join_request: false,
+        forum: false,
+        stories_hidden: false,
+        stories_hidden_min: false,
+        stories_unavailable: false,
+        signature_profiles: false,
+        autotranslation: false,
+        broadcast_messages_allowed: false,
+        monoforum: false,
+        forum_tabs: false,
+        in_news: false,
+        forum_sidebar: false,
+        id: 9,
+        access_hash: Some(77),
+        title: "Current title".into(),
+        username: None,
+        photo: tl::enums::ChatPhoto::Empty,
+        date: 1,
+        restriction_reason: None,
+        admin_rights: None,
+        banned_rights: None,
+        default_banned_rights: None,
+        participants_count: None,
+        usernames: None,
+        stories_max_id: None,
+        color: None,
+        profile_color: None,
+        emoji_status: None,
+        level: None,
+        subscription_until_date: None,
+        bot_verification_icon: None,
+        send_paid_messages_stars: None,
+        linked_monoforum_id: None,
+        linked_community_id: None,
+        pinned_msg_id: None,
+    }
+    .into()
+}
+
+fn listed(chat: tl::enums::Chat) -> Channel {
+    let id = grammers_session::types::PeerRef::from(&chat).id;
+    read::project(
+        [(id, 10)].into_iter(),
+        vec![chat],
+        vec![],
+        vec![],
+        None,
+        None,
+    )
+    .unwrap()
+    .channels
+    .remove(0)
+}
+
+#[tokio::test(start_paused = true)]
+async fn leaving_removes_only_this_account_and_never_revokes_history() {
+    let departures = Arc::new(Mutex::new(Vec::new()));
+    let rpc = Script {
+        departures: departures.clone(),
+        ..Default::default()
+    };
+    let (mut client, _) = scripted(rpc, LoginState::Authorized);
+    let cancel = CancellationToken::new();
+    for chat in [group_chat(7), channel_chat(false, false)] {
+        client.leave(&listed(chat), &cancel).await.unwrap();
+    }
+    assert_eq!(
+        *departures.lock().unwrap(),
+        ["group 7 revoke=false", "channel"]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn membership_reports_the_live_title_owner_and_departure() {
+    let group = |change: fn(&mut tl::types::Chat)| {
+        let tl::enums::Chat::Chat(mut chat) = group_chat(7) else {
+            unreachable!()
+        };
+        change(&mut chat);
+        tl::enums::Chat::Chat(chat)
+    };
+    let member = |name: &str, owned| Membership::Member {
+        name: name.into(),
+        owned,
+    };
+    let forbidden = tl::types::ChatForbidden {
+        id: 7,
+        title: "Example".into(),
+    };
+    let cases = [
+        (group_chat(7), Ok(member("Example", false))),
+        (group(|c| c.creator = true), Ok(member("Example", true))),
+        (group(|c| c.left = true), Ok(Membership::Gone)),
+        (group(|c| c.deactivated = true), Ok(Membership::Gone)),
+        (
+            group(|c| {
+                c.deactivated = true;
+                c.migrated_to = Some(input_channel());
+            }),
+            Ok(Membership::Migrated),
+        ),
+        (forbidden.into(), Ok(Membership::Gone)),
+        // An answer about another chat says nothing about this one.
+        (group_chat(8), Err(Error::InvalidResponse)),
+    ];
+    let channels = [
+        (
+            channel_chat(false, false),
+            Ok(member("Current title", false)),
+        ),
+        (channel_chat(true, false), Ok(member("Current title", true))),
+        (channel_chat(false, true), Ok(Membership::Gone)),
+    ];
+    let cancel = CancellationToken::new();
+    for (handle, cases) in [
+        (listed(group_chat(7)), Vec::from(cases)),
+        (listed(channel_chat(false, false)), Vec::from(channels)),
+    ] {
+        for (chat, expected) in cases {
+            let rpc = Script {
+                chats: [chat].into(),
+                ..Default::default()
+            };
+            let (mut client, _) = scripted(rpc, LoginState::Authorized);
+            assert_eq!(client.membership(&handle, &cancel).await, expected);
+        }
+    }
+}
+
+#[test]
+fn leaving_refusals_have_their_own_reasons() {
+    assert_eq!(rpc_error(400, "USER_CREATOR"), Error::ChannelOwned);
+    assert_eq!(rpc_error(400, "USER_NOT_PARTICIPANT"), Error::NotMember);
 }
