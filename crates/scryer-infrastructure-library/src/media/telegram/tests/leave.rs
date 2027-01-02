@@ -618,6 +618,8 @@ async fn saved_absence(h: &Harness) {
     // Two are joined again behind the saved list, the third is really gone.
     join(1, "Alpha");
     join(2, "Beta");
+    // A dialog without a handle makes the batch read the live list first.
+    f.world.peers.lock().unwrap().remove(&3);
     assert_eq!(
         f.leave(requests([1, 2, 3])).await,
         [
