@@ -30,17 +30,17 @@ import {
   type SourceDraft,
 } from "@/lib/utils/acquisition-sources";
 
-const SELECT_CLASS =
+export const SELECT_CLASS =
   "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-ring";
 
-type DialogProps = {
+export type DialogProps = {
   busy: boolean;
   error: string | null;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 };
 
-function SourceDialog({
+export function SourceDialog({
   busy,
   children,
   error,

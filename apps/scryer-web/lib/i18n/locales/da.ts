@@ -92,6 +92,42 @@ const da: LocaleDictionary = {
   "acquisitionSources.unlink": "Fjern tilknytning",
   "acquisitionSources.unlinkConfirm": "Indekseren forbliver konfigureret.",
   "acquisitionSources.moved": "{{name}} blev flyttet til plads {{position}}.",
+  "sourceList.all": "Alle kilder",
+  "sourceList.linked": "Grænser og test af indeksere",
+  "sourceList.linkedNote":
+    "Her vises kun tilknyttede indeksere. Deres rækkefølge er adskilt fra listen over alle kilder.",
+  "sourceList.orderNote":
+    "Rækkefølgen er indtil videre kun til orientering: søgninger og downloads følger den ikke endnu. Indeksere og downloadklienter beholder prioriteten fra deres egne sider.",
+  "sourceList.hiddenKinds":
+    "Playlister, Telegram og downloadtjenesten vises ikke, fordi din konto ikke kan administrere katalogindstillinger.",
+  "sourceList.truncated": "Kun de første {{limit}} kilder af hver type vises.",
+  "sourceList.empty": "Ingen kilder er registreret endnu.",
+  "sourceList.playlist": "M3U-playliste",
+  "sourceList.program": "Eksternt program",
+  "sourceList.noProgram": "Intet program",
+  "sourceList.error": "Har fejl",
+  "sourceList.open": "Åbn registrering",
+  "sourceList.addProgram": "Tilføj eksternt program",
+  "sourceList.editProgram": "Rediger eksternt program",
+  "sourceList.removeProgram": "Fjern eksternt program",
+  "sourceList.removeProgramConfirm":
+    "{{name}} fjernes fra listen. Det, programmet har downloadet, ændres ikke.",
+  "sourceList.programRemoved": "Det eksterne program er fjernet fra listen.",
+  "sourceList.programNote":
+    "Kun navn, udløb og server gemmes her. Adgangskoder og nøgler bliver i programmet.",
+  "sourceList.server": "Server i Handlinger (valgfrit)",
+  "sourceList.hint.unused": "Registreret, men intet downloades fra den endnu.",
+  "sourceList.hint.silent":
+    "Dens server har ikke sendt signal til Handlinger i de seneste 5 minutter.",
+  "sourceList.hint.noServer":
+    "Vælg programmets server for at se, om det kører.",
+  "sourceList.ready": "Klar",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Denne kilde er ikke længere registreret.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Angiv et navn på højst 120 tegn uden en adresse.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Listen har allerede det maksimale antal på 50 eksterne programmer.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Anskaffelseskilden blev ikke fundet.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

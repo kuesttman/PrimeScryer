@@ -99,6 +99,43 @@ const de: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "Der Indexer bleibt eingerichtet.",
   "acquisitionSources.moved":
     "{{name}} wurde auf Position {{position}} verschoben.",
+  "sourceList.all": "Alle Quellen",
+  "sourceList.linked": "Indexer-Limits und -Tests",
+  "sourceList.linkedNote":
+    "Hier erscheinen nur verknüpfte Indexer. Ihre Reihenfolge ist unabhängig von der Liste aller Quellen.",
+  "sourceList.orderNote":
+    "Diese Reihenfolge dient vorerst nur zur Übersicht: Suchen und Downloads richten sich noch nicht danach. Indexer und Download-Clients behalten die Priorität von ihren eigenen Seiten.",
+  "sourceList.hiddenKinds":
+    "Playlists, Telegram und der Download-Dienst werden nicht angezeigt, weil dein Konto die Katalogeinstellungen nicht verwalten darf.",
+  "sourceList.truncated":
+    "Es werden nur die ersten {{limit}} Quellen jeder Art angezeigt.",
+  "sourceList.empty": "Noch keine Quellen eingetragen.",
+  "sourceList.playlist": "M3U-Playlist",
+  "sourceList.program": "Externes Programm",
+  "sourceList.noProgram": "Kein Programm",
+  "sourceList.error": "Fehlerhaft",
+  "sourceList.open": "Eintrag öffnen",
+  "sourceList.addProgram": "Externes Programm hinzufügen",
+  "sourceList.editProgram": "Externes Programm bearbeiten",
+  "sourceList.removeProgram": "Externes Programm entfernen",
+  "sourceList.removeProgramConfirm":
+    "{{name}} wird aus dieser Liste entfernt. Bereits Heruntergeladenes bleibt unverändert.",
+  "sourceList.programRemoved": "Externes Programm aus der Liste entfernt.",
+  "sourceList.programNote":
+    "Hier werden nur Name, Ablauf und Server gespeichert. Passwörter und Schlüssel bleiben beim Programm.",
+  "sourceList.server": "Server unter „Vorgänge“ (optional)",
+  "sourceList.hint.unused":
+    "Eingetragen, aber noch lädt nichts von hier herunter.",
+  "sourceList.hint.silent":
+    "Sein Server hat sich in den letzten 5 Minuten nicht unter „Vorgänge“ gemeldet.",
+  "sourceList.hint.noServer": "Wähle seinen Server, um zu sehen, ob es läuft.",
+  "sourceList.ready": "Bereit",
+  "error.reason.SOURCE_LIST_NOT_FOUND":
+    "Diese Quelle ist nicht mehr eingetragen.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Gib einen Namen mit höchstens 120 Zeichen und ohne Adresse ein.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Die Liste enthält bereits die Höchstzahl von 50 externen Programmen.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Die Bezugsquelle wurde nicht gefunden.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

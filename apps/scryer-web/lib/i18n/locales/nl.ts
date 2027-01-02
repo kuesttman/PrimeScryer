@@ -97,6 +97,43 @@ const nl: LocaleDictionary = {
   "acquisitionSources.unlinkConfirm": "De indexer blijft ingesteld.",
   "acquisitionSources.moved":
     "{{name}} is verplaatst naar positie {{position}}.",
+  "sourceList.all": "Alle bronnen",
+  "sourceList.linked": "Limieten en tests van indexers",
+  "sourceList.linkedNote":
+    "Hier staan alleen gekoppelde indexers. Hun volgorde staat los van de lijst met alle bronnen.",
+  "sourceList.orderNote":
+    "Deze volgorde is voorlopig alleen ter informatie: zoekopdrachten en downloads volgen haar nog niet. Indexers en downloadclients houden de prioriteit van hun eigen pagina.",
+  "sourceList.hiddenKinds":
+    "Playlists, Telegram en de downloadservice worden niet getoond omdat je account de catalogusinstellingen niet mag beheren.",
+  "sourceList.truncated":
+    "Alleen de eerste {{limit}} bronnen van elk type worden getoond.",
+  "sourceList.empty": "Nog geen bronnen geregistreerd.",
+  "sourceList.playlist": "M3U-playlist",
+  "sourceList.program": "Extern programma",
+  "sourceList.noProgram": "Geen programma",
+  "sourceList.error": "Met fout",
+  "sourceList.open": "Registratie openen",
+  "sourceList.addProgram": "Extern programma toevoegen",
+  "sourceList.editProgram": "Extern programma bewerken",
+  "sourceList.removeProgram": "Extern programma verwijderen",
+  "sourceList.removeProgramConfirm":
+    "{{name}} verdwijnt uit deze lijst. Wat het heeft gedownload blijft ongewijzigd.",
+  "sourceList.programRemoved": "Extern programma uit de lijst verwijderd.",
+  "sourceList.programNote":
+    "Hier worden alleen de naam, vervaldatum en server bewaard. Wachtwoorden en sleutels blijven bij het programma.",
+  "sourceList.server": "Server in Bewerkingen (optioneel)",
+  "sourceList.hint.unused":
+    "Geregistreerd, maar er wordt nog niets van gedownload.",
+  "sourceList.hint.silent":
+    "De server heeft de afgelopen 5 minuten geen signaal naar Bewerkingen gestuurd.",
+  "sourceList.hint.noServer":
+    "Kies de server om te zien of het programma werkt.",
+  "sourceList.ready": "Gereed",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Deze bron is niet meer geregistreerd.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Voer een naam van maximaal 120 tekens in, zonder adres.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "De lijst bevat al het maximum van 50 externe programma's.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "De verwervingsbron is niet gevonden.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

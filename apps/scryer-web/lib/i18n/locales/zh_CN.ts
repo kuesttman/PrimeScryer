@@ -88,6 +88,39 @@ const zh_CN: LocaleDictionary = {
   "acquisitionSources.unlink": "取消关联",
   "acquisitionSources.unlinkConfirm": "索引器将继续保留在配置中。",
   "acquisitionSources.moved": "已将 {{name}} 移至第 {{position}} 位。",
+  "sourceList.all": "所有来源",
+  "sourceList.linked": "索引器限制与测试",
+  "sourceList.linkedNote":
+    "此处仅显示已关联的索引器。其顺序与“所有来源”列表相互独立。",
+  "sourceList.orderNote":
+    "目前此顺序仅供参考：搜索和下载尚不遵循它。索引器和下载客户端仍使用各自页面中设置的优先级。",
+  "sourceList.hiddenKinds":
+    "您的账户无权管理目录设置，因此不显示播放列表、Telegram 和下载服务。",
+  "sourceList.truncated": "每种类型仅列出前 {{limit}} 个来源。",
+  "sourceList.empty": "尚未登记任何来源。",
+  "sourceList.playlist": "M3U 播放列表",
+  "sourceList.program": "外部程序",
+  "sourceList.noProgram": "无程序",
+  "sourceList.error": "有错误",
+  "sourceList.open": "打开登记信息",
+  "sourceList.addProgram": "添加外部程序",
+  "sourceList.editProgram": "编辑外部程序",
+  "sourceList.removeProgram": "移除外部程序",
+  "sourceList.removeProgramConfirm":
+    "{{name}} 将从此列表中移除。它已下载的内容不受影响。",
+  "sourceList.programRemoved": "已从列表中移除外部程序。",
+  "sourceList.programNote":
+    "此处仅保存名称、到期时间和服务器。密码和密钥保留在程序中。",
+  "sourceList.server": "“操作”中的服务器（可选）",
+  "sourceList.hint.unused": "已登记，但目前还没有从这里下载内容。",
+  "sourceList.hint.silent": "过去 5 分钟内，其服务器未向“操作”发送信号。",
+  "sourceList.hint.noServer": "选择其服务器即可查看它是否在运行。",
+  "sourceList.ready": "就绪",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "此来源已不再登记。",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "请输入不超过 120 个字符且不含地址的名称。",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "列表中的外部程序已达到 50 个的上限。",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND": "未找到获取来源。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING": "关联的索引器不可用。",
   "error.reason.ACQUISITION_SOURCE_INDEXER_UNSUPPORTED":

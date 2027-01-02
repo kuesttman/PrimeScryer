@@ -92,6 +92,42 @@ const sv: LocaleDictionary = {
   "acquisitionSources.unlink": "Koppla bort",
   "acquisitionSources.unlinkConfirm": "Indexeraren förblir konfigurerad.",
   "acquisitionSources.moved": "{{name}} flyttades till plats {{position}}.",
+  "sourceList.all": "Alla källor",
+  "sourceList.linked": "Gränser och tester för indexerare",
+  "sourceList.linkedNote":
+    "Här visas bara kopplade indexerare. Deras ordning är skild från listan över alla källor.",
+  "sourceList.orderNote":
+    "Ordningen är än så länge bara till för information: sökningar och nedladdningar följer den inte ännu. Indexerare och nedladdningsklienter behåller prioriteten från sina egna sidor.",
+  "sourceList.hiddenKinds":
+    "Spellistor, Telegram och nedladdningstjänsten visas inte eftersom ditt konto inte får hantera kataloginställningar.",
+  "sourceList.truncated":
+    "Endast de första {{limit}} källorna av varje typ visas.",
+  "sourceList.empty": "Inga källor har registrerats ännu.",
+  "sourceList.playlist": "M3U-spellista",
+  "sourceList.program": "Externt program",
+  "sourceList.noProgram": "Inget program",
+  "sourceList.error": "Har fel",
+  "sourceList.open": "Öppna registreringen",
+  "sourceList.addProgram": "Lägg till externt program",
+  "sourceList.editProgram": "Redigera externt program",
+  "sourceList.removeProgram": "Ta bort externt program",
+  "sourceList.removeProgramConfirm":
+    "{{name}} tas bort från listan. Det som programmet har laddat ned ändras inte.",
+  "sourceList.programRemoved":
+    "Det externa programmet har tagits bort från listan.",
+  "sourceList.programNote":
+    "Här sparas bara namn, förfallotid och server. Lösenord och nycklar stannar i programmet.",
+  "sourceList.server": "Server i Åtgärder (valfritt)",
+  "sourceList.hint.unused": "Registrerad, men inget laddas ned härifrån ännu.",
+  "sourceList.hint.silent":
+    "Servern har inte skickat någon signal till Åtgärder de senaste 5 minuterna.",
+  "sourceList.hint.noServer": "Välj programmets server för att se om det körs.",
+  "sourceList.ready": "Klar",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Källan är inte längre registrerad.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Ange ett namn på högst 120 tecken, utan adress.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "Listan har redan det högsta antalet på 50 externa program.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "Anskaffningskällan hittades inte.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":

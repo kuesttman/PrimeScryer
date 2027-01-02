@@ -11,6 +11,7 @@ import * as indexerClients from "./indexer-clients.ts";
 import * as mutations from "./mutations.ts";
 import * as operationsCenter from "./operations-center.ts";
 import * as queries from "./queries.ts";
+import * as sourceList from "./source-list.ts";
 import * as transcoding from "./transcoding.ts";
 
 const schema = buildSchema(
@@ -58,6 +59,7 @@ const documents = collectDocuments({
   episodeMerge,
   indexerClients,
   pendingImportConflicts,
+  sourceList,
   transcoding,
 });
 

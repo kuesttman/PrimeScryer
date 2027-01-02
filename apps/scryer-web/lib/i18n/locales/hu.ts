@@ -95,6 +95,41 @@ const hu: LocaleDictionary = {
   "acquisitionSources.unlink": "Társítás megszüntetése",
   "acquisitionSources.unlinkConfirm": "Az indexelő beállítása megmarad.",
   "acquisitionSources.moved": "A(z) {{name}} új helye: {{position}}.",
+  "sourceList.all": "Minden forrás",
+  "sourceList.linked": "Indexelők korlátai és tesztjei",
+  "sourceList.linkedNote":
+    "Itt csak a társított indexelők láthatók. A sorrendjük független az összes forrás listájától.",
+  "sourceList.orderNote":
+    "Ez a sorrend egyelőre csak tájékoztató jellegű: a keresések és letöltések még nem követik. Az indexelők és letöltőkliensek megtartják a saját oldalukon beállított prioritást.",
+  "sourceList.hiddenKinds":
+    "A lejátszási listák, a Telegram és a letöltési szolgáltatás nem látható, mert a fiókod nem kezelheti a katalógusbeállításokat.",
+  "sourceList.truncated": "Típusonként csak az első {{limit}} forrás látható.",
+  "sourceList.empty": "Még nincs felvett forrás.",
+  "sourceList.playlist": "M3U lejátszási lista",
+  "sourceList.program": "Külső program",
+  "sourceList.noProgram": "Nincs program",
+  "sourceList.error": "Hibás",
+  "sourceList.open": "Adatlap megnyitása",
+  "sourceList.addProgram": "Külső program hozzáadása",
+  "sourceList.editProgram": "Külső program szerkesztése",
+  "sourceList.removeProgram": "Külső program eltávolítása",
+  "sourceList.removeProgramConfirm":
+    "{{name}} lekerül erről a listáról. A letöltött tartalmai nem változnak.",
+  "sourceList.programRemoved": "A külső program lekerült a listáról.",
+  "sourceList.programNote":
+    "Itt csak a név, a lejárat és a kiszolgáló tárolódik. A jelszavak és kulcsok a programnál maradnak.",
+  "sourceList.server": "Kiszolgáló a Műveletekben (nem kötelező)",
+  "sourceList.hint.unused": "Fel van véve, de még semmi sem tölt le róla.",
+  "sourceList.hint.silent":
+    "A kiszolgálója az elmúlt 5 percben nem küldött jelet a Műveleteknek.",
+  "sourceList.hint.noServer":
+    "Válaszd ki a kiszolgálóját, hogy lásd, működik-e.",
+  "sourceList.ready": "Kész",
+  "error.reason.SOURCE_LIST_NOT_FOUND": "Ez a forrás már nincs felvéve.",
+  "error.reason.SOURCE_LIST_PROGRAM_INVALID":
+    "Adj meg egy legfeljebb 120 karakteres nevet, cím nélkül.",
+  "error.reason.SOURCE_LIST_PROGRAM_LIMIT":
+    "A listán már a megengedett legtöbb, 50 külső program szerepel.",
   "error.reason.ACQUISITION_SOURCE_NOT_FOUND":
     "A beszerzési forrás nem található.",
   "error.reason.ACQUISITION_SOURCE_INDEXER_MISSING":
