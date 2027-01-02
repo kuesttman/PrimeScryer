@@ -9938,7 +9938,12 @@ const fr: LocaleDictionary = {
     "Étiqueter les fichiers lorsqu’une piste audio sélectionnée utilise un codec non autorisé.",
   "fileTags.legacyContainer": "Ancien format",
   "fileTags.legacyContainerDetail":
-    "Rechercher une meilleure version en MKV ou MP4",
+    "Rechercher une meilleure version dans un conteneur autorisé",
+  "fileTags.formatSource": "Formats acceptés",
+  "fileTags.libraryRules": "Règles de la bibliothèque",
+  "fileTags.ownList": "Liste propre",
+  "fileTags.libraryRulesHelp":
+    "Utilise les formats acceptés par chaque bibliothèque. Une modification des règles de la bibliothèque prend effet à la prochaine évaluation de cette règle.",
   "fileTags.allowedContainers": "Conteneurs autorisés",
   "fileTags.legacyContainerRuleDescription":
     "Étiqueter les fichiers dont le conteneur détecté lors de l’analyse ne figure pas dans la liste des conteneurs autorisés.",

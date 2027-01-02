@@ -107,11 +107,12 @@ impl UpgradeMatches {
     fn new(
         db: &StoreDatastore,
         inventory: &InventorySql,
+        query: &ImprovementQuery<'_>,
         reason: Option<ImprovementReason>,
     ) -> Self {
         let predicate = |kind, tag| {
             if enabled(reason, kind) {
-                upgrade_match(db, inventory, tag)
+                upgrade_match(db, inventory, query, tag)
             } else {
                 "FALSE".to_owned()
             }
@@ -177,9 +178,59 @@ fn canonical_codec<T: std::fmt::Display + Copy>(
     format!("CASE UPPER(TRIM({column})) {cases} END")
 }
 
-fn audio_allowed(position: &str) -> String {
+/// The list for a tag that records none: what the title's library accepts
+/// where its rules differ from the built-in list, which covers the rest.
+fn library_list(query: &ImprovementQuery<'_>, column: &str, built_in: &str) -> String {
+    if query.accepted_formats.is_empty() {
+        return format!("'{built_in}'");
+    }
+    format!(
+        "COALESCE((SELECT accepted.{column} FROM accepted_formats accepted
+                   WHERE accepted.library_id = t.library_id), '{built_in}')"
+    )
+}
+
+fn accepted_formats_cte(
+    datastore: &StoreDatastore,
+    query: &ImprovementQuery<'_>,
+    args: &mut Vec<SqlArg>,
+) -> String {
+    let libraries: serde_json::Map<String, serde_json::Value> = query
+        .accepted_formats
+        .iter()
+        .map(|(id, accepted)| {
+            let lists = serde_json::json!({
+                "containers": accepted.containers,
+                "video_codecs": accepted.video_codecs,
+                "audio_codecs": accepted.audio_codecs,
+            });
+            (id.clone(), lists)
+        })
+        .collect();
+    args.push(SqlArg::Json(libraries.into()));
+    let columns = ["containers", "video_codecs", "audio_codecs"]
+        .map(|column| match datastore {
+            StoreDatastore::Sqlite { .. } => {
+                format!("json_extract(rules.value, '$.{column}') AS {column}")
+            }
+            StoreDatastore::Postgres { .. } => format!("rules.value ->> '{column}' AS {column}"),
+        })
+        .join(", ");
+    let rows = match datastore {
+        StoreDatastore::Sqlite { .. } => "json_each({})",
+        StoreDatastore::Postgres { .. } => "jsonb_each({})",
+    };
+    format!(
+        "accepted_formats AS MATERIALIZED (
+             SELECT rules.key AS library_id, {columns} FROM {rows} rules
+         )"
+    )
+}
+
+fn audio_allowed(position: &str, query: &ImprovementQuery<'_>) -> String {
     use scryer_application::AudioCodec;
     use scryer_domain::file_tags::DEFAULT_AUDIO_CODEC_ALLOWLIST;
+    let reserve = library_list(query, "audio_codecs", DEFAULT_AUDIO_CODEC_ALLOWLIST);
     let base = canonical_codec(
         "better.audio_codec",
         AudioCodec::FILE_ALIASES.iter().copied(),
@@ -198,15 +249,21 @@ fn audio_allowed(position: &str) -> String {
         "{position}(',' || CASE WHEN tag.measure = 'audio_codec_allowlist' THEN
              CASE WHEN tag.threshold LIKE 'ANY:%' THEN substr(tag.threshold, 5)
                   WHEN tag.threshold LIKE 'PRIMARY:%' THEN substr(tag.threshold, 9)
-                  ELSE tag.threshold END ELSE '{DEFAULT_AUDIO_CODEC_ALLOWLIST}' END || ',',
+                  ELSE tag.threshold END ELSE {reserve} END || ',',
              ',' || {codec} || ',') > 0"
     )
 }
 
-/// Each rule owns its allowlist. Manual tags use the template defaults.
+/// Each tag a rule set records the list it was judged by. Manual tags use
+/// what the library accepts.
 /// The movie probe starts at title_id, the episode probe at episode_id,
 /// so another episode of the same series cannot satisfy the comparison.
-fn upgrade_match(datastore: &StoreDatastore, inventory: &InventorySql, tag: &str) -> String {
+fn upgrade_match(
+    datastore: &StoreDatastore,
+    inventory: &InventorySql,
+    query: &ImprovementQuery<'_>,
+    tag: &str,
+) -> String {
     use scryer_domain::file_tags::{
         CONTAINER_ALIASES, DEFAULT_CONTAINER_ALLOWLIST, INDETERMINATE_CONTAINERS,
     };
@@ -228,9 +285,10 @@ fn upgrade_match(datastore: &StoreDatastore, inventory: &InventorySql, tag: &str
         .collect::<Vec<_>>()
         .join(", ");
     let name = "UPPER(TRIM(better.container_format))";
+    let reserve = library_list(query, "containers", DEFAULT_CONTAINER_ALLOWLIST);
     let allowed = format!(
         "{position}(',' || CASE WHEN tag.measure = 'container_allowlist'
-                   THEN tag.threshold ELSE '{DEFAULT_CONTAINER_ALLOWLIST}' END || ',',
+                   THEN tag.threshold ELSE {reserve} END || ',',
                    ',' || CASE {name} {aliases} ELSE {name} END || ',') > 0"
     );
     let (source, codec) = match tag {
@@ -246,10 +304,13 @@ fn upgrade_match(datastore: &StoreDatastore, inventory: &InventorySql, tag: &str
                     "better.video_codec",
                     scryer_application::VideoCodec::file_aliases(),
                 );
-                format!("{position}(',' || CASE WHEN tag.measure = 'video_codec_allowlist'
-                    THEN tag.threshold ELSE '{DEFAULT_VIDEO_CODEC_ALLOWLIST}' END || ',', ',' || {canonical} || ',') > 0")
+                let reserve = library_list(query, "video_codecs", DEFAULT_VIDEO_CODEC_ALLOWLIST);
+                format!(
+                    "{position}(',' || CASE WHEN tag.measure = 'video_codec_allowlist'
+                    THEN tag.threshold ELSE {reserve} END || ',', ',' || {canonical} || ',') > 0"
+                )
             } else {
-                audio_allowed(position)
+                audio_allowed(position, query)
             };
             (source, format!(" AND ({codec})"))
         }
@@ -595,11 +656,15 @@ pub(super) fn statement(
     let upgrades = UpgradeMatches::new(
         datastore,
         &inventory,
+        query,
         if reasons { None } else { query.reason },
     );
     let match_medium = medium && enabled(query.reason, ImprovementReason::MissingMedium);
     if medium && (match_medium || reasons) {
         ctes.push(medium_cte(datastore, query, &mut args));
+    }
+    if !query.accepted_formats.is_empty() {
+        ctes.push(accepted_formats_cte(datastore, query, &mut args));
     }
     let mut scope = scope_sql(datastore, query, &mut args);
     if let Some(after) = page.and_then(|window| window.after.as_ref()) {
@@ -726,6 +791,9 @@ fn episode_statement(
     if medium {
         ctes.push(medium_cte(datastore, query, &mut args));
     }
+    if !query.accepted_formats.is_empty() {
+        ctes.push(accepted_formats_cte(datastore, query, &mut args));
+    }
     let scope = scope_sql(datastore, query, &mut args);
     args.push(SqlArg::Text(title_id.into()));
     ctes.push(format!(
@@ -735,7 +803,7 @@ fn episode_statement(
          )"
     ));
     let reason = if reasons { None } else { query.reason };
-    let upgrades = UpgradeMatches::new(datastore, &inventory, reason);
+    let upgrades = UpgradeMatches::new(datastore, &inventory, query, reason);
     ctes.push(item_details(
         &inventory, "scoped", &upgrades, reason, medium,
     ));

@@ -3840,7 +3840,13 @@ const ru: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "Отмечать файлы, если выбранная аудиодорожка использует кодек вне списка разрешённых.",
   "fileTags.legacyContainer": "Устаревший формат",
-  "fileTags.legacyContainerDetail": "Найти версию лучше в формате MKV или MP4",
+  "fileTags.legacyContainerDetail":
+    "Найти версию лучше в разрешённом контейнере",
+  "fileTags.formatSource": "Принимаемые форматы",
+  "fileTags.libraryRules": "Правила библиотеки",
+  "fileTags.ownList": "Собственный список",
+  "fileTags.libraryRulesHelp":
+    "Используются форматы, которые принимает каждая библиотека. Изменение правил библиотеки вступит в силу при следующей оценке этого правила.",
   "fileTags.allowedContainers": "Разрешённые контейнеры",
   "fileTags.legacyContainerRuleDescription":
     "Отметить файлы, если обнаруженный при анализе контейнер не входит в список разрешённых.",

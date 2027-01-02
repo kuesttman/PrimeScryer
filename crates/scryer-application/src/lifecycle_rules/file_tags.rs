@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use scryer_media_types::{Codec, ProbeStatus, StreamKind};
 use scryer_rules::lifecycle_actions::scan_lifecycle_action_heads;
 use scryer_rules::lifecycle_actions::{
-    AudioTrackScope, FileTagThreshold, LifecycleActionLiteral, LifecycleFileTagCheck,
-    MediumVersionRange,
+    AudioTrackScope, FileTagThreshold, LibraryRuleList, LifecycleActionLiteral,
+    LifecycleFileTagCheck, MediumVersionRange,
 };
 use scryer_rules::validation::ValidationDiagnostic;
 
@@ -13,6 +13,7 @@ use crate::file_tags::{
     COMPUTED_IMMUTABLE, DEFINITION_NOT_FOUND, FileTagDefinition, RuleFileTagFile,
     RuleFileTagVerdict, is_file_tag_read_only,
 };
+use crate::library_rules::{AudioScope, FormatRules};
 use crate::{AppError, AppResult, AppUseCase, TitleMediaFile};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -48,6 +49,68 @@ pub(super) struct EvaluatedFileTagCheck<'a> {
     pub status: FileTagPreviewStatus,
 }
 
+/// The lists one library accepts, as the thresholds of the checks that
+/// follow the library rules.
+#[derive(Debug, serde::Serialize)]
+pub(super) struct LibraryThresholds {
+    containers: FileTagThreshold,
+    video_codecs: FileTagThreshold,
+    audio_codecs: FileTagThreshold,
+}
+
+impl LibraryThresholds {
+    fn new(formats: &FormatRules) -> Option<Self> {
+        let audio = formats.audio_codecs.value.join(",");
+        let audio = match formats.audio_scope.value {
+            AudioScope::Primary => format!("PRIMARY:{audio}"),
+            AudioScope::Any => format!("ANY:{audio}"),
+        };
+        Some(Self {
+            containers: FileTagThreshold::parse(
+                "container_allowlist",
+                &formats.containers.value.join(","),
+            )?,
+            video_codecs: FileTagThreshold::parse(
+                "video_codec_allowlist",
+                &formats.video_codecs.value.join(","),
+            )?,
+            audio_codecs: FileTagThreshold::parse("audio_codec_allowlist", &audio)?,
+        })
+    }
+
+    fn list(&self, list: LibraryRuleList) -> &FileTagThreshold {
+        match list {
+            LibraryRuleList::Containers => &self.containers,
+            LibraryRuleList::VideoCodecs => &self.video_codecs,
+            LibraryRuleList::AudioCodecs => &self.audio_codecs,
+        }
+    }
+}
+
+/// What every library accepts, resolved once for a pass or a preview.
+#[derive(Debug)]
+pub(super) struct AcceptedFormats(BTreeMap<String, LibraryThresholds>);
+
+impl AcceptedFormats {
+    pub(super) fn of(&self, library_id: &str) -> Option<&LibraryThresholds> {
+        self.0.get(library_id)
+    }
+
+    /// Digest of the lists in effect for a rule scoped to `library_ids`, where
+    /// none means every library.
+    pub(super) fn digest(&self, library_ids: &[String]) -> AppResult<String> {
+        let scope: HashSet<&str> = library_ids.iter().map(String::as_str).collect();
+        let lists: BTreeMap<_, _> = self
+            .0
+            .iter()
+            .filter(|(id, _)| scope.is_empty() || scope.contains(id.as_str()))
+            .collect();
+        serde_json::to_vec(&lists)
+            .map(|lists| blake3::hash(&lists).to_string())
+            .map_err(|error| AppError::Repository(format!("accepted formats digest: {error}")))
+    }
+}
+
 impl RuleFileTagVerdict {
     fn record(&mut self, tag_id: &str, mark: Option<FileTagPreviewEvidence>) {
         let stored = self.tags.entry(tag_id.to_owned()).or_default();
@@ -71,8 +134,10 @@ impl RuleFileTagTitle {
         files: &[TitleMediaFile],
         checks: Option<&[LifecycleFileTagCheck]>,
         definitions: &HashMap<String, FileTagDefinition>,
+        accepted: Option<&LibraryThresholds>,
     ) -> AppResult<Option<FileTagPreviewStatus>> {
-        let evaluated = checks.map(|checks| preview_checks(checks, files, &title.id, definitions));
+        let evaluated =
+            checks.map(|checks| preview_checks(checks, files, &title.id, definitions, accepted));
         let complete = matches!(&evaluated, Some(Ok(_)));
         for file in files.iter().filter(|file| file.title_id == title.id) {
             self.files.entry(file.id.clone()).or_default().complete &=
@@ -207,10 +272,31 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// What every library accepts, for the checks that follow the library
+    /// rules. A stored value that cannot be read fails the caller, so marks
+    /// stay as they are instead of falling back to the built-in lists.
+    pub(super) async fn file_tag_accepted_formats(&self) -> AppResult<AcceptedFormats> {
+        let libraries = self.services.catalog.libraries.list(None).await?;
+        self.accepted_formats(libraries)
+            .await?
+            .into_iter()
+            .map(|(id, formats)| {
+                LibraryThresholds::new(&formats)
+                    .map(|lists| (id, lists))
+                    .ok_or_else(|| {
+                        AppError::Repository("stored library rules are invalid".to_string())
+                    })
+            })
+            .collect::<AppResult<_>>()
+            .map(AcceptedFormats)
+    }
+
+    /// The tags a rule's checks name, and whether any of those checks follows
+    /// the library rules.
     pub(super) async fn rule_file_tag_definitions(
         &self,
         detail: &super::service::LifecycleRuleSetDetail,
-    ) -> AppResult<HashMap<String, FileTagDefinition>> {
+    ) -> AppResult<(HashMap<String, FileTagDefinition>, bool)> {
         let scan = scan_lifecycle_action_heads(&detail.revision.rego_source, &detail.rule_set.id)
             .map_err(|error| {
             AppError::validation_refused(
@@ -218,8 +304,10 @@ impl AppUseCase {
                 error.to_string(),
             )
         })?;
-        self.require_file_tag_check_definitions(&scan.file_tag_codes)
-            .await
+        let definitions = self
+            .require_file_tag_check_definitions(&scan.file_tag_codes)
+            .await?;
+        Ok((definitions, scan.follows_library_rules))
     }
 
     pub(super) async fn file_tag_check_definitions(
@@ -291,6 +379,7 @@ pub(super) fn preview_checks<'a>(
     files: &'a [TitleMediaFile],
     title_id: &str,
     definitions: &'a HashMap<String, FileTagDefinition>,
+    accepted: Option<&LibraryThresholds>,
 ) -> AppResult<Vec<EvaluatedFileTagCheck<'a>>> {
     if checks.is_empty() {
         return Ok(Vec::new());
@@ -313,7 +402,20 @@ pub(super) fn preview_checks<'a>(
             let definition = definitions.get(&check.tag_code).ok_or_else(|| {
                 AppError::validation_refused(DEFINITION_NOT_FOUND, "The file tag does not exist.")
             })?;
-            let (evidence, status) = match &check.threshold {
+            // The resolved list is what the evidence, and so the stored tag,
+            // records: readers of the tag never resolve the rules again.
+            let threshold = match &check.threshold {
+                FileTagThreshold::LibraryRules(list) => {
+                    accepted.map(|lists| lists.list(*list)).ok_or_else(|| {
+                        AppError::validation_refused(
+                            crate::library_rules::refusal::SCOPE_NOT_FOUND,
+                            "the library does not exist",
+                        )
+                    })?
+                }
+                own => own,
+            };
+            let (evidence, status) = match threshold {
                 FileTagThreshold::MissingMedium(range) => {
                     // Every check for this range shares the same subject inventory.
                     let best = *medium_versions.entry(*range).or_insert_with(|| {
@@ -468,6 +570,7 @@ fn evidence(
                 }),
             containers.join(","),
         ),
+        FileTagThreshold::LibraryRules(_) => unreachable!("resolved to the library's list"),
         FileTagThreshold::MissingMedium(_) => unreachable!("requires a subject inventory"),
     };
     let (measured_value, status) = match measured.filter(|_| file.has_published_local_analysis()) {
@@ -819,6 +922,131 @@ fn container_checks_use_only_published_analysis() {
         assert_eq!(status, Indeterminate);
         assert_eq!(proof.measured_value, None);
     }
+}
+
+#[cfg(test)]
+#[test]
+fn checks_that_follow_the_library_rules_record_the_library_list() {
+    use crate::library_rules::{RuleSource, SeasonContainer, Sourced};
+    use FileTagPreviewStatus::{Clear, Marked};
+    use scryer_domain::file_tags::{
+        DEFAULT_AUDIO_CODEC_ALLOWLIST, DEFAULT_CONTAINER_ALLOWLIST, DEFAULT_VIDEO_CODEC_ALLOWLIST,
+    };
+
+    fn sourced<T>(value: T) -> Sourced<T> {
+        Sourced {
+            value,
+            source: RuleSource::Default,
+        }
+    }
+    let codes = |list: &str| sourced(list.split(',').map(str::to_owned).collect::<Vec<_>>());
+    let built_in = FormatRules {
+        containers: codes(DEFAULT_CONTAINER_ALLOWLIST),
+        video_codecs: codes(DEFAULT_VIDEO_CODEC_ALLOWLIST),
+        audio_codecs: codes(DEFAULT_AUDIO_CODEC_ALLOWLIST),
+        audio_scope: sourced(AudioScope::Primary),
+        preferred_container: sourced("MP4".to_owned()),
+        season_container: sourced(SeasonContainer::Majority),
+        tie_container: sourced("MP4".to_owned()),
+    };
+    let narrowed = FormatRules {
+        containers: codes("MKV"),
+        audio_scope: sourced(AudioScope::Any),
+        ..built_in.clone()
+    };
+    let accepted = |films: &FormatRules, shows: &FormatRules| {
+        AcceptedFormats(BTreeMap::from([
+            ("films".to_owned(), LibraryThresholds::new(films).unwrap()),
+            ("shows".to_owned(), LibraryThresholds::new(shows).unwrap()),
+        ]))
+    };
+
+    let file = TitleMediaFile {
+        id: "file".into(),
+        title_id: "title".into(),
+        scan_status: "scanned".into(),
+        container_format: Some("mp4".into()),
+        audio_codec: Some("aac".into()),
+        video_codec: Some(crate::VideoCodec::H264),
+        ..Default::default()
+    };
+    let definitions: HashMap<_, _> = [(
+        "TAG".to_owned(),
+        FileTagDefinition {
+            id: "tag".into(),
+            code: "TAG".into(),
+            name: None,
+            color: String::new(),
+            symbol: String::new(),
+            created_by: None,
+        },
+    )]
+    .into();
+    let checks = [
+        LibraryRuleList::Containers,
+        LibraryRuleList::VideoCodecs,
+        LibraryRuleList::AudioCodecs,
+    ]
+    .map(|list| LifecycleFileTagCheck {
+        file_id: "file".into(),
+        tag_code: "TAG".into(),
+        threshold: FileTagThreshold::LibraryRules(list),
+    });
+    let evaluate = |lists: Option<&LibraryThresholds>| {
+        preview_checks(
+            &checks,
+            std::slice::from_ref(&file),
+            "title",
+            &definitions,
+            lists,
+        )
+        .map(|checks| {
+            checks
+                .into_iter()
+                .map(|check| {
+                    (
+                        check.evidence.measure,
+                        check.evidence.threshold,
+                        check.status,
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+    };
+
+    let lists = accepted(&built_in, &narrowed);
+    let default_audio = format!("PRIMARY:{DEFAULT_AUDIO_CODEC_ALLOWLIST}");
+    assert_eq!(
+        evaluate(lists.of("films")).unwrap(),
+        [
+            (
+                "container_allowlist",
+                DEFAULT_CONTAINER_ALLOWLIST.to_owned(),
+                Clear
+            ),
+            (
+                "video_codec_allowlist",
+                DEFAULT_VIDEO_CODEC_ALLOWLIST.to_owned(),
+                Clear
+            ),
+            ("audio_codec_allowlist", default_audio, Clear),
+        ]
+    );
+    let shows = evaluate(lists.of("shows")).unwrap();
+    assert_eq!(shows[0], ("container_allowlist", "MKV".to_owned(), Marked));
+    assert_eq!(shows[2].1, format!("ANY:{DEFAULT_AUDIO_CODEC_ALLOWLIST}"));
+    let refused = evaluate(lists.of("gone")).unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some(crate::library_rules::refusal::SCOPE_NOT_FOUND)
+    );
+
+    // A rule scoped to one library is not sent back to its first page by
+    // another library's change.
+    let same = accepted(&built_in, &built_in);
+    let films = ["films".to_owned()];
+    assert_eq!(lists.digest(&films).unwrap(), same.digest(&films).unwrap());
+    assert_ne!(lists.digest(&[]).unwrap(), same.digest(&[]).unwrap());
 }
 
 #[cfg(test)]

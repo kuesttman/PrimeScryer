@@ -1209,6 +1209,285 @@ async fn lifecycle_legacy_container_lists_the_analyzed_file_until_an_upgrade_is_
     assert_eq!(rule_file_tags(&ctx, id).await, marks);
 }
 
+/// The three format checks for movies, with the lists given.
+fn format_check_source(containers: &str, video_codecs: &str, audio_codecs: &str) -> String {
+    [
+        ("LEGACY_CONTAINER", "container_allowlist", containers),
+        (
+            "UNSUPPORTED_VIDEO_CODEC",
+            "video_codec_allowlist",
+            video_codecs,
+        ),
+        (
+            "UNSUPPORTED_AUDIO_CODEC",
+            "audio_codec_allowlist",
+            audio_codecs,
+        ),
+    ]
+    .map(|(code, measure, threshold)| {
+        format!(
+            r#"mark_file_tags contains {{
+                "file_id": file.id, "tag_code": "{code}",
+                "measure": "{measure}", "threshold": "{threshold}",
+            }} if {{ input.subject.facet == "movie"; some file in input.facts.files }}"#
+        )
+    })
+    .join("\n")
+}
+
+fn library_rules_format_source() -> String {
+    format_check_source("LIBRARY_RULES", "LIBRARY_RULES", "LIBRARY_RULES")
+}
+
+/// Create a rule and let it write tags.
+async fn enabled_rule(ctx: &TestContext, name: &str, source: &str) -> String {
+    let created = create_rule(ctx, name, source).await;
+    let id = created["ruleSet"]["id"].as_str().unwrap().to_owned();
+    observe_rule_with_gates(ctx, &id).await;
+    set_rule_state(ctx, &id, "ENABLED", Value::Null).await;
+    id
+}
+
+/// What a rule recorded on each file: the tag, the measure, what it read and
+/// the list it compared with.
+async fn rule_file_tag_evidence(ctx: &TestContext, rule: &str) -> Vec<[String; 5]> {
+    sqlx::query_as::<_, (String, String, String, String, String)>(
+        "SELECT file_id, tag_id, measure, measured_value, threshold
+         FROM ps_file_tag_assignments WHERE rule_id = ? ORDER BY file_id, tag_id",
+    )
+    .bind(rule)
+    .fetch_all(&ctx.db.pool)
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|(file, tag, measure, value, threshold)| [file, tag, measure, value, threshold])
+    .collect()
+}
+
+async fn seed_format_file(
+    ctx: &TestContext,
+    title: &str,
+    file: &str,
+    [container, video, audio]: [&str; 3],
+) {
+    seed_low_file(ctx, title, file).await;
+    sqlx::query(
+        "UPDATE media_files SET container_format = ?, video_codec = ?, audio_codec = ? WHERE id = ?",
+    )
+    .bind(container)
+    .bind(video)
+    .bind(audio)
+    .bind(file)
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+}
+
+/// Save the instance's library rules the way an operator does.
+async fn save_library_formats(ctx: &TestContext, formats: Value) {
+    ctx.settings_store
+        .batch_ensure_setting_definitions(vec![
+            scryer_infrastructure_sql::types::SettingDefinitionSeed {
+                category: "media".into(),
+                scope: "system".into(),
+                key_name: scryer_application::LIBRARY_RULES_KEY.into(),
+                data_type: "json".into(),
+                default_value_json: "{}".into(),
+                is_sensitive: false,
+                validation_json: None,
+            },
+        ])
+        .await
+        .unwrap();
+    let read = gql(ctx, "{ libraryRules(scope: {}) { revision } }", json!({})).await;
+    assert_no_errors(&read);
+    let saved = gql(
+        ctx,
+        "mutation Save($input: SetLibraryRulesInput!) { setLibraryRules(input: $input) { revision } }",
+        json!({"input": {
+            "scope": {},
+            "expectedRevision": read["data"]["libraryRules"]["revision"],
+            "formats": formats,
+        }}),
+    )
+    .await;
+    assert_no_errors(&saved);
+}
+
+fn mkv_only() -> Value {
+    json!({"containers": ["MKV"], "preferredContainer": "MKV", "tieContainer": "MKV"})
+}
+
+#[tokio::test]
+async fn lifecycle_format_tags_read_the_library_rules_at_the_next_evaluation() {
+    let ctx = TestContext::new().await;
+    for (title, file, formats) in [
+        ("mkv-film", "mkv-file", ["matroska", "h264", "aac"]),
+        ("mp4-film", "mp4-file", ["mp4", "hevc", "ddp"]),
+        ("old-film", "old-file", ["avi", "mpeg4", "dts"]),
+    ] {
+        seed_title(&ctx, title, "Synthetic Movie", true).await;
+        seed_format_file(&ctx, title, file, formats).await;
+    }
+    let following = enabled_rule(&ctx, "Library rules", &library_rules_format_source()).await;
+    let own = enabled_rule(
+        &ctx,
+        "Own lists",
+        &format_check_source(
+            "MKV,MP4",
+            "H.264,H.265",
+            "PRIMARY:AAC,AC3,EAC3,FLAC,MP3,OPUS",
+        ),
+    )
+    .await;
+
+    // Nothing saved: the same tags with the same evidence as the lists the
+    // templates used to spell out.
+    assert_eq!(fire_file_tag_rule(&ctx, &following).await, "succeeded");
+    assert_eq!(fire_file_tag_rule(&ctx, &own).await, "succeeded");
+    let before = rule_file_tag_evidence(&ctx, &following).await;
+    assert_eq!(before, rule_file_tag_evidence(&ctx, &own).await);
+    assert_eq!(before.len(), 3);
+    assert!(before.iter().all(|[file, ..]| file == "old-file"));
+
+    // Saving stores the rules and evaluates nothing.
+    let evaluations = || async {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM lifecycle_evaluation_runs")
+            .fetch_one(&ctx.db.pool)
+            .await
+            .unwrap()
+    };
+    let ran = evaluations().await;
+    save_library_formats(&ctx, mkv_only()).await;
+    assert_eq!(evaluations().await, ran);
+    assert_eq!(rule_file_tag_evidence(&ctx, &following).await, before);
+
+    let preview = preview_file_tags(
+        &ctx,
+        json!({"ruleSetId": following, "titleIds": ["mp4-film"]}),
+    )
+    .await;
+    let container = preview["fileTags"][0]["tags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tag| tag["definition"]["code"] == "LEGACY_CONTAINER")
+        .unwrap();
+    assert_eq!(container["status"], "MARKED");
+    assert_eq!(
+        container["evidence"],
+        json!([{"measure": "container_allowlist", "measuredValue": "MP4", "threshold": "MKV"}])
+    );
+
+    assert_eq!(fire_file_tag_rule(&ctx, &following).await, "succeeded");
+    assert_eq!(fire_file_tag_rule(&ctx, &own).await, "succeeded");
+    let after = rule_file_tag_evidence(&ctx, &following).await;
+    let containers: Vec<_> = after
+        .iter()
+        .filter(|[_, tag, ..]| tag == "system:legacy_container")
+        .map(|[file, _, _, value, threshold]| [file.as_str(), value, threshold])
+        .collect();
+    assert_eq!(
+        containers,
+        [["mp4-file", "MP4", "MKV"], ["old-file", "AVI", "MKV"]]
+    );
+    assert_eq!(after.len(), 4);
+    assert_eq!(
+        rule_file_tag_evidence(&ctx, &own).await,
+        before,
+        "a rule with lists of its own ignores the library rules"
+    );
+
+    // A stored value nobody can read is not taken for the built-in lists.
+    sqlx::query(
+        "UPDATE settings_values SET value_json = '1' WHERE setting_definition_id IN
+            (SELECT id FROM settings_definitions WHERE key_name = ?)",
+    )
+    .bind(scryer_application::LIBRARY_RULES_KEY)
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    ctx.settings_store.invalidate_cache();
+    assert_eq!(fire_file_tag_rule(&ctx, &following).await, "failed");
+    assert_eq!(rule_file_tag_evidence(&ctx, &following).await, after);
+    assert_eq!(fire_file_tag_rule(&ctx, &own).await, "succeeded");
+}
+
+#[tokio::test]
+async fn lifecycle_manual_format_tags_are_improved_by_what_the_library_accepts() {
+    let ctx = TestContext::new().await;
+    seed_title(&ctx, "manual-film", "Synthetic Movie", true).await;
+    seed_format_file(&ctx, "manual-film", "manual-file", ["avi", "h264", "aac"]).await;
+    seed_format_file(&ctx, "manual-film", "mp4-copy", ["mp4", "h264", "aac"]).await;
+    sqlx::query(
+        "INSERT INTO ps_file_tag_assignments (file_id, tag_id, rule_id, assigned_at)
+         VALUES ('manual-file', 'system:legacy_container', '', '2026-01-01T00:00:00.000Z')",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    let improvements = || async {
+        let body = gql(
+            &ctx,
+            "{ missingLibraryImprovements { items { id reasons { reason } } }
+               missingLibraryImprovementTotal { count } }",
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&body);
+        body["data"].clone()
+    };
+    let none = json!({
+        "missingLibraryImprovements": {"items": []},
+        "missingLibraryImprovementTotal": {"count": 0},
+    });
+    assert_eq!(improvements().await, none);
+    save_library_formats(&ctx, mkv_only()).await;
+    assert_eq!(
+        improvements().await,
+        json!({
+            "missingLibraryImprovements": {"items": [
+                {"id": "manual-film", "reasons": [{"reason": "LEGACY_CONTAINER"}]},
+            ]},
+            "missingLibraryImprovementTotal": {"count": 1},
+        })
+    );
+}
+
+#[tokio::test]
+async fn lifecycle_format_tag_walk_restarts_when_the_library_rules_change() {
+    let ctx = TestContext::new().await;
+    seed_file_tag_walk_pages(&ctx).await;
+    seed_format_file(&ctx, "aa-first", "early-file", ["avi", "h264", "aac"]).await;
+    seed_format_file(&ctx, "aa-first", "first-file", ["mp4", "h264", "aac"]).await;
+    seed_format_file(&ctx, "zz-last", "last-file", ["avi", "h264", "aac"]).await;
+    let id = enabled_rule(&ctx, "Library rules", &library_rules_format_source()).await;
+    sqlx::query(
+        "CREATE TRIGGER fail_last_tag BEFORE INSERT ON ps_file_tag_assignments
+         WHEN NEW.file_id = 'last-file' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END",
+    )
+    .execute(&ctx.db.pool)
+    .await
+    .unwrap();
+    assert_eq!(fire_file_tag_rule(&ctx, &id).await, "failed");
+    assert!(file_tag_walk_cursor(&ctx, &id).await.is_some());
+    assert_eq!(rule_file_tags(&ctx, &id).await.len(), 1);
+    sqlx::query("DROP TRIGGER fail_last_tag")
+        .execute(&ctx.db.pool)
+        .await
+        .unwrap();
+
+    // The first page was judged by the old lists, so the walk starts over.
+    save_library_formats(&ctx, mkv_only()).await;
+    assert_eq!(fire_file_tag_rule(&ctx, &id).await, "succeeded");
+    let marked: Vec<_> = rule_file_tags(&ctx, &id)
+        .await
+        .into_iter()
+        .map(|(file, _)| file)
+        .collect();
+    assert_eq!(marked, ["early-file", "first-file", "last-file"]);
+}
+
 #[tokio::test]
 async fn lifecycle_file_tag_without_published_analysis_holds_then_clears() {
     let ctx = TestContext::new().await;

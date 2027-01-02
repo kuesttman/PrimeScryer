@@ -9771,7 +9771,12 @@ const ja: LocaleDictionary = {
     "選択した音声トラックのいずれかが許可リストにないコーデックを使用しているファイルにタグを付けます。",
   "fileTags.legacyContainer": "旧形式",
   "fileTags.legacyContainerDetail":
-    "MKV または MP4 でより高品質なバージョンを探す",
+    "許可されたコンテナでより高品質なバージョンを探す",
+  "fileTags.formatSource": "受け入れる形式",
+  "fileTags.libraryRules": "ライブラリのルール",
+  "fileTags.ownList": "独自のリスト",
+  "fileTags.libraryRulesHelp":
+    "各ライブラリが受け入れる形式を使用します。ライブラリのルールの変更は、このルールの次回の評価から反映されます。",
   "fileTags.allowedContainers": "許可するコンテナ",
   "fileTags.legacyContainerRuleDescription":
     "解析で検出されたコンテナが許可リストにないファイルにタグを付けます。",

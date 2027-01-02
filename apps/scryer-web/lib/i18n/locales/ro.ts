@@ -9989,7 +9989,12 @@ const ro: LocaleDictionary = {
     "Etichetează fișierele dacă o pistă audio selectată folosește un codec nepermis.",
   "fileTags.legacyContainer": "Format vechi",
   "fileTags.legacyContainerDetail":
-    "Caută o versiune mai bună în format MKV sau MP4",
+    "Caută o versiune mai bună într-un container permis",
+  "fileTags.formatSource": "Formate acceptate",
+  "fileTags.libraryRules": "Regulile bibliotecii",
+  "fileTags.ownList": "Listă proprie",
+  "fileTags.libraryRulesHelp":
+    "Folosește formatele acceptate de fiecare bibliotecă. O modificare a regulilor bibliotecii se aplică la următoarea evaluare a acestei reguli.",
   "fileTags.allowedContainers": "Containere permise",
   "fileTags.legacyContainerRuleDescription":
     "Etichetează fișierele al căror container detectat la analiză nu se află pe lista celor permise.",

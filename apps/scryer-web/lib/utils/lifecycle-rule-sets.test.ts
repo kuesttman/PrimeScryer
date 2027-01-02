@@ -138,10 +138,17 @@ test("file tag templates generate checks for movies and episodes and reopen with
   ]) {
     assert.ok(templates.includes(code), `Missing template ${code}`);
   }
+  // The format templates follow the library rules and keep a list only to
+  // start from when the rule takes its own.
   for (const expected of [
-    { kind: "UNSUPPORTED_VIDEO_CODEC", codecs: ["H.264", "H.265"] },
+    {
+      kind: "UNSUPPORTED_VIDEO_CODEC",
+      libraryRules: true,
+      codecs: ["H.264", "H.265"],
+    },
     {
       kind: "UNSUPPORTED_AUDIO_CODEC",
+      libraryRules: true,
       codecs: ["AAC", "AC3", "EAC3", "FLAC", "MP3", "OPUS"],
       tracks: "PRIMARY",
     },
@@ -157,9 +164,35 @@ test("file tag templates generate checks for movies and episodes and reopen with
   );
   assert.deepEqual(legacy?.fileTagTemplate, {
     kind: "LEGACY_CONTAINER",
+    libraryRules: true,
     containers: ["MKV", "MP4"],
   });
   const cases = [
+    [
+      {
+        kind: "LEGACY_CONTAINER",
+        libraryRules: true,
+        containers: ["MKV", "MP4"],
+      },
+      [["container_allowlist", "LIBRARY_RULES"]],
+    ],
+    [
+      {
+        kind: "UNSUPPORTED_VIDEO_CODEC",
+        libraryRules: true,
+        codecs: ["H.264", "H.265"],
+      },
+      [["video_codec_allowlist", "LIBRARY_RULES"]],
+    ],
+    [
+      {
+        kind: "UNSUPPORTED_AUDIO_CODEC",
+        libraryRules: true,
+        codecs: ["AAC", "AC3", "EAC3", "FLAC", "MP3", "OPUS"],
+        tracks: "PRIMARY",
+      },
+      [["audio_codec_allowlist", "LIBRARY_RULES"]],
+    ],
     [
       { kind: "UNSUPPORTED_VIDEO_CODEC", codecs: ["MPEG2", "MPEG4"] },
       [["video_codec_allowlist", "MPEG2,MPEG4"]],

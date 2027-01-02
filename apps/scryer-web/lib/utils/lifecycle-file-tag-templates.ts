@@ -30,18 +30,29 @@ export const FILE_TAG_CONTAINER_CHOICES = [
   "FLV",
 ];
 
+/// The threshold of a check that takes its list from the library rules.
+const LIBRARY_RULES = "LIBRARY_RULES";
+
+/// Set while the library rules supply the list. The parameters beside it are
+/// then only where a list of the rule's own would start.
+type FollowsLibraryRules = { libraryRules?: true };
+
 export type FileTagTemplateParameters =
-  | { kind: "LEGACY_CONTAINER"; containers: readonly string[] }
+  | ({
+      kind: "LEGACY_CONTAINER";
+      containers: readonly string[];
+    } & FollowsLibraryRules)
   | { kind: "LOW_QUALITY"; minResolution: string; minMbps: string }
-  | {
-      kind: "NONSTANDARD_CODEC" | "UNSUPPORTED_VIDEO_CODEC";
+  | { kind: "NONSTANDARD_CODEC"; codecs: readonly string[] }
+  | ({
+      kind: "UNSUPPORTED_VIDEO_CODEC";
       codecs: readonly string[];
-    }
-  | {
+    } & FollowsLibraryRules)
+  | ({
       kind: "UNSUPPORTED_AUDIO_CODEC";
       codecs: readonly string[];
       tracks: "PRIMARY" | "ANY";
-    }
+    } & FollowsLibraryRules)
   | {
       kind: "MISSING_MEDIUM";
       minResolution: string;
@@ -49,6 +60,31 @@ export type FileTagTemplateParameters =
       minMbps: string;
       maxMbps: string;
     };
+
+export const LIBRARY_RULES_TEMPLATES = {
+  LEGACY_CONTAINER: {
+    kind: "LEGACY_CONTAINER",
+    libraryRules: true,
+    containers: ["MKV", "MP4"],
+  },
+  UNSUPPORTED_VIDEO_CODEC: {
+    kind: "UNSUPPORTED_VIDEO_CODEC",
+    libraryRules: true,
+    codecs: ["H.264", "H.265"],
+  },
+  UNSUPPORTED_AUDIO_CODEC: {
+    kind: "UNSUPPORTED_AUDIO_CODEC",
+    libraryRules: true,
+    codecs: ["AAC", "AC3", "EAC3", "FLAC", "MP3", "OPUS"],
+    tracks: "PRIMARY",
+  },
+} as const satisfies Record<string, FileTagTemplateParameters>;
+
+const LIBRARY_RULES_MEASURES = {
+  LEGACY_CONTAINER: "container_allowlist",
+  UNSUPPORTED_VIDEO_CODEC: "video_codec_allowlist",
+  UNSUPPORTED_AUDIO_CODEC: "audio_codec_allowlist",
+} as const;
 
 function positiveInt(value: number) {
   return Number.isInteger(value) && value > 0 && value <= 2_147_483_647;
@@ -83,6 +119,14 @@ function bitrate(value: string) {
 type FileTagCheck = { measure: string; threshold: string };
 
 function fileTagChecks(parameters: FileTagTemplateParameters): FileTagCheck[] {
+  if ("libraryRules" in parameters && parameters.libraryRules) {
+    return [
+      {
+        measure: LIBRARY_RULES_MEASURES[parameters.kind],
+        threshold: LIBRARY_RULES,
+      },
+    ];
+  }
   if (parameters.kind === "LEGACY_CONTAINER") {
     const containers = [...new Set(parameters.containers)];
     if (
@@ -191,7 +235,19 @@ export function fileTagTemplateFromSource(
   const mbps = (kbps: string | undefined) =>
     kbps ? String(Number(kbps) / 1000) : "";
   let parameters: FileTagTemplateParameters;
-  switch (literals[0]?.[1]) {
+  const code = literals[0]?.[1];
+  if (
+    literals[0]?.[3] === LIBRARY_RULES &&
+    (code === "LEGACY_CONTAINER" ||
+      code === "UNSUPPORTED_VIDEO_CODEC" ||
+      code === "UNSUPPORTED_AUDIO_CODEC")
+  ) {
+    parameters = LIBRARY_RULES_TEMPLATES[code];
+    return fileTagTemplateSource(parameters).trim() === body
+      ? parameters
+      : undefined;
+  }
+  switch (code) {
     case "LOW_QUALITY":
       parameters = {
         kind: "LOW_QUALITY",
@@ -219,7 +275,7 @@ export function fileTagTemplateFromSource(
     case "UNSUPPORTED_VIDEO_CODEC":
     case "NONSTANDARD_CODEC":
       parameters = {
-        kind: literals[0][1],
+        kind: code,
         codecs: checks.get("video_codec_allowlist")?.split(",") ?? [],
       };
       break;

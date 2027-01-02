@@ -1064,6 +1064,7 @@ impl AppUseCase {
         let mut file_tags = FileTagPreviews::new();
         let mut file_subjects: HashMap<String, BTreeSet<String>> = HashMap::new();
         let previews_file_tags = declared.marks_file_tags();
+        let mut accepted_formats = None;
         let definitions = if previews_file_tags {
             let disabled = self.disabled_facets().await?;
             titles.retain(|title| !disabled.contains(&title.facet));
@@ -1074,6 +1075,9 @@ impl AppUseCase {
                         e.to_string(),
                     )
                 })?;
+            if scan.follows_library_rules {
+                accepted_formats = Some(self.file_tag_accepted_formats().await?);
+            }
             self.require_file_tag_check_definitions(&scan.file_tag_codes)
                 .await?
         } else {
@@ -1434,6 +1438,9 @@ impl AppUseCase {
                             &subject.files,
                             &title.id,
                             &definitions,
+                            accepted_formats
+                                .as_ref()
+                                .and_then(|accepted| accepted.of(&title.library_id)),
                         ) {
                             Ok(checks) => {
                                 let status = checks.iter().map(|check| check.status).max();

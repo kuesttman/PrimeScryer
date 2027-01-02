@@ -9859,7 +9859,13 @@ const pt_BR: LocaleDictionary = {
   "fileTags.unsupportedAudioCodecRuleDescription":
     "Marque arquivos quando uma faixa de áudio selecionada usar um codec fora da lista aceita.",
   "fileTags.legacyContainer": "Formato antigo",
-  "fileTags.legacyContainerDetail": "Procurar versão melhor em MKV ou MP4",
+  "fileTags.legacyContainerDetail":
+    "Procurar versão melhor em um contêiner permitido",
+  "fileTags.formatSource": "Formatos aceitos",
+  "fileTags.libraryRules": "Regras do acervo",
+  "fileTags.ownList": "Lista própria",
+  "fileTags.libraryRulesHelp":
+    "Usa os formatos que cada biblioteca aceita. Uma mudança nas regras do acervo vale a partir da próxima avaliação desta regra.",
   "fileTags.allowedContainers": "Contêineres permitidos",
   "fileTags.legacyContainerRuleDescription":
     "Marque os arquivos cujo contêiner identificado na análise esteja fora da lista de permitidos.",
