@@ -81,6 +81,7 @@ mod metadata_gateway_url;
 mod metrics_setup;
 mod middleware;
 mod missing_inventory_export;
+mod missing_offers_upload;
 mod nab_api;
 mod oauth_routes;
 mod rate_limit;
@@ -3075,6 +3076,10 @@ async fn bootstrap_application(
         .route(
             catalog_file::PATH,
             post(catalog_file::handler).with_state(auth_state.clone()),
+        )
+        .route(
+            missing_offers_upload::PATH,
+            post(missing_offers_upload::handler).with_state(auth_state.clone()),
         )
         .route(
             missing_inventory_export::PATH,
