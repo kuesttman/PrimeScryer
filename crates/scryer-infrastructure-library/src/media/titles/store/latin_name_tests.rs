@@ -1,15 +1,23 @@
 //! The name a hydration shows, against the real schema, on both engines. The
 //! choice itself is tested beside `TitleMetadataUpdate::settle_shown_name`.
 
-use scryer_application::{MetadataFieldUpdate, TitleMetadataUpdate, TitleRepository};
-use scryer_domain::{TaggedAlias, Title, title_naming::AutomaticNaming};
+use scryer_application::{
+    MetadataFieldUpdate, ShowRepository, TitleMetadataUpdate, TitleRepository,
+};
+use scryer_domain::{
+    Id, MovieEntity, SeriesMovieLink, TaggedAlias, Title, title_naming::AutomaticNaming,
+};
 
 use super::{TitleStore, catalog_order_tests::fixture_title, release_day_tests::root_for};
-use crate::media::catalog_sources::tests::{Harness, on_both_engines_with_catalog};
+use crate::media::{
+    catalog_sources::tests::{Harness, on_both_engines_with_catalog},
+    shows::store::ShowStore,
+};
 
 on_both_engines_with_catalog!(
     a_refused_provider_name_stays_findable,
     a_rematch_does_not_keep_the_name_of_the_old_work,
+    a_linked_movie_keeps_its_latin_title,
 );
 
 const NATIVE: &str = "灯台の旅人";
@@ -98,4 +106,71 @@ async fn a_rematch_does_not_keep_the_name_of_the_old_work(harness: &Harness) {
         Some(("eng", "Harbor Kiln")),
         "the pinned disk name never moves",
     );
+}
+
+async fn a_linked_movie_keeps_its_latin_title(harness: &Harness) {
+    create(harness, "Harbor Kiln").await;
+    let shows = ShowStore::new(harness.datastore.clone());
+    let link = |name: &str| {
+        let now = chrono::Utc::now();
+        SeriesMovieLink {
+            id: Id::new().0,
+            series_title_id: "subject".into(),
+            movie: MovieEntity {
+                id: Id::new().0,
+                title: name.into(),
+                sort_title: Some(name.into()),
+                slug: None,
+                year: Some(2024),
+                overview: None,
+                poster_url: None,
+                background_url: None,
+                language: None,
+                runtime_minutes: None,
+                content_status: None,
+                studio: None,
+                digital_release_date: None,
+                imdb_id: None,
+                tvdb_id: Some("881001".into()),
+                tmdb_id: None,
+                mal_id: None,
+                anidb_id: None,
+                ratings: None,
+                credits: None,
+                created_at: now,
+                updated_at: now,
+            },
+            placement: None,
+            narrative_order: None,
+            after_season: None,
+            before_season: None,
+            linked_episode_id: None,
+            association_confidence: None,
+            continuity_status: None,
+            movie_form: None,
+            confidence: None,
+            signal_summary: None,
+            source: None,
+            monitoring_override: None,
+            metadata_active: true,
+            monitored: true,
+            legacy_collection_id: None,
+            tags: Vec::new(),
+            created_at: now,
+            updated_at: now,
+        }
+    };
+    for (incoming, shown, sorted) in [
+        (NATIVE, NATIVE, Some(NATIVE)),
+        ("Lantern Keeper", "Lantern Keeper", Some("Lantern Keeper")),
+        (NATIVE, "Lantern Keeper", None),
+        ("O Faroleiro", "O Faroleiro", Some("O Faroleiro")),
+    ] {
+        let saved = shows
+            .upsert_series_movie_link(link(incoming))
+            .await
+            .unwrap();
+        assert_eq!(saved.movie.title, shown);
+        assert_eq!(saved.movie.sort_title.as_deref(), sorted);
+    }
 }

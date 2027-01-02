@@ -183,6 +183,13 @@ async fn sync_series_movie_links(
                 .movie_tvdb_id
                 .and_then(|tvdb_id| movie_metadata.get(&tvdb_id))
             {
+                // The movie's own record may name it where the series' list
+                // of movies only has the original script.
+                movie_entity.title = scryer_domain::title_naming::shown_name(
+                    &movie_entity.title,
+                    [Some(metadata.name.as_str())],
+                )
+                .to_owned();
                 movie_entity.ratings = Some(metadata.ratings.clone());
                 movie_entity.credits = Some(metadata.credits.clone());
             }
