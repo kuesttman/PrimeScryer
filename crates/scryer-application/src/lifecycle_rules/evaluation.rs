@@ -37,9 +37,10 @@ use scryer_rules::lifecycle_actions::LifecycleFileTagCheck;
 use serde::Serialize;
 use tracing::{debug, warn};
 
-use crate::jobs::{JobKey, JobTriggerSource};
+use crate::jobs::JobRun;
 use crate::lifecycle_rules::action_sequence::{ACTION_SEQUENCE_KIND, LifecycleActionSequence};
 use crate::lifecycle_rules::cross_level::{LifecycleDecidedCandidate, LifecycleSubjectDecision};
+use crate::lifecycle_rules::evaluation_run::LifecycleEvaluationFollow;
 use crate::lifecycle_rules::facts::{
     LifecycleLibraryRef, LifecycleTitleClaims, LifecycleTitlePeople, LifecycleTitleWatch,
     LifecycleWatchContext, WatchSignalFreshness, build_subject_input,
@@ -57,7 +58,7 @@ use crate::lifecycle_rules::subjects::{
     LifecycleTitleEpisodeInventory, rule_may_read_file_presence,
 };
 use crate::media_server_signals::SIGNAL_SYNC_PROVIDERS;
-use crate::ports::LifecycleCandidateQuery;
+use crate::ports::{LifecycleCandidateQuery, LifecycleCandidateWrite};
 use crate::settings::keys::{
     LIFECYCLE_GATE_DESTRUCTIVE_EFFECTS_KEY, LIFECYCLE_GATE_EVALUATION_KEY,
     LIFECYCLE_GATE_RESULT_DISPLAY_KEY, LIFECYCLE_GATE_REVERSIBLE_EFFECTS_KEY,
@@ -68,6 +69,10 @@ use crate::{AppError, AppResult, AppUseCase};
 /// background job, not a latency path, so the chunk exists to bound peak memory
 /// and query size rather than to go fast.
 pub const LIFECYCLE_EVALUATION_TITLE_CHUNK: usize = 200;
+
+/// Most candidate writes made in one transaction. A page of shows evaluated
+/// by episode can decide thousands, and the database has one writer.
+const LIFECYCLE_CANDIDATE_WRITE_BATCH: usize = 500;
 
 /// One chunk's live candidates of a rule, read together.
 #[derive(Default)]
@@ -124,7 +129,7 @@ impl LifecycleChunkLiveCandidates {
 }
 
 /// One chunk's finished memberships of the rule's current revision, read
-/// together for the subjects of titles that add a quality profile.
+/// together for its subjects.
 #[derive(Default)]
 struct LifecycleChunkCompletions {
     /// The subject kinds whose read succeeded.
@@ -218,6 +223,120 @@ struct LifecyclePageEntry<'t> {
     decisions: Vec<LifecycleSubjectDecision>,
     incomplete: bool,
     dropped: HashSet<usize>,
+}
+
+/// What one candidate write of a page counts once it landed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LifecycleWriteEffect {
+    /// A repeat match, counted when it was decided.
+    Matched,
+    /// A new candidate, held from the start when the subject's kept versions
+    /// protect it.
+    Created { protected: bool },
+    /// A hold; only the first takes the date off the poster.
+    Held { first: bool },
+    /// The subject stopped matching.
+    Canceled,
+    /// The candidate belonged to an older revision of the rule.
+    Superseded,
+    /// An exclusion covers the subject.
+    Excluded,
+}
+
+/// One candidate write waiting for its page to end.
+struct LifecyclePageWrite {
+    /// Index into [`LifecyclePageWrites::subjects`].
+    subject: usize,
+    effect: LifecycleWriteEffect,
+    write: LifecycleCandidateWrite,
+}
+
+/// The evaluation of one subject that writes of a page belong to.
+struct LifecyclePageSubject {
+    /// The page entry of the title's evaluation.
+    entry: usize,
+    /// Where that entry holds what was decided for the subject.
+    decision: Option<usize>,
+    /// Already counted as failed.
+    failed: bool,
+}
+
+/// The candidate writes one page of titles decided, in the order its subjects
+/// were reconciled. They are made together once every subject of the page
+/// was, and before any title's cross-level markers. Each remembers its
+/// subject, so a write that fails still counts against that subject alone.
+#[derive(Default)]
+struct LifecyclePageWrites {
+    subjects: Vec<LifecyclePageSubject>,
+    writes: Vec<LifecyclePageWrite>,
+}
+
+impl LifecyclePageWrites {
+    /// The writes that follow belong to a subject of the page entry `entry`.
+    fn begin_subject(&mut self, entry: usize) {
+        self.subjects.push(LifecyclePageSubject {
+            entry,
+            decision: None,
+            failed: false,
+        });
+    }
+
+    /// The current subject was reconciled; `decision` is where its decision
+    /// is kept.
+    fn end_subject(&mut self, decision: Option<usize>) {
+        if let Some(subject) = self.subjects.last_mut() {
+            subject.decision = decision;
+        }
+    }
+
+    /// The current subject failed and was counted.
+    fn fail_subject(&mut self) {
+        if let Some(subject) = self.subjects.last_mut() {
+            subject.failed = true;
+        }
+    }
+
+    fn push(&mut self, effect: LifecycleWriteEffect, write: LifecycleCandidateWrite) {
+        self.writes.push(LifecyclePageWrite {
+            subject: self.subjects.len().saturating_sub(1),
+            effect,
+            write,
+        });
+    }
+
+    /// Hold `candidate`: unknown and failed evaluations never advance it.
+    fn hold(&mut self, candidate: &LifecycleCandidate, evaluation_time: DateTime<Utc>) {
+        self.push(
+            LifecycleWriteEffect::Held {
+                first: candidate.held_since.is_none(),
+            },
+            LifecycleCandidateWrite::Hold {
+                id: candidate.id.clone(),
+                held_since: evaluation_time,
+                updated_at: evaluation_time,
+            },
+        );
+    }
+
+    /// Close `candidate`, unless another writer moved it first.
+    fn close(
+        &mut self,
+        effect: LifecycleWriteEffect,
+        candidate: &LifecycleCandidate,
+        state: LifecycleCandidateState,
+        state_reason: &str,
+        evaluation_time: DateTime<Utc>,
+    ) {
+        self.push(
+            effect,
+            LifecycleCandidateWrite::Transition {
+                id: candidate.id.clone(),
+                state,
+                state_reason: state_reason.to_string(),
+                updated_at: evaluation_time,
+            },
+        );
+    }
 }
 
 /// Per-pass read-through state. Inventories are capped to a title page so a
@@ -320,6 +439,49 @@ fn tracked_decision(
             actions_conflict: candidate.actions_conflict.clone(),
         }),
     })
+}
+
+/// Count one candidate write of `entry`'s title. One that did not land lost
+/// its row to another writer, so the title's pairings are incomplete.
+fn count_lifecycle_write(
+    effect: LifecycleWriteEffect,
+    landed: bool,
+    entry: &mut LifecyclePageEntry<'_>,
+    counts: &mut RuleCounts,
+) {
+    if !landed {
+        entry.incomplete = true;
+        return;
+    }
+    let dates_moved = match effect {
+        LifecycleWriteEffect::Matched => false,
+        LifecycleWriteEffect::Created { protected } => {
+            counts.created += 1;
+            counts.held += i64::from(protected);
+            true
+        }
+        LifecycleWriteEffect::Held { first } => {
+            counts.held += 1;
+            first
+        }
+        LifecycleWriteEffect::Canceled => {
+            counts.canceled += 1;
+            true
+        }
+        LifecycleWriteEffect::Superseded => {
+            counts.superseded += 1;
+            true
+        }
+        LifecycleWriteEffect::Excluded => {
+            counts.excluded += 1;
+            true
+        }
+    };
+    if dates_moved {
+        counts
+            .changes
+            .record(&entry.title.library_id, &entry.title.id);
+    }
 }
 
 /// The marker each candidate of `group[index]` should carry, and whether a
@@ -554,6 +716,19 @@ pub struct LifecycleCandidateFilter {
 pub struct LifecycleEvaluationTrigger {
     pub started: bool,
     pub message: Option<String>,
+    /// The background run that evaluates: the one just started, or the one
+    /// already doing what was asked for.
+    pub job_run: Option<JobRun>,
+    /// Why nothing was started, as a reason code.
+    pub reason: Option<&'static str>,
+}
+
+/// A rule whose evaluation failed.
+#[derive(Clone, Debug)]
+pub struct LifecycleEvaluationFailure {
+    /// The error's reason code, when it names one.
+    pub reason: Option<&'static str>,
+    pub message: String,
 }
 
 /// What one whole evaluation pass did, across every rule it considered.
@@ -585,6 +760,13 @@ pub struct LifecycleEvaluationReport {
     /// to look at it.
     pub leases_expired: u64,
     pub leases_activated: u64,
+    /// The pass was asked to stop before it evaluated every title. What it
+    /// had decided by then is recorded.
+    #[serde(skip)]
+    pub stopped: bool,
+    /// The first rule that failed.
+    #[serde(skip)]
+    pub first_failure: Option<LifecycleEvaluationFailure>,
 }
 
 /// Per-rule tallies, kept separate from the report so one rule's failure cannot
@@ -606,16 +788,8 @@ struct RuleCounts {
     held: i64,
     /// Titles with a subject counted in `errors`.
     failed_titles: HashSet<String>,
-}
-
-impl RuleCounts {
-    /// A hold takes the date off the poster only the first time; holding an
-    /// already held candidate changes nothing shown.
-    fn record_hold(&mut self, title: &Title, candidate: &LifecycleCandidate) {
-        if candidate.held_since.is_none() {
-            self.changes.record(&title.library_id, &title.id);
-        }
-    }
+    /// The pass was asked to stop before every title was evaluated.
+    stopped: bool,
 }
 
 // ── Gates ───────────────────────────────────────────────────────────────────
@@ -1108,100 +1282,6 @@ fn carried_high_risk_attempts(
         .fold(candidate.action_attempts.max(0), i64::max)
 }
 
-// ── Manual trigger ──────────────────────────────────────────────────────────
-
-impl AppUseCase {
-    /// Run evaluation now.
-    ///
-    /// Unscoped, this goes through the ordinary job seam so the run appears in
-    /// the system-jobs surface exactly like the scheduled pass, and returns as
-    /// soon as it is accepted. Scoped to one rule, it runs inline instead: the
-    /// job seam carries no parameters, and a single rule over its own library
-    /// scope is bounded by the same per-rule work the scheduled pass already
-    /// does for it.
-    pub async fn run_lifecycle_evaluation_now(
-        &self,
-        actor: &User,
-        rule_set_id: Option<String>,
-    ) -> AppResult<LifecycleEvaluationTrigger> {
-        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
-            .await?;
-
-        if !self.load_lifecycle_gates().await?.evaluation_enabled {
-            return Ok(LifecycleEvaluationTrigger {
-                started: false,
-                message: Some(
-                    "the instance lifecycle evaluation gate is off, so nothing was evaluated"
-                        .to_string(),
-                ),
-            });
-        }
-
-        if let Some(rule_set_id) = rule_set_id {
-            let rule_set = self.require_lifecycle_rule_set(&rule_set_id).await?;
-            if !rule_set.evaluates() {
-                return Ok(LifecycleEvaluationTrigger {
-                    started: false,
-                    message: Some(format!(
-                        "lifecycle rule {} is disabled, so it was not evaluated",
-                        rule_set.name
-                    )),
-                });
-            }
-            // The same claim a scheduled fire takes: a rule never evaluates
-            // or acts beside itself.
-            let Some(_claim) = self.claim_lifecycle_rule_run(&rule_set_id) else {
-                return Ok(LifecycleEvaluationTrigger {
-                    started: false,
-                    message: Some(format!(
-                        "lifecycle rule {} is already running",
-                        rule_set.name
-                    )),
-                });
-            };
-            let report = self
-                .evaluate_lifecycle_rules(Some(&rule_set_id), false)
-                .await?;
-            return Ok(LifecycleEvaluationTrigger {
-                started: true,
-                message: Some(format!(
-                    "Evaluated {} title(s): {} candidate(s) opened, {} canceled",
-                    report.titles_evaluated, report.candidates_created, report.candidates_canceled
-                )),
-            });
-        }
-
-        if self
-            .runtime
-            .jobs
-            .job_run_tracker
-            .has_active_job(JobKey::LifecycleRuleEvaluation)
-            .await
-        {
-            return Ok(LifecycleEvaluationTrigger {
-                started: false,
-                message: Some("a lifecycle evaluation run is already in progress".to_string()),
-            });
-        }
-
-        let app = self.clone();
-        // Tracked, so a restore drain waits for the run.
-        self.restore_coordinator().spawn_task(async move {
-            if let Err(error) = app
-                .run_scheduled_job_now(JobKey::LifecycleRuleEvaluation, JobTriggerSource::Manual)
-                .await
-            {
-                warn!(error = %error, "manual lifecycle evaluation run failed");
-            }
-        });
-
-        Ok(LifecycleEvaluationTrigger {
-            started: true,
-            message: Some("Lifecycle evaluation started".to_string()),
-        })
-    }
-}
-
 // ── The evaluator ───────────────────────────────────────────────────────────
 
 /// Which titles one evaluation of a rule walks.
@@ -1213,11 +1293,16 @@ pub(crate) enum LifecycleEvaluationScope<'a> {
     Titles(&'a [Title]),
 }
 
-/// What one reconciliation of a rule walks and whether it may write file tags.
-#[derive(Clone, Copy)]
+/// What a rule's evaluation row says of a pass that was stopped.
+const EVALUATION_STOPPED_ERROR: &str =
+    "the evaluation was stopped before every title was evaluated";
+
+/// What one reconciliation of a rule walks, whether it may write file tags,
+/// and the background run it reports to and stops for.
 struct LifecycleRulePass<'a> {
     scope: LifecycleEvaluationScope<'a>,
     apply_file_tags: bool,
+    follow: Option<&'a mut LifecycleEvaluationFollow>,
 }
 
 /// Activating a dormant claim can expose an already expired lease to a rule.
@@ -1255,7 +1340,7 @@ fn frequent_lease_ticks_preserve_the_dormant_activation_floor() {
 }
 
 impl AppUseCase {
-    /// Job body for [`JobKey::LifecycleRuleEvaluation`].
+    /// Job body for [`crate::JobKey::LifecycleRuleEvaluation`].
     ///
     /// Lease bookkeeping runs first and unconditionally. Expiring a lapsed
     /// lease and starting a dormant one are not evaluation — they are the clock
@@ -1265,9 +1350,18 @@ impl AppUseCase {
     pub(crate) async fn run_lifecycle_rule_evaluation_job(
         &self,
     ) -> AppResult<LifecycleEvaluationReport> {
+        self.run_lifecycle_rule_evaluation_job_following(None).await
+    }
+
+    /// [`Self::run_lifecycle_rule_evaluation_job`], reporting to and stopping
+    /// for a background run.
+    pub(super) async fn run_lifecycle_rule_evaluation_job_following(
+        &self,
+        follow: Option<&mut LifecycleEvaluationFollow>,
+    ) -> AppResult<LifecycleEvaluationReport> {
         let (leases_expired, leases_activated) =
             self.reconcile_lifecycle_claims(Utc::now(), true).await;
-        let mut report = self.evaluate_lifecycle_rules(None, false).await?;
+        let mut report = self.evaluate_lifecycle_rules(None, false, follow).await?;
         report.leases_expired = leases_expired;
         report.leases_activated = leases_activated;
         Ok(report)
@@ -1313,7 +1407,7 @@ impl AppUseCase {
         has_work
     }
 
-    /// The scheduled pass of [`JobKey::LifecycleRuleEvaluation`]. Rules run
+    /// The scheduled pass of [`crate::JobKey::LifecycleRuleEvaluation`]. Rules run
     /// on their own schedules. The instance-wide tick advances the lease
     /// clock and pending file tag withdrawals.
     pub(crate) async fn run_lifecycle_lease_reconciliation_job(&self) -> LifecycleEvaluationReport {
@@ -1351,7 +1445,7 @@ impl AppUseCase {
         super::action_execution::LifecycleActionHandlingReport,
     )> {
         let evaluation = self
-            .evaluate_lifecycle_rules(Some(rule_set_id), true)
+            .evaluate_lifecycle_rules(Some(rule_set_id), true, None)
             .await?;
         // A drain that began while this rule was evaluating waits for the
         // fire; it should not also wait for actions nobody started yet.
@@ -1369,10 +1463,15 @@ impl AppUseCase {
     /// The evaluation time is captured once for the whole pass so every subject
     /// in it sees the same clock (RFC 7.2). A single rule's failure is counted
     /// and logged; it never aborts the pass.
-    pub(crate) async fn evaluate_lifecycle_rules(
+    ///
+    /// With `follow` set, the pass reports the titles it finished to that
+    /// background run and, once the run is asked to stop, ends before the
+    /// next page of titles.
+    pub(super) async fn evaluate_lifecycle_rules(
         &self,
         only_rule_set_id: Option<&str>,
         acting_fire: bool,
+        mut follow: Option<&mut LifecycleEvaluationFollow>,
     ) -> AppResult<LifecycleEvaluationReport> {
         let mut report = LifecycleEvaluationReport::default();
 
@@ -1393,10 +1492,26 @@ impl AppUseCase {
             .await?;
         let libraries = self.lifecycle_library_refs().await?;
         let mut batch_cache = LifecycleEvaluationBatchCache::default();
+        if let Some(follow) = follow.as_deref_mut() {
+            let planned: Vec<&LifecycleRuleSet> = rule_sets
+                .iter()
+                .filter(|rule_set| {
+                    only_rule_set_id.is_none_or(|id| id == rule_set.id) && rule_set.evaluates()
+                })
+                .collect();
+            follow.plan(self, &planned).await;
+        }
 
         for rule_set in rule_sets {
             if only_rule_set_id.is_some_and(|id| id != rule_set.id) {
                 continue;
+            }
+            if follow
+                .as_deref()
+                .is_some_and(LifecycleEvaluationFollow::stop_requested)
+            {
+                report.stopped = true;
+                break;
             }
             report.rules_considered += 1;
 
@@ -1418,24 +1533,35 @@ impl AppUseCase {
                             rule_set_id = rule_set.id.as_str(),
                             "lifecycle rule is already running; leaving it to that run"
                         );
+                        if let Some(follow) = follow.as_deref_mut() {
+                            follow.end_rule(&rule_set).await;
+                        }
                         continue;
                     }
                 },
             };
 
-            match self
+            let evaluated = self
                 .evaluate_one_lifecycle_rule(
                     &rule_set,
                     evaluation_time,
                     &libraries,
                     &mut batch_cache,
-                    LifecycleEvaluationScope::Library,
-                    acting_fire && gates.reversible_effects_enabled,
+                    LifecycleRulePass {
+                        scope: LifecycleEvaluationScope::Library,
+                        apply_file_tags: acting_fire && gates.reversible_effects_enabled,
+                        follow: follow.as_deref_mut(),
+                    },
                 )
-                .await
-            {
+                .await;
+            let stopped = evaluated.as_ref().is_ok_and(|counts| counts.stopped);
+            if !stopped && let Some(follow) = follow.as_deref_mut() {
+                follow.end_rule(&rule_set).await;
+            }
+            match evaluated {
                 Ok(counts) => {
-                    report.rules_evaluated += 1;
+                    report.stopped |= counts.stopped;
+                    report.rules_evaluated += usize::from(!counts.stopped);
                     report.titles_evaluated += counts.evaluated;
                     report.candidates_created += counts.created;
                     report.candidates_matched += counts.matched;
@@ -1453,7 +1579,16 @@ impl AppUseCase {
                         error = %error,
                         "lifecycle rule evaluation failed; its candidates are held"
                     );
+                    report
+                        .first_failure
+                        .get_or_insert_with(|| LifecycleEvaluationFailure {
+                            reason: error.reason(),
+                            message: error.to_string(),
+                        });
                 }
+            }
+            if stopped {
+                break;
             }
         }
 
@@ -1488,8 +1623,11 @@ impl AppUseCase {
                 Utc::now(),
                 &libraries,
                 &mut batch_cache,
-                LifecycleEvaluationScope::Titles(titles),
-                false,
+                LifecycleRulePass {
+                    scope: LifecycleEvaluationScope::Titles(titles),
+                    apply_file_tags: false,
+                    follow: None,
+                },
             )
             .await?;
         report.rules_evaluated = 1;
@@ -1515,8 +1653,7 @@ impl AppUseCase {
         evaluation_time: DateTime<Utc>,
         libraries: &HashMap<String, LifecycleLibraryRef>,
         batch_cache: &mut LifecycleEvaluationBatchCache,
-        scope: LifecycleEvaluationScope<'_>,
-        apply_file_tags: bool,
+        pass: LifecycleRulePass<'_>,
     ) -> AppResult<RuleCounts> {
         let detail = self
             .load_lifecycle_rule_detail(rule_set.clone())
@@ -1567,10 +1704,7 @@ impl AppUseCase {
                 evaluation_time,
                 libraries,
                 batch_cache,
-                LifecycleRulePass {
-                    scope,
-                    apply_file_tags,
-                },
+                pass,
                 &mut counts,
             )
             .await;
@@ -1585,7 +1719,14 @@ impl AppUseCase {
         run.duration_ms = Some((finished_at - evaluation_time).num_milliseconds().max(0));
         match &outcome {
             Ok(counts) => {
-                run.status = LifecycleEvaluationRunStatus::Succeeded;
+                // A stopped pass did not evaluate the rule: its row keeps
+                // what was counted and says why it is not a whole pass.
+                if counts.stopped {
+                    run.status = LifecycleEvaluationRunStatus::Failed;
+                    run.error = Some(EVALUATION_STOPPED_ERROR.to_string());
+                } else {
+                    run.status = LifecycleEvaluationRunStatus::Succeeded;
+                }
                 run.evaluated_count = counts.evaluated;
                 run.matched_count = counts.matched;
                 run.no_match_count = counts.no_match;
@@ -1634,6 +1775,7 @@ impl AppUseCase {
         let LifecycleRulePass {
             scope,
             apply_file_tags,
+            mut follow,
         } = pass;
         let rule_set = &detail.rule_set;
         let engine = LifecycleRulesEngine::build(&[LifecyclePolicy {
@@ -1808,6 +1950,16 @@ impl AppUseCase {
         let mut tag_walk_clean = true;
         loop {
             if checkpoint_tags && shutdown.is_cancelled() {
+                return Ok(());
+            }
+            // Between pages only: every page that began is recorded whole. The
+            // walk did not see every subject, so nothing is closed as out of
+            // scope.
+            if follow
+                .as_deref()
+                .is_some_and(LifecycleEvaluationFollow::stop_requested)
+            {
+                counts.stopped = true;
                 return Ok(());
             }
             let mut selected = match targeted.as_mut() {
@@ -2119,9 +2271,10 @@ impl AppUseCase {
                 self.lifecycle_read_ahead_started_delete_steps(candidates, &mut started_reads)
                     .await;
             }
-            // The finished memberships each evaluation of a title that adds
-            // a quality profile owns, read together rather than once per
-            // subject and evaluation.
+            // The finished memberships of the chunk's subjects, read together
+            // rather than once per subject and evaluation. A revision that
+            // only tags files finishes no sequence on a title with one
+            // quality profile.
             let mut chunk_completions = self
                 .lifecycle_chunk_completions(
                     &rule_set.id,
@@ -2130,19 +2283,14 @@ impl AppUseCase {
                         .iter()
                         .flat_map(|(_, evaluations, ..)| evaluations)
                         .filter(|evaluation| {
-                            evaluation.evaluation.heads
-                                != super::profile_evaluations::LifecycleEvaluationHeads::All
+                            !tag_only
+                                || evaluation.evaluation.heads
+                                    != super::profile_evaluations::LifecycleEvaluationHeads::All
                         })
                         .flat_map(|evaluation| &evaluation.subjects),
                 )
                 .await;
-            // Repeat matches are recorded for the whole page in one
-            // transaction once every subject of it is reconciled, and before
-            // any title's cross-level markers are written. Each pending write
-            // remembers its title and, when it paired, its decision, so a
-            // write that fails still counts against that subject alone.
-            let mut page_matches: Vec<crate::LifecycleCandidateMatch> = Vec::new();
-            let mut page_match_owners: Vec<(usize, Option<usize>)> = Vec::new();
+            let mut page_writes = LifecyclePageWrites::default();
             // One entry per evaluation of each title: cross-level markers
             // pair the subjects one evaluation decided.
             let mut tag_page = Vec::new();
@@ -2221,6 +2369,7 @@ impl AppUseCase {
                             }
                         };
                         let excluded_subject = subject.excluded_by(&title.id, &excluded);
+                        page_writes.begin_subject(title_index);
                         let mut file_tag_checks = None;
                         let result = self
                             .reconcile_lifecycle_title(
@@ -2250,7 +2399,7 @@ impl AppUseCase {
                                 &mut chunk_completions,
                                 counts,
                                 &mut incomplete,
-                                &mut page_matches,
+                                &mut page_writes,
                                 &mut file_tag_checks,
                                 tag_only,
                             )
@@ -2291,12 +2440,7 @@ impl AppUseCase {
                         }
                         match result {
                             Ok(decision) => {
-                                if page_matches.len() > page_match_owners.len() {
-                                    page_match_owners.push((
-                                        title_index,
-                                        decision.as_ref().map(|_| decisions.len()),
-                                    ));
-                                }
+                                page_writes.end_subject(decision.as_ref().map(|_| decisions.len()));
                                 decisions.extend(decision);
                             }
                             Err(error) => {
@@ -2305,6 +2449,7 @@ impl AppUseCase {
                                 // and the count carries the failure into the run
                                 // row.
                                 incomplete = true;
+                                page_writes.fail_subject();
                                 counts.errors += 1;
                                 counts.failed_titles.insert(title.id.clone());
                                 warn!(
@@ -2330,23 +2475,8 @@ impl AppUseCase {
                     tag_page.extend(tag_title.into_files(title, inventory, fresh_tag_walk));
                 }
             }
-            for (title_index, decision_index) in self
-                .record_lifecycle_page_matches(&page_matches, &page_match_owners)
-                .await
-            {
-                let entry = &mut page_titles[title_index];
-                if let Some(decision_index) = decision_index {
-                    entry.dropped.insert(decision_index);
-                }
-                entry.incomplete = true;
-                counts.errors += 1;
-                counts.failed_titles.insert(entry.title.id.clone());
-                warn!(
-                    rule_set_id = rule_set.id.as_str(),
-                    title_id = entry.title.id.as_str(),
-                    "lifecycle evaluation failed for one subject"
-                );
-            }
+            self.apply_lifecycle_page_writes(&rule_set.id, page_writes, &mut page_titles, counts)
+                .await;
             for entry in &mut page_titles {
                 if !entry.dropped.is_empty() {
                     let dropped = std::mem::take(&mut entry.dropped);
@@ -2412,6 +2542,9 @@ impl AppUseCase {
             {
                 // A concurrent edit owns the next pass, including cleanup.
                 return Ok(());
+            }
+            if let Some(follow) = follow.as_deref_mut() {
+                follow.advance(chunk.len()).await;
             }
         }
 
@@ -2702,6 +2835,7 @@ impl AppUseCase {
             }
         }
 
+        let mut closing: Vec<(&LifecycleCandidate, &'static str)> = Vec::new();
         for candidate in &live {
             if in_scope.contains(&(candidate.subject_id.clone(), candidate.profile_slot.clone())) {
                 continue;
@@ -2726,70 +2860,260 @@ impl AppUseCase {
             {
                 continue;
             }
-            if candidates
-                .transition_candidate_state(
-                    &candidate.id,
-                    LifecycleCandidateState::Canceled,
-                    reason,
-                    EVALUATOR_WRITABLE_STATES,
-                    evaluation_time,
-                )
-                .await?
-            {
+            closing.push((candidate, reason));
+        }
+        for page in closing.chunks(LIFECYCLE_CANDIDATE_WRITE_BATCH) {
+            let writes: Vec<LifecycleCandidateWrite> = page
+                .iter()
+                .map(|(candidate, reason)| LifecycleCandidateWrite::Transition {
+                    id: candidate.id.clone(),
+                    state: LifecycleCandidateState::Canceled,
+                    state_reason: (*reason).to_string(),
+                    updated_at: evaluation_time,
+                })
+                .collect();
+            let mut record = |candidate: &LifecycleCandidate| {
                 counts.canceled += 1;
                 counts
                     .changes
                     .record(&candidate.library_id, &candidate.title_id);
+            };
+            match candidates
+                .apply_candidate_writes(&writes, EVALUATOR_WRITABLE_STATES)
+                .await
+            {
+                Ok(landed) => {
+                    for (&(candidate, _), landed) in page.iter().zip(landed) {
+                        if landed {
+                            record(candidate);
+                        }
+                    }
+                }
+                Err(error) => {
+                    debug!(
+                        rule_set_id,
+                        error = %error,
+                        rows = writes.len(),
+                        "could not close a page of lifecycle candidates together; closing them one at a time"
+                    );
+                    for (&(candidate, _), write) in page.iter().zip(&writes) {
+                        if self.make_lifecycle_candidate_write(write).await? {
+                            record(candidate);
+                        }
+                    }
+                }
             }
         }
         Ok(())
     }
 
-    /// Reconcile one subject. Every branch is RFC 7.5 stated literally.
-    ///
-    /// Record one page's repeat matches in one transaction. When the batch
-    /// fails, each row is recorded on its own, as before batching, and the
-    /// owners (title index, decision index) of the rows that still fail are
-    /// returned so each counts against its own subject.
-    async fn record_lifecycle_page_matches(
+    /// Make one page's candidate writes, a bounded batch per transaction, and
+    /// count each that landed. A batch never splits one subject's writes.
+    /// When a batch fails, its rows are written one at a time; each that
+    /// still fails counts against its own subject, whose later writes are
+    /// skipped and whose decision is dropped from `entries`.
+    async fn apply_lifecycle_page_writes(
         &self,
-        matches: &[crate::LifecycleCandidateMatch],
-        owners: &[(usize, Option<usize>)],
-    ) -> Vec<(usize, Option<usize>)> {
-        if matches.is_empty() {
-            return Vec::new();
+        rule_set_id: &str,
+        mut page: LifecyclePageWrites,
+        entries: &mut [LifecyclePageEntry<'_>],
+        counts: &mut RuleCounts,
+    ) {
+        if page.writes.is_empty() {
+            return;
         }
-        let candidates = &self.services.customization.lifecycle_evaluation;
-        let Err(error) = candidates.record_candidate_matches(matches).await else {
-            return Vec::new();
-        };
-        debug!(
-            error = %error,
-            rows = matches.len(),
-            "could not record a page of lifecycle matches together; recording them one at a time"
-        );
-        let mut failed = Vec::new();
-        for (candidate_match, owner) in matches.iter().zip(owners) {
-            if let Err(error) = candidates
-                .record_candidate_match(
-                    &candidate_match.id,
-                    candidate_match.last_matched_at,
-                    &candidate_match.reason_codes,
-                    candidate_match.updated_at,
-                )
-                .await
-            {
+        let store = &self.services.customization.lifecycle_evaluation;
+        let numbered = match self
+            .number_lifecycle_page_creates(rule_set_id, &mut page.writes)
+            .await
+        {
+            Ok(()) => true,
+            Err(error) => {
                 debug!(
+                    rule_set_id,
                     error = %error,
-                    candidate_id = candidate_match.id.as_str(),
-                    "could not record a lifecycle match"
+                    "could not read a page's match generations together; each candidate reads its own"
                 );
-                failed.push(*owner);
+                false
+            }
+        };
+        let mut start = 0;
+        while start < page.writes.len() {
+            let mut end = (start + LIFECYCLE_CANDIDATE_WRITE_BATCH).min(page.writes.len());
+            while end < page.writes.len()
+                && page.writes[end].subject == page.writes[end - 1].subject
+            {
+                end += 1;
+            }
+            let batch = &page.writes[start..end];
+            start = end;
+            let together = if numbered {
+                let writes: Vec<LifecycleCandidateWrite> =
+                    batch.iter().map(|write| write.write.clone()).collect();
+                match store
+                    .apply_candidate_writes(&writes, EVALUATOR_WRITABLE_STATES)
+                    .await
+                {
+                    Ok(landed) => Some(landed),
+                    Err(error) => {
+                        debug!(
+                            rule_set_id,
+                            error = %error,
+                            rows = batch.len(),
+                            "could not write a page of lifecycle candidates together; writing them one at a time"
+                        );
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            if let Some(landed) = together {
+                for (write, landed) in batch.iter().zip(landed) {
+                    let entry = &mut entries[page.subjects[write.subject].entry];
+                    count_lifecycle_write(write.effect, landed, entry, counts);
+                }
+                continue;
+            }
+            // Only a write of this replay stops the ones after it: a subject
+            // that failed while it was reconciled had already decided these.
+            let mut failed: Option<usize> = None;
+            for write in batch {
+                if failed == Some(write.subject) {
+                    continue;
+                }
+                let subject = &mut page.subjects[write.subject];
+                let entry = &mut entries[subject.entry];
+                match self.make_lifecycle_candidate_write(&write.write).await {
+                    Ok(landed) => count_lifecycle_write(write.effect, landed, entry, counts),
+                    Err(error) => {
+                        failed = Some(write.subject);
+                        if let Some(decision) = subject.decision {
+                            entry.dropped.insert(decision);
+                        }
+                        entry.incomplete = true;
+                        if !std::mem::replace(&mut subject.failed, true) {
+                            counts.errors += 1;
+                            counts.failed_titles.insert(entry.title.id.clone());
+                        }
+                        warn!(
+                            rule_set_id,
+                            title_id = entry.title.id.as_str(),
+                            error = %error,
+                            "lifecycle evaluation failed for one subject"
+                        );
+                    }
+                }
             }
         }
-        failed
     }
 
+    /// Give each candidate a page creates its subject's next match
+    /// generation, read together. Terminal candidates count, so a subject's
+    /// generations never repeat.
+    async fn number_lifecycle_page_creates(
+        &self,
+        rule_set_id: &str,
+        writes: &mut [LifecyclePageWrite],
+    ) -> AppResult<()> {
+        let mut ids_by_kind: HashMap<String, BTreeSet<String>> = HashMap::new();
+        for write in writes.iter() {
+            if let LifecycleCandidateWrite::Create(candidate) = &write.write {
+                ids_by_kind
+                    .entry(candidate.subject_kind.clone())
+                    .or_default()
+                    .insert(candidate.subject_id.clone());
+            }
+        }
+        let mut latest: HashMap<(String, String), i64> = HashMap::new();
+        for (kind, ids) in ids_by_kind {
+            let ids: Vec<String> = ids.into_iter().collect();
+            for (subject_id, generation) in self
+                .services
+                .customization
+                .lifecycle_evaluation
+                .max_subject_match_generations(rule_set_id, &kind, &ids)
+                .await?
+            {
+                latest.insert((kind.clone(), subject_id), generation);
+            }
+        }
+        for write in writes {
+            if let LifecycleCandidateWrite::Create(candidate) = &mut write.write {
+                let generation = latest
+                    .entry((candidate.subject_kind.clone(), candidate.subject_id.clone()))
+                    .or_insert(0);
+                *generation += 1;
+                candidate.match_generation = *generation;
+            }
+        }
+        Ok(())
+    }
+
+    /// Make one candidate write on its own, and say whether it landed. A new
+    /// candidate takes its subject's next match generation as it is now.
+    async fn make_lifecycle_candidate_write(
+        &self,
+        write: &LifecycleCandidateWrite,
+    ) -> AppResult<bool> {
+        let store = &self.services.customization.lifecycle_evaluation;
+        match write {
+            LifecycleCandidateWrite::Create(candidate) => {
+                let mut candidate = candidate.as_ref().clone();
+                candidate.match_generation = store
+                    .max_subject_match_generation(
+                        &candidate.rule_set_id,
+                        &candidate.subject_kind,
+                        &candidate.subject_id,
+                    )
+                    .await?
+                    + 1;
+                store.create_candidate(&candidate).await?;
+                Ok(true)
+            }
+            LifecycleCandidateWrite::Match(candidate_match) => {
+                store
+                    .record_candidate_match(
+                        &candidate_match.id,
+                        candidate_match.last_matched_at,
+                        &candidate_match.reason_codes,
+                        candidate_match.updated_at,
+                    )
+                    .await?;
+                Ok(true)
+            }
+            LifecycleCandidateWrite::Hold {
+                id,
+                held_since,
+                updated_at,
+            } => {
+                store.hold_candidate(id, *held_since, *updated_at).await?;
+                Ok(true)
+            }
+            LifecycleCandidateWrite::Transition {
+                id,
+                state,
+                state_reason,
+                updated_at,
+            } => {
+                store
+                    .transition_candidate_state(
+                        id,
+                        *state,
+                        state_reason,
+                        EVALUATOR_WRITABLE_STATES,
+                        *updated_at,
+                    )
+                    .await
+            }
+        }
+    }
+
+    /// Reconcile one subject. Every branch is RFC 7.5 stated literally.
+    ///
+    /// A write whose outcome decides nothing further for the subject joins
+    /// `writes`, made when the page ends; its tally is counted then.
+    ///
     /// With `track` set, returns what was decided for the subject and its
     /// live candidate, for [`Self::mark_cross_level_conflicts`]. A subject
     /// this pass cannot decide (unknown, an error, or a leased candidate) is
@@ -2826,7 +3150,7 @@ impl AppUseCase {
         completions: &mut LifecycleChunkCompletions,
         counts: &mut RuleCounts,
         incomplete: &mut bool,
-        matches: &mut Vec<crate::LifecycleCandidateMatch>,
+        writes: &mut LifecyclePageWrites,
         file_tag_checks: &mut Option<Vec<LifecycleFileTagCheck>>,
         tag_only: bool,
     ) -> AppResult<Option<LifecycleSubjectDecision>> {
@@ -2900,21 +3224,13 @@ impl AppUseCase {
         // it becomes terminal rather than lingering as live membership.
         if excluded {
             if let Some(candidate) = active {
-                if candidates
-                    .transition_candidate_state(
-                        &candidate.id,
-                        LifecycleCandidateState::Excluded,
-                        candidate_reason::EXCLUDED,
-                        EVALUATOR_WRITABLE_STATES,
-                        evaluation_time,
-                    )
-                    .await?
-                {
-                    counts.excluded += 1;
-                    counts.changes.record(&title.library_id, &title.id);
-                } else {
-                    *incomplete = true;
-                }
+                writes.close(
+                    LifecycleWriteEffect::Excluded,
+                    &candidate,
+                    LifecycleCandidateState::Excluded,
+                    candidate_reason::EXCLUDED,
+                    evaluation_time,
+                );
             }
             return Ok(None);
         }
@@ -2926,23 +3242,15 @@ impl AppUseCase {
         if let Some(candidate) = active.as_ref()
             && candidate.revision_number != detail.rule_set.current_revision_number
         {
-            if candidates
-                .transition_candidate_state(
-                    &candidate.id,
-                    LifecycleCandidateState::Canceled,
-                    candidate_reason::REVISION_SUPERSEDED,
-                    EVALUATOR_WRITABLE_STATES,
-                    evaluation_time,
-                )
-                .await?
-            {
-                counts.superseded += 1;
-                counts.changes.record(&title.library_id, &title.id);
-            } else {
-                *incomplete = true;
-            }
+            writes.close(
+                LifecycleWriteEffect::Superseded,
+                candidate,
+                LifecycleCandidateState::Canceled,
+                candidate_reason::REVISION_SUPERSEDED,
+                evaluation_time,
+            );
             // The row is no longer this pass's to continue either way: it either
-            // closed here, or another writer moved it and owns what happens next.
+            // closes here, or another writer moved it and owns what happens next.
             active = None;
         }
 
@@ -2954,11 +3262,7 @@ impl AppUseCase {
         {
             counts.unknown += 1;
             if let Some(candidate) = active {
-                candidates
-                    .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
-                    .await?;
-                counts.held += 1;
-                counts.record_hold(title, &candidate);
+                writes.hold(&candidate, evaluation_time);
                 return Ok(stored_decision(&candidate, true));
             }
             return Ok(None);
@@ -2992,11 +3296,7 @@ impl AppUseCase {
                     counts.errors += 1;
                     counts.failed_titles.insert(title.id.clone());
                     *incomplete = true;
-                    candidates
-                        .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
-                        .await?;
-                    counts.held += 1;
-                    counts.record_hold(title, candidate);
+                    writes.hold(candidate, evaluation_time);
                     return Ok(stored_decision(candidate, true));
                 }
             },
@@ -3051,11 +3351,7 @@ impl AppUseCase {
                 counts.failed_titles.insert(title.id.clone());
                 *incomplete = true;
                 if let Some(candidate) = active.as_ref() {
-                    candidates
-                        .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
-                        .await?;
-                    counts.held += 1;
-                    counts.record_hold(title, candidate);
+                    writes.hold(candidate, evaluation_time);
                     return Ok(stored_decision(candidate, true));
                 }
                 return Ok(None);
@@ -3141,11 +3437,7 @@ impl AppUseCase {
                     reason,
                     "could not restore a started lifecycle delete's own effects; holding its candidate"
                 );
-                counts.held += 1;
-                candidates
-                    .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
-                    .await?;
-                counts.record_hold(title, candidate);
+                writes.hold(candidate, evaluation_time);
                 return Ok(stored_decision(candidate, true));
             }
             for sibling in &started_siblings {
@@ -3183,11 +3475,7 @@ impl AppUseCase {
                     );
                     *incomplete = true;
                     if let Some(candidate) = active.as_ref() {
-                        counts.held += 1;
-                        candidates
-                            .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
-                            .await?;
-                        counts.record_hold(title, candidate);
+                        writes.hold(candidate, evaluation_time);
                         return Ok(stored_decision(candidate, true));
                     }
                     return Ok(None);
@@ -3254,11 +3542,7 @@ impl AppUseCase {
             counts.failed_titles.insert(title.id.clone());
             *incomplete = true;
             if let Some(candidate) = active {
-                candidates
-                    .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
-                    .await?;
-                counts.held += 1;
-                counts.record_hold(title, &candidate);
+                writes.hold(&candidate, evaluation_time);
                 return Ok(stored_decision(&candidate, true));
             }
             return Ok(None);
@@ -3439,12 +3723,15 @@ impl AppUseCase {
                             if candidate.held_since.is_some() {
                                 counts.changes.record(&title.library_id, &title.id);
                             }
-                            matches.push(crate::LifecycleCandidateMatch {
-                                id: candidate.id.clone(),
-                                last_matched_at: evaluation_time,
-                                reason_codes: decision.reason_codes.clone(),
-                                updated_at: evaluation_time,
-                            });
+                            writes.push(
+                                LifecycleWriteEffect::Matched,
+                                LifecycleCandidateWrite::Match(crate::LifecycleCandidateMatch {
+                                    id: candidate.id.clone(),
+                                    last_matched_at: evaluation_time,
+                                    reason_codes: decision.reason_codes.clone(),
+                                    updated_at: evaluation_time,
+                                }),
+                            );
                         }
                         return Ok(tracked_decision(
                             track,
@@ -3467,15 +3754,20 @@ impl AppUseCase {
                         if evaluation_of.heads
                             == super::profile_evaluations::LifecycleEvaluationHeads::All
                         {
-                            let latch = candidates
-                                .get_active_sequence_completion(
-                                    rule_set_id,
-                                    detail.rule_set.current_revision_number,
-                                    subject.kind.as_storage_str(),
-                                    &subject.id,
-                                    evaluation_key,
-                                )
-                                .await?;
+                            let latch = match completions.for_subject(subject, &[evaluation_key]) {
+                                Some(latches) => latches.into_iter().next(),
+                                None => {
+                                    candidates
+                                        .get_active_sequence_completion(
+                                            rule_set_id,
+                                            detail.rule_set.current_revision_number,
+                                            subject.kind.as_storage_str(),
+                                            &subject.id,
+                                            evaluation_key,
+                                        )
+                                        .await?
+                                }
+                            };
                             let same_steps = latch
                                 .as_ref()
                                 .is_some_and(|latch| latch.expected_step_ids == steps);
@@ -3485,6 +3777,7 @@ impl AppUseCase {
                                         rule_set_id,
                                         detail.rule_set.current_revision_number,
                                         subject,
+                                        completions,
                                         latch.as_ref(),
                                         &steps,
                                     )
@@ -3495,6 +3788,7 @@ impl AppUseCase {
                                 return Ok(tracked_decision(track, subject, raw_match, None));
                             }
                             if latch.is_some() {
+                                completions.mark_changed(subject);
                                 candidates
                                     .release_sequence_completion_on_confirmed_non_match(
                                         rule_set_id,
@@ -3555,14 +3849,6 @@ impl AppUseCase {
                             )
                             .await?;
                         }
-                        let generation = candidates
-                            .max_subject_match_generation(
-                                rule_set_id,
-                                subject.kind.as_storage_str(),
-                                &subject.id,
-                            )
-                            .await?
-                            + 1;
                         let grace_days = detail.revision.grace_days.max(0);
                         let (first_matched_at, due_at) = carried_clock.unwrap_or((
                             evaluation_time,
@@ -3581,7 +3867,8 @@ impl AppUseCase {
                             facet: title.facet.as_str().to_string(),
                             subject_kind: subject.kind.as_storage_str().to_string(),
                             profile_slot: evaluation_key.to_string(),
-                            match_generation: generation,
+                            // Numbered when the page's writes are made.
+                            match_generation: 0,
                             state: if protected_versions {
                                 LifecycleCandidateState::Blocked
                             } else {
@@ -3610,13 +3897,14 @@ impl AppUseCase {
                             created_at: evaluation_time,
                             updated_at: evaluation_time,
                         };
-                        candidates.create_candidate(&created).await?;
-                        if protected_versions {
-                            counts.held += 1;
-                        }
-                        counts.created += 1;
-                        counts.changes.record(&title.library_id, &title.id);
-                        return Ok(tracked_decision(track, subject, raw_match, Some(&created)));
+                        let decided = tracked_decision(track, subject, raw_match, Some(&created));
+                        writes.push(
+                            LifecycleWriteEffect::Created {
+                                protected: protected_versions,
+                            },
+                            LifecycleCandidateWrite::Create(Box::new(created)),
+                        );
+                        return Ok(decided);
                     }
                 }
             }
@@ -3633,14 +3921,23 @@ impl AppUseCase {
                 // and never what another evaluation owns.
                 if evaluation_of.heads == super::profile_evaluations::LifecycleEvaluationHeads::All
                 {
-                    if raw_match.is_none() {
+                    let released = evaluation_of.released_on_no_match();
+                    // Nothing is released, or asked of the store, for a
+                    // subject the chunk's read found no finished membership
+                    // of.
+                    if raw_match.is_none()
+                        && completions
+                            .for_subject(subject, &released)
+                            .is_none_or(|latches| !latches.is_empty())
+                    {
+                        completions.mark_changed(subject);
                         candidates
                             .release_sequence_completion_on_confirmed_non_match(
                                 rule_set_id,
                                 detail.rule_set.current_revision_number,
                                 subject.kind.as_storage_str(),
                                 &subject.id,
-                                &evaluation_of.released_on_no_match(),
+                                &released,
                                 evaluation_time,
                             )
                             .await?;
@@ -3674,21 +3971,13 @@ impl AppUseCase {
                     }
                 }
                 if let Some(candidate) = active {
-                    if candidates
-                        .transition_candidate_state(
-                            &candidate.id,
-                            LifecycleCandidateState::Canceled,
-                            candidate_reason::NO_MATCH,
-                            EVALUATOR_WRITABLE_STATES,
-                            evaluation_time,
-                        )
-                        .await?
-                    {
-                        counts.canceled += 1;
-                        counts.changes.record(&title.library_id, &title.id);
-                    } else {
-                        *incomplete = true;
-                    }
+                    writes.close(
+                        LifecycleWriteEffect::Canceled,
+                        &candidate,
+                        LifecycleCandidateState::Canceled,
+                        candidate_reason::NO_MATCH,
+                        evaluation_time,
+                    );
                 }
                 // What it decided for the other evaluations still pairs.
                 return Ok(tracked_decision(track, subject, raw_match, None));
@@ -3697,11 +3986,7 @@ impl AppUseCase {
                 // Unknown holds: never advance, never cancel (RFC 7.5).
                 counts.unknown += 1;
                 if let Some(candidate) = active {
-                    candidates
-                        .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
-                        .await?;
-                    counts.held += 1;
-                    counts.record_hold(title, &candidate);
+                    writes.hold(&candidate, evaluation_time);
                     return Ok(stored_decision(&candidate, true));
                 }
             }
@@ -3715,29 +4000,33 @@ impl AppUseCase {
     /// the title, now main-only again, so the rule's continuing match is the
     /// same membership and not new work: the whole-title evaluation's for
     /// the whole-title steps, and the main key's own for main's share.
-    ///
-    /// Read only on the way to creating a candidate, which writes anyway.
     async fn lifecycle_steps_ran_in_other_form(
         &self,
         rule_set_id: &str,
         revision_number: i64,
         subject: &super::subjects::LifecycleSubject,
+        completions: &LifecycleChunkCompletions,
         own: Option<&scryer_domain::LifecycleSequenceTerminalMembership>,
         steps: &[String],
     ) -> AppResult<bool> {
-        let Some(whole) = self
-            .services
-            .customization
-            .lifecycle_evaluation
-            .get_active_sequence_completion(
-                rule_set_id,
-                revision_number,
-                subject.kind.as_storage_str(),
-                &subject.id,
-                scryer_domain::LifecycleEvaluationKey::WHOLE_TITLE_STORED,
-            )
-            .await?
-        else {
+        let whole_title = scryer_domain::LifecycleEvaluationKey::WHOLE_TITLE_STORED;
+        let whole = match completions.for_subject(subject, &[whole_title]) {
+            Some(memberships) => memberships.into_iter().next(),
+            None => {
+                self.services
+                    .customization
+                    .lifecycle_evaluation
+                    .get_active_sequence_completion(
+                        rule_set_id,
+                        revision_number,
+                        subject.kind.as_storage_str(),
+                        &subject.id,
+                        whole_title,
+                    )
+                    .await?
+            }
+        };
+        let Some(whole) = whole else {
             return Ok(false);
         };
         Ok(steps.iter().all(|step| {

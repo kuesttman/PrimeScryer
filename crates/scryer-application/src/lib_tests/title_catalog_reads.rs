@@ -300,6 +300,7 @@ async fn seed_verdict_selection(
                 &crate::import_workflow::ReleaseEvidence::DownloaderObservation {
                     release_name: None,
                     profile_slot: scryer_domain::ProfileSlot::main(),
+                    preferences_waived: false,
                 },
             )
             .expect("evidence json"),

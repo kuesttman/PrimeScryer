@@ -578,12 +578,12 @@ impl DownloadMutations {
         }))
     }
 
-    /// Run a tracked download's automatic import now instead of waiting out its retry backoff.
+    /// Run a tracked download's automatic import now instead of waiting out its retry backoff, or import it although a preference refused it.
     async fn retry_tracked_download_import(
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Download client identity of a download whose automatic import waits out its retry backoff. Refused unless the queue item offers importActions.retryImportNow, or while another import of the download runs."
+            desc = "Download client identity of a download whose automatic import waits out its retry backoff, or whose import a preference refused when importAnyway is true. Refused unless the queue item offers importActions.retryImportNow, or importActions.importAnyway for the latter. Also refused while another import of the download runs."
         )]
         input: RetryTrackedDownloadImportInput,
     ) -> GqlResult<DownloadQueueActionPayload> {
@@ -592,13 +592,23 @@ impl DownloadMutations {
         let client_type = input.client_type.clone();
         let client_id = input.client_id.clone().map(String::from);
         let download_client_item_id = input.download_client_item_id.clone();
-        app.retry_tracked_download_import(
-            &actor,
-            client_id.as_deref(),
-            &input.client_type,
-            &input.download_client_item_id,
-        )
-        .await
+        if input.import_anyway {
+            app.import_refused_tracked_download(
+                &actor,
+                client_id.as_deref(),
+                &input.client_type,
+                &input.download_client_item_id,
+            )
+            .await
+        } else {
+            app.retry_tracked_download_import(
+                &actor,
+                client_id.as_deref(),
+                &input.client_type,
+                &input.download_client_item_id,
+            )
+            .await
+        }
         .map_err(to_gql_error)?;
         let queue_item = queue_item_payload_for_action(
             &app,

@@ -239,6 +239,14 @@ pub(crate) const MEDIA_ANALYSIS_REVIEW_REQUIRED_CODE: &str = "media_analysis_rev
 /// failing rule would have refused the file, so the import is held for the
 /// operator instead of proceeding as though every rule had passed.
 pub(crate) const POST_DOWNLOAD_RULE_ERROR_CODE: &str = "post_download_rule_error";
+/// Recycle reason for a file a download rule, or the score it finished with,
+/// refused.
+pub(crate) const POST_DOWNLOAD_RULE_BLOCKED_CODE: &str = "post_download_rule_blocked";
+/// Recycle reason for a file that provably lacks a required audio language.
+pub(crate) const LANGUAGE_MISMATCH_CODE: &str = "language_mismatch";
+/// Recycle reason for a file held because its quality is not the one its
+/// release announced.
+pub(crate) const QUALITY_MISMATCH_CODE: &str = "quality_mismatch";
 
 impl ImportedFileRejection {
     pub(crate) fn requires_review(&self) -> bool {
@@ -626,6 +634,9 @@ pub(crate) struct RuntimeSampleValidation {
     /// release of its codec should have. Only a transcode Scryer made is not:
     /// its release was judged as its original's.
     pub judges_release: bool,
+    /// The preferences an operator's choice sets aside. Checks on the file
+    /// itself never read it.
+    pub preference_waiver: crate::import_decide::PreferenceWaiver,
 }
 
 impl RuntimeSampleValidation {
@@ -634,6 +645,7 @@ impl RuntimeSampleValidation {
             mode: RuntimeSampleValidationMode::EnforceAutomatic,
             expected_runtime_seconds,
             judges_release: true,
+            preference_waiver: crate::import_decide::PreferenceWaiver::None,
         }
     }
 
@@ -642,6 +654,18 @@ impl RuntimeSampleValidation {
             mode: RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
             expected_runtime_seconds,
             judges_release: true,
+            preference_waiver: crate::import_decide::PreferenceWaiver::None,
+        }
+    }
+
+    /// The same checks with the preferences an operator's choice sets aside.
+    pub(crate) fn with_preference_waiver(
+        self,
+        preference_waiver: crate::import_decide::PreferenceWaiver,
+    ) -> Self {
+        Self {
+            preference_waiver,
+            ..self
         }
     }
 
@@ -661,7 +685,11 @@ impl RuntimeSampleValidation {
 /// pick lands as chosen, and a transcode's release was judged as its
 /// original's.
 fn user_rules_judge(validation: RuntimeSampleValidation) -> bool {
-    validation.mode == RuntimeSampleValidationMode::EnforceAutomatic && validation.judges_release
+    validation.mode == RuntimeSampleValidationMode::EnforceAutomatic
+        && validation.judges_release
+        && !validation
+            .preference_waiver
+            .covers(crate::import_decide::PreferenceRefusal::RuleBlocked)
 }
 
 #[cfg(any(feature = "runtime-media-analysis", test))]
@@ -1585,6 +1613,9 @@ async fn evaluate_import_analysis(
     let mut audio_language_warning: Option<String> = None;
     let enforce_required_audio =
         runtime_sample_validation.mode == RuntimeSampleValidationMode::EnforceAutomatic;
+    let required_audio_waived = runtime_sample_validation
+        .preference_waiver
+        .covers(crate::import_decide::PreferenceRefusal::AudioLanguage);
     if enforce_required_audio && required_audio_resolution_failed {
         audio_language_warning = Some(
             "required audio languages could not be resolved; imported without language verification"
@@ -1603,13 +1634,21 @@ async fn evaluate_import_analysis(
                 original_language.as_deref(),
             ) {
                 crate::RequiredAudioVerdict::Satisfied => {}
+                // The operator chose this release over the language rule; the
+                // gap is still recorded with the file.
+                crate::RequiredAudioVerdict::Missing(missing) if required_audio_waived => {
+                    audio_language_warning = Some(format!(
+                        "required audio language(s) {} are missing; imported because the release was chosen by hand",
+                        missing.join(", ")
+                    ));
+                }
                 crate::RequiredAudioVerdict::Missing(missing) => {
                     return Err(ImportedFileRejection {
                         message: format!(
                             "imported file is missing required audio language(s): {}",
                             missing.join(", ")
                         ),
-                        recycle_reason: "language_mismatch",
+                        recycle_reason: LANGUAGE_MISMATCH_CODE,
                         skip_reason: None,
                         blocking_rule_codes: Vec::new(),
                         declared_extent: None,
@@ -1750,7 +1789,7 @@ async fn evaluate_import_analysis(
                         decision.release_score,
                         blocking_rule_codes.join(", ")
                     ),
-                    recycle_reason: "post_download_rule_blocked",
+                    recycle_reason: POST_DOWNLOAD_RULE_BLOCKED_CODE,
                     skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
                     blocking_rule_codes,
                     declared_extent: None,
@@ -2514,7 +2553,7 @@ fn quality_mismatch_hold(
              the profile or use manual import",
             criteria.quality_tiers.join(" > ")
         ),
-        recycle_reason: "quality_mismatch",
+        recycle_reason: QUALITY_MISMATCH_CODE,
         skip_reason: Some(ImportSkipReason::PolicyMismatch),
         blocking_rule_codes: codes.to_vec(),
         declared_extent: None,

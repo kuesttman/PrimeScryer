@@ -1212,6 +1212,18 @@ const de: LocaleDictionary = {
     "Diese Importwiederholung läuft bereits oder wartet auf den Abgleich.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Der Importeintrag für die Wiederholung wurde nicht gefunden.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Keine Präferenz hält diesen Import zurück, es gibt also nichts trotzdem zu importieren. Aktualisiere die Warteschlange.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Die Datei hat keinen Ton in einer erforderlichen Sprache.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Die Qualität der Datei entspricht nicht der Angabe des Releases.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Das Qualitätsprofil des Titels lehnt diese Datei ab.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Deine Downloadregeln lehnen diese Datei ab.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Eine Downloadregel konnte für diese Datei nicht ausgewertet werden.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Automatische Importwiederholungen wurden eingestellt: Wiederholte Versuche brachten keinen Fortschritt. Wiederhole den Import, sobald die Ursache behoben ist.",
   "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
@@ -5769,6 +5781,33 @@ const de: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Diese Suche läuft nicht mehr.",
   "jobs.cancelSearchFailed": "Die Suche konnte nicht abgebrochen werden.",
   "jobs.action.runArtworkNow": "Jetzt ausführen (Zeitplan übergehen)",
+  "operations.serversTab": "Server und Limits",
+  "operations.servers": "Server",
+  "operations.noServers": "Noch kein Server hat sich gemeldet.",
+  "operations.disk": "Speicherplatz",
+  "operations.lowDisk": "Datenträger fast voll",
+  "operations.idle": "Keine aktiven Aufträge",
+  "operations.bandwidth": "Genutzte Bandbreite",
+  "operations.driveToday": "Drive heute",
+  "operations.quota": "Tägliches Drive-Kontingent",
+  "operations.quotaReached": "Kontingent erreicht",
+  "operations.waitingSchedule": "Wartet auf das Ende der geplanten Pause.",
+  "operations.waitingQuota": "Wartet: Tageskontingent für Drive erreicht.",
+  "operations.pauseUploads": "Uploads bis Mitternacht pausieren",
+  "operations.warnOnly": "Nur warnen",
+  "operations.bandwidthCap": "Bandbreitenlimit",
+  "operations.pauses": "Pausenzeiten",
+  "operations.localTime":
+    "Ortszeit der Instanz. Pausen über Mitternacht beginnen an den gewählten Tagen.",
+  "operations.noPauses": "Keine Pausen geplant.",
+  "operations.invalidPauseName":
+    "Geben Sie einen Namen für die Pause mit höchstens 80 Zeichen ein.",
+  "operations.quotaAction": "Wenn das Kontingent erreicht ist",
+  "operations.invalidQuota": "Gib eine positive ganze Zahl in GB ein.",
+  "operations.invalidBandwidth":
+    "Verwende positive ganze Mbps-Werte für maximal 64 Server.",
+  "operations.invalidWindow":
+    "Wähle mindestens einen Tag und zwei unterschiedliche Uhrzeiten.",
   "operations.title": "Vorgänge",
   "operations.now": "Jetzt",
   "operations.results": "Ergebnisse und Fehler",
@@ -8026,6 +8065,9 @@ const de: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} optional",
   "nzb.audioLanguageHint":
     "Wie dieses Release bei den Audiosprach-Präferenzen abschneidet",
+  "nzb.audioLanguageProbable": "Portugiesisch wahrscheinlich",
+  "nzb.audioLanguageProbableHint":
+    "Der Name verspricht mehrere Audiospuren, nennt aber keine Sprachen. Die Spuren der Datei werden nach dem Download geprüft.",
   "nzb.noResultsYet": "Noch keine Release-Treffer.",
   "nzb.currentFile": "Aktuelle Datei",
   "nzb.searchFailed": "Release-Suche fehlgeschlagen.",
@@ -8474,6 +8516,10 @@ const de: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} ausgewählt",
   "activity.importEmpty": "Keine Importelemente.",
   "activity.activityEmpty": "Keine aktiven Downloads.",
+  "activity.clientUnresponsive":
+    "{{client}} antwortet nicht. Die Downloads dieses Clients unten sind möglicherweise veraltet.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} antwortet nicht. Die Downloads dieses Clients werden mit Stand {{time}} angezeigt.",
   "activity.queueStale":
     "Die Warteschlangendaten sind veraltet; die letzte erfolgreiche Aktualisierung wird angezeigt.",
   "queue.title": "Titel",
@@ -8523,6 +8569,15 @@ const de: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "In das Bibliotheksziel konnte nicht geschrieben werden.",
   "queue.offer.sourceRetained": "Importiert. Download beibehalten.",
+  "queue.importAnyway": "Trotzdem importieren",
+  "queue.importAnywayConfirmTitle": "Diesen Download trotzdem importieren?",
+  "queue.importAnywayConfirmDescription":
+    "Deine Präferenzen werden nur für diesen Import außer Acht gelassen; alle anderen Prüfungen gelten weiterhin. Wenn die Bibliothek diesen Eintrag bereits enthält, wird diese Datei nicht ersetzt; verwende dafür den manuellen Import.",
+  "queue.importAnywayRan":
+    "Der Import wurde ausgeführt. Das Ergebnis steht in der Warteschlange.",
+  "queue.importAnywayFailed":
+    "Dieser Download konnte nicht trotzdem importiert werden.",
+  "queue.clientOutdated": "Veraltet: Client antwortet nicht",
   "queue.retryImportNow": "Import jetzt erneut versuchen",
   "queue.retryImportNowSuccess": "Der Import startet in Kürze.",
   "queue.retryImportNowFailed": "Import konnte nicht erneut versucht werden.",
@@ -9754,6 +9809,30 @@ const de: LocaleDictionary = {
   "scoring.refreshFailed":
     "Punktzahlen konnten nicht aktualisiert werden. Prüfe deine Auswahl und Berechtigungen.",
   "mediaFile.primary": "Primär",
+  "settings.automaticPrimary": "Primärdatei automatisch auswählen",
+  "settings.automaticPrimaryHelp":
+    "In allen Bibliotheken bei Dateiänderungen oder nach der Analyse die Datei mit der höchsten Punktzahl auswählen. Manuelle Auswahlen bleiben erhalten.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Primärdateien überprüfen",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Die besten Dateien in dieser gesamten Bibliothek auswählen. Manuelle Auswahlen und Dateien auf dem Datenträger bleiben erhalten.",
+  "settings.primaryChanges":
+    "Vorgeschlagene Änderungen auf dieser Seite · {{count}}",
+  "settings.primaryMore":
+    "Auf der nächsten Seite gibt es weitere Einträge zu prüfen.",
+  "jobs.primaryChanged": "Übernommene Änderungen · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Die Primärdatei hat sich während der Aktualisierung geändert. Versuche es erneut.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Die Auswahl der Primärdatei ist nicht verfügbar.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Rückgängig machen ist nicht möglich, da sich die Primärdatei geändert hat.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Rückgängig machen ist nicht möglich, da die vorherige Datei nicht mehr verfügbar ist.",
+  "history.automaticPrimary": "Primärdatei automatisch geändert",
+  "history.undoAutomaticPrimary":
+    "Diese frühere Datei manuell auswählen? Sie ersetzt die aktuelle Auswahl.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Die automatische Auswahl der Primärdatei ist deaktiviert.",
   "mediaFile.manualPrimary": "Primär (manuell)",
   "mediaFile.clearManualPrimary": "Zurück zur automatischen Auswahl",
   "mediaFile.additional": "Zusätzlich",
@@ -10247,6 +10326,8 @@ const de: LocaleDictionary = {
   "status.indexerCreated": "Indexer gespeichert.",
   "status.indexerUpdated": "Indexer aktualisiert.",
   "status.indexerSynced": "Von {{name}} verwaltete Indexer synchronisiert.",
+  "status.indexerSyncedPublicDisabled":
+    "Von {{name}} verwaltete Indexer synchronisiert. Neue öffentliche Indexer, die ausgeschaltet blieben: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} Einträge für die Wiederherstellung von Fehlzuordnungen in die Warteschlange gestellt.",
   "status.titleScanSuccess":
@@ -11660,6 +11741,24 @@ const de: LocaleDictionary = {
     "Wähle die Regel, die ausgeführt werden soll. Regeln handeln nur für sich selbst, daher braucht das sofortige Ausführen genau eine Regel.",
   "settings.lifecycleRunStarted": "Lauf gestartet.",
   "settings.lifecycleRunNotStarted": "Nichts gestartet: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Letzte manuelle Auswertung",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Sie läuft im Hintergrund: Du kannst diese Seite verlassen und zurückkommen.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} ausgewertet · {{matched}} getroffen · {{opened}} eröffnet · {{closed}} geschlossen · {{held}} zurückgehalten · {{errors}} Fehler",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Fehlgeschlagene Regeln: {{failed}}. Ihre Kandidaten wurden zurückgehalten.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Lebenszyklusregeln sind für diese Instanz ausgeschaltet.",
+  "settings.lifecycleRunReason.ruleDisabled": "Diese Regel ist deaktiviert.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Lebenszyklusaktionen sind für diese Instanz pausiert.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Diese Regel läuft bereits. Versuche es erneut, wenn sie fertig ist.",
+  "settings.lifecycleRunReason.evaluationRunning":
+    "Diese Auswertung läuft bereits.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer wurde beendet, bevor die Auswertung fertig war. Starte sie erneut.",
   "settings.lifecycleEvaluationRunsTitle": "Auswertungsläufe",
   "settings.lifecycleEvaluationRunsEmpty":
     "Noch keine Auswertungsläufe aufgezeichnet.",

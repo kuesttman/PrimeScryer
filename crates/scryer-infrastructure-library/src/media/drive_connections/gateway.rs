@@ -15,9 +15,8 @@ use scryer_application::drive_connections::{
     DriveRootCapabilities, SecretText, SharedDriveSummary, SharedDrives, refusal,
 };
 use scryer_application::intake::{
-    FilterTarget, IntakeAncestor, IntakeChildren, IntakeItem, IntakePath, IntakeScope, MAX_DEPTH,
-    execution_review::{DISCARDS, DOWNLOADS},
-    refusal as intake,
+    DiscardPaths, FilterTarget, IntakeAncestor, IntakeChildren, IntakeItem, IntakePath,
+    IntakeScope, MAX_DEPTH, refusal as intake,
 };
 use scryer_google_drive::{
     DriveCapabilities, DriveClient, DriveClientConfig, DriveError, DriveItem, DriveItemKind,
@@ -206,13 +205,6 @@ async fn get_intake_folder(
         .map_err(|error| failed(client, intake_folder_code(error)))
 }
 
-fn is_downloads(folder: &DriveItem, drive: &str) -> bool {
-    folder.kind() == DriveItemKind::Folder
-        && folder.name == DOWNLOADS
-        && matches!(folder.parents.as_slice(), [parent] if parent == drive)
-        && folder.drive_id.as_deref() == Some(drive)
-}
-
 fn intake_folder_code(error: DriveError) -> &'static str {
     match error {
         DriveError::PermissionDenied => refusal::FOLDER_NOT_LISTABLE,
@@ -255,13 +247,16 @@ fn intake_anchor_reason(reason: &'static str) -> &'static str {
     }
 }
 
+/// The folder, and its NFC names from the top of the drive when the scope has an
+/// entry and the chain of parents reaches the top.
 async fn intake_folder_in_scope(
     client: &DriveClient,
     scope: IntakeScope<'_>,
     folder_id: &str,
     deadline: Instant,
-) -> DriveResult<DriveItem> {
+) -> DriveResult<(DriveItem, Option<Vec<String>>)> {
     let root = scope.root;
+    let discards = scope.entry.as_ref().map(|anchor| anchor.discards);
     let entry_id = scope.entry.as_ref().map(|anchor| anchor.folder_id);
     let mut entry = scope.entry;
     let mut path = entry
@@ -273,7 +268,9 @@ async fn intake_folder_in_scope(
     let mut visited = HashSet::new();
     let mut fresh = Vec::new();
     let mut reached_root = false;
-    let mut discard_child = false;
+    // From the folder upwards until the top of the drive is reached.
+    let mut names: Vec<String> = Vec::new();
+    let mut location = None;
     for depth in 0..=MAX_DEPTH {
         // Always refresh the target; only its ancestors can be cached.
         let critical = expected == root.folder_id
@@ -339,14 +336,20 @@ async fn intake_folder_in_scope(
             }
         }
         reached_root |= expected == root.folder_id;
-        if entry_id.is_some() {
-            if discard_child
-                && ancestor.name == DOWNLOADS
-                && ancestor.parent.as_deref() == Some(root.drive_id.as_str())
-            {
-                return Err(intake::ANCHOR_UNUSABLE);
+        if let Some(discards) = discards
+            && location.is_none()
+        {
+            let top = expected == root.drive_id;
+            if !top {
+                names.push(ancestor.name.nfc().collect());
             }
-            discard_child = ancestor.name == DISCARDS;
+            if top || ancestor.parent.as_deref() == Some(root.drive_id.as_str()) {
+                names.reverse();
+                if discards.cover(&names) {
+                    return Err(intake::ANCHOR_UNUSABLE);
+                }
+                location = Some(std::mem::take(&mut names));
+            }
         }
         if reached_root
             && (entry_id.is_none()
@@ -370,7 +373,7 @@ async fn intake_folder_in_scope(
             ancestors.insert(id, ancestor, now);
         }
     }
-    Ok(folder)
+    Ok((folder, location))
 }
 
 fn code(error: DriveError) -> &'static str {
@@ -715,13 +718,10 @@ impl DriveGateway for GoogleDriveGateway {
         deadline: Instant,
     ) -> DriveResult<IntakeChildren> {
         let client = self.client(credential)?;
-        let inventory = scope.entry.is_some();
-        let folder = intake_folder_in_scope(&client, scope, folder_id, deadline).await?;
-        let downloads = inventory
-            && folder
-                .drive_id
-                .as_deref()
-                .is_some_and(|drive| is_downloads(&folder, drive));
+        let discards = scope.entry.as_ref().map(|anchor| anchor.discards);
+        let (folder, location) =
+            intake_folder_in_scope(&client, scope, folder_id, deadline).await?;
+        let discards = discards.zip(location.as_deref());
         let page = tokio::time::timeout_at(
             deadline,
             client.list_folder_page(&folder, page_token, first),
@@ -749,7 +749,9 @@ impl DriveGateway for GoogleDriveGateway {
             {
                 return Err(refusal::LISTING_INCOMPLETE);
             }
-            if downloads && item.kind() == DriveItemKind::Folder && item.name == DISCARDS {
+            if item.kind() == DriveItemKind::Folder
+                && discards.is_some_and(|(paths, parent)| paths.name_child(parent, &item.name))
+            {
                 observed -= 1;
                 continue;
             }
@@ -840,6 +842,7 @@ impl DriveGateway for GoogleDriveGateway {
         credential: &DriveCredential,
         root: &DriveRoot,
         entry_id: &str,
+        discards: &DiscardPaths,
         deadline: Instant,
     ) -> DriveResult<()> {
         let client = self.client(credential)?;
@@ -850,6 +853,7 @@ impl DriveGateway for GoogleDriveGateway {
                 entry: Some(IntakePath {
                     folder_id: entry_id,
                     relative_path: "",
+                    discards,
                 }),
                 ancestors: None,
             },

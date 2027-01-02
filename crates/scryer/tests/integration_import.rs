@@ -420,6 +420,7 @@ async fn set_folder_template(ctx: &TestContext, facet: MediaFacet, template: &st
             &actor,
             facet,
             scryer_application::UpdateMediaSettings {
+                automatic_primary: None,
                 required_audio_languages: None,
                 preferred_audio_languages: None,
                 optional_audio_languages: None,
@@ -3101,6 +3102,7 @@ fn tracked_movie_download(
             import_status: None,
             import_type: None,
             import_error_code: None,
+            import_refusal_code: None,
             import_error_message: None,
             imported_at: None,
             delete_status: None,

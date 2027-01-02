@@ -27,7 +27,11 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { ScoreLog, scoreToneClassName } from "@/components/common/score-log";
-import { formatScore, toScoreLogEntries } from "@/lib/utils/score-log";
+import {
+  formatScore,
+  hasProbableAudioLanguage,
+  toScoreLogEntries,
+} from "@/lib/utils/score-log";
 import { releaseCoversMultipleEpisodes } from "@/lib/utils/release-queue-scope";
 import {
   releaseSearchResultQueueAdditionalId,
@@ -94,12 +98,29 @@ function ScoringLogPanel({
   );
 }
 
+/** Says that the release passed on a language it only probably carries. */
+function ProbableLanguageBadge() {
+  const t = useTranslate();
+  return (
+    <span
+      data-ui="release-search-result-probable-language"
+      title={t("nzb.audioLanguageProbableHint")}
+      className="inline-flex items-center gap-1 rounded-[6px] bg-[var(--scry-warning-bg-strong)] px-[7px] py-px text-[10px] font-bold text-[var(--scry-warning-text)]"
+    >
+      <Languages className="h-2.5 w-2.5 shrink-0" />
+      {t("nzb.audioLanguageProbable")}
+    </span>
+  );
+}
+
 /**
  * Where the release stands against the title's audio language preferences.
  * Nothing is shown when the title has none, so rows look as they always did.
+ * A standing that may rest on a probable language is not shown as a success.
  */
 function audioLanguageBadge(
   rank: NonNullable<Release["qualityProfileDecision"]>["audioLanguage"],
+  probable: boolean,
   t: ReturnType<typeof useTranslate>,
 ): React.ReactNode {
   if (!rank || (rank.preferredCount === 0 && rank.optionalHits === 0)) {
@@ -107,21 +128,22 @@ function audioLanguageBadge(
   }
   const parts: string[] = [];
   let tone = "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]";
+  const topRankTone = probable
+    ? tone
+    : "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text-soft)]";
   if (rank.preferredCount > 0) {
     if (rank.preferredRank >= rank.preferredCount) {
       parts.push(t("nzb.audioLanguageNotPreferred"));
       tone = "bg-[var(--scry-chip)] text-[var(--scry-muted3)]";
     } else if (rank.preferredCount === 1) {
       parts.push(t("nzb.audioLanguagePreferred"));
-      tone =
-        "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text-soft)]";
+      tone = topRankTone;
     } else {
       parts.push(
         t("nzb.audioLanguagePreferredRank", { rank: rank.preferredRank + 1 }),
       );
       if (rank.preferredRank === 0) {
-        tone =
-          "bg-[var(--scry-success-bg-strong)] text-[var(--scry-success-text-soft)]";
+        tone = topRankTone;
       }
     }
   }
@@ -221,7 +243,13 @@ function SearchResultRow({
       {t("requests.status.approved")}
     </span>
   ) : null;
-  const languageBadge = audioLanguageBadge(decision?.audioLanguage, t);
+  const probableLanguage = hasProbableAudioLanguage(decision?.scoringLog);
+  const languageBadge = (
+    <>
+      {probableLanguage ? <ProbableLanguageBadge /> : null}
+      {audioLanguageBadge(decision?.audioLanguage, probableLanguage, t)}
+    </>
+  );
   const currentFileBadge = currentFile ? (
     <span
       data-ui="release-search-result-current-file"

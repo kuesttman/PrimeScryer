@@ -311,7 +311,7 @@ pub struct JobRunSubject {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct JobRunActivity {
     /// The rule or quality profile behind a `Rule` or `QualityProfile`
-    /// trigger.
+    /// trigger, or the lifecycle rule a manual evaluation run evaluates.
     pub trigger_ref_id: Option<String>,
     pub runs_on: JobRunsOn,
     pub subject: JobRunSubject,
@@ -464,6 +464,8 @@ pub enum JobKey {
     TitleRename,
     MediaFileDeletion,
     MediaFileRescore,
+    /// One explicit, library-scoped pass over existing primary file choices.
+    LibraryPrimaryFiles,
     RecycleBinRestore,
     RecycleBinPurge,
     AcquisitionSearch,
@@ -510,7 +512,7 @@ pub enum JobKey {
 }
 
 /// Every job key [`JobKey::is_long_running`] is true for.
-pub const LONG_RUNNING_JOB_KEYS: [JobKey; 15] = [
+pub const LONG_RUNNING_JOB_KEYS: [JobKey; 16] = [
     JobKey::ExternalWork,
     JobKey::LibraryScanMovies,
     JobKey::LibraryScanSeries,
@@ -522,6 +524,7 @@ pub const LONG_RUNNING_JOB_KEYS: [JobKey; 15] = [
     JobKey::LibraryDeletion,
     JobKey::MediaFileDeletion,
     JobKey::MediaFileRescore,
+    JobKey::LibraryPrimaryFiles,
     JobKey::RecycleBinRestore,
     JobKey::RecycleBinPurge,
     JobKey::PosterOverlayReconcile,
@@ -569,6 +572,7 @@ impl JobKey {
             Self::LibraryDeletion => "library_deletion",
             Self::TitleRename => "title_rename",
             Self::MediaFileRescore => "media_file_rescore",
+            Self::LibraryPrimaryFiles => "library_primary_files",
             Self::MediaFileDeletion => "media_file_deletion",
             Self::RecycleBinRestore => "recycle_bin_restore",
             Self::RecycleBinPurge => "recycle_bin_purge",
@@ -622,6 +626,7 @@ impl JobKey {
             "library_deletion" => Some(Self::LibraryDeletion),
             "title_rename" => Some(Self::TitleRename),
             "media_file_rescore" => Some(Self::MediaFileRescore),
+            "library_primary_files" => Some(Self::LibraryPrimaryFiles),
             "media_file_deletion" => Some(Self::MediaFileDeletion),
             "recycle_bin_restore" => Some(Self::RecycleBinRestore),
             "recycle_bin_purge" => Some(Self::RecycleBinPurge),
@@ -676,6 +681,7 @@ impl JobKey {
             Self::LibraryDeletion => "Library Deletion",
             Self::TitleRename => "Title Rename",
             Self::MediaFileRescore => "Refresh File Scores",
+            Self::LibraryPrimaryFiles => "Select Primary Files",
             Self::MediaFileDeletion => "Media File Deletion",
             Self::RecycleBinRestore => "Recycle Bin Restore",
             Self::RecycleBinPurge => "Recycle Bin Purge",
@@ -751,6 +757,9 @@ impl JobKey {
             }
             Self::TitleRename => "Rename files for selected titles.",
             Self::MediaFileRescore => "Evaluate selected files under current scoring rules.",
+            Self::LibraryPrimaryFiles => {
+                "Select primary files in one library, preserving manual choices."
+            }
             Self::MediaFileDeletion => "Delete a media file from disk and the catalog.",
             Self::RecycleBinRestore => "Restore a recycled file to its library.",
             Self::RecycleBinPurge => "Permanently delete selected recycled files.",
@@ -838,7 +847,7 @@ impl JobKey {
             | Self::BackupRestore
             | Self::ExternalWork
             | Self::ExternalImportWarmup => JobCategory::System,
-            Self::Transcode => JobCategory::Library,
+            Self::Transcode | Self::LibraryPrimaryFiles => JobCategory::Library,
             Self::DownloadImport
             | Self::ManualImport
             | Self::PosterOverlayReconcile
@@ -893,6 +902,7 @@ impl JobKey {
             | Self::LibraryDeletion
             | Self::TitleRename
             | Self::MediaFileDeletion
+            | Self::LibraryPrimaryFiles
             | Self::MediaFileRescore
             | Self::RecycleBinRestore
             | Self::RecycleBinPurge
@@ -946,6 +956,7 @@ impl JobKey {
             | Self::LibraryDeletion
             | Self::TitleRename
             | Self::MediaFileDeletion
+            | Self::LibraryPrimaryFiles
             | Self::MediaFileRescore
             | Self::RecycleBinRestore
             | Self::RecycleBinPurge
@@ -1017,6 +1028,7 @@ impl JobKey {
                 | Self::LibraryDeletion
                 | Self::TitleRename
                 | Self::MediaFileDeletion
+                | Self::LibraryPrimaryFiles
                 | Self::MediaFileRescore
                 | Self::RecycleBinRestore
                 | Self::RecycleBinPurge
@@ -1478,6 +1490,16 @@ impl JobRunTracker {
             .active_runs
             .values()
             .any(|run| run.job_key == job_key && run.operation_type == operation_type)
+    }
+
+    /// The active run of `job_key` with exactly `operation_type`.
+    pub async fn active_operation(&self, job_key: JobKey, operation_type: &str) -> Option<JobRun> {
+        let state = self.state.lock().await;
+        state
+            .active_runs
+            .values()
+            .find(|run| run.job_key == job_key && run.operation_type == operation_type)
+            .cloned()
     }
 
     /// Whether the run `run_id` is active.

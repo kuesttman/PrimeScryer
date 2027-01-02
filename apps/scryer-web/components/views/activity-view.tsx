@@ -59,13 +59,19 @@ import type {
   DownloadImportStatus,
   DownloadQueueItem,
   SortConfig,
+  UnresponsiveDownloadClient,
 } from "@/lib/types";
 import { useTranslate } from "@/lib/context/translate-context";
+import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import { useIsMobile } from "@/lib/hooks/use-mobile";
 import { useReleaseHeldSources } from "@/lib/hooks/use-release-held-sources";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
-import { downloadQueueItemIdentityKey } from "@/lib/utils/download-queue";
+import { formatUiDateTime } from "@/lib/utils/date-format";
+import {
+  buildQueueStatusDetail,
+  downloadQueueItemIdentityKey,
+} from "@/lib/utils/download-queue";
 import {
   activityStatusRank,
   type ActivityTab,
@@ -103,11 +109,13 @@ type ActivityViewState = {
   queueLoadingMore: boolean;
   queueError: string | null;
   queueStale: boolean;
+  queueUnresponsiveClients: UnresponsiveDownloadClient[];
   onVisibleQueueOffsetChange?: (offset: number) => void;
   requestManualImport: (item: DownloadQueueItem) => Promise<void>;
   requestAssignTitle: (item: DownloadQueueItem) => Promise<void>;
   requestIgnore: (item: DownloadQueueItem) => Promise<void>;
   requestRetryImportNow: (item: DownloadQueueItem) => Promise<void>;
+  requestImportAnyway: (item: DownloadQueueItem) => Promise<void>;
   requestSetImportDismissed: (
     item: DownloadQueueItem,
     dismissed: boolean,
@@ -356,11 +364,13 @@ export function ActivityView({
     queueLoadingMore,
     queueError,
     queueStale,
+    queueUnresponsiveClients,
     onVisibleQueueOffsetChange,
     requestManualImport,
     requestAssignTitle,
     requestIgnore,
     requestRetryImportNow,
+    requestImportAnyway,
     requestSetImportDismissed,
     requestMarkFailed,
     requestIgnoreItems,
@@ -405,6 +415,14 @@ export function ActivityView({
     skipReacquire: boolean;
   } | null>(null);
   const [markFailedInProgress, setMarkFailedInProgress] = useState(false);
+  const [importAnywayConfirmItem, setImportAnywayConfirmItem] =
+    useState<DownloadQueueItem | null>(null);
+  const [importAnywayInProgress, setImportAnywayInProgress] = useState(false);
+  const dateTimeFormat = useUiDateTimeFormat();
+  const unresponsiveClientIds = useMemo(
+    () => new Set(queueUnresponsiveClients.map((client) => client.clientId)),
+    [queueUnresponsiveClients],
+  );
   const [bulkActionInProgress, setBulkActionInProgress] = useState<
     "ignore" | "delete" | null
   >(null);
@@ -500,6 +518,26 @@ export function ActivityView({
       setMarkFailedConfirm(null);
     }
   }, [markFailedConfirm, runMarkFailed]);
+
+  // The import may replace a library file, so it asks first.
+  const handleImportAnywayConfirm = useCallback(async () => {
+    if (!importAnywayConfirmItem || importAnywayInProgress) return;
+    const rowId = downloadQueueItemIdentityKey(importAnywayConfirmItem);
+    setImportAnywayInProgress(true);
+    setRowBusy(rowId, true);
+    try {
+      await requestImportAnyway(importAnywayConfirmItem);
+    } finally {
+      setRowBusy(rowId, false);
+      setImportAnywayInProgress(false);
+      setImportAnywayConfirmItem(null);
+    }
+  }, [
+    importAnywayConfirmItem,
+    importAnywayInProgress,
+    requestImportAnyway,
+    setRowBusy,
+  ]);
 
   const handleCancelActiveImport = useCallback(async () => {
     if (!cancelImportConfirmStream) {
@@ -1148,6 +1186,7 @@ export function ActivityView({
         isExpanded,
         isImportSelected,
         rowActionVisualClass,
+        isClientUnresponsive: unresponsiveClientIds.has(queueItem.clientId),
         t,
         onToggleImportSelected: () => toggleImportItemSelected(queueItem),
         onToggleExpanded: () => toggleExpandedDetails(rowId),
@@ -1183,6 +1222,7 @@ export function ActivityView({
             );
           });
         },
+        onImportAnyway: () => setImportAnywayConfirmItem(queueItem),
         onAssignTitle: () => {
           setActionLoadingId(rowId);
           setRowBusy(rowId, true);
@@ -1242,6 +1282,7 @@ export function ActivityView({
       t,
       toggleExpandedDetails,
       toggleImportItemSelected,
+      unresponsiveClientIds,
     ],
   );
 
@@ -1532,6 +1573,30 @@ export function ActivityView({
         onCancel={() => setMarkFailedConfirm(null)}
       />
       <ConfirmDialog
+        open={importAnywayConfirmItem !== null}
+        title={t("queue.importAnywayConfirmTitle")}
+        description={t("queue.importAnywayConfirmDescription")}
+        confirmLabel={t("queue.importAnyway")}
+        cancelLabel={t("label.cancel")}
+        contentId="activity-import-anyway-dialog"
+        confirmButtonId="activity-import-anyway-confirm"
+        cancelButtonId="activity-import-anyway-cancel"
+        isBusy={importAnywayInProgress}
+        onConfirm={handleImportAnywayConfirm}
+        onCancel={() => setImportAnywayConfirmItem(null)}
+      >
+        {importAnywayConfirmItem ? (
+          <div className="space-y-1 text-sm">
+            <p className="font-medium break-words">
+              {importAnywayConfirmItem.titleName}
+            </p>
+            <p className="text-muted-foreground">
+              {buildQueueStatusDetail(importAnywayConfirmItem, t)}
+            </p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
+      <ConfirmDialog
         open={bulkDeleteConfirmItems.length > 0}
         title={t("queue.bulkDeleteConfirmTitle")}
         description={t("queue.bulkDeleteConfirmDescription", {
@@ -1588,7 +1653,29 @@ export function ActivityView({
                   ) : null}
                 </div>
               ) : null}
-              {queueStale ? (
+              {queueUnresponsiveClients.length > 0 && !queueError ? (
+                <div
+                  role="status"
+                  data-ui="activity-unresponsive-clients"
+                  className="rounded border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-2 text-sm text-[var(--scry-warning-text)]"
+                >
+                  {queueUnresponsiveClients.map((client) => (
+                    <p key={client.clientId}>
+                      {client.lastAnsweredAt
+                        ? t("activity.clientUnresponsiveSince", {
+                            client: client.clientName || client.clientType,
+                            time: formatUiDateTime(
+                              client.lastAnsweredAt,
+                              dateTimeFormat,
+                            ),
+                          })
+                        : t("activity.clientUnresponsive", {
+                            client: client.clientName || client.clientType,
+                          })}
+                    </p>
+                  ))}
+                </div>
+              ) : queueStale ? (
                 <p className="rounded border border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] p-2 text-sm text-[var(--scry-warning-text)]">
                   {t(queueError ? "activity.staleData" : "activity.queueStale")}
                 </p>

@@ -1746,6 +1746,18 @@ const hu: LocaleDictionary = {
     "Ez az importálási újrapróbálás már fut, vagy egyeztetésre vár.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Az újrapróbálandó importálási rekord nem található.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ezt az importálást nem preferencia tartja vissza, így nincs mit felülbírálni. Frissítse a sort.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "A fájlban nincs hang a kötelező nyelvek egyikén.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "A fájl minősége nem egyezik a kiadásban megadottal.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "A cím minőségi profilja elutasítja ezt a fájlt.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "A letöltési szabályai elutasítják ezt a fájlt.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Egy letöltési szabályt nem sikerült kiértékelni ennél a fájlnál.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Az automatikus importálási újrapróbálások leálltak: az ismételt kísérletek nem jártak eredménnyel. Az ok elhárítása után próbálja újra az importálást.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -6004,6 +6016,33 @@ const hu: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Ez a keresés már nem fut.",
   "jobs.cancelSearchFailed": "Nem sikerült megszakítani a keresést.",
   "jobs.action.runArtworkNow": "Futtatás most (ütemezés felülírása)",
+  "operations.serversTab": "Kiszolgálók és korlátok",
+  "operations.servers": "Kiszolgálók",
+  "operations.noServers": "Még egy kiszolgáló sem jelentkezett.",
+  "operations.disk": "Lemez",
+  "operations.lowDisk": "A lemez majdnem megtelt",
+  "operations.idle": "Nincs aktív feladat",
+  "operations.bandwidth": "Használt sávszélesség",
+  "operations.driveToday": "Drive ma",
+  "operations.quota": "Napi Drive-kvóta",
+  "operations.quotaReached": "A kvóta betelt",
+  "operations.waitingSchedule": "Várakozás az ütemezett szünet végére.",
+  "operations.waitingQuota": "Várakozás: a Drive napi kvótája betelt.",
+  "operations.pauseUploads": "Feltöltések szüneteltetése éjfélig",
+  "operations.warnOnly": "Csak figyelmeztetés",
+  "operations.bandwidthCap": "Sávszélességkorlát",
+  "operations.pauses": "Szünetek",
+  "operations.localTime":
+    "A példány helyi ideje. Az éjfélen átnyúló szünetek a kijelölt napokon kezdődnek.",
+  "operations.noPauses": "Nincs ütemezett szünet.",
+  "operations.invalidPauseName":
+    "Adjon meg egy legfeljebb 80 karakteres nevet a szünetnek.",
+  "operations.quotaAction": "A kvóta elérésekor",
+  "operations.invalidQuota": "Adjon meg pozitív egész számot GB-ban.",
+  "operations.invalidBandwidth":
+    "Legfeljebb 64 kiszolgálóhoz adjon meg pozitív egész értékeket Mbps-ban.",
+  "operations.invalidWindow":
+    "Válasszon legalább egy napot és két eltérő időpontot.",
   "operations.title": "Műveletek",
   "operations.now": "Most",
   "operations.results": "Eredmények és hibák",
@@ -7698,6 +7737,9 @@ const hu: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} nem kötelező",
   "nzb.audioLanguageHint":
     "Hogyan áll ez a kiadás a hangsávnyelv-preferenciák szerint",
+  "nzb.audioLanguageProbable": "Valószínűleg portugál",
+  "nzb.audioLanguageProbableHint":
+    "A név több hangsávot ígér, de nem nevezi meg a nyelveket. A fájl hangsávjait a letöltés után ellenőrzi a rendszer.",
   "nzb.noResultsYet": "Még nincs egyező kiadás.",
   "nzb.currentFile": "Jelenlegi fájl",
   "nzb.searchFailed": "A kiadáskeresés sikertelen.",
@@ -8141,6 +8183,10 @@ const hu: LocaleDictionary = {
   "activity.selectedImportCount": "{{count}} kijelölve",
   "activity.importEmpty": "Nincsenek importálási elemek.",
   "activity.activityEmpty": "Nincs aktív letöltés.",
+  "activity.clientUnresponsive":
+    "A(z) {{client}} nem válaszol. Az alábbi letöltései elavultak lehetnek.",
+  "activity.clientUnresponsiveSince":
+    "A(z) {{client}} nem válaszol. A letöltései a következő időpont szerinti állapotban láthatók: {{time}}.",
   "activity.queueStale":
     "A sor adatai elavultak; a legutóbbi sikeres frissítés látható.",
   "queue.title": "Cím",
@@ -8190,6 +8236,14 @@ const hu: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Nem sikerült írni a médiatár célhelyére.",
   "queue.offer.sourceRetained": "Importálva. A letöltés megmaradt.",
+  "queue.importAnyway": "Importálás mindenképp",
+  "queue.importAnywayConfirmTitle": "Mindenképp importálja ezt a letöltést?",
+  "queue.importAnywayConfirmDescription":
+    "A beállított preferenciák csak ennél az importálásnál maradnak figyelmen kívül; minden más ellenőrzés érvényben marad. Ha a könyvtárban már megvan ez az elem, a fájlja nem cserélődik le; ahhoz használd a kézi importálást.",
+  "queue.importAnywayRan":
+    "Az importálás lefutott. Az eredmény a sorban látható.",
+  "queue.importAnywayFailed": "Ezt a letöltést nem sikerült importálni.",
+  "queue.clientOutdated": "Elavult: a kliens nem válaszol",
   "queue.retryImportNow": "Importálás újrapróbálása most",
   "queue.retryImportNowSuccess": "Az importálás hamarosan lefut.",
   "queue.retryImportNowFailed": "Nem sikerült újrapróbálni az importálást.",
@@ -9738,6 +9792,29 @@ const hu: LocaleDictionary = {
   "scoring.refreshFailed":
     "Nem sikerült frissíteni a pontszámokat. Ellenőrizze a kijelölést és a jogosultságait.",
   "mediaFile.primary": "Elsődleges",
+  "settings.automaticPrimary": "Az elsődleges fájl automatikus kiválasztása",
+  "settings.automaticPrimaryHelp":
+    "A fájlok változásakor vagy az elemzés végén minden könyvtárban a legtöbb pontot kapott fájl lesz az elsődleges. A kézi választások megmaradnak.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Elsődleges fájlok felülvizsgálata",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "A legjobb fájlok kiválasztása a teljes könyvtárban. A kézi választások és a lemezen lévő fájlok megmaradnak.",
+  "settings.primaryChanges": "Javasolt módosítások ezen az oldalon · {{count}}",
+  "settings.primaryMore":
+    "A következő oldalon további elemeket kell ellenőrizni.",
+  "jobs.primaryChanged": "Végrehajtott módosítások · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Az elsődleges fájl frissítés közben megváltozott. Próbálja újra.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Az elsődleges fájl kiválasztása nem érhető el.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "A módosítás nem vonható vissza, mert megváltozott az elsődleges fájl.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "A módosítás nem vonható vissza, mert a korábbi fájl már nem érhető el.",
+  "history.automaticPrimary": "Az elsődleges fájl automatikusan megváltozott",
+  "history.undoAutomaticPrimary":
+    "Kézzel kiválasztja ezt a korábbi fájlt? Ez felülírja a jelenlegi választást.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Az elsődleges fájl automatikus kiválasztása ki van kapcsolva.",
   "mediaFile.manualPrimary": "Elsődleges (kézi)",
   "mediaFile.clearManualPrimary": "Vissza az automatikus kiválasztáshoz",
   "mediaFile.additional": "További",
@@ -10226,6 +10303,8 @@ const hu: LocaleDictionary = {
   "status.indexerUpdated": "Indexelő frissítve.",
   "status.indexerSynced":
     "A(z) {{name}} által kezelt indexelők szinkronizálva.",
+  "status.indexerSyncedPublicDisabled":
+    "A(z) {{name}} által kezelt indexelők szinkronizálva. Kikapcsolva hagyott új nyilvános indexelők: {{count}}.",
   "status.mismatchRecoveryQueued":
     "{{count}} eltérés-helyreállítási elem sorba állítva.",
   "status.titleScanSuccess":
@@ -11742,6 +11821,23 @@ const hu: LocaleDictionary = {
     "Válassza ki, melyik szabály hajtson végre műveletet. A szabályok csak a saját nevükben járnak el, így az azonnali végrehajtáshoz egy szabály kell.",
   "settings.lifecycleRunStarted": "Futás elindítva.",
   "settings.lifecycleRunNotStarted": "Semmi sem indult el: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Legutóbbi kézi kiértékelés",
+  "settings.lifecycleEvaluationLeaveHint":
+    "A háttérben fut: elhagyhatja az oldalt, és később visszatérhet.",
+  "settings.lifecycleEvaluationResult":
+    "{{evaluated}} kiértékelve · {{matched}} egyezik · {{opened}} megnyitva · {{closed}} lezárva · {{held}} visszatartva · {{errors}} hiba",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Sikertelen szabályok: {{failed}}. A jelöltjeik visszatartva maradtak.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Az életciklus-szabályok ki vannak kapcsolva ezen a példányon.",
+  "settings.lifecycleRunReason.ruleDisabled": "Ez a szabály le van tiltva.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Az életciklus-műveletek szünetelnek ezen a példányon.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Ez a szabály már fut. Próbálja újra, ha befejeződött.",
+  "settings.lifecycleRunReason.evaluationRunning": "Ez a kiértékelés már fut.",
+  "settings.lifecycleRunReason.interrupted":
+    "A PrimeScryer leállt, mielőtt a kiértékelés befejeződött. Futtassa újra.",
   "settings.lifecycleEvaluationRunsTitle": "Kiértékelési futások",
   "settings.lifecycleEvaluationRunsEmpty":
     "Még nincs rögzített kiértékelési futás.",

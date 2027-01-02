@@ -15,7 +15,12 @@ export type ViewId =
   | "logs"
   | "system";
 export type SystemSection =
-  "overview" | "jobs" | "recycleBin" | "operations" | "operationResults";
+  | "overview"
+  | "jobs"
+  | "recycleBin"
+  | "operations"
+  | "operationResults"
+  | "operationServers";
 export type LogsSection = "logs" | "audit";
 export type ActivitySection = "activity" | "import" | "history";
 export type WantedSection =

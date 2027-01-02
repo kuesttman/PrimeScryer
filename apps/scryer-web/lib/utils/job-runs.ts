@@ -442,6 +442,18 @@ function jsonRecord(value: unknown): Record<string, unknown> | null {
   return isRecord(parsed) ? parsed : null;
 }
 
+export function primaryChangedCount(
+  run: Partial<Pick<JobRun, "jobKey" | "summaryJson">>,
+): number | null {
+  if (run.jobKey !== "LIBRARY_PRIMARY_FILES") return null;
+  const changed = jsonRecord(run.summaryJson)?.changed;
+  return typeof changed === "number" &&
+    Number.isSafeInteger(changed) &&
+    changed >= 0
+    ? changed
+    : null;
+}
+
 /** The reason code a failed library deletion run recorded in its summary. */
 export function libraryDeletionFailureReason(
   run: Pick<JobRun, "jobKey" | "summaryJson">,

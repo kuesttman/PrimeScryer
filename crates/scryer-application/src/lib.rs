@@ -773,6 +773,7 @@ pub use jobs::definitions::{
 };
 pub use jobs::external_work;
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
+pub use jobs::primary_library::{LibraryPrimaryFileChange, LibraryPrimaryFilesPreview};
 pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
@@ -887,14 +888,14 @@ pub use ports::{
     LifecycleActionJobReceiptTransition, LifecycleActionRunRepository,
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
     LifecycleCandidateMatch, LifecycleCandidateQuery, LifecycleCandidateRepository,
-    LifecycleClaimRepository, LifecycleDueCursor, LifecycleEvaluationRepository,
-    LifecycleEvaluationRunRepository, LifecycleExclusionRepository, LifecyclePosterDeletionDateRow,
-    LifecycleRuleScheduleAnchor, LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
-    LifecycleSequenceCompletionRepository, LifecycleStepAct, LocationOperationProgress,
-    LocationOperationRepository, LocationOwnershipClaim, LocationOwnershipOutcome,
-    LogicalBackupExporter, MEDIA_REQUEST_TITLE_IDENTITY_MAX_IDS, MediaAnalyzer,
-    MediaFileHashCandidate, MediaFileRepository, MediaRequestFingerprintSummary, MediaRequestOrder,
-    MediaRequestQuery, MediaRequestRepository, MediaRequestRequesterSummary,
+    LifecycleCandidateWrite, LifecycleClaimRepository, LifecycleDueCursor,
+    LifecycleEvaluationRepository, LifecycleEvaluationRunRepository, LifecycleExclusionRepository,
+    LifecyclePosterDeletionDateRow, LifecycleRuleScheduleAnchor, LifecycleRuleSetRepository,
+    LifecycleSearchJobRunCreation, LifecycleSequenceCompletionRepository, LifecycleStepAct,
+    LocationOperationProgress, LocationOperationRepository, LocationOwnershipClaim,
+    LocationOwnershipOutcome, LogicalBackupExporter, MEDIA_REQUEST_TITLE_IDENTITY_MAX_IDS,
+    MediaAnalyzer, MediaFileHashCandidate, MediaFileRepository, MediaRequestFingerprintSummary,
+    MediaRequestOrder, MediaRequestQuery, MediaRequestRepository, MediaRequestRequesterSummary,
     MediaServerConnectionRepository, MediaServerUser, MediaServerUserGroup,
     MediaServerUserGroupStatus, NOTIFICATION_REQUEST_SCHEMA_VERSION, NewMediaRequest,
     NormalizedIndexerSearchCandidate, NotificationActorPayload, NotificationAppPayload,

@@ -67,6 +67,12 @@ import {
   TOOLBAR_SELECT_LABEL,
   TOOLBAR_SHELL,
 } from "@/components/views/settings/rule-pane-section";
+import { LifecycleEvaluationJobCard } from "@/components/views/settings/lifecycle-evaluation-job-card";
+import {
+  lifecycleEvaluationActive,
+  shownLifecycleEvaluationJobs,
+  type LifecycleEvaluationJob,
+} from "@/lib/utils/lifecycle-evaluation-jobs";
 import { LifecycleDecidedActionsSummary } from "@/components/views/settings/lifecycle-action-summary";
 
 export type LifecycleLibraryOption = { id: string; name: string };
@@ -778,6 +784,9 @@ function RunOutcome({
 }
 
 export type LifecycleRunsPanelProps = {
+  evaluationJobs: LifecycleEvaluationJob[];
+  cancelingEvaluationJobId: string | null;
+  cancelEvaluationJob: (id: string) => void;
   evaluationRuns: LifecycleEvaluationRun[];
   actionRuns: LifecycleActionRun[];
   runsError: string | null;
@@ -793,6 +802,9 @@ export type LifecycleRunsPanelProps = {
 };
 
 export function LifecycleRunsPanel({
+  evaluationJobs,
+  cancelingEvaluationJobId,
+  cancelEvaluationJob,
   evaluationRuns,
   actionRuns,
   runsError,
@@ -812,6 +824,10 @@ export function LifecycleRunsPanel({
     ruleSetRecords.map((record) => [record.id, record.name]),
   );
   const everyRule = runScopeRuleSetId === LIFECYCLE_FILTER_ALL;
+  const scopeRuleSetId = everyRule ? null : runScopeRuleSetId;
+  const evaluating =
+    evaluationTriggering ||
+    lifecycleEvaluationActive(evaluationJobs, scopeRuleSetId);
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -857,15 +873,15 @@ export function LifecycleRunsPanel({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={evaluationTriggering}
+              disabled={evaluating}
               onClick={runEvaluationNow}
             >
-              {evaluationTriggering ? (
+              {evaluating ? (
                 <LoadingMark className="h-4 w-4" />
               ) : (
                 <Play className="h-4 w-4" />
               )}
-              {evaluationTriggering
+              {evaluating
                 ? t("settings.lifecycleRunEvaluationRunning")
                 : t("settings.lifecycleRunEvaluationNow")}
             </Button>
@@ -910,6 +926,21 @@ export function LifecycleRunsPanel({
           </p>
         ) : null}
         <PaneError message={runsError} />
+        {shownLifecycleEvaluationJobs(evaluationJobs, scopeRuleSetId).map(
+          (job) => (
+            <LifecycleEvaluationJobCard
+              key={job.id}
+              job={job}
+              scopeName={
+                job.ruleSetId === null
+                  ? t("settings.lifecycleRunScopeAll")
+                  : (ruleNames.get(job.ruleSetId) ?? job.ruleSetId)
+              }
+              canceling={cancelingEvaluationJobId === job.id}
+              onCancel={() => cancelEvaluationJob(job.id)}
+            />
+          ),
+        )}
       </div>
 
       <PaneSection

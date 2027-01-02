@@ -1271,7 +1271,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
     assert_eq!(
-        query_field_count, 324,
+        query_field_count, 332,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies add one mutation, resetProxyHostKey: SSH host keys
@@ -1746,7 +1746,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 468,
+        mutation_field_count, 475,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1810,7 +1810,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `localTranscodeWorkerChanged`: 20->21.
     // The lists of transcode workers and SSH hosts follow
     // `transcodeWorkersChanged`: 21->22.
-    assert_eq!(subscription_field_count, 22);
+    assert_eq!(subscription_field_count, 23);
     // Indexer search: the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
@@ -2775,8 +2775,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         // External work adds two payloads, three inputs and five enums.
         // Manual episode assignment and clearing a manual choice.
         // Servers and limits add seven objects, four inputs and two enums.
-        // Library rules add eight objects, three inputs and three enums.
-        1620,
+        1636,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -2973,7 +2972,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["TelegramFile", "TelegramFileCounts", "TelegramHistory"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 880);
+    assert_eq!(kind_count("OBJECT"), 891);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -3027,7 +3026,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The intake inventory adds one input: 326->327.
     // Tagged media files add one input: 327->328.
     // Intake identification: 328->331.
-    assert_eq!(kind_count("INPUT_OBJECT"), 352);
+    assert_eq!(kind_count("INPUT_OBJECT"), 355);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -3125,14 +3124,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Editorial decisions and connection tests add two enums each: 348->352.
     // The execution review adds its state and action enums: 352->354.
     // Improvement reasons add one: 357->358.
-    assert_eq!(kind_count("ENUM"), 372);
+    assert_eq!(kind_count("ENUM"), 373);
     // Catalog list uploads use their own scalar, which refuses a reference
     // to no file with a reason: SCALAR 10->11.
     // Drive key files have their own scalar, whose errors quote nothing:
     // SCALAR 11->12.
     // The Google client and return carry their own sensitive scalar:
     // SCALAR 12->13.
-    assert_eq!(kind_count("SCALAR"), 14);
+    assert_eq!(kind_count("SCALAR"), 15);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
     assert!(mutation_field_names.contains(&"diagnoseMediaFile"));
@@ -5412,7 +5411,13 @@ async fn graphql_introspection_provider_configs_use_typed_config_values() {
             &format!("{type_alias}.storedSecretKeys"),
         );
     }
-    for field_name in ["parentConfigId", "createdIds", "updatedIds", "deletedIds"] {
+    for field_name in [
+        "parentConfigId",
+        "createdIds",
+        "disabledPublicIds",
+        "updatedIds",
+        "deletedIds",
+    ] {
         let field = output_field("indexerSyncPayload", field_name);
         if field_name == "parentConfigId" {
             assert_non_null_id(field, "IndexerConfigSyncPayload.parentConfigId");
@@ -6888,6 +6893,8 @@ async fn graphql_introspection_title_acquisition_inputs_use_id_fields() {
         ("clearManualPrimary", "episodeId"),
         ("clearManualPrimary", "seriesMovieLinkId"),
         ("setPrimaryMovieFile", "seriesMovieLinkId"),
+        ("setPrimaryMovieFile", "expectedPrimaryFileId"),
+        ("setPrimaryEpisodeFile", "expectedPrimaryFileId"),
         // Nullable: a search names either a title or a query.
         ("searchReleases", "titleId"),
         ("searchReleases", "seriesMovieLinkId"),

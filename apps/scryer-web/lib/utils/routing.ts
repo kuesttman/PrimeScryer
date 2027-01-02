@@ -486,6 +486,7 @@ export const SYSTEM_SECTION_PATH: Record<SystemSection, string> = {
   jobs: "jobs",
   operations: "operations",
   operationResults: "operations/results",
+  operationServers: "operations/servers",
   recycleBin: "recycle-bin",
 };
 
@@ -1302,10 +1303,15 @@ export function resolveAppRoute(
     if (
       normalizedSegments[1] === "operations" &&
       (rawSegments.length === 2 ||
-        (rawSegments.length === 3 && normalizedSegments[2] === "results"))
+        (rawSegments.length === 3 &&
+          ["results", "servers"].includes(normalizedSegments[2])))
     ) {
       const systemSection =
-        rawSegments.length === 2 ? "operations" : "operationResults";
+        rawSegments.length === 2
+          ? "operations"
+          : normalizedSegments[2] === "servers"
+            ? "operationServers"
+            : "operationResults";
       return canonicalOrRedirect(
         currentPath,
         parsedRoute(`/system/${SYSTEM_SECTION_PATH[systemSection]}`, "system", {

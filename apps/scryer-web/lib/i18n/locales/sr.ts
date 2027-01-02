@@ -1725,6 +1725,18 @@ const sr: LocaleDictionary = {
     "Овај поновни покушај увоза је већ у току или чека усклађивање.",
   "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
     "Запис увоза за поновни покушај није пронађен.",
+  "error.reason.IMPORT_ANYWAY_NOT_OFFERED":
+    "Ниједна поставка не задржава овај увоз, па нема шта да се ипак увезе. Освежите ред чекања.",
+  "error.reason.IMPORT_PREFERENCE_AUDIO_LANGUAGE":
+    "Датотека нема звук на обавезном језику.",
+  "error.reason.IMPORT_PREFERENCE_NOT_AS_ANNOUNCED":
+    "Квалитет датотеке није онај који је издање навело.",
+  "error.reason.IMPORT_PREFERENCE_PROFILE_REFUSED":
+    "Профил квалитета наслова одбија ову датотеку.",
+  "error.reason.IMPORT_PREFERENCE_RULE_BLOCKED":
+    "Ваша правила преузимања одбијају ову датотеку.",
+  "error.reason.IMPORT_PREFERENCE_RULE_ERROR":
+    "Правило преузимања није могло да се процени за ову датотеку.",
   "error.reason.IMPORT_RETRY_LIMIT_REACHED":
     "Аутоматски поновни покушаји увоза су заустављени: поновљени покушаји нису напредовали. Поново покрените увоз када се узрок отклони.",
   "error.reason.IMPORT_DISC_REMUX_ENDED":
@@ -5982,6 +5994,32 @@ const sr: LocaleDictionary = {
   "jobs.cancelSearchNotRunning": "Ова претрага више није у току.",
   "jobs.cancelSearchFailed": "Претрага није могла да се откаже.",
   "jobs.action.runArtworkNow": "Покрени сада (мимо распореда)",
+  "operations.serversTab": "Сервери и ограничења",
+  "operations.servers": "Сервери",
+  "operations.noServers": "Још се ниједан сервер није јавио.",
+  "operations.disk": "Диск",
+  "operations.lowDisk": "Диск је скоро пун",
+  "operations.idle": "Нема активних задатака",
+  "operations.bandwidth": "Искоришћен проток",
+  "operations.driveToday": "Диск данас",
+  "operations.quota": "Дневна квота Диска",
+  "operations.quotaReached": "Квота је достигнута",
+  "operations.waitingSchedule": "Чека се крај заказане паузе.",
+  "operations.waitingQuota": "На чекању: дневна квота за Drive је достигнута.",
+  "operations.pauseUploads": "Паузирај отпремања до поноћи",
+  "operations.warnOnly": "Само упозори",
+  "operations.bandwidthCap": "Ограничење протока",
+  "operations.pauses": "Термини пауза",
+  "operations.localTime":
+    "Локално време инстанце. Паузе које трају и после поноћи почињу изабраним данима.",
+  "operations.noPauses": "Нема заказаних пауза.",
+  "operations.invalidPauseName": "Унесите назив паузе до 80 знакова.",
+  "operations.quotaAction": "Када се достигне квота",
+  "operations.invalidQuota": "Унесите позитиван цео број у GB.",
+  "operations.invalidBandwidth":
+    "Унесите позитивне целе бројеве у Mbps за највише 64 сервера.",
+  "operations.invalidWindow":
+    "Изаберите бар један дан и два различита времена.",
   "operations.title": "Операције",
   "operations.now": "Сада",
   "operations.results": "Резултати и грешке",
@@ -7681,6 +7719,9 @@ const sr: LocaleDictionary = {
   "nzb.audioLanguageOptionalHits": "+{{count}} опционо",
   "nzb.audioLanguageHint":
     "Како се ово издање рангира према жељеним језицима звука",
+  "nzb.audioLanguageProbable": "Вероватно португалски",
+  "nzb.audioLanguageProbableHint":
+    "Назив обећава више звучних записа, али не наводи језике. Звучни записи датотеке проверавају се након преузимања.",
   "nzb.noResultsYet": "Још нема подударних издања.",
   "nzb.currentFile": "Тренутна датотека",
   "nzb.searchFailed": "Претрага издања није успела.",
@@ -8113,6 +8154,10 @@ const sr: LocaleDictionary = {
   "activity.selectedImportCount": "Изабрано: {{count}}",
   "activity.importEmpty": "Нема ставки увоза.",
   "activity.activityEmpty": "Нема активних преузимања.",
+  "activity.clientUnresponsive":
+    "{{client}} не одговара. Његова преузимања испод могу бити застарела.",
+  "activity.clientUnresponsiveSince":
+    "{{client}} не одговара. Његова преузимања су приказана према стању од {{time}}.",
   "activity.queueStale":
     "Подаци реда чекања су застарели; приказано је последње успешно освежавање.",
   "queue.title": "Наслов",
@@ -8159,6 +8204,14 @@ const sr: LocaleDictionary = {
   "queue.offer.destinationUnwritable":
     "Упис на одредиште у библиотеци није успео.",
   "queue.offer.sourceRetained": "Увезено. Преузета датотека је сачувана.",
+  "queue.importAnyway": "Ипак увези",
+  "queue.importAnywayConfirmTitle": "Ипак увести ово преузимање?",
+  "queue.importAnywayConfirmDescription":
+    "Ваше поставке се занемарују само за овај увоз; све остале провере и даље важе. Ако библиотека већ има ову ставку, њена датотека се не замењује; за то користите ручни увоз.",
+  "queue.importAnywayRan":
+    "Увоз је извршен. Резултат је приказан у реду чекања.",
+  "queue.importAnywayFailed": "Ово преузимање није могло да се увезе.",
+  "queue.clientOutdated": "Застарело: клијент не одговара",
   "queue.retryImportNow": "Поново покушај увоз сада",
   "queue.retryImportNowSuccess": "Увоз ће се ускоро покренути.",
   "queue.retryImportNowFailed": "Поновни покушај увоза није успео.",
@@ -9692,6 +9745,28 @@ const sr: LocaleDictionary = {
   "scoring.refreshFailed":
     "Бодови нису могли да се освеже. Проверите избор и дозволе.",
   "mediaFile.primary": "Главна",
+  "settings.automaticPrimary": "Аутоматски изабери главну датотеку",
+  "settings.automaticPrimaryHelp":
+    "У свим библиотекама изабери датотеку са највише бодова када се датотеке промене или се анализа заврши. Ручни избори се задржавају.",
+  "jobs.builtin.LibraryPrimaryFiles.name": "Поново процени главне датотеке",
+  "jobs.builtin.LibraryPrimaryFiles.description":
+    "Изабери најбоље датотеке у целој библиотеци. Ручни избори и датотеке на диску се задржавају.",
+  "settings.primaryChanges": "Предложене промене на овој страници · {{count}}",
+  "settings.primaryMore": "На следећој страници има још ставки за проверу.",
+  "jobs.primaryChanged": "Примењене промене · {{count}}",
+  "error.reason.JOB_PRIMARY_SELECTION_CHANGED":
+    "Главна датотека се променила током ажурирања. Покушајте поново.",
+  "error.reason.JOB_PRIMARY_SELECTION_UNAVAILABLE":
+    "Избор главне датотеке није доступан.",
+  "error.reason.CATALOG_PRIMARY_UNDO_STALE":
+    "Није могуће поништити промену јер се главна датотека променила.",
+  "error.reason.CATALOG_PRIMARY_UNDO_FILE_MISSING":
+    "Није могуће поништити промену јер претходна датотека више није доступна.",
+  "history.automaticPrimary": "Главна датотека је аутоматски промењена",
+  "history.undoAutomaticPrimary":
+    "Ручно изабрати ову претходну датотеку? Замениће тренутни избор.",
+  "error.reason.JOB_AUTOMATIC_PRIMARY_DISABLED":
+    "Аутоматски избор главне датотеке је искључен.",
   "mediaFile.manualPrimary": "Главна (ручно)",
   "mediaFile.clearManualPrimary": "Врати аутоматски избор",
   "mediaFile.additional": "Додатна",
@@ -10174,6 +10249,8 @@ const sr: LocaleDictionary = {
   "status.indexerUpdated": "Индексер је ажуриран.",
   "status.indexerSynced":
     "Синхронизовани су индексери којима управља {{name}}.",
+  "status.indexerSyncedPublicDisabled":
+    "Синхронизовани су индексери којима управља {{name}}. Нови јавни индексери који су остали искључени: {{count}}.",
   "status.mismatchRecoveryQueued":
     "Ставке за опоравак неподударања стављене у ред: {{count}}.",
   "status.titleScanSuccess":
@@ -11701,6 +11778,23 @@ const sr: LocaleDictionary = {
     "Изаберите правило на коме се делује. Правила делују само за себе, па деловање сада захтева једно правило.",
   "settings.lifecycleRunStarted": "Покретање је започето.",
   "settings.lifecycleRunNotStarted": "Ништа није покренуто: {{message}}",
+  "settings.lifecycleEvaluationLastTitle": "Последња ручна процена",
+  "settings.lifecycleEvaluationLeaveHint":
+    "Ради у позадини: можете напустити ову страницу и вратити се.",
+  "settings.lifecycleEvaluationResult":
+    "процењено {{evaluated}} · подудара се {{matched}} · отворено {{opened}} · затворено {{closed}} · задржано {{held}} · грешке {{errors}}",
+  "settings.lifecycleEvaluationRulesFailed":
+    "Неуспела правила: {{failed}}. Њихови кандидати су задржани.",
+  "settings.lifecycleRunReason.gateDisabled":
+    "Правила животног циклуса су искључена за ову инстанцу.",
+  "settings.lifecycleRunReason.ruleDisabled": "Ово правило је искључено.",
+  "settings.lifecycleRunReason.actionsPaused":
+    "Радње животног циклуса су паузиране за ову инстанцу.",
+  "settings.lifecycleRunReason.ruleRunning":
+    "Ово правило се већ извршава. Покушајте поново када се заврши.",
+  "settings.lifecycleRunReason.evaluationRunning": "Ова процена је већ у току.",
+  "settings.lifecycleRunReason.interrupted":
+    "PrimeScryer се зауставио пре него што је процена завршена. Покрените је поново.",
   "settings.lifecycleEvaluationRunsTitle": "Покретања процене",
   "settings.lifecycleEvaluationRunsEmpty":
     "Још нема забележених покретања процене.",

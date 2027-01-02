@@ -3,10 +3,35 @@ import test from "node:test";
 
 import {
   formatScore,
+  hasProbableAudioLanguage,
   parseScoreLog,
+  scoreEntryLabelKey,
   scoreEntryTone,
   toScoreLogEntries,
 } from "./score-log.ts";
+
+test("a probable audio language is named only when the decision itself says so", () => {
+  const probable = {
+    code: "audio_language_probable",
+    delta: 0,
+    source: "builtin",
+  };
+  assert.equal(hasProbableAudioLanguage([probable]), true);
+  assert.equal(
+    scoreEntryLabelKey({ code: probable.code }),
+    "nzb.audioLanguageProbable",
+  );
+  // A rule may use any code; its entry keeps the code its author chose.
+  assert.equal(
+    hasProbableAudioLanguage([{ ...probable, source: "user:abc" }]),
+    false,
+  );
+  assert.equal(
+    hasProbableAudioLanguage([{ ...probable, code: "quality_tier_1" }]),
+    false,
+  );
+  assert.equal(hasProbableAudioLanguage(null), false);
+});
 
 test("reads every rule source shape the backend records", () => {
   assert.deepEqual(

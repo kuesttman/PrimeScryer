@@ -1302,7 +1302,8 @@ function RootSidebarContent({
     if (view === "system") {
       if (
         systemSection === "operations" ||
-        systemSection === "operationResults"
+        systemSection === "operationResults" ||
+        systemSection === "operationServers"
       )
         return t("operations.title");
       return SYSTEM_SUB_PAGES.find((entry) => entry.id === systemSection)
@@ -1669,7 +1670,8 @@ function RootSidebarContent({
                             view === "system" &&
                             (systemSection === item.id ||
                               (operations &&
-                                systemSection === "operationResults"));
+                                (systemSection === "operationResults" ||
+                                  systemSection === "operationServers")));
                           return (
                             <React.Fragment key={`system-${item.id}`}>
                               <SidebarMenuItem>
@@ -1711,6 +1713,11 @@ function RootSidebarContent({
                                         id: "operationResults",
                                         label: "operations.results",
                                         icon: ClipboardList,
+                                      },
+                                      {
+                                        id: "operationServers",
+                                        label: "operations.serversTab",
+                                        icon: Server,
                                       },
                                     ] as const
                                   ).map(

@@ -144,6 +144,8 @@ pub enum AppPermissionValue {
     ManageCatalogSettings,
     /// Allows following public lists, managing list exclusions, and setting members' list policies.
     ManageLists,
+    /// Allows using the panel agent under the current account.
+    UseAgent,
 }
 
 /// Account origin used for login and authorization behavior.
@@ -175,6 +177,7 @@ impl AppPermissionValue {
             Self::ManageSystemSettings => AppPermission::ManageSystemSettings,
             Self::ManageCatalogSettings => AppPermission::ManageCatalogSettings,
             Self::ManageLists => AppPermission::ManageLists,
+            Self::UseAgent => AppPermission::UseAgent,
         }
     }
 
@@ -185,6 +188,7 @@ impl AppPermissionValue {
             AppPermission::ManageSystemSettings => Self::ManageSystemSettings,
             AppPermission::ManageCatalogSettings => Self::ManageCatalogSettings,
             AppPermission::ManageLists => Self::ManageLists,
+            AppPermission::UseAgent => Self::UseAgent,
         }
     }
 }

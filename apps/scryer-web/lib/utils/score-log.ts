@@ -14,6 +14,27 @@ export type ScoreLogEntry = {
   label?: string;
 };
 
+/** The release may carry Portuguese: a multi-audio marker with no language named. */
+const AUDIO_LANGUAGE_PROBABLE_CODE = "audio_language_probable";
+
+/** The i18n key that names a built-in entry, or null to show its code. */
+export function scoreEntryLabelKey(
+  entry: Pick<ScoreLogEntry, "code" | "origin">,
+): string | null {
+  return !entry.origin && entry.code === AUDIO_LANGUAGE_PROBABLE_CODE
+    ? "nzb.audioLanguageProbable"
+    : null;
+}
+
+/** Whether the decision let the release through on a language it only probably carries. */
+export function hasProbableAudioLanguage(
+  scoringLog: readonly unknown[] | null | undefined,
+): boolean {
+  return toScoreLogEntries(scoringLog).some(
+    (entry) => scoreEntryLabelKey(entry) !== null,
+  );
+}
+
 export type ScoreTone = "positive" | "negative" | "neutral";
 
 export function formatScore(score: number | null | undefined): string {

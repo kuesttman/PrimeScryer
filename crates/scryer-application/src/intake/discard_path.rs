@@ -2,7 +2,7 @@ use scryer_domain::{AppPermission, User};
 use scryer_google_drive::{DriveItem, DriveItemKind};
 use unicode_normalization::UnicodeNormalization;
 
-use super::archive_scope::DiscardPath;
+use super::archive_scope::{DEFAULT_DISCARD_PATH, DiscardPath};
 use super::execution_review::{Block, Reads, ReviewDrive, single_parent};
 use super::refusal;
 use crate::library::recycle_bin::RECYCLE_DIR_NAME;
@@ -24,6 +24,36 @@ pub(super) fn parse_discard_path(path: &str) -> AppResult<Vec<String>> {
         return Err(refused(refusal::EXEC_DISCARD_PATH_INVALID));
     }
     Ok(parts.iter().map(|part| part.nfc().collect()).collect())
+}
+
+/// The discards folders of one shared drive, which no intake may list or enter:
+/// the default one always, and the configured one.
+#[derive(Clone, Debug)]
+pub struct DiscardPaths(Vec<Vec<String>>);
+
+impl DiscardPaths {
+    pub fn protecting(configured: &str) -> AppResult<Self> {
+        let mut paths = vec![parse_discard_path(DEFAULT_DISCARD_PATH)?];
+        let configured = parse_discard_path(configured)?;
+        if !paths.contains(&configured) {
+            paths.push(configured);
+        }
+        Ok(Self(paths))
+    }
+
+    /// Whether `folder`, its NFC names from the top of the drive, is a discards
+    /// folder or inside one.
+    pub fn cover(&self, folder: &[String]) -> bool {
+        self.0.iter().any(|path| folder.starts_with(path))
+    }
+
+    /// Whether the child `name` of `parent` is a discards folder.
+    pub fn name_child(&self, parent: &[String], name: &str) -> bool {
+        self.0.iter().any(|path| {
+            path.split_last()
+                .is_some_and(|(last, above)| above == parent && name.nfc().eq(last.chars()))
+        })
+    }
 }
 
 /// Resolves the extant prefix and stops at the first missing segment.
@@ -164,4 +194,51 @@ impl AppUseCase {
 
 fn refused(code: &'static str) -> AppError {
     refusal::execution_boundary(code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(path: &str) -> Vec<String> {
+        path.split('/')
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn a_configured_path_adds_to_the_default_one() {
+        let standard = DiscardPaths::protecting(DEFAULT_DISCARD_PATH).unwrap();
+        // Saved as NFC; Drive may answer with the decomposed form.
+        let custom = DiscardPaths::protecting("Downloads/Ja\u{301} vistos").unwrap();
+        for paths in [&standard, &custom] {
+            assert!(paths.cover(&folder("Downloads/Descartados")));
+            assert!(paths.cover(&folder("Downloads/Descartados/Title/Season 1")));
+            assert!(paths.name_child(&folder("Downloads"), "Descartados"));
+            assert!(!paths.cover(&folder("")));
+            assert!(!paths.cover(&folder("Downloads")));
+            // The same name anywhere else is an ordinary folder.
+            assert!(!paths.cover(&folder("Descartados")));
+            assert!(!paths.cover(&folder("Downloads/Other/Descartados")));
+            assert!(!paths.name_child(&folder(""), "Descartados"));
+            assert!(!paths.name_child(&folder("Downloads/Other"), "Descartados"));
+        }
+        assert!(!standard.cover(&folder("Downloads/J\u{e1} vistos")));
+        assert!(custom.cover(&folder("Downloads/J\u{e1} vistos/Title")));
+        for name in ["J\u{e1} vistos", "Ja\u{301} vistos"] {
+            assert!(!standard.name_child(&folder("Downloads"), name));
+            assert!(custom.name_child(&folder("Downloads"), name));
+        }
+    }
+
+    #[test]
+    fn a_path_that_cannot_be_read_is_refused_instead_of_ignored() {
+        assert_eq!(
+            DiscardPaths::protecting("Downloads/../Archive")
+                .unwrap_err()
+                .validation_reason(),
+            Some(refusal::EXEC_DISCARD_PATH_INVALID)
+        );
+    }
 }
