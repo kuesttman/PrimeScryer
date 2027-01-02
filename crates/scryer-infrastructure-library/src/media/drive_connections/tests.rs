@@ -19,7 +19,7 @@ use scryer_application::drive_connections::{
     DriveAbilities, DriveAccount, DriveAccountKind, DriveConnections, DriveCredential, DriveFolder,
     DriveFolders, DriveRoot, SealedSecret, SecretText, SharedDrives, refusal,
 };
-use scryer_application::intake::{IntakeScope, MAX_DEPTH, refusal as intake};
+use scryer_application::intake::{DiscardPaths, IntakeScope, MAX_DEPTH, refusal as intake};
 use scryer_application::{AppError, AppResult};
 use scryer_google_drive::{
     DriveItem, DriveWrite, DriveWriteDestination, DriveWriteOutcome, DriveWriteParent, FolderPage,
@@ -662,6 +662,7 @@ impl DriveGateway for PausedGateway {
         _credential: &DriveCredential,
         _root: &DriveRoot,
         _entry_id: &str,
+        _discards: &DiscardPaths,
         _deadline: tokio::time::Instant,
     ) -> DriveResult<()> {
         unreachable!("not part of saving a folder")
@@ -1019,6 +1020,9 @@ async fn fake_drive(held: bool) -> FakeDrive {
                             "intake-sibling-b",
                         ]
                         .into_iter()
+                        .chain(DISCARD_TREE.iter().map(|(id, ..)| *id))
+                        // Last: every list also names the drive.
+                        .chain(["intake-drive"])
                         .find(|id| head.contains(id))
                         .expect("known list parent");
                         seen.lock().unwrap().push(format!("list {folder}"));
@@ -1169,6 +1173,20 @@ fn fake_folder(id: &str) -> (&'static str, serde_json::Value) {
     }
 }
 
+const DEFAULT_DISCARDS: &str = "Downloads/Descartados";
+
+/// Folders of `intake-drive` as (id, parent, name).
+const DISCARD_TREE: [(&str, &str, &str); 7] = [
+    ("intake-downloads", "intake-drive", "Downloads"),
+    ("intake-homonym-top", "intake-drive", "Descartados"),
+    ("intake-discards", "intake-downloads", "Descartados"),
+    ("intake-quarantine", "intake-downloads", "Quarentena"),
+    // Decomposed, as Drive may hold it.
+    ("intake-archive", "intake-quarantine", "Ja\u{301} vistos"),
+    ("intake-homonym", "intake-quarantine", "Descartados"),
+    ("intake-old-season", "intake-archive", "Season"),
+];
+
 fn fake_intake_folder(id: &str) -> serde_json::Value {
     use serde_json::json;
 
@@ -1198,7 +1216,15 @@ fn fake_intake_folder(id: &str) -> serde_json::Value {
             "intake-sibling-a" | "intake-sibling-b" => {
                 folder["parents"] = json!(["intake-entry"]);
             }
-            _ => {}
+            "intake-drive" => folder["parents"] = json!([]),
+            id => {
+                if let Some((_, parent, name)) =
+                    DISCARD_TREE.iter().find(|(folder, ..)| *folder == id)
+                {
+                    folder["name"] = json!(name);
+                    folder["parents"] = json!([parent]);
+                }
+            }
         }
     }
     folder
@@ -1263,6 +1289,14 @@ fn fake_inventory_response(
 fn fake_intake_list(folder: &str, head: &str) -> serde_json::Value {
     use serde_json::json;
 
+    if folder == "intake-drive" || DISCARD_TREE.iter().any(|(id, ..)| *id == folder) {
+        let files: Vec<_> = DISCARD_TREE
+            .iter()
+            .filter(|(_, parent, _)| *parent == folder)
+            .map(|(id, ..)| fake_intake_folder(id))
+            .collect();
+        return json!({"files": files});
+    }
     let kept = json!({
         "id": "intake-pruned", "name": "skip", "mimeType": "application/vnd.google-apps.folder",
         "driveId": "intake-drive", "parents": ["intake-entry"],
@@ -1596,6 +1630,10 @@ impl DriveRepository for SlowAnswer {
 
     async fn list_roots(&self) -> AppResult<Vec<DriveRoot>> {
         self.inner.list_roots().await
+    }
+
+    async fn discard_path(&self, drive_id: &str) -> AppResult<Option<String>> {
+        self.inner.discard_path(drive_id).await
     }
 
     async fn save_root(
@@ -2906,6 +2944,7 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
         folder_name: "Root".into(),
     };
     let at = Utc.with_ymd_and_hms(2026, 1, 1, 0, 0, 0).unwrap();
+    let discards = DiscardPaths::protecting(DEFAULT_DISCARDS).unwrap();
     let mut cache = IntakeAncestorCache::default();
     macro_rules! read_page {
         ($now:expr, $folder:expr, $path:expr, $token:expr) => {
@@ -2916,6 +2955,7 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
                     entry: Some(IntakePath {
                         folder_id: "intake-entry",
                         relative_path: $path,
+                        discards: &discards,
                     }),
                     ancestors: Some((&mut cache, $now)),
                 },
@@ -2983,6 +3023,259 @@ async fn inventory_reuses_ancestors_until_expiry_and_checks_a_moved_target() {
     .unwrap_err();
     assert_eq!(error, intake::FOLDER_OUTSIDE_ROOT);
     assert_eq!(*fake.asked.lock().unwrap(), ["intake-nested"]);
+}
+
+#[tokio::test]
+async fn the_configured_and_the_default_discards_are_never_listed_or_entered() {
+    use scryer_application::intake::IntakePath;
+
+    let fake = fake_drive(false).await;
+    let gateway = fake.gateway();
+    let key = DriveCredential {
+        account_id: "discards".into(),
+        kind: DriveAccountKind::ServiceAccount,
+        revision: 1,
+        key: SecretText::new(key_file()),
+    };
+    let root = DriveRoot {
+        drive_id: "intake-drive".into(),
+        drive_name: "Drive".into(),
+        folder_id: "intake-drive".into(),
+        folder_name: "Drive".into(),
+    };
+    let deadline = || tokio::time::Instant::now() + ROOT_CHECKS_TIME;
+    for (configured, listings, refused) in [
+        (
+            DEFAULT_DISCARDS,
+            vec![
+                (
+                    "intake-drive",
+                    vec!["intake-downloads", "intake-homonym-top"],
+                ),
+                ("intake-downloads", vec!["intake-quarantine"]),
+                (
+                    "intake-quarantine",
+                    vec!["intake-archive", "intake-homonym"],
+                ),
+                ("intake-archive", vec!["intake-old-season"]),
+            ],
+            vec!["intake-discards"],
+        ),
+        (
+            "Downloads/Quarentena/J\u{e1} vistos",
+            vec![
+                (
+                    "intake-drive",
+                    vec!["intake-downloads", "intake-homonym-top"],
+                ),
+                ("intake-downloads", vec!["intake-quarantine"]),
+                ("intake-quarantine", vec!["intake-homonym"]),
+                ("intake-homonym", vec![]),
+            ],
+            vec!["intake-discards", "intake-archive", "intake-old-season"],
+        ),
+        (
+            "Descartados",
+            vec![
+                ("intake-drive", vec!["intake-downloads"]),
+                ("intake-downloads", vec!["intake-quarantine"]),
+            ],
+            vec!["intake-discards", "intake-homonym-top"],
+        ),
+    ] {
+        let discards = DiscardPaths::protecting(configured).unwrap();
+        let scope = |folder_id, relative_path| IntakeScope {
+            root: &root,
+            entry: Some(IntakePath {
+                folder_id,
+                relative_path,
+                discards: &discards,
+            }),
+            ancestors: None,
+        };
+        for (folder, expected) in listings {
+            within(gateway.check_intake_anchor(&key, &root, folder, &discards, deadline()))
+                .await
+                .unwrap();
+            let page =
+                within(gateway.intake_page(&key, scope(folder, ""), folder, 200, None, deadline()))
+                    .await
+                    .unwrap();
+            let ids: Vec<_> = page.items.iter().map(|item| item.id.as_str()).collect();
+            assert_eq!(ids, expected, "{configured}: {folder}");
+            assert_eq!(page.observed, expected.len());
+            assert!(page.skipped_ids.is_empty());
+        }
+        for folder in refused {
+            let anchor =
+                within(gateway.check_intake_anchor(&key, &root, folder, &discards, deadline()))
+                    .await;
+            assert_eq!(
+                anchor,
+                Err(intake::ANCHOR_UNUSABLE),
+                "{configured}: {folder}"
+            );
+            fake.asked.lock().unwrap().clear();
+            let page =
+                within(gateway.intake_page(&key, scope(folder, ""), folder, 200, None, deadline()))
+                    .await;
+            assert_eq!(
+                page.unwrap_err(),
+                intake::ANCHOR_UNUSABLE,
+                "{configured}: {folder}"
+            );
+            assert!(
+                !fake
+                    .asked
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|call| call.starts_with("list "))
+            );
+        }
+    }
+    // A folder observed before the path was configured is not read after it.
+    let discards = DiscardPaths::protecting("Downloads/Quarentena/J\u{e1} vistos").unwrap();
+    let page = within(gateway.intake_page(
+        &key,
+        IntakeScope {
+            root: &root,
+            entry: Some(IntakePath {
+                folder_id: "intake-quarantine",
+                relative_path: "J\u{e1} vistos/Season/",
+                discards: &discards,
+            }),
+            ancestors: None,
+        },
+        "intake-old-season",
+        200,
+        None,
+        deadline(),
+    ))
+    .await;
+    assert_eq!(page.unwrap_err(), intake::ANCHOR_UNUSABLE);
+}
+
+async fn an_inventory_reads_the_discard_path_of_its_drive(harness: &Harness) {
+    use crate::queries::sql_runtime::SqlRuntime;
+    use scryer_application::intake::{Inventory, InventoryState};
+
+    seed_inventory_user(harness, "operator").await;
+    let fake = fake_drive(false).await;
+    let store = Arc::new(DriveConnectionStore::new(harness.datastore.clone()));
+    let drive = DriveConnections::new(
+        store.clone(),
+        Arc::new(KeyedDriveSecretCipher::new(Arc::new(RwLock::new(Some(
+            EncryptionKey::generate(),
+        ))))),
+        Arc::new(fake.gateway()),
+        Arc::new(SystemDriveClock),
+    )
+    .with_inventory(Inventory::new(Arc::new(super::IntakeStore::new(
+        harness.datastore.clone(),
+    ))));
+    drive
+        .add_service_accounts(vec![SecretText::new(key_file())], None)
+        .await
+        .unwrap();
+    let account = drive.accounts().await.unwrap().remove(0);
+    let root = DriveRoot {
+        drive_id: "intake-drive".into(),
+        drive_name: "Drive".into(),
+        folder_id: "intake-drive".into(),
+        folder_name: "Drive".into(),
+    };
+    assert_eq!(store.discard_path("intake-drive").await.unwrap(), None);
+    assert_eq!(
+        store
+            .save_root(root, (&account.id, 1), Utc::now())
+            .await
+            .unwrap(),
+        AccountWrite::Done
+    );
+    assert_eq!(
+        store.discard_path("intake-drive").await.unwrap().as_deref(),
+        Some(DEFAULT_DISCARDS)
+    );
+    let inventory = drive.inventory().unwrap();
+    for (configured, entry, state, observed) in [
+        // Quarantine, its two folders and the season inside one of them.
+        (None, "intake-downloads", InventoryState::Ready, 4),
+        (None, "intake-archive", InventoryState::Ready, 1),
+        (
+            Some("Downloads/Quarentena/J\u{e1} vistos"),
+            "intake-downloads",
+            InventoryState::Ready,
+            2,
+        ),
+        (
+            Some("Downloads/Quarentena/J\u{e1} vistos"),
+            "intake-archive",
+            InventoryState::Failed,
+            0,
+        ),
+        (
+            Some("Downloads/Quarentena/J\u{e1} vistos"),
+            "intake-discards",
+            InventoryState::Failed,
+            0,
+        ),
+    ] {
+        if let Some(path) = configured {
+            SqlRuntime::execute_write(
+                &harness.datastore,
+                "test_configure_discard_path",
+                "UPDATE ps_drive_roots SET discard_path = {} WHERE drive_id = {}",
+                vec![
+                    SqlArg::Text(path.into()),
+                    SqlArg::Text("intake-drive".into()),
+                ],
+            )
+            .await
+            .unwrap();
+        }
+        let request = format!("{entry}-{}", configured.is_some());
+        let batch = inventory
+            .start(
+                &drive,
+                "operator",
+                "intake-drive",
+                entry,
+                None,
+                None,
+                vec![],
+                &request,
+            )
+            .await
+            .unwrap();
+        let mut worker = inventory.worker();
+        while worker.step(&drive).await.unwrap() {}
+        let batch = inventory.batch("operator", &batch.id).await.unwrap();
+        assert_eq!(batch.state, state, "{request}");
+        assert_eq!(batch.observed, observed, "{request}");
+        assert_eq!(
+            batch.reason.as_deref(),
+            (state == InventoryState::Failed).then_some(intake::ANCHOR_UNUSABLE),
+            "{request}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn sqlite_inventory_discard_path() {
+    within(an_inventory_reads_the_discard_path_of_its_drive(
+        &Harness::sqlite_with_catalog().await,
+    ))
+    .await;
+}
+
+#[tokio::test]
+async fn postgres_inventory_discard_path() {
+    let Some(harness) = Harness::postgres_with_catalog("intake_discard_path").await else {
+        return;
+    };
+    within(an_inventory_reads_the_discard_path_of_its_drive(&harness)).await;
+    harness.finish().await;
 }
 
 async fn drive_writer_is_bound_to_approval_and_credential(harness: &Harness) {

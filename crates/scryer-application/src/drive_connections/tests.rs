@@ -175,6 +175,10 @@ impl DriveRepository for Store {
         Ok(self.roots.lock().unwrap().clone())
     }
 
+    async fn discard_path(&self, _drive_id: &str) -> AppResult<Option<String>> {
+        unreachable!("only an inventory reads it")
+    }
+
     async fn save_root(
         &self,
         root: DriveRoot,
@@ -466,6 +470,7 @@ impl DriveGateway for Gateway {
         _credential: &DriveCredential,
         _root: &DriveRoot,
         _entry_id: &str,
+        _discards: &crate::intake::DiscardPaths,
         _deadline: tokio::time::Instant,
     ) -> DriveResult<()> {
         unreachable!("not part of previewing one page")
