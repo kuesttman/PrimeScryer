@@ -4,6 +4,8 @@ import test from "node:test";
 import { buildSchema, parse, validate } from "graphql";
 import * as documents from "../graphql/library-rules.ts";
 import en from "../i18n/locales/en.ts";
+import { resolveAppRoute } from "./routing.ts";
+import { canAccessSettingsSection } from "./routes.ts";
 import {
   LIBRARY_RULES_REFUSAL_KEYS,
   libraryRulesErrorMessage,
@@ -283,4 +285,14 @@ test("every server refusal has a translation and none reads the sentence", () =>
       // A code this client does not know falls back to the server's sentence.
       .includes("server sentence"),
   );
+});
+
+test("the page has a route of its own for managers of catalog settings", () => {
+  const result = resolveAppRoute("/settings/library-rules");
+  assert.equal(result.kind, "canonical");
+  assert.equal(result.route.settingsSection, "libraryRules");
+  assert.ok(
+    canAccessSettingsSection("libraryRules", false, false, false, true),
+  );
+  assert.ok(!canAccessSettingsSection("libraryRules", true, true, true, false));
 });

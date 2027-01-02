@@ -37,6 +37,7 @@ export type SettingsSection =
   | "qualityProfiles"
   | "delayProfiles"
   | "titleTags"
+  | "libraryRules"
   | "acquisitionSources"
   | "catalogSources"
   | "telegram"

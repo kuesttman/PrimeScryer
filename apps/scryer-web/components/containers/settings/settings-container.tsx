@@ -42,6 +42,7 @@ import {
   User,
   Users,
   HardDrive,
+  ListChecks,
   Send,
 } from "lucide-react";
 import { INDEXER_SETTINGS_TAB_ITEMS } from "@/components/views/settings/indexer-settings-tabs";
@@ -150,6 +151,11 @@ const SettingsTitleTagsContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-title-tags-container")
   ).SettingsTitleTagsContainer,
+}));
+const SettingsLibraryRulesContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-library-rules-container")
+  ).SettingsLibraryRulesContainer,
 }));
 const SettingsAcquisitionSourcesContainer = lazy(async () => ({
   default: (
@@ -570,6 +576,12 @@ export const SettingsContainer = memo(function SettingsContainer({
       visible: canManageCatalogSettings,
     },
     {
+      section: "libraryRules" as const,
+      label: t("libraryRules.title"),
+      icon: ListChecks,
+      visible: canManageCatalogSettings,
+    },
+    {
       section: "downloadService" as const,
       label: t("downloadService.title"),
       icon: Download,
@@ -676,7 +688,9 @@ export const SettingsContainer = memo(function SettingsContainer({
       ? t("settings.sources")
       : settingsSection === "downloadService"
         ? t("downloadService.title")
-        : settingsSectionLabel;
+        : settingsSection === "libraryRules"
+          ? t("libraryRules.title")
+          : settingsSectionLabel;
   const PageIcon = posterOverlayTab?.icon ?? SettingsSectionIcon;
   const breadcrumbRootLabel = usesAutomationHeader
     ? t("nav.group.automation")
@@ -781,6 +795,7 @@ export const SettingsContainer = memo(function SettingsContainer({
                   settingsSection !== "qualityProfiles" &&
                   settingsSection !== "delayProfiles" &&
                   settingsSection !== "titleTags" &&
+                  settingsSection !== "libraryRules" &&
                   settingsSection !== "downloadService" &&
                   settingsSection !== "catalogSources" &&
                   settingsSection !== "telegram" &&
@@ -955,6 +970,11 @@ export const SettingsContainer = memo(function SettingsContainer({
                   ) : settingsSection === "titleTags" ? (
                     <SettingsTitleTagsContainer
                       canManageCatalogSettings={canManageCatalogSettings}
+                    />
+                  ) : settingsSection === "libraryRules" ? (
+                    <SettingsLibraryRulesContainer
+                      canManageCatalogSettings={canManageCatalogSettings}
+                      canManageSystemSettings={canManageSystemSettings}
                     />
                   ) : settingsSection === "acquisitionSources" ? (
                     canManageSystemSettings ? (
