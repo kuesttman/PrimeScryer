@@ -98,6 +98,7 @@ pub mod rule_import;
 pub mod rule_import_arr;
 pub mod rule_import_maintainerr;
 pub mod source_import;
+pub mod source_list;
 pub use grabbed_file_names::GrabbedFileName;
 mod health;
 mod helpers;

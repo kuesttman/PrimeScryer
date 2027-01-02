@@ -21,6 +21,7 @@ pub mod search;
 pub mod servers;
 pub mod shows;
 pub mod signals;
+pub mod source_list;
 pub mod telegram;
 pub mod title_awards;
 pub mod title_content_ratings;
